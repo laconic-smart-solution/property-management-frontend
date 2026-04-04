@@ -1,0 +1,465 @@
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@repo/ui";
+import { Layers3, MoreHorizontal, Plus, Shapes } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
+import { type Column } from "@property-management/components/DataTable";
+import { PageHeader } from "@property-management/components/PageHeader";
+import { ServerPagedTable } from "@property-management/components/ServerPagedTable";
+import { StatCard } from "@property-management/components/StatCard";
+import { StatusBadge } from "@property-management/components/StatusBadge";
+import { BuildingFormDialog } from "@property-management/features/buildings/components/BuildingFormDialog";
+import { FloorActionsMenu } from "@property-management/features/floors/components/FloorActionsMenu";
+import { FloorFormDialog } from "@property-management/features/floors/components/FloorFormDialog";
+import { parseRouteId } from "@property-management/lib/parse-route-id";
+import {
+  useDeletePrtyBuilding,
+  usePrtyBuilding,
+} from "@property-management/shared/queries/prty-building.query";
+import {
+  useDeletePrtyFloor,
+  usePrtyFloors,
+  usePrtyFloorsPage,
+} from "@property-management/shared/queries/prty-floor.query";
+import { usePrtyProject } from "@property-management/shared/queries/prty-project.query";
+import { usePrtyUnits } from "@property-management/shared/queries/prty-unit.query";
+import type { PrtyFloorDto } from "@property-management/shared/types/prty-api.types";
+
+export function BuildingDetailPage() {
+  const navigate = useNavigate();
+  const { projectId: projectIdParam = "", buildingId: buildingIdParam = "" } =
+    useParams();
+  const projectId = parseRouteId(projectIdParam);
+  const buildingId = parseRouteId(buildingIdParam);
+
+  const [floorPage, setFloorPage] = useState(1);
+  const [floorPageSize, setFloorPageSize] = useState(10);
+  const [buildingFormOpen, setBuildingFormOpen] = useState(false);
+  const [floorFormOpen, setFloorFormOpen] = useState(false);
+  const [floorFormEditing, setFloorFormEditing] = useState<PrtyFloorDto | null>(
+    null,
+  );
+  const [floorToDelete, setFloorToDelete] = useState<PrtyFloorDto | null>(null);
+  const [buildingToDelete, setBuildingToDelete] = useState(false);
+
+  const projectQuery = usePrtyProject(projectId);
+  const buildingQuery = usePrtyBuilding(buildingId);
+  const floorsQuery = usePrtyFloors();
+  const floorsPageQuery = usePrtyFloorsPage(
+    {
+      pageNumber: floorPage,
+      pageSize: floorPageSize,
+      filter: buildingId != null ? { buildingId } : undefined,
+    },
+    { enabled: buildingId != null },
+  );
+  const unitsQuery = usePrtyUnits();
+
+  const deleteBuilding = useDeletePrtyBuilding();
+  const deleteFloor = useDeletePrtyFloor();
+
+  const floors = useMemo(() => {
+    if (buildingId == null) return [];
+    return (floorsQuery.data ?? []).filter((f) => f.buildingId === buildingId);
+  }, [floorsQuery.data, buildingId]);
+
+  const pagedFloors = floorsPageQuery.data?.data ?? [];
+
+  const stats = useMemo(() => {
+    const fIds = new Set(
+      floors.map((f) => f.id).filter((id): id is number => id != null),
+    );
+    const us =
+      unitsQuery.data?.filter(
+        (u) => u.floorId != null && fIds.has(u.floorId),
+      ) ?? [];
+    const avail = us.filter((u) => u.status === "AVAILABLE").length;
+    const occ = us.length === 0 ? 0 : Math.round((avail / us.length) * 100);
+    return { totalUnits: us.length, available: avail, occ };
+  }, [floors, unitsQuery.data]);
+
+  const project = projectQuery.data;
+  const building = buildingQuery.data;
+
+  const loading =
+    projectId == null ||
+    buildingId == null ||
+    projectQuery.isPending ||
+    buildingQuery.isPending;
+
+  if (projectId == null || buildingId == null) {
+    return (
+      <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
+        Invalid link.{" "}
+        <Link
+          to="/properties"
+          className="font-medium text-primary hover:underline"
+        >
+          Properties
+        </Link>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="h-64 w-full rounded-lg" />
+      </div>
+    );
+  }
+
+  if (
+    projectQuery.isError ||
+    buildingQuery.isError ||
+    !project ||
+    !building ||
+    project.id == null ||
+    building.id == null ||
+    building.projectId !== project.id
+  ) {
+    return (
+      <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
+        Building not found.{" "}
+        <Link
+          to="/properties"
+          className="font-medium text-primary hover:underline"
+        >
+          Properties
+        </Link>
+      </div>
+    );
+  }
+
+  const pr = project;
+  const bd = building;
+  const pid = pr.id!;
+  const bid = bd.id!;
+
+  const floorColumns: Column<PrtyFloorDto>[] = [
+    {
+      id: "floor",
+      header: "Floor",
+      sortable: true,
+      sortValue: (r) => r.displayName ?? "",
+      cell: (r) => (
+        <Link
+          className="font-medium text-primary hover:underline"
+          to={`/properties/${String(pid)}/buildings/${String(bid)}/floors/${String(r.id)}`}
+        >
+          {r.displayName}
+        </Link>
+      ),
+    },
+    {
+      id: "num",
+      header: "Floor Number",
+      sortable: true,
+      sortValue: (r) => r.floorNumber ?? 0,
+      cell: (r) => r.floorNumber,
+    },
+    {
+      id: "area",
+      header: "Area (sqm)",
+      sortable: true,
+      sortValue: (r) => r.totalAreaSqm ?? 0,
+      cell: (r) => r.totalAreaSqm,
+    },
+    {
+      id: "occ",
+      header: "Max Occupancy",
+      sortable: true,
+      sortValue: (r) => r.maxOccupancy ?? 0,
+      cell: (r) => r.maxOccupancy,
+    },
+    {
+      id: "units",
+      header: "Units",
+      sortable: true,
+      sortValue: (r) => {
+        if (r.id == null || !unitsQuery.data) return 0;
+        return unitsQuery.data.filter((u) => u.floorId === r.id).length;
+      },
+      cell: (r) => (
+        <span>
+          {r.id != null && unitsQuery.data
+            ? unitsQuery.data.filter((u) => u.floorId === r.id).length
+            : 0}
+        </span>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      sortable: true,
+      sortValue: (r) => r.status ?? "",
+      cell: (r) => <StatusBadge>{r.status}</StatusBadge>,
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      className: "w-14 text-right",
+      cell: (r) => (
+        <FloorActionsMenu
+          floor={r}
+          projectId={pid}
+          buildingId={bid}
+          onEdit={(f) => {
+            setFloorFormEditing(f);
+            setFloorFormOpen(true);
+          }}
+          onRequestDelete={setFloorToDelete}
+        />
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        breadcrumbs={[
+          { label: "Properties", to: "/properties" },
+          { label: pr.name ?? "Project", to: `/properties/${String(pid)}` },
+          { label: bd.name ?? "Building" },
+        ]}
+        title={
+          <span className="inline-flex flex-wrap items-center gap-3">
+            {bd.name}{" "}
+            <span className="font-mono text-base text-stone-500">
+              ({bd.code})
+            </span>
+            <StatusBadge>{bd.status}</StatusBadge>
+          </span>
+        }
+        actions={
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="outline">
+                <MoreHorizontal className="size-4" />
+                Building
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem onClick={() => setBuildingFormOpen(true)}>
+                Edit building
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setBuildingToDelete(true)}
+              >
+                Delete building
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+      />
+
+      <Tabs defaultValue="overview">
+        <TabsList className="flex justify-start h-auto gap-2 rounded-none border-0 border-b border-stone-200 bg-transparent p-0 pb-2">
+          {[
+            { id: "overview", label: "Overview" },
+            { id: "floors", label: "Floors" },
+          ].map((t) => (
+            <TabsTrigger key={t.id} value={t.id}>
+              {t.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent
+          value="overview"
+          className="mt-6 space-y-6 focus-visible:ring-0"
+        >
+          <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+            <h3 className="text-sm font-semibold text-stone-900">
+              Building info
+            </h3>
+            <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-stone-500">
+                  Code
+                </dt>
+                <dd className="font-mono text-sm font-medium text-stone-900">
+                  {bd.code}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-stone-500">
+                  Name
+                </dt>
+                <dd className="text-sm font-medium text-stone-900">
+                  {bd.name}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs uppercase tracking-wide text-stone-500">
+                  Address
+                </dt>
+                <dd className="text-sm text-stone-800">
+                  {bd.addressLine1}
+                  {bd.addressLine2 ? (
+                    <>
+                      <br />
+                      {bd.addressLine2}
+                    </>
+                  ) : null}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-stone-500">
+                  Total floors
+                </dt>
+                <dd className="text-sm font-medium text-stone-900">
+                  {bd.totalFloors}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-stone-500">
+                  Total area (sqm)
+                </dt>
+                <dd className="text-sm font-medium text-stone-900">
+                  {bd.totalAreaSqm}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-stone-500">
+                  Status
+                </dt>
+                <dd>
+                  <StatusBadge>{bd.status}</StatusBadge>
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label="Total Floors"
+              value={bd.totalFloors ?? floors.length}
+              icon={Layers3}
+            />
+            <StatCard
+              label="Total Units"
+              value={stats.totalUnits}
+              icon={Shapes}
+            />
+            <StatCard
+              label="Available Units"
+              value={stats.available}
+              icon={Shapes}
+            />
+            <StatCard
+              label="Occupancy rate %"
+              value={`${stats.occ}%`}
+              icon={Shapes}
+            />
+          </div>
+        </TabsContent>
+
+        <TabsContent
+          value="floors"
+          className="mt-6 space-y-4 focus-visible:ring-0"
+        >
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              onClick={() => {
+                setFloorFormEditing(null);
+                setFloorFormOpen(true);
+              }}
+            >
+              <Plus className="size-4" />
+              Add Floor
+            </Button>
+          </div>
+          <ServerPagedTable
+            columns={floorColumns}
+            rows={pagedFloors}
+            getRowKey={(r) => String(r.id)}
+            pageNumber={floorPage}
+            pageSize={floorPageSize}
+            totalPages={floorsPageQuery.data?.totalPages ?? 1}
+            totalCount={floorsPageQuery.data?.totalCount ?? 0}
+            onPageChange={setFloorPage}
+            onPageSizeChange={(size) => {
+              setFloorPageSize(size);
+              setFloorPage(1);
+            }}
+            isLoading={floorsPageQuery.isFetching}
+            empty={
+              <p className="py-8 text-center text-sm text-stone-500">
+                No floors yet.
+              </p>
+            }
+          />
+        </TabsContent>
+      </Tabs>
+
+      <BuildingFormDialog
+        open={buildingFormOpen}
+        onOpenChange={(o) => {
+          setBuildingFormOpen(o);
+        }}
+        projectId={pid}
+        editing={bd}
+      />
+
+      <FloorFormDialog
+        open={floorFormOpen}
+        onOpenChange={(o) => {
+          setFloorFormOpen(o);
+          if (!o) setFloorFormEditing(null);
+        }}
+        buildingId={bid}
+        editing={floorFormEditing}
+      />
+
+      <ConfirmAlertDialog
+        open={floorToDelete != null}
+        onOpenChange={(o) => !o && setFloorToDelete(null)}
+        title="Delete floor?"
+        description={
+          floorToDelete
+            ? `Remove “${floorToDelete.displayName ?? "this floor"}”? Units on this floor may need to be removed first.`
+            : undefined
+        }
+        confirmLabel="Delete"
+        destructive
+        pending={deleteFloor.isPending}
+        onConfirm={async () => {
+          const id = floorToDelete?.id;
+          if (id == null) return;
+          await deleteFloor.mutateAsync(id);
+        }}
+      />
+
+      <ConfirmAlertDialog
+        open={buildingToDelete}
+        onOpenChange={setBuildingToDelete}
+        title="Delete building?"
+        description={`Remove “${bd.name ?? bd.code ?? "this building"}”? This may fail if floors or units still exist.`}
+        confirmLabel="Delete"
+        destructive
+        pending={deleteBuilding.isPending}
+        onConfirm={async () => {
+          await deleteBuilding.mutateAsync(bid);
+          void navigate(`/properties/${String(pid)}`);
+        }}
+      />
+    </div>
+  );
+}

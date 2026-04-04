@@ -25,7 +25,7 @@ export function Modal({ open, title, onClose, children, user }: ModalProps) {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: "rgba(15, 23, 42, 0.45)",
+        background: "rgba(28, 25, 23, 0.45)",
       }}
       onClick={onClose}
     >

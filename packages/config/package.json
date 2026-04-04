@@ -2,7 +2,20 @@
   "name": "@repo/config",
   "version": "0.0.0",
   "private": true,
-  "files": ["typescript", "webpack", "tailwind"],
+  "exports": {
+    "./monorepo-root.mjs": "./monorepo-root.mjs",
+    "./public-env": "./src/public-env.ts"
+  },
+  "files": [
+    "typescript",
+    "webpack",
+    "tailwind",
+    "monorepo-root.mjs",
+    "src"
+  ],
+  "devDependencies": {
+    "vite": "^6.2.5"
+  },
   "scripts": {
     "build": "node -e \"process.exit(0)\"",
     "typecheck": "node -e \"process.exit(0)\""

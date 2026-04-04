@@ -1,0 +1,326 @@
+/** Mirrors OpenAPI `api-docs.json` — `/api/prty/v1` (prty-* schemas). */
+
+export type ApiEnvelope<T> = {
+  success: boolean;
+  code: number;
+  message: string;
+  data: T;
+  meta?: unknown;
+};
+
+export type ProjectStatusDto = "ACTIVE" | "MAINTENANCE" | "CLOSED";
+export type BuildingStatusDto = "ACTIVE" | "CLOSED";
+export type FloorStatusDto = "ACTIVE" | "RESTRICTED" | "CLOSED";
+export type UnitTypeDto =
+  | "HOT_DESK"
+  | "DEDICATED_DESK"
+  | "MEETING_ROOM"
+  | "PRIVATE_OFFICE"
+  | "EVENT_SPACE"
+  | "PHONE_BOOTH";
+export type UnitCategoryDto = "WORK" | "MEETING" | "EVENT" | "SUPPORT";
+export type UnitStatusDto = "AVAILABLE" | "MAINTENANCE" | "DISABLED";
+export type FacilityTypeDto = "GYM" | "PARKING" | "POOL" | "MEETING_ROOM";
+export type FacilityStatusDto = "ACTIVE" | "MAINTENANCE" | "CLOSED";
+
+export type PrtyCountryDto = {
+  id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  name?: string;
+};
+
+export type PrtyCityDto = {
+  id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  countryId?: number;
+  countryName?: string;
+  name?: string;
+};
+
+export type PrtyProjectDto = {
+  id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  cityId?: number;
+  cityName?: string;
+  name?: string;
+  timezone?: string;
+  status?: ProjectStatusDto;
+};
+
+export type PrtyBuildingDto = {
+  id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  projectId?: number;
+  projectName?: string;
+  code?: string;
+  name?: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  totalFloors?: number;
+  totalAreaSqm?: number;
+  status?: BuildingStatusDto;
+};
+
+export type PrtyFloorDto = {
+  id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  buildingId?: number;
+  buildingCode?: string;
+  floorNumber?: number;
+  displayName?: string;
+  totalAreaSqm?: number;
+  maxOccupancy?: number;
+  status?: FloorStatusDto;
+};
+
+export type PrtyUnitDto = {
+  id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  floorId?: number;
+  floorDisplayName?: string;
+  code?: string;
+  name?: string;
+  type?: UnitTypeDto;
+  category?: UnitCategoryDto;
+  capacity?: number;
+  totalAreaSqm?: number;
+  reservable?: boolean;
+  bookable?: boolean;
+  needApproval?: boolean;
+  status?: UnitStatusDto;
+};
+
+export type PrtyFacilityDto = {
+  id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  projectId?: number;
+  projectName?: string;
+  name?: string;
+  type?: FacilityTypeDto;
+  locationDescription?: string;
+  capacity?: number;
+  reservable?: boolean;
+  operatingHours?: string;
+  status?: FacilityStatusDto;
+};
+
+export type PrtyCountryCreateRequest = {
+  name: string;
+};
+
+export type PrtyCountryUpdateRequest = {
+  name: string;
+};
+
+export type PrtyCityCreateRequest = {
+  countryId: number;
+  name: string;
+};
+
+export type PrtyCityUpdateRequest = {
+  countryId: number;
+  name: string;
+};
+
+export type PrtyProjectCreateRequest = {
+  cityId: number;
+  name: string;
+  timezone: string;
+  status: ProjectStatusDto;
+};
+
+export type PrtyProjectUpdateRequest = {
+  cityId: number;
+  name: string;
+  timezone: string;
+  status: ProjectStatusDto;
+};
+
+export type PrtyProjectFilter = {
+  cityId?: number;
+  name?: string;
+  timezone?: string;
+  status?: ProjectStatusDto;
+};
+
+export type PrtyProjectPageRequest = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: PrtySortOrderDto;
+  filter?: PrtyProjectFilter;
+};
+
+export type PrtyBuildingCreateRequest = {
+  projectId: number;
+  code: string;
+  name: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  totalFloors?: number;
+  totalAreaSqm?: number;
+  status: BuildingStatusDto;
+};
+
+export type PrtyBuildingUpdateRequest = {
+  projectId: number;
+  code: string;
+  name: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  totalFloors?: number;
+  totalAreaSqm?: number;
+  status: BuildingStatusDto;
+};
+
+export type PrtyFloorCreateRequest = {
+  buildingId: number;
+  floorNumber: number;
+  displayName: string;
+  totalAreaSqm?: number;
+  maxOccupancy?: number;
+  status: FloorStatusDto;
+};
+
+export type PrtyFloorUpdateRequest = {
+  buildingId: number;
+  floorNumber: number;
+  displayName: string;
+  totalAreaSqm?: number;
+  maxOccupancy?: number;
+  status: FloorStatusDto;
+};
+
+export type PrtyUnitCreateRequest = {
+  floorId: number;
+  code: string;
+  name: string;
+  type: UnitTypeDto;
+  category: UnitCategoryDto;
+  capacity?: number;
+  totalAreaSqm?: number;
+  reservable: boolean;
+  bookable: boolean;
+  needApproval: boolean;
+  status: UnitStatusDto;
+};
+
+export type PrtyUnitUpdateRequest = {
+  floorId: number;
+  code: string;
+  name: string;
+  type: UnitTypeDto;
+  category: UnitCategoryDto;
+  capacity?: number;
+  totalAreaSqm?: number;
+  reservable: boolean;
+  bookable: boolean;
+  needApproval: boolean;
+  status: UnitStatusDto;
+};
+
+/** OpenAPI name: `CreateRequest` (facility create). */
+export type PrtyFacilityCreateRequest = {
+  projectId: number;
+  name: string;
+  type: FacilityTypeDto;
+  locationDescription?: string;
+  capacity?: number;
+  reservable: boolean;
+  operatingHours?: string;
+  status: FacilityStatusDto;
+};
+
+export type PrtyFacilityUpdateRequest = {
+  projectId: number;
+  name: string;
+  type: FacilityTypeDto;
+  locationDescription?: string;
+  capacity?: number;
+  reservable: boolean;
+  operatingHours?: string;
+  status: FacilityStatusDto;
+};
+
+export type PrtyInfoResponse = Record<string, string>;
+
+/** Backend may populate `meta` on list/page responses (OpenAPI often shows `{}`). */
+export type PrtyPageMeta = {
+  totalElements?: number;
+  totalPages?: number;
+  pageNumber?: number;
+  pageSize?: number;
+  /** Spring-style aliases */
+  number?: number;
+  size?: number;
+  [key: string]: unknown;
+};
+
+export type PrtyPageResult<T> = {
+  data: T[];
+  meta: PrtyPageMeta;
+  /** Normalized total count when derivable from meta or heuristic */
+  totalCount: number;
+  totalPages: number;
+};
+
+export type PrtySortOrderDto = "ASC" | "DESC";
+
+export type PrtyBuildingFilter = {
+  projectId?: number;
+  code?: string;
+  name?: string;
+  addressLine1?: string;
+  status?: BuildingStatusDto;
+};
+
+export type PrtyBuildingPageRequest = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: PrtySortOrderDto;
+  filter?: PrtyBuildingFilter;
+};
+
+export type PrtyFloorFilter = {
+  buildingId?: number;
+  floorNumber?: number;
+  displayName?: string;
+  status?: FloorStatusDto;
+  maxOccupancy?: number;
+};
+
+export type PrtyFloorPageRequest = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: PrtySortOrderDto;
+  filter?: PrtyFloorFilter;
+};
+
+export type PrtyUnitFilter = {
+  floorId?: number;
+  code?: string;
+  name?: string;
+  type?: UnitTypeDto;
+  category?: UnitCategoryDto;
+  status?: UnitStatusDto;
+  capacity?: number;
+  reservable?: boolean;
+  bookable?: boolean;
+};
+
+export type PrtyUnitPageRequest = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: PrtySortOrderDto;
+  filter?: PrtyUnitFilter;
+};

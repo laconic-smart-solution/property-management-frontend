@@ -1,0 +1,2609 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OpenAPI definition",
+    "version": "v0"
+  },
+  "servers": [
+    {
+      "url": "http://192.168.23.224:8082",
+      "description": "Generated server url"
+    }
+  ],
+  "paths": {
+    "/api/prty/v1/units/{id}": {
+      "get": {
+        "tags": ["prty-unit-controller"],
+        "operationId": "getById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyUnitDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["prty-unit-controller"],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyUnitUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyUnitDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["prty-unit-controller"],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/projects/{id}": {
+      "get": {
+        "tags": ["prty-project-controller"],
+        "operationId": "getById_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyProjectDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["prty-project-controller"],
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyProjectUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyProjectDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["prty-project-controller"],
+        "operationId": "delete_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/floors/{id}": {
+      "get": {
+        "tags": ["prty-floor-controller"],
+        "operationId": "getById_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyFloorDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["prty-floor-controller"],
+        "operationId": "update_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyFloorUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyFloorDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["prty-floor-controller"],
+        "operationId": "delete_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/facilities/{id}": {
+      "get": {
+        "tags": ["prty-facility-controller"],
+        "operationId": "getById_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyFacilityDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["prty-facility-controller"],
+        "operationId": "update_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyFacilityUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyFacilityDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["prty-facility-controller"],
+        "operationId": "delete_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/countries/{id}": {
+      "get": {
+        "tags": ["prty-country-controller"],
+        "operationId": "getById_4",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyCountryDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["prty-country-controller"],
+        "operationId": "update_4",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyCountryUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyCountryDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["prty-country-controller"],
+        "operationId": "delete_4",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/cities/{id}": {
+      "get": {
+        "tags": ["prty-city-controller"],
+        "operationId": "getById_5",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyCityDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["prty-city-controller"],
+        "operationId": "update_5",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyCityUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyCityDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["prty-city-controller"],
+        "operationId": "delete_5",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/buildings/{id}": {
+      "get": {
+        "tags": ["prty-building-controller"],
+        "operationId": "getById_6",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyBuildingDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["prty-building-controller"],
+        "operationId": "update_6",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyBuildingUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyBuildingDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["prty-building-controller"],
+        "operationId": "delete_6",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/units": {
+      "get": {
+        "tags": ["prty-unit-controller"],
+        "operationId": "getAll",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyUnitDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["prty-unit-controller"],
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyUnitCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyUnitDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/units/pageable": {
+      "post": {
+        "tags": ["prty-unit-controller"],
+        "operationId": "page",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyUnitPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyUnitDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/projects": {
+      "get": {
+        "tags": ["prty-project-controller"],
+        "operationId": "getAll_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyProjectDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["prty-project-controller"],
+        "operationId": "create_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyProjectCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyProjectDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/projects/pageable": {
+      "post": {
+        "tags": ["prty-project-controller"],
+        "operationId": "page_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyProjectPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyProjectDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/floors": {
+      "get": {
+        "tags": ["prty-floor-controller"],
+        "operationId": "getAll_2",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyFloorDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["prty-floor-controller"],
+        "operationId": "create_2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyFloorCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyFloorDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/floors/pageable": {
+      "post": {
+        "tags": ["prty-floor-controller"],
+        "operationId": "page_2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyFloorPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyFloorDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/facilities": {
+      "get": {
+        "tags": ["prty-facility-controller"],
+        "operationId": "getAll_3",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyFacilityDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["prty-facility-controller"],
+        "operationId": "create_3",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyFacilityDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/facilities/pageable": {
+      "post": {
+        "tags": ["prty-facility-controller"],
+        "operationId": "page_3",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyFacilityPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyFacilityDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/countries": {
+      "get": {
+        "tags": ["prty-country-controller"],
+        "operationId": "getAll_4",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyCountryDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["prty-country-controller"],
+        "operationId": "create_4",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyCountryCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyCountryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/countries/pageable": {
+      "post": {
+        "tags": ["prty-country-controller"],
+        "operationId": "page_4",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyCountryPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyCountryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/cities": {
+      "get": {
+        "tags": ["prty-city-controller"],
+        "operationId": "getAll_5",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyCityDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["prty-city-controller"],
+        "operationId": "create_5",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyCityCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyCityDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/cities/pageable": {
+      "post": {
+        "tags": ["prty-city-controller"],
+        "operationId": "page_5",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyCityPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyCityDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/buildings": {
+      "get": {
+        "tags": ["prty-building-controller"],
+        "operationId": "getAll_6",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyBuildingDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["prty-building-controller"],
+        "operationId": "create_6",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyBuildingCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePrtyBuildingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/buildings/pageable": {
+      "post": {
+        "tags": ["prty-building-controller"],
+        "operationId": "page_6",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyBuildingPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyBuildingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prty/v1/info": {
+      "get": {
+        "tags": ["prty-api-controller"],
+        "operationId": "info",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PrtyUnitUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "floorId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "HOT_DESK",
+              "DEDICATED_DESK",
+              "MEETING_ROOM",
+              "PRIVATE_OFFICE",
+              "EVENT_SPACE",
+              "PHONE_BOOTH"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": ["WORK", "MEETING", "EVENT", "SUPPORT"]
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalAreaSqm": {
+            "type": "number"
+          },
+          "reservable": {
+            "type": "boolean"
+          },
+          "bookable": {
+            "type": "boolean"
+          },
+          "needApproval": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["AVAILABLE", "MAINTENANCE", "DISABLED"]
+          }
+        },
+        "required": [
+          "bookable",
+          "category",
+          "code",
+          "floorId",
+          "name",
+          "needApproval",
+          "reservable",
+          "status",
+          "type"
+        ]
+      },
+      "ApiResponsePrtyUnitDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PrtyUnitDto"
+          },
+          "meta": {}
+        }
+      },
+      "PrtyUnitDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "floorId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "floorDisplayName": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "HOT_DESK",
+              "DEDICATED_DESK",
+              "MEETING_ROOM",
+              "PRIVATE_OFFICE",
+              "EVENT_SPACE",
+              "PHONE_BOOTH"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": ["WORK", "MEETING", "EVENT", "SUPPORT"]
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalAreaSqm": {
+            "type": "number"
+          },
+          "reservable": {
+            "type": "boolean"
+          },
+          "bookable": {
+            "type": "boolean"
+          },
+          "needApproval": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["AVAILABLE", "MAINTENANCE", "DISABLED"]
+          }
+        }
+      },
+      "PrtyProjectUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "cityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "MAINTENANCE", "CLOSED"]
+          }
+        },
+        "required": ["cityId", "name", "status", "timezone"]
+      },
+      "ApiResponsePrtyProjectDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PrtyProjectDto"
+          },
+          "meta": {}
+        }
+      },
+      "PrtyProjectDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cityName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "MAINTENANCE", "CLOSED"]
+          },
+          "totalBuildingCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalFacilityCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalFloorCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalUnitCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PrtyFloorUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "buildingId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "floorNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "totalAreaSqm": {
+            "type": "number"
+          },
+          "maxOccupancy": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "RESTRICTED", "CLOSED"]
+          }
+        },
+        "required": ["buildingId", "displayName", "floorNumber", "status"]
+      },
+      "ApiResponsePrtyFloorDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PrtyFloorDto"
+          },
+          "meta": {}
+        }
+      },
+      "PrtyFloorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "buildingId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "buildingCode": {
+            "type": "string"
+          },
+          "floorNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "totalAreaSqm": {
+            "type": "number"
+          },
+          "maxOccupancy": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "RESTRICTED", "CLOSED"]
+          },
+          "totalUnitCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PrtyFacilityUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": ["GYM", "PARKING", "POOL", "MEETING_ROOM"]
+          },
+          "locationDescription": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reservable": {
+            "type": "boolean"
+          },
+          "operatingHours": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "MAINTENANCE", "CLOSED"]
+          }
+        },
+        "required": ["name", "projectId", "reservable", "status", "type"]
+      },
+      "ApiResponsePrtyFacilityDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PrtyFacilityDto"
+          },
+          "meta": {}
+        }
+      },
+      "PrtyFacilityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["GYM", "PARKING", "POOL", "MEETING_ROOM"]
+          },
+          "locationDescription": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reservable": {
+            "type": "boolean"
+          },
+          "operatingHours": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "MAINTENANCE", "CLOSED"]
+          }
+        }
+      },
+      "PrtyCountryUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["name"]
+      },
+      "ApiResponsePrtyCountryDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PrtyCountryDto"
+          },
+          "meta": {}
+        }
+      },
+      "PrtyCountryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "totalCityCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalProjectCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalBuildingCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalFacilityCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalFloorCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalUnitCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PrtyCityUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "countryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["countryId", "name"]
+      },
+      "ApiResponsePrtyCityDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PrtyCityDto"
+          },
+          "meta": {}
+        }
+      },
+      "PrtyCityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "countryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "countryName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "totalProjectCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalBuildingCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalFacilityCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalFloorCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalUnitCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PrtyBuildingUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "addressLine1": {
+            "type": "string"
+          },
+          "addressLine2": {
+            "type": "string"
+          },
+          "totalFloors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalAreaSqm": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "CLOSED"]
+          }
+        },
+        "required": ["code", "name", "projectId", "status"]
+      },
+      "ApiResponsePrtyBuildingDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PrtyBuildingDto"
+          },
+          "meta": {}
+        }
+      },
+      "PrtyBuildingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "addressLine1": {
+            "type": "string"
+          },
+          "addressLine2": {
+            "type": "string"
+          },
+          "totalFloors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalAreaSqm": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "CLOSED"]
+          },
+          "totalFloorCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalUnitCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PrtyUnitCreateRequest": {
+        "type": "object",
+        "properties": {
+          "floorId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "HOT_DESK",
+              "DEDICATED_DESK",
+              "MEETING_ROOM",
+              "PRIVATE_OFFICE",
+              "EVENT_SPACE",
+              "PHONE_BOOTH"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": ["WORK", "MEETING", "EVENT", "SUPPORT"]
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalAreaSqm": {
+            "type": "number"
+          },
+          "reservable": {
+            "type": "boolean"
+          },
+          "bookable": {
+            "type": "boolean"
+          },
+          "needApproval": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["AVAILABLE", "MAINTENANCE", "DISABLED"]
+          }
+        },
+        "required": [
+          "bookable",
+          "category",
+          "code",
+          "floorId",
+          "name",
+          "needApproval",
+          "reservable",
+          "status",
+          "type"
+        ]
+      },
+      "PrtyUnitFilter": {
+        "type": "object",
+        "properties": {
+          "floorId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "HOT_DESK",
+              "DEDICATED_DESK",
+              "MEETING_ROOM",
+              "PRIVATE_OFFICE",
+              "EVENT_SPACE",
+              "PHONE_BOOTH"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": ["WORK", "MEETING", "EVENT", "SUPPORT"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["AVAILABLE", "MAINTENANCE", "DISABLED"]
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reservable": {
+            "type": "boolean"
+          },
+          "bookable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PrtyUnitPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/PrtyUnitFilter"
+          }
+        }
+      },
+      "ApiResponseListPrtyUnitDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrtyUnitDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "PrtyProjectCreateRequest": {
+        "type": "object",
+        "properties": {
+          "cityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "MAINTENANCE", "CLOSED"]
+          }
+        },
+        "required": ["cityId", "name", "status", "timezone"]
+      },
+      "PrtyProjectFilter": {
+        "type": "object",
+        "properties": {
+          "cityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "MAINTENANCE", "CLOSED"]
+          }
+        }
+      },
+      "PrtyProjectPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/PrtyProjectFilter"
+          }
+        }
+      },
+      "ApiResponseListPrtyProjectDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrtyProjectDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "PrtyFloorCreateRequest": {
+        "type": "object",
+        "properties": {
+          "buildingId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "floorNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "totalAreaSqm": {
+            "type": "number"
+          },
+          "maxOccupancy": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "RESTRICTED", "CLOSED"]
+          }
+        },
+        "required": ["buildingId", "displayName", "floorNumber", "status"]
+      },
+      "PrtyFloorFilter": {
+        "type": "object",
+        "properties": {
+          "buildingId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "floorNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "RESTRICTED", "CLOSED"]
+          },
+          "maxOccupancy": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PrtyFloorPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/PrtyFloorFilter"
+          }
+        }
+      },
+      "ApiResponseListPrtyFloorDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrtyFloorDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "CreateRequest": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": ["GYM", "PARKING", "POOL", "MEETING_ROOM"]
+          },
+          "locationDescription": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reservable": {
+            "type": "boolean"
+          },
+          "operatingHours": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "MAINTENANCE", "CLOSED"]
+          }
+        },
+        "required": ["name", "projectId", "reservable", "status", "type"]
+      },
+      "PrtyFacilityFilter": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["GYM", "PARKING", "POOL", "MEETING_ROOM"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "MAINTENANCE", "CLOSED"]
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reservable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PrtyFacilityPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/PrtyFacilityFilter"
+          }
+        }
+      },
+      "ApiResponseListPrtyFacilityDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrtyFacilityDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "PrtyCountryCreateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["name"]
+      },
+      "PrtyCountryFilter": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PrtyCountryPageRequest": {
+        "type": "object",
+        "description": "Pagination + filter body (POST /pageable)",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/PrtyCountryFilter"
+          }
+        }
+      },
+      "ApiResponseListPrtyCountryDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrtyCountryDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "PrtyCityCreateRequest": {
+        "type": "object",
+        "properties": {
+          "countryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["countryId", "name"]
+      },
+      "PrtyCityFilter": {
+        "type": "object",
+        "properties": {
+          "countryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PrtyCityPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/PrtyCityFilter"
+          }
+        }
+      },
+      "ApiResponseListPrtyCityDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrtyCityDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "PrtyBuildingCreateRequest": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "addressLine1": {
+            "type": "string"
+          },
+          "addressLine2": {
+            "type": "string"
+          },
+          "totalFloors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalAreaSqm": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "CLOSED"]
+          }
+        },
+        "required": ["code", "name", "projectId", "status"]
+      },
+      "PrtyBuildingFilter": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "addressLine1": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "CLOSED"]
+          }
+        }
+      },
+      "PrtyBuildingPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/PrtyBuildingFilter"
+          }
+        }
+      },
+      "ApiResponseListPrtyBuildingDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrtyBuildingDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "ApiResponseVoid": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {},
+          "meta": {}
+        }
+      }
+    }
+  }
+}

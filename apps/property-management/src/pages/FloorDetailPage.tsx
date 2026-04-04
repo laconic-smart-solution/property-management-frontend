@@ -1,0 +1,699 @@
+import {
+  Button,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+} from "@repo/ui";
+import { Check, Plus, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { AppDrawer, DrawerFooterActions } from "@property-management/components/AppDrawer";
+import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
+import { type Column } from "@property-management/components/DataTable";
+import { FilterBar } from "@property-management/components/FilterBar";
+import { PageHeader } from "@property-management/components/PageHeader";
+import { ServerPagedTable } from "@property-management/components/ServerPagedTable";
+import { StatusBadge, statusToneFromLabel } from "@property-management/components/StatusBadge";
+import { UnitActionsMenu } from "@property-management/features/units/components/UnitActionsMenu";
+import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
+import { parseRouteId } from "@property-management/lib/parse-route-id";
+import { usePrtyBuilding } from "@property-management/shared/queries/prty-building.query";
+import { usePrtyFloor } from "@property-management/shared/queries/prty-floor.query";
+import { usePrtyProject } from "@property-management/shared/queries/prty-project.query";
+import {
+  useDeletePrtyUnit,
+  usePrtyUnits,
+  usePrtyUnitsPage,
+  useUpdatePrtyUnit,
+} from "@property-management/shared/queries/prty-unit.query";
+import type {
+  PrtyUnitDto,
+  PrtyUnitPageRequest,
+  UnitCategoryDto,
+  UnitStatusDto,
+  UnitTypeDto,
+} from "@property-management/shared/types/prty-api.types";
+import {
+  UnitCategory,
+  UnitStatus,
+  UnitType,
+} from "@property-management/types/erd";
+
+function typeBadgeClass(t: string) {
+  const map: Record<string, string> = {
+    HOT_DESK: "bg-indigo-50 text-indigo-900",
+    DEDICATED_DESK: "bg-teal-50 text-teal-900",
+    MEETING_ROOM: "bg-[#FDF6EB] text-[#8B6520]",
+    PRIVATE_OFFICE: "bg-fuchsia-50 text-fuchsia-900",
+    EVENT_SPACE: "bg-orange-50 text-orange-900",
+    PHONE_BOOTH: "bg-stone-100 text-stone-700",
+  };
+  return map[t] ?? "bg-stone-100 text-stone-700";
+}
+
+function unitToUpdateBody(u: PrtyUnitDto) {
+  return {
+    floorId: u.floorId!,
+    code: u.code ?? "",
+    name: u.name ?? "",
+    type: (u.type ?? "HOT_DESK") as UnitTypeDto,
+    category: (u.category ?? "WORK") as UnitCategoryDto,
+    capacity: u.capacity,
+    totalAreaSqm: u.totalAreaSqm,
+    reservable: u.reservable ?? false,
+    bookable: u.bookable ?? false,
+    needApproval: u.needApproval ?? false,
+    status: (u.status ?? "AVAILABLE") as UnitStatusDto,
+  };
+}
+
+export function FloorDetailPage() {
+  const {
+    projectId: projectIdParam = "",
+    buildingId: buildingIdParam = "",
+    floorId: floorIdParam = "",
+  } = useParams();
+
+  const projectId = parseRouteId(projectIdParam);
+  const buildingId = parseRouteId(buildingIdParam);
+  const floorId = parseRouteId(floorIdParam);
+
+  const [unitPage, setUnitPage] = useState(1);
+  const [unitPageSize, setUnitPageSize] = useState(10);
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"ALL" | UnitType>("ALL");
+  const [catFilter, setCatFilter] = useState<"ALL" | UnitCategory>("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | UnitStatus>("ALL");
+
+  const [drawerUnitId, setDrawerUnitId] = useState<number | null>(null);
+  const [unitFormOpen, setUnitFormOpen] = useState(false);
+  const [unitFormEditing, setUnitFormEditing] = useState<PrtyUnitDto | null>(null);
+  const [unitToDelete, setUnitToDelete] = useState<PrtyUnitDto | null>(null);
+
+  const projectQuery = usePrtyProject(projectId);
+  const buildingQuery = usePrtyBuilding(buildingId);
+  const floorQuery = usePrtyFloor(floorId);
+  const unitsQuery = usePrtyUnits();
+
+  const unitPageRequest = useMemo((): PrtyUnitPageRequest => {
+    const filter: NonNullable<PrtyUnitPageRequest["filter"]> = {
+      floorId: floorId ?? -1,
+    };
+    const q = search.trim();
+    if (q) filter.name = q;
+    if (typeFilter !== "ALL") filter.type = typeFilter as UnitTypeDto;
+    if (catFilter !== "ALL") filter.category = catFilter as UnitCategoryDto;
+    if (statusFilter !== "ALL") filter.status = statusFilter as UnitStatusDto;
+    return {
+      pageNumber: unitPage,
+      pageSize: unitPageSize,
+      filter,
+    };
+  }, [floorId, unitPage, unitPageSize, search, typeFilter, catFilter, statusFilter]);
+
+  const unitsPageQuery = usePrtyUnitsPage(unitPageRequest, {
+    enabled: floorId != null,
+  });
+
+  const updateUnit = useUpdatePrtyUnit();
+  const deleteUnit = useDeletePrtyUnit();
+
+  const floorUnits = useMemo(() => {
+    if (floorId == null) return [];
+    return unitsQuery.data?.filter((u) => u.floorId === floorId) ?? [];
+  }, [floorId, unitsQuery.data]);
+
+  const pagedUnits = unitsPageQuery.data?.data ?? [];
+
+  const drawerUnit =
+    drawerUnitId != null
+      ? pagedUnits.find((u) => u.id === drawerUnitId) ??
+        floorUnits.find((u) => u.id === drawerUnitId)
+      : undefined;
+
+  const summary = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const u of floorUnits) {
+      const t = u.type ?? "";
+      m.set(t, (m.get(t) ?? 0) + 1);
+    }
+    return m;
+  }, [floorUnits]);
+
+  const project = projectQuery.data;
+  const building = buildingQuery.data;
+  const floor = floorQuery.data;
+
+  const loading =
+    projectId == null ||
+    buildingId == null ||
+    floorId == null ||
+    projectQuery.isPending ||
+    buildingQuery.isPending ||
+    floorQuery.isPending;
+
+  if (projectId == null || buildingId == null || floorId == null) {
+    return (
+      <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
+        Invalid link.{" "}
+        <Link to="/properties" className="font-medium text-primary hover:underline">
+          Properties
+        </Link>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="h-32 w-full rounded-lg" />
+      </div>
+    );
+  }
+
+  if (
+    projectQuery.isError ||
+    buildingQuery.isError ||
+    floorQuery.isError ||
+    !project ||
+    !building ||
+    !floor ||
+    project.id == null ||
+    building.id == null ||
+    floor.id == null ||
+    floor.buildingId !== building.id ||
+    building.projectId !== project.id
+  ) {
+    return (
+      <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
+        Floor not found.{" "}
+        <Link to="/properties" className="font-medium text-primary hover:underline">
+          Properties
+        </Link>
+      </div>
+    );
+  }
+
+  const pr = project;
+  const bd = building;
+  const fl = floor;
+  const pid = pr.id!;
+  const bid = bd.id!;
+  const fid = fl.id!;
+
+  function openCreateUnit() {
+    setUnitFormEditing(null);
+    setUnitFormOpen(true);
+  }
+
+  function openEditUnit(u: PrtyUnitDto) {
+    setUnitFormEditing(u);
+    setUnitFormOpen(true);
+  }
+
+  async function toggleDisable(u: PrtyUnitDto) {
+    if (u.id == null) return;
+    const next: UnitStatusDto =
+      u.status === "DISABLED" ? "AVAILABLE" : "DISABLED";
+    await updateUnit.mutateAsync({
+      id: u.id,
+      body: { ...unitToUpdateBody(u), status: next },
+    });
+  }
+
+  const columns: Column<PrtyUnitDto>[] = [
+    {
+      id: "code",
+      header: "Code",
+      sortable: true,
+      sortValue: (r) => r.code ?? "",
+      cell: (r) => (
+        <button
+          type="button"
+          className="font-mono text-sm text-primary hover:underline"
+          onClick={() => r.id != null && setDrawerUnitId(r.id)}
+        >
+          {r.code}
+        </button>
+      ),
+    },
+    {
+      id: "name",
+      header: "Name",
+      sortable: true,
+      sortValue: (r) => r.name ?? "",
+      cell: (r) => (
+        <button
+          type="button"
+          className="text-left font-medium text-stone-900 hover:text-primary hover:underline"
+          onClick={() => r.id != null && setDrawerUnitId(r.id)}
+        >
+          {r.name}
+        </button>
+      ),
+    },
+    {
+      id: "type",
+      header: "Type",
+      sortable: true,
+      sortValue: (r) => r.type ?? "",
+      cell: (r) => (
+        <span
+          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${typeBadgeClass(r.type ?? "")}`}
+        >
+          {(r.type ?? "").replaceAll("_", " ")}
+        </span>
+      ),
+    },
+    {
+      id: "cat",
+      header: "Category",
+      sortable: true,
+      sortValue: (r) => r.category ?? "",
+      cell: (r) => (
+        <StatusBadge tone={statusToneFromLabel(r.category ?? "")}>
+          {r.category}
+        </StatusBadge>
+      ),
+    },
+    {
+      id: "cap",
+      header: "Capacity",
+      sortable: true,
+      sortValue: (r) => r.capacity ?? 0,
+      cell: (r) => r.capacity,
+    },
+    {
+      id: "area",
+      header: "Area (sqm)",
+      sortable: true,
+      sortValue: (r) => r.totalAreaSqm ?? 0,
+      cell: (r) => r.totalAreaSqm,
+    },
+    {
+      id: "res",
+      header: "Reservable",
+      sortable: true,
+      sortValue: (r) => (r.reservable ? 1 : 0),
+      cell: (r) =>
+        r.reservable ? (
+          <Check className="size-4 text-emerald-600" />
+        ) : (
+          <X className="size-4 text-stone-300" />
+        ),
+    },
+    {
+      id: "book",
+      header: "Bookable",
+      sortable: true,
+      sortValue: (r) => (r.bookable ? 1 : 0),
+      cell: (r) =>
+        r.bookable ? (
+          <Check className="size-4 text-emerald-600" />
+        ) : (
+          <X className="size-4 text-stone-300" />
+        ),
+    },
+    {
+      id: "appr",
+      header: "Approval",
+      sortable: true,
+      sortValue: (r) => (r.needApproval ? 1 : 0),
+      cell: (r) => (r.needApproval ? "Required" : "Not required"),
+    },
+    {
+      id: "status",
+      header: "Status",
+      sortable: true,
+      sortValue: (r) => r.status ?? "",
+      cell: (r) => <StatusBadge>{r.status}</StatusBadge>,
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      className: "w-14 text-right",
+      cell: (r) => (
+        <UnitActionsMenu
+          unit={r}
+          onEdit={openEditUnit}
+          onRequestDelete={setUnitToDelete}
+          onToggleDisable={(u) => void toggleDisable(u)}
+        />
+      ),
+    },
+  ];
+
+  function resetFilters() {
+    setUnitPage(1);
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        breadcrumbs={[
+          { label: "Properties", to: "/properties" },
+          { label: pr.name ?? "Project", to: `/properties/${String(pid)}` },
+          {
+            label: bd.name ?? "Building",
+            to: `/properties/${String(pid)}/buildings/${String(bid)}`,
+          },
+          { label: fl.displayName ?? "Floor" },
+        ]}
+        title={
+          <span className="inline-flex flex-wrap items-center gap-3">
+            {fl.displayName}
+            <StatusBadge>{fl.status}</StatusBadge>
+          </span>
+        }
+        actions={
+          <Button type="button" onClick={openCreateUnit}>
+            <Plus className="size-4" />
+            Add Unit
+          </Button>
+        }
+      />
+
+      <div className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap gap-4 text-sm text-stone-600">
+          <span>
+            <span className="text-stone-400">Floor #</span>{" "}
+            <span className="font-medium text-stone-900">
+              {fl.floorNumber}
+            </span>
+          </span>
+          <span>
+            <span className="text-stone-400">Area</span>{" "}
+            <span className="font-medium text-stone-900">
+              {fl.totalAreaSqm} sqm
+            </span>
+          </span>
+          <span>
+            <span className="text-stone-400">Max occupancy</span>{" "}
+            <span className="font-medium text-stone-900">
+              {fl.maxOccupancy}
+            </span>
+          </span>
+          <span>
+            <span className="text-stone-400">Status</span>{" "}
+            <StatusBadge>{fl.status}</StatusBadge>
+          </span>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
+          {Array.from(summary.entries()).map(([t, n]) => (
+            <span
+              key={t}
+              className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700"
+            >
+              {t.replaceAll("_", " ")}: {n}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <FilterBar
+        left={
+          <>
+            <input
+              className="border-input h-9 max-w-xs rounded-md border bg-transparent px-3 text-sm shadow-xs"
+              placeholder="Search units…"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                resetFilters();
+              }}
+            />
+            <Select
+              value={typeFilter}
+              onValueChange={(v) => {
+                setTypeFilter(v as typeof typeFilter);
+                resetFilters();
+              }}
+            >
+              <SelectTrigger className="h-9 w-[min(100%,11rem)] min-w-[8rem]">
+                <SelectValue placeholder="Type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All types</SelectItem>
+                {Object.values(UnitType).map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t.replaceAll("_", " ")}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={catFilter}
+              onValueChange={(v) => {
+                setCatFilter(v as typeof catFilter);
+                resetFilters();
+              }}
+            >
+              <SelectTrigger className="h-9 w-[min(100%,11rem)] min-w-[8rem]">
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All categories</SelectItem>
+                {Object.values(UnitCategory).map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={statusFilter}
+              onValueChange={(v) => {
+                setStatusFilter(v as typeof statusFilter);
+                resetFilters();
+              }}
+            >
+              <SelectTrigger className="h-9 w-[min(100%,11rem)] min-w-[8rem]">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All statuses</SelectItem>
+                {Object.values(UnitStatus).map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        }
+      />
+
+      <ServerPagedTable
+        columns={columns}
+        rows={pagedUnits}
+        getRowKey={(r) => String(r.id)}
+        pageNumber={unitPage}
+        pageSize={unitPageSize}
+        totalPages={unitsPageQuery.data?.totalPages ?? 1}
+        totalCount={unitsPageQuery.data?.totalCount ?? 0}
+        onPageChange={setUnitPage}
+        onPageSizeChange={(size) => {
+          setUnitPageSize(size);
+          setUnitPage(1);
+        }}
+        isLoading={unitsPageQuery.isFetching}
+      />
+
+      <AppDrawer
+        open={Boolean(drawerUnit)}
+        onOpenChange={(o) => !o && setDrawerUnitId(null)}
+        title={
+          drawerUnit ? (
+            <span className="flex flex-col gap-1">
+              <span>{drawerUnit.name}</span>
+              <span className="font-mono text-sm font-normal text-stone-500">
+                {drawerUnit.code}
+              </span>
+            </span>
+          ) : (
+            ""
+          )
+        }
+        description={
+          drawerUnit ? <StatusBadge>{drawerUnit.status}</StatusBadge> : undefined
+        }
+        footer={
+          drawerUnit ? (
+            <DrawerFooterActions
+              onClose={() => setDrawerUnitId(null)}
+              primaryLabel="Edit Unit"
+              onPrimary={() => {
+                openEditUnit(drawerUnit);
+                setDrawerUnitId(null);
+              }}
+            />
+          ) : null
+        }
+      >
+        {drawerUnit ? (
+          <div className="space-y-6">
+            <section>
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                Details
+              </h4>
+              <dl className="mt-3 space-y-2 text-sm">
+                <div className="flex justify-between gap-4">
+                  <dt className="text-stone-500">Type</dt>
+                  <dd className="font-medium text-stone-900">
+                    {(drawerUnit.type ?? "").replaceAll("_", " ")}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-stone-500">Category</dt>
+                  <dd className="font-medium text-stone-900">
+                    {drawerUnit.category}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-stone-500">Capacity</dt>
+                  <dd className="font-medium text-stone-900">
+                    {drawerUnit.capacity}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-stone-500">Area</dt>
+                  <dd className="font-medium text-stone-900">
+                    {drawerUnit.totalAreaSqm} sqm
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-stone-500">Floor</dt>
+                  <dd>
+                    <Link
+                      className="font-medium text-primary hover:underline"
+                      to={`/properties/${String(pid)}/buildings/${String(bid)}/floors/${String(fid)}`}
+                      onClick={() => setDrawerUnitId(null)}
+                    >
+                      {fl.displayName}
+                    </Link>
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-stone-500">Building</dt>
+                  <dd>
+                    <Link
+                      className="font-medium text-primary hover:underline"
+                      to={`/properties/${String(pid)}/buildings/${String(bid)}`}
+                      onClick={() => setDrawerUnitId(null)}
+                    >
+                      {bd.name}
+                    </Link>
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-stone-500">Project</dt>
+                  <dd>
+                    <Link
+                      className="font-medium text-primary hover:underline"
+                      to={`/properties/${String(pid)}`}
+                      onClick={() => setDrawerUnitId(null)}
+                    >
+                      {pr.name}
+                    </Link>
+                  </dd>
+                </div>
+              </dl>
+            </section>
+            <section>
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                Flags
+              </h4>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${
+                    drawerUnit.reservable
+                      ? "bg-emerald-50 text-emerald-800"
+                      : "bg-stone-100 text-stone-600"
+                  }`}
+                >
+                  Reservable: {drawerUnit.reservable ? "Yes" : "No"}
+                </span>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${
+                    drawerUnit.bookable
+                      ? "bg-emerald-50 text-emerald-800"
+                      : "bg-stone-100 text-stone-600"
+                  }`}
+                >
+                  Bookable: {drawerUnit.bookable ? "Yes" : "No"}
+                </span>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${
+                    drawerUnit.needApproval
+                      ? "bg-amber-50 text-amber-800"
+                      : "bg-stone-100 text-stone-600"
+                  }`}
+                >
+                  Approval:{" "}
+                  {drawerUnit.needApproval ? "Required" : "Not required"}
+                </span>
+              </div>
+            </section>
+            <div className="flex flex-wrap gap-2">
+              <Select
+                value={drawerUnit.status}
+                onValueChange={(next) => {
+                  const v = next as UnitStatusDto;
+                  if (drawerUnit.id == null) return;
+                  void updateUnit.mutateAsync({
+                    id: drawerUnit.id,
+                    body: { ...unitToUpdateBody(drawerUnit), status: v },
+                  });
+                }}
+              >
+                <SelectTrigger className="h-9 w-full min-w-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.values(UnitStatus).map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        ) : null}
+      </AppDrawer>
+
+      <UnitFormDialog
+        open={unitFormOpen}
+        onOpenChange={(o) => {
+          setUnitFormOpen(o);
+          if (!o) setUnitFormEditing(null);
+        }}
+        floorId={fid}
+        editing={unitFormEditing}
+      />
+
+      <ConfirmAlertDialog
+        open={unitToDelete != null}
+        onOpenChange={(o) => !o && setUnitToDelete(null)}
+        title="Delete unit?"
+        description={
+          unitToDelete
+            ? `Remove “${unitToDelete.name ?? unitToDelete.code ?? "this unit"}”?`
+            : undefined
+        }
+        confirmLabel="Delete"
+        destructive
+        pending={deleteUnit.isPending}
+        onConfirm={async () => {
+          const id = unitToDelete?.id;
+          if (id == null) return;
+          await deleteUnit.mutateAsync(id);
+        }}
+      />
+    </div>
+  );
+}
