@@ -52,7 +52,6 @@ export function BuildingFormDialog({ open, onOpenChange, projectId, editing }: P
       name: "",
       addressLine1: "",
       addressLine2: "",
-      totalFloors: "1",
       totalAreaSqm: "1000",
       status: "ACTIVE",
     },
@@ -66,7 +65,6 @@ export function BuildingFormDialog({ open, onOpenChange, projectId, editing }: P
         name: editing.name ?? "",
         addressLine1: editing.addressLine1 ?? "",
         addressLine2: editing.addressLine2 ?? "",
-        totalFloors: String(editing.totalFloors ?? 1),
         totalAreaSqm: String(editing.totalAreaSqm ?? 0),
         status: editing.status ?? "ACTIVE",
       });
@@ -77,7 +75,6 @@ export function BuildingFormDialog({ open, onOpenChange, projectId, editing }: P
       name: "",
       addressLine1: "",
       addressLine2: "",
-      totalFloors: "1",
       totalAreaSqm: "1000",
       status: "ACTIVE",
     });
@@ -95,7 +92,6 @@ export function BuildingFormDialog({ open, onOpenChange, projectId, editing }: P
       name: values.name.trim(),
       addressLine1: values.addressLine1.trim(),
       addressLine2: values.addressLine2?.trim() || undefined,
-      totalFloors: values.totalFloors,
       totalAreaSqm: values.totalAreaSqm,
       status: values.status,
     };
@@ -145,13 +141,6 @@ export function BuildingFormDialog({ open, onOpenChange, projectId, editing }: P
             required
           />
           <FormTextInput form={formForFields} name="addressLine2" label="Address line 2" />
-          <FormTextInput
-            form={formForFields}
-            name="totalFloors"
-            label="Total floors"
-            required
-            type="number"
-          />
           <FormTextInput
             form={formForFields}
             name="totalAreaSqm"

@@ -14,6 +14,17 @@ export {
 export { Button, buttonVariants, type ButtonProps } from "./components/ui/button";
 export { Checkbox } from "./components/ui/checkbox";
 export {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from "./components/ui/command";
+export { EmptyState, type EmptyStateProps } from "./components/ui/empty-state";
+export { ErrorState, type ErrorStateProps } from "./components/ui/error-state";
+export {
   Dialog,
   DialogClose,
   DialogContent,
@@ -70,8 +81,10 @@ export {
 } from "./components/ui/form";
 export { Label } from "./components/ui/label";
 export { CustomToast } from "./components/ui/custom-toast";
+export { Popover, PopoverContent, PopoverTrigger } from "./components/ui/popover";
 export type { CustomToastProps, ToastAction, ToastVariant } from "./components/ui/custom-toast";
 export { Skeleton } from "./components/ui/skeleton";
+export { Slider } from "./components/ui/slider";
 export { Toaster } from "./components/ui/sonner";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
 export { Textarea } from "./components/ui/textarea";

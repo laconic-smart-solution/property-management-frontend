@@ -34,6 +34,7 @@ export const useCreatePrtyCountry = () => {
     mutationFn: (body: PrtyCountryCreateRequest) => prtyCountryService.create(body),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: prtyKeys.countries.all() });
+      void qc.invalidateQueries({ queryKey: prtyKeys.projects.all() });
       showToast.success({ title: "Country created" });
     },
   });
@@ -47,6 +48,8 @@ export const useUpdatePrtyCountry = () => {
     onSuccess: (_data, { id }) => {
       void qc.invalidateQueries({ queryKey: prtyKeys.countries.all() });
       void qc.invalidateQueries({ queryKey: prtyKeys.countries.detail(id) });
+      void qc.invalidateQueries({ queryKey: prtyKeys.cities.all() });
+      void qc.invalidateQueries({ queryKey: prtyKeys.projects.all() });
       showToast.success({ title: "Country updated" });
     },
   });
@@ -59,6 +62,7 @@ export const useDeletePrtyCountry = () => {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: prtyKeys.countries.all() });
       void qc.invalidateQueries({ queryKey: prtyKeys.cities.all() });
+      void qc.invalidateQueries({ queryKey: prtyKeys.projects.all() });
       showToast.success({ title: "Country deleted" });
     },
   });

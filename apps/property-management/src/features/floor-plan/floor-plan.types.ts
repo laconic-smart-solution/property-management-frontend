@@ -1,0 +1,76 @@
+export type UnitType =
+  | "HOT_DESK"
+  | "DEDICATED_DESK"
+  | "MEETING_ROOM"
+  | "PRIVATE_OFFICE"
+  | "EVENT_SPACE"
+  | "PHONE_BOOTH";
+
+export type UnitCategory = "WORK" | "MEETING" | "EVENT" | "SUPPORT";
+
+export type UnitStatus = "AVAILABLE" | "MAINTENANCE" | "DISABLED";
+
+export interface BlockUnitData {
+  code: string;
+  name: string;
+  type: UnitType;
+  category: UnitCategory;
+  capacity: number;
+  is_reservable: boolean;
+  is_bookable: boolean;
+  need_approval: boolean;
+  status: UnitStatus;
+}
+
+export interface BlockData {
+  block_id: string;
+  unit_id: string | null;
+  pos_x: number;
+  pos_y: number;
+  width_m: number;
+  length_m: number;
+  rotation: number;
+  color: string;
+  unit_data: BlockUnitData | null;
+  group_id: string | null;
+  parent_block_id: string | null;
+  attach_edge: "TOP" | "RIGHT" | "BOTTOM" | "LEFT" | null;
+  attach_offset: number | null;
+}
+
+export interface LayoutJSON {
+  canvas: {
+    width_m: number;
+    height_m: number;
+    grid_size: number;
+  };
+  blocks: BlockData[];
+}
+
+export interface UnitPayload {
+  code: string;
+  name: string;
+  type: UnitType;
+  category: UnitCategory;
+  capacity: number;
+  total_area_sqm: number;
+  is_reservable: boolean;
+  is_bookable: boolean;
+  need_approval: boolean;
+  status: UnitStatus;
+  /** When set, the server updates this unit instead of creating a new one. */
+  existing_unit_id?: number;
+  blocks: {
+    block_id: string;
+    pos_x: number;
+    pos_y: number;
+    width_m: number;
+    length_m: number;
+    rotation: number;
+    parent_block_id: string | null;
+    attach_edge: string | null;
+    attach_offset: number | null;
+  }[];
+}
+
+export type EditorTool = "select" | "draw";

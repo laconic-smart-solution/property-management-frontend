@@ -6,7 +6,6 @@ export const buildingFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
   addressLine1: z.string().trim().min(1, "Address is required"),
   addressLine2: z.string().trim().optional(),
-  totalFloors: zFieldNumber(1, "At least one floor"),
   totalAreaSqm: zFieldNumber(0),
   status: z.enum(["ACTIVE", "CLOSED"]),
 });

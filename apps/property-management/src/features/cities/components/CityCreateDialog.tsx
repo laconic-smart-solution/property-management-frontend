@@ -62,7 +62,7 @@ export function CityCreateDialog({ open, onOpenChange, onCreated }: Props) {
       open={open}
       onOpenChange={onOpenChange}
       title="Add city"
-      description="Cities belong to a country. You can assign projects to a city after it exists."
+      description="Cities belong to a country (add countries from Properties → Countries if needed). You can assign projects to a city after it exists."
       footer={
         <DialogActions
           submitFormId={CITY_CREATE_FORM_ID}
