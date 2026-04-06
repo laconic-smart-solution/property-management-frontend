@@ -1,13 +1,20 @@
 import {
   Button,
+  EmptyState,
+  ErrorState,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "@repo/ui";
-import { Check, Plus, X } from "lucide-react";
+import { FloorPlanTab } from "@property-management/features/floor-plan/components/FloorPlanTab";
+import { Check, LayoutGrid, Package, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AppDrawer, DrawerFooterActions } from "@property-management/components/AppDrawer";
@@ -19,6 +26,7 @@ import { ServerPagedTable } from "@property-management/components/ServerPagedTab
 import { StatusBadge, statusToneFromLabel } from "@property-management/components/StatusBadge";
 import { UnitActionsMenu } from "@property-management/features/units/components/UnitActionsMenu";
 import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
+import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
 import { usePrtyBuilding } from "@property-management/shared/queries/prty-building.query";
 import { usePrtyFloor } from "@property-management/shared/queries/prty-floor.query";
@@ -59,6 +67,7 @@ function unitToUpdateBody(u: PrtyUnitDto) {
     floorId: u.floorId!,
     code: u.code ?? "",
     name: u.name ?? "",
+    layout: u.layout,
     type: (u.type ?? "HOT_DESK") as UnitTypeDto,
     category: (u.category ?? "WORK") as UnitCategoryDto,
     capacity: u.capacity,
@@ -157,12 +166,18 @@ export function FloorDetailPage() {
 
   if (projectId == null || buildingId == null || floorId == null) {
     return (
-      <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        Invalid link.{" "}
-        <Link to="/properties" className="font-medium text-primary hover:underline">
-          Properties
+      <ErrorState
+        variant="muted"
+        title="Invalid link"
+        description="The URL is missing a project, building, or floor id."
+      >
+        <Link
+          to="/properties"
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          Back to properties
         </Link>
-      </div>
+      </ErrorState>
     );
   }
 
@@ -175,10 +190,58 @@ export function FloorDetailPage() {
     );
   }
 
+  if (projectQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load project"
+        description={getApiErrorMessage(projectQuery.error)}
+        onRetry={() => void projectQuery.refetch()}
+      >
+        <Link
+          to="/properties"
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          Back to properties
+        </Link>
+      </ErrorState>
+    );
+  }
+
+  if (buildingQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load building"
+        description={getApiErrorMessage(buildingQuery.error)}
+        onRetry={() => void buildingQuery.refetch()}
+      >
+        <Link
+          to="/properties"
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          Back to properties
+        </Link>
+      </ErrorState>
+    );
+  }
+
+  if (floorQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load floor"
+        description={getApiErrorMessage(floorQuery.error)}
+        onRetry={() => void floorQuery.refetch()}
+      >
+        <Link
+          to="/properties"
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          Back to properties
+        </Link>
+      </ErrorState>
+    );
+  }
+
   if (
-    projectQuery.isError ||
-    buildingQuery.isError ||
-    floorQuery.isError ||
     !project ||
     !building ||
     !floor ||
@@ -189,12 +252,18 @@ export function FloorDetailPage() {
     building.projectId !== project.id
   ) {
     return (
-      <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        Floor not found.{" "}
-        <Link to="/properties" className="font-medium text-primary hover:underline">
-          Properties
+      <ErrorState
+        variant="muted"
+        title="Floor not found"
+        description="It may have been removed or the link is wrong."
+      >
+        <Link
+          to="/properties"
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          Back to properties
         </Link>
-      </div>
+      </ErrorState>
     );
   }
 
@@ -204,11 +273,6 @@ export function FloorDetailPage() {
   const pid = pr.id!;
   const bid = bd.id!;
   const fid = fl.id!;
-
-  function openCreateUnit() {
-    setUnitFormEditing(null);
-    setUnitFormOpen(true);
-  }
 
   function openEditUnit(u: PrtyUnitDto) {
     setUnitFormEditing(u);
@@ -369,52 +433,70 @@ export function FloorDetailPage() {
             <StatusBadge>{fl.status}</StatusBadge>
           </span>
         }
-        actions={
-          <Button type="button" onClick={openCreateUnit}>
-            <Plus className="size-4" />
-            Add Unit
-          </Button>
-        }
+        actions={null}
       />
 
-      <div className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap gap-4 text-sm text-stone-600">
-          <span>
-            <span className="text-stone-400">Floor #</span>{" "}
-            <span className="font-medium text-stone-900">
-              {fl.floorNumber}
-            </span>
-          </span>
-          <span>
-            <span className="text-stone-400">Area</span>{" "}
-            <span className="font-medium text-stone-900">
-              {fl.totalAreaSqm} sqm
-            </span>
-          </span>
-          <span>
-            <span className="text-stone-400">Max occupancy</span>{" "}
-            <span className="font-medium text-stone-900">
-              {fl.maxOccupancy}
-            </span>
-          </span>
-          <span>
-            <span className="text-stone-400">Status</span>{" "}
-            <StatusBadge>{fl.status}</StatusBadge>
-          </span>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
-          {Array.from(summary.entries()).map(([t, n]) => (
-            <span
-              key={t}
-              className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700"
-            >
-              {t.replaceAll("_", " ")}: {n}
-            </span>
+      <Tabs defaultValue="units">
+        <TabsList className="flex justify-start h-auto gap-2 rounded-none border-0 border-b border-stone-200 bg-transparent p-0 pb-2">
+          {[
+            { id: "units", label: "Units" },
+            { id: "floor-plan", label: "Floor plan" },
+          ].map((t) => (
+            <TabsTrigger key={t.id} value={t.id}>
+              {t.id === "floor-plan" ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <LayoutGrid className="size-4 text-stone-500" />
+                  {t.label}
+                </span>
+              ) : (
+                t.label
+              )}
+            </TabsTrigger>
           ))}
-        </div>
-      </div>
+        </TabsList>
 
-      <FilterBar
+        <TabsContent
+          value="units"
+          className="mt-6 space-y-6 focus-visible:ring-0"
+        >
+          <div className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap gap-4 text-sm text-stone-600">
+              <span>
+                <span className="text-stone-400">Floor #</span>{" "}
+                <span className="font-medium text-stone-900">
+                  {fl.floorNumber}
+                </span>
+              </span>
+              <span>
+                <span className="text-stone-400">Area</span>{" "}
+                <span className="font-medium text-stone-900">
+                  {fl.totalAreaSqm} sqm
+                </span>
+              </span>
+              <span>
+                <span className="text-stone-400">Plan size (m)</span>{" "}
+                <span className="font-medium text-stone-900">
+                  {fl.width ?? "—"} × {fl.length ?? "—"}
+                </span>
+              </span>
+              <span>
+                <span className="text-stone-400">Status</span>{" "}
+                <StatusBadge>{fl.status}</StatusBadge>
+              </span>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
+              {Array.from(summary.entries()).map(([t, n]) => (
+                <span
+                  key={t}
+                  className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700"
+                >
+                  {t.replaceAll("_", " ")}: {n}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <FilterBar
         left={
           <>
             <input
@@ -501,7 +583,25 @@ export function FloorDetailPage() {
           setUnitPage(1);
         }}
         isLoading={unitsPageQuery.isFetching}
+        empty={
+          <EmptyState
+            size="compact"
+            icon={Package}
+            title="No units on this floor"
+            description="Add units from the Floor plan tab: draw shapes, enter details, and save."
+            className="py-10"
+          />
+        }
       />
+        </TabsContent>
+
+        <TabsContent
+          value="floor-plan"
+          className="mt-6 focus-visible:ring-0"
+        >
+          <FloorPlanTab floor={fl} buildingId={bid} />
+        </TabsContent>
+      </Tabs>
 
       <AppDrawer
         open={Boolean(drawerUnit)}
@@ -667,7 +767,7 @@ export function FloorDetailPage() {
       </AppDrawer>
 
       <UnitFormDialog
-        open={unitFormOpen}
+        open={unitFormOpen && unitFormEditing != null}
         onOpenChange={(o) => {
           setUnitFormOpen(o);
           if (!o) setUnitFormEditing(null);

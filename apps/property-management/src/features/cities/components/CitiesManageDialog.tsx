@@ -1,5 +1,5 @@
-import { Button } from "@repo/ui";
-import { Trash2 } from "lucide-react";
+import { Button, EmptyState } from "@repo/ui";
+import { MapPin, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { AppDialog } from "@property-management/components/AppDialog";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
@@ -39,7 +39,13 @@ export function CitiesManageDialog({ open, onOpenChange }: Props) {
           {citiesQuery.isPending ? (
             <p className="p-4 text-sm text-stone-500">Loading cities…</p>
           ) : cities.length === 0 ? (
-            <p className="p-4 text-sm text-stone-500">No cities yet.</p>
+            <EmptyState
+              size="compact"
+              icon={MapPin}
+              title="No cities yet"
+              description="Add a city from the project filters when you create a project."
+              className="border-0 bg-transparent shadow-none"
+            />
           ) : (
             <ul className="divide-y divide-stone-100">
               {cities.map((c) => (

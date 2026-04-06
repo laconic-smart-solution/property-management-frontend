@@ -1,4 +1,13 @@
-import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
+import {
+  Button,
+  Checkbox,
+  EmptyState,
+  ErrorState,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@repo/ui";
 import { Building2, Layers3, Plus, Shapes } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -21,6 +30,7 @@ import { BuildingFormDialog } from "@property-management/features/buildings/comp
 import { ProjectDetailSkeleton } from "@property-management/features/projects/components/ProjectDetailSkeleton";
 import { ProjectFormDialog } from "@property-management/features/projects/components/ProjectFormDialog";
 import { usePrtyProjectMetrics } from "@property-management/features/projects/hooks/use-prty-project-metrics";
+import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
 import {
   useDeletePrtyBuilding,
@@ -30,12 +40,22 @@ import {
   useCreatePrtyFacility,
   useDeletePrtyFacility,
   usePrtyFacilities,
+  useUpdatePrtyFacility,
 } from "@property-management/shared/queries/prty-facility.query";
 import { usePrtyProject } from "@property-management/shared/queries/prty-project.query";
 import type { PrtyBuildingDto } from "@property-management/shared/types/prty-api.types";
 import type { PrtyFacilityDto } from "@property-management/shared/types/prty-api.types";
-import type { FacilityTypeDto } from "@property-management/shared/types/prty-api.types";
+import type {
+  FacilityStatusDto,
+  FacilityTypeDto,
+} from "@property-management/shared/types/prty-api.types";
 import { FacilityType } from "@property-management/types/erd";
+
+const FACILITY_STATUSES: FacilityStatusDto[] = [
+  "ACTIVE",
+  "MAINTENANCE",
+  "CLOSED",
+];
 
 export function ProjectDetailPage() {
   const { projectId: projectIdParam = "" } = useParams();
@@ -62,6 +82,7 @@ export function ProjectDetailPage() {
   );
 
   const createFacility = useCreatePrtyFacility();
+  const updateFacility = useUpdatePrtyFacility();
   const deleteFacility = useDeletePrtyFacility();
   const deleteBuilding = useDeletePrtyBuilding();
 
@@ -81,23 +102,34 @@ export function ProjectDetailPage() {
   const [buildingPendingDelete, setBuildingPendingDelete] =
     useState<PrtyBuildingDto | null>(null);
   const [facilityModal, setFacilityModal] = useState(false);
+  const [facilityEditing, setFacilityEditing] = useState<PrtyFacilityDto | null>(
+    null,
+  );
   const [facilityPendingDelete, setFacilityPendingDelete] =
     useState<PrtyFacilityDto | null>(null);
 
   const [fName, setFName] = useState("");
   const [fType, setFType] = useState<FacilityTypeDto>("GYM");
+  const [fLocation, setFLocation] = useState("");
+  const [fCapacity, setFCapacity] = useState("");
+  const [fReservable, setFReservable] = useState(true);
+  const [fHours, setFHours] = useState("");
+  const [fStatus, setFStatus] = useState<FacilityStatusDto>("ACTIVE");
 
   if (projectId === undefined) {
     return (
-      <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        Invalid project id.{" "}
+      <ErrorState
+        variant="muted"
+        title="Invalid project id"
+        description="Check the URL or return to the property list."
+      >
         <Link
           to="/properties"
-          className="font-medium text-primary hover:underline"
+          className="text-sm font-medium text-primary hover:underline"
         >
           Back to properties
         </Link>
-      </div>
+      </ErrorState>
     );
   }
 
@@ -105,17 +137,37 @@ export function ProjectDetailPage() {
     return <ProjectDetailSkeleton />;
   }
 
-  if (projectQuery.isError || !project || project.id == null) {
+  if (projectQuery.isError) {
     return (
-      <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        Project not found.{" "}
+      <ErrorState
+        title="Could not load project"
+        description={getApiErrorMessage(projectQuery.error)}
+        onRetry={() => void projectQuery.refetch()}
+      >
         <Link
           to="/properties"
-          className="font-medium text-primary hover:underline"
+          className="text-sm font-medium text-primary hover:underline"
         >
           Back to properties
         </Link>
-      </div>
+      </ErrorState>
+    );
+  }
+
+  if (!project || project.id == null) {
+    return (
+      <ErrorState
+        variant="muted"
+        title="Project not found"
+        description="It may have been removed or the link is outdated."
+      >
+        <Link
+          to="/properties"
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          Back to properties
+        </Link>
+      </ErrorState>
     );
   }
 
@@ -127,18 +179,63 @@ export function ProjectDetailPage() {
     setBuildingFormOpen(true);
   }
 
-  async function saveFacility() {
-    if (!fName.trim()) return;
-    await createFacility.mutateAsync({
-      projectId: pid,
-      name: fName.trim(),
-      type: fType,
-      reservable: true,
-      status: "ACTIVE",
-    });
-    setFacilityModal(false);
+  function resetFacilityForm() {
     setFName("");
     setFType("GYM");
+    setFLocation("");
+    setFCapacity("");
+    setFReservable(true);
+    setFHours("");
+    setFStatus("ACTIVE");
+  }
+
+  function openAddFacility() {
+    setFacilityEditing(null);
+    resetFacilityForm();
+    setFacilityModal(true);
+  }
+
+  function openEditFacility(f: PrtyFacilityDto) {
+    setFacilityEditing(f);
+    setFName(f.name ?? "");
+    setFType(f.type ?? "GYM");
+    setFLocation(f.locationDescription ?? "");
+    setFCapacity(f.capacity != null ? String(f.capacity) : "");
+    setFReservable(f.reservable ?? true);
+    setFHours(f.operatingHours ?? "");
+    setFStatus(f.status ?? "ACTIVE");
+    setFacilityModal(true);
+  }
+
+  async function saveFacility() {
+    if (!fName.trim()) return;
+    const capRaw = fCapacity.trim();
+    const capNum =
+      capRaw === "" ? undefined : Number.parseInt(capRaw, 10);
+    if (capRaw !== "" && !Number.isFinite(capNum)) return;
+
+    const base = {
+      projectId: facilityEditing?.projectId ?? pid,
+      name: fName.trim(),
+      type: fType,
+      locationDescription: fLocation.trim() || undefined,
+      capacity: capNum,
+      reservable: fReservable,
+      operatingHours: fHours.trim() || undefined,
+      status: fStatus,
+    };
+
+    if (facilityEditing?.id != null) {
+      await updateFacility.mutateAsync({
+        id: facilityEditing.id,
+        body: base,
+      });
+    } else {
+      await createFacility.mutateAsync(base);
+    }
+    setFacilityModal(false);
+    setFacilityEditing(null);
+    resetFacilityForm();
   }
 
   const buildingColumns: Column<PrtyBuildingDto>[] = [
@@ -174,8 +271,8 @@ export function ProjectDetailPage() {
       id: "floors",
       header: "Floors",
       sortable: true,
-      sortValue: (r) => r.totalFloors ?? 0,
-      cell: (r) => <span>{r.totalFloors}</span>,
+      sortValue: (r) => r.totalFloorCount ?? 0,
+      cell: (r) => <span>{r.totalFloorCount ?? "—"}</span>,
     },
     {
       id: "area",
@@ -225,18 +322,42 @@ export function ProjectDetailPage() {
       cell: (r) => <StatusBadge tone="neutral">{r.type}</StatusBadge>,
     },
     {
+      id: "status",
+      header: "Status",
+      sortable: true,
+      sortValue: (r) => r.status ?? "",
+      cell: (r) => <StatusBadge>{r.status ?? "—"}</StatusBadge>,
+    },
+    {
+      id: "reservable",
+      header: "Reservable",
+      sortable: true,
+      sortValue: (r) => (r.reservable ? 1 : 0),
+      cell: (r) => (r.reservable ? "Yes" : "No"),
+    },
+    {
       id: "actions",
       header: "Actions",
-      className: "w-40",
+      className: "w-44 text-right",
       cell: (r) => (
-        <Button
-          type="button"
-          size="sm"
-          variant="destructive"
-          onClick={() => setFacilityPendingDelete(r)}
-        >
-          Delete
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => openEditFacility(r)}
+          >
+            Edit
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="destructive"
+            onClick={() => setFacilityPendingDelete(r)}
+          >
+            Delete
+          </Button>
+        </div>
       ),
     },
   ];
@@ -364,7 +485,13 @@ export function ProjectDetailPage() {
             </h3>
             <div className="flex flex-wrap gap-2">
               {projectFacilities.length === 0 ? (
-                <p className="text-sm text-stone-500">No facilities yet.</p>
+                <EmptyState
+                  size="compact"
+                  icon={Shapes}
+                  title="No facilities yet"
+                  description="Add facilities from the Facilities tab."
+                  className="w-full border-0 bg-transparent shadow-none"
+                />
               ) : (
                 projectFacilities.map((f) => (
                   <span
@@ -398,9 +525,13 @@ export function ProjectDetailPage() {
             }}
             isLoading={buildingsPageQuery.isFetching}
             empty={
-              <p className="py-8 text-center text-sm text-stone-500">
-                No buildings for this project yet.
-              </p>
+              <EmptyState
+                size="compact"
+                icon={Building2}
+                title="No buildings yet"
+                description="Add a building to start organizing floors and units."
+                className="py-10"
+              />
             }
           />
         </TabsContent>
@@ -410,14 +541,7 @@ export function ProjectDetailPage() {
           className="mt-6 space-y-4 focus-visible:ring-0"
         >
           <div className="flex justify-end">
-            <Button
-              type="button"
-              onClick={() => {
-                setFName("");
-                setFType("GYM");
-                setFacilityModal(true);
-              }}
-            >
+            <Button type="button" onClick={openAddFacility}>
               <Plus className="size-4" />
               Add Facility
             </Button>
@@ -427,9 +551,13 @@ export function ProjectDetailPage() {
             rows={projectFacilities}
             getRowKey={(r) => String(r.id)}
             empty={
-              <p className="py-8 text-center text-sm text-stone-500">
-                No facilities yet.
-              </p>
+              <EmptyState
+                size="compact"
+                icon={Shapes}
+                title="No facilities yet"
+                description="Create a facility to track amenities for this project."
+                className="py-10"
+              />
             }
           />
         </TabsContent>
@@ -491,14 +619,25 @@ export function ProjectDetailPage() {
 
       <AppDialog
         open={facilityModal}
-        onOpenChange={setFacilityModal}
-        title="Add facility"
+        onOpenChange={(open) => {
+          setFacilityModal(open);
+          if (!open) {
+            setFacilityEditing(null);
+            resetFacilityForm();
+          }
+        }}
+        title={facilityEditing ? "Edit facility" : "Add facility"}
+        description="Facilities belong to this project (e.g. gym, parking)."
         footer={
           <DialogActions
-            onCancel={() => setFacilityModal(false)}
+            onCancel={() => {
+              setFacilityModal(false);
+              setFacilityEditing(null);
+              resetFacilityForm();
+            }}
             onSave={() => void saveFacility()}
-            saveLabel="Add facility"
-            saving={createFacility.isPending}
+            saveLabel={facilityEditing ? "Save changes" : "Add facility"}
+            saving={createFacility.isPending || updateFacility.isPending}
           />
         }
       >
@@ -517,6 +656,53 @@ export function ProjectDetailPage() {
               ))}
             </select>
           </Field>
+          <TextField
+            label="Location"
+            value={fLocation}
+            onChange={setFLocation}
+            placeholder="e.g. Level 3, west wing"
+          />
+          <TextField
+            label="Capacity"
+            value={fCapacity}
+            onChange={setFCapacity}
+            placeholder="Optional headcount"
+            type="number"
+          />
+          <TextField
+            label="Operating hours"
+            value={fHours}
+            onChange={setFHours}
+            placeholder="e.g. Mon–Fri 6:00–22:00"
+          />
+          <Field label="Status" required>
+            <select
+              className="h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm shadow-sm"
+              value={fStatus}
+              onChange={(e) =>
+                setFStatus(e.target.value as FacilityStatusDto)
+              }
+            >
+              {FACILITY_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="facility-reservable"
+              checked={fReservable}
+              onCheckedChange={(v) => setFReservable(v === true)}
+            />
+            <label
+              htmlFor="facility-reservable"
+              className="text-sm font-medium text-stone-700"
+            >
+              Reservable
+            </label>
+          </div>
         </div>
       </AppDialog>
     </div>

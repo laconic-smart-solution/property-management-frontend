@@ -1,4 +1,9 @@
-import { Button, Input } from "@repo/ui";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  Input,
+} from "@repo/ui";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +21,7 @@ import {
 import { useDebounce, usePagination, useUrlQueryParam } from "@repo/hooks";
 import {
   Building2,
+  Globe,
   LayoutGrid,
   MoreHorizontal,
   Pencil,
@@ -26,7 +32,6 @@ import {
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
-import { EmptyState } from "@property-management/components/EmptyState";
 import {
   FilterBar,
   type FilterChip,
@@ -40,9 +45,12 @@ import {
 import { StatusBadge } from "@property-management/components/StatusBadge";
 import { CitiesManageDialog } from "@property-management/features/cities/components/CitiesManageDialog";
 import { CityCreateDialog } from "@property-management/features/cities/components/CityCreateDialog";
+import { CountriesManageDialog } from "@property-management/features/countries/components/CountriesManageDialog";
+import { CountryCreateDialog } from "@property-management/features/countries/components/CountryCreateDialog";
 import { ProjectFormDialog } from "@property-management/features/projects/components/ProjectFormDialog";
 import { ProjectListSkeleton } from "@property-management/features/projects/components/ProjectListSkeleton";
 import { usePrtyProjectsAggregates } from "@property-management/features/projects/hooks/use-prty-projects-aggregates";
+import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
 import { usePrtyCities } from "@property-management/shared/queries/prty-geo.query";
 import {
   useDeletePrtyProject,
@@ -141,6 +149,8 @@ export function ProjectListPage() {
     useState<PrtyProjectDto | null>(null);
   const [cityCreateOpen, setCityCreateOpen] = useState(false);
   const [cityManageOpen, setCityManageOpen] = useState(false);
+  const [countryCreateOpen, setCountryCreateOpen] = useState(false);
+  const [countryManageOpen, setCountryManageOpen] = useState(false);
 
   const chips = useMemo((): FilterChip[] => {
     const out: FilterChip[] = [];
@@ -306,9 +316,11 @@ export function ProjectListPage() {
           breadcrumbs={[{ label: "Properties", to: "/properties" }]}
           title="Properties"
         />
-        <div className="rounded-lg border border-red-200 bg-red-50/80 p-6 text-sm text-red-900">
-          Could not load projects. Check the API base URL and try again.
-        </div>
+        <ErrorState
+          title="Could not load projects"
+          description={getApiErrorMessage(projectsPageQuery.error)}
+          onRetry={() => void projectsPageQuery.refetch()}
+        />
       </div>
     );
   }
@@ -377,6 +389,25 @@ export function ProjectListPage() {
                 </SelectItem>
               </SelectContent>
             </Select>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" className="h-9 gap-1.5">
+                  <Globe className="size-4" aria-hidden />
+                  Countries
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem
+                  className="font-medium text-primary"
+                  onSelect={() => setCountryCreateOpen(true)}
+                >
+                  + Add new country
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setCountryManageOpen(true)}>
+                  Manage countries…
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         }
         right={
@@ -426,30 +457,45 @@ export function ProjectListPage() {
           }}
           isLoading={projectsPageQuery.isFetching}
           empty={
-            <EmptyState
-              icon={Building2}
-              title="No projects match"
-              description="Try another page, search, or filters—or create a project."
-              actionLabel="Add your first project"
-              onAction={openCreate}
-            />
+            <div className="space-y-4">
+              <EmptyState
+                icon={Building2}
+                title="No projects match"
+                description="Try another page, search, or filters—or create a project."
+              />
+              <div className="flex justify-center">
+                <Button type="button" onClick={openCreate}>
+                  <Plus className="size-4" />
+                  Add your first project
+                </Button>
+              </div>
+            </div>
           }
         />
       ) : (
         <div className="space-y-4">
           <div className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
             {rows.length === 0 ? (
-              <EmptyState
-                icon={Building2}
-                title="No projects match"
-                description="Try adjusting filters or search."
-                actionLabel="Clear filters"
-                onAction={() => {
-                  setNameFilter("");
-                  setStatusFilter("");
-                  setCityIdFilter("");
-                }}
-              />
+              <div className="space-y-4 p-4">
+                <EmptyState
+                  icon={Building2}
+                  title="No projects match"
+                  description="Try adjusting filters or search."
+                />
+                <div className="flex justify-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setNameFilter("");
+                      setStatusFilter("");
+                      setCityIdFilter("");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                </div>
+              </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-3">
                 {rows.map((p) => (
@@ -534,6 +580,16 @@ export function ProjectListPage() {
       <CitiesManageDialog
         open={cityManageOpen}
         onOpenChange={setCityManageOpen}
+      />
+
+      <CountryCreateDialog
+        open={countryCreateOpen}
+        onOpenChange={setCountryCreateOpen}
+      />
+
+      <CountriesManageDialog
+        open={countryManageOpen}
+        onOpenChange={setCountryManageOpen}
       />
     </div>
   );

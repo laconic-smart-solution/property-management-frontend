@@ -1205,6 +1205,9 @@
             "type": "string",
             "minLength": 1
           },
+          "layout": {
+            "type": "string"
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -1298,6 +1301,9 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "layout": {
             "type": "string"
           },
           "type": {
@@ -1443,12 +1449,17 @@
             "type": "string",
             "minLength": 1
           },
+          "layout": {
+            "type": "string"
+          },
           "totalAreaSqm": {
             "type": "number"
           },
-          "maxOccupancy": {
-            "type": "integer",
-            "format": "int32"
+          "width": {
+            "type": "number"
+          },
+          "length": {
+            "type": "number"
           },
           "status": {
             "type": "string",
@@ -1505,12 +1516,17 @@
           "displayName": {
             "type": "string"
           },
+          "layout": {
+            "type": "string"
+          },
           "totalAreaSqm": {
             "type": "number"
           },
-          "maxOccupancy": {
-            "type": "integer",
-            "format": "int32"
+          "width": {
+            "type": "number"
+          },
+          "length": {
+            "type": "number"
           },
           "status": {
             "type": "string",
@@ -1798,10 +1814,6 @@
           "addressLine2": {
             "type": "string"
           },
-          "totalFloors": {
-            "type": "integer",
-            "format": "int32"
-          },
           "totalAreaSqm": {
             "type": "number"
           },
@@ -1865,10 +1877,6 @@
           "addressLine2": {
             "type": "string"
           },
-          "totalFloors": {
-            "type": "integer",
-            "format": "int32"
-          },
           "totalAreaSqm": {
             "type": "number"
           },
@@ -1900,6 +1908,9 @@
           "name": {
             "type": "string",
             "minLength": 1
+          },
+          "layout": {
+            "type": "string"
           },
           "type": {
             "type": "string",
@@ -1960,6 +1971,9 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "layout": {
             "type": "string"
           },
           "type": {
@@ -2145,12 +2159,17 @@
             "type": "string",
             "minLength": 1
           },
+          "layout": {
+            "type": "string"
+          },
           "totalAreaSqm": {
             "type": "number"
           },
-          "maxOccupancy": {
-            "type": "integer",
-            "format": "int32"
+          "width": {
+            "type": "number"
+          },
+          "length": {
+            "type": "number"
           },
           "status": {
             "type": "string",
@@ -2173,13 +2192,18 @@
           "displayName": {
             "type": "string"
           },
+          "layout": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "length": {
+            "type": "number"
+          },
           "status": {
             "type": "string",
             "enum": ["ACTIVE", "RESTRICTED", "CLOSED"]
-          },
-          "maxOccupancy": {
-            "type": "integer",
-            "format": "int32"
           }
         }
       },
@@ -2502,10 +2526,6 @@
           },
           "addressLine2": {
             "type": "string"
-          },
-          "totalFloors": {
-            "type": "integer",
-            "format": "int32"
           },
           "totalAreaSqm": {
             "type": "number"

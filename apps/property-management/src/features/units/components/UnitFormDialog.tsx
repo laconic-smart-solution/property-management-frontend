@@ -17,10 +17,7 @@ import {
   type UnitFormValues,
 } from "@property-management/features/units/schemas/unit-form.schema";
 import type { z } from "zod";
-import {
-  useCreatePrtyUnit,
-  useUpdatePrtyUnit,
-} from "@property-management/shared/queries/prty-unit.query";
+import { useUpdatePrtyUnit } from "@property-management/shared/queries/prty-unit.query";
 import type { PrtyUnitDto } from "@property-management/shared/types/prty-api.types";
 import { UnitCategory, UnitStatus, UnitType } from "@property-management/types/erd";
 
@@ -45,11 +42,11 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   floorId: number;
+  /** Create units from the floor plan canvas; this dialog only edits existing units. */
   editing: PrtyUnitDto | null;
 };
 
 export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) {
-  const create = useCreatePrtyUnit();
   const update = useUpdatePrtyUnit();
 
   const form = useForm<z.input<typeof unitFormSchema>, unknown, UnitFormValues>({
@@ -103,14 +100,16 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
     });
   }, [open, editing, form]);
 
-  const saving = create.isPending || update.isPending;
+  const saving = update.isPending;
 
   const formForFields = form as unknown as UseFormReturn<z.input<typeof unitFormSchema>>;
 
   async function onSubmit(values: UnitFormValues) {
+    if (editing?.id == null) return;
     const body = {
       code: values.code.trim(),
       name: values.name.trim(),
+      layout: editing.layout,
       type: values.type,
       category: values.category,
       capacity: values.capacity,
@@ -120,14 +119,10 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       needApproval: values.needApproval,
       status: values.status,
     };
-    if (editing?.id != null) {
-      await update.mutateAsync({
-        id: editing.id,
-        body: { floorId: editing.floorId ?? floorId, ...body },
-      });
-    } else {
-      await create.mutateAsync({ floorId, ...body });
-    }
+    await update.mutateAsync({
+      id: editing.id,
+      body: { floorId: editing.floorId ?? floorId, ...body },
+    });
     onOpenChange(false);
   }
 
@@ -135,12 +130,12 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
     <AppDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={editing ? "Edit unit" : "Add unit"}
+      title="Edit unit"
       footer={
         <DialogActions
           submitFormId={UNIT_FORM_ID}
           onCancel={() => onOpenChange(false)}
-          saveLabel={editing ? "Save changes" : "Create unit"}
+          saveLabel="Save changes"
           saving={saving}
         />
       }

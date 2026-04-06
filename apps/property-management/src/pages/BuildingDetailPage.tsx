@@ -5,6 +5,8 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  EmptyState,
+  ErrorState,
   Skeleton,
   Tabs,
   TabsContent,
@@ -23,6 +25,7 @@ import { StatusBadge } from "@property-management/components/StatusBadge";
 import { BuildingFormDialog } from "@property-management/features/buildings/components/BuildingFormDialog";
 import { FloorActionsMenu } from "@property-management/features/floors/components/FloorActionsMenu";
 import { FloorFormDialog } from "@property-management/features/floors/components/FloorFormDialog";
+import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
 import {
   useDeletePrtyBuilding,
@@ -101,15 +104,18 @@ export function BuildingDetailPage() {
 
   if (projectId == null || buildingId == null) {
     return (
-      <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        Invalid link.{" "}
+      <ErrorState
+        variant="muted"
+        title="Invalid link"
+        description="The URL is missing a project or building id."
+      >
         <Link
           to="/properties"
-          className="font-medium text-primary hover:underline"
+          className="text-sm font-medium text-primary hover:underline"
         >
-          Properties
+          Back to properties
         </Link>
-      </div>
+      </ErrorState>
     );
   }
 
@@ -122,9 +128,41 @@ export function BuildingDetailPage() {
     );
   }
 
+  if (projectQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load project"
+        description={getApiErrorMessage(projectQuery.error)}
+        onRetry={() => void projectQuery.refetch()}
+      >
+        <Link
+          to="/properties"
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          Back to properties
+        </Link>
+      </ErrorState>
+    );
+  }
+
+  if (buildingQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load building"
+        description={getApiErrorMessage(buildingQuery.error)}
+        onRetry={() => void buildingQuery.refetch()}
+      >
+        <Link
+          to="/properties"
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          Back to properties
+        </Link>
+      </ErrorState>
+    );
+  }
+
   if (
-    projectQuery.isError ||
-    buildingQuery.isError ||
     !project ||
     !building ||
     project.id == null ||
@@ -132,15 +170,18 @@ export function BuildingDetailPage() {
     building.projectId !== project.id
   ) {
     return (
-      <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        Building not found.{" "}
+      <ErrorState
+        variant="muted"
+        title="Building not found"
+        description="It may have been removed or the link is wrong."
+      >
         <Link
           to="/properties"
-          className="font-medium text-primary hover:underline"
+          className="text-sm font-medium text-primary hover:underline"
         >
-          Properties
+          Back to properties
         </Link>
-      </div>
+      </ErrorState>
     );
   }
 
@@ -179,11 +220,15 @@ export function BuildingDetailPage() {
       cell: (r) => r.totalAreaSqm,
     },
     {
-      id: "occ",
-      header: "Max Occupancy",
+      id: "size",
+      header: "Plan (m)",
       sortable: true,
-      sortValue: (r) => r.maxOccupancy ?? 0,
-      cell: (r) => r.maxOccupancy,
+      sortValue: (r) => (r.width ?? 0) * (r.length ?? 0),
+      cell: (r) => (
+        <span className="text-stone-600">
+          {r.width ?? "—"} × {r.length ?? "—"}
+        </span>
+      ),
     },
     {
       id: "units",
@@ -321,10 +366,10 @@ export function BuildingDetailPage() {
               </div>
               <div>
                 <dt className="text-xs uppercase tracking-wide text-stone-500">
-                  Total floors
+                  Floors (count)
                 </dt>
                 <dd className="text-sm font-medium text-stone-900">
-                  {bd.totalFloors}
+                  {bd.totalFloorCount ?? floors.length}
                 </dd>
               </div>
               <div>
@@ -348,8 +393,8 @@ export function BuildingDetailPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              label="Total Floors"
-              value={bd.totalFloors ?? floors.length}
+              label="Total floors"
+              value={bd.totalFloorCount ?? floors.length}
               icon={Layers3}
             />
             <StatCard
@@ -401,9 +446,13 @@ export function BuildingDetailPage() {
             }}
             isLoading={floorsPageQuery.isFetching}
             empty={
-              <p className="py-8 text-center text-sm text-stone-500">
-                No floors yet.
-              </p>
+              <EmptyState
+                size="compact"
+                icon={Layers3}
+                title="No floors yet"
+                description="Add a floor to organize units on this building."
+                className="py-10"
+              />
             }
           />
         </TabsContent>

@@ -60,9 +60,10 @@ export type PrtyBuildingDto = {
   name?: string;
   addressLine1?: string;
   addressLine2?: string;
-  totalFloors?: number;
   totalAreaSqm?: number;
   status?: BuildingStatusDto;
+  totalFloorCount?: number;
+  totalUnitCount?: number;
 };
 
 export type PrtyFloorDto = {
@@ -73,9 +74,12 @@ export type PrtyFloorDto = {
   buildingCode?: string;
   floorNumber?: number;
   displayName?: string;
+  layout?: string;
   totalAreaSqm?: number;
-  maxOccupancy?: number;
+  width?: number;
+  length?: number;
   status?: FloorStatusDto;
+  totalUnitCount?: number;
 };
 
 export type PrtyUnitDto = {
@@ -86,6 +90,7 @@ export type PrtyUnitDto = {
   floorDisplayName?: string;
   code?: string;
   name?: string;
+  layout?: string;
   type?: UnitTypeDto;
   category?: UnitCategoryDto;
   capacity?: number;
@@ -164,7 +169,6 @@ export type PrtyBuildingCreateRequest = {
   name: string;
   addressLine1?: string;
   addressLine2?: string;
-  totalFloors?: number;
   totalAreaSqm?: number;
   status: BuildingStatusDto;
 };
@@ -175,7 +179,6 @@ export type PrtyBuildingUpdateRequest = {
   name: string;
   addressLine1?: string;
   addressLine2?: string;
-  totalFloors?: number;
   totalAreaSqm?: number;
   status: BuildingStatusDto;
 };
@@ -184,8 +187,10 @@ export type PrtyFloorCreateRequest = {
   buildingId: number;
   floorNumber: number;
   displayName: string;
+  layout?: string;
   totalAreaSqm?: number;
-  maxOccupancy?: number;
+  width?: number;
+  length?: number;
   status: FloorStatusDto;
 };
 
@@ -193,8 +198,10 @@ export type PrtyFloorUpdateRequest = {
   buildingId: number;
   floorNumber: number;
   displayName: string;
+  layout?: string;
   totalAreaSqm?: number;
-  maxOccupancy?: number;
+  width?: number;
+  length?: number;
   status: FloorStatusDto;
 };
 
@@ -202,6 +209,7 @@ export type PrtyUnitCreateRequest = {
   floorId: number;
   code: string;
   name: string;
+  layout?: string;
   type: UnitTypeDto;
   category: UnitCategoryDto;
   capacity?: number;
@@ -216,6 +224,7 @@ export type PrtyUnitUpdateRequest = {
   floorId: number;
   code: string;
   name: string;
+  layout?: string;
   type: UnitTypeDto;
   category: UnitCategoryDto;
   capacity?: number;
@@ -293,8 +302,10 @@ export type PrtyFloorFilter = {
   buildingId?: number;
   floorNumber?: number;
   displayName?: string;
+  layout?: string;
+  width?: number;
+  length?: number;
   status?: FloorStatusDto;
-  maxOccupancy?: number;
 };
 
 export type PrtyFloorPageRequest = {
@@ -309,6 +320,7 @@ export type PrtyUnitFilter = {
   floorId?: number;
   code?: string;
   name?: string;
+  layout?: string;
   type?: UnitTypeDto;
   category?: UnitCategoryDto;
   status?: UnitStatusDto;

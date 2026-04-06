@@ -43,7 +43,8 @@ export function FloorFormDialog({ open, onOpenChange, buildingId, editing }: Pro
       floorNumber: "1",
       displayName: "",
       totalAreaSqm: "500",
-      maxOccupancy: "80",
+      width: "40",
+      length: "30",
       status: "ACTIVE",
     },
   });
@@ -55,7 +56,8 @@ export function FloorFormDialog({ open, onOpenChange, buildingId, editing }: Pro
         floorNumber: String(editing.floorNumber ?? 0),
         displayName: editing.displayName ?? "",
         totalAreaSqm: String(editing.totalAreaSqm ?? 0),
-        maxOccupancy: String(editing.maxOccupancy ?? 0),
+        width: String(editing.width ?? 40),
+        length: String(editing.length ?? 30),
         status: editing.status ?? "ACTIVE",
       });
       return;
@@ -64,7 +66,8 @@ export function FloorFormDialog({ open, onOpenChange, buildingId, editing }: Pro
       floorNumber: "1",
       displayName: "",
       totalAreaSqm: "500",
-      maxOccupancy: "80",
+      width: "40",
+      length: "30",
       status: "ACTIVE",
     });
   }, [open, editing, form]);
@@ -78,7 +81,8 @@ export function FloorFormDialog({ open, onOpenChange, buildingId, editing }: Pro
       floorNumber: values.floorNumber,
       displayName: values.displayName.trim(),
       totalAreaSqm: values.totalAreaSqm,
-      maxOccupancy: values.maxOccupancy,
+      width: values.width,
+      length: values.length,
       status: values.status,
     };
     if (editing?.id != null) {
@@ -140,8 +144,15 @@ export function FloorFormDialog({ open, onOpenChange, buildingId, editing }: Pro
           />
           <FormTextInput
             form={formForFields}
-            name="maxOccupancy"
-            label="Max occupancy"
+            name="width"
+            label="Floor plan width (m)"
+            required
+            type="number"
+          />
+          <FormTextInput
+            form={formForFields}
+            name="length"
+            label="Floor plan length (m)"
             required
             type="number"
           />
