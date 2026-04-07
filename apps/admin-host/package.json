@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@repo/property-management": "workspace:*",
+    "@repo/tenant-management": "workspace:*",
     "@repo/ui": "workspace:*",
     "lucide-react": "^0.487.0",
     "react": "^19.0.0",

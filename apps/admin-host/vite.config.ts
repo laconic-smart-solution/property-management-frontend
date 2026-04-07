@@ -16,6 +16,10 @@ export default defineConfig({
         __dirname,
         "../property-management/src",
       ),
+      "@tenant-management": path.resolve(
+        __dirname,
+        "../tenant-management/src",
+      ),
     },
     dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   },
