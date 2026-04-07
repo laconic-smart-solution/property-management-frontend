@@ -11,6 +11,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@repo/auth-shared": "workspace:*",
+    "@repo/auth-ui": "workspace:*",
     "@repo/property-management": "workspace:*",
     "@repo/tenant-management": "workspace:*",
     "@repo/ui": "workspace:*",

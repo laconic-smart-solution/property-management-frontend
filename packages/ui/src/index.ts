@@ -88,6 +88,17 @@ export { Slider } from "./components/ui/slider";
 export { Toaster } from "./components/ui/sonner";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
 export { Textarea } from "./components/ui/textarea";
+export {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuIndicator,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+  NavigationMenuViewport,
+  navigationMenuTriggerStyle,
+} from "./components/ui/navigation-menu";
 export { Modal, type ModalProps } from "./Modal";
 export { showToast, type ToastOptions } from "./lib/show-toast";
 export { cn } from "./lib/utils";

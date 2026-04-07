@@ -1256,6 +1256,38 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@radix-ui/react-navigation-menu@npm:^1.2.14":
+  version: 1.2.14
+  resolution: "@radix-ui/react-navigation-menu@npm:1.2.14"
+  dependencies:
+    "@radix-ui/primitive": "npm:1.1.3"
+    "@radix-ui/react-collection": "npm:1.1.7"
+    "@radix-ui/react-compose-refs": "npm:1.1.2"
+    "@radix-ui/react-context": "npm:1.1.2"
+    "@radix-ui/react-direction": "npm:1.1.1"
+    "@radix-ui/react-dismissable-layer": "npm:1.1.11"
+    "@radix-ui/react-id": "npm:1.1.1"
+    "@radix-ui/react-presence": "npm:1.1.5"
+    "@radix-ui/react-primitive": "npm:2.1.3"
+    "@radix-ui/react-use-callback-ref": "npm:1.1.1"
+    "@radix-ui/react-use-controllable-state": "npm:1.2.2"
+    "@radix-ui/react-use-layout-effect": "npm:1.1.1"
+    "@radix-ui/react-use-previous": "npm:1.1.1"
+    "@radix-ui/react-visually-hidden": "npm:1.2.3"
+  peerDependencies:
+    "@types/react": "*"
+    "@types/react-dom": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+    "@types/react-dom":
+      optional: true
+  checksum: 10c0/c06ca983fc99bf37f09101b1f423def413e5b7437308e519c878180411a12f837a6a3b293b873293b06e68ca60294597da0f2bf0321efaf9028ab4144e13187e
+  languageName: node
+  linkType: hard
+
 "@radix-ui/react-popover@npm:^1.1.15":
   version: 1.1.15
   resolution: "@radix-ui/react-popover@npm:1.1.15"
@@ -1698,6 +1730,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@repo/admin-host@workspace:apps/admin-host"
   dependencies:
+    "@repo/auth-shared": "workspace:*"
+    "@repo/auth-ui": "workspace:*"
     "@repo/config": "workspace:*"
     "@repo/property-management": "workspace:*"
     "@repo/tenant-management": "workspace:*"
@@ -1714,10 +1748,82 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@repo/auth-app@workspace:apps/auth-app":
+  version: 0.0.0-use.local
+  resolution: "@repo/auth-app@workspace:apps/auth-app"
+  dependencies:
+    "@repo/auth-ui": "workspace:*"
+    "@repo/config": "workspace:*"
+    "@repo/ui": "workspace:*"
+    "@types/react": "npm:^19.0.0"
+    "@types/react-dom": "npm:^19.0.0"
+    "@vitejs/plugin-react": "npm:^4.4.1"
+    lucide-react: "npm:^0.487.0"
+    react: "npm:^19.0.0"
+    react-dom: "npm:^19.0.0"
+    react-router-dom: "npm:^6.30.1"
+    typescript: "npm:^5.7.3"
+    vite: "npm:^6.2.5"
+  languageName: unknown
+  linkType: soft
+
+"@repo/auth-shared@workspace:*, @repo/auth-shared@workspace:packages/auth-shared":
+  version: 0.0.0-use.local
+  resolution: "@repo/auth-shared@workspace:packages/auth-shared"
+  dependencies:
+    "@repo/config": "workspace:*"
+    "@types/js-cookie": "npm:^3.0.6"
+    js-cookie: "npm:^3.0.5"
+    typescript: "npm:^5.7.3"
+  languageName: unknown
+  linkType: soft
+
+"@repo/auth-ui@workspace:*, @repo/auth-ui@workspace:packages/auth-ui":
+  version: 0.0.0-use.local
+  resolution: "@repo/auth-ui@workspace:packages/auth-ui"
+  dependencies:
+    "@repo/auth-shared": "workspace:*"
+    "@repo/config": "workspace:*"
+    "@repo/ui": "workspace:*"
+    "@types/react": "npm:^19.0.0"
+    lucide-react: "npm:^0.487.0"
+    react: "npm:^19.0.0"
+    react-router-dom: "npm:^6.30.1"
+    typescript: "npm:^5.7.3"
+    zustand: "npm:^5.0.3"
+  peerDependencies:
+    react: ^19.0.0
+  languageName: unknown
+  linkType: soft
+
 "@repo/config@npm:*, @repo/config@workspace:*, @repo/config@workspace:packages/config":
   version: 0.0.0-use.local
   resolution: "@repo/config@workspace:packages/config"
   dependencies:
+    vite: "npm:^6.2.5"
+  languageName: unknown
+  linkType: soft
+
+"@repo/customer-app@workspace:apps/customer-app":
+  version: 0.0.0-use.local
+  resolution: "@repo/customer-app@workspace:apps/customer-app"
+  dependencies:
+    "@repo/auth-shared": "workspace:*"
+    "@repo/auth-ui": "workspace:*"
+    "@repo/config": "workspace:*"
+    "@repo/property-management": "workspace:*"
+    "@repo/ui": "workspace:*"
+    "@types/react": "npm:^19.0.0"
+    "@types/react-dom": "npm:^19.0.0"
+    "@vitejs/plugin-react": "npm:^4.4.1"
+    clsx: "npm:^2.1.1"
+    lucide-react: "npm:^0.487.0"
+    react: "npm:^19.0.0"
+    react-dom: "npm:^19.0.0"
+    react-router-dom: "npm:^6.30.1"
+    tailwind-merge: "npm:^3.0.2"
+    typescript: "npm:^5.7.3"
+    vaul: "npm:^1.1.2"
     vite: "npm:^6.2.5"
   languageName: unknown
   linkType: soft
@@ -1813,6 +1919,7 @@ __metadata:
     "@radix-ui/react-dialog": "npm:^1.1.15"
     "@radix-ui/react-dropdown-menu": "npm:^2.1.16"
     "@radix-ui/react-label": "npm:^2.1.8"
+    "@radix-ui/react-navigation-menu": "npm:^1.2.14"
     "@radix-ui/react-popover": "npm:^1.1.15"
     "@radix-ui/react-select": "npm:^2.2.6"
     "@radix-ui/react-slider": "npm:^1.3.6"
@@ -2340,6 +2447,13 @@ __metadata:
   version: 1.0.8
   resolution: "@types/estree@npm:1.0.8"
   checksum: 10c0/39d34d1afaa338ab9763f37ad6066e3f349444f9052b9676a7cc0252ef9485a41c6d81c9c4e0d26e9077993354edf25efc853f3224dd4b447175ef62bdcc86a5
+  languageName: node
+  linkType: hard
+
+"@types/js-cookie@npm:^3.0.6":
+  version: 3.0.6
+  resolution: "@types/js-cookie@npm:3.0.6"
+  checksum: 10c0/173afaf5ea9d86c22395b9d2a00b6adb0006dcfef165d6dcb0395cdc32f5a5dcf9c3c60f97194119963a15849b8f85121e1ae730b03e40bc0c29b84396ba22f9
   languageName: node
   linkType: hard
 
@@ -4010,6 +4124,13 @@ __metadata:
   version: 6.2.2
   resolution: "jose@npm:6.2.2"
   checksum: 10c0/201f4776d77eccd339de99fb3ba940fdf03db15e64be7a99b511e53c232e3f3818e3f21b95223d62f99315a2ab76b4251cedd94e067de56893e45273a8d2151b
+  languageName: node
+  linkType: hard
+
+"js-cookie@npm:^3.0.5":
+  version: 3.0.5
+  resolution: "js-cookie@npm:3.0.5"
+  checksum: 10c0/04a0e560407b4489daac3a63e231d35f4e86f78bff9d792011391b49c59f721b513411cd75714c418049c8dc9750b20fcddad1ca5a2ca616c3aca4874cce5b3a
   languageName: node
   linkType: hard
 
@@ -6150,5 +6271,26 @@ __metadata:
   version: 4.3.6
   resolution: "zod@npm:4.3.6"
   checksum: 10c0/860d25a81ab41d33aa25f8d0d07b091a04acb426e605f396227a796e9e800c44723ed96d0f53a512b57be3d1520f45bf69c0cb3b378a232a00787a2609625307
+  languageName: node
+  linkType: hard
+
+"zustand@npm:^5.0.3":
+  version: 5.0.12
+  resolution: "zustand@npm:5.0.12"
+  peerDependencies:
+    "@types/react": ">=18.0.0"
+    immer: ">=9.0.6"
+    react: ">=18.0.0"
+    use-sync-external-store: ">=1.2.0"
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+    immer:
+      optional: true
+    react:
+      optional: true
+    use-sync-external-store:
+      optional: true
+  checksum: 10c0/304c1dfb6033d758ddc7606c15df8566e6cace83ee4eeec721e8975f7813fd4cca2c68ff6b3eaa1841a9e53f0cf8486007217479785eccb845e3596de4df7f1e
   languageName: node
   linkType: hard

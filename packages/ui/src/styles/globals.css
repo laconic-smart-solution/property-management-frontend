@@ -5,6 +5,7 @@
 
 /* App + package sources for class names (paths relative to this file) */
 @source "../../../../apps/admin-host/src/**/*.{ts,tsx}";
+@source "../../../../apps/customer-app/src/**/*.{ts,tsx}";
 @source "../../../../apps/property-management/src/**/*.{ts,tsx}";
 @source "../../**/*.{ts,tsx}";
 
