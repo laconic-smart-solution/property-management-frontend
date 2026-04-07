@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
 import { propertyManagementRoutes } from "@repo/property-management";
+import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
@@ -16,10 +17,7 @@ const router = createBrowserRouter([
           <PlaceholderPage title="Booking & Reservation" />
         ),
       },
-      {
-        path: "tenants",
-        element: <PlaceholderPage title="Tenant & Customer" />,
-      },
+      tenantManagementRoutes,
       {
         path: "billing",
         element: <PlaceholderPage title="Billing & Payment" />,
