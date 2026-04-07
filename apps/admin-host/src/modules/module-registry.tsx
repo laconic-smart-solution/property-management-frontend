@@ -1,0 +1,128 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  BarChart3,
+  Building2,
+  CalendarCheck,
+  CreditCard,
+  FileText,
+  LayoutDashboard,
+  MessageSquare,
+  Plug,
+  Shield,
+  Users,
+  Wrench,
+} from "lucide-react";
+import type { RouteObject } from "react-router-dom";
+import { Navigate } from "react-router-dom";
+import { authShellRoutes } from "@repo/auth-ui";
+import { propertyManagementRoutes } from "@repo/property-management";
+import { RequireAdminSession } from "@/auth/RequireAdminSession";
+import { AdminLayout } from "@/components/shell/AdminLayout";
+import { DashboardPage } from "@/pages/DashboardPage";
+import { PlaceholderPage } from "@/pages/PlaceholderPage";
+import { ModuleId } from "./module-ids";
+
+export type ModuleNavItem = {
+  moduleId: ModuleId;
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  section: "main" | "lower";
+};
+
+const PLACEHOLDER_ROUTES: Array<{
+  moduleId: ModuleId;
+  path: string;
+  title: string;
+}> = [
+  { moduleId: ModuleId.Bookings, path: "bookings", title: "Booking & Reservation" },
+  { moduleId: ModuleId.Tenants, path: "tenants", title: "Tenant & Customer" },
+  { moduleId: ModuleId.Billing, path: "billing", title: "Billing & Payment" },
+  { moduleId: ModuleId.Maintenance, path: "maintenance", title: "Maintenance & Service" },
+  {
+    moduleId: ModuleId.Communications,
+    path: "communications",
+    title: "Communication & Notification",
+  },
+  { moduleId: ModuleId.Analytics, path: "analytics", title: "Analytics & Reporting" },
+  { moduleId: ModuleId.Users, path: "users", title: "User & Access Control" },
+  { moduleId: ModuleId.Integrations, path: "integrations", title: "Integration & API" },
+  { moduleId: ModuleId.Documents, path: "documents", title: "Document Management" },
+];
+
+export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
+  { moduleId: ModuleId.Core, to: "/", label: "Dashboard", icon: LayoutDashboard, section: "main" },
+  {
+    moduleId: ModuleId.PropertyManagement,
+    to: "/properties",
+    label: "Property Management",
+    icon: Building2,
+    section: "main",
+  },
+  { moduleId: ModuleId.Bookings, to: "/bookings", label: "Booking & Reservation", icon: CalendarCheck, section: "main" },
+  { moduleId: ModuleId.Tenants, to: "/tenants", label: "Tenant & Customer", icon: Users, section: "main" },
+  { moduleId: ModuleId.Billing, to: "/billing", label: "Billing & Payment", icon: CreditCard, section: "main" },
+  { moduleId: ModuleId.Maintenance, to: "/maintenance", label: "Maintenance & Service", icon: Wrench, section: "main" },
+  {
+    moduleId: ModuleId.Communications,
+    to: "/communications",
+    label: "Communication & Notification",
+    icon: MessageSquare,
+    section: "main",
+  },
+  { moduleId: ModuleId.Analytics, to: "/analytics", label: "Analytics & Reporting", icon: BarChart3, section: "main" },
+  { moduleId: ModuleId.Users, to: "/users", label: "User & Access Control", icon: Shield, section: "lower" },
+  { moduleId: ModuleId.Integrations, to: "/integrations", label: "Integration & API", icon: Plug, section: "lower" },
+  { moduleId: ModuleId.Documents, to: "/documents", label: "Document Management", icon: FileText, section: "lower" },
+];
+
+function isAllowed(allowed: ReadonlySet<string>, moduleId: ModuleId): boolean {
+  return moduleId === ModuleId.Core || allowed.has(moduleId);
+}
+
+export function filterNavItemsForAllowedModules(
+  allowed: ReadonlySet<string>,
+): { main: ModuleNavItem[]; lower: ModuleNavItem[] } {
+  const main: ModuleNavItem[] = [];
+  const lower: ModuleNavItem[] = [];
+  for (const item of MODULE_NAV_ITEMS) {
+    if (!isAllowed(allowed, item.moduleId)) continue;
+    if (item.section === "main") main.push(item);
+    else lower.push(item);
+  }
+  return { main, lower };
+}
+
+/**
+ * Route tree for the admin shell: dashboard (core) plus gated placeholder and module routes.
+ */
+export function createAdminRouteObjects(allowed: ReadonlySet<string>): RouteObject[] {
+  const children: RouteObject[] = [{ index: true, element: <DashboardPage /> }];
+
+  for (const def of PLACEHOLDER_ROUTES) {
+    if (isAllowed(allowed, def.moduleId)) {
+      children.push({
+        path: def.path,
+        element: <PlaceholderPage title={def.title} />,
+      });
+    }
+  }
+
+  if (isAllowed(allowed, ModuleId.PropertyManagement)) {
+    children.push(propertyManagementRoutes);
+  }
+
+  return [
+    ...authShellRoutes,
+    {
+      path: "/",
+      element: (
+        <RequireAdminSession>
+          <AdminLayout />
+        </RequireAdminSession>
+      ),
+      children,
+    },
+    { path: "*", element: <Navigate to="/" replace /> },
+  ];
+}
