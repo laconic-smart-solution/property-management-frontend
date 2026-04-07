@@ -1,0 +1,74 @@
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { showToast } from "@repo/ui";
+import { tnntKeys } from "@tenant-management/shared/queries/tnnt.query-keys";
+import { tnntCustomerService } from "@tenant-management/shared/services/tnnt-customer.service";
+import type {
+  TnntCustomerCreateRequest,
+  TnntCustomerPageRequest,
+  TnntCustomerUpdateRequest,
+} from "@tenant-management/shared/types/tnnt-api.types";
+
+export const useTnntCustomersPage = (
+  body: TnntCustomerPageRequest,
+  options: { enabled?: boolean } = {},
+) => {
+  const { enabled = true } = options;
+  return useQuery({
+    queryKey: tnntKeys.customers.page(JSON.stringify(body)),
+    queryFn: () => tnntCustomerService.page(body),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+};
+
+export const useTnntCustomer = (
+  id: number | undefined,
+  options: { enabled?: boolean } = {},
+) => {
+  const { enabled = true } = options;
+  return useQuery({
+    queryKey: tnntKeys.customers.detail(id ?? -1),
+    queryFn: () => tnntCustomerService.getById(id!),
+    enabled: enabled && id !== undefined && Number.isFinite(id),
+  });
+};
+
+export const useCreateTnntCustomer = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: TnntCustomerCreateRequest) => tnntCustomerService.create(body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: tnntKeys.customers.all() });
+      showToast.success({ title: "Tenant created" });
+    },
+  });
+};
+
+export const useUpdateTnntCustomer = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: TnntCustomerUpdateRequest }) =>
+      tnntCustomerService.update(id, body),
+    onSuccess: (_data, { id }) => {
+      void qc.invalidateQueries({ queryKey: tnntKeys.customers.all() });
+      void qc.invalidateQueries({ queryKey: tnntKeys.customers.detail(id) });
+      showToast.success({ title: "Tenant updated" });
+    },
+  });
+};
+
+export const useDeleteTnntCustomer = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => tnntCustomerService.delete(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: tnntKeys.customers.all() });
+      showToast.success({ title: "Tenant disabled" });
+    },
+  });
+};

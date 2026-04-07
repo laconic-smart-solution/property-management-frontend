@@ -4,7 +4,8 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "@property-management/*": ["../property-management/src/*"]
+      "@property-management/*": ["../property-management/src/*"],
+      "@tenant-management/*": ["../tenant-management/src/*"]
     }
   },
   "include": ["src/**/*"]
