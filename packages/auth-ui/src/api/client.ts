@@ -1,28 +1,25 @@
 import axios from "axios";
-import { baseURL } from "@repo/config/public-env";
+import { appEnv } from "@repo/config/public-env";
 import { getAccessToken, getRefreshToken } from "@repo/auth-shared";
 
-function normalizedAuthBase(): string {
-  const raw = import.meta.env.VITE_AUTH_API_URL;
-  if (raw && raw.trim()) return raw.trim().replace(/\/$/, "");
-  return baseURL;
-}
-
 export const authClient = axios.create({
-  baseURL: normalizedAuthBase(),
+  baseURL: appEnv.authServerURL,
   headers: { "Content-Type": "application/json" },
+  withCredentials: true,
 });
 
 export const apiClient = axios.create({
-  baseURL: normalizedAuthBase(),
+  baseURL: appEnv.baseURL,
   headers: { "Content-Type": "application/json" },
+  withCredentials: true,
 });
 
 apiClient.interceptors.request.use((config) => {
   const token = getAccessToken();
   if (token) {
     config.headers = config.headers ?? {};
-    (config.headers as Record<string, string>).Authorization = `Bearer ${token}`;
+    (config.headers as Record<string, string>).Authorization =
+      `Bearer ${token}`;
   }
   return config;
 });
@@ -30,4 +27,3 @@ apiClient.interceptors.request.use((config) => {
 export function currentRefreshToken(): string | undefined {
   return getRefreshToken();
 }
-

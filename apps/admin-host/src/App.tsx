@@ -1,12 +1,14 @@
-import { AuthHydrate } from "@repo/auth-ui";
+import { AuthHydrate, AuthQueryProvider } from "@repo/auth-ui";
 import { AppRouter } from "@/app/router";
 import { ModuleAuthorizationProvider } from "@/modules";
 
 export function App() {
   return (
     <ModuleAuthorizationProvider>
-      <AuthHydrate />
-      <AppRouter />
+      <AuthQueryProvider>
+        <AuthHydrate />
+        <AppRouter />
+      </AuthQueryProvider>
     </ModuleAuthorizationProvider>
   );
 }

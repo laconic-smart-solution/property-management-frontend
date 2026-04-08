@@ -15,12 +15,13 @@ import {
 import type { RouteObject } from "react-router-dom";
 import { Navigate } from "react-router-dom";
 import { authShellRoutes } from "@repo/auth-ui";
+import { bookingReservationRoutes } from "@repo/booking-reservation";
 import { propertyManagementRoutes } from "@repo/property-management";
-import { RequireAdminSession } from "@/auth/RequireAdminSession";
 import { AdminLayout } from "@/components/shell/AdminLayout";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { ModuleId } from "./module-ids";
+import { RequireAdminSession } from "@/auth/RequireAdminSession";
 
 export type ModuleNavItem = {
   moduleId: ModuleId;
@@ -35,23 +36,44 @@ const PLACEHOLDER_ROUTES: Array<{
   path: string;
   title: string;
 }> = [
-  { moduleId: ModuleId.Bookings, path: "bookings", title: "Booking & Reservation" },
   { moduleId: ModuleId.Tenants, path: "tenants", title: "Tenant & Customer" },
   { moduleId: ModuleId.Billing, path: "billing", title: "Billing & Payment" },
-  { moduleId: ModuleId.Maintenance, path: "maintenance", title: "Maintenance & Service" },
+  {
+    moduleId: ModuleId.Maintenance,
+    path: "maintenance",
+    title: "Maintenance & Service",
+  },
   {
     moduleId: ModuleId.Communications,
     path: "communications",
     title: "Communication & Notification",
   },
-  { moduleId: ModuleId.Analytics, path: "analytics", title: "Analytics & Reporting" },
+  {
+    moduleId: ModuleId.Analytics,
+    path: "analytics",
+    title: "Analytics & Reporting",
+  },
   { moduleId: ModuleId.Users, path: "users", title: "User & Access Control" },
-  { moduleId: ModuleId.Integrations, path: "integrations", title: "Integration & API" },
-  { moduleId: ModuleId.Documents, path: "documents", title: "Document Management" },
+  {
+    moduleId: ModuleId.Integrations,
+    path: "integrations",
+    title: "Integration & API",
+  },
+  {
+    moduleId: ModuleId.Documents,
+    path: "documents",
+    title: "Document Management",
+  },
 ];
 
 export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
-  { moduleId: ModuleId.Core, to: "/", label: "Dashboard", icon: LayoutDashboard, section: "main" },
+  {
+    moduleId: ModuleId.Core,
+    to: "/",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+    section: "main",
+  },
   {
     moduleId: ModuleId.PropertyManagement,
     to: "/properties",
@@ -59,10 +81,34 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
     icon: Building2,
     section: "main",
   },
-  { moduleId: ModuleId.Bookings, to: "/bookings", label: "Booking & Reservation", icon: CalendarCheck, section: "main" },
-  { moduleId: ModuleId.Tenants, to: "/tenants", label: "Tenant & Customer", icon: Users, section: "main" },
-  { moduleId: ModuleId.Billing, to: "/billing", label: "Billing & Payment", icon: CreditCard, section: "main" },
-  { moduleId: ModuleId.Maintenance, to: "/maintenance", label: "Maintenance & Service", icon: Wrench, section: "main" },
+  {
+    moduleId: ModuleId.Bookings,
+    to: "/bookings",
+    label: "Booking & Reservation",
+    icon: CalendarCheck,
+    section: "main",
+  },
+  {
+    moduleId: ModuleId.Tenants,
+    to: "/tenants",
+    label: "Tenant & Customer",
+    icon: Users,
+    section: "main",
+  },
+  {
+    moduleId: ModuleId.Billing,
+    to: "/billing",
+    label: "Billing & Payment",
+    icon: CreditCard,
+    section: "main",
+  },
+  {
+    moduleId: ModuleId.Maintenance,
+    to: "/maintenance",
+    label: "Maintenance & Service",
+    icon: Wrench,
+    section: "main",
+  },
   {
     moduleId: ModuleId.Communications,
     to: "/communications",
@@ -70,19 +116,44 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
     icon: MessageSquare,
     section: "main",
   },
-  { moduleId: ModuleId.Analytics, to: "/analytics", label: "Analytics & Reporting", icon: BarChart3, section: "main" },
-  { moduleId: ModuleId.Users, to: "/users", label: "User & Access Control", icon: Shield, section: "lower" },
-  { moduleId: ModuleId.Integrations, to: "/integrations", label: "Integration & API", icon: Plug, section: "lower" },
-  { moduleId: ModuleId.Documents, to: "/documents", label: "Document Management", icon: FileText, section: "lower" },
+  {
+    moduleId: ModuleId.Analytics,
+    to: "/analytics",
+    label: "Analytics & Reporting",
+    icon: BarChart3,
+    section: "main",
+  },
+  {
+    moduleId: ModuleId.Users,
+    to: "/users",
+    label: "User & Access Control",
+    icon: Shield,
+    section: "lower",
+  },
+  {
+    moduleId: ModuleId.Integrations,
+    to: "/integrations",
+    label: "Integration & API",
+    icon: Plug,
+    section: "lower",
+  },
+  {
+    moduleId: ModuleId.Documents,
+    to: "/documents",
+    label: "Document Management",
+    icon: FileText,
+    section: "lower",
+  },
 ];
 
 function isAllowed(allowed: ReadonlySet<string>, moduleId: ModuleId): boolean {
   return moduleId === ModuleId.Core || allowed.has(moduleId);
 }
 
-export function filterNavItemsForAllowedModules(
-  allowed: ReadonlySet<string>,
-): { main: ModuleNavItem[]; lower: ModuleNavItem[] } {
+export function filterNavItemsForAllowedModules(allowed: ReadonlySet<string>): {
+  main: ModuleNavItem[];
+  lower: ModuleNavItem[];
+} {
   const main: ModuleNavItem[] = [];
   const lower: ModuleNavItem[] = [];
   for (const item of MODULE_NAV_ITEMS) {
@@ -96,7 +167,9 @@ export function filterNavItemsForAllowedModules(
 /**
  * Route tree for the admin shell: dashboard (core) plus gated placeholder and module routes.
  */
-export function createAdminRouteObjects(allowed: ReadonlySet<string>): RouteObject[] {
+export function createAdminRouteObjects(
+  allowed: ReadonlySet<string>,
+): RouteObject[] {
   const children: RouteObject[] = [{ index: true, element: <DashboardPage /> }];
 
   for (const def of PLACEHOLDER_ROUTES) {
@@ -110,6 +183,9 @@ export function createAdminRouteObjects(allowed: ReadonlySet<string>): RouteObje
 
   if (isAllowed(allowed, ModuleId.PropertyManagement)) {
     children.push(propertyManagementRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.Bookings)) {
+    children.push(bookingReservationRoutes);
   }
 
   return [

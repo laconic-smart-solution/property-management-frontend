@@ -1,8 +1,14 @@
-import { useMemo, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Button, Input, Label } from "@repo/ui";
+import { useForm } from "react-hook-form";
+import { Button, Form, FormTextInput } from "@repo/ui";
 import { Loader2 } from "lucide-react";
 import { useVerifyOtp } from "../hooks/useVerifyOtp";
+import {
+  verifyOtpFormSchema,
+  type VerifyOtpFormValues,
+} from "../schemas/verify-otp-form.schema";
 
 function maskEmail(raw: string): string {
   const email = raw.trim();
@@ -17,18 +23,18 @@ function maskEmail(raw: string): string {
 
 export function VerifyOtpPage() {
   const [searchParams] = useSearchParams();
-  const emailFromQuery = searchParams.get("email") || "";
-  const [email] = useState(emailFromQuery);
-  const [otp, setOtp] = useState("");
+  const email = searchParams.get("email") || "";
   const { verify, resend, isVerifying, isResending, error } = useVerifyOtp();
+  const form = useForm<VerifyOtpFormValues>({
+    resolver: zodResolver(verifyOtpFormSchema),
+    defaultValues: { otp: "" },
+  });
 
   const mode = searchParams.get("mode");
   const isForgotPasswordFlow = mode === "forgot";
 
-  const canSubmit = useMemo(
-    () => otp.trim().length === 6 && Boolean(email.trim()),
-    [email, otp],
-  );
+  const canSubmit = useMemo(() => Boolean(email.trim()), [email]);
+  const onSubmit = form.handleSubmit((values) => verify(email.trim(), values.otp.trim()));
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -58,18 +64,18 @@ export function VerifyOtpPage() {
           )}
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="otp">OTP code</Label>
-          <Input
-            id="otp"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="123456"
-            maxLength={6}
-            value={otp}
-            onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-          />
-        </div>
+        <Form {...form}>
+          <form onSubmit={onSubmit} className="space-y-4">
+            <FormTextInput
+              form={form}
+              name="otp"
+              label="OTP code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="123456"
+              maxLength={6}
+              required
+            />
 
         {error ? (
           <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -77,24 +83,25 @@ export function VerifyOtpPage() {
           </p>
         ) : null}
 
-        <Button
-          className="w-full"
-          disabled={!canSubmit || isVerifying}
-          onClick={() => verify(email.trim(), otp.trim())}
-        >
-          {isVerifying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-          {isForgotPasswordFlow ? "Verify & set new password" : "Verify & continue"}
-        </Button>
+            <Button className="w-full" type="submit" disabled={!canSubmit || isVerifying}>
+              {isVerifying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {isForgotPasswordFlow
+                ? "Verify & set new password"
+                : "Verify & continue"}
+            </Button>
 
-        <Button
-          variant="outline"
-          className="w-full"
-          disabled={!email.trim() || isResending}
-          onClick={() => resend(email.trim())}
-        >
-          {isResending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-          Resend OTP
-        </Button>
+            <Button
+              variant="outline"
+              className="w-full"
+              type="button"
+              disabled={!email.trim() || isResending}
+              onClick={() => resend(email.trim())}
+            >
+              {isResending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Resend OTP
+            </Button>
+          </form>
+        </Form>
       </div>
     </div>
   );

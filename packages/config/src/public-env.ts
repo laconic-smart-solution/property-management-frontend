@@ -7,6 +7,10 @@ declare global {
     readonly VITE_BASE_URL?: string;
     readonly VITE_PRTY_API_BASE_URL?: string;
     readonly VITE_APP_API_BASE_URL?: string;
+    /** Preferred auth / SSO API base (falls back to `baseURL` when unset). */
+    readonly VITE_AUTH_SERVER_URL?: string;
+    /** Legacy alias for auth API base. */
+    readonly VITE_AUTH_API_URL?: string;
   }
 }
 
@@ -33,9 +37,21 @@ export const baseURL = normalizeBaseUrl(raw);
 /** Same as `baseURL`; prty axios uses `${prtyApiOrigin}/api/prty/v1`. */
 export const prtyApiOrigin = baseURL;
 
+const rawAuth =
+  import.meta.env.VITE_AUTH_SERVER_URL || import.meta.env.VITE_AUTH_API_URL || "";
+
+/**
+ * Auth / SSO API base (no trailing slash). Matches `VITE_AUTH_SERVER_URL` →
+ * `VITE_AUTH_API_URL` → otherwise same as {@link baseURL}.
+ */
+export const authServerURL = rawAuth.trim()
+  ? normalizeBaseUrl(rawAuth)
+  : baseURL;
+
 export const appEnv = {
   baseURL,
   prtyApiOrigin,
+  authServerURL,
   dev: import.meta.env.DEV,
   mode: import.meta.env.MODE,
   prod: import.meta.env.PROD,

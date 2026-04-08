@@ -1,21 +1,31 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Link } from "react-router-dom";
-import { Button, Input, Label } from "@repo/ui";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { Button, Form, FormTextInput } from "@repo/ui";
 import { Loader2 } from "lucide-react";
 import { useResetPassword } from "../hooks/useResetPassword";
+import {
+  resetPasswordFormSchema,
+  type ResetPasswordFormValues,
+} from "../schemas/reset-password-form.schema";
 
 export function ResetPasswordPage() {
-  const {
-    email,
-    accessToken,
-    newPassword,
-    confirmPassword,
-    setNewPassword,
-    setConfirmPassword,
-    canSubmit,
-    submit,
-    isPending,
-    error,
-  } = useResetPassword();
+  const { email, accessToken, submit, isPending } = useResetPassword();
+  const [error, setError] = useState<string | null>(null);
+  const form = useForm<ResetPasswordFormValues>({
+    resolver: zodResolver(resetPasswordFormSchema),
+    defaultValues: { newPassword: "", confirmPassword: "" },
+  });
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    setError(null);
+    try {
+      await submit(values.newPassword);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Password reset failed. Please try again.");
+    }
+  });
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -32,48 +42,26 @@ export function ResetPasswordPage() {
           </p>
         </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-          className="space-y-4"
-        >
-          <div className="space-y-2">
-            <Label htmlFor="new-password">New password</Label>
-            <Input
-              id="new-password"
+        <Form {...form}>
+          <form onSubmit={onSubmit} className="space-y-4">
+            <FormTextInput
+              form={form}
+              name="newPassword"
+              label="New password"
               type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              minLength={8}
               required
             />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="confirm-password">Confirm password</Label>
-            <Input
-              id="confirm-password"
+            <FormTextInput
+              form={form}
+              name="confirmPassword"
+              label="Confirm password"
               type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              minLength={8}
               required
             />
-          </div>
 
           {!accessToken ? (
             <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
               Missing reset token. Please verify OTP again.
-            </p>
-          ) : null}
-
-          {newPassword &&
-          confirmPassword &&
-          newPassword !== confirmPassword ? (
-            <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              Passwords do not match.
             </p>
           ) : null}
 
@@ -83,11 +71,12 @@ export function ResetPasswordPage() {
             </p>
           ) : null}
 
-          <Button className="w-full" type="submit" disabled={!canSubmit || isPending}>
-            {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Save new password
-          </Button>
-        </form>
+            <Button className="w-full" type="submit" disabled={!accessToken || isPending}>
+              {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Save new password
+            </Button>
+          </form>
+        </Form>
 
         <p className="mt-4 text-center text-sm text-muted-foreground">
           Back to{" "}
