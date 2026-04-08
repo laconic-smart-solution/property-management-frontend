@@ -1,19 +1,25 @@
-import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Link } from "react-router-dom";
-import { Button, Input, Label } from "@repo/ui";
+import { useForm } from "react-hook-form";
+import { Button, Form, FormTextInput } from "@repo/ui";
 import { Loader2 } from "lucide-react";
 import { useLogin } from "../hooks/useLogin";
+import {
+  loginFormSchema,
+  type LoginFormValues,
+} from "../schemas/login-form.schema";
 
 export function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const { mutate, isPending, error, clearError } = useLogin();
+  const form = useForm<LoginFormValues>({
+    resolver: zodResolver(loginFormSchema),
+    defaultValues: { email: "", password: "" },
+  });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = form.handleSubmit((values) => {
     clearError();
-    mutate({ email, password });
-  };
+    mutate(values);
+  });
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -30,53 +36,54 @@ export function LoginPage() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
+        <Form {...form}>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <FormTextInput
+              form={form}
+              name="email"
+              label="Email"
               type="email"
               autoComplete="username"
               placeholder="you@company.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
               required
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <div className="text-right">
-              <Link
-                className="text-xs text-primary underline underline-offset-2"
-                to="/forgot-password"
-              >
-                Forgot password?
-              </Link>
+            <div className="space-y-2">
+              <FormTextInput
+                form={form}
+                name="password"
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="••••••••"
+                required
+              />
+              <div className="text-right">
+                <Link
+                  className="text-xs text-primary underline underline-offset-2"
+                  to="/forgot-password"
+                >
+                  Forgot password?
+                </Link>
+              </div>
             </div>
-          </div>
 
-          {error ? (
-            <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
-            </p>
-          ) : null}
-
-          <Button type="submit" className="w-full" disabled={isPending}>
-            {isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            {error ? (
+              <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {error}
+              </p>
             ) : null}
-            Sign in
-          </Button>
-        </form>
+
+            <Button type="submit" className="w-full" disabled={isPending}>
+              {isPending ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : null}
+              Sign in
+            </Button>
+            <Button type="button" variant="outline" className="w-full" asChild>
+              <Link to="/sign-up">Create account</Link>
+            </Button>
+          </form>
+        </Form>
 
         <p className="mt-6 text-center text-xs text-muted-foreground">
           Demo: use an email containing{" "}

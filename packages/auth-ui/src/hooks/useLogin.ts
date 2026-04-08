@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { authService } from "../lib/auth.service";
+import { authService } from "../shared/services/auth.service";
+import {
+  getAuthErrorMessage,
+  useAuthSignInMutation,
+} from "../shared/queries/auth.query";
 import { resolvePostLoginRedirect } from "../lib/redirect";
 import { useAuthStore } from "../store/auth.store";
 
@@ -9,16 +13,13 @@ export function useLogin() {
   const [searchParams] = useSearchParams();
   const login = useAuthStore((s) => s.login);
   const [error, setError] = useState<string | null>(null);
-  const [isPending, setIsPending] = useState(false);
-
+  const signInMutation = useAuthSignInMutation();
   const returnUrl = searchParams.get("returnUrl");
 
   const mutate = async (credentials: { email: string; password: string }) => {
-    setIsPending(true);
     setError(null);
     try {
-      const res = await authService.signInToSSO(credentials);
-
+      const res = await signInMutation.mutateAsync(credentials);
       if (!res.otpVerified) {
         navigate(`/verify-otp?email=${encodeURIComponent(res.email)}`);
         return;
@@ -26,20 +27,10 @@ export function useLogin() {
 
       const accessToken = res.token.access_token;
       const refreshToken = res.token.refresh_token;
-
-      // Seed auth state so authenticated requests can work immediately.
       login({
         accessToken,
         refreshToken,
-        user: {
-          id: String(res.userId),
-          email: res.email,
-          name: res.email,
-          role: "customer",
-          avatarUrl: null,
-          phoneNumber: null,
-          profilePictureUrl: null,
-        },
+        user: { id: String(res.userId), email: res.email, name: res.email, role: "customer" },
       });
 
       try {
@@ -54,41 +45,23 @@ export function useLogin() {
           profilePictureUrl: me.profilePictureUrl ?? null,
         };
         login({ accessToken, refreshToken, user });
-        const target = resolvePostLoginRedirect(user, returnUrl);
-        window.location.assign(target);
+        window.location.assign(resolvePostLoginRedirect(user, returnUrl));
       } catch {
-        const target = resolvePostLoginRedirect(
-          {
-            id: String(res.userId),
-            email: res.email,
-            name: res.email,
-            role: "customer",
-          },
-          returnUrl,
+        window.location.assign(
+          resolvePostLoginRedirect(
+            { id: String(res.userId), email: res.email, name: res.email, role: "customer" },
+            returnUrl,
+          ),
         );
-        window.location.assign(target);
       }
     } catch (e: unknown) {
-      const message =
-        typeof e === "object" &&
-        e !== null &&
-        "response" in e &&
-        typeof (e as { response?: { data?: { message?: string } } }).response?.data
-          ?.message === "string"
-          ? (e as { response?: { data?: { message?: string } } }).response?.data
-              ?.message
-          : e instanceof Error
-            ? e.message
-            : "Sign in failed. Please try again.";
-      setError(message);
-    } finally {
-      setIsPending(false);
+      setError(getAuthErrorMessage(e, "Sign in failed. Please try again."));
     }
   };
 
   return {
     mutate,
-    isPending,
+    isPending: signInMutation.isPending,
     error,
     clearError: () => setError(null),
   };

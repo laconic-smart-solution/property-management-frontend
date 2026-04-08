@@ -26,7 +26,6 @@ import { ProfileLeasePage } from "@customer-app/features/account/pages/ProfileLe
 import { ProfileNotificationSettingsPage } from "@customer-app/features/account/pages/ProfileNotificationSettingsPage";
 import { ProfilePage } from "@customer-app/features/account/pages/ProfilePage";
 import { ProfilePaymentMethodsPage } from "@customer-app/features/account/pages/ProfilePaymentMethodsPage";
-import { RequireCustomerSession } from "@customer-app/features/shell/components/RequireCustomerSession";
 import { AppLayout } from "@customer-app/features/shell/layouts/AppLayout";
 import { MarketingLayout } from "@customer-app/features/shell/layouts/MarketingLayout";
 
@@ -39,46 +38,41 @@ export const customerRoutes: RouteObject[] = [
     children: [{ index: true, element: <LandingPage /> }],
   },
   {
-    element: <RequireCustomerSession />,
+    element: <AppLayout />,
     children: [
+      { path: "dashboard", element: <DashboardPage /> },
+      { path: "explore", element: <ExplorePage /> },
+      { path: "explore/floor-plan", element: <FloorPlanViewerPage /> },
+      { path: "explore/:unitId", element: <SpaceDetailPage /> },
       {
-        element: <AppLayout />,
-        children: [
-          { path: "dashboard", element: <DashboardPage /> },
-          { path: "explore", element: <ExplorePage /> },
-          { path: "explore/floor-plan", element: <FloorPlanViewerPage /> },
-          { path: "explore/:unitId", element: <SpaceDetailPage /> },
-          {
-            path: "bookings/:bookingId/confirmation",
-            element: <BookingConfirmationPage />,
-          },
-          { path: "bookings/:bookingId/modify", element: <ModifyBookingPage /> },
-          { path: "bookings/:bookingId", element: <BookingDetailPage /> },
-          { path: "bookings", element: <BookingsPage /> },
-          { path: "billing/history", element: <PaymentHistoryPage /> },
-          { path: "billing/:invoiceId/pay", element: <InvoicePayPage /> },
-          { path: "billing/:invoiceId", element: <InvoiceDetailPage /> },
-          { path: "billing", element: <BillingPage /> },
-          { path: "maintenance/new", element: <MaintenanceNewPage /> },
-          { path: "maintenance/:requestId", element: <MaintenanceDetailPage /> },
-          { path: "maintenance", element: <MaintenanceListPage /> },
-          { path: "messages/:conversationId", element: <ChatThreadPage /> },
-          { path: "messages", element: <MessagesPage /> },
-          { path: "notifications", element: <NotificationsPage /> },
-          { path: "profile/edit", element: <ProfileEditPage /> },
-          { path: "profile/documents", element: <ProfileDocumentsPage /> },
-          {
-            path: "profile/payment-methods",
-            element: <ProfilePaymentMethodsPage />,
-          },
-          {
-            path: "profile/notifications",
-            element: <ProfileNotificationSettingsPage />,
-          },
-          { path: "profile/lease", element: <ProfileLeasePage /> },
-          { path: "profile", element: <ProfilePage /> },
-        ],
+        path: "bookings/:bookingId/confirmation",
+        element: <BookingConfirmationPage />,
       },
+      { path: "bookings/:bookingId/modify", element: <ModifyBookingPage /> },
+      { path: "bookings/:bookingId", element: <BookingDetailPage /> },
+      { path: "bookings", element: <BookingsPage /> },
+      { path: "billing/history", element: <PaymentHistoryPage /> },
+      { path: "billing/:invoiceId/pay", element: <InvoicePayPage /> },
+      { path: "billing/:invoiceId", element: <InvoiceDetailPage /> },
+      { path: "billing", element: <BillingPage /> },
+      { path: "maintenance/new", element: <MaintenanceNewPage /> },
+      { path: "maintenance/:requestId", element: <MaintenanceDetailPage /> },
+      { path: "maintenance", element: <MaintenanceListPage /> },
+      { path: "messages/:conversationId", element: <ChatThreadPage /> },
+      { path: "messages", element: <MessagesPage /> },
+      { path: "notifications", element: <NotificationsPage /> },
+      { path: "profile/edit", element: <ProfileEditPage /> },
+      { path: "profile/documents", element: <ProfileDocumentsPage /> },
+      {
+        path: "profile/payment-methods",
+        element: <ProfilePaymentMethodsPage />,
+      },
+      {
+        path: "profile/notifications",
+        element: <ProfileNotificationSettingsPage />,
+      },
+      { path: "profile/lease", element: <ProfileLeasePage /> },
+      { path: "profile", element: <ProfilePage /> },
     ],
   },
   { path: "*", element: <Navigate to="/" replace /> },

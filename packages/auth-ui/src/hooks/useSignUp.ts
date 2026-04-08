@@ -1,36 +1,25 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { authService, type SignUpRequest } from "../lib/auth.service";
+import type { SignUpRequest } from "../shared/services/auth.service";
+import {
+  getAuthErrorMessage,
+  useAuthSignUpMutation,
+} from "../shared/queries/auth.query";
 
 export function useSignUp() {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
-  const [isPending, setIsPending] = useState(false);
+  const signUpMutation = useAuthSignUpMutation();
 
   const mutate = async (payload: SignUpRequest) => {
-    setIsPending(true);
     setError(null);
     try {
-      await authService.signUp(payload);
+      await signUpMutation.mutateAsync(payload);
       navigate(`/verify-otp?email=${encodeURIComponent(payload.loginEmail)}`);
     } catch (e: unknown) {
-      const message =
-        typeof e === "object" &&
-        e !== null &&
-        "response" in e &&
-        typeof (e as { response?: { data?: { message?: string } } }).response?.data
-          ?.message === "string"
-          ? (e as { response?: { data?: { message?: string } } }).response?.data
-              ?.message
-          : e instanceof Error
-            ? e.message
-            : "Sign up failed. Please try again.";
-      setError(message);
-    } finally {
-      setIsPending(false);
+      setError(getAuthErrorMessage(e, "Sign up failed. Please try again."));
     }
   };
 
-  return { mutate, isPending, error, clearError: () => setError(null) };
+  return { mutate, isPending: signUpMutation.isPending, error, clearError: () => setError(null) };
 }
-

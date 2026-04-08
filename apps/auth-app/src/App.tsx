@@ -1,5 +1,5 @@
 import { Navigate, createBrowserRouter, RouterProvider } from "react-router-dom";
-import { AuthHydrate, authShellRoutes } from "@repo/auth-ui";
+import { AuthHydrate, AuthQueryProvider, authShellRoutes } from "@repo/auth-ui";
 import { Toaster } from "@repo/ui";
 
 const router = createBrowserRouter([
@@ -10,8 +10,10 @@ const router = createBrowserRouter([
 export function App() {
   return (
     <>
-      <AuthHydrate />
-      <RouterProvider router={router} />
+      <AuthQueryProvider>
+        <AuthHydrate />
+        <RouterProvider router={router} />
+      </AuthQueryProvider>
       <Toaster />
     </>
   );

@@ -1,0 +1,71 @@
+import { useEffect, useState } from "react";
+import { usePagination } from "@repo/hooks";
+import { TablePagination } from "../components/TablePagination";
+import { bookingService } from "../services/booking.service";
+import type { Blackout } from "../types/booking";
+
+export function BlackoutManagementPage() {
+  const [rows, setRows] = useState<Blackout[]>([]);
+  const [query, setQuery] = useState("");
+  const { page, pageSize, setPage, setPageSize } = usePagination({
+    defaultPage: 1,
+    defaultPageSize: 10,
+  });
+  useEffect(() => {
+    void bookingService.listBlackouts().then(setRows);
+  }, []);
+  const filtered = rows.filter((r) =>
+    `${r.unit_name} ${r.reason} ${r.created_by}`.toLowerCase().includes(query.toLowerCase()),
+  );
+  const totalCount = filtered.length;
+  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, pageSize]);
+
+  useEffect(() => {
+    const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+    if (page > totalPages) setPage(totalPages);
+  }, [totalCount, pageSize, page]);
+  const duration = (start: string, end: string) =>
+    Math.max(1, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86400000) + 1);
+  return (
+    <div className="space-y-3">
+      <div className="rounded-xl border border-stone-200 bg-white p-3">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search unit, reason, creator"
+          className="w-full rounded-md border border-stone-200 px-3 py-2 text-sm"
+        />
+      </div>
+      <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+        <table className="w-full text-sm">
+        <thead className="bg-stone-50 text-left text-stone-500">
+          <tr><th className="px-3 py-2">Unit</th><th className="px-3 py-2">Start</th><th className="px-3 py-2">End</th><th className="px-3 py-2">Duration</th><th className="px-3 py-2">Reason</th><th className="px-3 py-2">Created by</th></tr>
+        </thead>
+        <tbody>
+          {paged.map((r) => (
+            <tr key={r.id} className="border-t border-stone-100">
+              <td className="px-3 py-2">{r.unit_name}</td>
+              <td className="px-3 py-2">{r.start_date}</td>
+              <td className="px-3 py-2">{r.end_date}</td>
+              <td className="px-3 py-2">{duration(r.start_date, r.end_date)} days</td>
+              <td className="px-3 py-2">{r.reason}</td>
+              <td className="px-3 py-2">{r.created_by}</td>
+            </tr>
+          ))}
+        </tbody>
+        </table>
+        <TablePagination
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
+      </div>
+    </div>
+  );
+}

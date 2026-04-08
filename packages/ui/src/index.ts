@@ -11,6 +11,10 @@ export {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "./components/ui/alert-dialog";
+export {
+  ConfirmAlertModal,
+  type ConfirmAlertModalProps,
+} from "./components/ui/confirm-alert-modal";
 export { Button, buttonVariants, type ButtonProps } from "./components/ui/button";
 export { Checkbox } from "./components/ui/checkbox";
 export {

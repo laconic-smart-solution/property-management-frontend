@@ -1,4 +1,4 @@
-import { prtyApiOrigin } from "@repo/config/public-env";
+import { appEnv } from "@repo/config/public-env";
 import axios, {
   AxiosError,
   type AxiosInstance,
@@ -25,7 +25,7 @@ function rejectAsEnvelopeError(response: AxiosResponse): Promise<never> {
 }
 
 export const prtyClient: AxiosInstance = axios.create({
-  baseURL: `${prtyApiOrigin}/api/prty/v1`,
+  baseURL: `${appEnv.prtyApiOrigin}/api/prty/v1`,
   headers: { "Content-Type": "application/json" },
 });
 

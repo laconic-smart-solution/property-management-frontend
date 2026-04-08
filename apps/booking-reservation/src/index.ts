@@ -1,0 +1,1 @@
+export { bookingReservationRoutes } from "./routes";
