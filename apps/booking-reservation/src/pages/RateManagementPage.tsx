@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { usePagination } from "@repo/hooks";
 import { TablePagination } from "../components/TablePagination";
-import { bookingService } from "../services/booking.service";
-import type { Rate } from "../types/booking";
+import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import { bookingService } from "../shared/services/booking.service";
+import type { Rate } from "../shared/types/booking.types";
 
 export function RateManagementPage() {
   const [rows, setRows] = useState<Rate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"ALL" | Rate["rate_type"]>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | Rate["status"]>("ALL");
@@ -14,7 +17,26 @@ export function RateManagementPage() {
     defaultPageSize: 10,
   });
   useEffect(() => {
-    void bookingService.listRates().then(setRows);
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    void bookingService
+      .listRates()
+      .then((data) => {
+        if (!cancelled) {
+          setRows(data);
+          setLoadError(null);
+        }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setLoadError(extractApiErrorMessage(e));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
   const filtered = rows.filter((r) => {
     if (typeFilter !== "ALL" && r.rate_type !== typeFilter) return false;
@@ -34,6 +56,11 @@ export function RateManagementPage() {
   }, [totalCount, pageSize, page]);
   return (
     <div className="space-y-3">
+      {loadError ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          {loadError}
+        </div>
+      ) : null}
       <div className="grid gap-2 rounded-xl border border-stone-200 bg-white p-3 md:grid-cols-3">
         <input
           value={query}
@@ -67,7 +94,15 @@ export function RateManagementPage() {
           <tr><th className="px-3 py-2">Rate</th><th className="px-3 py-2">Unit</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Amount</th><th className="px-3 py-2">Effective</th><th className="px-3 py-2">Status</th></tr>
         </thead>
         <tbody>
-          {paged.map((r) => (
+          {loading ? (
+            <tr>
+              <td className="px-3 py-6 text-stone-500" colSpan={6}>
+                Loading rates…
+              </td>
+            </tr>
+          ) : null}
+          {!loading &&
+            paged.map((r) => (
             <tr key={r.id} className="border-t border-stone-100">
               <td className="px-3 py-2">{r.rate_name}</td>
               <td className="px-3 py-2">{r.unit_name}</td>
@@ -76,7 +111,7 @@ export function RateManagementPage() {
               <td className="px-3 py-2">{r.effective_from} → {r.effective_to}</td>
               <td className="px-3 py-2">{r.status}</td>
             </tr>
-          ))}
+            ))}
         </tbody>
         </table>
         <TablePagination

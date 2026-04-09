@@ -9,8 +9,9 @@ export type ApiEnvelope<T> = {
   meta?: unknown;
 };
 
+/** `identifier` is sent to SSO as `username` (email or username). */
 export interface LoginCredentials {
-  email: string;
+  identifier: string;
   password: string;
 }
 
@@ -68,45 +69,58 @@ export interface ResetPasswordRequest {
 }
 
 export interface AuthMeResponse {
-  userId: string;
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+  roleId: number;
+  roleName: string;
   email: string;
-  fullName: string;
-  phoneNumber: string | null;
-  profilePictureUrl: string | null;
-  role: string;
+  firstName: string;
+  lastName: string;
+  username: string;
+  authServerUserId: string;
   status: string;
 }
 
-function inferDemoRole(email: string): "admin" | "customer" {
-  return email.toLowerCase().includes("admin") ? "admin" : "customer";
+function inferDemoRole(identifier: string): "admin" | "customer" {
+  return identifier.toLowerCase().includes("admin") ? "admin" : "customer";
 }
 
 async function demoLogin(credentials: LoginCredentials): Promise<AuthSession> {
   await new Promise((r) => setTimeout(r, 250));
-  const role = inferDemoRole(credentials.email);
+  const id = credentials.identifier.trim();
+  const role = inferDemoRole(id);
+  const displayEmail = id.includes("@") ? id : `${id}@demo.local`;
   const user: AuthUser = {
     id: `demo-${role}`,
-    email: credentials.email.trim(),
-    name: credentials.email.split("@")[0] || "User",
+    email: displayEmail,
+    name: id.includes("@") ? id.split("@")[0] || "User" : id,
     role,
     avatarUrl: null,
     phoneNumber: null,
     profilePictureUrl: null,
   };
-  const accessToken = `demo.${role}.${btoa(credentials.email)}`;
+  const accessToken = `demo.${role}.${btoa(id)}`;
   return { accessToken, refreshToken: `demo_refresh.${accessToken}`, user };
 }
 
 export const authService = {
-  getMe: async (): Promise<AuthMeResponse> => {
-    const res = await apiClient.get<ApiEnvelope<AuthMeResponse>>("/auth/me");
+  getMe: async (authServerUserId: string): Promise<AuthMeResponse> => {
+    const res = await apiClient.get<ApiEnvelope<AuthMeResponse>>(
+      `/api/users/v1/accounts/auth/${authServerUserId}`,
+    );
     return res.data.data;
   },
 
-  signInToSSO: async (credentials: LoginCredentials): Promise<SSOLoginResponse> => {
+  signInToSSO: async (
+    credentials: LoginCredentials,
+  ): Promise<SSOLoginResponse> => {
     const res = await authClient.post<{ data: SSOLoginResponse }>(
       "/lcn-sso/auth/login",
-      { username: credentials.email, password: credentials.password },
+      {
+        username: credentials.identifier.trim(),
+        password: credentials.password,
+      },
       {
         headers: {
           accept: "*/*",
@@ -119,9 +133,9 @@ export const authService = {
   },
 
   signUp: async (payload: SignUpRequest): Promise<ApiEnvelope<unknown>> => {
-    const tenantRoleId = Number(import.meta.env.VITE_TENANT_ROLE_ID ?? "5");
+    const tenantRoleId = 2;
     const request: UserAccountCreateRequest = {
-      roleId: Number.isFinite(tenantRoleId) ? tenantRoleId : 5,
+      roleId: Number.isFinite(tenantRoleId) ? tenantRoleId : 2,
       email: payload.loginEmail,
       firstName: payload.firstName,
       lastName: payload.lastName,
@@ -160,7 +174,10 @@ export const authService = {
     return res.data.data;
   },
 
-  resetPassword: async (payload: ResetPasswordRequest, accessToken: string): Promise<void> => {
+  resetPassword: async (
+    payload: ResetPasswordRequest,
+    accessToken: string,
+  ): Promise<void> => {
     await authClient.post(
       `/lcn-sso/auth/change-password?accessToken=${encodeURIComponent(accessToken)}`,
       payload,

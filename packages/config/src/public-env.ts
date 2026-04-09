@@ -11,6 +11,12 @@ declare global {
     readonly VITE_AUTH_SERVER_URL?: string;
     /** Legacy alias for auth API base. */
     readonly VITE_AUTH_API_URL?: string;
+    /** Bookings API origin (no trailing slash). Falls back to {@link baseURL} when unset. */
+    readonly VITE_BOOKINGS_API_ORIGIN?: string;
+    /** File/image service origin for `/api/v1/image/*`. Falls back to {@link baseURL}. */
+    readonly VITE_FILE_API_ORIGIN?: string;
+    /** Document metadata service origin for `/api/docu/v1/*`. Falls back to {@link baseURL}. */
+    readonly VITE_DOCU_API_ORIGIN?: string;
   }
 }
 
@@ -37,6 +43,27 @@ export const baseURL = normalizeBaseUrl(raw);
 /** Same as `baseURL`; prty axios uses `${prtyApiOrigin}/api/prty/v1`. */
 export const prtyApiOrigin = baseURL;
 
+const rawBookings = import.meta.env.VITE_BOOKINGS_API_ORIGIN ?? "";
+
+/** Bookings service origin (no trailing slash). Uses `VITE_BOOKINGS_API_ORIGIN` or {@link baseURL}. */
+export const bookingsApiOrigin = rawBookings.trim()
+  ? normalizeBaseUrl(rawBookings)
+  : baseURL;
+
+const rawFile = import.meta.env.VITE_FILE_API_ORIGIN ?? "";
+
+/** Origin for `POST/GET …/api/v1/image/file` (no trailing slash). */
+export const fileApiOrigin = rawFile.trim()
+  ? normalizeBaseUrl(rawFile)
+  : baseURL;
+
+const rawDocu = import.meta.env.VITE_DOCU_API_ORIGIN ?? "";
+
+/** Origin for document metadata `…/api/docu/v1/documents` (no trailing slash). */
+export const docuApiOrigin = rawDocu.trim()
+  ? normalizeBaseUrl(rawDocu)
+  : baseURL;
+
 const rawAuth =
   import.meta.env.VITE_AUTH_SERVER_URL || import.meta.env.VITE_AUTH_API_URL || "";
 
@@ -51,6 +78,9 @@ export const authServerURL = rawAuth.trim()
 export const appEnv = {
   baseURL,
   prtyApiOrigin,
+  bookingsApiOrigin,
+  fileApiOrigin,
+  docuApiOrigin,
   authServerURL,
   dev: import.meta.env.DEV,
   mode: import.meta.env.MODE,

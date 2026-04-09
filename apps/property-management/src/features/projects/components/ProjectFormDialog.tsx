@@ -99,7 +99,7 @@ export function ProjectFormDialog({ open, onOpenChange, editing }: Props) {
       open={open}
       onOpenChange={onOpenChange}
       title={editing ? "Edit project" : "Add project"}
-      description="Projects group buildings and shared facilities."
+      description="Projects group buildings and related property data."
       footer={
         <DialogActions
           submitFormId={PROJECT_FORM_ID}

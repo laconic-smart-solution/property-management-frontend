@@ -51,6 +51,7 @@ export function FloorPlanViewer({
   onUnitClick,
   floorTitle = "Floor plan",
   floorSubtitle = "Select a space to view details and book",
+  locationLine,
   loading = false,
 }: FloorPlanViewerProps) {
   const narrow = useIsNarrow(640);
@@ -108,7 +109,7 @@ export function FloorPlanViewer({
     <UnitDetailContent
       blocks={selectedBlocks}
       availability={selectedAvailability}
-      locationLine="Siam Square Hub · Building A"
+      locationLine={locationLine ?? floorSubtitle}
       onClose={() => {
         setSelectedUnitId(null);
         setSheetOpen(false);

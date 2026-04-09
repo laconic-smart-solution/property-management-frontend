@@ -2,7 +2,6 @@ import type {
   BlockData,
   BlockUnitData,
   LayoutJSON,
-  UnitCategory,
   UnitType,
 } from "@property-management/features/floor-plan/floor-plan.types";
 import { buildDaySlots } from "../lib/slots";
@@ -38,7 +37,6 @@ function unitData(
   code: string,
   name: string,
   type: UnitType,
-  category: UnitCategory,
   capacity: number,
   opts?: { bookable?: boolean; needApproval?: boolean },
 ): BlockUnitData {
@@ -46,7 +44,6 @@ function unitData(
     code,
     name,
     type,
-    category,
     capacity,
     is_reservable: opts?.bookable !== false,
     is_bookable: opts?.bookable !== false,
@@ -116,10 +113,10 @@ function availability(
 /** Floor 1 — ground: hot desks, event, phone booths, reception */
 export function buildFloor1(): DemoFloor {
   const u = unitData;
-  const hd1 = u("HD-1A", "Hot Desk Zone A", "HOT_DESK", "WORK", 24);
-  const hd2 = u("HD-1B", "Hot Desk Zone B", "HOT_DESK", "WORK", 20);
-  const ev = u("EV-01", "Town Hall", "EVENT_SPACE", "EVENT", 80, { needApproval: true });
-  const reception = u("REC", "Reception", "HOT_DESK", "WORK", 0, { bookable: false });
+  const hd1 = u("HD-1A", "Hot Desk Zone A", "HOT_DESK", 24);
+  const hd2 = u("HD-1B", "Hot Desk Zone B", "HOT_DESK", 20);
+  const ev = u("EV-01", "Town Hall", "EVENT_SPACE", 80, { needApproval: true });
+  const reception = u("REC", "Reception", "HOT_DESK", 0, { bookable: false });
 
   const gHd1 = "grp-hd1";
   const gHd2 = "grp-hd2";
@@ -129,9 +126,9 @@ export function buildFloor1(): DemoFloor {
     block("f1-b3", "u-hd2", 0.5, 4.5, 5, 3.5, hd2, gHd2),
     block("f1-b4", "u-hd2", 5.5, 4.5, 5, 3.5, hd2, gHd2),
     block("f1-b5", "u-ev1", 0.5, 8.5, 10, 4, ev, "grp-ev"),
-    block("f1-pb1", "u-pb1", 11.5, 8.5, 1.5, 1.5, u("PB-01", "Phone 1", "PHONE_BOOTH", "SUPPORT", 1), null),
-    block("f1-pb2", "u-pb2", 13.5, 8.5, 1.5, 1.5, u("PB-02", "Phone 2", "PHONE_BOOTH", "SUPPORT", 1), null),
-    block("f1-pb3", "u-pb3", 15.5, 8.5, 1.5, 1.5, u("PB-03", "Phone 3", "PHONE_BOOTH", "SUPPORT", 1), null),
+    block("f1-pb1", "u-pb1", 11.5, 8.5, 1.5, 1.5, u("PB-01", "Phone 1", "PHONE_BOOTH", 1), null),
+    block("f1-pb2", "u-pb2", 13.5, 8.5, 1.5, 1.5, u("PB-02", "Phone 2", "PHONE_BOOTH", 1), null),
+    block("f1-pb3", "u-pb3", 15.5, 8.5, 1.5, 1.5, u("PB-03", "Phone 3", "PHONE_BOOTH", 1), null),
     block("f1-rec", null, 11.5, 0.5, 5.5, 3, reception, "grp-rec"),
   ];
 
@@ -166,7 +163,7 @@ export function buildFloor2(): DemoFloor {
   for (let r = 0; r < 2; r++) {
     for (let c = 0; c < 2; c++) {
       const id = `u-dd-${r}-${c}`;
-      const ud = u(`DD-${r}${c}`, `Dedicated ${r + 1}${c + 1}`, "DEDICATED_DESK", "WORK", 1);
+      const ud = u(`DD-${r}${c}`, `Dedicated ${r + 1}${c + 1}`, "DEDICATED_DESK", 1);
       blocks.push(block(`f2-b${bi++}`, id, 0.5 + c * 3.5, 0.5 + r * 2.5, 3, 2, ud, null));
     }
   }
@@ -178,7 +175,7 @@ export function buildFloor2(): DemoFloor {
       0.5,
       3,
       2.5,
-      u("MR-2A", "Meeting A", "MEETING_ROOM", "MEETING", 8),
+      u("MR-2A", "Meeting A", "MEETING_ROOM", 8),
       null,
     ),
   );
@@ -190,15 +187,15 @@ export function buildFloor2(): DemoFloor {
       0.5,
       3,
       2.5,
-      u("MR-2B", "Meeting B", "MEETING_ROOM", "MEETING", 6),
+      u("MR-2B", "Meeting B", "MEETING_ROOM", 6),
       null,
     ),
   );
   blocks.push(
-    block("f2-pb1", "u-pb1", 8, 3.5, 1.5, 1.5, u("PB-21", "Phone 21", "PHONE_BOOTH", "SUPPORT", 1), null),
+    block("f2-pb1", "u-pb1", 8, 3.5, 1.5, 1.5, u("PB-21", "Phone 21", "PHONE_BOOTH", 1), null),
   );
   blocks.push(
-    block("f2-pb2", "u-pb2", 10, 3.5, 1.5, 1.5, u("PB-22", "Phone 22", "PHONE_BOOTH", "SUPPORT", 1), null),
+    block("f2-pb2", "u-pb2", 10, 3.5, 1.5, 1.5, u("PB-22", "Phone 22", "PHONE_BOOTH", 1), null),
   );
   blocks.push(
     block(
@@ -208,7 +205,7 @@ export function buildFloor2(): DemoFloor {
       3.5,
       4,
       3,
-      u("PO-01", "Suite 01", "PRIVATE_OFFICE", "WORK", 6),
+      u("PO-01", "Suite 01", "PRIVATE_OFFICE", 6),
       null,
     ),
   );
@@ -251,13 +248,13 @@ export function buildFloor3(): DemoFloor {
         0.5,
         3.5,
         2.5,
-        u(`HD-3${i}`, `Hot zone ${i + 1}`, "HOT_DESK", "WORK", 12 + i * 2),
+        u(`HD-3${i}`, `Hot zone ${i + 1}`, "HOT_DESK", 12 + i * 2),
         null,
       ),
     );
   }
   const gMr = "g-mr-com";
-  const mrUd = u("MR-3A", "Meeting Alpha", "MEETING_ROOM", "MEETING", 8);
+  const mrUd = u("MR-3A", "Meeting Alpha", "MEETING_ROOM", 8);
   blocks.push(block("f3-mr-a", "u-mr1", 0.5, 3.5, 2.5, 2.5, mrUd, gMr));
   blocks.push(block("f3-mr-b", "u-mr1", 3, 3.5, 2.5, 2.5, mrUd, gMr));
   blocks.push(
@@ -268,7 +265,7 @@ export function buildFloor3(): DemoFloor {
       3.5,
       3,
       2.5,
-      u("MR-3B", "Meeting Beta", "MEETING_ROOM", "MEETING", 10),
+      u("MR-3B", "Meeting Beta", "MEETING_ROOM", 10),
       null,
     ),
   );
@@ -280,7 +277,7 @@ export function buildFloor3(): DemoFloor {
       3.5,
       3,
       2.5,
-      u("MR-3C", "Meeting Gamma", "MEETING_ROOM", "MEETING", 8),
+      u("MR-3C", "Meeting Gamma", "MEETING_ROOM", 8),
       null,
     ),
   );
@@ -292,7 +289,7 @@ export function buildFloor3(): DemoFloor {
       6.5,
       4,
       3,
-      u("PO-31", "Office 31", "PRIVATE_OFFICE", "WORK", 4),
+      u("PO-31", "Office 31", "PRIVATE_OFFICE", 4),
       null,
     ),
   );
@@ -304,7 +301,7 @@ export function buildFloor3(): DemoFloor {
       6.5,
       4,
       3,
-      u("PO-32", "Office 32", "PRIVATE_OFFICE", "WORK", 6),
+      u("PO-32", "Office 32", "PRIVATE_OFFICE", 6),
       null,
     ),
   );
@@ -316,7 +313,7 @@ export function buildFloor3(): DemoFloor {
       6.5,
       5,
       3,
-      u("EV-3", "Event Hall", "EVENT_SPACE", "EVENT", 100),
+      u("EV-3", "Event Hall", "EVENT_SPACE", 100),
       null,
     ),
   );
@@ -329,7 +326,7 @@ export function buildFloor3(): DemoFloor {
         10,
         1.5,
         1.5,
-        u(`PB-3${i}`, `Booth ${i + 1}`, "PHONE_BOOTH", "SUPPORT", 1),
+        u(`PB-3${i}`, `Booth ${i + 1}`, "PHONE_BOOTH", 1),
         null,
       ),
     );
@@ -342,7 +339,7 @@ export function buildFloor3(): DemoFloor {
       10,
       3,
       2.5,
-      u("DD-31", "Desk pod", "DEDICATED_DESK", "WORK", 1),
+      u("DD-31", "Desk pod", "DEDICATED_DESK", 1),
       null,
     ),
   );
@@ -354,7 +351,7 @@ export function buildFloor3(): DemoFloor {
       10,
       3,
       2.5,
-      u("DD-32", "Desk pod", "DEDICATED_DESK", "WORK", 1),
+      u("DD-32", "Desk pod", "DEDICATED_DESK", 1),
       null,
     ),
   );

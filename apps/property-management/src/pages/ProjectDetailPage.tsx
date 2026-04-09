@@ -1,6 +1,7 @@
+import { readSessionFromCookies } from "@repo/auth-shared";
+import { DocumentManager } from "@repo/document-manager";
 import {
   Button,
-  Checkbox,
   EmptyState,
   ErrorState,
   Tabs,
@@ -9,18 +10,10 @@ import {
   TabsTrigger,
 } from "@repo/ui";
 import { Building2, Layers3, Plus, Shapes } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import {
-  AppDialog,
-  DialogActions,
-} from "@property-management/components/AppDialog";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
-import {
-  DataTable,
-  type Column,
-} from "@property-management/components/DataTable";
-import { Field, TextField } from "@property-management/components/Field";
+import { type Column } from "@property-management/components/DataTable";
 import { PageHeader } from "@property-management/components/PageHeader";
 import { ServerPagedTable } from "@property-management/components/ServerPagedTable";
 import { StatCard } from "@property-management/components/StatCard";
@@ -36,33 +29,14 @@ import {
   useDeletePrtyBuilding,
   usePrtyBuildingsPage,
 } from "@property-management/shared/queries/prty-building.query";
-import {
-  useCreatePrtyFacility,
-  useDeletePrtyFacility,
-  usePrtyFacilities,
-  useUpdatePrtyFacility,
-} from "@property-management/shared/queries/prty-facility.query";
 import { usePrtyProject } from "@property-management/shared/queries/prty-project.query";
 import type { PrtyBuildingDto } from "@property-management/shared/types/prty-api.types";
-import type { PrtyFacilityDto } from "@property-management/shared/types/prty-api.types";
-import type {
-  FacilityStatusDto,
-  FacilityTypeDto,
-} from "@property-management/shared/types/prty-api.types";
-import { FacilityType } from "@property-management/types/erd";
-
-const FACILITY_STATUSES: FacilityStatusDto[] = [
-  "ACTIVE",
-  "MAINTENANCE",
-  "CLOSED",
-];
 
 export function ProjectDetailPage() {
   const { projectId: projectIdParam = "" } = useParams();
   const projectId = parseRouteId(projectIdParam);
 
   const projectQuery = usePrtyProject(projectId);
-  const facilitiesQuery = usePrtyFacilities();
   const { metrics, isLoading: metricsLoading } =
     usePrtyProjectMetrics(projectId);
 
@@ -81,19 +55,9 @@ export function ProjectDetailPage() {
     { enabled: projectIdNum != null },
   );
 
-  const createFacility = useCreatePrtyFacility();
-  const updateFacility = useUpdatePrtyFacility();
-  const deleteFacility = useDeletePrtyFacility();
   const deleteBuilding = useDeletePrtyBuilding();
 
   const projectBuildings = buildingsPageQuery.data?.data ?? [];
-
-  const projectFacilities = useMemo(() => {
-    if (projectIdNum == null) return [];
-    return (facilitiesQuery.data ?? []).filter(
-      (f) => f.projectId === projectIdNum,
-    );
-  }, [facilitiesQuery.data, projectIdNum]);
 
   const [projectModal, setProjectModal] = useState(false);
   const [buildingFormOpen, setBuildingFormOpen] = useState(false);
@@ -101,20 +65,6 @@ export function ProjectDetailPage() {
     useState<PrtyBuildingDto | null>(null);
   const [buildingPendingDelete, setBuildingPendingDelete] =
     useState<PrtyBuildingDto | null>(null);
-  const [facilityModal, setFacilityModal] = useState(false);
-  const [facilityEditing, setFacilityEditing] = useState<PrtyFacilityDto | null>(
-    null,
-  );
-  const [facilityPendingDelete, setFacilityPendingDelete] =
-    useState<PrtyFacilityDto | null>(null);
-
-  const [fName, setFName] = useState("");
-  const [fType, setFType] = useState<FacilityTypeDto>("GYM");
-  const [fLocation, setFLocation] = useState("");
-  const [fCapacity, setFCapacity] = useState("");
-  const [fReservable, setFReservable] = useState(true);
-  const [fHours, setFHours] = useState("");
-  const [fStatus, setFStatus] = useState<FacilityStatusDto>("ACTIVE");
 
   if (projectId === undefined) {
     return (
@@ -173,69 +123,12 @@ export function ProjectDetailPage() {
 
   const pr = project;
   const pid = pr.id!;
+  const sessionUser = readSessionFromCookies()?.user;
+  const documentUploadedBy = sessionUser?.name ?? sessionUser?.email ?? "";
 
   function openAddBuilding() {
     setBuildingFormEditing(null);
     setBuildingFormOpen(true);
-  }
-
-  function resetFacilityForm() {
-    setFName("");
-    setFType("GYM");
-    setFLocation("");
-    setFCapacity("");
-    setFReservable(true);
-    setFHours("");
-    setFStatus("ACTIVE");
-  }
-
-  function openAddFacility() {
-    setFacilityEditing(null);
-    resetFacilityForm();
-    setFacilityModal(true);
-  }
-
-  function openEditFacility(f: PrtyFacilityDto) {
-    setFacilityEditing(f);
-    setFName(f.name ?? "");
-    setFType(f.type ?? "GYM");
-    setFLocation(f.locationDescription ?? "");
-    setFCapacity(f.capacity != null ? String(f.capacity) : "");
-    setFReservable(f.reservable ?? true);
-    setFHours(f.operatingHours ?? "");
-    setFStatus(f.status ?? "ACTIVE");
-    setFacilityModal(true);
-  }
-
-  async function saveFacility() {
-    if (!fName.trim()) return;
-    const capRaw = fCapacity.trim();
-    const capNum =
-      capRaw === "" ? undefined : Number.parseInt(capRaw, 10);
-    if (capRaw !== "" && !Number.isFinite(capNum)) return;
-
-    const base = {
-      projectId: facilityEditing?.projectId ?? pid,
-      name: fName.trim(),
-      type: fType,
-      locationDescription: fLocation.trim() || undefined,
-      capacity: capNum,
-      reservable: fReservable,
-      operatingHours: fHours.trim() || undefined,
-      status: fStatus,
-    };
-
-    if (facilityEditing?.id != null) {
-      await updateFacility.mutateAsync({
-        id: facilityEditing.id,
-        body: base,
-      });
-    } else {
-      await createFacility.mutateAsync(base);
-    }
-    setFacilityModal(false);
-    setFacilityEditing(null);
-    resetFacilityForm();
   }
 
   const buildingColumns: Column<PrtyBuildingDto>[] = [
@@ -306,62 +199,6 @@ export function ProjectDetailPage() {
     },
   ];
 
-  const facilityColumns: Column<PrtyFacilityDto>[] = [
-    {
-      id: "name",
-      header: "Name",
-      sortable: true,
-      sortValue: (r) => r.name ?? "",
-      cell: (r) => r.name,
-    },
-    {
-      id: "type",
-      header: "Type",
-      sortable: true,
-      sortValue: (r) => r.type ?? "",
-      cell: (r) => <StatusBadge tone="neutral">{r.type}</StatusBadge>,
-    },
-    {
-      id: "status",
-      header: "Status",
-      sortable: true,
-      sortValue: (r) => r.status ?? "",
-      cell: (r) => <StatusBadge>{r.status ?? "—"}</StatusBadge>,
-    },
-    {
-      id: "reservable",
-      header: "Reservable",
-      sortable: true,
-      sortValue: (r) => (r.reservable ? 1 : 0),
-      cell: (r) => (r.reservable ? "Yes" : "No"),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      className: "w-44 text-right",
-      cell: (r) => (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => openEditFacility(r)}
-          >
-            Edit
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="destructive"
-            onClick={() => setFacilityPendingDelete(r)}
-          >
-            Delete
-          </Button>
-        </div>
-      ),
-    },
-  ];
-
   const cityCountry =
     pr.cityName ?? (pr.cityId != null ? `City #${pr.cityId}` : "—");
 
@@ -399,8 +236,8 @@ export function ProjectDetailPage() {
         <TabsList className="flex w-full justify-start h-auto gap-2 rounded-none border-0 border-b border-stone-200 bg-transparent p-0 pb-2">
           {[
             { id: "overview", label: "Overview" },
+            { id: "documents", label: "Documents" },
             { id: "buildings", label: "Buildings" },
-            { id: "facilities", label: "Facilities" },
           ].map((t) => (
             <TabsTrigger
               key={t.id}
@@ -478,31 +315,19 @@ export function ProjectDetailPage() {
               icon={Shapes}
             />
           </div>
+        </TabsContent>
 
-          <div>
-            <h3 className="mb-3 text-sm font-semibold text-stone-900">
-              Facilities
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {projectFacilities.length === 0 ? (
-                <EmptyState
-                  size="compact"
-                  icon={Shapes}
-                  title="No facilities yet"
-                  description="Add facilities from the Facilities tab."
-                  className="w-full border-0 bg-transparent shadow-none"
-                />
-              ) : (
-                projectFacilities.map((f) => (
-                  <span
-                    key={f.id}
-                    className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs font-medium text-stone-700 shadow-sm"
-                  >
-                    {f.name} <span className="text-stone-400">({f.type})</span>
-                  </span>
-                ))
-              )}
-            </div>
+        <TabsContent
+          value="documents"
+          className="mt-6 space-y-4 focus-visible:ring-0"
+        >
+          <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+            <DocumentManager
+              entityType="PROJECT"
+              entityId={pid}
+              title="Project documents"
+              uploadedBy={documentUploadedBy}
+            />
           </div>
         </TabsContent>
 
@@ -530,32 +355,6 @@ export function ProjectDetailPage() {
                 icon={Building2}
                 title="No buildings yet"
                 description="Add a building to start organizing floors and units."
-                className="py-10"
-              />
-            }
-          />
-        </TabsContent>
-
-        <TabsContent
-          value="facilities"
-          className="mt-6 space-y-4 focus-visible:ring-0"
-        >
-          <div className="flex justify-end">
-            <Button type="button" onClick={openAddFacility}>
-              <Plus className="size-4" />
-              Add Facility
-            </Button>
-          </div>
-          <DataTable
-            columns={facilityColumns}
-            rows={projectFacilities}
-            getRowKey={(r) => String(r.id)}
-            empty={
-              <EmptyState
-                size="compact"
-                icon={Shapes}
-                title="No facilities yet"
-                description="Create a facility to track amenities for this project."
                 className="py-10"
               />
             }
@@ -597,114 +396,6 @@ export function ProjectDetailPage() {
           await deleteBuilding.mutateAsync(id);
         }}
       />
-
-      <ConfirmAlertDialog
-        open={facilityPendingDelete != null}
-        onOpenChange={(o) => !o && setFacilityPendingDelete(null)}
-        title="Delete facility?"
-        description={
-          facilityPendingDelete
-            ? `Remove “${facilityPendingDelete.name ?? "this facility"}”?`
-            : undefined
-        }
-        confirmLabel="Delete"
-        destructive
-        pending={deleteFacility.isPending}
-        onConfirm={async () => {
-          const id = facilityPendingDelete?.id;
-          if (id == null) return;
-          await deleteFacility.mutateAsync(id);
-        }}
-      />
-
-      <AppDialog
-        open={facilityModal}
-        onOpenChange={(open) => {
-          setFacilityModal(open);
-          if (!open) {
-            setFacilityEditing(null);
-            resetFacilityForm();
-          }
-        }}
-        title={facilityEditing ? "Edit facility" : "Add facility"}
-        description="Facilities belong to this project (e.g. gym, parking)."
-        footer={
-          <DialogActions
-            onCancel={() => {
-              setFacilityModal(false);
-              setFacilityEditing(null);
-              resetFacilityForm();
-            }}
-            onSave={() => void saveFacility()}
-            saveLabel={facilityEditing ? "Save changes" : "Add facility"}
-            saving={createFacility.isPending || updateFacility.isPending}
-          />
-        }
-      >
-        <div className="grid gap-4">
-          <TextField label="Name" required value={fName} onChange={setFName} />
-          <Field label="Type" required>
-            <select
-              className="h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm shadow-sm"
-              value={fType}
-              onChange={(e) => setFType(e.target.value as FacilityTypeDto)}
-            >
-              {Object.values(FacilityType).map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <TextField
-            label="Location"
-            value={fLocation}
-            onChange={setFLocation}
-            placeholder="e.g. Level 3, west wing"
-          />
-          <TextField
-            label="Capacity"
-            value={fCapacity}
-            onChange={setFCapacity}
-            placeholder="Optional headcount"
-            type="number"
-          />
-          <TextField
-            label="Operating hours"
-            value={fHours}
-            onChange={setFHours}
-            placeholder="e.g. Mon–Fri 6:00–22:00"
-          />
-          <Field label="Status" required>
-            <select
-              className="h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm shadow-sm"
-              value={fStatus}
-              onChange={(e) =>
-                setFStatus(e.target.value as FacilityStatusDto)
-              }
-            >
-              {FACILITY_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="facility-reservable"
-              checked={fReservable}
-              onCheckedChange={(v) => setFReservable(v === true)}
-            />
-            <label
-              htmlFor="facility-reservable"
-              className="text-sm font-medium text-stone-700"
-            >
-              Reservable
-            </label>
-          </div>
-        </div>
-      </AppDialog>
     </div>
   );
 }

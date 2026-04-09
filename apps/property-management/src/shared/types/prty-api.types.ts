@@ -88,9 +88,11 @@ export type PrtyUnitDto = {
   updatedAt?: string;
   floorId?: number;
   floorDisplayName?: string;
+  unitTypeId?: number;
   code?: string;
   name?: string;
   layout?: string;
+  /** Legacy responses may still include category/type. */
   type?: UnitTypeDto;
   category?: UnitCategoryDto;
   capacity?: number;
@@ -99,6 +101,38 @@ export type PrtyUnitDto = {
   bookable?: boolean;
   needApproval?: boolean;
   status?: UnitStatusDto;
+};
+
+export type PrtyUnitTypeDto = {
+  id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  /** Display name / label for the unit type. */
+  type?: string;
+  color?: string;
+};
+
+export type PrtyUnitTypeCreateRequest = {
+  type: string;
+  color: string;
+};
+
+export type PrtyUnitTypeUpdateRequest = {
+  type: string;
+  color: string;
+};
+
+export type PrtyUnitTypeFilter = {
+  type?: string;
+  color?: string;
+};
+
+export type PrtyUnitTypePageRequest = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: PrtySortOrderDto;
+  filter?: PrtyUnitTypeFilter;
 };
 
 export type PrtyFacilityDto = {
@@ -207,11 +241,10 @@ export type PrtyFloorUpdateRequest = {
 
 export type PrtyUnitCreateRequest = {
   floorId: number;
+  unitTypeId: number;
   code: string;
   name: string;
   layout?: string;
-  type: UnitTypeDto;
-  category: UnitCategoryDto;
   capacity?: number;
   totalAreaSqm?: number;
   reservable: boolean;
@@ -222,11 +255,10 @@ export type PrtyUnitCreateRequest = {
 
 export type PrtyUnitUpdateRequest = {
   floorId: number;
+  unitTypeId: number;
   code: string;
   name: string;
   layout?: string;
-  type: UnitTypeDto;
-  category: UnitCategoryDto;
   capacity?: number;
   totalAreaSqm?: number;
   reservable: boolean;
@@ -318,11 +350,10 @@ export type PrtyFloorPageRequest = {
 
 export type PrtyUnitFilter = {
   floorId?: number;
+  unitTypeId?: number;
   code?: string;
   name?: string;
   layout?: string;
-  type?: UnitTypeDto;
-  category?: UnitCategoryDto;
   status?: UnitStatusDto;
   capacity?: number;
   reservable?: boolean;
@@ -335,4 +366,49 @@ export type PrtyUnitPageRequest = {
   sortBy?: string;
   sortOrder?: PrtySortOrderDto;
   filter?: PrtyUnitFilter;
+};
+
+export type PrtyUnitImageDto = {
+  id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  unitId?: number;
+  docuDocumentId?: number;
+  sortOrder?: number;
+};
+
+export type PrtyUnitImageDocumentRegistration = {
+  documentType: "PHOTO" | "OTHER";
+  fileName: string;
+  filePath: string;
+  fileSize: number;
+  mimeType: string;
+  uploadedBy: string;
+  expiryDate?: string | null;
+};
+
+export type PrtyUnitImageCreateRequest = {
+  unitId: number;
+  docuDocumentId?: number;
+  sortOrder?: number;
+  document?: PrtyUnitImageDocumentRegistration;
+};
+
+export type PrtyUnitImageUpdateRequest = {
+  unitId: number;
+  docuDocumentId?: number;
+  sortOrder?: number;
+};
+
+export type PrtyUnitImageFilter = {
+  unitId?: number;
+  docuDocumentId?: number;
+};
+
+export type PrtyUnitImagePageRequest = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: PrtySortOrderDto;
+  filter?: PrtyUnitImageFilter;
 };

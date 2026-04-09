@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { usePagination } from "@repo/hooks";
 import { ConfirmAlertModal } from "@repo/ui";
 import { TablePagination } from "../components/TablePagination";
-import { bookingService } from "../services/booking.service";
-import type { FacilityReservation } from "../types/booking";
+import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import { bookingService } from "../shared/services/booking.service";
+import type { FacilityReservation } from "../shared/types/booking.types";
 
 export function FacilityReservationsPage() {
   const [rows, setRows] = useState<FacilityReservation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
@@ -20,13 +23,37 @@ export function FacilityReservationsPage() {
     destructive?: boolean;
   } | null>(null);
   useEffect(() => {
-    void bookingService.listFacilityReservations().then(setRows);
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    void bookingService
+      .listFacilityReservations()
+      .then((data) => {
+        if (!cancelled) {
+          setRows(data);
+          setLoadError(null);
+        }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setLoadError(extractApiErrorMessage(e));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function act(id: string, status: FacilityReservation["status"]) {
-    const updated = await bookingService.updateFacilityReservationStatus(id, status);
-    if (!updated) return;
-    setRows((prev) => prev.map((r) => (r.id === id ? updated : r)));
+    try {
+      const updated = await bookingService.updateFacilityReservationStatus(id, status);
+      if (!updated) return;
+      setRows((prev) => prev.map((r) => (r.id === id ? updated : r)));
+      setLoadError(null);
+    } catch (e: unknown) {
+      setLoadError(extractApiErrorMessage(e));
+    }
   }
 
   const filtered = rows.filter((r) =>
@@ -46,6 +73,11 @@ export function FacilityReservationsPage() {
 
   return (
     <div className="space-y-3">
+      {loadError ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          {loadError}
+        </div>
+      ) : null}
       <div className="rounded-xl border border-stone-200 bg-white p-3">
         <input
           value={query}
@@ -60,7 +92,15 @@ export function FacilityReservationsPage() {
           <tr><th className="px-3 py-2">Facility</th><th className="px-3 py-2">Reserved by</th><th className="px-3 py-2">Date</th><th className="px-3 py-2">Time</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Actions</th></tr>
         </thead>
         <tbody>
-          {paged.map((r) => (
+          {loading ? (
+            <tr>
+              <td className="px-3 py-6 text-stone-500" colSpan={6}>
+                Loading facility reservations…
+              </td>
+            </tr>
+          ) : null}
+          {!loading &&
+            paged.map((r) => (
             <tr key={r.id} className="border-t border-stone-100">
               <td className="px-3 py-2">{r.facility_name}</td>
               <td className="px-3 py-2">{r.reserved_by}</td>
@@ -122,7 +162,7 @@ export function FacilityReservationsPage() {
                 </div>
               </td>
             </tr>
-          ))}
+            ))}
         </tbody>
         </table>
         <TablePagination

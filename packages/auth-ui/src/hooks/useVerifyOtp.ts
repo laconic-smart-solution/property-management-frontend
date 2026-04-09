@@ -29,38 +29,56 @@ export function useVerifyOtp() {
       const refreshToken = res.token.refresh_token;
 
       if (isForgotPasswordFlow) {
-        navigate(`/reset-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(accessToken)}`);
+        navigate(
+          `/reset-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(accessToken)}`,
+        );
         return;
       }
 
       login({
         accessToken,
         refreshToken,
-        user: { id: String(res.userId), email: res.email, name: res.email, role: "customer" },
+        user: {
+          id: String(res.userId),
+          email: res.email,
+          name: res.email,
+          role: "customer",
+        },
       });
       try {
-        const me = await authService.getMe();
+        const me = await authService.getMe(String(res.userId));
+        const fullName = `${String(me.firstName ?? "").trim()} ${String(me.lastName ?? "").trim()}`.trim();
         const user = {
-          id: String(me.userId ?? res.userId),
+          id: String(me.id ?? res.userId),
           email: String(me.email ?? res.email),
-          name: String(me.fullName ?? res.email),
-          role: String(me.role).toUpperCase() === "ADMIN" ? ("admin" as const) : ("customer" as const),
-          avatarUrl: me.profilePictureUrl ?? null,
-          phoneNumber: me.phoneNumber ?? null,
-          profilePictureUrl: me.profilePictureUrl ?? null,
+          name: fullName || String(me.username ?? res.email),
+          role:
+            String(me.roleName).toLowerCase() === "admin"
+              ? ("admin" as const)
+              : ("customer" as const),
+          avatarUrl: null,
+          phoneNumber: null,
+          profilePictureUrl: null,
         };
         login({ accessToken, refreshToken, user });
         window.location.assign(resolvePostLoginRedirect(user, returnUrl));
       } catch {
         window.location.assign(
           resolvePostLoginRedirect(
-            { id: String(res.userId), email: res.email, name: res.email, role: "customer" },
+            {
+              id: String(res.userId),
+              email: res.email,
+              name: res.email,
+              role: "customer",
+            },
             returnUrl,
           ),
         );
       }
     } catch (e: unknown) {
-      setError(getAuthErrorMessage(e, "OTP verification failed. Please try again."));
+      setError(
+        getAuthErrorMessage(e, "OTP verification failed. Please try again."),
+      );
     }
   };
 

@@ -1,0 +1,226 @@
+import {
+  Checkbox,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui";
+import { MousePointer2 } from "lucide-react";
+import type { BlockData, BlockUnitData, UnitStatus } from "../floor-plan.types";
+import { FloorPlanUnitTypeCombobox } from "./FloorPlanUnitTypeCombobox";
+import { cn } from "@property-management/lib/cn";
+
+function statusLabel(s: UnitStatus): string {
+  return s.charAt(0) + s.slice(1).toLowerCase();
+}
+
+type Props = {
+  selectedBlock: BlockData | null;
+  selectedGroupBlocks: BlockData[];
+  /** Multiple blocks share the same code → one unit; type/status come from the server row. */
+  lockTypeAndStatus: boolean;
+  form: BlockUnitData;
+  updateGroupUnitData: (patch: Partial<BlockUnitData>) => void;
+};
+
+export function FloorPlanSelectedUnitForm({
+  selectedBlock,
+  selectedGroupBlocks,
+  lockTypeAndStatus,
+  form,
+  updateGroupUnitData,
+}: Props) {
+  if (!selectedBlock) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center">
+        <div className="flex size-12 items-center justify-center rounded-xl bg-stone-100">
+          <MousePointer2 className="size-5 text-stone-400" />
+        </div>
+        <div>
+          <p className="text-sm font-medium text-stone-700">No block selected</p>
+          <p className="mt-1 text-xs text-stone-400">
+            Click a block to edit, or drag blocks to move them. Use{" "}
+            <kbd className="rounded border border-stone-200 bg-stone-50 px-1 py-0.5 font-mono text-[10px]">
+              R
+            </kbd>{" "}
+            to draw a new one.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-0">
+      <div className="space-y-3 px-4 py-4">
+        <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
+          Identity
+        </p>
+        <div className="space-y-1">
+          <Label htmlFor="fp-code" className="text-xs">
+            Code
+          </Label>
+          <Input
+            id="fp-code"
+            value={form.code}
+            placeholder="e.g. 3A-01"
+            onChange={(e) => updateGroupUnitData({ code: e.target.value })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="fp-name" className="text-xs">
+            Name
+          </Label>
+          <Input
+            id="fp-name"
+            value={form.name}
+            placeholder="e.g. Corner Desk"
+            onChange={(e) => updateGroupUnitData({ name: e.target.value })}
+          />
+        </div>
+      </div>
+
+      <div className="mx-4 border-t border-stone-100" />
+
+      <div className="space-y-3 px-4 py-4">
+        <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
+          Classification
+        </p>
+        <div className="space-y-1">
+          <Label className="text-xs">Unit type</Label>
+          <FloorPlanUnitTypeCombobox
+            value={form.unitTypeId}
+            displayName={form.unitTypeName}
+            displayColor={form.unitTypeColor}
+            disabled={lockTypeAndStatus}
+            onSelect={(u) =>
+              updateGroupUnitData({
+                unitTypeId: u.id,
+                unitTypeName: u.type,
+                unitTypeColor: u.color,
+                type: undefined,
+              })
+            }
+          />
+          {lockTypeAndStatus ? (
+            <p className="text-[11px] text-stone-500">
+              Same code on multiple blocks shares one unit — type and status can only be changed
+              when a single block uses this code.
+            </p>
+          ) : null}
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="fp-cap" className="text-xs">
+            Capacity
+          </Label>
+          <Input
+            id="fp-cap"
+            type="number"
+            min={1}
+            value={form.capacity}
+            onChange={(e) =>
+              updateGroupUnitData({
+                capacity: Math.max(1, Number(e.target.value) || 1),
+              })
+            }
+          />
+        </div>
+      </div>
+
+      <div className="mx-4 border-t border-stone-100" />
+
+      <div className="space-y-3 px-4 py-4">
+        <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
+          Options
+        </p>
+        <div className="flex flex-col gap-2.5">
+          <label className="flex items-center gap-2.5 text-sm text-stone-700">
+            <Checkbox
+              checked={form.is_reservable}
+              onCheckedChange={(v) =>
+                updateGroupUnitData({ is_reservable: v === true })
+              }
+            />
+            Reservable
+          </label>
+          <label className="flex items-center gap-2.5 text-sm text-stone-700">
+            <Checkbox
+              checked={form.is_bookable}
+              onCheckedChange={(v) =>
+                updateGroupUnitData({ is_bookable: v === true })
+              }
+            />
+            Bookable
+          </label>
+          <label className="flex items-center gap-2.5 text-sm text-stone-700">
+            <Checkbox
+              checked={form.need_approval}
+              onCheckedChange={(v) =>
+                updateGroupUnitData({ need_approval: v === true })
+              }
+            />
+            Needs approval
+          </label>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Status</Label>
+          <Select
+            value={form.status}
+            disabled={lockTypeAndStatus}
+            onValueChange={(v) =>
+              updateGroupUnitData({ status: v as UnitStatus })
+            }
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(["AVAILABLE", "MAINTENANCE", "DISABLED"] as const).map((s) => (
+                <SelectItem key={s} value={s}>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={cn("inline-block size-2 rounded-full", {
+                        "bg-teal-500": s === "AVAILABLE",
+                        "bg-orange-500": s === "MAINTENANCE",
+                        "bg-red-500": s === "DISABLED",
+                      })}
+                    />
+                    {statusLabel(s)}
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="mx-4 border-t border-stone-100" />
+
+      <div className="space-y-2 px-4 py-4">
+        <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
+          Dimensions
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-lg bg-stone-50 px-3 py-2">
+            <p className="text-[10px] text-stone-400">Blocks</p>
+            <p className="text-sm font-medium text-stone-800">
+              {selectedGroupBlocks.length}
+            </p>
+          </div>
+          <div className="rounded-lg bg-stone-50 px-3 py-2">
+            <p className="text-[10px] text-stone-400">Total area</p>
+            <p className="text-sm font-medium text-stone-800">
+              {selectedGroupBlocks
+                .reduce((a, b) => a + b.width_m * b.length_m, 0)
+                .toFixed(1)}{" "}
+              sqm
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -24,13 +24,6 @@ export enum UnitType {
   PHONE_BOOTH = "PHONE_BOOTH",
 }
 
-export enum UnitCategory {
-  WORK = "WORK",
-  MEETING = "MEETING",
-  EVENT = "EVENT",
-  SUPPORT = "SUPPORT",
-}
-
 export enum UnitStatus {
   AVAILABLE = "AVAILABLE",
   MAINTENANCE = "MAINTENANCE",
@@ -91,7 +84,6 @@ export interface Unit {
   code: string;
   name: string;
   type: UnitType;
-  category: UnitCategory;
   capacity: number;
   total_area_sqm: number;
   is_reservable: boolean;

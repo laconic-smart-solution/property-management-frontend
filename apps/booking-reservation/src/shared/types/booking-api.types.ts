@@ -1,0 +1,121 @@
+/** OpenAPI-aligned DTOs (`/api/bookings/v1`). */
+
+export type ApiEnvelope<T> = {
+  success?: boolean;
+  code?: number;
+  message?: string;
+  data: T;
+  meta?: unknown;
+};
+
+export type ReservationDto = {
+  id: number;
+  createdAt?: string;
+  unitId?: number;
+  customerId?: number;
+  reservationCode?: string;
+  checkInDate?: string;
+  checkOutDate?: string;
+  guestCount?: number;
+  totalAmount?: number;
+  specialRequests?: string;
+  source?: string;
+  status?: string;
+  guestName?: string;
+  unitName?: string;
+};
+
+export type GuestDto = {
+  id: number;
+  reservationId?: number;
+  firstName?: string;
+  lastName?: string;
+  idType?: string;
+  idNumber?: string;
+  isPrimary?: boolean;
+};
+
+export type RateDto = {
+  id: number;
+  unitId?: number;
+  unitName?: string;
+  rateName?: string;
+  rateType?: string;
+  amount?: number;
+  effectiveFrom?: string;
+  effectiveTo?: string;
+  status?: string;
+};
+
+export type BlackoutDto = {
+  id: number;
+  unitId?: number;
+  unitName?: string;
+  startDate?: string;
+  endDate?: string;
+  reason?: string;
+  createdBy?: string;
+};
+
+export type FacilityReservationDto = {
+  id: number;
+  facilityId?: number;
+  facilityName?: string;
+  reservedByUserId?: number;
+  reservedBy?: string;
+  reservationDate?: string;
+  startTime?: string;
+  endTime?: string;
+  purpose?: string;
+  status?: string;
+};
+
+export type ReservationSummaryDto = {
+  totalBookings?: number;
+  pending?: number;
+  checkedIn?: number;
+  revenue?: number;
+};
+
+/** POST `/api/bookings/v1` — customer floor-plan booking. */
+export type CustomerBookingSubmitRequest = {
+  unitId: string;
+  date: string;
+  slots: string[];
+  totalPrice: number;
+  needApproval?: boolean;
+  currencyCode?: string;
+};
+
+export type CustomerBookingDto = {
+  id: number;
+  createdAt?: string;
+  bookingReference?: string;
+  unitId?: string;
+  prtyUnitId?: number;
+  bookingDate?: string;
+  slots?: string[];
+  totalPrice?: number;
+  currencyCode?: string;
+  status?: string;
+  needApproval?: boolean;
+};
+
+export type CustomerBookingPageFilterDto = {
+  authServerUserId?: string;
+  bookingReference?: string;
+  unitId?: string;
+  prtyUnitId?: number;
+  bookingDate?: string;
+  currencyCode?: string;
+  status?: string;
+  needApproval?: boolean;
+};
+
+export type CustomerBookingPageRequestDto = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: "ASC" | "DESC";
+  filter?: CustomerBookingPageFilterDto;
+};

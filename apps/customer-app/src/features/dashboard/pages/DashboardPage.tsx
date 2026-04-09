@@ -1,24 +1,32 @@
+import { useEffect, useMemo, useState } from "react";
 import { Calendar, CreditCard, Plus, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@repo/ui";
+import type { CustomerBooking } from "@repo/booking-reservation";
+import { bookingService } from "@repo/booking-reservation";
 import {
   MOCK_ANNOUNCEMENTS,
-  MOCK_TODAY_BOOKING,
-  MOCK_UPCOMING_BOOKINGS,
   MOCK_USER,
-  type BookingStatus,
 } from "@customer-app/shared/mock";
 import { cn } from "@customer-app/lib/cn";
+import {
+  formatBookingDateLabel,
+  formatSlotsRange,
+  customerStatusLabel,
+} from "@customer-app/features/booking/lib/customer-booking-display";
 
-function statusBadgeClass(status: BookingStatus): string {
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function customerStatusBadgeClass(status: CustomerBooking["status"]): string {
   switch (status) {
-    case "confirmed":
+    case "CONFIRMED":
       return "bg-teal-50 text-[#115E59] ring-1 ring-teal-200";
-    case "pending":
+    case "PENDING_APPROVAL":
       return "bg-orange-50 text-[#9A3412] ring-1 ring-orange-200";
-    case "completed":
-      return "bg-stone-100 text-stone-700 ring-1 ring-stone-200";
-    case "cancelled":
+    case "CANCELLED":
+    case "REJECTED":
       return "bg-red-50 text-[#991B1B] ring-1 ring-red-200";
     default:
       return "bg-muted text-muted-foreground";
@@ -33,35 +41,67 @@ const quickActions = [
 ] as const;
 
 export function DashboardPage() {
+  const [bookings, setBookings] = useState<CustomerBooking[]>([]);
+
+  useEffect(() => {
+    void bookingService
+      .listMyCustomerBookings()
+      .then(setBookings)
+      .catch(() => setBookings([]));
+  }, []);
+
+  const t = todayIso();
+  const todayBooking = useMemo(
+    () =>
+      bookings.find(
+        (b) =>
+          b.booking_date === t &&
+          (b.status === "CONFIRMED" || b.status === "PENDING_APPROVAL"),
+      ),
+    [bookings, t],
+  );
+
+  const upcomingPreview = useMemo(
+    () =>
+      bookings
+        .filter(
+          (b) =>
+            b.booking_date >= t &&
+            (b.status === "CONFIRMED" || b.status === "PENDING_APPROVAL"),
+        )
+        .slice(0, 3),
+    [bookings, t],
+  );
+
   return (
     <div className="space-y-8">
       <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         <p className="text-sm text-muted-foreground">
           {MOCK_USER.firstName}, here is what is happening today.
         </p>
-        {MOCK_TODAY_BOOKING ? (
+        {todayBooking ? (
           <div className="mt-4 rounded-xl border-l-4 border-primary bg-accent/60 p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">
               Today&apos;s booking
             </p>
             <p className="mt-1 text-sm font-medium text-foreground">
-              {MOCK_TODAY_BOOKING.startTime} — {MOCK_TODAY_BOOKING.endTime}
+              {formatSlotsRange(todayBooking.slots)}
             </p>
+            <p className="text-sm text-muted-foreground">Unit {todayBooking.unit_id}</p>
             <p className="text-sm text-muted-foreground">
-              {MOCK_TODAY_BOOKING.unitName} · {MOCK_TODAY_BOOKING.floorLabel}
+              {formatBookingDateLabel(todayBooking.booking_date)}
             </p>
-            <p className="text-sm text-muted-foreground">{MOCK_TODAY_BOOKING.projectName}</p>
             <div className="mt-3 flex justify-end">
               <Button asChild size="sm" variant="default">
-                <Link to={`/bookings/${MOCK_TODAY_BOOKING.id}`}>Check in →</Link>
+                <Link to={`/bookings/${todayBooking.id}`}>View booking →</Link>
               </Button>
             </div>
           </div>
         ) : (
           <p className="mt-4 text-sm text-muted-foreground">
             No booking today —{" "}
-            <Link to="/explore" className="font-medium text-primary underline-offset-4 hover:underline">
-              Find a space
+            <Link to="/explore/floor-plan" className="font-medium text-primary underline-offset-4 hover:underline">
+              Book a space
             </Link>
           </p>
         )}
@@ -95,29 +135,28 @@ export function DashboardPage() {
           </Link>
         </div>
         <div className="-mx-1 flex gap-3 overflow-x-auto pb-2">
-          {MOCK_UPCOMING_BOOKINGS.map((b) => (
-            <div
-              key={b.id}
-              className="min-w-[240px] shrink-0 rounded-2xl border border-border bg-card p-4 shadow-sm"
-            >
-              <p className="text-xs text-muted-foreground">{b.dateLabel}</p>
-              <p className="text-sm font-semibold text-foreground">
-                {b.startTime} — {b.endTime}
-              </p>
-              <p className="mt-1 text-sm font-medium">{b.unitName}</p>
-              <p className="text-xs text-muted-foreground">
-                {b.projectName} · {b.floorLabel}
-              </p>
-              <span
-                className={cn(
-                  "mt-2 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium capitalize",
-                  statusBadgeClass(b.status),
-                )}
+          {upcomingPreview.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No upcoming bookings.</p>
+          ) : (
+            upcomingPreview.map((b) => (
+              <div
+                key={b.id}
+                className="min-w-[240px] shrink-0 rounded-2xl border border-border bg-card p-4 shadow-sm"
               >
-                {b.status}
-              </span>
-            </div>
-          ))}
+                <p className="text-xs text-muted-foreground">{formatBookingDateLabel(b.booking_date)}</p>
+                <p className="text-sm font-semibold text-foreground">{formatSlotsRange(b.slots)}</p>
+                <p className="mt-1 text-sm font-medium">Unit {b.unit_id}</p>
+                <span
+                  className={cn(
+                    "mt-2 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium capitalize",
+                    customerStatusBadgeClass(b.status),
+                  )}
+                >
+                  {customerStatusLabel(b.status)}
+                </span>
+              </div>
+            ))
+          )}
         </div>
       </section>
 
@@ -146,7 +185,7 @@ export function DashboardPage() {
       <section className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-4">
           <p className="text-xs text-muted-foreground">Bookings this month</p>
-          <p className="mt-1 text-2xl font-semibold">12</p>
+          <p className="mt-1 text-2xl font-semibold">{bookings.length}</p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4">
           <p className="text-xs text-muted-foreground">Lease</p>

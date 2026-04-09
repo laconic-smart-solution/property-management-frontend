@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Form, FormSelect, FormTextInput } from "@repo/ui";
-import { useEffect } from "react";
-import { useForm, type Resolver, type UseFormReturn } from "react-hook-form";
+import { cn, Form, FormSelect, FormTextInput } from "@repo/ui";
+import { useEffect, useMemo } from "react";
+import { useForm, useWatch, type Resolver, type UseFormReturn } from "react-hook-form";
 import { AppDialog, DialogActions } from "@property-management/components/AppDialog";
 import {
   floorFormSchema,
@@ -29,6 +29,11 @@ type Props = {
   editing: PrtyFloorDto | null;
 };
 
+function parseDim(raw: string | undefined): number {
+  const n = Number(String(raw ?? "").trim());
+  return Number.isFinite(n) ? n : 0;
+}
+
 export function FloorFormDialog({ open, onOpenChange, buildingId, editing }: Props) {
   const create = useCreatePrtyFloor();
   const update = useUpdatePrtyFloor();
@@ -42,12 +47,21 @@ export function FloorFormDialog({ open, onOpenChange, buildingId, editing }: Pro
     defaultValues: {
       floorNumber: "1",
       displayName: "",
-      totalAreaSqm: "500",
       width: "40",
       length: "30",
       status: "ACTIVE",
     },
   });
+
+  const widthWatch = useWatch({ control: form.control, name: "width" });
+  const lengthWatch = useWatch({ control: form.control, name: "length" });
+
+  const previewAreaSqm = useMemo(() => {
+    const w = parseDim(widthWatch);
+    const l = parseDim(lengthWatch);
+    if (w <= 0 || l <= 0) return null;
+    return Math.round(w * l * 1000) / 1000;
+  }, [widthWatch, lengthWatch]);
 
   useEffect(() => {
     if (!open) return;
@@ -55,7 +69,6 @@ export function FloorFormDialog({ open, onOpenChange, buildingId, editing }: Pro
       form.reset({
         floorNumber: String(editing.floorNumber ?? 0),
         displayName: editing.displayName ?? "",
-        totalAreaSqm: String(editing.totalAreaSqm ?? 0),
         width: String(editing.width ?? 40),
         length: String(editing.length ?? 30),
         status: editing.status ?? "ACTIVE",
@@ -65,7 +78,6 @@ export function FloorFormDialog({ open, onOpenChange, buildingId, editing }: Pro
     form.reset({
       floorNumber: "1",
       displayName: "",
-      totalAreaSqm: "500",
       width: "40",
       length: "30",
       status: "ACTIVE",
@@ -119,7 +131,7 @@ export function FloorFormDialog({ open, onOpenChange, buildingId, editing }: Pro
       <Form {...formForFields}>
         <form
           id={FLOOR_FORM_ID}
-          className="grid gap-4"
+          className="grid gap-5"
           onSubmit={(e) => void form.handleSubmit(onSubmit)(e)}
         >
           <FormTextInput
@@ -135,27 +147,55 @@ export function FloorFormDialog({ open, onOpenChange, buildingId, editing }: Pro
             label="Display name"
             required
           />
-          <FormTextInput
-            form={formForFields}
-            name="totalAreaSqm"
-            label="Total area (sqm)"
-            required
-            type="number"
-          />
-          <FormTextInput
-            form={formForFields}
-            name="width"
-            label="Floor plan width (m)"
-            required
-            type="number"
-          />
-          <FormTextInput
-            form={formForFields}
-            name="length"
-            label="Floor plan length (m)"
-            required
-            type="number"
-          />
+
+          <div className="space-y-3">
+            <p className="text-sm font-medium text-foreground">Floor plan dimensions</p>
+            <p className="text-xs text-muted-foreground">
+              Total area is calculated as width × length (square metres).
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormTextInput
+                form={formForFields}
+                name="width"
+                label="Width (m)"
+                required
+                type="number"
+                min={0}
+                step="0.01"
+              />
+              <FormTextInput
+                form={formForFields}
+                name="length"
+                label="Length (m)"
+                required
+                type="number"
+                min={0}
+                step="0.01"
+              />
+            </div>
+            <div
+              className={cn(
+                "rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-sm",
+                previewAreaSqm == null && "text-muted-foreground",
+              )}
+            >
+              {previewAreaSqm != null ? (
+                <span>
+                  <span className="text-muted-foreground">Calculated floor area: </span>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {previewAreaSqm.toLocaleString(undefined, {
+                      minimumFractionDigits: 0,
+                      maximumFractionDigits: 3,
+                    })}{" "}
+                    m²
+                  </span>
+                </span>
+              ) : (
+                "Enter width and length to see calculated area."
+              )}
+            </div>
+          </div>
+
           <FormSelect
             form={formForFields}
             name="status"

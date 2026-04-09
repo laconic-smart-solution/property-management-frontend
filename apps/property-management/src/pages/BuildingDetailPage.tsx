@@ -1,3 +1,5 @@
+import { readSessionFromCookies } from "@repo/auth-shared";
+import { DocumentManager } from "@repo/document-manager";
 import {
   Button,
   DropdownMenu,
@@ -189,6 +191,8 @@ export function BuildingDetailPage() {
   const bd = building;
   const pid = pr.id!;
   const bid = bd.id!;
+  const sessionUser = readSessionFromCookies()?.user;
+  const documentUploadedBy = sessionUser?.name ?? sessionUser?.email ?? "";
 
   const floorColumns: Column<PrtyFloorDto>[] = [
     {
@@ -317,6 +321,7 @@ export function BuildingDetailPage() {
         <TabsList className="flex justify-start h-auto gap-2 rounded-none border-0 border-b border-stone-200 bg-transparent p-0 pb-2">
           {[
             { id: "overview", label: "Overview" },
+            { id: "documents", label: "Documents" },
             { id: "floors", label: "Floors" },
           ].map((t) => (
             <TabsTrigger key={t.id} value={t.id}>
@@ -411,6 +416,22 @@ export function BuildingDetailPage() {
               label="Occupancy rate %"
               value={`${stats.occ}%`}
               icon={Shapes}
+            />
+          </div>
+        </TabsContent>
+
+        <TabsContent
+          value="documents"
+          className="mt-6 space-y-4 focus-visible:ring-0"
+        >
+          <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+            <DocumentManager
+              entityType="BUILDING"
+              entityId={bid}
+              title="Building documents"
+              uploadedBy={documentUploadedBy}
+              paginationPageParam="buildingDocPage"
+              paginationPageSizeParam="buildingDocPageSize"
             />
           </div>
         </TabsContent>

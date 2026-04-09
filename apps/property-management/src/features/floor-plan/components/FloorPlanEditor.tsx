@@ -1,17 +1,6 @@
-import {
-  Button,
-  Checkbox,
-  Input,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  showToast,
-} from "@repo/ui";
+import { Button, showToast } from "@repo/ui";
 import Konva from "konva";
-import { MousePointer2, X } from "lucide-react";
+import { X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -34,7 +23,6 @@ import {
 import {
   DEFAULT_BLOCK_COLOR,
   PIXELS_PER_METER,
-  TYPE_CATEGORY_HINT,
   UNIT_TYPE_COLORS,
 } from "../floor-plan.constants";
 import type {
@@ -42,12 +30,16 @@ import type {
   BlockUnitData,
   EditorTool,
   LayoutJSON,
-  UnitCategory,
   UnitPayload,
-  UnitStatus,
-  UnitType,
 } from "../floor-plan.types";
-import { cn } from "@property-management/lib/cn";
+import {
+  blocksInSameCodeUnit,
+  parseServerUnitId,
+  reconcileCodeUnits,
+  unitCodeGroupKey,
+} from "../floor-plan.code-unit";
+import { normalizeEditorBlocks } from "../floor-plan.normalize";
+import { FloorPlanSelectedUnitForm } from "./FloorPlanSelectedUnitForm";
 import {
   clampBlockToCanvas,
   countOverlaps,
@@ -71,8 +63,7 @@ function emptyUnitData(): BlockUnitData {
   return {
     code: "",
     name: "",
-    type: "HOT_DESK",
-    category: "WORK",
+    unitTypeId: null,
     capacity: 1,
     is_reservable: false,
     is_bookable: false,
@@ -81,14 +72,34 @@ function emptyUnitData(): BlockUnitData {
   };
 }
 
+function colorsFromApiColor(hex: string) {
+  const h = hex.replace("#", "").trim();
+  if (h.length === 6) {
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const bb = parseInt(h.slice(4, 6), 16);
+    return {
+      fill: `rgba(${r},${g},${bb},0.14)`,
+      stroke: `#${h}`,
+      text: `rgb(${Math.max(0, Math.floor(r * 0.35))},${Math.max(0, Math.floor(g * 0.35))},${Math.max(0, Math.floor(bb * 0.35))})`,
+    };
+  }
+  return { fill: hex, stroke: hex, text: hex };
+}
+
 function colorsForBlock(b: BlockData) {
-  const t = b.unit_data?.type;
-  if (t) return UNIT_TYPE_COLORS[t];
+  const ud = b.unit_data;
+  if (ud?.unitTypeColor) return colorsFromApiColor(ud.unitTypeColor);
+  const t = ud?.type;
+  if (t && UNIT_TYPE_COLORS[t]) return UNIT_TYPE_COLORS[t];
   return DEFAULT_BLOCK_COLOR;
 }
 
-function typeLabel(t: UnitType): string {
-  return t.replaceAll("_", " ");
+function unitDataTypeLabel(ud: BlockUnitData): string {
+  if (ud.unitTypeName?.trim()) return ud.unitTypeName;
+  const t = ud.type;
+  if (t) return t.replaceAll("_", " ");
+  return "Unassigned";
 }
 
 /** Center of block in meters (rotation pivot). */
@@ -97,14 +108,6 @@ function blockCenterM(b: BlockData): { x: number; y: number } {
     x: b.pos_x + b.width_m / 2,
     y: b.pos_y + b.length_m / 2,
   };
-}
-
-function categoryLabel(c: UnitCategory): string {
-  return c.charAt(0) + c.slice(1).toLowerCase();
-}
-
-function statusLabel(s: UnitStatus): string {
-  return s.charAt(0) + s.slice(1).toLowerCase();
 }
 
 export interface FloorPlanEditorProps {
@@ -116,6 +119,8 @@ export interface FloorPlanEditorProps {
   onSaveLayout: (layout: LayoutJSON) => void | Promise<void>;
   /** Create unit from canvas; return new server unit id for block linkage. */
   onSaveUnit: (unit: UnitPayload) => void | Promise<{ unitId: number } | void>;
+  /** Remove a unit from the server when its last block is deleted from the floor plan. */
+  onDeleteUnit?: (unitId: number) => void | Promise<void>;
 }
 
 export function FloorPlanEditor({
@@ -125,6 +130,7 @@ export function FloorPlanEditor({
   gridSize = 1,
   onSaveLayout,
   onSaveUnit,
+  onDeleteUnit,
 }: FloorPlanEditorProps) {
   const stageViewportRef = useRef<HTMLDivElement>(null);
   /** Shrinks the canvas to fit the viewport (no scroll). */
@@ -151,7 +157,7 @@ export function FloorPlanEditor({
 
   const [blocks, setBlocks] = useState<BlockData[]>(() => {
     if (initialLayout?.blocks?.length) {
-      return initialLayout.blocks;
+      return reconcileCodeUnits(normalizeEditorBlocks(initialLayout.blocks));
     }
     return [];
   });
@@ -167,8 +173,9 @@ export function FloorPlanEditor({
     x: number;
     y: number;
   } | null>(null);
-  const [savedCodes, setSavedCodes] = useState<Set<string>>(() => new Set());
   const [overlapFlash, setOverlapFlash] = useState<string | null>(null);
+  const [saveLayoutPending, setSaveLayoutPending] = useState(false);
+  const [deletePending, setDeletePending] = useState(false);
 
   const stageRef = useRef<Konva.Stage | null>(null);
   const rectRefs = useRef<Record<string, Konva.Rect | null>>({});
@@ -210,9 +217,13 @@ export function FloorPlanEditor({
 
   const selectedGroupBlocks = useMemo(() => {
     if (!selectedBlock) return [];
-    const gid = selectedBlock.group_id ?? selectedBlock.block_id;
-    return blocks.filter((b) => (b.group_id ?? b.block_id) === gid);
+    return blocksInSameCodeUnit(selectedBlock, blocks);
   }, [blocks, selectedBlock]);
+
+  const lockTypeAndStatus = useMemo(() => {
+    if (selectedGroupBlocks.length < 2) return false;
+    return selectedGroupBlocks.some((b) => parseServerUnitId(b.unit_id) != null);
+  }, [selectedGroupBlocks]);
 
   const overlapCount = useMemo(() => countOverlaps(blocks), [blocks]);
   const hasOverlaps = overlapCount > 0;
@@ -220,7 +231,8 @@ export function FloorPlanEditor({
   const savedUnitGroups = useMemo(() => {
     const g = new Set<string>();
     for (const b of blocks) {
-      if (b.unit_id) g.add(b.group_id ?? b.block_id);
+      const id = parseServerUnitId(b.unit_id);
+      if (id != null) g.add(String(id));
     }
     return g.size;
   }, [blocks]);
@@ -358,19 +370,111 @@ export function FloorPlanEditor({
     setDrawCurrent(null);
   }
 
-  function deleteSelected() {
-    if (!selectedBlock) return;
-    pushHistory();
-    const gid = selectedBlock.group_id ?? selectedBlock.block_id;
-    const inGroup = blocks.filter((b) => (b.group_id ?? b.block_id) === gid);
+  async function deleteSelected() {
+    if (!selectedBlock || deletePending) return;
+    const inGroup = blocksInSameCodeUnit(selectedBlock, blocks);
+    const primary = [...inGroup].sort((a, b) =>
+      a.block_id.localeCompare(b.block_id),
+    )[0]!;
+
     if (inGroup.length > 1) {
       const ok = window.confirm(
         `Remove this block from the unit shape? (${inGroup.length} blocks in group)`,
       );
       if (!ok) return;
     }
-    setBlocks((prev) => prev.filter((b) => b.block_id !== selectedId));
-    setSelectedId(null);
+
+    const serverUnitId = parseServerUnitId(primary.unit_id);
+    const removingWholeUnit = inGroup.length === 1;
+    if (removingWholeUnit && serverUnitId != null && !onDeleteUnit) {
+      showToast.error({
+        title: "Cannot delete unit",
+        description: "Delete unit handler is not configured.",
+      });
+      return;
+    }
+
+    const nextBlocks = blocks.filter((b) => b.block_id !== selectedId);
+
+    let patchPayload: UnitPayload | null = null;
+    if (!removingWholeUnit && serverUnitId != null) {
+      const remaining = inGroup.filter((b) => b.block_id !== selectedId);
+      const prim = remaining[0]!;
+      const ud = prim.unit_data ?? emptyUnitData();
+      if (!ud.code.trim() || !ud.name.trim()) {
+        showToast.error({
+          title: "Cannot update unit",
+          description:
+            "This unit is missing code or name; fix details before removing a block from a multi-block unit.",
+        });
+        return;
+      }
+      let total = 0;
+      for (const b of remaining) {
+        total += b.width_m * b.length_m;
+      }
+      if (ud.unitTypeId == null || ud.unitTypeId <= 0) {
+        showToast.error({
+          title: "Unit type required",
+          description: "Choose a unit type before changing this unit’s shape.",
+        });
+        return;
+      }
+      patchPayload = {
+        code: ud.code.trim(),
+        name: ud.name.trim(),
+        unitTypeId: ud.unitTypeId,
+        capacity: ud.capacity,
+        total_area_sqm: total,
+        is_reservable: ud.is_reservable,
+        is_bookable: ud.is_bookable,
+        need_approval: ud.need_approval,
+        status: ud.status,
+        existing_unit_id: serverUnitId,
+        blocks: remaining.map((b) => ({
+          block_id: b.block_id,
+          pos_x: b.pos_x,
+          pos_y: b.pos_y,
+          width_m: b.width_m,
+          length_m: b.length_m,
+          rotation: b.rotation,
+          parent_block_id: b.parent_block_id,
+          attach_edge: b.attach_edge,
+          attach_offset: b.attach_offset,
+        })),
+      };
+    }
+
+    pushHistory();
+
+    setDeletePending(true);
+    try {
+      if (removingWholeUnit) {
+        if (serverUnitId != null) {
+          await Promise.resolve(onDeleteUnit!(serverUnitId));
+        }
+      } else if (patchPayload) {
+        await Promise.resolve(onSaveUnit(patchPayload));
+      }
+
+      setBlocks(nextBlocks);
+
+      try {
+        await Promise.resolve(onSaveLayout(buildLayoutJSON(nextBlocks)));
+      } catch {
+        showToast.error({
+          title: "Floor layout not saved",
+          description:
+            "The unit change was applied, but updating the floor layout failed. Try again.",
+        });
+      }
+
+      setSelectedId(null);
+    } catch {
+      /* delete/update mutation surfaces errors */
+    } finally {
+      setDeletePending(false);
+    }
   }
 
   function duplicateSelected() {
@@ -395,7 +499,7 @@ export function FloorPlanEditor({
       showToast.error({ title: "No room to duplicate" });
       return;
     }
-    setBlocks((prev) => [...prev, c2]);
+    setBlocks((prev) => reconcileCodeUnits([...prev, c2]));
     setSelectedId(c2.block_id);
   }
 
@@ -410,9 +514,35 @@ export function FloorPlanEditor({
     };
   }
 
+  async function handleSaveLayoutOnly() {
+    if (hasOverlaps) {
+      showToast.error({ title: "Fix overlaps before saving layout" });
+      return;
+    }
+    if (saveLayoutPending) return;
+    setSaveLayoutPending(true);
+    try {
+      await Promise.resolve(onSaveLayout(buildLayoutJSON(blocks)));
+    } catch {
+      showToast.error({
+        title: "Floor layout not saved",
+        description: "Could not persist the canvas. Try again.",
+      });
+    } finally {
+      setSaveLayoutPending(false);
+    }
+  }
+
   async function handleSaveUnit() {
     if (!selectedBlock || !selectedGroupBlocks.length) return;
-    const primary = selectedGroupBlocks[0]!;
+    const syncBlocks = reconcileCodeUnits(blocks);
+    const sel = syncBlocks.find((b) => b.block_id === selectedId);
+    if (!sel) return;
+
+    const codeBlocks = blocksInSameCodeUnit(sel, syncBlocks);
+    const primary = [...codeBlocks].sort((a, b) =>
+      a.block_id.localeCompare(b.block_id),
+    )[0]!;
     const ud = primary.unit_data ?? emptyUnitData();
     if (!ud.code.trim() || !ud.name.trim()) {
       showToast.error({
@@ -421,47 +551,65 @@ export function FloorPlanEditor({
       });
       return;
     }
-    if (savedCodes.has(ud.code.trim()) && !primary.unit_id) {
-      showToast.error({
-        title: "Duplicate code",
-        description: `Code “${ud.code}” is already used in this session.`,
-      });
-      return;
-    }
     if (hasOverlaps) {
       showToast.error({ title: "Fix overlaps before saving units" });
       return;
     }
+    if (ud.unitTypeId == null || ud.unitTypeId <= 0) {
+      showToast.error({
+        title: "Unit type required",
+        description: "Select a unit type from the classification list.",
+      });
+      return;
+    }
 
-    const gid = primary.group_id ?? primary.block_id;
-    const groupBlocks = blocks.filter(
-      (b) => (b.group_id ?? b.block_id) === (gid ?? ""),
-    );
     let total = 0;
-    for (const b of groupBlocks) {
+    for (const b of codeBlocks) {
       total += b.width_m * b.length_m;
     }
 
-    const existingUnitId = (() => {
-      const raw = primary.unit_id;
-      if (!raw || raw.startsWith("local-")) return undefined;
-      const n = Number(raw);
-      return Number.isFinite(n) ? n : undefined;
-    })();
+    const serverIds = [
+      ...new Set(
+        codeBlocks
+          .map((b) => parseServerUnitId(b.unit_id))
+          .filter((x): x is number => x != null),
+      ),
+    ];
+    const canonicalId =
+      serverIds.length > 0 ? Math.min(...serverIds) : undefined;
+    const idsToDelete =
+      canonicalId != null
+        ? serverIds.filter((id) => id !== canonicalId)
+        : [];
+
+    if (idsToDelete.length > 0 && !onDeleteUnit) {
+      showToast.error({
+        title: "Cannot merge units",
+        description: "Delete-unit handler is not configured.",
+      });
+      return;
+    }
+
+    try {
+      for (const id of idsToDelete) {
+        await Promise.resolve(onDeleteUnit!(id));
+      }
+    } catch {
+      return;
+    }
 
     const payload: UnitPayload = {
       code: ud.code.trim(),
       name: ud.name.trim(),
-      type: ud.type,
-      category: ud.category,
+      unitTypeId: ud.unitTypeId,
       capacity: ud.capacity,
       total_area_sqm: total,
       is_reservable: ud.is_reservable,
       is_bookable: ud.is_bookable,
       need_approval: ud.need_approval,
       status: ud.status,
-      existing_unit_id: existingUnitId,
-      blocks: groupBlocks.map((b) => ({
+      existing_unit_id: canonicalId,
+      blocks: codeBlocks.map((b) => ({
         block_id: b.block_id,
         pos_x: b.pos_x,
         pos_y: b.pos_y,
@@ -480,19 +628,21 @@ export function FloorPlanEditor({
       const uid =
         result && typeof result === "object" && "unitId" in result
           ? String(result.unitId)
-          : existingUnitId != null
-            ? String(existingUnitId)
+          : canonicalId != null
+            ? String(canonicalId)
             : `local-${newId()}`;
-      nextBlocks = blocks.map((b) => {
-        if (!groupBlocks.some((g) => g.block_id === b.block_id)) return b;
-        return {
-          ...b,
-          unit_id: uid,
-          unit_data: { ...(b.unit_data ?? ud) },
-        };
-      });
+      const mergedUd = { ...(primary.unit_data ?? ud) };
+      nextBlocks = reconcileCodeUnits(
+        syncBlocks.map((b) => {
+          if (!codeBlocks.some((g) => g.block_id === b.block_id)) return b;
+          return {
+            ...b,
+            unit_id: uid,
+            unit_data: { ...mergedUd },
+          };
+        }),
+      );
     } catch {
-      /* mutation / global handler shows errors */
       return;
     }
 
@@ -507,32 +657,28 @@ export function FloorPlanEditor({
     }
 
     setBlocks(nextBlocks);
-    setSavedCodes((prev) => new Set(prev).add(ud.code.trim()));
   }
 
   function updateGroupUnitData(patch: Partial<BlockUnitData>) {
     if (!selectedBlock) return;
-    const gid = selectedBlock.group_id ?? selectedBlock.block_id;
-    setBlocks((prev) =>
-      prev.map((b) => {
-        if ((b.group_id ?? b.block_id) !== gid) return b;
+    const key = unitCodeGroupKey(selectedBlock);
+    setBlocks((prev) => {
+      const next = prev.map((b) => {
+        if (unitCodeGroupKey(b) !== key) return b;
         const base = b.unit_data ?? emptyUnitData();
-        const next = { ...base, ...patch };
-        if (patch.type) {
-          next.category = TYPE_CATEGORY_HINT[patch.type] ?? next.category;
-        }
-        return { ...b, unit_data: next };
-      }),
-    );
+        return { ...b, unit_data: { ...base, ...patch } };
+      });
+      return reconcileCodeUnits(next);
+    });
   }
 
   function applyGroupRotation(deg: number) {
     if (!selectedBlock) return;
     const next = normalizeRotationDeg(deg);
-    const gid = selectedBlock.group_id ?? selectedBlock.block_id;
+    const key = unitCodeGroupKey(selectedBlock);
     setBlocks((prev) =>
       prev.map((b) =>
-        (b.group_id ?? b.block_id) === gid ? { ...b, rotation: next } : b,
+        unitCodeGroupKey(b) === key ? { ...b, rotation: next } : b,
       ),
     );
   }
@@ -583,7 +729,7 @@ export function FloorPlanEditor({
         setDrawStart(null);
         setDrawCurrent(null);
       }
-      if (e.key === "Delete" || e.key === "Backspace") {
+      if (e.key === "Delete") {
         if (selectedIdRef.current) deleteSelectedRef.current();
       }
       if (meta && e.key === "d" && selectedIdRef.current) {
@@ -693,8 +839,20 @@ export function FloorPlanEditor({
         onRotationChange={applyGroupRotation}
         onDuplicate={() => duplicateSelected()}
       />
+      {/* 
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={hasOverlaps || saveLayoutPending}
+          onClick={() => void handleSaveLayoutOnly()}
+        >
+          {saveLayoutPending ? "Saving…" : "Save layout"}
+        </Button>
+      </div> */}
 
-      <FloorPlanTypeLegend />
+      <FloorPlanTypeLegend blocks={blocks} />
 
       <div className="flex h-[min(70vh,720px)] min-h-[280px] flex-col overflow-hidden rounded-xl border border-stone-200 bg-white lg:flex-row">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -824,20 +982,20 @@ export function FloorPlanEditor({
                       const movedBlocks = blocks.filter(
                         (bl) => (bl.group_id ?? bl.block_id) === gid,
                       );
-                        const wPx = b.width_m * ppm;
-                        const hPx = b.length_m * ppm;
-                        const center = blockCenterM(b);
-                        return (
-                  <Group
-                    key={b.block_id}
-                    ref={(node) => {
-                      groupRefs.current[b.block_id] = node;
-                    }}
-                    x={center.x * ppm}
-                    y={center.y * ppm}
-                    offsetX={wPx / 2}
-                    offsetY={hPx / 2}
-                    rotation={b.rotation}
+                      const wPx = b.width_m * ppm;
+                      const hPx = b.length_m * ppm;
+                      const center = blockCenterM(b);
+                      return (
+                        <Group
+                          key={b.block_id}
+                          ref={(node) => {
+                            groupRefs.current[b.block_id] = node;
+                          }}
+                          x={center.x * ppm}
+                          y={center.y * ppm}
+                          offsetX={wPx / 2}
+                          offsetY={hPx / 2}
+                          rotation={b.rotation}
                           draggable
                           dragBoundFunc={(pos) => {
                             const minX = wPx / 2;
@@ -1009,7 +1167,7 @@ export function FloorPlanEditor({
                           <Text
                             text={
                               b.unit_data
-                                ? typeLabel(b.unit_data.type)
+                                ? unitDataTypeLabel(b.unit_data)
                                 : "Unassigned"
                             }
                             x={6}
@@ -1120,247 +1278,13 @@ export function FloorPlanEditor({
           </div>
 
           <div className="flex-1 overflow-y-auto">
-            {!selectedBlock ? (
-              <div className="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center">
-                <div className="flex size-12 items-center justify-center rounded-xl bg-stone-100">
-                  <MousePointer2 className="size-5 text-stone-400" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-stone-700">
-                    No block selected
-                  </p>
-                  <p className="mt-1 text-xs text-stone-400">
-                    Click a block to edit, or drag blocks to move them. Use{" "}
-                    <kbd className="rounded border border-stone-200 bg-stone-50 px-1 py-0.5 font-mono text-[10px]">
-                      R
-                    </kbd>{" "}
-                    to draw a new one.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-0">
-                <div className="space-y-3 px-4 py-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
-                    Identity
-                  </p>
-                  <div className="space-y-1">
-                    <Label htmlFor="fp-code" className="text-xs">
-                      Code
-                    </Label>
-                    <Input
-                      id="fp-code"
-                      value={form.code}
-                      placeholder="e.g. 3A-01"
-                      onChange={(e) =>
-                        updateGroupUnitData({ code: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="fp-name" className="text-xs">
-                      Name
-                    </Label>
-                    <Input
-                      id="fp-name"
-                      value={form.name}
-                      placeholder="e.g. Corner Desk"
-                      onChange={(e) =>
-                        updateGroupUnitData({ name: e.target.value })
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div className="mx-4 border-t border-stone-100" />
-
-                <div className="space-y-3 px-4 py-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
-                    Classification
-                  </p>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Type</Label>
-                    <Select
-                      value={form.type}
-                      onValueChange={(v) =>
-                        updateGroupUnitData({ type: v as UnitType })
-                      }
-                    >
-                      <SelectTrigger className="w-full">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="inline-block size-2.5 rounded-sm"
-                            style={{
-                              backgroundColor:
-                                UNIT_TYPE_COLORS[form.type]?.stroke,
-                            }}
-                          />
-                          <SelectValue />
-                        </div>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(
-                          [
-                            "HOT_DESK",
-                            "DEDICATED_DESK",
-                            "MEETING_ROOM",
-                            "PRIVATE_OFFICE",
-                            "EVENT_SPACE",
-                            "PHONE_BOOTH",
-                          ] as const
-                        ).map((t) => (
-                          <SelectItem key={t} value={t}>
-                            <div className="flex items-center gap-2">
-                              <span
-                                className="inline-block size-2.5 rounded-sm"
-                                style={{
-                                  backgroundColor: UNIT_TYPE_COLORS[t]?.stroke,
-                                }}
-                              />
-                              {typeLabel(t)}
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Category</Label>
-                    <Select
-                      value={form.category}
-                      onValueChange={(v) =>
-                        updateGroupUnitData({ category: v as UnitCategory })
-                      }
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(["WORK", "MEETING", "EVENT", "SUPPORT"] as const).map(
-                          (c) => (
-                            <SelectItem key={c} value={c}>
-                              {categoryLabel(c)}
-                            </SelectItem>
-                          ),
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="fp-cap" className="text-xs">
-                      Capacity
-                    </Label>
-                    <Input
-                      id="fp-cap"
-                      type="number"
-                      min={1}
-                      value={form.capacity}
-                      onChange={(e) =>
-                        updateGroupUnitData({
-                          capacity: Math.max(1, Number(e.target.value) || 1),
-                        })
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div className="mx-4 border-t border-stone-100" />
-
-                <div className="space-y-3 px-4 py-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
-                    Options
-                  </p>
-                  <div className="flex flex-col gap-2.5">
-                    <label className="flex items-center gap-2.5 text-sm text-stone-700">
-                      <Checkbox
-                        checked={form.is_reservable}
-                        onCheckedChange={(v) =>
-                          updateGroupUnitData({ is_reservable: v === true })
-                        }
-                      />
-                      Reservable
-                    </label>
-                    <label className="flex items-center gap-2.5 text-sm text-stone-700">
-                      <Checkbox
-                        checked={form.is_bookable}
-                        onCheckedChange={(v) =>
-                          updateGroupUnitData({ is_bookable: v === true })
-                        }
-                      />
-                      Bookable
-                    </label>
-                    <label className="flex items-center gap-2.5 text-sm text-stone-700">
-                      <Checkbox
-                        checked={form.need_approval}
-                        onCheckedChange={(v) =>
-                          updateGroupUnitData({ need_approval: v === true })
-                        }
-                      />
-                      Needs approval
-                    </label>
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Status</Label>
-                    <Select
-                      value={form.status}
-                      onValueChange={(v) =>
-                        updateGroupUnitData({ status: v as UnitStatus })
-                      }
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(
-                          ["AVAILABLE", "MAINTENANCE", "DISABLED"] as const
-                        ).map((s) => (
-                          <SelectItem key={s} value={s}>
-                            <div className="flex items-center gap-2">
-                              <span
-                                className={cn(
-                                  "inline-block size-2 rounded-full",
-                                  {
-                                    "bg-teal-500": s === "AVAILABLE",
-                                    "bg-orange-500": s === "MAINTENANCE",
-                                    "bg-red-500": s === "DISABLED",
-                                  },
-                                )}
-                              />
-                              {statusLabel(s)}
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="mx-4 border-t border-stone-100" />
-
-                <div className="space-y-2 px-4 py-4">
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
-                    Dimensions
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-lg bg-stone-50 px-3 py-2">
-                      <p className="text-[10px] text-stone-400">Blocks</p>
-                      <p className="text-sm font-medium text-stone-800">
-                        {selectedGroupBlocks.length}
-                      </p>
-                    </div>
-                    <div className="rounded-lg bg-stone-50 px-3 py-2">
-                      <p className="text-[10px] text-stone-400">Total area</p>
-                      <p className="text-sm font-medium text-stone-800">
-                        {selectedGroupBlocks
-                          .reduce((a, b) => a + b.width_m * b.length_m, 0)
-                          .toFixed(1)}{" "}
-                        sqm
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+            <FloorPlanSelectedUnitForm
+              selectedBlock={selectedBlock}
+              selectedGroupBlocks={selectedGroupBlocks}
+              lockTypeAndStatus={lockTypeAndStatus}
+              form={form}
+              updateGroupUnitData={updateGroupUnitData}
+            />
           </div>
 
           {selectedBlock && (
@@ -1369,14 +1293,21 @@ export function FloorPlanEditor({
                 type="button"
                 variant="outline"
                 className="w-full border-red-200 text-red-600 hover:bg-red-50"
+                disabled={deletePending}
                 onClick={() => void deleteSelected()}
               >
-                Delete block
+                {deletePending ? "Deleting…" : "Delete block"}
               </Button>
               <Button
                 type="button"
                 className="w-full bg-[#E7AE59] text-white hover:bg-[#D49A42]"
-                disabled={!form.code.trim() || !form.name.trim() || hasOverlaps}
+                disabled={
+                  !form.code.trim() ||
+                  !form.name.trim() ||
+                  form.unitTypeId == null ||
+                  form.unitTypeId <= 0 ||
+                  hasOverlaps
+                }
                 onClick={() => void handleSaveUnit()}
               >
                 Save unit

@@ -6,7 +6,10 @@ export interface TimeSlot {
 }
 
 export interface UnitAvailability {
+  /** Map key — matches {@link clusterUnitId} from the floor layout. */
   unit_id: string;
+  /** Prty unit `code` for `CustomerBookingSubmitRequest.unitId` (when from API). */
+  booking_unit_code?: string;
   status: "available" | "limited" | "booked" | "maintenance";
   available_slots: TimeSlot[];
   price_per_hour: number;
@@ -21,16 +24,21 @@ export interface BookingRequest {
   date: string;
   slots: string[];
   total_price: number;
+  /** Passed to API `needApproval` when the space requires approval. */
+  need_approval?: boolean;
 }
 
 export interface FloorPlanViewerProps {
   layout: LayoutJSON;
   availabilityData: UnitAvailability[];
-  onBookUnit: (booking: BookingRequest) => void;
+  /** Submit booking; may be async (API). Parent may navigate on success. */
+  onBookUnit: (booking: BookingRequest) => void | Promise<void>;
   onUnitClick?: (unitId: string) => void;
   /** Shown above the map */
   floorTitle?: string;
   floorSubtitle?: string;
+  /** e.g. project · building (shown in unit sheet) */
+  locationLine?: string;
   /** Loading skeleton for map area */
   loading?: boolean;
 }

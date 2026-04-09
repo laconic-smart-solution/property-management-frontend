@@ -14,9 +14,10 @@ import {
 } from "lucide-react";
 import type { RouteObject } from "react-router-dom";
 import { Navigate } from "react-router-dom";
-import { authShellRoutes } from "@repo/auth-ui";
+import { authShellRoutesAdminHost } from "@repo/auth-ui";
 import { bookingReservationRoutes } from "@repo/booking-reservation";
 import { propertyManagementRoutes } from "@repo/property-management";
+import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
@@ -36,7 +37,6 @@ const PLACEHOLDER_ROUTES: Array<{
   path: string;
   title: string;
 }> = [
-  { moduleId: ModuleId.Tenants, path: "tenants", title: "Tenant & Customer" },
   { moduleId: ModuleId.Billing, path: "billing", title: "Billing & Payment" },
   {
     moduleId: ModuleId.Maintenance,
@@ -187,9 +187,12 @@ export function createAdminRouteObjects(
   if (isAllowed(allowed, ModuleId.Bookings)) {
     children.push(bookingReservationRoutes);
   }
+  if (isAllowed(allowed, ModuleId.Tenants)) {
+    children.push(tenantManagementRoutes);
+  }
 
   return [
-    ...authShellRoutes,
+    ...authShellRoutesAdminHost,
     {
       path: "/",
       element: (
