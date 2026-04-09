@@ -15,6 +15,7 @@ import type {
 import type {
   Blackout,
   CustomerBooking,
+  CustomerBookingAdminActionStatus,
   CustomerBookingPageRequest,
   CustomerBookingPageResult,
   CustomerBookingStatus,
@@ -397,7 +398,7 @@ export const bookingService = {
   /** Admin: update customer booking status. */
   async updateCustomerBookingStatus(
     id: string,
-    status: CustomerBookingStatus,
+    status: CustomerBookingAdminActionStatus,
   ): Promise<CustomerBooking | undefined> {
     const numericId = parsePositiveInt(id);
     if (numericId == null) return undefined;

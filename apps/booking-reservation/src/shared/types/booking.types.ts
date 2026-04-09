@@ -88,6 +88,8 @@ export type CustomerBookingStatus =
   | "CANCELLED"
   | "REJECTED";
 
+export type CustomerBookingAdminActionStatus = "CONFIRMED" | "REJECTED";
+
 export type CustomerBooking = {
   id: string;
   booking_reference: string;

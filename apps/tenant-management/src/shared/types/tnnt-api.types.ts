@@ -21,6 +21,10 @@ export type TnntCustomerDto = {
   createdAt?: string;
   updatedAt?: string;
   userId?: number;
+  userAccountId?: number;
+  userEmail?: string;
+  userFirstName?: string;
+  userLastName?: string;
   isEnable?: number;
   companyName?: string;
   customerType?: CustomerTypeDto;

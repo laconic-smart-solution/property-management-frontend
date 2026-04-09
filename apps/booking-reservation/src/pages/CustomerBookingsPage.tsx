@@ -12,7 +12,11 @@ import { Search } from "lucide-react";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { bookingService } from "../shared/services/booking.service";
-import type { CustomerBooking, CustomerBookingStatus } from "../shared/types/booking.types";
+import type {
+  CustomerBooking,
+  CustomerBookingAdminActionStatus,
+  CustomerBookingStatus,
+} from "../shared/types/booking.types";
 
 function customerStatusBadgeClass(status: CustomerBookingStatus): string {
   const map: Record<CustomerBookingStatus, string> = {
@@ -43,7 +47,7 @@ export function CustomerBookingsPage() {
   });
   const [confirmAction, setConfirmAction] = useState<{
     id: string;
-    nextStatus: CustomerBookingStatus;
+    nextStatus: CustomerBookingAdminActionStatus;
     title: string;
     description: string;
     destructive?: boolean;
@@ -92,7 +96,7 @@ export function CustomerBookingsPage() {
 
   const selectedSlots = useMemo(() => selected?.slots ?? [], [selected]);
 
-  async function applyStatus(id: string, nextStatus: CustomerBookingStatus) {
+  async function applyStatus(id: string, nextStatus: CustomerBookingAdminActionStatus) {
     try {
       const updated = await bookingService.updateCustomerBookingStatus(id, nextStatus);
       if (!updated) return;
@@ -217,23 +221,6 @@ export function CustomerBookingsPage() {
                             Reject
                           </button>
                         </>
-                      ) : null}
-                      {r.status === "CONFIRMED" ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setConfirmAction({
-                              id: r.id,
-                              nextStatus: "CANCELLED",
-                              title: "Cancel booking?",
-                              description: `Cancel ${r.booking_reference || r.id}.`,
-                              destructive: true,
-                            })
-                          }
-                          className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-50"
-                        >
-                          Cancel
-                        </button>
                       ) : null}
                     </div>
                   </td>
