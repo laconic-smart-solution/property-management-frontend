@@ -21,6 +21,7 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
   const code = String(o.code ?? "");
   const name = String(o.name ?? "");
   const capacity = Math.max(1, Number(o.capacity) || 1);
+  const price_per_minute = Math.max(0, Number(o.price_per_minute) || 0);
   const is_reservable = coerceBool(o.is_reservable, false);
   const is_bookable = coerceBool(o.is_bookable, false);
   const need_approval = coerceBool(o.need_approval, false);
@@ -52,6 +53,7 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
       unitTypeColor: colors.stroke,
       type: legacy,
       capacity,
+      price_per_minute,
       is_reservable,
       is_bookable,
       need_approval,
@@ -70,6 +72,7 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
       ? { type: legacy }
       : {}),
     capacity,
+    price_per_minute,
     is_reservable,
     is_bookable,
     need_approval,
@@ -83,6 +86,7 @@ function emptyNormalizedUnitData(): BlockUnitData {
     name: "",
     unitTypeId: null,
     capacity: 1,
+    price_per_minute: 0,
     is_reservable: false,
     is_bookable: false,
     need_approval: false,

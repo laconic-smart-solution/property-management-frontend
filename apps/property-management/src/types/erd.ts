@@ -85,6 +85,7 @@ export interface Unit {
   name: string;
   type: UnitType;
   capacity: number;
+  price_per_minute: number;
   total_area_sqm: number;
   is_reservable: boolean;
   is_bookable: boolean;

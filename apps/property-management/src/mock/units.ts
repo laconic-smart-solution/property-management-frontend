@@ -28,6 +28,7 @@ function unitsForFloor(floorId: string, seed: number, count = 7): Unit[] {
       name: `${t.replaceAll("_", " ")} ${i + 1}`,
       type: t,
       capacity: t === UnitType.MEETING_ROOM ? 8 : t === UnitType.PHONE_BOOTH ? 1 : t === UnitType.PRIVATE_OFFICE ? 4 : 1,
+      price_per_minute: t === UnitType.EVENT_SPACE ? 10 : t === UnitType.MEETING_ROOM ? 6 : 2,
       total_area_sqm: t === UnitType.EVENT_SPACE ? 85 : t === UnitType.MEETING_ROOM ? 28 : t === UnitType.PRIVATE_OFFICE ? 22 : 6,
       is_reservable: t !== UnitType.PHONE_BOOTH,
       is_bookable: true,

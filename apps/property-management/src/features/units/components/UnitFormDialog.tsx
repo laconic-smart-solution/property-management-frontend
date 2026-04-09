@@ -62,6 +62,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       unitTypeId: 1,
       capacity: "1",
       totalAreaSqm: "10",
+      pricePerMinute: "0",
       reservable: true,
       bookable: true,
       needApproval: false,
@@ -82,6 +83,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             : firstTypeId,
         capacity: String(editing.capacity ?? 0),
         totalAreaSqm: String(editing.totalAreaSqm ?? 0),
+        pricePerMinute: String(editing.pricePerMinute ?? 0),
         reservable: editing.reservable ?? false,
         bookable: editing.bookable ?? false,
         needApproval: editing.needApproval ?? false,
@@ -95,6 +97,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       unitTypeId: firstTypeId,
       capacity: "1",
       totalAreaSqm: "10",
+      pricePerMinute: "0",
       reservable: true,
       bookable: true,
       needApproval: false,
@@ -115,6 +118,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       unitTypeId: values.unitTypeId,
       capacity: values.capacity,
       totalAreaSqm: values.totalAreaSqm,
+      pricePerMinute: values.pricePerMinute,
       reservable: values.reservable,
       bookable: values.bookable,
       needApproval: values.needApproval,
@@ -176,6 +180,13 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             form={formForFields}
             name="totalAreaSqm"
             label="Area (sqm)"
+            required
+            type="number"
+          />
+          <FormTextInput
+            form={formForFields}
+            name="pricePerMinute"
+            label="Price per minute"
             required
             type="number"
           />

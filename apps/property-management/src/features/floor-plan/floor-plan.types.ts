@@ -21,6 +21,7 @@ export interface BlockUnitData {
   /** Legacy layouts only; prefer {@link unitTypeId}. */
   type?: LegacyUnitType;
   capacity: number;
+  price_per_minute: number;
   is_reservable: boolean;
   is_bookable: boolean;
   need_approval: boolean;
@@ -57,6 +58,7 @@ export interface UnitPayload {
   name: string;
   unitTypeId: number;
   capacity: number;
+  price_per_minute: number;
   total_area_sqm: number;
   is_reservable: boolean;
   is_bookable: boolean;

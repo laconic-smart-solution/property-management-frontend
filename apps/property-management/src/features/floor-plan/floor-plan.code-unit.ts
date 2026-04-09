@@ -30,6 +30,7 @@ function emptyUnitData(): BlockUnitData {
     name: "",
     unitTypeId: null,
     capacity: 1,
+    price_per_minute: 0,
     is_reservable: false,
     is_bookable: false,
     need_approval: false,
