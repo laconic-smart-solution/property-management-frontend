@@ -1,3 +1,5 @@
+import { getAccessToken } from "@repo/auth-shared";
+import { attach401RefreshInterceptor } from "@repo/auth-ui";
 import { appEnv } from "@repo/config/public-env";
 import axios, {
   AxiosError,
@@ -47,10 +49,18 @@ prtyClient.interceptors.response.use(
 let prtyAuthToken: string | null = null;
 
 prtyClient.interceptors.request.use((config) => {
-  if (prtyAuthToken) {
-    config.headers.Authorization = `Bearer ${prtyAuthToken}`;
+  const token = prtyAuthToken ?? getAccessToken();
+  if (token) {
+    config.headers = config.headers ?? {};
+    (config.headers as Record<string, string>).Authorization = `Bearer ${token}`;
   }
   return config;
+});
+
+attach401RefreshInterceptor(prtyClient, {
+  onAccessTokenUpdated: (accessToken) => {
+    prtyAuthToken = accessToken;
+  },
 });
 
 /** Call when app auth is wired (same idea as lumi-skin `apiClient`). */

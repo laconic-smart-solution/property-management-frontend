@@ -5,6 +5,7 @@ import { BuildingDetailPage } from "@property-management/pages/BuildingDetailPag
 import { FloorDetailPage } from "@property-management/pages/FloorDetailPage";
 import { ProjectDetailPage } from "@property-management/pages/ProjectDetailPage";
 import { ProjectListPage } from "@property-management/pages/ProjectListPage";
+import { UnitDetailPage } from "@property-management/pages/UnitDetailPage";
 
 export const propertyManagementRoutes: RouteObject = {
   path: "properties",
@@ -21,7 +22,14 @@ export const propertyManagementRoutes: RouteObject = {
           element: <PassthroughLayout />,
           children: [
             { index: true, element: <BuildingDetailPage /> },
-            { path: "floors/:floorId", element: <FloorDetailPage /> },
+            {
+              path: "floors/:floorId",
+              element: <PassthroughLayout />,
+              children: [
+                { index: true, element: <FloorDetailPage /> },
+                { path: "units/:unitId", element: <UnitDetailPage /> },
+              ],
+            },
           ],
         },
       ],

@@ -1,13 +1,18 @@
+import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@repo/ui";
-import { MOCK_EXPLORE_UNITS } from "@customer-app/shared/mock";
+import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
+import {
+  loadExploreSpaces,
+  type ExploreSpace,
+} from "@customer-app/features/explore/lib/explore-spaces";
 import { cn } from "@customer-app/lib/cn";
 
 const filters = ["All", "Hot Desk", "Meeting Room", "Private Office"] as const;
 
-function availabilityDot(a: (typeof MOCK_EXPLORE_UNITS)[0]["availability"]) {
+function availabilityDot(a: ExploreSpace["availability"]) {
   switch (a) {
     case "available":
       return { label: "Available", dot: "bg-teal-500" };
@@ -19,6 +24,49 @@ function availabilityDot(a: (typeof MOCK_EXPLORE_UNITS)[0]["availability"]) {
 }
 
 export function ExplorePage() {
+  const [query, setQuery] = useState("");
+  const [activeFilter, setActiveFilter] =
+    useState<(typeof filters)[number]>("All");
+  const [rows, setRows] = useState<ExploreSpace[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    void loadExploreSpaces()
+      .then((data) => {
+        if (cancelled) return;
+        setRows(data);
+        setError(null);
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setError(extractApiErrorMessage(e));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filtered = useMemo(() => {
+    return rows.filter((u) => {
+      if (
+        activeFilter !== "All" &&
+        !u.type.toLowerCase().includes(activeFilter.toLowerCase())
+      ) {
+        return false;
+      }
+      if (!query.trim()) return true;
+      const haystack =
+        `${u.name} ${u.projectName} ${u.buildingName} ${u.floorLabel} ${u.type}`.toLowerCase();
+      return haystack.includes(query.toLowerCase());
+    });
+  }, [rows, query, activeFilter]);
+
   return (
     <div className="space-y-4">
       <div className="relative">
@@ -26,6 +74,8 @@ export function ExplorePage() {
         <input
           type="search"
           placeholder="Search spaces, buildings…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
           className="h-12 w-full rounded-2xl border border-border bg-card pl-10 pr-4 text-sm shadow-sm outline-none ring-primary/30 placeholder:text-muted-foreground focus:ring-2"
         />
       </div>
@@ -34,9 +84,10 @@ export function ExplorePage() {
           <button
             key={f}
             type="button"
+            onClick={() => setActiveFilter(f)}
             className={cn(
               "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium",
-              f === "All"
+              f === activeFilter
                 ? "border-primary bg-primary/15 text-primary"
                 : "border-border bg-card text-muted-foreground",
             )}
@@ -45,8 +96,13 @@ export function ExplorePage() {
           </button>
         ))}
       </div>
+      {loading ? (
+        <p className="text-sm text-muted-foreground">Loading spaces…</p>
+      ) : error ? (
+        <p className="text-sm text-destructive">{error}</p>
+      ) : null}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
-        {MOCK_EXPLORE_UNITS.map((u) => {
+        {filtered.map((u) => {
           const av = availabilityDot(u.availability);
           return (
             <article
@@ -55,9 +111,11 @@ export function ExplorePage() {
             >
               <SpacePhotoPlaceholder className="aspect-[3/2] w-full rounded-none rounded-t-2xl" />
               <div className="flex flex-1 flex-col p-3">
-                <h3 className="font-semibold leading-tight text-foreground">{u.name}</h3>
+                <h3 className="font-semibold leading-tight text-foreground">
+                  {u.name}
+                </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {u.projectName} · {u.floorLabel}
+                  {u.projectName} · {u.buildingName} · {u.floorLabel}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span className="rounded-md bg-secondary px-1.5 py-0.5 font-medium text-foreground">
@@ -86,9 +144,6 @@ export function ExplorePage() {
           );
         })}
       </div>
-      <p className="text-center text-xs text-muted-foreground">
-        Map view — <span className="font-medium">coming soon</span>
-      </p>
     </div>
   );
 }

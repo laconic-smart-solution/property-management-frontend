@@ -14,7 +14,10 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
+    "@repo/auth-shared": "workspace:*",
+    "@repo/auth-ui": "workspace:*",
     "@repo/config": "workspace:*",
+    "@repo/document-manager": "workspace:*",
     "@repo/hooks": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-query": "^5.96.2",

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { Button, Form, FormTextInput } from "@repo/ui";
 import { Loader2 } from "lucide-react";
+import { useAuthUiConfig } from "../context/AuthUiConfigContext";
 import { useLogin } from "../hooks/useLogin";
 import {
   loginFormSchema,
@@ -10,10 +11,11 @@ import {
 } from "../schemas/login-form.schema";
 
 export function LoginPage() {
+  const { allowSignUp } = useAuthUiConfig();
   const { mutate, isPending, error, clearError } = useLogin();
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { identifier: "", password: "" },
   });
 
   const handleSubmit = form.handleSubmit((values) => {
@@ -40,11 +42,11 @@ export function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <FormTextInput
               form={form}
-              name="email"
-              label="Email"
-              type="email"
+              name="identifier"
+              label="Email or username"
+              type="text"
               autoComplete="username"
-              placeholder="you@company.com"
+              placeholder="you@company.com or jane.doe"
               required
             />
             <div className="space-y-2">
@@ -79,16 +81,18 @@ export function LoginPage() {
               ) : null}
               Sign in
             </Button>
-            <Button type="button" variant="outline" className="w-full" asChild>
-              <Link to="/sign-up">Create account</Link>
-            </Button>
+            {allowSignUp ? (
+              <Button type="button" variant="outline" className="w-full" asChild>
+                <Link to="/sign-up">Create account</Link>
+              </Button>
+            ) : null}
           </form>
         </Form>
 
         <p className="mt-6 text-center text-xs text-muted-foreground">
-          Demo: use an email containing{" "}
+          Demo: use an email or username containing{" "}
           <span className="font-medium text-foreground">admin</span> for staff,
-          or any other email for customer.
+          or any other value for customer.
         </p>
       </div>
     </div>

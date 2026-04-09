@@ -1,3 +1,5 @@
+import { getAccessToken } from "@repo/auth-shared";
+import { attach401RefreshInterceptor } from "@repo/auth-ui";
 import { baseURL } from "@repo/config/public-env";
 import axios, {
   AxiosError,
@@ -47,10 +49,18 @@ tnntClient.interceptors.response.use(
 let tnntAuthToken: string | null = null;
 
 tnntClient.interceptors.request.use((config) => {
-  if (tnntAuthToken) {
-    config.headers.Authorization = `Bearer ${tnntAuthToken}`;
+  const token = tnntAuthToken ?? getAccessToken();
+  if (token) {
+    config.headers = config.headers ?? {};
+    (config.headers as Record<string, string>).Authorization = `Bearer ${token}`;
   }
   return config;
+});
+
+attach401RefreshInterceptor(tnntClient, {
+  onAccessTokenUpdated: (accessToken) => {
+    tnntAuthToken = accessToken;
+  },
 });
 
 /** Call when app auth is wired (same pattern as prty-client `setPrtyAuthToken`). */

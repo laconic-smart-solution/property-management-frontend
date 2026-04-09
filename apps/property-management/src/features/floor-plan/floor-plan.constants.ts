@@ -1,9 +1,10 @@
-import type { UnitCategory, UnitType } from "./floor-plan.types";
+import type { LegacyUnitType } from "./floor-plan.types";
+import type { UnitCategoryDto } from "@property-management/shared/types/prty-api.types";
 
 export const PIXELS_PER_METER = 28;
 
 export const UNIT_TYPE_COLORS: Record<
-  UnitType,
+  LegacyUnitType,
   { fill: string; stroke: string; text: string }
 > = {
   HOT_DESK: { fill: "#FDF6EB", stroke: "#E7AE59", text: "#8B6520" },
@@ -20,7 +21,10 @@ export const DEFAULT_BLOCK_COLOR = {
   text: "#78716C",
 };
 
-export const TYPE_CATEGORY_HINT: Partial<Record<UnitType, UnitCategory>> =
+/** Maps legacy enum to API category (historic payloads). */
+export const TYPE_CATEGORY_HINT: Partial<
+  Record<LegacyUnitType, UnitCategoryDto>
+> =
   {
     HOT_DESK: "WORK",
     DEDICATED_DESK: "WORK",

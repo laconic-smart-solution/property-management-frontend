@@ -31,6 +31,13 @@ export const prtyKeys = {
     detail: (id: number) => [...prtyKeys.units.all(), "detail", id] as const,
   },
 
+  unitImages: {
+    all: () => [...prtyKeys.all, "unit-images"] as const,
+    page: (scope: string) => [...prtyKeys.unitImages.all(), "page", scope] as const,
+    detail: (id: number) => [...prtyKeys.unitImages.all(), "detail", id] as const,
+    byUnit: (unitId: number) => [...prtyKeys.unitImages.all(), "unit", unitId] as const,
+  },
+
   facilities: {
     all: () => [...prtyKeys.all, "facilities"] as const,
     list: () => [...prtyKeys.facilities.all(), "list"] as const,
@@ -47,6 +54,15 @@ export const prtyKeys = {
     all: () => [...prtyKeys.all, "cities"] as const,
     list: () => [...prtyKeys.cities.all(), "list"] as const,
     detail: (id: number) => [...prtyKeys.cities.all(), "detail", id] as const,
+  },
+
+  unitTypes: {
+    all: () => [...prtyKeys.all, "unitTypes"] as const,
+    list: () => [...prtyKeys.unitTypes.all(), "list"] as const,
+    detail: (id: number) => [...prtyKeys.unitTypes.all(), "detail", id] as const,
+    page: (scope: string) => [...prtyKeys.unitTypes.all(), "page", scope] as const,
+    infinite: (search: string) =>
+      [...prtyKeys.unitTypes.all(), "infinite", search] as const,
   },
 
   info: () => [...prtyKeys.all, "info"] as const,

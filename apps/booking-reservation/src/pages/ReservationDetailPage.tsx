@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { ConfirmAlertModal } from "@repo/ui";
 import { useParams } from "react-router-dom";
-import { bookingService } from "../services/booking.service";
-import type { Guest, Reservation } from "../types/booking";
+import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import { bookingService } from "../shared/services/booking.service";
+import type { Guest, Reservation } from "../shared/types/booking.types";
 
 export function ReservationDetailPage() {
   const { reservationId = "" } = useParams();
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [guests, setGuests] = useState<Guest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [tab, setTab] = useState<"OVERVIEW" | "GUESTS" | "ACTIVITY">("OVERVIEW");
   const [confirmAction, setConfirmAction] = useState<{
     status: Reservation["status"];
@@ -17,20 +21,71 @@ export function ReservationDetailPage() {
   } | null>(null);
 
   useEffect(() => {
-    void bookingService.getReservation(reservationId).then((x) => setReservation(x ?? null));
-    void bookingService.listGuestsByReservation(reservationId).then(setGuests);
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    void Promise.all([
+      bookingService.getReservation(reservationId),
+      bookingService.listGuestsByReservation(reservationId),
+    ])
+      .then(([r, g]) => {
+        if (!cancelled) {
+          setReservation(r ?? null);
+          setGuests(g);
+          setLoadError(null);
+        }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setLoadError(extractApiErrorMessage(e));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [reservationId]);
 
-  if (!reservation) return <div className="rounded-xl border border-stone-200 bg-white p-6 text-sm text-stone-500">Reservation not found.</div>;
+  if (loading) {
+    return (
+      <div className="rounded-xl border border-stone-200 bg-white p-6 text-sm text-stone-500">
+        Loading reservation…
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{loadError}</div>
+    );
+  }
+
+  if (!reservation) {
+    return (
+      <div className="rounded-xl border border-stone-200 bg-white p-6 text-sm text-stone-500">
+        Reservation not found.
+      </div>
+    );
+  }
   const current = reservation;
 
   async function updateStatus(next: Reservation["status"]) {
-    const updated = await bookingService.updateReservationStatus(current.id, next);
-    if (updated) setReservation(updated);
+    try {
+      setActionError(null);
+      const updated = await bookingService.updateReservationStatus(current.id, next);
+      if (updated) setReservation(updated);
+    } catch (e: unknown) {
+      setActionError(extractApiErrorMessage(e));
+    }
   }
 
   return (
     <div className="space-y-4">
+      {actionError ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          {actionError}
+        </div>
+      ) : null}
       <div className="rounded-xl border border-stone-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -145,7 +200,10 @@ export function ReservationDetailPage() {
             {guests.map((g) => (
               <div key={g.id} className={`rounded-md border p-2 ${g.is_primary ? "border-[#E7AE59] bg-[#FDF6EB]" : "border-stone-100"}`}>
                 <p className="font-medium">{g.first_name} {g.last_name} {g.is_primary ? "(Primary)" : ""}</p>
-                <p className="text-stone-500">{g.id_type} • ****{g.id_number.slice(-4)}</p>
+                <p className="text-stone-500">
+                  {g.id_type} •{" "}
+                  {g.id_number.length >= 4 ? `****${g.id_number.slice(-4)}` : "—"}
+                </p>
               </div>
             ))}
           </div>

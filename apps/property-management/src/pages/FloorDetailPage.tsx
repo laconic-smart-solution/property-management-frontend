@@ -1,3 +1,5 @@
+import { readSessionFromCookies } from "@repo/auth-shared";
+import { DocumentManager } from "@repo/document-manager";
 import {
   Button,
   EmptyState,
@@ -7,6 +9,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  showToast,
   Skeleton,
   Tabs,
   TabsContent,
@@ -23,7 +26,7 @@ import { type Column } from "@property-management/components/DataTable";
 import { FilterBar } from "@property-management/components/FilterBar";
 import { PageHeader } from "@property-management/components/PageHeader";
 import { ServerPagedTable } from "@property-management/components/ServerPagedTable";
-import { StatusBadge, statusToneFromLabel } from "@property-management/components/StatusBadge";
+import { StatusBadge } from "@property-management/components/StatusBadge";
 import { UnitActionsMenu } from "@property-management/features/units/components/UnitActionsMenu";
 import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
@@ -37,18 +40,14 @@ import {
   usePrtyUnitsPage,
   useUpdatePrtyUnit,
 } from "@property-management/shared/queries/prty-unit.query";
+import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-type.query";
 import type {
   PrtyUnitDto,
   PrtyUnitPageRequest,
-  UnitCategoryDto,
+  PrtyUnitUpdateRequest,
   UnitStatusDto,
-  UnitTypeDto,
 } from "@property-management/shared/types/prty-api.types";
-import {
-  UnitCategory,
-  UnitStatus,
-  UnitType,
-} from "@property-management/types/erd";
+import { UnitStatus } from "@property-management/types/erd";
 
 function typeBadgeClass(t: string) {
   const map: Record<string, string> = {
@@ -62,14 +61,17 @@ function typeBadgeClass(t: string) {
   return map[t] ?? "bg-stone-100 text-stone-700";
 }
 
-function unitToUpdateBody(u: PrtyUnitDto) {
+function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
+  const unitTypeId = u.unitTypeId;
+  if (unitTypeId == null || unitTypeId <= 0) {
+    throw new Error("Unit is missing a unit type id.");
+  }
   return {
     floorId: u.floorId!,
+    unitTypeId,
     code: u.code ?? "",
     name: u.name ?? "",
     layout: u.layout,
-    type: (u.type ?? "HOT_DESK") as UnitTypeDto,
-    category: (u.category ?? "WORK") as UnitCategoryDto,
     capacity: u.capacity,
     totalAreaSqm: u.totalAreaSqm,
     reservable: u.reservable ?? false,
@@ -93,8 +95,7 @@ export function FloorDetailPage() {
   const [unitPage, setUnitPage] = useState(1);
   const [unitPageSize, setUnitPageSize] = useState(10);
   const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState<"ALL" | UnitType>("ALL");
-  const [catFilter, setCatFilter] = useState<"ALL" | UnitCategory>("ALL");
+  const [typeFilter, setTypeFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | UnitStatus>("ALL");
 
   const [drawerUnitId, setDrawerUnitId] = useState<number | null>(null);
@@ -106,6 +107,17 @@ export function FloorDetailPage() {
   const buildingQuery = usePrtyBuilding(buildingId);
   const floorQuery = usePrtyFloor(floorId);
   const unitsQuery = usePrtyUnits();
+  const unitTypesQuery = usePrtyUnitTypes();
+
+  const unitTypeById = useMemo(() => {
+    const m = new Map<number, { label: string; color?: string }>();
+    for (const t of unitTypesQuery.data ?? []) {
+      if (t.id != null) {
+        m.set(t.id, { label: t.type ?? `Type #${t.id}`, color: t.color });
+      }
+    }
+    return m;
+  }, [unitTypesQuery.data]);
 
   const unitPageRequest = useMemo((): PrtyUnitPageRequest => {
     const filter: NonNullable<PrtyUnitPageRequest["filter"]> = {
@@ -113,15 +125,17 @@ export function FloorDetailPage() {
     };
     const q = search.trim();
     if (q) filter.name = q;
-    if (typeFilter !== "ALL") filter.type = typeFilter as UnitTypeDto;
-    if (catFilter !== "ALL") filter.category = catFilter as UnitCategoryDto;
+    if (typeFilter !== "ALL") {
+      const id = Number(typeFilter);
+      if (Number.isFinite(id)) filter.unitTypeId = id;
+    }
     if (statusFilter !== "ALL") filter.status = statusFilter as UnitStatusDto;
     return {
       pageNumber: unitPage,
       pageSize: unitPageSize,
       filter,
     };
-  }, [floorId, unitPage, unitPageSize, search, typeFilter, catFilter, statusFilter]);
+  }, [floorId, unitPage, unitPageSize, search, typeFilter, statusFilter]);
 
   const unitsPageQuery = usePrtyUnitsPage(unitPageRequest, {
     enabled: floorId != null,
@@ -146,11 +160,14 @@ export function FloorDetailPage() {
   const summary = useMemo(() => {
     const m = new Map<string, number>();
     for (const u of floorUnits) {
-      const t = u.type ?? "";
-      m.set(t, (m.get(t) ?? 0) + 1);
+      const label =
+        u.unitTypeId != null
+          ? (unitTypeById.get(u.unitTypeId)?.label ?? `Type #${u.unitTypeId}`)
+          : (u.type ?? "Unknown").replaceAll("_", " ");
+      m.set(label, (m.get(label) ?? 0) + 1);
     }
     return m;
-  }, [floorUnits]);
+  }, [floorUnits, unitTypeById]);
 
   const project = projectQuery.data;
   const building = buildingQuery.data;
@@ -273,6 +290,8 @@ export function FloorDetailPage() {
   const pid = pr.id!;
   const bid = bd.id!;
   const fid = fl.id!;
+  const sessionUser = readSessionFromCookies()?.user;
+  const documentUploadedBy = sessionUser?.name ?? sessionUser?.email ?? "";
 
   function openEditUnit(u: PrtyUnitDto) {
     setUnitFormEditing(u);
@@ -281,11 +300,21 @@ export function FloorDetailPage() {
 
   async function toggleDisable(u: PrtyUnitDto) {
     if (u.id == null) return;
+    let body: PrtyUnitUpdateRequest;
+    try {
+      body = unitToUpdateBody(u);
+    } catch {
+      showToast.error({
+        title: "Cannot update unit",
+        description: "This unit has no unit type. Edit it and assign a type first.",
+      });
+      return;
+    }
     const next: UnitStatusDto =
       u.status === "DISABLED" ? "AVAILABLE" : "DISABLED";
     await updateUnit.mutateAsync({
       id: u.id,
-      body: { ...unitToUpdateBody(u), status: next },
+      body: { ...body, status: next },
     });
   }
 
@@ -296,13 +325,12 @@ export function FloorDetailPage() {
       sortable: true,
       sortValue: (r) => r.code ?? "",
       cell: (r) => (
-        <button
-          type="button"
+        <Link
           className="font-mono text-sm text-primary hover:underline"
-          onClick={() => r.id != null && setDrawerUnitId(r.id)}
+          to={`/properties/${String(pid)}/buildings/${String(bid)}/floors/${String(fid)}/units/${String(r.id)}`}
         >
           {r.code}
-        </button>
+        </Link>
       ),
     },
     {
@@ -311,38 +339,36 @@ export function FloorDetailPage() {
       sortable: true,
       sortValue: (r) => r.name ?? "",
       cell: (r) => (
-        <button
-          type="button"
+        <Link
           className="text-left font-medium text-stone-900 hover:text-primary hover:underline"
-          onClick={() => r.id != null && setDrawerUnitId(r.id)}
+          to={`/properties/${String(pid)}/buildings/${String(bid)}/floors/${String(fid)}/units/${String(r.id)}`}
         >
           {r.name}
-        </button>
+        </Link>
       ),
     },
     {
       id: "type",
       header: "Type",
       sortable: true,
-      sortValue: (r) => r.type ?? "",
-      cell: (r) => (
-        <span
-          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${typeBadgeClass(r.type ?? "")}`}
-        >
-          {(r.type ?? "").replaceAll("_", " ")}
-        </span>
-      ),
-    },
-    {
-      id: "cat",
-      header: "Category",
-      sortable: true,
-      sortValue: (r) => r.category ?? "",
-      cell: (r) => (
-        <StatusBadge tone={statusToneFromLabel(r.category ?? "")}>
-          {r.category}
-        </StatusBadge>
-      ),
+      sortValue: (r) =>
+        r.unitTypeId != null
+          ? (unitTypeById.get(r.unitTypeId)?.label ?? String(r.unitTypeId))
+          : (r.type ?? ""),
+      cell: (r) => {
+        const label =
+          r.unitTypeId != null
+            ? (unitTypeById.get(r.unitTypeId)?.label ?? `Type #${r.unitTypeId}`)
+            : (r.type ?? "").replaceAll("_", " ") || "—";
+        const cls = r.type ? typeBadgeClass(r.type) : "bg-stone-100 text-stone-800";
+        return (
+          <span
+            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}
+          >
+            {label}
+          </span>
+        );
+      },
     },
     {
       id: "cap",
@@ -441,11 +467,17 @@ export function FloorDetailPage() {
           {[
             { id: "units", label: "Units" },
             { id: "floor-plan", label: "Floor plan" },
+            { id: "documents", label: "Documents" },
           ].map((t) => (
             <TabsTrigger key={t.id} value={t.id}>
               {t.id === "floor-plan" ? (
                 <span className="inline-flex items-center gap-1.5">
                   <LayoutGrid className="size-4 text-stone-500" />
+                  {t.label}
+                </span>
+              ) : t.id === "documents" ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Package className="size-4 text-stone-500" />
                   {t.label}
                 </span>
               ) : (
@@ -485,12 +517,12 @@ export function FloorDetailPage() {
               </span>
             </div>
             <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
-              {Array.from(summary.entries()).map(([t, n]) => (
+              {Array.from(summary.entries()).map(([label, n]) => (
                 <span
-                  key={t}
+                  key={label}
                   className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700"
                 >
-                  {t.replaceAll("_", " ")}: {n}
+                  {label}: {n}
                 </span>
               ))}
             </div>
@@ -511,7 +543,7 @@ export function FloorDetailPage() {
             <Select
               value={typeFilter}
               onValueChange={(v) => {
-                setTypeFilter(v as typeof typeFilter);
+                setTypeFilter(v);
                 resetFilters();
               }}
             >
@@ -520,30 +552,13 @@ export function FloorDetailPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">All types</SelectItem>
-                {Object.values(UnitType).map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {t.replaceAll("_", " ")}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              value={catFilter}
-              onValueChange={(v) => {
-                setCatFilter(v as typeof catFilter);
-                resetFilters();
-              }}
-            >
-              <SelectTrigger className="h-9 w-[min(100%,11rem)] min-w-[8rem]">
-                <SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All categories</SelectItem>
-                {Object.values(UnitCategory).map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {t}
-                  </SelectItem>
-                ))}
+                {(unitTypesQuery.data ?? [])
+                  .filter((t) => t.id != null)
+                  .map((t) => (
+                    <SelectItem key={t.id} value={String(t.id)}>
+                      {t.type ?? `Type #${t.id}`}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
             <Select
@@ -601,6 +616,23 @@ export function FloorDetailPage() {
         >
           <FloorPlanTab floor={fl} buildingId={bid} />
         </TabsContent>
+
+        <TabsContent
+          value="documents"
+          className="mt-6 space-y-4 focus-visible:ring-0"
+        >
+          <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+            <DocumentManager
+              entityType="FLOOR"
+              entityId={fid}
+              title="Floor documents"
+              uploadedBy={documentUploadedBy}
+              paginationPageParam="floorDocPage"
+              paginationPageSizeParam="floorDocPageSize"
+            />
+          </div>
+        </TabsContent>
+
       </Tabs>
 
       <AppDrawer
@@ -644,13 +676,10 @@ export function FloorDetailPage() {
                 <div className="flex justify-between gap-4">
                   <dt className="text-stone-500">Type</dt>
                   <dd className="font-medium text-stone-900">
-                    {(drawerUnit.type ?? "").replaceAll("_", " ")}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-stone-500">Category</dt>
-                  <dd className="font-medium text-stone-900">
-                    {drawerUnit.category}
+                    {drawerUnit.unitTypeId != null
+                      ? (unitTypeById.get(drawerUnit.unitTypeId)?.label ??
+                        `Type #${drawerUnit.unitTypeId}`)
+                      : (drawerUnit.type ?? "").replaceAll("_", " ") || "—"}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
@@ -762,6 +791,7 @@ export function FloorDetailPage() {
                 </SelectContent>
               </Select>
             </div>
+
           </div>
         ) : null}
       </AppDrawer>

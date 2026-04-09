@@ -7,9 +7,10 @@ import {
   FormItem,
   FormLabel,
   FormSelect,
+  type FormSelectOption,
   FormTextInput,
 } from "@repo/ui";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useForm, type Resolver, type UseFormReturn } from "react-hook-form";
 import { AppDialog, DialogActions } from "@property-management/components/AppDialog";
 import {
@@ -18,22 +19,12 @@ import {
 } from "@property-management/features/units/schemas/unit-form.schema";
 import type { z } from "zod";
 import { useUpdatePrtyUnit } from "@property-management/shared/queries/prty-unit.query";
+import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-type.query";
 import type { PrtyUnitDto } from "@property-management/shared/types/prty-api.types";
-import { UnitCategory, UnitStatus, UnitType } from "@property-management/types/erd";
 
 export const UNIT_FORM_ID = "prty-unit-form";
 
-const TYPE_OPTIONS = Object.values(UnitType).map((t) => ({
-  value: t,
-  label: t.replaceAll("_", " "),
-}));
-
-const CATEGORY_OPTIONS = Object.values(UnitCategory).map((c) => ({
-  value: c,
-  label: c,
-}));
-
-const STATUS_OPTIONS = Object.values(UnitStatus).map((s) => ({
+const STATUS_OPTIONS = ["AVAILABLE", "MAINTENANCE", "DISABLED"].map((s) => ({
   value: s,
   label: s,
 }));
@@ -48,6 +39,16 @@ type Props = {
 
 export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) {
   const update = useUpdatePrtyUnit();
+  const unitTypes = usePrtyUnitTypes({ enabled: open });
+
+  const typeOptions: FormSelectOption[] = useMemo(() => {
+    return (unitTypes.data ?? [])
+      .filter((t) => t.id != null)
+      .map((t) => ({
+        value: String(t.id),
+        label: t.type ?? `Type #${t.id}`,
+      }));
+  }, [unitTypes.data]);
 
   const form = useForm<z.input<typeof unitFormSchema>, unknown, UnitFormValues>({
     resolver: zodResolver(unitFormSchema) as Resolver<
@@ -58,8 +59,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
     defaultValues: {
       code: "",
       name: "",
-      type: "HOT_DESK",
-      category: "WORK",
+      unitTypeId: 1,
       capacity: "1",
       totalAreaSqm: "10",
       reservable: true,
@@ -71,12 +71,15 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
 
   useEffect(() => {
     if (!open) return;
+    const firstTypeId = typeOptions[0] ? Number(typeOptions[0].value) : 1;
     if (editing && editing.id != null) {
       form.reset({
         code: editing.code ?? "",
         name: editing.name ?? "",
-        type: (editing.type as UnitFormValues["type"]) ?? "HOT_DESK",
-        category: (editing.category as UnitFormValues["category"]) ?? "WORK",
+        unitTypeId:
+          editing.unitTypeId != null && editing.unitTypeId > 0
+            ? editing.unitTypeId
+            : firstTypeId,
         capacity: String(editing.capacity ?? 0),
         totalAreaSqm: String(editing.totalAreaSqm ?? 0),
         reservable: editing.reservable ?? false,
@@ -89,8 +92,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
     form.reset({
       code: "",
       name: "",
-      type: "HOT_DESK",
-      category: "WORK",
+      unitTypeId: firstTypeId,
       capacity: "1",
       totalAreaSqm: "10",
       reservable: true,
@@ -98,7 +100,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       needApproval: false,
       status: "AVAILABLE",
     });
-  }, [open, editing, form]);
+  }, [open, editing, form, typeOptions]);
 
   const saving = update.isPending;
 
@@ -110,8 +112,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       code: values.code.trim(),
       name: values.name.trim(),
       layout: editing.layout,
-      type: values.type,
-      category: values.category,
+      unitTypeId: values.unitTypeId,
       capacity: values.capacity,
       totalAreaSqm: values.totalAreaSqm,
       reservable: values.reservable,
@@ -150,18 +151,20 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
           <FormTextInput form={formForFields} name="name" label="Name" required />
           <FormSelect
             form={formForFields}
-            name="type"
-            label="Type"
+            name="unitTypeId"
+            label="Unit type"
             required
-            options={TYPE_OPTIONS}
+            valueType="number"
+            placeholder={unitTypes.isPending ? "Loading…" : "Select type"}
+            options={typeOptions}
+            disabled={unitTypes.isPending || typeOptions.length === 0}
           />
-          <FormSelect
-            form={formForFields}
-            name="category"
-            label="Category"
-            required
-            options={CATEGORY_OPTIONS}
-          />
+          {typeOptions.length === 0 && !unitTypes.isPending ? (
+            <p className="text-xs text-amber-700">
+              No unit types exist yet. Add types from the floor plan editor (Manage unit
+              types).
+            </p>
+          ) : null}
           <FormTextInput
             form={formForFields}
             name="capacity"

@@ -9,6 +9,7 @@ import type { UnitPayload } from "../floor-plan.types";
 import type { PrtyFloorDto } from "@property-management/shared/types/prty-api.types";
 import {
   useCreatePrtyUnit,
+  useDeletePrtyUnit,
   useUpdatePrtyUnit,
 } from "@property-management/shared/queries/prty-unit.query";
 import { useUpdatePrtyFloor } from "@property-management/shared/queries/prty-floor.query";
@@ -22,6 +23,7 @@ export function FloorPlanTab({ floor, buildingId }: FloorPlanTabProps) {
   const updateFloor = useUpdatePrtyFloor();
   const createUnit = useCreatePrtyUnit();
   const updateUnit = useUpdatePrtyUnit();
+  const deleteUnit = useDeletePrtyUnit();
 
   const widthM = floor.width ?? 40;
   const lengthM = floor.length ?? 30;
@@ -65,9 +67,10 @@ export function FloorPlanTab({ floor, buildingId }: FloorPlanTabProps) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-stone-600">
-        Draw blocks on the canvas, select a group, fill in unit details, and
-        save. Saving a unit updates that unit on the server and persists the
-        full floor layout (all blocks) in one step.
+        Draw blocks and use Save layout to persist the canvas, or select a
+        group, fill in unit details, and Save unit to create or update the unit
+        and the layout together. Deleting a block updates the layout; if it was
+        the last block for a saved unit, that unit is removed on the server too.
       </p>
       <FloorPlanEditor
         canvasWidth={widthM}
@@ -76,6 +79,7 @@ export function FloorPlanTab({ floor, buildingId }: FloorPlanTabProps) {
         gridSize={1}
         onSaveLayout={onSaveLayout}
         onSaveUnit={onSaveUnit}
+        onDeleteUnit={(id) => deleteUnit.mutateAsync(id)}
       />
     </div>
   );

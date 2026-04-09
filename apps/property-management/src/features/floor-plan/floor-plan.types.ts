@@ -1,4 +1,5 @@
-export type UnitType =
+/** Pre–unit-type API layouts stored an enum here; kept for migration only. */
+export type LegacyUnitType =
   | "HOT_DESK"
   | "DEDICATED_DESK"
   | "MEETING_ROOM"
@@ -6,15 +7,19 @@ export type UnitType =
   | "EVENT_SPACE"
   | "PHONE_BOOTH";
 
-export type UnitCategory = "WORK" | "MEETING" | "EVENT" | "SUPPORT";
-
 export type UnitStatus = "AVAILABLE" | "MAINTENANCE" | "DISABLED";
 
 export interface BlockUnitData {
   code: string;
   name: string;
-  type: UnitType;
-  category: UnitCategory;
+  /** Server unit type id (required to save a unit). */
+  unitTypeId: number | null;
+  /** Label from {@link PrtyUnitTypeDto.type}. */
+  unitTypeName?: string;
+  /** Hex color from {@link PrtyUnitTypeDto.color}. */
+  unitTypeColor?: string;
+  /** Legacy layouts only; prefer {@link unitTypeId}. */
+  type?: LegacyUnitType;
   capacity: number;
   is_reservable: boolean;
   is_bookable: boolean;
@@ -50,8 +55,7 @@ export interface LayoutJSON {
 export interface UnitPayload {
   code: string;
   name: string;
-  type: UnitType;
-  category: UnitCategory;
+  unitTypeId: number;
   capacity: number;
   total_area_sqm: number;
   is_reservable: boolean;

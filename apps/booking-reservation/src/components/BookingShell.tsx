@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 
 const tabs = [
   { to: "/bookings", label: "Reservations", end: true },
+  { to: "/bookings/customer-bookings", label: "Bookings" },
   { to: "/bookings/rates", label: "Rates" },
   { to: "/bookings/blackouts", label: "Blackout dates" },
   { to: "/bookings/facilities", label: "Facilities" },

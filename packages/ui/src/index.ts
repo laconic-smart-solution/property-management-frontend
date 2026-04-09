@@ -41,6 +41,18 @@ export {
   DialogTrigger,
 } from "./components/ui/dialog";
 export {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerOverlay,
+  DrawerPortal,
+  DrawerTitle,
+  DrawerTrigger,
+} from "./components/ui/drawer";
+export {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -70,9 +82,16 @@ export {
   SelectValue,
 } from "./components/ui/select";
 export { FormSelect, type FormSelectOption } from "./components/form/FormSelect";
+export { FormOTPInput, type FormOTPInputProps } from "./components/form/FormOTPInput";
 export { FormTextarea, type FormTextareaProps } from "./components/form/FormTextarea";
 export { FormTextInput, type FormTextInputProps } from "./components/form/FormTextInput";
 export { Input } from "./components/ui/input";
+export {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSeparator,
+  InputOTPSlot,
+} from "./components/ui/input-otp";
 export {
   Form,
   FormControl,

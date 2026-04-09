@@ -16,10 +16,16 @@ export function useLogin() {
   const signInMutation = useAuthSignInMutation();
   const returnUrl = searchParams.get("returnUrl");
 
-  const mutate = async (credentials: { email: string; password: string }) => {
+  const mutate = async (credentials: {
+    identifier: string;
+    password: string;
+  }) => {
     setError(null);
     try {
-      const res = await signInMutation.mutateAsync(credentials);
+      const res = await signInMutation.mutateAsync({
+        identifier: credentials.identifier,
+        password: credentials.password,
+      });
       if (!res.otpVerified) {
         navigate(`/verify-otp?email=${encodeURIComponent(res.email)}`);
         return;
@@ -30,30 +36,41 @@ export function useLogin() {
       login({
         accessToken,
         refreshToken,
-        user: { id: String(res.userId), email: res.email, name: res.email, role: "customer" },
+        user: {
+          id: String(res.userId),
+          email: res.email,
+          name: res.email,
+          role: "customer",
+        },
       });
 
-      try {
-        const me = await authService.getMe();
-        const user = {
-          id: String(me.userId ?? res.userId),
-          email: String(me.email ?? res.email),
-          name: String(me.fullName ?? res.email),
-          role: String(me.role).toUpperCase() === "ADMIN" ? ("admin" as const) : ("customer" as const),
-          avatarUrl: me.profilePictureUrl ?? null,
-          phoneNumber: me.phoneNumber ?? null,
-          profilePictureUrl: me.profilePictureUrl ?? null,
-        };
-        login({ accessToken, refreshToken, user });
-        window.location.assign(resolvePostLoginRedirect(user, returnUrl));
-      } catch {
-        window.location.assign(
-          resolvePostLoginRedirect(
-            { id: String(res.userId), email: res.email, name: res.email, role: "customer" },
-            returnUrl,
-          ),
-        );
-      }
+      const me = await authService.getMe(String(res.userId));
+      login({
+        accessToken,
+        refreshToken,
+        user: {
+          id: String(res.userId),
+          email: String(me.email),
+          name: String(me.firstName + " " + me.lastName),
+          role:
+            String(me.roleName).toLowerCase() === "admin"
+              ? "admin"
+              : "customer",
+        },
+      });
+
+      navigate(
+        resolvePostLoginRedirect(
+          {
+            id: String(res.userId),
+            email: res.email,
+            name: res.email,
+            role: "customer",
+          },
+          returnUrl,
+        ),
+      );
+      return;
     } catch (e: unknown) {
       setError(getAuthErrorMessage(e, "Sign in failed. Please try again."));
     }

@@ -15,6 +15,7 @@
   "dependencies": {
     "@repo/auth-shared": "workspace:*",
     "@repo/auth-ui": "workspace:*",
+    "@repo/booking-reservation": "workspace:*",
     "@repo/config": "workspace:*",
     "@repo/property-management": "workspace:*",
     "@repo/ui": "workspace:*",

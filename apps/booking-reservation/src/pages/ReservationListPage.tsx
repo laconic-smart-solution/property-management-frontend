@@ -4,8 +4,12 @@ import { ConfirmAlertModal } from "@repo/ui";
 import { Search } from "lucide-react";
 import { Link } from "react-router-dom";
 import { TablePagination } from "../components/TablePagination";
-import { bookingService } from "../services/booking.service";
-import type { Reservation } from "../types/booking";
+import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import { bookingService } from "../shared/services/booking.service";
+import type {
+  Reservation,
+  ReservationSummary,
+} from "../shared/types/booking.types";
 
 function statusBadgeClass(status: Reservation["status"]): string {
   const map: Record<Reservation["status"], string> = {
@@ -55,12 +59,19 @@ function formatStatus(status: Reservation["status"]): string {
 export function ReservationListPage() {
   const [rows, setRows] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<ReservationSummary | null>(null);
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [tab, setTab] = useState<
     "ALL" | "UPCOMING" | "IN_HOUSE" | "COMPLETED" | "CANCELLED"
   >("ALL");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | Reservation["status"]>("ALL");
-  const [sourceFilter, setSourceFilter] = useState<"ALL" | Reservation["source"]>("ALL");
+  const [statusFilter, setStatusFilter] = useState<
+    "ALL" | Reservation["status"]
+  >("ALL");
+  const [sourceFilter, setSourceFilter] = useState<
+    "ALL" | Reservation["source"]
+  >("ALL");
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
     defaultPageSize: 10,
@@ -74,43 +85,54 @@ export function ReservationListPage() {
   } | null>(null);
 
   useEffect(() => {
-    void bookingService.listReservations().then((data) => {
-      setRows(data);
-      setLoading(false);
-    });
+    const t = window.setTimeout(() => setDebouncedQuery(query.trim()), 400);
+    return () => window.clearTimeout(t);
+  }, [query]);
+
+  useEffect(() => {
+    void bookingService
+      .getReservationSummary()
+      .then(setSummary)
+      .catch(() => setSummary(null));
   }, []);
 
-  const filtered = useMemo(() => {
-    const today = "2026-04-15";
-    return rows.filter((r) => {
-      const qMatch = `${r.reservation_code} ${r.guest_name} ${r.unit_name}`
-        .toLowerCase()
-        .includes(query.toLowerCase());
-      if (!qMatch) return false;
-      if (statusFilter !== "ALL" && r.status !== statusFilter) return false;
-      if (sourceFilter !== "ALL" && r.source !== sourceFilter) return false;
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    void bookingService
+      .listReservations({
+        q: debouncedQuery || undefined,
+        status: statusFilter === "ALL" ? undefined : statusFilter,
+        source: sourceFilter === "ALL" ? undefined : sourceFilter,
+        tab,
+      })
+      .then((data) => {
+        if (!cancelled) {
+          setRows(data);
+          setLoadError(null);
+        }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setLoadError(extractApiErrorMessage(e));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedQuery, tab, statusFilter, sourceFilter]);
 
-      if (tab === "UPCOMING") {
-        return (
-          (r.status === "PENDING" || r.status === "CONFIRMED") &&
-          r.check_in_date >= today
-        );
-      }
-      if (tab === "IN_HOUSE") return r.status === "CHECKED_IN";
-      if (tab === "COMPLETED") return r.status === "CHECKED_OUT";
-      if (tab === "CANCELLED") return r.status === "CANCELLED" || r.status === "NO_SHOW";
-      return true;
-    });
-  }, [rows, query, tab, statusFilter, sourceFilter]);
-  const totalCount = filtered.length;
+  const totalCount = rows.length;
   const paged = useMemo(
-    () => filtered.slice((page - 1) * pageSize, page * pageSize),
-    [filtered, page, pageSize],
+    () => rows.slice((page - 1) * pageSize, page * pageSize),
+    [rows, page, pageSize],
   );
 
   useEffect(() => {
     setPage(1);
-  }, [query, tab, statusFilter, sourceFilter, pageSize]);
+  }, [debouncedQuery, tab, statusFilter, sourceFilter, pageSize]);
 
   useEffect(() => {
     const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -118,9 +140,15 @@ export function ReservationListPage() {
   }, [totalCount, pageSize, page]);
 
   async function quickStatus(id: string, status: Reservation["status"]) {
-    const next = await bookingService.updateReservationStatus(id, status);
-    if (!next) return;
-    setRows((prev) => prev.map((r) => (r.id === id ? next : r)));
+    try {
+      const next = await bookingService.updateReservationStatus(id, status);
+      if (!next) return;
+      setRows((prev) => prev.map((r) => (r.id === id ? next : r)));
+      const s = await bookingService.getReservationSummary().catch(() => null);
+      if (s) setSummary(s);
+    } catch {
+      setLoadError("Could not update reservation.");
+    }
   }
 
   return (
@@ -128,7 +156,9 @@ export function ReservationListPage() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-xl border border-stone-200 bg-white px-5 py-4">
           <p className="text-xs font-medium text-stone-500">Total bookings</p>
-          <p className="mt-1 text-2xl font-semibold text-stone-900">{rows.length}</p>
+          <p className="mt-1 text-2xl font-semibold text-stone-900">
+            {summary?.total_bookings ?? rows.length}
+          </p>
         </div>
         <div className="rounded-xl border border-orange-200 bg-orange-50/50 px-5 py-4">
           <div className="flex items-center gap-1.5">
@@ -136,7 +166,8 @@ export function ReservationListPage() {
             <p className="text-xs font-medium text-orange-700">Pending</p>
           </div>
           <p className="mt-1 text-2xl font-semibold text-orange-900">
-            {rows.filter((x) => x.status === "PENDING").length}
+            {summary?.pending ??
+              rows.filter((x) => x.status === "PENDING").length}
           </p>
         </div>
         <div className="rounded-xl border border-teal-200 bg-teal-50/50 px-5 py-4">
@@ -145,16 +176,26 @@ export function ReservationListPage() {
             <p className="text-xs font-medium text-teal-700">Checked in</p>
           </div>
           <p className="mt-1 text-2xl font-semibold text-teal-900">
-            {rows.filter((x) => x.status === "CHECKED_IN").length}
+            {summary?.checked_in ??
+              rows.filter((x) => x.status === "CHECKED_IN").length}
           </p>
         </div>
         <div className="rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4">
           <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
           <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
-            ฿{rows.reduce((a, b) => a + b.total_amount, 0).toLocaleString()}
+            ฿
+            {(
+              summary?.revenue ?? rows.reduce((a, b) => a + b.total_amount, 0)
+            ).toLocaleString(undefined, { maximumFractionDigits: 0 })}
           </p>
         </div>
       </div>
+
+      {loadError ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          {loadError}
+        </div>
+      ) : null}
 
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-2">
@@ -195,7 +236,9 @@ export function ReservationListPage() {
         <div className="flex flex-col gap-2 sm:flex-row">
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as typeof statusFilter)
+            }
             className="w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-sm sm:w-[160px]"
           >
             <option value="ALL">All statuses</option>
@@ -208,7 +251,9 @@ export function ReservationListPage() {
           </select>
           <select
             value={sourceFilter}
-            onChange={(e) => setSourceFilter(e.target.value as typeof sourceFilter)}
+            onChange={(e) =>
+              setSourceFilter(e.target.value as typeof sourceFilter)
+            }
             className="w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-sm sm:w-[160px]"
           >
             <option value="ALL">All sources</option>
@@ -223,41 +268,81 @@ export function ReservationListPage() {
         <table className="w-full">
           <thead>
             <tr className="border-b border-stone-200 bg-stone-50">
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Reservation</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Guest</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Unit</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Check-in</th>
-              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-stone-500">Amount</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Source</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Status</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Actions</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">
+                Reservation
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">
+                Guest
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">
+                Unit
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">
+                Check-in
+              </th>
+              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-stone-500">
+                Amount
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">
+                Source
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">
+                Status
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">
+                Actions
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
             {loading ? (
-              <tr><td className="px-4 py-6 text-sm text-stone-500" colSpan={8}>Loading mock reservations...</td></tr>
+              <tr>
+                <td className="px-4 py-6 text-sm text-stone-500" colSpan={8}>
+                  Loading reservations…
+                </td>
+              </tr>
             ) : (
               paged.map((r) => (
-                <tr key={r.id} className="cursor-pointer transition-colors hover:bg-stone-50/50">
+                <tr
+                  key={r.id}
+                  className="cursor-pointer transition-colors hover:bg-stone-50/50"
+                >
                   <td className="px-4 py-3">
-                    <Link to={`/bookings/${r.id}`} className="font-mono text-sm font-medium text-stone-900 hover:text-[#D49A42]">
+                    <Link
+                      to={`/bookings/${r.id}`}
+                      className="font-mono text-sm font-medium text-stone-900 hover:text-[#D49A42]"
+                    >
                       {r.reservation_code}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 text-sm text-stone-700">{r.guest_name}</td>
-                  <td className="px-4 py-3 text-sm text-stone-700">{r.unit_name}</td>
-                  <td className="px-4 py-3 text-sm text-stone-700">{r.check_in_date}</td>
+                  <td className="px-4 py-3 text-sm text-stone-700">
+                    {r.guest_name}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-stone-700">
+                    {r.unit_name}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-stone-700">
+                    {r.check_in_date}
+                  </td>
                   <td className="px-4 py-3 text-right">
-                    <span className="text-sm font-medium text-stone-900">฿{r.total_amount.toLocaleString()}</span>
+                    <span className="text-sm font-medium text-stone-900">
+                      ฿{r.total_amount.toLocaleString()}
+                    </span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${sourceBadgeClass(r.source)}`}>
+                    <span
+                      className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${sourceBadgeClass(r.source)}`}
+                    >
                       {r.source.charAt(0) + r.source.slice(1).toLowerCase()}
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadgeClass(r.status)}`}>
-                      <span className={`size-1.5 rounded-full ${statusDotClass(r.status)}`} />
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadgeClass(r.status)}`}
+                    >
+                      <span
+                        className={`size-1.5 rounded-full ${statusDotClass(r.status)}`}
+                      />
                       {formatStatus(r.status)}
                     </span>
                   </td>
@@ -295,7 +380,7 @@ export function ReservationListPage() {
                           Check out
                         </button>
                       ) : null}
-                      {(r.status === "PENDING" || r.status === "CONFIRMED") ? (
+                      {r.status === "PENDING" || r.status === "CONFIRMED" ? (
                         <button
                           type="button"
                           onClick={() =>

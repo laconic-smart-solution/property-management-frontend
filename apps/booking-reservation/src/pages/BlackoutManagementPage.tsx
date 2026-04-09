@@ -1,18 +1,40 @@
 import { useEffect, useState } from "react";
 import { usePagination } from "@repo/hooks";
 import { TablePagination } from "../components/TablePagination";
-import { bookingService } from "../services/booking.service";
-import type { Blackout } from "../types/booking";
+import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import { bookingService } from "../shared/services/booking.service";
+import type { Blackout } from "../shared/types/booking.types";
 
 export function BlackoutManagementPage() {
   const [rows, setRows] = useState<Blackout[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
     defaultPageSize: 10,
   });
   useEffect(() => {
-    void bookingService.listBlackouts().then(setRows);
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    void bookingService
+      .listBlackouts()
+      .then((data) => {
+        if (!cancelled) {
+          setRows(data);
+          setLoadError(null);
+        }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setLoadError(extractApiErrorMessage(e));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
   const filtered = rows.filter((r) =>
     `${r.unit_name} ${r.reason} ${r.created_by}`.toLowerCase().includes(query.toLowerCase()),
@@ -32,6 +54,11 @@ export function BlackoutManagementPage() {
     Math.max(1, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86400000) + 1);
   return (
     <div className="space-y-3">
+      {loadError ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          {loadError}
+        </div>
+      ) : null}
       <div className="rounded-xl border border-stone-200 bg-white p-3">
         <input
           value={query}
@@ -46,7 +73,15 @@ export function BlackoutManagementPage() {
           <tr><th className="px-3 py-2">Unit</th><th className="px-3 py-2">Start</th><th className="px-3 py-2">End</th><th className="px-3 py-2">Duration</th><th className="px-3 py-2">Reason</th><th className="px-3 py-2">Created by</th></tr>
         </thead>
         <tbody>
-          {paged.map((r) => (
+          {loading ? (
+            <tr>
+              <td className="px-3 py-6 text-stone-500" colSpan={6}>
+                Loading blackouts…
+              </td>
+            </tr>
+          ) : null}
+          {!loading &&
+            paged.map((r) => (
             <tr key={r.id} className="border-t border-stone-100">
               <td className="px-3 py-2">{r.unit_name}</td>
               <td className="px-3 py-2">{r.start_date}</td>
@@ -55,7 +90,7 @@ export function BlackoutManagementPage() {
               <td className="px-3 py-2">{r.reason}</td>
               <td className="px-3 py-2">{r.created_by}</td>
             </tr>
-          ))}
+            ))}
         </tbody>
         </table>
         <TablePagination

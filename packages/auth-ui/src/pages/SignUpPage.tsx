@@ -58,16 +58,12 @@ export function SignUpPage() {
                 form={form}
                 name="firstName"
                 label="First name"
-                placeholder="Jane"
-                autoComplete="given-name"
                 required
               />
               <FormTextInput
                 form={form}
                 name="lastName"
                 label="Last name"
-                placeholder="Doe"
-                autoComplete="family-name"
                 required
               />
             </div>
@@ -76,8 +72,6 @@ export function SignUpPage() {
               form={form}
               name="loginName"
               label="Username"
-              placeholder="jane.doe"
-              autoComplete="username"
               required
             />
             <FormTextInput
@@ -85,8 +79,6 @@ export function SignUpPage() {
               name="loginEmail"
               label="Email"
               type="email"
-              placeholder="you@company.com"
-              autoComplete="email"
               required
             />
             <FormTextInput
@@ -94,8 +86,6 @@ export function SignUpPage() {
               name="password"
               label="Password"
               type="password"
-              placeholder="••••••••"
-              autoComplete="new-password"
               required
             />
             <FormTextInput
@@ -103,8 +93,6 @@ export function SignUpPage() {
               name="confirmPassword"
               label="Confirm password"
               type="password"
-              placeholder="••••••••"
-              autoComplete="new-password"
               required
             />
             <FormTextInput
@@ -122,7 +110,9 @@ export function SignUpPage() {
             ) : null}
 
             <Button type="submit" className="w-full" disabled={isPending}>
-              {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {isPending ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : null}
               Sign up
             </Button>
           </form>
@@ -130,7 +120,10 @@ export function SignUpPage() {
 
         <p className="mt-4 text-center text-sm text-muted-foreground">
           Already have an account?{" "}
-          <Link className="text-primary underline underline-offset-2" to="/login">
+          <Link
+            className="text-primary underline underline-offset-2"
+            to="/login"
+          >
             Sign in
           </Link>
         </p>
@@ -138,4 +131,3 @@ export function SignUpPage() {
     </div>
   );
 }
-

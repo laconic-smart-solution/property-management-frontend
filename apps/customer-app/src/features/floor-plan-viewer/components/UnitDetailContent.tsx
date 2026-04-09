@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { Check, Clock, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Button, cn } from "@repo/ui";
 import type { BlockData } from "@property-management/features/floor-plan/floor-plan.types";
 import { STATUS_COLORS, UNIT_TYPE_COLORS, typeLabel } from "../constants";
@@ -22,8 +21,6 @@ function formatDayChip(d: Date): { dow: string; day: string } {
   return { dow, day };
 }
 
-type Step = "detail" | "confirmed" | "pending";
-
 export function UnitDetailContent({
   blocks,
   availability,
@@ -35,11 +32,9 @@ export function UnitDetailContent({
   availability: UnitAvailability | undefined;
   locationLine: string;
   onClose: () => void;
-  onBookUnit: (b: BookingRequest) => void;
+  onBookUnit: (b: BookingRequest) => void | Promise<void>;
 }) {
   const ud = blocks[0]?.unit_data;
-  const [step, setStep] = useState<Step>("detail");
-  const [ref] = useState(() => `BK-${Math.floor(1000 + Math.random() * 9000)}`);
 
   const [weekStart] = useState(() => {
     const d = new Date();
@@ -54,6 +49,7 @@ export function UnitDetailContent({
   const selectedDate = weekDays[dayIndex] ?? weekDays[0];
 
   const [selectedSlots, setSelectedSlots] = useState<Set<string>>(new Set());
+  const [submitting, setSubmitting] = useState(false);
 
   if (!ud || !availability) {
     return (
@@ -81,90 +77,22 @@ export function UnitDetailContent({
   const total = price * selectedSlots.size;
   const needApproval = availability.need_approval ?? false;
 
-  const handleBook = () => {
+  const handleBook = async () => {
     if (selectedSlots.size === 0) return;
     const booking: BookingRequest = {
-      unit_id: availability.unit_id,
+      unit_id: availability.booking_unit_code ?? availability.unit_id,
       date: dateIso,
       slots: [...selectedSlots].sort(),
       total_price: total,
+      need_approval: needApproval,
     };
-    onBookUnit(booking);
-    setStep(needApproval ? "pending" : "confirmed");
+    setSubmitting(true);
+    try {
+      await onBookUnit(booking);
+    } finally {
+      setSubmitting(false);
+    }
   };
-
-  const resetDetail = () => {
-    setStep("detail");
-    setSelectedSlots(new Set());
-  };
-
-  if (step === "confirmed") {
-    return (
-      <div className="flex flex-col items-center px-2 py-4 text-center">
-        <button
-          type="button"
-          className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground hover:bg-muted"
-          aria-label="Close"
-          onClick={() => {
-            resetDetail();
-            onClose();
-          }}
-        >
-          <X className="size-4" />
-        </button>
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-50">
-          <Check className="size-7 text-teal-600" strokeWidth={2.5} />
-        </div>
-        <p className="mt-4 text-base font-medium">Booking confirmed</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {ud.name}
-          <br />
-          {selectedSlots.size} hour{selectedSlots.size !== 1 ? "s" : ""} · ฿ {total.toLocaleString()}
-          <br />
-          {selectedDate.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
-          <br />
-          Ref: {ref}
-        </p>
-        <Button className="mt-6 w-full" asChild>
-          <Link to="/bookings">View my bookings</Link>
-        </Button>
-        <Button variant="outline" className="mt-2 w-full" type="button" onClick={onClose}>
-          Back to floor map
-        </Button>
-      </div>
-    );
-  }
-
-  if (step === "pending") {
-    return (
-      <div className="flex flex-col items-center px-2 py-4 text-center">
-        <button
-          type="button"
-          className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground hover:bg-muted"
-          aria-label="Close"
-          onClick={() => {
-            resetDetail();
-            onClose();
-          }}
-        >
-          <X className="size-4" />
-        </button>
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-orange-50">
-          <Clock className="size-7 text-orange-600" />
-        </div>
-        <p className="mt-4 text-base font-medium">Booking submitted</p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Pending approval from property management. We&apos;ll notify you when it&apos;s confirmed.
-        </p>
-        <Button className="mt-6 w-full" asChild>
-          <Link to="/bookings">View my bookings</Link>
-        </Button>
-        <Button variant="outline" className="mt-2 w-full" type="button" onClick={onClose}>
-          Back to floor map
-        </Button>
-      </div>
-    );
-  }
 
   if (availability.status === "booked" || availability.status === "maintenance") {
     return (
@@ -314,13 +242,15 @@ export function UnitDetailContent({
         </div>
         <Button
           className="mt-3 w-full font-medium"
-          disabled={selectedSlots.size === 0}
+          disabled={selectedSlots.size === 0 || submitting}
           type="button"
-          onClick={handleBook}
+          onClick={() => void handleBook()}
         >
-          {selectedSlots.size === 0
-            ? "Select time to book"
-            : `Book ${selectedSlots.size} hour${selectedSlots.size !== 1 ? "s" : ""} — ฿ ${total.toLocaleString()}`}
+          {submitting
+            ? "Submitting…"
+            : selectedSlots.size === 0
+              ? "Select time to book"
+              : `Book ${selectedSlots.size} hour${selectedSlots.size !== 1 ? "s" : ""} — ฿ ${total.toLocaleString()}`}
         </Button>
       </div>
     </div>

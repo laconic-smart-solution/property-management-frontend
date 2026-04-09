@@ -1,17 +1,30 @@
 import axios from "axios";
-import { appEnv } from "@repo/config/public-env";
+import { baseURL } from "@repo/config/public-env";
 import { getAccessToken, getRefreshToken } from "@repo/auth-shared";
 
+function normalizedApiBase(): string {
+  const raw = import.meta.env.VITE_BASE_URL;
+  if (raw && raw.trim()) return raw.trim().replace(/\/$/, "");
+  return baseURL;
+}
+
+function normalizedAuthBase(): string {
+  const raw =
+    import.meta.env.VITE_AUTH_SERVER_URL || import.meta.env.VITE_AUTH_API_URL;
+  if (raw && raw.trim()) return raw.trim().replace(/\/$/, "");
+  return normalizedApiBase();
+}
+
 export const authClient = axios.create({
-  baseURL: appEnv.authServerURL,
+  baseURL: normalizedAuthBase(),
   headers: { "Content-Type": "application/json" },
   withCredentials: true,
 });
 
 export const apiClient = axios.create({
-  baseURL: appEnv.baseURL,
+  baseURL: normalizedApiBase(),
   headers: { "Content-Type": "application/json" },
-  withCredentials: true,
+  // withCredentials: true,
 });
 
 apiClient.interceptors.request.use((config) => {

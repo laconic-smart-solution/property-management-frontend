@@ -12,11 +12,10 @@ export function unitPayloadToCreateRequest(
   const { existing_unit_id: _omit, ...p } = payload;
   return {
     floorId,
+    unitTypeId: p.unitTypeId,
     code: p.code,
     name: p.name,
     layout: unitPayloadToLayoutJson(p),
-    type: p.type,
-    category: p.category,
     capacity: p.capacity,
     totalAreaSqm: p.total_area_sqm,
     reservable: p.is_reservable,
@@ -33,11 +32,10 @@ export function unitPayloadToUpdateRequest(
   const { existing_unit_id: _omit, ...p } = payload;
   return {
     floorId,
+    unitTypeId: p.unitTypeId,
     code: p.code,
     name: p.name,
     layout: unitPayloadToLayoutJson(p),
-    type: p.type,
-    category: p.category,
     capacity: p.capacity,
     totalAreaSqm: p.total_area_sqm,
     reservable: p.is_reservable,
