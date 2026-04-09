@@ -74,6 +74,7 @@ function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
     layout: u.layout,
     capacity: u.capacity,
     totalAreaSqm: u.totalAreaSqm,
+    pricePerMinute: u.pricePerMinute,
     reservable: u.reservable ?? false,
     bookable: u.bookable ?? false,
     needApproval: u.needApproval ?? false,
@@ -385,6 +386,13 @@ export function FloorDetailPage() {
       cell: (r) => r.totalAreaSqm,
     },
     {
+      id: "pricePerMinute",
+      header: "Price/min",
+      sortable: true,
+      sortValue: (r) => r.pricePerMinute ?? 0,
+      cell: (r) => r.pricePerMinute ?? 0,
+    },
+    {
       id: "res",
       header: "Reservable",
       sortable: true,
@@ -692,6 +700,12 @@ export function FloorDetailPage() {
                   <dt className="text-stone-500">Area</dt>
                   <dd className="font-medium text-stone-900">
                     {drawerUnit.totalAreaSqm} sqm
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-stone-500">Price per minute</dt>
+                  <dd className="font-medium text-stone-900">
+                    {drawerUnit.pricePerMinute ?? 0}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">

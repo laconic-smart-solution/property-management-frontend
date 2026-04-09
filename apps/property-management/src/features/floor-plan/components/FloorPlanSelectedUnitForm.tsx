@@ -128,6 +128,23 @@ export function FloorPlanSelectedUnitForm({
             }
           />
         </div>
+        <div className="space-y-1">
+          <Label htmlFor="fp-price-per-minute" className="text-xs">
+            Price per minute
+          </Label>
+          <Input
+            id="fp-price-per-minute"
+            type="number"
+            min={0}
+            step="0.01"
+            value={form.price_per_minute}
+            onChange={(e) =>
+              updateGroupUnitData({
+                price_per_minute: Math.max(0, Number(e.target.value) || 0),
+              })
+            }
+          />
+        </div>
       </div>
 
       <div className="mx-4 border-t border-stone-100" />

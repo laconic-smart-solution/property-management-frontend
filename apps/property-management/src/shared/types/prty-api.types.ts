@@ -97,6 +97,7 @@ export type PrtyUnitDto = {
   category?: UnitCategoryDto;
   capacity?: number;
   totalAreaSqm?: number;
+  pricePerMinute?: number;
   reservable?: boolean;
   bookable?: boolean;
   needApproval?: boolean;
@@ -247,6 +248,7 @@ export type PrtyUnitCreateRequest = {
   layout?: string;
   capacity?: number;
   totalAreaSqm?: number;
+  pricePerMinute?: number;
   reservable: boolean;
   bookable: boolean;
   needApproval: boolean;
@@ -261,6 +263,7 @@ export type PrtyUnitUpdateRequest = {
   layout?: string;
   capacity?: number;
   totalAreaSqm?: number;
+  pricePerMinute?: number;
   reservable: boolean;
   bookable: boolean;
   needApproval: boolean;
