@@ -40,6 +40,20 @@ const NAME_PARAM = "name";
 const STATUS_PARAM = "status";
 const TYPE_PARAM = "type";
 
+function fullName(c: TnntCustomerDto): string {
+  const first = c.userFirstName?.trim() ?? "";
+  const last = c.userLastName?.trim() ?? "";
+  const name = [first, last].filter(Boolean).join(" ").trim();
+  return name || "—";
+}
+
+function primaryDisplayName(c: TnntCustomerDto): string {
+  if (c.customerType === "CORPORATE") return c.companyName?.trim() || "—";
+  const person = fullName(c);
+  if (person !== "—") return person;
+  return c.companyName?.trim() || "—";
+}
+
 export function CustomerListPage() {
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
@@ -102,9 +116,30 @@ export function CustomerListPage() {
       id: "companyName",
       header: "Company / Name",
       sortable: true,
-      sortValue: (r) => r.companyName ?? "",
+      sortValue: (r) => `${r.companyName ?? ""} ${r.userFirstName ?? ""} ${r.userLastName ?? ""}`.trim(),
       cell: (r) => (
-        <span className="font-medium text-stone-900">{r.companyName ?? "—"}</span>
+        <div className="min-w-0">
+          <p className="truncate font-medium text-stone-900">{primaryDisplayName(r)}</p>
+          <p className="truncate text-xs text-stone-500">
+            {r.customerType === "CORPORATE"
+              ? `Contact: ${fullName(r)}`
+              : `Email: ${r.userEmail ?? "—"}`}
+          </p>
+        </div>
+      ),
+    },
+    {
+      id: "userAccount",
+      header: "User Account",
+      sortable: true,
+      sortValue: (r) => String(r.userAccountId ?? r.userId ?? 0),
+      cell: (r) => (
+        <div className="min-w-0">
+          <p className="font-mono text-xs text-stone-700">
+            #{String(r.userAccountId ?? r.userId ?? "—")}
+          </p>
+          <p className="truncate text-xs text-stone-500">{r.userEmail ?? "—"}</p>
+        </div>
       ),
     },
     {
@@ -136,6 +171,13 @@ export function CustomerListPage() {
       sortable: true,
       sortValue: (r) => r.nationality ?? "",
       cell: (r) => <span className="text-stone-600">{r.nationality ?? "—"}</span>,
+    },
+    {
+      id: "preferredLanguage",
+      header: "Language",
+      sortable: true,
+      sortValue: (r) => r.preferredLanguage ?? "",
+      cell: (r) => <span className="text-stone-600">{r.preferredLanguage ?? "—"}</span>,
     },
     {
       id: "createdAt",
