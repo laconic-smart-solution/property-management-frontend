@@ -26,6 +26,19 @@ export const usePrtyProjectsPage = (
   });
 };
 
+export const usePrtyProjectsAllPage = (
+  body: PrtyProjectPageRequest,
+  options: { enabled?: boolean } = {},
+) => {
+  const { enabled = true } = options;
+  return useQuery({
+    queryKey: prtyKeys.projects.page(`all:${JSON.stringify(body)}`),
+    queryFn: () => prtyProjectService.pageAll(body),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+};
+
 export const usePrtyProjects = (options: { enabled?: boolean } = {}) => {
   const { enabled = true } = options;
   return useQuery({

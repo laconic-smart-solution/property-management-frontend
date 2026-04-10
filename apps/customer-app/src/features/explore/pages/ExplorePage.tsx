@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
-import {
-  loadExploreSpaces,
-  type ExploreSpace,
-} from "@customer-app/features/explore/lib/explore-spaces";
+import type { ExploreSpace } from "@customer-app/features/explore/lib/explore-spaces";
 import { cn } from "@customer-app/lib/cn";
+import { useExploreSpaces } from "@customer-app/shared/queries/customer-explore.query";
 
 const filters = ["All", "Hot Desk", "Meeting Room", "Private Office"] as const;
 
@@ -27,30 +25,12 @@ export function ExplorePage() {
   const [query, setQuery] = useState("");
   const [activeFilter, setActiveFilter] =
     useState<(typeof filters)[number]>("All");
-  const [rows, setRows] = useState<ExploreSpace[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    void loadExploreSpaces()
-      .then((data) => {
-        if (cancelled) return;
-        setRows(data);
-        setError(null);
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return;
-        setError(extractApiErrorMessage(e));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const spacesQuery = useExploreSpaces();
+  const rows = (spacesQuery.data ?? []) as ExploreSpace[];
+  const loading = spacesQuery.isPending;
+  const error = spacesQuery.isError
+    ? extractApiErrorMessage(spacesQuery.error)
+    : null;
 
   const filtered = useMemo(() => {
     return rows.filter((u) => {
@@ -109,7 +89,7 @@ export function ExplorePage() {
               key={u.id}
               className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
             >
-              <SpacePhotoPlaceholder className="aspect-[3/2] w-full rounded-none rounded-t-2xl" />
+              <SpacePhotoPlaceholder className="aspect-3/2 w-full rounded-none rounded-t-2xl" />
               <div className="flex flex-1 flex-col p-3">
                 <h3 className="font-semibold leading-tight text-foreground">
                   {u.name}

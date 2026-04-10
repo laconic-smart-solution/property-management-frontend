@@ -3,6 +3,7 @@ import { PassthroughLayout } from "@property-management/layouts/PassthroughLayou
 import { PropertyModuleLayout } from "@property-management/layouts/PropertyModuleLayout";
 import { BuildingDetailPage } from "@property-management/pages/BuildingDetailPage";
 import { FloorDetailPage } from "@property-management/pages/FloorDetailPage";
+import { PropertyHierarchyPage } from "@property-management/pages/PropertyHierarchyPage";
 import { ProjectDetailPage } from "@property-management/pages/ProjectDetailPage";
 import { ProjectListPage } from "@property-management/pages/ProjectListPage";
 import { UnitDetailPage } from "@property-management/pages/UnitDetailPage";
@@ -12,6 +13,7 @@ export const propertyManagementRoutes: RouteObject = {
   element: <PropertyModuleLayout />,
   children: [
     { index: true, element: <ProjectListPage /> },
+    { path: "overall", element: <PropertyHierarchyPage /> },
     {
       path: ":projectId",
       element: <PassthroughLayout />,

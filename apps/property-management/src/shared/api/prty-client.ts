@@ -28,7 +28,10 @@ function rejectAsEnvelopeError(response: AxiosResponse): Promise<never> {
 
 export const prtyClient: AxiosInstance = axios.create({
   baseURL: `${appEnv.prtyApiOrigin}/api/prty/v1`,
-  headers: { "Content-Type": "application/json" },
+  headers: {
+    "Content-Type": "application/json",
+    "PMS-Time-Zone": Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC",
+  },
 });
 
 prtyClient.interceptors.response.use(
@@ -52,7 +55,8 @@ prtyClient.interceptors.request.use((config) => {
   const token = prtyAuthToken ?? getAccessToken();
   if (token) {
     config.headers = config.headers ?? {};
-    (config.headers as Record<string, string>).Authorization = `Bearer ${token}`;
+    (config.headers as Record<string, string>).Authorization =
+      `Bearer ${token}`;
   }
   return config;
 });

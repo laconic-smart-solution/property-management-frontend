@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { Button, cn } from "@repo/ui";
 import type { BlockData } from "@property-management/features/floor-plan/floor-plan.types";
-import { STATUS_COLORS, UNIT_TYPE_COLORS, typeLabel } from "../constants";
+import { STATUS_COLORS, unitTypeLabel, unitTypeStyle } from "../constants";
 import type { BookingRequest, UnitAvailability } from "../types";
 
 function addDays(base: Date, n: number): Date {
@@ -57,7 +57,7 @@ export function UnitDetailContent({
     );
   }
 
-  const typeColors = UNIT_TYPE_COLORS[ud.type];
+  const typeColors = unitTypeStyle(ud);
   const sc = STATUS_COLORS[availability.status];
   const price = availability.price_per_hour;
   const slots = availability.available_slots;
@@ -142,7 +142,7 @@ export function UnitDetailContent({
             className="rounded-full px-2 py-0.5 text-[11px] font-medium"
             style={{ backgroundColor: typeColors.fill, color: typeColors.text }}
           >
-            {typeLabel(ud.type)}
+            {unitTypeLabel(ud)}
           </span>
           <span
             className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"

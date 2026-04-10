@@ -12,6 +12,7 @@ import { ModifyBookingPage } from "@customer-app/features/booking/pages/ModifyBo
 import { DashboardPage } from "@customer-app/features/dashboard/pages/DashboardPage";
 import { ExplorePage } from "@customer-app/features/explore/pages/ExplorePage";
 import { SpaceDetailPage } from "@customer-app/features/explore/pages/SpaceDetailPage";
+import { FloorListPage } from "@customer-app/features/floor-plan-viewer/pages/FloorListPage";
 import { FloorPlanViewerPage } from "@customer-app/features/floor-plan-viewer/pages/FloorPlanViewerPage";
 import { LandingPage } from "@customer-app/features/landing/pages/LandingPage";
 import { MaintenanceDetailPage } from "@customer-app/features/maintenance/pages/MaintenanceDetailPage";
@@ -42,7 +43,9 @@ export const customerRoutes: RouteObject[] = [
     children: [
       { path: "dashboard", element: <DashboardPage /> },
       { path: "explore", element: <ExplorePage /> },
-      { path: "explore/floor-plan", element: <FloorPlanViewerPage /> },
+      { path: "explore/floors", element: <FloorListPage /> },
+      { path: "explore/floors/:floorId", element: <FloorPlanViewerPage /> },
+      { path: "explore/floor-plan", element: <Navigate to="/explore/floors" replace /> },
       { path: "explore/:unitId", element: <SpaceDetailPage /> },
       {
         path: "bookings/:bookingId/confirmation",

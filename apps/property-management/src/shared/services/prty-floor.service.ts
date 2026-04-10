@@ -10,17 +10,18 @@ import type {
 } from "@property-management/shared/types/prty-api.types";
 
 export const prtyFloorService = {
-  page: async (body: PrtyFloorPageRequest): Promise<PrtyPageResult<PrtyFloorDto>> => {
+  page: async (
+    body: PrtyFloorPageRequest,
+  ): Promise<PrtyPageResult<PrtyFloorDto>> => {
     const res = await prtyClient.post<ApiEnvelope<PrtyFloorDto[]>>(
       "/floors/pageable",
       body,
     );
     const rows = res.data.data;
-    return toPrtyPageResult(
-      Array.isArray(rows) ? rows : [],
-      res.data.meta,
-      { pageNumber: body.pageNumber, pageSize: body.pageSize },
-    );
+    return toPrtyPageResult(Array.isArray(rows) ? rows : [], res.data.meta, {
+      pageNumber: body.pageNumber,
+      pageSize: body.pageSize,
+    });
   },
 
   getAll: async (): Promise<PrtyFloorDto[]> => {
@@ -30,17 +31,30 @@ export const prtyFloorService = {
   },
 
   getById: async (id: number): Promise<PrtyFloorDto> => {
-    const res = await prtyClient.get<ApiEnvelope<PrtyFloorDto>>(`/floors/${id}`);
+    const res = await prtyClient.get<ApiEnvelope<PrtyFloorDto>>(
+      `/floors/${id}`,
+    );
     return res.data.data;
   },
 
   create: async (body: PrtyFloorCreateRequest): Promise<PrtyFloorDto> => {
-    const res = await prtyClient.post<ApiEnvelope<PrtyFloorDto>>("/floors", body);
+    const res = await prtyClient.post<ApiEnvelope<PrtyFloorDto>>(
+      "/floors",
+      body,
+    );
     return res.data.data;
   },
 
-  update: async (id: number, body: PrtyFloorUpdateRequest): Promise<PrtyFloorDto> => {
-    const res = await prtyClient.put<ApiEnvelope<PrtyFloorDto>>(`/floors/${id}`, body);
+  update: async (
+    id: number,
+    body: PrtyFloorUpdateRequest,
+  ): Promise<PrtyFloorDto> => {
+    const res = await prtyClient.put<ApiEnvelope<PrtyFloorDto>>(
+      `/floors/${id}`,
+      Object.fromEntries(
+        Object.entries(body).filter(([_, v]) => v !== "layout"),
+      ),
+    );
     return res.data.data;
   },
 

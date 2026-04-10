@@ -1,40 +1,22 @@
-import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "@repo/ui";
-import { bookingService, extractApiErrorMessage } from "@repo/booking-reservation";
+import { extractApiErrorMessage } from "@repo/booking-reservation";
 import {
+  customerStatusLabel,
   formatBookingDateLabel,
+  formatSlotsRange,
 } from "@customer-app/features/booking/lib/customer-booking-display";
+import { useMyCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
 
 export function BookingConfirmationPage() {
   const { bookingId } = useParams();
-  const [booking, setBooking] = useState<Awaited<ReturnType<typeof bookingService.getReservation>> | null>(null);
-  const [loading, setLoading] = useState(Boolean(bookingId));
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!bookingId) return;
-    let cancelled = false;
-    setLoading(true);
-    void bookingService
-      .getReservation(bookingId)
-      .then((b) => {
-        if (cancelled) return;
-        setBooking(b ?? null);
-        setError(null);
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return;
-        setError(extractApiErrorMessage(e));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [bookingId]);
+  const bookingQuery = useMyCustomerBooking(bookingId);
+  const booking = bookingQuery.data ?? null;
+  const loading = bookingQuery.isPending;
+  const error = bookingQuery.isError
+    ? extractApiErrorMessage(bookingQuery.error)
+    : null;
 
   if (loading) {
     return (
@@ -57,8 +39,9 @@ export function BookingConfirmationPage() {
     );
   }
 
-  const ref = booking.reservation_code || booking.id;
-  const pending = booking.status === "PENDING";
+  const ref = booking.booking_reference || booking.id;
+  const pending = booking.status === "PENDING_APPROVAL";
+  const statusLabel = customerStatusLabel(booking.status);
 
   return (
     <div className="flex flex-col items-center py-8 text-center">
@@ -74,7 +57,7 @@ export function BookingConfirmationPage() {
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">
         Reference · {ref}
-        <span className="ml-2 text-xs">({booking.status})</span>
+        <span className="ml-2 text-xs">({statusLabel})</span>
       </p>
       {pending ? (
         <p className="mt-2 max-w-md text-sm text-muted-foreground">
@@ -82,16 +65,13 @@ export function BookingConfirmationPage() {
         </p>
       ) : null}
       <div className="mt-8 w-full max-w-md rounded-2xl border border-border bg-card p-4 text-left text-sm shadow-sm">
-        <p>
-          {formatBookingDateLabel(booking.check_in_date)}
-          {booking.check_out_date && booking.check_out_date !== booking.check_in_date
-            ? ` → ${formatBookingDateLabel(booking.check_out_date)}`
-            : ""}
+        <p>{formatBookingDateLabel(booking.booking_date)}</p>
+        <p className="mt-1 font-medium">Unit {booking.unit_id}</p>
+        <p className="text-muted-foreground">
+          Time: {formatSlotsRange(booking.slots) || "-"}
         </p>
-        <p className="mt-1 font-medium">{booking.unit_name || `Unit ${booking.unit_id}`}</p>
-        <p className="text-muted-foreground">Guest count: {booking.guest_count}</p>
         <p className="mt-3 font-semibold">
-          Total ฿ {booking.total_amount.toLocaleString()}
+          Total ฿ {booking.total_price.toLocaleString()} {booking.currency_code}
         </p>
       </div>
       <div className="mt-8 flex w-full max-w-md flex-col gap-2">

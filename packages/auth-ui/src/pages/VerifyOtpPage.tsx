@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import { Button, Form, FormTextInput } from "@repo/ui";
+import { Button, Form, FormOTPInput } from "@repo/ui";
 import { Loader2 } from "lucide-react";
 import { useVerifyOtp } from "../hooks/useVerifyOtp";
 import {
@@ -34,7 +34,9 @@ export function VerifyOtpPage() {
   const isForgotPasswordFlow = mode === "forgot";
 
   const canSubmit = useMemo(() => Boolean(email.trim()), [email]);
-  const onSubmit = form.handleSubmit((values) => verify(email.trim(), values.otp.trim()));
+  const onSubmit = form.handleSubmit((values) =>
+    verify(email.trim(), values.otp.trim()),
+  );
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -58,33 +60,37 @@ export function VerifyOtpPage() {
               .
             </p>
           ) : (
-            <p>
-              Missing email in the URL. Go back and request OTP again.
-            </p>
+            <p>Missing email in the URL. Go back and request OTP again.</p>
           )}
         </div>
 
         <Form {...form}>
-          <form onSubmit={onSubmit} className="space-y-4">
-            <FormTextInput
+          <form
+            onSubmit={onSubmit}
+            className="space-y-4 flex flex-col justify-center items-center"
+          >
+            <FormOTPInput
               form={form}
               name="otp"
               label="OTP code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="123456"
               maxLength={6}
               required
             />
 
-        {error ? (
-          <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
+            {error ? (
+              <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {error}
+              </p>
+            ) : null}
 
-            <Button className="w-full" type="submit" disabled={!canSubmit || isVerifying}>
-              {isVerifying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            <Button
+              className="w-full"
+              type="submit"
+              disabled={!canSubmit || isVerifying}
+            >
+              {isVerifying ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : null}
               {isForgotPasswordFlow
                 ? "Verify & set new password"
                 : "Verify & continue"}
@@ -97,7 +103,9 @@ export function VerifyOtpPage() {
               disabled={!email.trim() || isResending}
               onClick={() => resend(email.trim())}
             >
-              {isResending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {isResending ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : null}
               Resend OTP
             </Button>
           </form>
@@ -106,4 +114,3 @@ export function VerifyOtpPage() {
     </div>
   );
 }
-

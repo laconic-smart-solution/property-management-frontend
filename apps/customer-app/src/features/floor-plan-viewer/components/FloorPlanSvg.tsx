@@ -1,8 +1,14 @@
 import { memo, useCallback, useId, useMemo } from "react";
-import type { BlockData, UnitType } from "@property-management/features/floor-plan/floor-plan.types";
+import type { BlockData } from "@property-management/features/floor-plan/floor-plan.types";
 import type { LayoutJSON } from "@property-management/features/floor-plan/floor-plan.types";
 import { cn } from "@repo/ui";
-import { PIXELS_PER_METER, STATUS_COLORS, UNIT_TYPE_COLORS } from "../constants";
+import {
+  PIXELS_PER_METER,
+  STATUS_COLORS,
+  unitTypeKey,
+  unitTypeStyle,
+  type UnitTypeFilter,
+} from "../constants";
 import type { UnitAvailability } from "../types";
 import {
   clusterBlocksByUnit,
@@ -15,7 +21,7 @@ type Props = {
   layout: LayoutJSON;
   availabilityByUnitId: Map<string, UnitAvailability>;
   selectedUnitId: string | null;
-  filterType: UnitType | "ALL";
+  filterType: UnitTypeFilter;
   onSelectUnit: (unitId: string | null) => void;
   onBackgroundClick: () => void;
 };
@@ -40,19 +46,19 @@ const UnitCluster = memo(function UnitCluster({
   hatchId: string;
   availability: UnitAvailability | undefined;
   selectedUnitId: string | null;
-  filterType: UnitType | "ALL";
+  filterType: UnitTypeFilter;
   unitId: string | null;
   bookable: boolean;
   onSelect: (id: string | null) => void;
 }) {
   const ud = blocks[0]?.unit_data;
-  const type: UnitType | null = ud?.type ?? null;
+  const typeKey = unitTypeKey(ud);
   const status = availability?.status ?? "available";
-  const typeColors = type ? UNIT_TYPE_COLORS[type] : { fill: "#f5f5f4", stroke: "#a8a29e", text: "#44403c" };
+  const typeColors = unitTypeStyle(ud);
   const sc = STATUS_COLORS[status];
 
   const filteredOut =
-    Boolean(bookable && type && filterType !== "ALL" && type !== filterType);
+    Boolean(bookable && typeKey && filterType !== "ALL" && typeKey !== filterType);
 
   const isSelected = unitId != null && selectedUnitId === unitId;
   const booked = status === "booked";
@@ -91,7 +97,7 @@ const UnitCluster = memo(function UnitCluster({
   return (
     <g
       className={cn(
-        "unit-block transition-[opacity] duration-150 ease-out will-change-[opacity]",
+        "unit-block transition-opacity duration-150 ease-out will-change-[opacity]",
         filteredOut && "pointer-events-none opacity-30",
         !filteredOut && bookable && !isUnavailable && "cursor-pointer hover:opacity-85",
         isUnavailable && "cursor-not-allowed",
