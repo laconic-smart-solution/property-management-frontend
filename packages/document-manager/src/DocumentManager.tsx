@@ -166,26 +166,14 @@ export function DocumentManager({
   const listQuery = useQuery({
     queryKey: documentManagerKeys.pageable(pageableRequest),
     queryFn: () => apis.pageable(pageableRequest),
-    enabled: Number.isFinite(entityId) && entityId > 0,
+    enabled: Number.isFinite(entityId) && entityId >= 0,
     placeholderData: keepPreviousData,
   });
-
-  console.log("listQuery", listQuery.data);
 
   const pageData = listQuery.data;
   const documents = pageData?.data ?? [];
   const totalCount = pageData?.meta?.totalElements ?? 0;
   const totalPages = pageData?.meta?.totalPages ?? 1;
-
-  console.log("pageData", pageData);
-  console.log("documents", documents);
-  console.log("totalCount", totalCount);
-  console.log("totalPages", totalPages);
-  console.log("page", page);
-  console.log("pageSize", pageSize);
-  console.log("listQuery", listQuery);
-  console.log("pageableRequest", pageableRequest);
-  console.log("apis", apis);
 
   useEffect(() => {
     if (!listQuery.isSuccess) return;

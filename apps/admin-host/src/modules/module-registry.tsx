@@ -20,6 +20,7 @@ import { propertyManagementRoutes } from "@repo/property-management";
 import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
 import { DashboardPage } from "@/pages/DashboardPage";
+import { DocumentsPage } from "@/pages/DocumentsPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { ModuleId } from "./module-ids";
 import { RequireAdminSession } from "@/auth/RequireAdminSession";
@@ -58,11 +59,6 @@ const PLACEHOLDER_ROUTES: Array<{
     moduleId: ModuleId.Integrations,
     path: "integrations",
     title: "Integration & API",
-  },
-  {
-    moduleId: ModuleId.Documents,
-    path: "documents",
-    title: "Document Management",
   },
 ];
 
@@ -189,6 +185,12 @@ export function createAdminRouteObjects(
   }
   if (isAllowed(allowed, ModuleId.Tenants)) {
     children.push(tenantManagementRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.Documents)) {
+    children.push({
+      path: "documents",
+      element: <DocumentsPage />,
+    });
   }
 
   return [

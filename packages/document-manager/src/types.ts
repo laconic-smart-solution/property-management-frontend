@@ -6,7 +6,8 @@ export type EntityType =
   | "CONTRACT"
   | "ASSET"
   | "TICKET"
-  | "FLOOR";
+  | "FLOOR"
+  | "OTHER";
 
 export type DocumentType =
   | "ID_CARD"
