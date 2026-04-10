@@ -6,20 +6,30 @@ import {
   unitPayloadToUpdateRequest,
 } from "../unit-api-map";
 import type { UnitPayload } from "../floor-plan.types";
-import type { PrtyFloorDto } from "@property-management/shared/types/prty-api.types";
+import type {
+  PrtyFloorDto,
+  PrtyUnitDto,
+} from "@property-management/shared/types/prty-api.types";
 import {
   useCreatePrtyUnit,
   useDeletePrtyUnit,
   useUpdatePrtyUnit,
 } from "@property-management/shared/queries/prty-unit.query";
 import { useUpdatePrtyFloor } from "@property-management/shared/queries/prty-floor.query";
+import { useMemo } from "react";
 
 export interface FloorPlanTabProps {
   floor: PrtyFloorDto;
   buildingId: number;
+  units?: PrtyUnitDto[];
 }
 
-export function FloorPlanTab({ floor, buildingId }: FloorPlanTabProps) {
+function toTimeInputValue(v: string | undefined): string {
+  if (!v) return "";
+  return v.length >= 5 ? v.slice(0, 5) : v;
+}
+
+export function FloorPlanTab({ floor, buildingId, units = [] }: FloorPlanTabProps) {
   const updateFloor = useUpdatePrtyFloor();
   const createUnit = useCreatePrtyUnit();
   const updateUnit = useUpdatePrtyUnit();
@@ -28,7 +38,72 @@ export function FloorPlanTab({ floor, buildingId }: FloorPlanTabProps) {
   const widthM = floor.width ?? 40;
   const lengthM = floor.length ?? 30;
 
-  const initialLayout = parseFloorLayoutJson(floor.layout);
+  const initialLayout = useMemo(() => {
+    const parsed = parseFloorLayoutJson(floor.layout);
+    if (!parsed || !parsed.blocks.length || !units.length) return parsed;
+
+    const byUnitId = new Map<number, PrtyUnitDto>();
+    const byBlockId = new Map<string, PrtyUnitDto>();
+    for (const u of units) {
+      if (u.id != null) byUnitId.set(u.id, u);
+      if (!u.layout) continue;
+      try {
+        const obj = JSON.parse(u.layout) as { blocks?: Array<{ block_id?: string }> };
+        for (const b of obj.blocks ?? []) {
+          if (typeof b.block_id === "string" && b.block_id.trim()) {
+            byBlockId.set(b.block_id, u);
+          }
+        }
+      } catch {
+        // Ignore malformed legacy unit layout JSON.
+      }
+    }
+
+    return {
+      ...parsed,
+      blocks: parsed.blocks.map((b) => {
+        const idFromBlock =
+          b.unit_id && !String(b.unit_id).startsWith("local-")
+            ? Number(b.unit_id)
+            : NaN;
+        const unit =
+          (Number.isFinite(idFromBlock) ? byUnitId.get(idFromBlock) : undefined) ??
+          byBlockId.get(b.block_id);
+        if (!unit) return b;
+
+        const base = b.unit_data ?? null;
+        const fromTime = toTimeInputValue(unit.availableFromTime);
+        const toTime = toTimeInputValue(unit.availableToTime);
+
+        return {
+          ...b,
+          unit_id: b.unit_id ?? (unit.id != null ? String(unit.id) : null),
+          unit_data: {
+            code: unit.code ?? base?.code ?? "",
+            name: unit.name ?? base?.name ?? "",
+            unitTypeId: unit.unitTypeId ?? base?.unitTypeId ?? null,
+            unitTypeName: base?.unitTypeName,
+            unitTypeColor: base?.unitTypeColor,
+            type: base?.type,
+            capacity: unit.capacity ?? base?.capacity ?? 1,
+            price_per_minute: unit.pricePerMinute ?? base?.price_per_minute ?? 0,
+            minimum_reservation_time_hours:
+              unit.minimumReservationTimeHours ??
+              base?.minimum_reservation_time_hours,
+            available_from_time: fromTime || base?.available_from_time || "",
+            available_to_time: toTime || base?.available_to_time || "",
+            is_reservable: unit.reservable ?? base?.is_reservable ?? false,
+            is_bookable: unit.bookable ?? base?.is_bookable ?? false,
+            need_approval: unit.needApproval ?? base?.need_approval ?? false,
+            status: (unit.status ?? base?.status ?? "AVAILABLE") as
+              | "AVAILABLE"
+              | "MAINTENANCE"
+              | "DISABLED",
+          },
+        };
+      }),
+    };
+  }, [floor.layout, units]);
 
   async function onSaveLayout(layout: LayoutJSON) {
     if (floor.id == null) return;

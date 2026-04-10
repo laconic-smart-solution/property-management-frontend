@@ -227,6 +227,16 @@ export function UnitDetailPage() {
               {unit.availableToTime ? unit.availableToTime.slice(0, 5) : "—"}
             </dd>
           </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-stone-500">
+              Minimum reservation time
+            </dt>
+            <dd className="text-sm font-medium text-stone-900">
+              {unit.minimumReservationTimeHours != null
+                ? `${unit.minimumReservationTimeHours} hour(s)`
+                : "—"}
+            </dd>
+          </div>
         </dl>
       </div>
 

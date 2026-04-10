@@ -68,6 +68,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       capacity: "1",
       totalAreaSqm: "10",
       pricePerMinute: "0",
+      minimumReservationTimeHours: "",
       availableFromTime: "",
       availableToTime: "",
       reservable: true,
@@ -91,6 +92,10 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
         capacity: String(editing.capacity ?? 0),
         totalAreaSqm: String(editing.totalAreaSqm ?? 0),
         pricePerMinute: String(editing.pricePerMinute ?? 0),
+        minimumReservationTimeHours:
+          editing.minimumReservationTimeHours != null
+            ? String(editing.minimumReservationTimeHours)
+            : "",
         availableFromTime: toTimeInputValue(editing.availableFromTime),
         availableToTime: toTimeInputValue(editing.availableToTime),
         reservable: editing.reservable ?? false,
@@ -107,6 +112,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       capacity: "1",
       totalAreaSqm: "10",
       pricePerMinute: "0",
+      minimumReservationTimeHours: "",
       availableFromTime: "",
       availableToTime: "",
       reservable: true,
@@ -130,6 +136,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       capacity: values.capacity,
       totalAreaSqm: values.totalAreaSqm,
       pricePerMinute: values.pricePerMinute,
+      minimumReservationTimeHours: values.minimumReservationTimeHours,
       availableFromTime: values.availableFromTime || undefined,
       availableToTime: values.availableToTime || undefined,
       reservable: values.reservable,
@@ -201,6 +208,12 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             name="pricePerMinute"
             label="Price per minute"
             required
+            type="number"
+          />
+          <FormTextInput
+            form={formForFields}
+            name="minimumReservationTimeHours"
+            label="Minimum reservation time (hours)"
             type="number"
           />
           <FormTextInput

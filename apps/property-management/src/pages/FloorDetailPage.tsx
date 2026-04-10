@@ -79,6 +79,7 @@ function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
     capacity: u.capacity,
     totalAreaSqm: u.totalAreaSqm,
     pricePerMinute: u.pricePerMinute,
+    minimumReservationTimeHours: u.minimumReservationTimeHours,
     availableFromTime: u.availableFromTime,
     availableToTime: u.availableToTime,
     reservable: u.reservable ?? false,
@@ -661,7 +662,7 @@ export function FloorDetailPage() {
           value="floor-plan"
           className="mt-6 focus-visible:ring-0"
         >
-          <FloorPlanTab floor={fl} buildingId={bid} />
+          <FloorPlanTab floor={fl} buildingId={bid} units={floorUnits} />
         </TabsContent>
 
       </Tabs>
