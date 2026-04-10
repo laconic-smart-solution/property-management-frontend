@@ -1,5 +1,11 @@
 import type { LayoutJSON } from "@property-management/features/floor-plan/floor-plan.types";
-import type { PrtyBuildingDto, PrtyFacilityDto, PrtyFloorDto, PrtyUnitDto } from "@property-management/shared/types/prty-api.types";
+import type {
+  PrtyBuildingDto,
+  PrtyFacilityDto,
+  PrtyFloorDto,
+  PrtyUnitDto,
+  PrtyUnitTypeDto,
+} from "@property-management/shared/types/prty-api.types";
 import {
   clusterBlocksByUnit,
   clusterUnitId,
@@ -8,44 +14,46 @@ import {
 import type { BlockUnitData } from "@property-management/features/floor-plan/floor-plan.types";
 import { buildDaySlots } from "./slots";
 import type { UnitAvailability } from "../types";
-import type { UnitType } from "@property-management/features/floor-plan/floor-plan.types";
 
 export type LoadedFloorTab = {
   id: string;
   floorTitle: string;
   floorSubtitle: string;
+  projectName?: string;
+  buildingName?: string;
   buildingId: number;
   projectId?: number;
   layout: LayoutJSON;
   availability: UnitAvailability[];
 };
 
-const TYPE_RATE_THB: Partial<Record<UnitType, number>> = {
-  HOT_DESK: 120,
-  DEDICATED_DESK: 200,
-  MEETING_ROOM: 350,
-  PRIVATE_OFFICE: 450,
-  EVENT_SPACE: 800,
-  PHONE_BOOTH: 80,
+const TYPE_RATE_THB: Record<string, number> = {
+  hot_desk: 120,
+  dedicated_desk: 200,
+  meeting_room: 350,
+  private_office: 450,
+  event_space: 800,
+  phone_booth: 80,
 };
 
-function hourlyRate(unit: PrtyUnitDto | undefined, type: UnitType): number {
+function hourlyRate(unit: PrtyUnitDto | undefined, typeName: string): number {
   if (unit?.totalAreaSqm != null && unit.totalAreaSqm > 0) {
     return Math.max(80, Math.round(Number(unit.totalAreaSqm) * 6));
   }
-  return TYPE_RATE_THB[type] ?? 200;
+  return TYPE_RATE_THB[typeName.trim().toLowerCase().replaceAll(" ", "_")] ?? 200;
 }
 
-function amenitiesForType(type: UnitType): string[] {
-  const base: Record<UnitType, string[]> = {
-    HOT_DESK: ["Wi-Fi", "Power outlets", "Locker"],
-    DEDICATED_DESK: ["Wi-Fi", "Monitor", "Locker"],
-    MEETING_ROOM: ["Wi-Fi", "TV screen", "Whiteboard"],
-    PRIVATE_OFFICE: ["Wi-Fi", "AC control", "Lockable"],
-    EVENT_SPACE: ["Wi-Fi", "Sound system", "Stage area"],
-    PHONE_BOOTH: ["Wi-Fi", "Soundproof"],
+function amenitiesForType(typeName: string): string[] {
+  const key = typeName.trim().toLowerCase().replaceAll(" ", "_");
+  const base: Record<string, string[]> = {
+    hot_desk: ["Wi-Fi", "Power outlets", "Locker"],
+    dedicated_desk: ["Wi-Fi", "Monitor", "Locker"],
+    meeting_room: ["Wi-Fi", "TV screen", "Whiteboard"],
+    private_office: ["Wi-Fi", "AC control", "Lockable"],
+    event_space: ["Wi-Fi", "Sound system", "Stage area"],
+    phone_booth: ["Wi-Fi", "Soundproof"],
   };
-  return base[type] ?? ["Wi-Fi"];
+  return base[key] ?? ["Wi-Fi"];
 }
 
 function resolvePrtyUnit(uid: string | null, units: PrtyUnitDto[]): PrtyUnitDto | undefined {
@@ -77,6 +85,7 @@ function mapUnitStatusToAvailability(
 export function buildAvailabilityForFloor(
   layout: LayoutJSON,
   unitsOnFloor: PrtyUnitDto[],
+  unitTypesById: Map<number, PrtyUnitTypeDto>,
 ): UnitAvailability[] {
   const clusters = clusterBlocksByUnit(layout);
   const out: UnitAvailability[] = [];
@@ -88,7 +97,13 @@ export function buildAvailabilityForFloor(
 
     const u = resolvePrtyUnit(uid, unitsOnFloor);
     const ud = blocks[0]?.unit_data;
-    const type = (u?.type ?? ud?.type ?? "HOT_DESK") as UnitType;
+    const typeId = u?.unitTypeId ?? ud?.unitTypeId ?? undefined;
+    const resolvedTypeName =
+      (typeId != null ? unitTypesById.get(typeId)?.type : undefined) ??
+      ud?.unitTypeName ??
+      u?.type ??
+      ud?.type ??
+      "Space";
     let status = mapUnitStatusToAvailability(u, ud);
     if (!isBookableCluster(blocks)) status = "booked";
     const slots =
@@ -100,11 +115,12 @@ export function buildAvailabilityForFloor(
 
     out.push({
       unit_id: uid,
+      prty_unit_id: u?.id,
       booking_unit_code: bookingCode,
       status,
       available_slots: slots,
-      price_per_hour: hourlyRate(u, type),
-      amenities: amenitiesForType(type),
+      price_per_hour: hourlyRate(u, resolvedTypeName),
+      amenities: amenitiesForType(resolvedTypeName),
       images: [],
       need_approval: u?.needApproval ?? ud?.need_approval ?? false,
     });
@@ -132,7 +148,13 @@ export function buildFloorTabs(
   floors: PrtyFloorDto[],
   buildingsById: Map<number, PrtyBuildingDto>,
   units: PrtyUnitDto[],
+  unitTypes: PrtyUnitTypeDto[],
 ): LoadedFloorTab[] {
+  const unitTypesById = new Map<number, PrtyUnitTypeDto>();
+  for (const t of unitTypes) {
+    if (t.id != null) unitTypesById.set(t.id, t);
+  }
+
   const unitsByFloor = new Map<number, PrtyUnitDto[]>();
   for (const u of units) {
     const fid = u.floorId;
@@ -157,7 +179,18 @@ export function buildFloorTabs(
     const bid = floor.buildingId ?? 0;
     const building = buildingsById.get(bid);
     const floorUnits = unitsByFloor.get(floor.id ?? -1) ?? [];
-    const availability = buildAvailabilityForFloor(layout, floorUnits);
+    const availability = buildAvailabilityForFloor(layout, floorUnits, unitTypesById);
+
+    for (const block of layout.blocks) {
+      const unitData = block.unit_data;
+      if (!unitData) continue;
+      const typeId = unitData.unitTypeId;
+      if (typeId == null) continue;
+      const typeRow = unitTypesById.get(typeId);
+      if (!typeRow) continue;
+      unitData.unitTypeName = typeRow.type ?? unitData.unitTypeName;
+      unitData.unitTypeColor = typeRow.color ?? unitData.unitTypeColor;
+    }
 
     const projectName = building?.projectName?.trim() || "";
     const buildingName = building?.name?.trim() || building?.code || floor.buildingCode || "Building";
@@ -167,6 +200,8 @@ export function buildFloorTabs(
       id: String(floor.id ?? `floor-${tabs.length}`),
       floorTitle: floor.displayName?.trim() || `Floor ${floor.floorNumber ?? ""}`.trim(),
       floorSubtitle: subtitle,
+      projectName: projectName || undefined,
+      buildingName: buildingName || undefined,
       buildingId: bid,
       projectId: building?.projectId,
       layout,

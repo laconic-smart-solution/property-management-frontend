@@ -76,7 +76,7 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
   },
   {
     moduleId: ModuleId.PropertyManagement,
-    to: "/properties",
+    to: "/properties/overall",
     label: "Property Management",
     icon: Building2,
     section: "main",

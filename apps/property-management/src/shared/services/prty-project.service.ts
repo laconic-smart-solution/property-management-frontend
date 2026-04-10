@@ -6,6 +6,7 @@ import type {
   PrtyProjectCreateRequest,
   PrtyProjectDto,
   PrtyProjectPageRequest,
+  PrtyProjectSummaryDto,
   PrtyProjectUpdateRequest,
 } from "@property-management/shared/types/prty-api.types";
 
@@ -13,6 +14,19 @@ export const prtyProjectService = {
   page: async (body: PrtyProjectPageRequest): Promise<PrtyPageResult<PrtyProjectDto>> => {
     const res = await prtyClient.post<ApiEnvelope<PrtyProjectDto[]>>(
       "/projects/pageable",
+      body,
+    );
+    const rows = res.data.data;
+    return toPrtyPageResult(
+      Array.isArray(rows) ? rows : [],
+      res.data.meta,
+      { pageNumber: body.pageNumber, pageSize: body.pageSize },
+    );
+  },
+
+  pageAll: async (body: PrtyProjectPageRequest): Promise<PrtyPageResult<PrtyProjectSummaryDto>> => {
+    const res = await prtyClient.post<ApiEnvelope<PrtyProjectSummaryDto[]>>(
+      "/projects/all/pageable",
       body,
     );
     const rows = res.data.data;

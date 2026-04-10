@@ -1136,6 +1136,34 @@
         }
       }
     },
+    "/api/prty/v1/projects/all/pageable": {
+      "post": {
+        "tags": ["prty-project-controller"],
+        "operationId": "pageAll",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrtyProjectPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListPrtyProjectSummaryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/prty/v1/floors": {
       "get": {
         "tags": ["prty-floor-controller"],
@@ -1589,6 +1617,9 @@
           "totalAreaSqm": {
             "type": "number"
           },
+          "pricePerMinute": {
+            "type": "number"
+          },
           "reservable": {
             "type": "boolean"
           },
@@ -1673,6 +1704,9 @@
             "format": "int32"
           },
           "totalAreaSqm": {
+            "type": "number"
+          },
+          "pricePerMinute": {
             "type": "number"
           },
           "reservable": {
@@ -2392,6 +2426,9 @@
           "totalAreaSqm": {
             "type": "number"
           },
+          "pricePerMinute": {
+            "type": "number"
+          },
           "reservable": {
             "type": "boolean"
           },
@@ -2794,6 +2831,94 @@
             }
           },
           "meta": {}
+        }
+      },
+      "ApiResponseListPrtyProjectSummaryDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrtyProjectSummaryDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "BuildingSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "floors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FloorSummaryDto"
+            }
+          }
+        }
+      },
+      "FloorSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnitSummaryDto"
+            }
+          }
+        }
+      },
+      "PrtyProjectSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "buildings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildingSummaryDto"
+            }
+          }
+        }
+      },
+      "UnitSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
         }
       },
       "PrtyFloorCreateRequest": {

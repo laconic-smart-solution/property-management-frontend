@@ -8,6 +8,8 @@ export interface TimeSlot {
 export interface UnitAvailability {
   /** Map key — matches {@link clusterUnitId} from the floor layout. */
   unit_id: string;
+  /** Numeric property unit id; used for explore detail route links. */
+  prty_unit_id?: number;
   /** Prty unit `code` for `CustomerBookingSubmitRequest.unitId` (when from API). */
   booking_unit_code?: string;
   status: "available" | "limited" | "booked" | "maintenance";

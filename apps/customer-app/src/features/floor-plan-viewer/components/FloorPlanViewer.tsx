@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { UnitType } from "@property-management/features/floor-plan/floor-plan.types";
 import type { LayoutJSON } from "@property-management/features/floor-plan/floor-plan.types";
 import { cn } from "@repo/ui";
 import { Drawer } from "vaul";
-import { TYPE_FILTER_ORDER, typeLabel } from "../constants";
+import {
+  floorTypeFilters,
+  unitTypeKey,
+  type UnitTypeFilter,
+} from "../constants";
 import {
   clusterBlocksByUnit,
   clusterUnitId,
@@ -16,7 +19,9 @@ import { UnitDetailContent } from "./UnitDetailContent";
 
 function useIsNarrow(breakpoint = 640) {
   const [narrow, setNarrow] = useState(
-    () => typeof window !== "undefined" && window.matchMedia(`(max-width: ${breakpoint}px)`).matches,
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia(`(max-width: ${breakpoint}px)`).matches,
   );
   useEffect(() => {
     const mq = window.matchMedia(`(max-width: ${breakpoint}px)`);
@@ -36,7 +41,12 @@ function countBookableUnits(layout: LayoutJSON): number {
   return n;
 }
 
-function blocksForUnitId(layout: LayoutJSON, unitId: string): import("@property-management/features/floor-plan/floor-plan.types").BlockData[] | null {
+function blocksForUnitId(
+  layout: LayoutJSON,
+  unitId: string,
+):
+  | import("@property-management/features/floor-plan/floor-plan.types").BlockData[]
+  | null {
   const m = clusterBlocksByUnit(layout);
   for (const [, blocks] of m) {
     if (clusterUnitId(blocks) === unitId) return blocks;
@@ -55,9 +65,10 @@ export function FloorPlanViewer({
   loading = false,
 }: FloorPlanViewerProps) {
   const narrow = useIsNarrow(640);
-  const [filterType, setFilterType] = useState<UnitType | "ALL">("ALL");
+  const [filterType, setFilterType] = useState<UnitTypeFilter>("ALL");
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const filterOptions = useMemo(() => floorTypeFilters(layout), [layout]);
 
   const availabilityByUnitId = useMemo(() => {
     const m = new Map<string, (typeof availabilityData)[0]>();
@@ -103,7 +114,7 @@ export function FloorPlanViewer({
 
   const filterEmpty =
     filterType !== "ALL" &&
-    !layout.blocks.some((b) => b.unit_data?.type === filterType);
+    !layout.blocks.some((b) => unitTypeKey(b.unit_data) === filterType);
 
   const detail = selectedBlocks && selectedAvailability && (
     <UnitDetailContent
@@ -141,30 +152,37 @@ export function FloorPlanViewer({
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-foreground md:text-xl">{floorTitle}</h2>
+        <h2 className="text-lg font-semibold text-foreground md:text-xl">
+          {floorTitle}
+        </h2>
         <p className="mt-1 text-sm text-muted-foreground">{floorSubtitle}</p>
       </div>
 
       {filterEmpty ? (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-          No {typeLabel(filterType).toLowerCase()} on this floor. Try another filter.
+          No{" "}
+          {(
+            filterOptions.find((option) => option.value === filterType)
+              ?.label ?? "matching spaces"
+          ).toLowerCase()}{" "}
+          on this floor. Try another filter.
         </p>
       ) : null}
 
       <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {TYPE_FILTER_ORDER.map((t) => (
+        {filterOptions.map((t) => (
           <button
-            key={t}
+            key={t.value}
             type="button"
-            onClick={() => setFilterType(t)}
+            onClick={() => setFilterType(t.value)}
             className={cn(
               "snap-start shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-              filterType === t
+              filterType === t.value
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border bg-card text-muted-foreground hover:bg-muted",
             )}
           >
-            {typeLabel(t)}
+            {t.label}
           </button>
         ))}
       </div>
@@ -181,7 +199,8 @@ export function FloorPlanViewer({
             className={cn(
               "min-h-0 min-w-0 overflow-auto rounded-xl border border-border bg-card",
               !narrow && "flex-[1_1_65%] lg:flex-[1_1_70%]",
-              narrow && "max-h-[55vh] w-full touch-pan-x touch-pan-y touch-pinch-zoom",
+              narrow &&
+                "max-h-[55vh] w-full touch-pan-x touch-pan-y touch-pinch-zoom",
             )}
           >
             <FloorPlanSvg
@@ -207,7 +226,7 @@ export function FloorPlanViewer({
           )}
         </div>
 
-        <FloorPlanLegend />
+        <FloorPlanLegend layout={layout} />
       </div>
 
       {narrow ? (
@@ -221,12 +240,17 @@ export function FloorPlanViewer({
           <Drawer.Portal>
             <Drawer.Overlay className="fixed inset-0 z-50 bg-stone-900/40" />
             <Drawer.Content className="fixed bottom-0 left-0 right-0 z-50 flex max-h-[88vh] flex-col rounded-t-xl border border-border bg-background outline-none">
-              <div className="mx-auto mt-2 h-1 w-8 shrink-0 rounded-full bg-stone-300" aria-hidden />
+              <div
+                className="mx-auto mt-2 h-1 w-8 shrink-0 rounded-full bg-stone-300"
+                aria-hidden
+              />
               <Drawer.Title className="sr-only">Unit details</Drawer.Title>
               <Drawer.Description className="sr-only">
                 Booking details and time slots for the selected unit.
               </Drawer.Description>
-              <div className="flex-1 overflow-y-auto px-4 pb-6 pt-2">{detail}</div>
+              <div className="flex-1 overflow-y-auto px-4 pb-6 pt-2">
+                {detail}
+              </div>
             </Drawer.Content>
           </Drawer.Portal>
         </Drawer.Root>

@@ -1,42 +1,102 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { showToast } from "@repo/ui";
-import { bookingService, extractApiErrorMessage as extractBookingError } from "@repo/booking-reservation";
+import { useCallback, useEffect, useMemo } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Button, Tabs, TabsContent, TabsList, TabsTrigger, showToast } from "@repo/ui";
+import { extractApiErrorMessage as extractBookingError } from "@repo/booking-reservation";
 import { FloorPlanViewer } from "../components/FloorPlanViewer";
 import { facilitiesForProject } from "../lib/prty-floor-plan-loader";
+import { clusterBlocksByUnit, clusterUnitId } from "../lib/group-units";
 import { usePrtyFloorCatalog } from "../hooks/use-prty-floor-catalog";
 import type { BookingRequest } from "../types";
+import { useSubmitCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
 
 export function FloorPlanViewerPage() {
+  const { floorId } = useParams();
   const navigate = useNavigate();
   const { floors, facilities, loading, error, reload } = usePrtyFloorCatalog();
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const submitBooking = useSubmitCustomerBooking();
 
   useEffect(() => {
-    if (floors.length === 0) {
-      setActiveId(null);
-      return;
+    if (!floorId || floors.length === 0) return;
+    if (!floors.some((f) => f.id === floorId)) {
+      navigate("/explore/floors", { replace: true });
     }
-    setActiveId((prev) => {
-      if (prev && floors.some((f) => f.id === prev)) return prev;
-      return floors[0]!.id;
-    });
-  }, [floors]);
+  }, [floorId, floors, navigate]);
 
-  const floor = useMemo(
-    () => (activeId ? floors.find((f) => f.id === activeId) : undefined) ?? floors[0],
-    [floors, activeId],
-  );
+  const floor = useMemo(() => floors.find((f) => f.id === floorId), [floors, floorId]);
 
   const siteFacilities = useMemo(
     () => facilitiesForProject(facilities, floor?.projectId),
     [facilities, floor?.projectId],
   );
 
+  const unitsInActiveFloor = useMemo(() => {
+    if (!floor) return [];
+    const availabilityByUnit = new Map(
+      floor.availability.map((a) => [a.unit_id, a]),
+    );
+    const clusters = clusterBlocksByUnit(floor.layout);
+    const rows: Array<{
+      key: string;
+      unitId: string;
+      code: string;
+      name: string;
+      typeLabel: string;
+      capacity: number;
+      areaSqm: number;
+      statusLabel: string;
+      statusClass: string;
+      prtyUnitId?: number;
+    }> = [];
+
+    for (const [key, blocks] of clusters) {
+      const unitId = clusterUnitId(blocks);
+      if (!unitId) continue;
+      const unitData = blocks[0]?.unit_data;
+      if (!unitData) continue;
+      const availability = availabilityByUnit.get(unitId);
+      const areaSqm = Math.round(
+        blocks.reduce((sum, block) => sum + block.width_m * block.length_m, 0),
+      );
+      const status = availability?.status ?? "limited";
+      const statusLabel =
+        status === "available"
+          ? "Available"
+          : status === "limited"
+            ? "Limited"
+            : status === "booked"
+              ? "Booked"
+              : "Maintenance";
+      const statusClass =
+        status === "available"
+          ? "bg-teal-50 text-teal-900"
+          : status === "limited"
+            ? "bg-orange-50 text-orange-900"
+            : "bg-stone-100 text-stone-700";
+
+      rows.push({
+        key,
+        unitId,
+        code: unitData.code,
+        name: unitData.name,
+        typeLabel:
+          unitData.unitTypeName ??
+          unitData.type?.replaceAll("_", " ") ??
+          "Space",
+        capacity: unitData.capacity,
+        areaSqm,
+        statusLabel,
+        statusClass,
+        prtyUnitId: availability?.prty_unit_id,
+      });
+    }
+
+    return rows.sort((a, b) => a.code.localeCompare(b.code));
+  }, [floor]);
+
   const onBookUnit = useCallback(
     async (b: BookingRequest) => {
       try {
-        const result = await bookingService.submitCustomerBooking({
+        const result = await submitBooking.mutateAsync({
           unitId: b.unit_id,
           date: b.date,
           slots: b.slots,
@@ -52,7 +112,7 @@ export function FloorPlanViewerPage() {
         });
       }
     },
-    [navigate],
+    [navigate, submitBooking],
   );
 
   if (loading && floors.length === 0) {
@@ -91,27 +151,18 @@ export function FloorPlanViewerPage() {
 
   return (
     <div className="space-y-4">
-      {floors.length > 1 ? (
-        <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {floors.map((t) => {
-            const active = t.id === floor.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveId(t.id)}
-                className={
-                  active
-                    ? "shrink-0 rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white"
-                    : "shrink-0 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted"
-                }
-              >
-                {t.floorTitle}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+      <div className="flex items-center gap-2">
+        <Button asChild variant="outline" size="sm">
+          <Link to="/explore/floors">Back to floors</Link>
+        </Button>
+      </div>
+
+      <div className="rounded-xl border border-border bg-card p-4">
+        <h2 className="text-base font-semibold text-foreground">{floor.floorTitle}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Project: {floor.projectName ?? "-"} · Building: {floor.buildingName ?? "-"}
+        </p>
+      </div>
 
       {siteFacilities.length > 0 ? (
         <div className="rounded-xl border border-border bg-card p-4">
@@ -130,16 +181,65 @@ export function FloorPlanViewerPage() {
         </div>
       ) : null}
 
-      <FloorPlanViewer
-        key={floor.id}
-        layout={floor.layout}
-        availabilityData={floor.availability}
-        floorTitle={floor.floorTitle}
-        floorSubtitle={floor.floorSubtitle}
-        locationLine={floor.floorSubtitle}
-        onBookUnit={onBookUnit}
-        loading={false}
-      />
+      <Tabs defaultValue="floor-plan" className="w-full">
+        <TabsList className="w-full justify-start overflow-x-auto">
+          <TabsTrigger value="floor-plan">Floor plan view</TabsTrigger>
+          <TabsTrigger value="explore-list">Explore bookings list view</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="floor-plan" className="mt-4">
+          <FloorPlanViewer
+            key={floor.id}
+            layout={floor.layout}
+            availabilityData={floor.availability}
+            floorTitle={floor.floorTitle}
+            floorSubtitle={floor.floorSubtitle}
+            locationLine={floor.floorSubtitle}
+            onBookUnit={onBookUnit}
+            loading={false}
+          />
+        </TabsContent>
+
+        <TabsContent value="explore-list" className="mt-4">
+          <div className="space-y-3">
+            {unitsInActiveFloor.length === 0 ? (
+              <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+                No units found on this floor.
+              </div>
+            ) : (
+              unitsInActiveFloor.map((unit) => (
+                <article
+                  key={unit.key}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground">
+                      {unit.name} <span className="text-muted-foreground">({unit.code})</span>
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {unit.typeLabel} · 👥 {unit.capacity} · 📐 {unit.areaSqm} sqm
+                    </p>
+                    <span
+                      className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${unit.statusClass}`}
+                    >
+                      {unit.statusLabel}
+                    </span>
+                  </div>
+                  {unit.prtyUnitId != null ? (
+                    <Button asChild size="sm">
+                      <Link to={`/explore/${String(unit.prtyUnitId)}`}>Open booking</Link>
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="secondary" disabled>
+                      Open booking
+                    </Button>
+                  )}
+                </article>
+              ))
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

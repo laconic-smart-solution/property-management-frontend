@@ -82,6 +82,10 @@ export {
   SelectValue,
 } from "./components/ui/select";
 export { FormSelect, type FormSelectOption } from "./components/form/FormSelect";
+export {
+  FormDateInput,
+  type FormDateInputProps,
+} from "./components/form/FormDateInput";
 export { FormOTPInput, type FormOTPInputProps } from "./components/form/FormOTPInput";
 export { FormTextarea, type FormTextareaProps } from "./components/form/FormTextarea";
 export { FormTextInput, type FormTextInputProps } from "./components/form/FormTextInput";
@@ -103,6 +107,7 @@ export {
   useFormField,
 } from "./components/ui/form";
 export { Label } from "./components/ui/label";
+export { Calendar, type CalendarProps } from "./components/ui/calendar";
 export { CustomToast } from "./components/ui/custom-toast";
 export { Popover, PopoverContent, PopoverTrigger } from "./components/ui/popover";
 export type { CustomToastProps, ToastAction, ToastVariant } from "./components/ui/custom-toast";

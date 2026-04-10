@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@repo/ui";
-import { bookingService } from "@repo/booking-reservation";
+import { useForm } from "react-hook-form";
+import { Button, Form, FormDateInput } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
-import {
-  loadExploreSpaceById,
-  type ExploreSpace,
-} from "@customer-app/features/explore/lib/explore-spaces";
+import { useExploreSpace, useExploreUnitImageUrls } from "@customer-app/shared/queries/customer-explore.query";
+import { useSubmitCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
 
 const amenities = [
   "Wi-Fi",
@@ -22,35 +20,28 @@ const amenities = [
 export function SpaceDetailPage() {
   const navigate = useNavigate();
   const { unitId } = useParams();
-  const [unit, setUnit] = useState<ExploreSpace | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState(() =>
-    new Date().toISOString().slice(0, 10),
-  );
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const submitBookingMutation = useSubmitCustomerBooking();
+  const spaceQuery = useExploreSpace(unitId);
+  const unitImagesQuery = useExploreUnitImageUrls(unitId);
+  const unit = spaceQuery.data ?? null;
+  const unitImageUrls = unitImagesQuery.data ?? [];
+  const loading = spaceQuery.isPending || unitImagesQuery.isPending;
+  const error =
+    (spaceQuery.isError && extractApiErrorMessage(spaceQuery.error)) ||
+    (unitImagesQuery.isError && extractApiErrorMessage(unitImagesQuery.error)) ||
+    null;
+  const bookingDateForm = useForm<{ bookingDate: string }>({
+    defaultValues: {
+      bookingDate: new Date().toISOString().slice(0, 10),
+    },
+  });
+  const selectedDate = bookingDateForm.watch("bookingDate");
 
   useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    void loadExploreSpaceById(unitId)
-      .then((data) => {
-        if (cancelled) return;
-        setUnit(data ?? null);
-        setError(null);
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return;
-        setError(extractApiErrorMessage(e));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    setSelectedImageIndex(0);
   }, [unitId]);
 
   if (loading) {
@@ -78,6 +69,7 @@ export function SpaceDetailPage() {
   ];
   const slotSelectable = current.availability !== "unavailable";
   const total = current.hourlyThb * selectedSlots.length;
+  const selectedImageUrl = unitImageUrls[selectedImageIndex];
 
   function toggleSlot(slot: string) {
     if (!slotSelectable) return;
@@ -92,11 +84,10 @@ export function SpaceDetailPage() {
       return;
     }
     setSubmitError(null);
-    setIsSubmitting(true);
     try {
-      const created = await bookingService.submitCustomerBooking({
+      const created = await submitBookingMutation.mutateAsync({
         unitId: current.bookingUnitId || current.id,
-        date: selectedDate,
+        date: selectedDate || new Date().toISOString().slice(0, 10),
         slots: [...selectedSlots].sort(),
         totalPrice: total,
         needApproval: current.needApproval,
@@ -107,22 +98,49 @@ export function SpaceDetailPage() {
       });
     } catch (e: unknown) {
       setSubmitError(extractApiErrorMessage(e));
-    } finally {
-      setIsSubmitting(false);
     }
   }
 
   return (
     <div className="space-y-6">
-      <SpacePhotoPlaceholder className="h-48 w-full rounded-2xl" />
+      {selectedImageUrl ? (
+        <img
+          src={selectedImageUrl}
+          alt={`${current.name} preview`}
+          className="h-48 w-full rounded-2xl object-cover"
+          loading="lazy"
+        />
+      ) : (
+        <SpacePhotoPlaceholder className="h-48 w-full rounded-2xl" />
+      )}
       <div className="-mx-1 flex gap-2 overflow-x-auto">
-        {[1, 2, 3, 4].map((i) => (
-          <SpacePhotoPlaceholder
-            key={i}
-            className="h-16 w-20 shrink-0 rounded-lg"
-            label={`${i}`}
-          />
-        ))}
+        {unitImageUrls.length > 0
+          ? unitImageUrls.map((url, index) => (
+              <button
+                key={`${url}-${index}`}
+                type="button"
+                onClick={() => setSelectedImageIndex(index)}
+                className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border ${
+                  index === selectedImageIndex
+                    ? "border-primary ring-2 ring-primary/30"
+                    : "border-border"
+                }`}
+              >
+                <img
+                  src={url}
+                  alt={`${current.name} thumbnail ${index + 1}`}
+                  className="h-full w-full object-cover"
+                  loading="lazy"
+                />
+              </button>
+            ))
+          : [1, 2, 3, 4].map((i) => (
+              <SpacePhotoPlaceholder
+                key={i}
+                className="h-16 w-20 shrink-0 rounded-lg"
+                label={`${i}`}
+              />
+            ))}
       </div>
       <div>
         <h1 className="text-xl font-bold text-foreground">{current.name}</h1>
@@ -146,42 +164,29 @@ export function SpaceDetailPage() {
           </div>
         </div>
       </div>
-      <section>
-        <h2 className="mb-2 text-sm font-semibold">Amenities</h2>
-        <div className="grid grid-cols-2 gap-2">
-          {amenities.map((a) => (
-            <div
-              key={a}
-              className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
-            >
-              {a}
-            </div>
-          ))}
-        </div>
-      </section>
-      <SpacePhotoPlaceholder
+      {/* <SpacePhotoPlaceholder
         className="h-32 w-full rounded-xl"
         label="Floor plan preview"
-      />
+      /> */}
       <section>
         <h2 className="mb-2 text-sm font-semibold">Availability</h2>
         <p className="text-xs text-muted-foreground">
           Select one or more slots for your booking date.
         </p>
         <div className="mt-3">
-          <label
-            htmlFor="booking-date"
-            className="text-xs font-medium text-muted-foreground"
-          >
-            Booking date
-          </label>
-          <input
-            id="booking-date"
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
+          <Form {...bookingDateForm}>
+            <FormDateInput
+              form={bookingDateForm}
+              name="bookingDate"
+              label="Booking date"
+              required
+              wrapperClassName="space-y-1"
+              labelClassName="text-xs font-medium text-muted-foreground"
+              disabledDate={{
+                before: new Date(new Date().setHours(0, 0, 0, 0)),
+              }}
+            />
+          </Form>
         </div>
         <div className="mt-3 grid grid-cols-4 gap-2">
           {slotLabels.map((s) => (
@@ -233,9 +238,9 @@ export function SpaceDetailPage() {
         <Button
           className="mt-4 w-full"
           onClick={() => void submitBooking()}
-          disabled={isSubmitting || !slotSelectable}
+          disabled={submitBookingMutation.isPending || !slotSelectable}
         >
-          {isSubmitting ? "Submitting…" : "Confirm booking"}
+          {submitBookingMutation.isPending ? "Submitting…" : "Confirm booking"}
         </Button>
       </div>
     </div>

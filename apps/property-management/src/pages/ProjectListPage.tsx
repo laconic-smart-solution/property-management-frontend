@@ -22,6 +22,7 @@ import { useDebounce, usePagination, useUrlQueryParam } from "@repo/hooks";
 import {
   Building2,
   Globe,
+  ListTree,
   LayoutGrid,
   MoreHorizontal,
   Pencil,
@@ -331,10 +332,18 @@ export function ProjectListPage() {
         breadcrumbs={[{ label: "Properties", to: "/properties" }]}
         title="Properties"
         actions={
-          <Button type="button" onClick={openCreate}>
-            <Plus className="size-4" />
-            Add Project
-          </Button>
+          <>
+            <Button type="button" variant="outline" asChild>
+              <Link to="/properties/overall">
+                <ListTree className="size-4" />
+                Overall navigator
+              </Link>
+            </Button>
+            <Button type="button" onClick={openCreate}>
+              <Plus className="size-4" />
+              Add Project
+            </Button>
+          </>
         }
       />
 

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
 import type { CustomerBooking } from "@repo/booking-reservation";
-import { bookingService, extractApiErrorMessage } from "@repo/booking-reservation";
+import { extractApiErrorMessage } from "@repo/booking-reservation";
 import { cn } from "@customer-app/lib/cn";
+import { useMyCustomerBookings } from "@customer-app/shared/queries/customer-booking.query";
 import {
   formatBookingDateLabel,
   formatSlotsRange,
@@ -18,31 +19,12 @@ function todayIso(): string {
 }
 
 export function BookingsPage() {
-  const [rows, setRows] = useState<CustomerBooking[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    void bookingService
-      .listMyCustomerBookings()
-      .then((data) => {
-        if (!cancelled) {
-          setRows(data);
-          setError(null);
-        }
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setError(extractApiErrorMessage(e));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const bookingsQuery = useMyCustomerBookings();
+  const rows = (bookingsQuery.data ?? []) as CustomerBooking[];
+  const loading = bookingsQuery.isPending;
+  const error = bookingsQuery.isError
+    ? extractApiErrorMessage(bookingsQuery.error)
+    : null;
 
   const t = todayIso();
   const upcoming = useMemo(

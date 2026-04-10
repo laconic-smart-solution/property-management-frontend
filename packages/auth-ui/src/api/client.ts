@@ -18,7 +18,7 @@ function normalizedAuthBase(): string {
 export const authClient = axios.create({
   baseURL: normalizedAuthBase(),
   headers: { "Content-Type": "application/json" },
-  withCredentials: true,
+  // withCredentials: true,
 });
 
 export const apiClient = axios.create({

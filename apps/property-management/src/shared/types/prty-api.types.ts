@@ -50,6 +50,29 @@ export type PrtyProjectDto = {
   status?: ProjectStatusDto;
 };
 
+export type UnitSummaryDto = {
+  id?: number;
+  name?: string;
+};
+
+export type FloorSummaryDto = {
+  id?: number;
+  name?: string;
+  units?: UnitSummaryDto[];
+};
+
+export type BuildingSummaryDto = {
+  id?: number;
+  name?: string;
+  floors?: FloorSummaryDto[];
+};
+
+export type PrtyProjectSummaryDto = {
+  id?: number;
+  name?: string;
+  buildings?: BuildingSummaryDto[];
+};
+
 export type PrtyBuildingDto = {
   id?: number;
   createdAt?: string;

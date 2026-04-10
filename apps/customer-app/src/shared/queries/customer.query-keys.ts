@@ -1,0 +1,21 @@
+export const customerKeys = {
+  all: ["customer-app"] as const,
+
+  bookings: {
+    all: () => [...customerKeys.all, "bookings"] as const,
+    list: () => [...customerKeys.bookings.all(), "list"] as const,
+    detail: (id: string) => [...customerKeys.bookings.all(), "detail", id] as const,
+  },
+
+  explore: {
+    all: () => [...customerKeys.all, "explore"] as const,
+    list: () => [...customerKeys.explore.all(), "list"] as const,
+    detail: (unitId: string) => [...customerKeys.explore.all(), "detail", unitId] as const,
+    unitImages: (unitId: string) =>
+      [...customerKeys.explore.all(), "unit-images", unitId] as const,
+  },
+
+  floorCatalog: {
+    all: () => [...customerKeys.all, "floor-catalog"] as const,
+  },
+};

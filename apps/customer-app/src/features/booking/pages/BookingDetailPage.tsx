@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "@repo/ui";
 import {
@@ -12,42 +11,22 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@repo/ui";
-import { bookingService, extractApiErrorMessage } from "@repo/booking-reservation";
+import { extractApiErrorMessage } from "@repo/booking-reservation";
 import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
 import {
   formatBookingDateLabel,
+  formatSlotsRange,
 } from "@customer-app/features/booking/lib/customer-booking-display";
+import { useMyCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
 
 export function BookingDetailPage() {
   const { bookingId } = useParams();
-  const [booking, setBooking] = useState<Awaited<ReturnType<typeof bookingService.getReservation>> | null>(
-    null,
-  );
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!bookingId) return;
-    let cancelled = false;
-    setLoading(true);
-    void bookingService
-      .getReservation(bookingId)
-      .then((b) => {
-        if (!cancelled) {
-          setBooking(b ?? null);
-          setError(null);
-        }
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setError(extractApiErrorMessage(e));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [bookingId]);
+  const bookingQuery = useMyCustomerBooking(bookingId);
+  const booking = bookingQuery.data ?? null;
+  const loading = bookingQuery.isPending;
+  const error = bookingQuery.isError
+    ? extractApiErrorMessage(bookingQuery.error)
+    : null;
 
   if (loading) {
     return <p className="text-sm text-muted-foreground">Loading booking…</p>;
@@ -74,29 +53,24 @@ export function BookingDetailPage() {
           {statusLabel}
         </span>
         <span className="text-sm text-muted-foreground">
-          Ref · {b.reservation_code || b.id}
+          Ref · {b.booking_reference || b.id}
         </span>
       </div>
       <div className="flex gap-3 rounded-2xl border border-border bg-card p-3">
         <SpacePhotoPlaceholder className="h-20 w-24 shrink-0 rounded-lg" />
         <div className="min-w-0">
-          <p className="font-semibold">{b.unit_name || `Unit ${b.unit_id}`}</p>
-          <p className="text-sm text-muted-foreground">Guest: {b.guest_name || "-"}</p>
+          <p className="font-semibold">Unit {b.unit_id}</p>
+          <p className="text-sm text-muted-foreground">{formatSlotsRange(b.slots) || "-"}</p>
         </div>
       </div>
       <section className="rounded-2xl border border-border bg-card p-4">
         <h2 className="text-sm font-semibold">Schedule</h2>
-        <p className="mt-2 text-sm">
-          {formatBookingDateLabel(b.check_in_date)}
-          {b.check_out_date && b.check_out_date !== b.check_in_date
-            ? ` -> ${formatBookingDateLabel(b.check_out_date)}`
-            : ""}
-        </p>
+        <p className="mt-2 text-sm">{formatBookingDateLabel(b.booking_date)}</p>
       </section>
       <section className="rounded-2xl border border-border bg-card p-4">
         <h2 className="text-sm font-semibold">Pricing</h2>
         <p className="mt-2 text-sm">
-          Total ฿ {b.total_amount.toLocaleString()}
+          Total ฿ {b.total_price.toLocaleString()} {b.currency_code}
         </p>
       </section>
       <div className="flex flex-col gap-2 sm:flex-row">
@@ -113,8 +87,8 @@ export function BookingDetailPage() {
             <AlertDialogHeader>
               <AlertDialogTitle>Cancel booking?</AlertDialogTitle>
               <AlertDialogDescription>
-                Cancellation for unit {b.unit_name || b.unit_id} on{" "}
-                {formatBookingDateLabel(b.check_in_date)} may be subject to site policy. This demo does not call
+                Cancellation for unit {b.unit_id} on{" "}
+                {formatBookingDateLabel(b.booking_date)} may be subject to site policy. This demo does not call
                 the API yet.
               </AlertDialogDescription>
             </AlertDialogHeader>

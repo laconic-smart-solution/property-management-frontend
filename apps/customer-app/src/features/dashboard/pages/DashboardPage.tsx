@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Calendar, CreditCard, Plus, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@repo/ui";
 import type { CustomerBooking } from "@repo/booking-reservation";
-import { bookingService } from "@repo/booking-reservation";
 import {
   MOCK_ANNOUNCEMENTS,
   MOCK_USER,
 } from "@customer-app/shared/mock";
 import { cn } from "@customer-app/lib/cn";
+import { useMyCustomerBookings } from "@customer-app/shared/queries/customer-booking.query";
 import {
   formatBookingDateLabel,
   formatSlotsRange,
@@ -41,14 +41,8 @@ const quickActions = [
 ] as const;
 
 export function DashboardPage() {
-  const [bookings, setBookings] = useState<CustomerBooking[]>([]);
-
-  useEffect(() => {
-    void bookingService
-      .listMyCustomerBookings()
-      .then(setBookings)
-      .catch(() => setBookings([]));
-  }, []);
+  const bookingsQuery = useMyCustomerBookings();
+  const bookings = (bookingsQuery.data ?? []) as CustomerBooking[];
 
   const t = todayIso();
   const todayBooking = useMemo(
