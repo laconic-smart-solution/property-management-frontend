@@ -10,7 +10,9 @@
     "build": "turbo run build",
     "dev": "turbo run dev --parallel",
     "typecheck": "turbo run typecheck",
-    "clean": "turbo run clean && rm -rf node_modules"
+    "clean": "turbo run clean && rm -rf node_modules",
+    "admin-host:dev": "turbo run --filter=@repo/admin-host dev",
+    "customer-app:dev": "turbo run --filter=@repo/customer-app dev"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.2.2",
