@@ -9,7 +9,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui";
-import { Building2, Layers3, Plus, Shapes } from "lucide-react";
+import { Building2, Layers3, Pencil, Plus, Shapes, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
@@ -228,6 +228,7 @@ export function ProjectDetailPage() {
               variant="outline"
               onClick={() => setProjectModal(true)}
             >
+              <Pencil className="size-4" />
               Edit Project
             </Button>
             <Button
@@ -235,6 +236,7 @@ export function ProjectDetailPage() {
               variant="destructive"
               onClick={() => setProjectPendingDelete(true)}
             >
+              <Trash2 className="size-4" />
               Delete Project
             </Button>
             <Button type="button" onClick={openAddBuilding}>
