@@ -475,17 +475,11 @@ export function FloorDetailPage() {
           {[
             { id: "units", label: "Units" },
             { id: "floor-plan", label: "Floor plan" },
-            { id: "documents", label: "Documents" },
           ].map((t) => (
             <TabsTrigger key={t.id} value={t.id}>
               {t.id === "floor-plan" ? (
                 <span className="inline-flex items-center gap-1.5">
                   <LayoutGrid className="size-4 text-stone-500" />
-                  {t.label}
-                </span>
-              ) : t.id === "documents" ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <Package className="size-4 text-stone-500" />
                   {t.label}
                 </span>
               ) : (
@@ -616,6 +610,17 @@ export function FloorDetailPage() {
           />
         }
       />
+
+      <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+        <DocumentManager
+          entityType="FLOOR"
+          entityId={fid}
+          title="Floor documents"
+          uploadedBy={documentUploadedBy}
+          paginationPageParam="floorDocPage"
+          paginationPageSizeParam="floorDocPageSize"
+        />
+      </div>
         </TabsContent>
 
         <TabsContent
@@ -623,22 +628,6 @@ export function FloorDetailPage() {
           className="mt-6 focus-visible:ring-0"
         >
           <FloorPlanTab floor={fl} buildingId={bid} />
-        </TabsContent>
-
-        <TabsContent
-          value="documents"
-          className="mt-6 space-y-4 focus-visible:ring-0"
-        >
-          <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
-            <DocumentManager
-              entityType="FLOOR"
-              entityId={fid}
-              title="Floor documents"
-              uploadedBy={documentUploadedBy}
-              paginationPageParam="floorDocPage"
-              paginationPageSizeParam="floorDocPageSize"
-            />
-          </div>
         </TabsContent>
 
       </Tabs>
