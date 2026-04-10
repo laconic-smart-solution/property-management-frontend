@@ -233,7 +233,7 @@ export function ProjectDetailPage() {
       />
 
       <Tabs defaultValue="overview">
-        <TabsList className="flex w-full justify-start h-auto gap-2 rounded-none border-0 border-b border-stone-200 bg-transparent p-0 pb-2">
+        <TabsList className="inline-flex h-auto justify-start gap-1 rounded-lg border border-stone-200 bg-stone-50 p-1">
           {[
             { id: "overview", label: "Overview" },
             { id: "buildings", label: "Buildings" },
@@ -241,7 +241,7 @@ export function ProjectDetailPage() {
             <TabsTrigger
               key={t.id}
               value={t.id}
-              // className="rounded-md px-3 py-1.5 text-sm font-medium text-stone-600 shadow-none ring-offset-white transition-colors hover:bg-stone-100 data-[state=active]:bg-stone-900 data-[state=active]:text-white data-[state=active]:shadow-none"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:bg-white/80 hover:text-stone-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
             >
               {t.label}
             </TabsTrigger>

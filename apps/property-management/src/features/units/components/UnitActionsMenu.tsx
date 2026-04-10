@@ -6,11 +6,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui";
-import { Ban, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Ban, Eye, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { PrtyUnitDto } from "@property-management/shared/types/prty-api.types";
 
 type Props = {
   unit: PrtyUnitDto;
+  toUnitDetail?: string;
   onEdit: (u: PrtyUnitDto) => void;
   onRequestDelete: (u: PrtyUnitDto) => void;
   onToggleDisable: (u: PrtyUnitDto) => void;
@@ -18,6 +20,7 @@ type Props = {
 
 export function UnitActionsMenu({
   unit,
+  toUnitDetail,
   onEdit,
   onRequestDelete,
   onToggleDisable,
@@ -32,6 +35,14 @@ export function UnitActionsMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
+        {toUnitDetail ? (
+          <DropdownMenuItem asChild>
+            <Link to={toUnitDetail}>
+              <Eye className="size-4" />
+              View
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem onClick={() => onEdit(unit)}>
           <Pencil className="size-4" />
           Edit

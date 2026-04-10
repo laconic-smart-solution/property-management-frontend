@@ -2299,6 +2299,7 @@ __metadata:
     "@repo/auth-ui": "workspace:*"
     "@repo/booking-reservation": "workspace:*"
     "@repo/config": "workspace:*"
+    "@repo/document-manager": "workspace:*"
     "@repo/property-management": "workspace:*"
     "@repo/ui": "workspace:*"
     "@types/react": "npm:^19.0.0"

@@ -437,6 +437,11 @@ export function FloorDetailPage() {
       cell: (r) => (
         <UnitActionsMenu
           unit={r}
+          toUnitDetail={
+            r.id != null
+              ? `/properties/${String(pid)}/buildings/${String(bid)}/floors/${String(fid)}/units/${String(r.id)}`
+              : undefined
+          }
           onEdit={openEditUnit}
           onRequestDelete={setUnitToDelete}
           onToggleDisable={(u) => void toggleDisable(u)}
@@ -471,15 +476,19 @@ export function FloorDetailPage() {
       />
 
       <Tabs defaultValue="units">
-        <TabsList className="flex justify-start h-auto gap-2 rounded-none border-0 border-b border-stone-200 bg-transparent p-0 pb-2">
+        <TabsList className="inline-flex h-auto justify-start gap-1 rounded-lg border border-stone-200 bg-stone-50 p-1">
           {[
             { id: "units", label: "Units" },
             { id: "floor-plan", label: "Floor plan" },
           ].map((t) => (
-            <TabsTrigger key={t.id} value={t.id}>
+            <TabsTrigger
+              key={t.id}
+              value={t.id}
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:bg-white/80 hover:text-stone-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+            >
               {t.id === "floor-plan" ? (
                 <span className="inline-flex items-center gap-1.5">
-                  <LayoutGrid className="size-4 text-stone-500" />
+                  <LayoutGrid className="size-4" />
                   {t.label}
                 </span>
               ) : (
