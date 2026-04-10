@@ -79,6 +79,8 @@ function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
     capacity: u.capacity,
     totalAreaSqm: u.totalAreaSqm,
     pricePerMinute: u.pricePerMinute,
+    availableFromTime: u.availableFromTime,
+    availableToTime: u.availableToTime,
     reservable: u.reservable ?? false,
     bookable: u.bookable ?? false,
     needApproval: u.needApproval ?? false,

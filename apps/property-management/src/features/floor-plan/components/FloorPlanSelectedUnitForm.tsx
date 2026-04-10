@@ -145,6 +145,36 @@ export function FloorPlanSelectedUnitForm({
             }
           />
         </div>
+        <div className="space-y-1">
+          <Label htmlFor="fp-available-from" className="text-xs">
+            Available from
+          </Label>
+          <Input
+            id="fp-available-from"
+            type="time"
+            value={form.available_from_time ?? ""}
+            onChange={(e) =>
+              updateGroupUnitData({
+                available_from_time: e.target.value,
+              })
+            }
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="fp-available-to" className="text-xs">
+            Available to
+          </Label>
+          <Input
+            id="fp-available-to"
+            type="time"
+            value={form.available_to_time ?? ""}
+            onChange={(e) =>
+              updateGroupUnitData({
+                available_to_time: e.target.value,
+              })
+            }
+          />
+        </div>
       </div>
 
       <div className="mx-4 border-t border-stone-100" />

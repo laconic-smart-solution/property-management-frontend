@@ -8,6 +8,8 @@ export const unitFormSchema = z.object({
   capacity: zFieldNumber(0),
   totalAreaSqm: zFieldNumber(0),
   pricePerMinute: zFieldNumber(0),
+  availableFromTime: z.string().trim().optional(),
+  availableToTime: z.string().trim().optional(),
   reservable: z.boolean(),
   bookable: z.boolean(),
   needApproval: z.boolean(),

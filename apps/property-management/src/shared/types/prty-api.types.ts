@@ -121,6 +121,8 @@ export type PrtyUnitDto = {
   capacity?: number;
   totalAreaSqm?: number;
   pricePerMinute?: number;
+  availableFromTime?: string;
+  availableToTime?: string;
   reservable?: boolean;
   bookable?: boolean;
   needApproval?: boolean;
@@ -272,6 +274,8 @@ export type PrtyUnitCreateRequest = {
   capacity?: number;
   totalAreaSqm?: number;
   pricePerMinute?: number;
+  availableFromTime?: string;
+  availableToTime?: string;
   reservable: boolean;
   bookable: boolean;
   needApproval: boolean;
@@ -287,6 +291,8 @@ export type PrtyUnitUpdateRequest = {
   capacity?: number;
   totalAreaSqm?: number;
   pricePerMinute?: number;
+  availableFromTime?: string;
+  availableToTime?: string;
   reservable: boolean;
   bookable: boolean;
   needApproval: boolean;
@@ -384,6 +390,8 @@ export type PrtyUnitFilter = {
   capacity?: number;
   reservable?: boolean;
   bookable?: boolean;
+  availableFromTime?: string;
+  availableToTime?: string;
 };
 
 export type PrtyUnitPageRequest = {

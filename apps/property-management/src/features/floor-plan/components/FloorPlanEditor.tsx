@@ -66,6 +66,8 @@ function emptyUnitData(): BlockUnitData {
     unitTypeId: null,
     capacity: 1,
     price_per_minute: 0,
+    available_from_time: "",
+    available_to_time: "",
     is_reservable: false,
     is_bookable: false,
     need_approval: false,
@@ -428,6 +430,8 @@ export function FloorPlanEditor({
         capacity: ud.capacity,
         total_area_sqm: total,
         price_per_minute: ud.price_per_minute,
+        available_from_time: ud.available_from_time,
+        available_to_time: ud.available_to_time,
         is_reservable: ud.is_reservable,
         is_bookable: ud.is_bookable,
         need_approval: ud.need_approval,
@@ -607,6 +611,8 @@ export function FloorPlanEditor({
       capacity: ud.capacity,
       total_area_sqm: total,
       price_per_minute: ud.price_per_minute,
+      available_from_time: ud.available_from_time,
+      available_to_time: ud.available_to_time,
       is_reservable: ud.is_reservable,
       is_bookable: ud.is_bookable,
       need_approval: ud.need_approval,
@@ -724,6 +730,7 @@ export function FloorPlanEditor({
         return;
       }
       if (e.key === "v" || e.key === "V") setTool("select");
+      if (e.key === "m" || e.key === "M") setTool("move");
       if (e.key === "r" || e.key === "R") setTool("draw");
       if (e.key === "g" || e.key === "G") setSnap((s) => !s);
       if (e.key === "o" || e.key === "O") cycleRotationRef.current();
@@ -999,7 +1006,7 @@ export function FloorPlanEditor({
                           offsetX={wPx / 2}
                           offsetY={hPx / 2}
                           rotation={b.rotation}
-                          draggable
+                          draggable={tool === "move"}
                           dragBoundFunc={(pos) => {
                             const minX = wPx / 2;
                             const maxX = canvasWidth * ppm - wPx / 2;

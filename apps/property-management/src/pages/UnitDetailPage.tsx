@@ -215,6 +215,18 @@ export function UnitDetailPage() {
             <dt className="text-xs uppercase tracking-wide text-stone-500">Area</dt>
             <dd className="text-sm font-medium text-stone-900">{unit.totalAreaSqm} sqm</dd>
           </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-stone-500">Available from</dt>
+            <dd className="text-sm font-medium text-stone-900">
+              {unit.availableFromTime ? unit.availableFromTime.slice(0, 5) : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-stone-500">Available to</dt>
+            <dd className="text-sm font-medium text-stone-900">
+              {unit.availableToTime ? unit.availableToTime.slice(0, 5) : "—"}
+            </dd>
+          </div>
         </dl>
       </div>
 

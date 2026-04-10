@@ -22,6 +22,8 @@ export interface BlockUnitData {
   type?: LegacyUnitType;
   capacity: number;
   price_per_minute: number;
+  available_from_time?: string;
+  available_to_time?: string;
   is_reservable: boolean;
   is_bookable: boolean;
   need_approval: boolean;
@@ -59,6 +61,8 @@ export interface UnitPayload {
   unitTypeId: number;
   capacity: number;
   price_per_minute: number;
+  available_from_time?: string;
+  available_to_time?: string;
   total_area_sqm: number;
   is_reservable: boolean;
   is_bookable: boolean;
@@ -79,4 +83,4 @@ export interface UnitPayload {
   }[];
 }
 
-export type EditorTool = "select" | "draw";
+export type EditorTool = "select" | "move" | "draw";
