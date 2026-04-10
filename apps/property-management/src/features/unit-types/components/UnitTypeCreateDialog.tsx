@@ -9,6 +9,7 @@ import {
 import { useCreatePrtyUnitType } from "@property-management/shared/queries/prty-unit-type.query";
 import type { PrtyUnitTypeDto } from "@property-management/shared/types/prty-api.types";
 import { useEffect } from "react";
+import { HexColorPicker } from "react-colorful";
 
 export const UNIT_TYPE_CREATE_FORM_ID = "prty-unit-type-create-form";
 
@@ -31,10 +32,18 @@ export function UnitTypeCreateDialog({ open, onOpenChange, onCreated }: Props) {
     form.reset({ type: "", color: "#6366f1" });
   }, [open, form]);
 
+  const colorValue = form.watch("color") || "#6366f1";
+
+  function normalizeHexColor(raw: string): string {
+    const v = raw.trim();
+    if (!v) return "#";
+    return v.startsWith("#") ? v : `#${v}`;
+  }
+
   async function onSubmit(values: UnitTypeCreateFormValues) {
     const row = await create.mutateAsync({
       type: values.type.trim(),
-      color: values.color.trim(),
+      color: normalizeHexColor(values.color).toLowerCase(),
     });
     onOpenChange(false);
     if (row.id != null) onCreated?.(row);
@@ -68,13 +77,28 @@ export function UnitTypeCreateDialog({ open, onOpenChange, onCreated }: Props) {
             required
             placeholder="e.g. Hot desk"
           />
-          <FormTextInput
-            form={form}
-            name="color"
-            label="Color (hex)"
-            required
-            placeholder="#6366F1"
-          />
+          <div className="grid gap-2">
+            <label className="text-sm font-medium text-stone-700">Color</label>
+            <div className="rounded-md border border-stone-200 bg-white p-3">
+              <HexColorPicker
+                color={/^#([0-9a-fA-F]{6})$/.test(colorValue) ? colorValue : "#6366f1"}
+                onChange={(next) => {
+                  form.setValue("color", next, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                }}
+                className="!w-full"
+              />
+              <div className="mt-3 inline-flex items-center gap-2 rounded border border-stone-200 bg-stone-50 px-2 py-1 text-xs text-stone-700">
+                <span
+                  className="inline-block size-3 rounded-sm border border-stone-300"
+                  style={{ backgroundColor: colorValue }}
+                />
+                {colorValue.toUpperCase()}
+              </div>
+            </div>
+          </div>
         </form>
       </Form>
     </AppDialog>

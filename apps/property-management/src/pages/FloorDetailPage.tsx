@@ -17,9 +17,9 @@ import {
   TabsTrigger,
 } from "@repo/ui";
 import { FloorPlanTab } from "@property-management/features/floor-plan/components/FloorPlanTab";
-import { Check, LayoutGrid, Package, X } from "lucide-react";
+import { Check, LayoutGrid, Package, Pencil, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { AppDrawer, DrawerFooterActions } from "@property-management/components/AppDrawer";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import { type Column } from "@property-management/components/DataTable";
@@ -28,11 +28,15 @@ import { PageHeader } from "@property-management/components/PageHeader";
 import { ServerPagedTable } from "@property-management/components/ServerPagedTable";
 import { StatusBadge } from "@property-management/components/StatusBadge";
 import { UnitActionsMenu } from "@property-management/features/units/components/UnitActionsMenu";
+import { FloorFormDialog } from "@property-management/features/floors/components/FloorFormDialog";
 import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
 import { usePrtyBuilding } from "@property-management/shared/queries/prty-building.query";
-import { usePrtyFloor } from "@property-management/shared/queries/prty-floor.query";
+import {
+  useDeletePrtyFloor,
+  usePrtyFloor,
+} from "@property-management/shared/queries/prty-floor.query";
 import { usePrtyProject } from "@property-management/shared/queries/prty-project.query";
 import {
   useDeletePrtyUnit,
@@ -83,6 +87,7 @@ function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
 }
 
 export function FloorDetailPage() {
+  const navigate = useNavigate();
   const {
     projectId: projectIdParam = "",
     buildingId: buildingIdParam = "",
@@ -100,9 +105,11 @@ export function FloorDetailPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | UnitStatus>("ALL");
 
   const [drawerUnitId, setDrawerUnitId] = useState<number | null>(null);
+  const [floorFormOpen, setFloorFormOpen] = useState(false);
   const [unitFormOpen, setUnitFormOpen] = useState(false);
   const [unitFormEditing, setUnitFormEditing] = useState<PrtyUnitDto | null>(null);
   const [unitToDelete, setUnitToDelete] = useState<PrtyUnitDto | null>(null);
+  const [floorToDelete, setFloorToDelete] = useState(false);
 
   const projectQuery = usePrtyProject(projectId);
   const buildingQuery = usePrtyBuilding(buildingId);
@@ -143,6 +150,7 @@ export function FloorDetailPage() {
   });
 
   const updateUnit = useUpdatePrtyUnit();
+  const deleteFloor = useDeletePrtyFloor();
   const deleteUnit = useDeletePrtyUnit();
 
   const floorUnits = useMemo(() => {
@@ -472,7 +480,22 @@ export function FloorDetailPage() {
             <StatusBadge>{fl.status}</StatusBadge>
           </span>
         }
-        actions={null}
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={() => setFloorFormOpen(true)}>
+              <Pencil className="size-4" />
+              Edit Floor
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setFloorToDelete(true)}
+            >
+              <Trash2 className="size-4" />
+              Delete Floor
+            </Button>
+          </>
+        }
       />
 
       <Tabs defaultValue="units">
@@ -816,6 +839,27 @@ export function FloorDetailPage() {
         }}
         floorId={fid}
         editing={unitFormEditing}
+      />
+
+      <FloorFormDialog
+        open={floorFormOpen}
+        onOpenChange={setFloorFormOpen}
+        buildingId={bid}
+        editing={fl}
+      />
+
+      <ConfirmAlertDialog
+        open={floorToDelete}
+        onOpenChange={setFloorToDelete}
+        title="Delete floor?"
+        description={`Remove “${fl.displayName ?? "this floor"}”? Units on this floor may need to be removed first.`}
+        confirmLabel="Delete"
+        destructive
+        pending={deleteFloor.isPending}
+        onConfirm={async () => {
+          await deleteFloor.mutateAsync(fid);
+          void navigate(`/properties/${String(pid)}/buildings/${String(bid)}`);
+        }}
       />
 
       <ConfirmAlertDialog

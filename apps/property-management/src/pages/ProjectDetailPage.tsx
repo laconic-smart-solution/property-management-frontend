@@ -11,7 +11,7 @@ import {
 } from "@repo/ui";
 import { Building2, Layers3, Plus, Shapes } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import { type Column } from "@property-management/components/DataTable";
 import { PageHeader } from "@property-management/components/PageHeader";
@@ -29,10 +29,14 @@ import {
   useDeletePrtyBuilding,
   usePrtyBuildingsPage,
 } from "@property-management/shared/queries/prty-building.query";
-import { usePrtyProject } from "@property-management/shared/queries/prty-project.query";
+import {
+  useDeletePrtyProject,
+  usePrtyProject,
+} from "@property-management/shared/queries/prty-project.query";
 import type { PrtyBuildingDto } from "@property-management/shared/types/prty-api.types";
 
 export function ProjectDetailPage() {
+  const navigate = useNavigate();
   const { projectId: projectIdParam = "" } = useParams();
   const projectId = parseRouteId(projectIdParam);
 
@@ -56,6 +60,7 @@ export function ProjectDetailPage() {
   );
 
   const deleteBuilding = useDeletePrtyBuilding();
+  const deleteProject = useDeletePrtyProject();
 
   const projectBuildings = buildingsPageQuery.data?.data ?? [];
 
@@ -65,6 +70,7 @@ export function ProjectDetailPage() {
     useState<PrtyBuildingDto | null>(null);
   const [buildingPendingDelete, setBuildingPendingDelete] =
     useState<PrtyBuildingDto | null>(null);
+  const [projectPendingDelete, setProjectPendingDelete] = useState(false);
 
   if (projectId === undefined) {
     return (
@@ -224,6 +230,13 @@ export function ProjectDetailPage() {
             >
               Edit Project
             </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setProjectPendingDelete(true)}
+            >
+              Delete Project
+            </Button>
             <Button type="button" onClick={openAddBuilding}>
               <Plus className="size-4" />
               Add Building
@@ -370,6 +383,20 @@ export function ProjectDetailPage() {
         }}
         projectId={pid}
         editing={buildingFormEditing}
+      />
+
+      <ConfirmAlertDialog
+        open={projectPendingDelete}
+        onOpenChange={setProjectPendingDelete}
+        title="Delete project?"
+        description={`Remove “${pr.name ?? "this project"}”? This cannot be undone.`}
+        confirmLabel="Delete"
+        destructive
+        pending={deleteProject.isPending}
+        onConfirm={async () => {
+          await deleteProject.mutateAsync(pid);
+          void navigate("/properties");
+        }}
       />
 
       <ConfirmAlertDialog

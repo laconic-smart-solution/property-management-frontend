@@ -1,13 +1,24 @@
-import { Button, EmptyState } from "@repo/ui";
-import { Layers, Trash2 } from "lucide-react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Button, EmptyState, Form, FormTextInput } from "@repo/ui";
+import { Layers, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { AppDialog } from "@property-management/components/AppDialog";
+import { useForm } from "react-hook-form";
+import { AppDialog, DialogActions } from "@property-management/components/AppDialog";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
+import {
+  unitTypeEditFormSchema,
+  type UnitTypeEditFormValues,
+} from "@property-management/features/unit-types/schemas/unit-type-form.schema";
 import {
   useDeletePrtyUnitType,
   usePrtyUnitTypes,
+  useUpdatePrtyUnitType,
 } from "@property-management/shared/queries/prty-unit-type.query";
+import type { PrtyUnitTypeDto } from "@property-management/shared/types/prty-api.types";
+import { HexColorPicker } from "react-colorful";
 import { UnitTypeCreateDialog } from "./UnitTypeCreateDialog";
+
+const UNIT_TYPE_EDIT_FORM_ID = "prty-unit-type-edit-form";
 
 type Props = {
   open: boolean;
@@ -16,19 +27,60 @@ type Props = {
 
 export function UnitTypesManageDialog({ open, onOpenChange }: Props) {
   const listQuery = usePrtyUnitTypes({ enabled: open });
+  const updateType = useUpdatePrtyUnitType();
   const deleteType = useDeletePrtyUnitType();
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<PrtyUnitTypeDto | null>(null);
+
+  const form = useForm<UnitTypeEditFormValues>({
+    resolver: zodResolver(unitTypeEditFormSchema),
+    defaultValues: { type: "", color: "#6366f1" },
+  });
 
   const rows = (listQuery.data ?? []).filter((r) => r.id != null);
+  const colorValue = form.watch("color") || "#6366f1";
+
+  function normalizeHexColor(raw: string): string {
+    const v = raw.trim();
+    if (!v) return "#";
+    return v.startsWith("#") ? v : `#${v}`;
+  }
+
+  function openEdit(row: PrtyUnitTypeDto) {
+    setEditing(row);
+    form.reset({
+      type: row.type ?? "",
+      color: row.color ?? "#6366f1",
+    });
+  }
+
+  async function onSubmitEdit(values: UnitTypeEditFormValues) {
+    if (editing?.id == null) return;
+    await updateType.mutateAsync({
+      id: editing.id,
+      body: {
+        type: values.type.trim(),
+        color: normalizeHexColor(values.color).toLowerCase(),
+      },
+    });
+    setEditing(null);
+    form.reset({ type: "", color: "#6366f1" });
+  }
 
   return (
     <>
       <AppDialog
         open={open}
-        onOpenChange={onOpenChange}
+        onOpenChange={(o) => {
+          onOpenChange(o);
+          if (!o) {
+            setPendingId(null);
+            setEditing(null);
+          }
+        }}
         title="Unit types"
-        description="View and remove unit types. Types in use by units may fail to delete."
+        description="View, edit, and remove unit types. Types in use by units may fail to delete."
         footer={
           <div className="flex flex-wrap justify-between gap-2">
             <Button
@@ -79,21 +131,93 @@ export function UnitTypesManageDialog({ open, onOpenChange }: Props) {
                       </p>
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    className="text-destructive hover:bg-destructive/10 shrink-0"
-                    aria-label={`Delete ${r.type}`}
-                    onClick={() => r.id != null && setPendingId(r.id)}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      aria-label={`Edit ${r.type}`}
+                      onClick={() => openEdit(r)}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      className="text-destructive hover:bg-destructive/10 shrink-0"
+                      aria-label={`Delete ${r.type}`}
+                      onClick={() => r.id != null && setPendingId(r.id)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
         </div>
+      </AppDialog>
+
+      <AppDialog
+        open={editing != null}
+        onOpenChange={(o) => {
+          if (!o) {
+            setEditing(null);
+            form.reset({ type: "", color: "#6366f1" });
+          }
+        }}
+        title="Edit unit type"
+        description="Update the unit type name and color used in floor plan and unit labels."
+        footer={
+          <DialogActions
+            submitFormId={UNIT_TYPE_EDIT_FORM_ID}
+            onCancel={() => {
+              setEditing(null);
+              form.reset({ type: "", color: "#6366f1" });
+            }}
+            saveLabel="Save"
+            saving={updateType.isPending}
+          />
+        }
+      >
+        <Form {...form}>
+          <form
+            id={UNIT_TYPE_EDIT_FORM_ID}
+            className="grid gap-4 items-start"
+            onSubmit={(e) => void form.handleSubmit(onSubmitEdit)(e)}
+          >
+            <FormTextInput
+              form={form}
+              name="type"
+              label="Name"
+              required
+              placeholder="e.g. Hot desk"
+            />
+            <div className="grid gap-2">
+              <label className="text-sm font-medium text-stone-700">Color</label>
+              <div className="rounded-md border border-stone-200 bg-white p-3">
+                <HexColorPicker
+                  color={/^#([0-9a-fA-F]{6})$/.test(colorValue) ? colorValue : "#6366f1"}
+                  onChange={(next) => {
+                    form.setValue("color", next, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                  }}
+                  className="!w-full"
+                />
+                <div className="mt-3 inline-flex items-center gap-2 rounded border border-stone-200 bg-stone-50 px-2 py-1 text-xs text-stone-700">
+                  <span
+                    className="inline-block size-3 rounded-sm border border-stone-300"
+                    style={{ backgroundColor: colorValue }}
+                  />
+                  {colorValue.toUpperCase()}
+                </div>
+              </div>
+            </div>
+          </form>
+        </Form>
       </AppDialog>
 
       <UnitTypeCreateDialog
