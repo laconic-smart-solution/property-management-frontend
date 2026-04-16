@@ -16,6 +16,7 @@ export default defineConfig({
     },
     dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   },
-  server: { host: "::", port: 5175 },
+  server: { host: "::", port: 7007 },
+  preview: { host: "0.0.0.0", port: 7007 },
   root: ".",
 });
