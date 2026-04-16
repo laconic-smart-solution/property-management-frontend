@@ -1,6 +1,6 @@
 import { Checkbox, Slider } from "@repo/ui";
 import type { PointerEvent } from "react";
-import { Copy, MousePointer2, RotateCw, Square } from "lucide-react";
+import { Copy, Hand, MousePointer2, RotateCw, Square } from "lucide-react";
 import { cn } from "@property-management/lib/cn";
 import type { BlockData, EditorTool } from "../../floor-plan.types";
 
@@ -46,10 +46,24 @@ export function FloorPlanToolbar({
                 : "text-stone-600 hover:bg-stone-200 hover:text-stone-900",
             )}
             onClick={() => onToolChange("select")}
-            title="Click empty floor to deselect. Blocks move by drag in any mode."
+            title="Select and edit unit data. Dragging is disabled in this mode."
           >
             <MousePointer2 className="size-3.5" />
             Select
+          </button>
+          <button
+            type="button"
+            className={cn(
+              "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all",
+              tool === "move"
+                ? "bg-[#E7AE59] text-white shadow-sm"
+                : "text-stone-600 hover:bg-stone-200 hover:text-stone-900",
+            )}
+            onClick={() => onToolChange("move")}
+            title="Move selected block(s) by dragging."
+          >
+            <Hand className="size-3.5" />
+            Move
           </button>
           <button
             type="button"

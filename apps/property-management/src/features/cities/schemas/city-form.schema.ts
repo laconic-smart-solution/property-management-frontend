@@ -6,3 +6,6 @@ export const cityCreateFormSchema = z.object({
 });
 
 export type CityCreateFormValues = z.infer<typeof cityCreateFormSchema>;
+
+export const cityEditFormSchema = cityCreateFormSchema;
+export type CityEditFormValues = z.infer<typeof cityEditFormSchema>;

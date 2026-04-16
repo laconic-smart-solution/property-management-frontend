@@ -1,6 +1,13 @@
 import { UNIT_TYPE_COLORS } from "./floor-plan.constants";
 import type { BlockData, BlockUnitData, LegacyUnitType } from "./floor-plan.types";
 
+function toTimeInputValue(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const trimmed = v.trim();
+  if (!trimmed) return undefined;
+  return trimmed.length >= 5 ? trimmed.slice(0, 5) : trimmed;
+}
+
 function coerceBool(v: unknown, fallback: boolean): boolean {
   return typeof v === "boolean" ? v : fallback;
 }
@@ -22,6 +29,13 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
   const name = String(o.name ?? "");
   const capacity = Math.max(1, Number(o.capacity) || 1);
   const price_per_minute = Math.max(0, Number(o.price_per_minute) || 0);
+  const minimum_reservation_time_hours =
+    o.minimum_reservation_time_hours == null ||
+    o.minimum_reservation_time_hours === ""
+      ? undefined
+      : Math.max(0, Number(o.minimum_reservation_time_hours) || 0);
+  const available_from_time = toTimeInputValue(o.available_from_time);
+  const available_to_time = toTimeInputValue(o.available_to_time);
   const is_reservable = coerceBool(o.is_reservable, false);
   const is_bookable = coerceBool(o.is_bookable, false);
   const need_approval = coerceBool(o.need_approval, false);
@@ -54,6 +68,9 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
       type: legacy,
       capacity,
       price_per_minute,
+      minimum_reservation_time_hours,
+      available_from_time,
+      available_to_time,
       is_reservable,
       is_bookable,
       need_approval,
@@ -73,6 +90,7 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
       : {}),
     capacity,
     price_per_minute,
+    minimum_reservation_time_hours,
     is_reservable,
     is_bookable,
     need_approval,
@@ -87,6 +105,9 @@ function emptyNormalizedUnitData(): BlockUnitData {
     unitTypeId: null,
     capacity: 1,
     price_per_minute: 0,
+    minimum_reservation_time_hours: undefined,
+    available_from_time: "",
+    available_to_time: "",
     is_reservable: false,
     is_bookable: false,
     need_approval: false,

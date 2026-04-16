@@ -2,11 +2,6 @@ import { readSessionFromCookies } from "@repo/auth-shared";
 import { DocumentManager } from "@repo/document-manager";
 import {
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
   EmptyState,
   ErrorState,
   Skeleton,
@@ -15,7 +10,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui";
-import { Layers3, MoreHorizontal, Plus, Shapes } from "lucide-react";
+import { Layers3, Pencil, Plus, Shapes, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
@@ -294,37 +289,34 @@ export function BuildingDetailPage() {
           </span>
         }
         actions={
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline">
-                <MoreHorizontal className="size-4" />
-                Building
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem onClick={() => setBuildingFormOpen(true)}>
-                Edit building
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => setBuildingToDelete(true)}
-              >
-                Delete building
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <>
+            <Button type="button" variant="outline" onClick={() => setBuildingFormOpen(true)}>
+              <Pencil className="size-4" />
+              Edit Building
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setBuildingToDelete(true)}
+            >
+              <Trash2 className="size-4" />
+              Delete Building
+            </Button>
+          </>
         }
       />
 
       <Tabs defaultValue="overview">
-        <TabsList className="flex justify-start h-auto gap-2 rounded-none border-0 border-b border-stone-200 bg-transparent p-0 pb-2">
+        <TabsList className="inline-flex h-auto justify-start gap-1 rounded-lg border border-stone-200 bg-stone-50 p-1">
           {[
             { id: "overview", label: "Overview" },
-            { id: "documents", label: "Documents" },
             { id: "floors", label: "Floors" },
           ].map((t) => (
-            <TabsTrigger key={t.id} value={t.id}>
+            <TabsTrigger
+              key={t.id}
+              value={t.id}
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:bg-white/80 hover:text-stone-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+            >
               {t.label}
             </TabsTrigger>
           ))}
@@ -418,12 +410,7 @@ export function BuildingDetailPage() {
               icon={Shapes}
             />
           </div>
-        </TabsContent>
 
-        <TabsContent
-          value="documents"
-          className="mt-6 space-y-4 focus-visible:ring-0"
-        >
           <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
             <DocumentManager
               entityType="BUILDING"

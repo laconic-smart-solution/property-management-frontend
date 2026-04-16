@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Button, EmptyState, ErrorState, Skeleton } from "@repo/ui";
+import { usePagination } from "@repo/hooks";
 import { Building2 } from "lucide-react";
 import { PageHeader } from "@property-management/components/PageHeader";
+import { PaginationBar } from "@property-management/components/PaginationBar";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
 import { usePrtyProjectsAllPage } from "@property-management/shared/queries/prty-project.query";
 import type {
@@ -28,9 +30,15 @@ type HierarchyRow = {
 };
 
 export function PropertyHierarchyPage() {
+  const { page, pageSize, setPage, setPageSize } = usePagination({
+    defaultPage: 1,
+    defaultPageSize: 10,
+    maxPageSize: 200,
+  });
+
   const hierarchyQuery = usePrtyProjectsAllPage({
-    pageNumber: 1,
-    pageSize: 500,
+    pageNumber: page,
+    pageSize,
   });
 
   const projects = hierarchyQuery.data?.data ?? [];
@@ -115,119 +123,134 @@ export function PropertyHierarchyPage() {
           description="No project/building/floor/unit hierarchy available."
         />
       ) : (
-        <div className="overflow-hidden rounded-lg border-2 border-stone-900 bg-white shadow-sm">
-          <table className="w-full table-fixed border-collapse">
-            <thead>
-              <tr className="border-b border-stone-900">
-                <th className="w-1/4 border-r border-stone-900 px-3 py-2 text-left text-sm font-semibold">
+        <div className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
+          <div className="max-h-[62vh] overflow-auto">
+            <table className="w-full min-w-[960px] table-fixed border-collapse text-left text-sm">
+              <thead className="sticky top-0 z-10 bg-stone-50/95 backdrop-blur supports-[backdrop-filter]:bg-stone-50/80">
+                <tr className="border-b border-stone-200">
+                  <th className="w-1/4 border-r border-stone-200 px-4 py-3 text-left text-sm font-semibold text-stone-700">
                   Projects
-                </th>
-                <th className="w-1/4 border-r border-stone-900 px-3 py-2 text-left text-sm font-semibold">
+                  </th>
+                  <th className="w-1/4 border-r border-stone-200 px-4 py-3 text-left text-sm font-semibold text-stone-700">
                   Buildings
-                </th>
-                <th className="w-1/4 border-r border-stone-900 px-3 py-2 text-left text-sm font-semibold">
+                  </th>
+                  <th className="w-1/4 border-r border-stone-200 px-4 py-3 text-left text-sm font-semibold text-stone-700">
                   Floors
-                </th>
-                <th className="w-1/4 px-3 py-2 text-left text-sm font-semibold">
+                  </th>
+                  <th className="w-1/4 px-4 py-3 text-left text-sm font-semibold text-stone-700">
                   Units
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, index) => {
-                const prev = index > 0 ? rows[index - 1] : undefined;
-                const showProject = !prev || prev.projectKey !== row.projectKey;
-                const showBuilding = !prev || prev.buildingKey !== row.buildingKey;
-                const showFloor = !prev || prev.floorKey !== row.floorKey;
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, index) => {
+                  const prev = index > 0 ? rows[index - 1] : undefined;
+                  const showProject = !prev || prev.projectKey !== row.projectKey;
+                  const showBuilding = !prev || prev.buildingKey !== row.buildingKey;
+                  const showFloor = !prev || prev.floorKey !== row.floorKey;
 
-                return (
-                  <tr key={`${row.projectKey}|${row.buildingKey}|${row.floorKey}|u:${row.unit?.id ?? index}`} className="border-b border-stone-200 align-top last:border-b-0">
-                    {showProject ? (
-                      <td
-                        rowSpan={spanMaps.projectSpans.get(row.projectKey) ?? 1}
-                        className="border-r border-stone-900 px-3 py-2"
-                      >
-                        <div className="text-sm font-medium text-stone-900">
-                          {safeName(row.project.name, `Project #${String(row.project.id ?? index + 1)}`)}
-                        </div>
-                        {row.project.id != null ? (
-                          <Link
-                            className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
-                            to={`/properties/${String(row.project.id)}`}
-                          >
-                            Open project detail
-                          </Link>
-                        ) : null}
-                      </td>
-                    ) : null}
+                  return (
+                    <tr
+                      key={`${row.projectKey}|${row.buildingKey}|${row.floorKey}|u:${row.unit?.id ?? index}`}
+                      className="border-b border-stone-100 align-top last:border-b-0"
+                    >
+                      {showProject ? (
+                        <td
+                          rowSpan={spanMaps.projectSpans.get(row.projectKey) ?? 1}
+                          className="border-r border-stone-200 px-4 py-3"
+                        >
+                          <div className="text-sm font-medium text-stone-900">
+                            {safeName(row.project.name, `Project #${String(row.project.id ?? index + 1)}`)}
+                          </div>
+                          {row.project.id != null ? (
+                            <Link
+                              className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
+                              to={`/properties/${String(row.project.id)}`}
+                            >
+                              Open project detail
+                            </Link>
+                          ) : null}
+                        </td>
+                      ) : null}
 
-                    {showBuilding ? (
-                      <td
-                        rowSpan={spanMaps.buildingSpans.get(row.buildingKey) ?? 1}
-                        className="border-r border-stone-900 px-3 py-2"
-                      >
-                        <div className="text-sm font-medium text-stone-900">
-                          {row.building
-                            ? safeName(row.building.name, `Building #${String(row.building.id ?? index + 1)}`)
-                            : "—"}
-                        </div>
-                        {row.project.id != null && row.building?.id != null ? (
-                          <Link
-                            className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
-                            to={`/properties/${String(row.project.id)}/buildings/${String(row.building.id)}`}
-                          >
-                            Open building detail
-                          </Link>
-                        ) : null}
-                      </td>
-                    ) : null}
+                      {showBuilding ? (
+                        <td
+                          rowSpan={spanMaps.buildingSpans.get(row.buildingKey) ?? 1}
+                          className="border-r border-stone-200 px-4 py-3"
+                        >
+                          <div className="text-sm font-medium text-stone-900">
+                            {row.building
+                              ? safeName(row.building.name, `Building #${String(row.building.id ?? index + 1)}`)
+                              : "—"}
+                          </div>
+                          {row.project.id != null && row.building?.id != null ? (
+                            <Link
+                              className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
+                              to={`/properties/${String(row.project.id)}/buildings/${String(row.building.id)}`}
+                            >
+                              Open building detail
+                            </Link>
+                          ) : null}
+                        </td>
+                      ) : null}
 
-                    {showFloor ? (
-                      <td
-                        rowSpan={spanMaps.floorSpans.get(row.floorKey) ?? 1}
-                        className="border-r border-stone-900 px-3 py-2"
-                      >
+                      {showFloor ? (
+                        <td
+                          rowSpan={spanMaps.floorSpans.get(row.floorKey) ?? 1}
+                          className="border-r border-stone-200 px-4 py-3"
+                        >
+                          <div className="text-sm font-medium text-stone-900">
+                            {row.floor
+                              ? safeName(row.floor.name, `Floor #${String(row.floor.id ?? index + 1)}`)
+                              : "—"}
+                          </div>
+                          {row.project.id != null &&
+                          row.building?.id != null &&
+                          row.floor?.id != null ? (
+                            <Link
+                              className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
+                              to={`/properties/${String(row.project.id)}/buildings/${String(row.building.id)}/floors/${String(row.floor.id)}`}
+                            >
+                              Open floor detail
+                            </Link>
+                          ) : null}
+                        </td>
+                      ) : null}
+
+                      <td className="px-4 py-3">
                         <div className="text-sm font-medium text-stone-900">
-                          {row.floor
-                            ? safeName(row.floor.name, `Floor #${String(row.floor.id ?? index + 1)}`)
+                          {row.unit
+                            ? safeName(row.unit.name, `Unit #${String(row.unit.id ?? index + 1)}`)
                             : "—"}
                         </div>
                         {row.project.id != null &&
                         row.building?.id != null &&
-                        row.floor?.id != null ? (
+                        row.floor?.id != null &&
+                        row.unit?.id != null ? (
                           <Link
                             className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
-                            to={`/properties/${String(row.project.id)}/buildings/${String(row.building.id)}/floors/${String(row.floor.id)}`}
+                            to={`/properties/${String(row.project.id)}/buildings/${String(row.building.id)}/floors/${String(row.floor.id)}/units/${String(row.unit.id)}`}
                           >
-                            Open floor detail
+                            Open unit detail
                           </Link>
                         ) : null}
                       </td>
-                    ) : null}
-
-                    <td className="px-3 py-2">
-                      <div className="text-sm font-medium text-stone-900">
-                        {row.unit
-                          ? safeName(row.unit.name, `Unit #${String(row.unit.id ?? index + 1)}`)
-                          : "—"}
-                      </div>
-                      {row.project.id != null &&
-                      row.building?.id != null &&
-                      row.floor?.id != null &&
-                      row.unit?.id != null ? (
-                        <Link
-                          className="mt-1 inline-block text-xs font-medium text-primary hover:underline"
-                          to={`/properties/${String(row.project.id)}/buildings/${String(row.building.id)}/floors/${String(row.floor.id)}/units/${String(row.unit.id)}`}
-                        >
-                          Open unit detail
-                        </Link>
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <PaginationBar
+            pageNumber={page}
+            pageSize={pageSize}
+            totalPages={hierarchyQuery.data?.totalPages ?? 1}
+            totalCount={hierarchyQuery.data?.totalCount ?? 0}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[5, 10, 20, 50]}
+            isLoading={hierarchyQuery.isFetching}
+          />
         </div>
       )}
     </div>

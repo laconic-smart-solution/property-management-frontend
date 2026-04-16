@@ -6,7 +6,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Eye, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { PrtyFloorDto } from "@property-management/shared/types/prty-api.types";
 
@@ -40,7 +40,10 @@ export function FloorActionsMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
         <DropdownMenuItem asChild>
-          <Link to={toFloor}>View</Link>
+          <Link to={toFloor}>
+            <Eye className="size-4" />
+            View
+          </Link>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onEdit(floor)}>
           <Pencil className="size-4" />

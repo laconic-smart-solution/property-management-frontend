@@ -36,6 +36,6 @@ export function useDocumentsPageable(
     enabled:
       options?.enabled !== false &&
       Number.isFinite(req.filter.entityId) &&
-      req.filter.entityId > 0,
+      req.filter.entityId >= 0,
   });
 }

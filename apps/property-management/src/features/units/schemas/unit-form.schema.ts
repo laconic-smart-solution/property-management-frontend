@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { zFieldNumber } from "@property-management/lib/zod-numeric";
 
+const optionalNumberField = z
+  .string()
+  .trim()
+  .optional()
+  .refine((v) => v == null || v === "" || (Number.isFinite(Number(v)) && Number(v) >= 0), {
+    message: "Must be a number >= 0",
+  })
+  .transform((v) => (v == null || v === "" ? undefined : Number(v)));
+
 export const unitFormSchema = z.object({
   code: z.string().trim().min(1, "Code is required"),
   name: z.string().trim().min(1, "Name is required"),
@@ -8,6 +17,9 @@ export const unitFormSchema = z.object({
   capacity: zFieldNumber(0),
   totalAreaSqm: zFieldNumber(0),
   pricePerMinute: zFieldNumber(0),
+  minimumReservationTimeHours: optionalNumberField,
+  availableFromTime: z.string().trim().optional(),
+  availableToTime: z.string().trim().optional(),
   reservable: z.boolean(),
   bookable: z.boolean(),
   needApproval: z.boolean(),

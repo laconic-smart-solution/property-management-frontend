@@ -472,12 +472,12 @@ export function ProjectListPage() {
                 title="No projects match"
                 description="Try another page, search, or filters—or create a project."
               />
-              <div className="flex justify-center">
+              {/* <div className="flex justify-center">
                 <Button type="button" onClick={openCreate}>
                   <Plus className="size-4" />
                   Add your first project
                 </Button>
-              </div>
+              </div> */}
             </div>
           }
         />

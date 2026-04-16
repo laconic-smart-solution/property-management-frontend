@@ -9,9 +9,9 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui";
-import { Building2, Layers3, Plus, Shapes } from "lucide-react";
+import { Building2, Layers3, Pencil, Plus, Shapes, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import { type Column } from "@property-management/components/DataTable";
 import { PageHeader } from "@property-management/components/PageHeader";
@@ -29,10 +29,14 @@ import {
   useDeletePrtyBuilding,
   usePrtyBuildingsPage,
 } from "@property-management/shared/queries/prty-building.query";
-import { usePrtyProject } from "@property-management/shared/queries/prty-project.query";
+import {
+  useDeletePrtyProject,
+  usePrtyProject,
+} from "@property-management/shared/queries/prty-project.query";
 import type { PrtyBuildingDto } from "@property-management/shared/types/prty-api.types";
 
 export function ProjectDetailPage() {
+  const navigate = useNavigate();
   const { projectId: projectIdParam = "" } = useParams();
   const projectId = parseRouteId(projectIdParam);
 
@@ -56,6 +60,7 @@ export function ProjectDetailPage() {
   );
 
   const deleteBuilding = useDeletePrtyBuilding();
+  const deleteProject = useDeletePrtyProject();
 
   const projectBuildings = buildingsPageQuery.data?.data ?? [];
 
@@ -65,6 +70,7 @@ export function ProjectDetailPage() {
     useState<PrtyBuildingDto | null>(null);
   const [buildingPendingDelete, setBuildingPendingDelete] =
     useState<PrtyBuildingDto | null>(null);
+  const [projectPendingDelete, setProjectPendingDelete] = useState(false);
 
   if (projectId === undefined) {
     return (
@@ -222,7 +228,16 @@ export function ProjectDetailPage() {
               variant="outline"
               onClick={() => setProjectModal(true)}
             >
+              <Pencil className="size-4" />
               Edit Project
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setProjectPendingDelete(true)}
+            >
+              <Trash2 className="size-4" />
+              Delete Project
             </Button>
             <Button type="button" onClick={openAddBuilding}>
               <Plus className="size-4" />
@@ -233,16 +248,15 @@ export function ProjectDetailPage() {
       />
 
       <Tabs defaultValue="overview">
-        <TabsList className="flex w-full justify-start h-auto gap-2 rounded-none border-0 border-b border-stone-200 bg-transparent p-0 pb-2">
+        <TabsList className="inline-flex h-auto justify-start gap-1 rounded-lg border border-stone-200 bg-stone-50 p-1">
           {[
             { id: "overview", label: "Overview" },
-            { id: "documents", label: "Documents" },
             { id: "buildings", label: "Buildings" },
           ].map((t) => (
             <TabsTrigger
               key={t.id}
               value={t.id}
-              // className="rounded-md px-3 py-1.5 text-sm font-medium text-stone-600 shadow-none ring-offset-white transition-colors hover:bg-stone-100 data-[state=active]:bg-stone-900 data-[state=active]:text-white data-[state=active]:shadow-none"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:bg-white/80 hover:text-stone-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
             >
               {t.label}
             </TabsTrigger>
@@ -315,12 +329,7 @@ export function ProjectDetailPage() {
               icon={Shapes}
             />
           </div>
-        </TabsContent>
 
-        <TabsContent
-          value="documents"
-          className="mt-6 space-y-4 focus-visible:ring-0"
-        >
           <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
             <DocumentManager
               entityType="PROJECT"
@@ -376,6 +385,20 @@ export function ProjectDetailPage() {
         }}
         projectId={pid}
         editing={buildingFormEditing}
+      />
+
+      <ConfirmAlertDialog
+        open={projectPendingDelete}
+        onOpenChange={setProjectPendingDelete}
+        title="Delete project?"
+        description={`Remove “${pr.name ?? "this project"}”? This cannot be undone.`}
+        confirmLabel="Delete"
+        destructive
+        pending={deleteProject.isPending}
+        onConfirm={async () => {
+          await deleteProject.mutateAsync(pid);
+          void navigate("/properties");
+        }}
       />
 
       <ConfirmAlertDialog

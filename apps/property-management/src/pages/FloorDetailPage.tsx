@@ -17,9 +17,9 @@ import {
   TabsTrigger,
 } from "@repo/ui";
 import { FloorPlanTab } from "@property-management/features/floor-plan/components/FloorPlanTab";
-import { Check, LayoutGrid, Package, X } from "lucide-react";
+import { Check, LayoutGrid, Package, Pencil, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { AppDrawer, DrawerFooterActions } from "@property-management/components/AppDrawer";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import { type Column } from "@property-management/components/DataTable";
@@ -28,11 +28,15 @@ import { PageHeader } from "@property-management/components/PageHeader";
 import { ServerPagedTable } from "@property-management/components/ServerPagedTable";
 import { StatusBadge } from "@property-management/components/StatusBadge";
 import { UnitActionsMenu } from "@property-management/features/units/components/UnitActionsMenu";
+import { FloorFormDialog } from "@property-management/features/floors/components/FloorFormDialog";
 import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
 import { usePrtyBuilding } from "@property-management/shared/queries/prty-building.query";
-import { usePrtyFloor } from "@property-management/shared/queries/prty-floor.query";
+import {
+  useDeletePrtyFloor,
+  usePrtyFloor,
+} from "@property-management/shared/queries/prty-floor.query";
 import { usePrtyProject } from "@property-management/shared/queries/prty-project.query";
 import {
   useDeletePrtyUnit,
@@ -75,6 +79,9 @@ function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
     capacity: u.capacity,
     totalAreaSqm: u.totalAreaSqm,
     pricePerMinute: u.pricePerMinute,
+    minimumReservationTimeHours: u.minimumReservationTimeHours,
+    availableFromTime: u.availableFromTime,
+    availableToTime: u.availableToTime,
     reservable: u.reservable ?? false,
     bookable: u.bookable ?? false,
     needApproval: u.needApproval ?? false,
@@ -83,6 +90,7 @@ function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
 }
 
 export function FloorDetailPage() {
+  const navigate = useNavigate();
   const {
     projectId: projectIdParam = "",
     buildingId: buildingIdParam = "",
@@ -100,9 +108,11 @@ export function FloorDetailPage() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | UnitStatus>("ALL");
 
   const [drawerUnitId, setDrawerUnitId] = useState<number | null>(null);
+  const [floorFormOpen, setFloorFormOpen] = useState(false);
   const [unitFormOpen, setUnitFormOpen] = useState(false);
   const [unitFormEditing, setUnitFormEditing] = useState<PrtyUnitDto | null>(null);
   const [unitToDelete, setUnitToDelete] = useState<PrtyUnitDto | null>(null);
+  const [floorToDelete, setFloorToDelete] = useState(false);
 
   const projectQuery = usePrtyProject(projectId);
   const buildingQuery = usePrtyBuilding(buildingId);
@@ -143,6 +153,7 @@ export function FloorDetailPage() {
   });
 
   const updateUnit = useUpdatePrtyUnit();
+  const deleteFloor = useDeletePrtyFloor();
   const deleteUnit = useDeletePrtyUnit();
 
   const floorUnits = useMemo(() => {
@@ -437,6 +448,11 @@ export function FloorDetailPage() {
       cell: (r) => (
         <UnitActionsMenu
           unit={r}
+          toUnitDetail={
+            r.id != null
+              ? `/properties/${String(pid)}/buildings/${String(bid)}/floors/${String(fid)}/units/${String(r.id)}`
+              : undefined
+          }
           onEdit={openEditUnit}
           onRequestDelete={setUnitToDelete}
           onToggleDisable={(u) => void toggleDisable(u)}
@@ -467,25 +483,38 @@ export function FloorDetailPage() {
             <StatusBadge>{fl.status}</StatusBadge>
           </span>
         }
-        actions={null}
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={() => setFloorFormOpen(true)}>
+              <Pencil className="size-4" />
+              Edit Floor
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setFloorToDelete(true)}
+            >
+              <Trash2 className="size-4" />
+              Delete Floor
+            </Button>
+          </>
+        }
       />
 
       <Tabs defaultValue="units">
-        <TabsList className="flex justify-start h-auto gap-2 rounded-none border-0 border-b border-stone-200 bg-transparent p-0 pb-2">
+        <TabsList className="inline-flex h-auto justify-start gap-1 rounded-lg border border-stone-200 bg-stone-50 p-1">
           {[
             { id: "units", label: "Units" },
             { id: "floor-plan", label: "Floor plan" },
-            { id: "documents", label: "Documents" },
           ].map((t) => (
-            <TabsTrigger key={t.id} value={t.id}>
+            <TabsTrigger
+              key={t.id}
+              value={t.id}
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:bg-white/80 hover:text-stone-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+            >
               {t.id === "floor-plan" ? (
                 <span className="inline-flex items-center gap-1.5">
-                  <LayoutGrid className="size-4 text-stone-500" />
-                  {t.label}
-                </span>
-              ) : t.id === "documents" ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <Package className="size-4 text-stone-500" />
+                  <LayoutGrid className="size-4" />
                   {t.label}
                 </span>
               ) : (
@@ -616,29 +645,24 @@ export function FloorDetailPage() {
           />
         }
       />
+
+      <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+        <DocumentManager
+          entityType="FLOOR"
+          entityId={fid}
+          title="Floor documents"
+          uploadedBy={documentUploadedBy}
+          paginationPageParam="floorDocPage"
+          paginationPageSizeParam="floorDocPageSize"
+        />
+      </div>
         </TabsContent>
 
         <TabsContent
           value="floor-plan"
           className="mt-6 focus-visible:ring-0"
         >
-          <FloorPlanTab floor={fl} buildingId={bid} />
-        </TabsContent>
-
-        <TabsContent
-          value="documents"
-          className="mt-6 space-y-4 focus-visible:ring-0"
-        >
-          <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
-            <DocumentManager
-              entityType="FLOOR"
-              entityId={fid}
-              title="Floor documents"
-              uploadedBy={documentUploadedBy}
-              paginationPageParam="floorDocPage"
-              paginationPageSizeParam="floorDocPageSize"
-            />
-          </div>
+          <FloorPlanTab floor={fl} buildingId={bid} units={floorUnits} />
         </TabsContent>
 
       </Tabs>
@@ -818,6 +842,27 @@ export function FloorDetailPage() {
         }}
         floorId={fid}
         editing={unitFormEditing}
+      />
+
+      <FloorFormDialog
+        open={floorFormOpen}
+        onOpenChange={setFloorFormOpen}
+        buildingId={bid}
+        editing={fl}
+      />
+
+      <ConfirmAlertDialog
+        open={floorToDelete}
+        onOpenChange={setFloorToDelete}
+        title="Delete floor?"
+        description={`Remove “${fl.displayName ?? "this floor"}”? Units on this floor may need to be removed first.`}
+        confirmLabel="Delete"
+        destructive
+        pending={deleteFloor.isPending}
+        onConfirm={async () => {
+          await deleteFloor.mutateAsync(fid);
+          void navigate(`/properties/${String(pid)}/buildings/${String(bid)}`);
+        }}
       />
 
       <ConfirmAlertDialog

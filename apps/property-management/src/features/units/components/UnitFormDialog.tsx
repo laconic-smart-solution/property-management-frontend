@@ -50,6 +50,11 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       }));
   }, [unitTypes.data]);
 
+  function toTimeInputValue(v: string | undefined): string {
+    if (!v) return "";
+    return v.length >= 5 ? v.slice(0, 5) : v;
+  }
+
   const form = useForm<z.input<typeof unitFormSchema>, unknown, UnitFormValues>({
     resolver: zodResolver(unitFormSchema) as Resolver<
       z.input<typeof unitFormSchema>,
@@ -63,6 +68,9 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       capacity: "1",
       totalAreaSqm: "10",
       pricePerMinute: "0",
+      minimumReservationTimeHours: "",
+      availableFromTime: "",
+      availableToTime: "",
       reservable: true,
       bookable: true,
       needApproval: false,
@@ -84,6 +92,12 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
         capacity: String(editing.capacity ?? 0),
         totalAreaSqm: String(editing.totalAreaSqm ?? 0),
         pricePerMinute: String(editing.pricePerMinute ?? 0),
+        minimumReservationTimeHours:
+          editing.minimumReservationTimeHours != null
+            ? String(editing.minimumReservationTimeHours)
+            : "",
+        availableFromTime: toTimeInputValue(editing.availableFromTime),
+        availableToTime: toTimeInputValue(editing.availableToTime),
         reservable: editing.reservable ?? false,
         bookable: editing.bookable ?? false,
         needApproval: editing.needApproval ?? false,
@@ -98,6 +112,9 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       capacity: "1",
       totalAreaSqm: "10",
       pricePerMinute: "0",
+      minimumReservationTimeHours: "",
+      availableFromTime: "",
+      availableToTime: "",
       reservable: true,
       bookable: true,
       needApproval: false,
@@ -119,6 +136,9 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       capacity: values.capacity,
       totalAreaSqm: values.totalAreaSqm,
       pricePerMinute: values.pricePerMinute,
+      minimumReservationTimeHours: values.minimumReservationTimeHours,
+      availableFromTime: values.availableFromTime || undefined,
+      availableToTime: values.availableToTime || undefined,
       reservable: values.reservable,
       bookable: values.bookable,
       needApproval: values.needApproval,
@@ -189,6 +209,24 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             label="Price per minute"
             required
             type="number"
+          />
+          <FormTextInput
+            form={formForFields}
+            name="minimumReservationTimeHours"
+            label="Minimum reservation time (hours)"
+            type="number"
+          />
+          <FormTextInput
+            form={formForFields}
+            name="availableFromTime"
+            label="Available from"
+            type="time"
+          />
+          <FormTextInput
+            form={formForFields}
+            name="availableToTime"
+            label="Available to"
+            type="time"
           />
           <FormField
             control={formForFields.control}

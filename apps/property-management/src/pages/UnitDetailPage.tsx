@@ -1,19 +1,27 @@
 import { readSessionFromCookies } from "@repo/auth-shared";
 import { DocumentManager } from "@repo/document-manager";
-import { ErrorState, Skeleton } from "@repo/ui";
-import { Link, useParams } from "react-router-dom";
+import { Button, ErrorState, Skeleton } from "@repo/ui";
+import { Pencil, Trash2 } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import { PageHeader } from "@property-management/components/PageHeader";
 import { StatusBadge } from "@property-management/components/StatusBadge";
+import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
 import { usePrtyBuilding } from "@property-management/shared/queries/prty-building.query";
 import { usePrtyFloor } from "@property-management/shared/queries/prty-floor.query";
 import { usePrtyProject } from "@property-management/shared/queries/prty-project.query";
-import { usePrtyUnit } from "@property-management/shared/queries/prty-unit.query";
+import {
+  useDeletePrtyUnit,
+  usePrtyUnit,
+} from "@property-management/shared/queries/prty-unit.query";
 import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-type.query";
 import { UnitImageGallery } from "@property-management/features/units/components/UnitImageGallery";
+import { useState } from "react";
 
 export function UnitDetailPage() {
+  const navigate = useNavigate();
   const {
     projectId: projectIdParam = "",
     buildingId: buildingIdParam = "",
@@ -31,6 +39,9 @@ export function UnitDetailPage() {
   const floorQuery = usePrtyFloor(floorId);
   const unitQuery = usePrtyUnit(unitId);
   const unitTypesQuery = usePrtyUnitTypes();
+  const deleteUnit = useDeletePrtyUnit();
+  const [unitFormOpen, setUnitFormOpen] = useState(false);
+  const [unitToDelete, setUnitToDelete] = useState(false);
 
   if (projectId == null || buildingId == null || floorId == null || unitId == null) {
     return (
@@ -143,6 +154,7 @@ export function UnitDetailPage() {
 
   const sessionUser = readSessionFromCookies()?.user;
   const documentUploadedBy = sessionUser?.name ?? sessionUser?.email ?? "";
+  const uid = unit.id!;
 
   return (
     <div className="space-y-6">
@@ -166,7 +178,22 @@ export function UnitDetailPage() {
             <StatusBadge>{unit.status}</StatusBadge>
           </span>
         }
-        actions={null}
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={() => setUnitFormOpen(true)}>
+              <Pencil className="size-4" />
+              Edit Unit
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setUnitToDelete(true)}
+            >
+              <Trash2 className="size-4" />
+              Delete Unit
+            </Button>
+          </>
+        }
       />
 
       <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
@@ -188,6 +215,28 @@ export function UnitDetailPage() {
             <dt className="text-xs uppercase tracking-wide text-stone-500">Area</dt>
             <dd className="text-sm font-medium text-stone-900">{unit.totalAreaSqm} sqm</dd>
           </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-stone-500">Available from</dt>
+            <dd className="text-sm font-medium text-stone-900">
+              {unit.availableFromTime ? unit.availableFromTime.slice(0, 5) : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-stone-500">Available to</dt>
+            <dd className="text-sm font-medium text-stone-900">
+              {unit.availableToTime ? unit.availableToTime.slice(0, 5) : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-stone-500">
+              Minimum reservation time
+            </dt>
+            <dd className="text-sm font-medium text-stone-900">
+              {unit.minimumReservationTimeHours != null
+                ? `${unit.minimumReservationTimeHours} hour(s)`
+                : "—"}
+            </dd>
+          </div>
         </dl>
       </div>
 
@@ -198,13 +247,36 @@ export function UnitDetailPage() {
       <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
         <DocumentManager
           entityType="UNIT"
-          entityId={unit.id}
+          entityId={uid}
           title="Unit documents"
           uploadedBy={documentUploadedBy}
           paginationPageParam="unitDocPage"
           paginationPageSizeParam="unitDocPageSize"
         />
       </div>
+
+      <UnitFormDialog
+        open={unitFormOpen}
+        onOpenChange={setUnitFormOpen}
+        floorId={fl.id}
+        editing={unit}
+      />
+
+      <ConfirmAlertDialog
+        open={unitToDelete}
+        onOpenChange={setUnitToDelete}
+        title="Delete unit?"
+        description={`Remove “${unit.name ?? unit.code ?? "this unit"}”?`}
+        confirmLabel="Delete"
+        destructive
+        pending={deleteUnit.isPending}
+        onConfirm={async () => {
+          await deleteUnit.mutateAsync(uid);
+          void navigate(
+            `/properties/${String(pr.id)}/buildings/${String(bd.id)}/floors/${String(fl.id)}`,
+          );
+        }}
+      />
     </div>
   );
 }

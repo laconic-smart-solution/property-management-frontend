@@ -17,6 +17,11 @@ function statusLabel(s: UnitStatus): string {
   return s.charAt(0) + s.slice(1).toLowerCase();
 }
 
+function toTimeInputValue(v: string | undefined): string {
+  if (!v) return "";
+  return v.length >= 5 ? v.slice(0, 5) : v;
+}
+
 type Props = {
   selectedBlock: BlockData | null;
   selectedGroupBlocks: BlockData[];
@@ -141,6 +146,55 @@ export function FloorPlanSelectedUnitForm({
             onChange={(e) =>
               updateGroupUnitData({
                 price_per_minute: Math.max(0, Number(e.target.value) || 0),
+              })
+            }
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="fp-min-res-hours" className="text-xs">
+            Minimum reservation time (hours)
+          </Label>
+          <Input
+            id="fp-min-res-hours"
+            type="number"
+            min={0}
+            step="0.25"
+            value={form.minimum_reservation_time_hours ?? ""}
+            onChange={(e) => {
+              const raw = e.target.value;
+              updateGroupUnitData({
+                minimum_reservation_time_hours:
+                  raw === "" ? undefined : Math.max(0, Number(raw) || 0),
+              });
+            }}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="fp-available-from" className="text-xs">
+            Available from
+          </Label>
+          <Input
+            id="fp-available-from"
+            type="time"
+            value={toTimeInputValue(form.available_from_time)}
+            onChange={(e) =>
+              updateGroupUnitData({
+                available_from_time: e.target.value,
+              })
+            }
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="fp-available-to" className="text-xs">
+            Available to
+          </Label>
+          <Input
+            id="fp-available-to"
+            type="time"
+            value={toTimeInputValue(form.available_to_time)}
+            onChange={(e) =>
+              updateGroupUnitData({
+                available_to_time: e.target.value,
               })
             }
           />

@@ -242,7 +242,7 @@ export function UnitImageGallery({ unitId, uploadedBy }: UnitImageGalleryProps) 
       ) : null}
 
       {!unitImagesQuery.isPending && !unitImagesQuery.isError && galleryItems.length > 0 ? (
-        <div className="columns-1 gap-3 sm:columns-2 lg:columns-3">
+        <div className="columns-1 gap-3 sm:columns-2 lg:columns-4">
           {galleryItems.map((item) => (
             <article
               key={item.image.id}
