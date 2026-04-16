@@ -27,6 +27,13 @@ export function BookingsPage() {
     : null;
 
   const t = todayIso();
+  const all = useMemo(
+    () =>
+      [...rows].sort((a, b) =>
+        b.booking_date.localeCompare(a.booking_date),
+      ),
+    [rows],
+  );
   const upcoming = useMemo(
     () => rows.filter((b) => tabUpcomingFilter(b) && b.booking_date >= t),
     [rows, t],
@@ -84,12 +91,16 @@ export function BookingsPage() {
   }
 
   return (
-    <Tabs defaultValue="upcoming" className="w-full">
+    <Tabs defaultValue="all" className="w-full">
       <TabsList className="mb-4 w-full justify-start overflow-x-auto">
+        <TabsTrigger value="all">All</TabsTrigger>
         <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
         <TabsTrigger value="past">Past</TabsTrigger>
         <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
       </TabsList>
+      <TabsContent value="all" className="space-y-3">
+        {renderList(all)}
+      </TabsContent>
       <TabsContent value="upcoming" className="space-y-3">
         {renderList(upcoming)}
       </TabsContent>

@@ -1,0 +1,425 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "OpenAPI definition", "version": "v0" },
+  "servers": [
+    {
+      "url": "http://192.168.23.224:8090",
+      "description": "Generated server url"
+    }
+  ],
+  "paths": {
+    "/api/comm/v1/announcements/{id}": {
+      "get": {
+        "tags": ["Communication Announcements"],
+        "summary": "Get communication announcement by id",
+        "operationId": "getById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "format": "int64" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCommAnnouncementDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Communication Announcements"],
+        "summary": "Update communication announcement",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "format": "int64" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateRequest" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCommAnnouncementDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Communication Announcements"],
+        "summary": "Delete communication announcement",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer", "format": "int64" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": { "$ref": "#/components/schemas/ApiResponseVoid" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comm/v1/notifications/pageable": {
+      "post": {
+        "tags": ["Communication Notifications"],
+        "summary": "List communication notifications (paginated)",
+        "operationId": "page",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommNotificationPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommNotificationDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comm/v1/announcements": {
+      "get": {
+        "tags": ["Communication Announcements"],
+        "summary": "List all communication announcements",
+        "operationId": "getAll",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommAnnouncementDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Communication Announcements"],
+        "summary": "Create communication announcement",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateRequest" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCommAnnouncementDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comm/v1/announcements/pageable": {
+      "post": {
+        "tags": ["Communication Announcements"],
+        "summary": "List communication announcements (paginated)",
+        "operationId": "page_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommAnnouncementPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommAnnouncementDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "UpdateRequest": {
+        "type": "object",
+        "properties": {
+          "projectId": { "type": "integer", "format": "int64" },
+          "createdBy": { "type": "integer", "format": "int64" },
+          "title": { "type": "string", "minLength": 1 },
+          "body": { "type": "string", "minLength": 1 },
+          "priority": {
+            "type": "string",
+            "enum": ["NORMAL", "IMPORTANT", "URGENT"]
+          },
+          "targetAudience": {
+            "type": "string",
+            "enum": ["ALL_TENANTS", "OWNERS", "STAFF"]
+          },
+          "publishDate": { "type": "string", "format": "date" },
+          "expiryDate": { "type": "string", "format": "date" },
+          "status": {
+            "type": "string",
+            "enum": ["DRAFT", "PUBLISHED", "EXPIRED"]
+          }
+        },
+        "required": [
+          "body",
+          "createdBy",
+          "priority",
+          "projectId",
+          "publishDate",
+          "status",
+          "targetAudience",
+          "title"
+        ]
+      },
+      "ApiResponseCommAnnouncementDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "code": { "type": "integer", "format": "int32" },
+          "message": { "type": "string" },
+          "data": { "$ref": "#/components/schemas/CommAnnouncementDto" },
+          "meta": {}
+        }
+      },
+      "CommAnnouncementDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "projectId": { "type": "integer", "format": "int64" },
+          "createdBy": { "type": "integer", "format": "int64" },
+          "title": { "type": "string" },
+          "body": { "type": "string" },
+          "priority": {
+            "type": "string",
+            "enum": ["NORMAL", "IMPORTANT", "URGENT"]
+          },
+          "targetAudience": {
+            "type": "string",
+            "enum": ["ALL_TENANTS", "OWNERS", "STAFF"]
+          },
+          "publishDate": { "type": "string", "format": "date" },
+          "expiryDate": { "type": "string", "format": "date" },
+          "status": {
+            "type": "string",
+            "enum": ["DRAFT", "PUBLISHED", "EXPIRED"]
+          }
+        }
+      },
+      "CommNotificationFilter": {
+        "type": "object",
+        "properties": {
+          "recipientAuthServerUserId": { "type": "string" },
+          "type": { "type": "string", "enum": ["BOOKING_STATUS"] },
+          "status": { "type": "string", "enum": ["UNREAD", "READ"] },
+          "sourceService": { "type": "string" },
+          "eventType": { "type": "string" },
+          "referenceId": { "type": "string" },
+          "relatedEntityType": { "type": "string" },
+          "relatedEntityId": { "type": "integer", "format": "int64" },
+          "websocketPushed": { "type": "boolean" }
+        }
+      },
+      "CommNotificationPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": { "type": "integer", "format": "int32", "minimum": 1 },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": { "type": "string" },
+          "sortOrder": { "type": "string", "enum": ["ASC", "DESC"] },
+          "filter": { "$ref": "#/components/schemas/CommNotificationFilter" }
+        }
+      },
+      "ApiResponseListCommNotificationDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "code": { "type": "integer", "format": "int32" },
+          "message": { "type": "string" },
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CommNotificationDto" }
+          },
+          "meta": {}
+        }
+      },
+      "CommNotificationDto": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "recipientAuthServerUserId": { "type": "string" },
+          "title": { "type": "string" },
+          "body": { "type": "string" },
+          "type": { "type": "string", "enum": ["BOOKING_STATUS"] },
+          "status": { "type": "string", "enum": ["UNREAD", "READ"] },
+          "sourceService": { "type": "string" },
+          "eventType": { "type": "string" },
+          "referenceId": { "type": "string" },
+          "relatedEntityType": { "type": "string" },
+          "relatedEntityId": { "type": "integer", "format": "int64" },
+          "payloadJson": { "type": "string" },
+          "websocketPushed": { "type": "boolean" }
+        }
+      },
+      "CreateRequest": {
+        "type": "object",
+        "properties": {
+          "projectId": { "type": "integer", "format": "int64" },
+          "createdBy": { "type": "integer", "format": "int64" },
+          "title": { "type": "string", "minLength": 1 },
+          "body": { "type": "string", "minLength": 1 },
+          "priority": {
+            "type": "string",
+            "enum": ["NORMAL", "IMPORTANT", "URGENT"]
+          },
+          "targetAudience": {
+            "type": "string",
+            "enum": ["ALL_TENANTS", "OWNERS", "STAFF"]
+          },
+          "publishDate": { "type": "string", "format": "date" },
+          "expiryDate": { "type": "string", "format": "date" },
+          "status": {
+            "type": "string",
+            "enum": ["DRAFT", "PUBLISHED", "EXPIRED"]
+          }
+        },
+        "required": [
+          "body",
+          "createdBy",
+          "priority",
+          "projectId",
+          "publishDate",
+          "status",
+          "targetAudience",
+          "title"
+        ]
+      },
+      "CommAnnouncementFilter": {
+        "type": "object",
+        "properties": {
+          "projectId": { "type": "integer", "format": "int64" },
+          "createdBy": { "type": "integer", "format": "int64" },
+          "title": { "type": "string" },
+          "priority": {
+            "type": "string",
+            "enum": ["NORMAL", "IMPORTANT", "URGENT"]
+          },
+          "targetAudience": {
+            "type": "string",
+            "enum": ["ALL_TENANTS", "OWNERS", "STAFF"]
+          },
+          "publishDate": { "type": "string", "format": "date" },
+          "expiryDate": { "type": "string", "format": "date" },
+          "status": {
+            "type": "string",
+            "enum": ["DRAFT", "PUBLISHED", "EXPIRED"]
+          }
+        }
+      },
+      "CommAnnouncementPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": { "type": "integer", "format": "int32", "minimum": 1 },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": { "type": "string" },
+          "sortOrder": { "type": "string", "enum": ["ASC", "DESC"] },
+          "filter": { "$ref": "#/components/schemas/CommAnnouncementFilter" }
+        }
+      },
+      "ApiResponseListCommAnnouncementDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "code": { "type": "integer", "format": "int32" },
+          "message": { "type": "string" },
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CommAnnouncementDto" }
+          },
+          "meta": {}
+        }
+      },
+      "ApiResponseVoid": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "code": { "type": "integer", "format": "int32" },
+          "message": { "type": "string" },
+          "data": {},
+          "meta": {}
+        }
+      }
+    }
+  }
+}

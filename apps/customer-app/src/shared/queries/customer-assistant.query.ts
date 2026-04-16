@@ -1,5 +1,4 @@
 import { useMutation } from "@tanstack/react-query";
-import { showToast } from "@repo/ui";
 import { customerAssistantService } from "@customer-app/shared/services/customer-assistant.service";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 import type {
@@ -23,14 +22,6 @@ export function useAskCustomerAssistant() {
 
       return customerAssistantService.askBookingAssistant({
         question: payload.question,
-      });
-    },
-    onError: (error: unknown) => {
-      const message =
-        error instanceof Error ? error.message : "Could not reach booking assistant.";
-      showToast.error({
-        title: "AI assistant unavailable",
-        description: message,
       });
     },
   });

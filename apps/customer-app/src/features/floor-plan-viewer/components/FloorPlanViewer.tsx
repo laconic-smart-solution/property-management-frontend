@@ -197,7 +197,7 @@ export function FloorPlanViewer({
         >
           <div
             className={cn(
-              "min-h-0 min-w-0 overflow-auto rounded-xl border border-border bg-card",
+              "min-h-[60vh] min-w-0 overflow-auto rounded-xl border border-border bg-card",
               !narrow && "flex-[1_1_65%] lg:flex-[1_1_70%]",
               narrow &&
                 "max-h-[55vh] w-full touch-pan-x touch-pan-y touch-pinch-zoom",

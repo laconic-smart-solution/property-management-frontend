@@ -2,7 +2,12 @@ import { parseDate } from "chrono-node";
 import { CalendarIcon } from "lucide-react";
 import type { ComponentProps, HTMLInputTypeAttribute, ReactNode } from "react";
 import { useState } from "react";
-import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
+import type {
+  ControllerProps,
+  FieldValues,
+  Path,
+  UseFormReturn,
+} from "react-hook-form";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Calendar } from "../ui/calendar";
@@ -28,6 +33,7 @@ export type FormDateInputProps<T extends FieldValues> = Omit<
   labelClassName?: string;
   disabled?: boolean;
   disabledDate?: { before?: Date; after?: Date };
+  rules?: ControllerProps<T, Path<T>>["rules"];
 };
 
 function toIsoDate(value: Date): string {
@@ -48,6 +54,7 @@ export function FormDateInput<T extends FieldValues>({
   required,
   disabled,
   disabledDate,
+  rules,
   ...props
 }: FormDateInputProps<T>) {
   const [open, setOpen] = useState(false);
@@ -57,6 +64,7 @@ export function FormDateInput<T extends FieldValues>({
     <FormField
       control={form.control}
       name={name}
+      rules={rules}
       render={({ field }) => {
         const rawValue = field.value as unknown;
         const parsedDate =

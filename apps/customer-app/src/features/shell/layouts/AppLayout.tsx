@@ -3,14 +3,20 @@ import { Outlet } from "react-router-dom";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
 import { UrgentAnnouncementBanner } from "@customer-app/features/announcements/components/UrgentAnnouncementBanner";
 import { BookingAssistantWidget } from "@customer-app/features/faq/components/BookingAssistantWidget";
+import { SiteFooter } from "@customer-app/features/shell/components/SiteFooter";
 import { SiteHeader } from "@customer-app/features/shell/components/SiteHeader";
+import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
+import { useCustomerNotificationSocket } from "@customer-app/shared/hooks/useCustomerNotificationSocket";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
 /**
  * Signed-in / app area: top navigation only (no sidebar, no bottom tab bar).
  */
 export function AppLayout() {
-  const [openAnnouncement, setOpenAnnouncement] = useState<CustomerAnnouncement | null>(null);
+  const session = useAuthSession();
+  useCustomerNotificationSocket(session?.user.id);
+  const [openAnnouncement, setOpenAnnouncement] =
+    useState<CustomerAnnouncement | null>(null);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -28,6 +34,7 @@ export function AppLayout() {
           if (!next) setOpenAnnouncement(null);
         }}
       />
+      <SiteFooter variant="app" />
       <BookingAssistantWidget />
     </div>
   );

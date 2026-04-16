@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState } from "react";
+import { createSocket } from "@customer-app/shared/api/socket";
+import { useCustomerNotificationStore } from "@customer-app/shared/providers/customer-notification.store";
+import { customerNotificationService } from "@customer-app/shared/services/customer-notification.service";
+import type { CustomerNotification } from "@customer-app/shared/types/customer-notification.types";
+
+const MAX_RETRIES = 5;
+const REFRESH_INTERVAL_MS = 60_000;
+
+function toNotificationPayload(raw: unknown): CustomerNotification | null {
+  if (!raw || typeof raw !== "object") return null;
+  const container = raw as { data?: unknown; event?: unknown };
+  const candidate =
+    container.event && container.data && typeof container.data === "object"
+      ? container.data
+      : raw;
+  if (!candidate || typeof candidate !== "object") return null;
+  const row = candidate as Partial<CustomerNotification>;
+  if (typeof row.id !== "number" || !Number.isFinite(row.id)) return null;
+  return row as CustomerNotification;
+}
+
+export function useCustomerNotificationSocket(
+  authServerUserId: string | undefined,
+) {
+  const userId = String(authServerUserId ?? "");
+  const socketRef = useRef<WebSocket | null>(null);
+  const retryCountRef = useRef(0);
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const refreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const [isConnected, setIsConnected] = useState(false);
+  const [socketError, setSocketError] = useState<string | null>(null);
+
+  const setHydrating = useCustomerNotificationStore((s) => s.setHydrating);
+  const setError = useCustomerNotificationStore((s) => s.setError);
+  const replaceFromApi = useCustomerNotificationStore((s) => s.replaceFromApi);
+  const upsertRealtime = useCustomerNotificationStore((s) => s.upsertRealtime);
+  const clear = useCustomerNotificationStore((s) => s.clear);
+
+  useEffect(() => {
+    if (!userId.trim()) {
+      clear();
+      setIsConnected(false);
+      setSocketError(null);
+      return;
+    }
+
+    let mounted = true;
+
+    async function fetchAndSync() {
+      if (!mounted) return;
+      setHydrating(true);
+      try {
+        const rows = await customerNotificationService.listRecent(userId, 200);
+        if (!mounted) return;
+        replaceFromApi(rows);
+      } catch {
+        if (!mounted) return;
+        setError("Could not sync notifications.");
+        setHydrating(false);
+      }
+    }
+
+    const cleanupTimers = () => {
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+        reconnectTimeoutRef.current = null;
+      }
+      if (refreshTimerRef.current) {
+        clearInterval(refreshTimerRef.current);
+        refreshTimerRef.current = null;
+      }
+    };
+
+    const connect = () => {
+      const socket = createSocket("notifications");
+      socketRef.current = socket;
+
+      socket.onopen = () => {
+        if (!mounted) return;
+        setIsConnected(true);
+        setSocketError(null);
+        retryCountRef.current = 0;
+        // Plain websocket subscribe request for topic-based backend routing.
+        socket.send(
+          JSON.stringify({
+            action: "subscribe",
+            topic: `/topic/notifications/${userId}`,
+          }),
+        );
+      };
+
+      socket.onmessage = (event) => {
+        if (!mounted) return;
+        try {
+          const parsed = JSON.parse(event.data) as unknown;
+          const row = toNotificationPayload(parsed);
+          if (!row) return;
+          upsertRealtime(row);
+        } catch {
+          /* ignore malformed payloads */
+        }
+      };
+
+      socket.onerror = () => {
+        if (!mounted) return;
+        setIsConnected(false);
+        setSocketError("Notification socket error.");
+      };
+
+      socket.onclose = (event) => {
+        if (!mounted) return;
+        setIsConnected(false);
+        if (event.code === 1000) return;
+        if (retryCountRef.current < MAX_RETRIES) {
+          const delay = Math.min(1000 * 2 ** retryCountRef.current, 10000);
+          reconnectTimeoutRef.current = setTimeout(() => {
+            retryCountRef.current += 1;
+            connect();
+          }, delay);
+        } else {
+          setSocketError("Notification socket disconnected.");
+        }
+      };
+    };
+
+    void fetchAndSync();
+    refreshTimerRef.current = setInterval(() => {
+      void fetchAndSync();
+    }, REFRESH_INTERVAL_MS);
+    connect();
+
+    return () => {
+      mounted = false;
+      cleanupTimers();
+      const socket = socketRef.current;
+      socketRef.current = null;
+      if (socket) socket.close();
+    };
+  }, [clear, replaceFromApi, setError, setHydrating, upsertRealtime, userId]);
+
+  return { isConnected, socketError };
+}

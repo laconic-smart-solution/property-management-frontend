@@ -9,9 +9,7 @@ import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { toCustomerUserView } from "@customer-app/shared/lib/customer-user";
 import { useMyCustomerBookings } from "@customer-app/shared/queries/customer-booking.query";
 import { useCustomerPublishedAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
-import {
-  relativeTimeFromDate,
-} from "@customer-app/shared/lib/customer-announcement.utils";
+import { relativeTimeFromDate } from "@customer-app/shared/lib/customer-announcement.utils";
 import {
   formatBookingDateLabel,
   formatSlotsRange,
@@ -38,7 +36,7 @@ function customerStatusBadgeClass(status: CustomerBooking["status"]): string {
 }
 
 const quickActions = [
-  { to: "/explore", label: "Book a space", icon: Plus },
+  { to: "/explore/floors", label: "Book a space", icon: Plus },
   { to: "/bookings", label: "My bookings", icon: Calendar },
   { to: "/maintenance/new", label: "Report issue", icon: Wrench },
   { to: "/billing", label: "Payments", icon: CreditCard },
@@ -99,7 +97,9 @@ export function DashboardPage() {
             <p className="mt-1 text-sm font-medium text-foreground">
               {formatSlotsRange(todayBooking.slots)}
             </p>
-            <p className="text-sm text-muted-foreground">Unit {todayBooking.unit_id}</p>
+            <p className="text-sm text-muted-foreground">
+              Unit {todayBooking.unit_id}
+            </p>
             <p className="text-sm text-muted-foreground">
               {formatBookingDateLabel(todayBooking.booking_date)}
             </p>
@@ -112,7 +112,10 @@ export function DashboardPage() {
         ) : (
           <p className="mt-4 text-sm text-muted-foreground">
             No booking today —{" "}
-            <Link to="/explore/floor-plan" className="font-medium text-primary underline-offset-4 hover:underline">
+            <Link
+              to="/explore/floor-plan"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
               Book a space
             </Link>
           </p>
@@ -120,7 +123,9 @@ export function DashboardPage() {
       </section>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold text-foreground">Quick actions</h2>
+        <h2 className="mb-3 text-sm font-semibold text-foreground">
+          Quick actions
+        </h2>
         <div className="grid grid-cols-4 gap-3">
           {quickActions.map((a) => (
             <Link
@@ -141,22 +146,33 @@ export function DashboardPage() {
 
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-foreground">Upcoming bookings</h2>
-          <Link to="/bookings" className="text-xs font-medium text-primary hover:underline">
+          <h2 className="text-sm font-semibold text-foreground">
+            Upcoming bookings
+          </h2>
+          <Link
+            to="/bookings"
+            className="text-xs font-medium text-primary hover:underline"
+          >
             See all
           </Link>
         </div>
         <div className="-mx-1 flex gap-3 overflow-x-auto pb-2">
           {upcomingPreview.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No upcoming bookings.</p>
+            <p className="text-sm text-muted-foreground">
+              No upcoming bookings.
+            </p>
           ) : (
             upcomingPreview.map((b) => (
               <div
                 key={b.id}
                 className="min-w-[240px] shrink-0 rounded-2xl border border-border bg-card p-4 shadow-sm"
               >
-                <p className="text-xs text-muted-foreground">{formatBookingDateLabel(b.booking_date)}</p>
-                <p className="text-sm font-semibold text-foreground">{formatSlotsRange(b.slots)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {formatBookingDateLabel(b.booking_date)}
+                </p>
+                <p className="text-sm font-semibold text-foreground">
+                  {formatSlotsRange(b.slots)}
+                </p>
                 <p className="mt-1 text-sm font-medium">Unit {b.unit_id}</p>
                 <span
                   className={cn(
@@ -175,7 +191,9 @@ export function DashboardPage() {
       {dashboardAnnouncements.length > 0 ? (
         <section>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-foreground">Announcements</h2>
+            <h2 className="text-sm font-semibold text-foreground">
+              Announcements
+            </h2>
             <Link
               to="/notifications?tab=announcements"
               className="text-xs font-medium text-[#E7AE59] hover:underline"
@@ -188,7 +206,7 @@ export function DashboardPage() {
               <li key={a.id}>
                 <button
                   type="button"
-                  onClick={() => setDetail(a)}
+                  // onClick={() => setDetail(a)}
                   className="w-full overflow-hidden rounded-xl border border-stone-200 bg-white p-4 text-left transition-all hover:border-stone-300"
                 >
                   <div className="flex items-center gap-2 text-xs">
@@ -201,10 +219,16 @@ export function DashboardPage() {
                       <span className="font-medium text-stone-400">Normal</span>
                     )}
                     <span className="text-stone-300">·</span>
-                    <span className="text-stone-400">{relativeTimeFromDate(a.publishDate)}</span>
+                    <span className="text-stone-400">
+                      {relativeTimeFromDate(a.publishDate)}
+                    </span>
                   </div>
-                  <h3 className="mt-1.5 line-clamp-1 text-sm font-semibold text-stone-900">{a.title}</h3>
-                  <p className="mt-1 line-clamp-2 text-xs text-stone-500">{a.body}</p>
+                  <h3 className="mt-1.5 line-clamp-1 text-sm font-semibold text-stone-900">
+                    {a.title}
+                  </h3>
+                  <p className="mt-1 line-clamp-2 text-xs text-stone-500">
+                    {a.body}
+                  </p>
                 </button>
               </li>
             ))}

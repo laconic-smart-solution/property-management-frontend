@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
-import { useForm } from "react-hook-form";
-import { Button, Form, FormDateInput } from "@repo/ui";
+import { useForm, useFormState } from "react-hook-form";
+import { Button, Form, FormDateInput, Label, Slider } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
-import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
-import { useExploreSpace, useExploreUnitImageUrls } from "@customer-app/shared/queries/customer-explore.query";
+import { UnitImageHeroDialog } from "@customer-app/features/explore/components/UnitImageHeroDialog";
+import {
+  useExploreSpace,
+  useExploreUnitImageUrls,
+} from "@customer-app/shared/queries/customer-explore.query";
 import { useSubmitCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
 
 const amenities = [
@@ -17,12 +20,72 @@ const amenities = [
   "Printer access",
 ] as const;
 
+function toMinutes(value: string | undefined): number | null {
+  if (!value) return null;
+  const [h, m] = value.split(":");
+  const hours = Number(h);
+  const minutes = Number(m);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
+  return hours * 60 + minutes;
+}
+
+function toHm(mins: number): string {
+  const safe = Math.max(0, Math.min(mins, 23 * 60 + 59));
+  const h = String(Math.floor(safe / 60)).padStart(2, "0");
+  const m = String(safe % 60).padStart(2, "0");
+  return `${h}:${m}`;
+}
+
+function toAmPm(mins: number): string {
+  const safe = Math.max(0, Math.min(mins, 23 * 60 + 59));
+  const h24 = Math.floor(safe / 60);
+  const minute = safe % 60;
+  const isPm = h24 >= 12;
+  let h12 = h24 % 12;
+  if (h12 === 0) h12 = 12;
+  const mm = String(minute).padStart(2, "0");
+  return `${h12}:${mm} ${isPm ? "PM" : "AM"}`;
+}
+
+/** Strict ISO calendar date (YYYY-MM-DD), local midnight semantics for validation. */
+const ISO_DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseLocalIsoDate(value: string): Date | null {
+  const v = value.trim();
+  if (!ISO_DATE_FORMAT.test(v)) return null;
+  const [y, mo, d] = v.split("-").map(Number);
+  const date = new Date(y, mo - 1, d);
+  if (
+    date.getFullYear() !== y ||
+    date.getMonth() !== mo - 1 ||
+    date.getDate() !== d
+  ) {
+    return null;
+  }
+  return date;
+}
+
+function validateBookingDateField(value: unknown): true | string {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return "Enter a booking date";
+  if (!ISO_DATE_FORMAT.test(raw)) {
+    return "Use format YYYY-MM-DD";
+  }
+  const parsed = parseLocalIsoDate(raw);
+  if (!parsed) return "Invalid date";
+  const min = new Date();
+  min.setHours(0, 0, 0, 0);
+  const day = new Date(parsed);
+  day.setHours(0, 0, 0, 0);
+  if (day < min) return "Date must be today or later";
+  return true;
+}
+
 export function SpaceDetailPage() {
   const navigate = useNavigate();
   const { unitId } = useParams();
-  const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
+  const [timeRange, setTimeRange] = useState<[number, number]>([0, 0]);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const submitBookingMutation = useSubmitCustomerBooking();
   const spaceQuery = useExploreSpace(unitId);
   const unitImagesQuery = useExploreUnitImageUrls(unitId);
@@ -31,18 +94,91 @@ export function SpaceDetailPage() {
   const loading = spaceQuery.isPending || unitImagesQuery.isPending;
   const error =
     (spaceQuery.isError && extractApiErrorMessage(spaceQuery.error)) ||
-    (unitImagesQuery.isError && extractApiErrorMessage(unitImagesQuery.error)) ||
+    (unitImagesQuery.isError &&
+      extractApiErrorMessage(unitImagesQuery.error)) ||
     null;
   const bookingDateForm = useForm<{ bookingDate: string }>({
     defaultValues: {
       bookingDate: new Date().toISOString().slice(0, 10),
     },
+    mode: "onChange",
   });
   const selectedDate = bookingDateForm.watch("bookingDate");
+  const { errors: bookingDateErrors } = useFormState({
+    control: bookingDateForm.control,
+  });
+
+  const current = unit;
+  const slotSelectable = current?.availability !== "unavailable";
+  const availableFromMinutes = toMinutes(current?.availableFromTime) ?? 9 * 60;
+  const availableToMinutes = toMinutes(current?.availableToTime) ?? 18 * 60;
+  const minDurationMinutes = Math.max(
+    60,
+    Math.round(((current?.minimumReservationTimeHours ?? 1) || 1) * 60),
+  );
+  const hasValidWindow =
+    availableToMinutes - availableFromMinutes >= minDurationMinutes;
+  const selectedStartMinutes = timeRange[0];
+  const selectedEndMinutes = timeRange[1];
+  const selectedDurationMinutes =
+    selectedEndMinutes > selectedStartMinutes
+      ? selectedEndMinutes - selectedStartMinutes
+      : 0;
+  const startTime = selectedDurationMinutes > 0 ? toHm(selectedStartMinutes) : "";
+  const endTime = selectedDurationMinutes > 0 ? toHm(selectedEndMinutes) : "";
+  const total = Number(
+    ((current?.pricePerMinute ?? 0) * selectedDurationMinutes).toFixed(2),
+  );
 
   useEffect(() => {
-    setSelectedImageIndex(0);
-  }, [unitId]);
+    if (!hasValidWindow) {
+      setTimeRange([availableFromMinutes, availableFromMinutes]);
+      return;
+    }
+    setTimeRange([
+      availableFromMinutes,
+      Math.min(availableToMinutes, availableFromMinutes + minDurationMinutes),
+    ]);
+  }, [unitId, availableFromMinutes, availableToMinutes, minDurationMinutes]);
+
+  async function submitBooking() {
+    if (!current) return;
+    const dateOk = await bookingDateForm.trigger("bookingDate");
+    if (!dateOk) {
+      setSubmitError(null);
+      return;
+    }
+    if (!hasValidWindow || !startTime || !endTime || selectedDurationMinutes <= 0) {
+      setSubmitError("Please select a valid time range.");
+      return;
+    }
+    const start = selectedStartMinutes;
+    const end = selectedEndMinutes;
+    if (end <= start || selectedDurationMinutes % minDurationMinutes !== 0) {
+      setSubmitError("Please select a valid time range.");
+      return;
+    }
+    const slots: string[] = [];
+    for (let cursor = start; cursor < end; cursor += minDurationMinutes) {
+      slots.push(toHm(cursor));
+    }
+    setSubmitError(null);
+    try {
+      const created = await submitBookingMutation.mutateAsync({
+        unitId: current.bookingUnitId || current.id,
+        date: selectedDate || new Date().toISOString().slice(0, 10),
+        slots,
+        totalPrice: total,
+        needApproval: current.needApproval,
+        currencyCode: "THB",
+      });
+      navigate(`/bookings/${created.id}/confirmation`, {
+        state: { booking: created },
+      });
+    } catch {
+      /* API failure: CustomerQueryProvider default mutation onError (toast) */
+    }
+  }
 
   if (loading) {
     return (
@@ -52,96 +188,13 @@ export function SpaceDetailPage() {
   if (error) {
     return <p className="text-sm text-destructive">{error}</p>;
   }
-  if (!unit) {
+  if (!current) {
     return <p className="text-sm text-muted-foreground">Space not found.</p>;
-  }
-  const current = unit;
-
-  const slotLabels = [
-    "09:00",
-    "10:00",
-    "11:00",
-    "13:00",
-    "14:00",
-    "15:00",
-    "16:00",
-    "17:00",
-  ];
-  const slotSelectable = current.availability !== "unavailable";
-  const total = current.hourlyThb * selectedSlots.length;
-  const selectedImageUrl = unitImageUrls[selectedImageIndex];
-
-  function toggleSlot(slot: string) {
-    if (!slotSelectable) return;
-    setSelectedSlots((prev) =>
-      prev.includes(slot) ? prev.filter((s) => s !== slot) : [...prev, slot],
-    );
-  }
-
-  async function submitBooking() {
-    if (selectedSlots.length === 0) {
-      setSubmitError("Please select at least one time slot.");
-      return;
-    }
-    setSubmitError(null);
-    try {
-      const created = await submitBookingMutation.mutateAsync({
-        unitId: current.bookingUnitId || current.id,
-        date: selectedDate || new Date().toISOString().slice(0, 10),
-        slots: [...selectedSlots].sort(),
-        totalPrice: total,
-        needApproval: current.needApproval,
-        currencyCode: "THB",
-      });
-      navigate(`/bookings/${created.id}/confirmation`, {
-        state: { booking: created },
-      });
-    } catch (e: unknown) {
-      setSubmitError(extractApiErrorMessage(e));
-    }
   }
 
   return (
     <div className="space-y-6">
-      {selectedImageUrl ? (
-        <img
-          src={selectedImageUrl}
-          alt={`${current.name} preview`}
-          className="h-48 w-full rounded-2xl object-cover"
-          loading="lazy"
-        />
-      ) : (
-        <SpacePhotoPlaceholder className="h-48 w-full rounded-2xl" />
-      )}
-      <div className="-mx-1 flex gap-2 overflow-x-auto">
-        {unitImageUrls.length > 0
-          ? unitImageUrls.map((url, index) => (
-              <button
-                key={`${url}-${index}`}
-                type="button"
-                onClick={() => setSelectedImageIndex(index)}
-                className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border ${
-                  index === selectedImageIndex
-                    ? "border-primary ring-2 ring-primary/30"
-                    : "border-border"
-                }`}
-              >
-                <img
-                  src={url}
-                  alt={`${current.name} thumbnail ${index + 1}`}
-                  className="h-full w-full object-cover"
-                  loading="lazy"
-                />
-              </button>
-            ))
-          : [1, 2, 3, 4].map((i) => (
-              <SpacePhotoPlaceholder
-                key={i}
-                className="h-16 w-20 shrink-0 rounded-lg"
-                label={`${i}`}
-              />
-            ))}
-      </div>
+      <UnitImageHeroDialog imageUrls={unitImageUrls} spaceTitle={current.name} />
       <div>
         <h1 className="text-xl font-bold text-foreground">{current.name}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -168,45 +221,88 @@ export function SpaceDetailPage() {
         className="h-32 w-full rounded-xl"
         label="Floor plan preview"
       /> */}
+      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-foreground">Amenities</h2>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {amenities.map((amenity) => (
+            <span
+              key={amenity}
+              className="inline-flex items-center rounded-full border border-border bg-muted/50 px-3 py-1 text-xs font-medium text-foreground"
+            >
+              {amenity}
+            </span>
+          ))}
+        </div>
+      </section>
       <section>
         <h2 className="mb-2 text-sm font-semibold">Availability</h2>
         <p className="text-xs text-muted-foreground">
-          Select one or more slots for your booking date.
+          Pick booking date and time range within {toHm(availableFromMinutes)}-
+          {toHm(availableToMinutes)}.
         </p>
-        <div className="mt-3">
-          <Form {...bookingDateForm}>
+        <Form {...bookingDateForm}>
+          <div className="mt-3 grid gap-3">
             <FormDateInput
               form={bookingDateForm}
               name="bookingDate"
               label="Booking date"
               required
+              placeholder="YYYY-MM-DD"
               wrapperClassName="space-y-1"
               labelClassName="text-xs font-medium text-muted-foreground"
+              rules={{ validate: validateBookingDateField }}
               disabledDate={{
                 before: new Date(new Date().setHours(0, 0, 0, 0)),
               }}
             />
-          </Form>
-        </div>
-        <div className="mt-3 grid grid-cols-4 gap-2">
-          {slotLabels.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => toggleSlot(s)}
-              disabled={!slotSelectable}
-              className={
-                !slotSelectable
-                  ? "rounded-lg bg-muted py-2 text-xs font-medium text-muted-foreground"
-                  : selectedSlots.includes(s)
-                    ? "rounded-lg bg-primary py-2 text-xs font-medium text-primary-foreground"
-                    : "rounded-lg bg-teal-50 py-2 text-xs font-medium text-teal-900 ring-1 ring-teal-200"
-              }
-            >
-              {s}
-            </button>
-          ))}
-        </div>
+            <div className="rounded-xl border border-border bg-card p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs text-muted-foreground">Time range</Label>
+                <span className="text-sm font-medium">
+                  {selectedDurationMinutes > 0
+                    ? `${toAmPm(selectedStartMinutes)} – ${toAmPm(selectedEndMinutes)}`
+                    : "No valid booking window"}
+                </span>
+              </div>
+              <Slider
+                className="mt-4"
+                value={[selectedStartMinutes, selectedEndMinutes]}
+                onValueChange={(next) => {
+                  const [rawStart, rawEnd] = next;
+                  if (rawStart == null || rawEnd == null) return;
+                  const snappedStart =
+                    availableFromMinutes +
+                    Math.round((rawStart - availableFromMinutes) / minDurationMinutes) *
+                      minDurationMinutes;
+                  const snappedEnd =
+                    availableFromMinutes +
+                    Math.round((rawEnd - availableFromMinutes) / minDurationMinutes) *
+                      minDurationMinutes;
+                  const safeStart = Math.max(
+                    availableFromMinutes,
+                    Math.min(snappedStart, availableToMinutes - minDurationMinutes),
+                  );
+                  const safeEnd = Math.max(
+                    safeStart + minDurationMinutes,
+                    Math.min(snappedEnd, availableToMinutes),
+                  );
+                  setTimeRange([safeStart, safeEnd]);
+                }}
+                min={availableFromMinutes}
+                max={availableToMinutes}
+                step={minDurationMinutes}
+                minStepsBetweenThumbs={1}
+                disabled={!slotSelectable || !hasValidWindow}
+              />
+            </div>
+          </div>
+        </Form>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Min duration: {current.minimumReservationTimeHours} hour(s) · Rate: ฿{" "}
+          {current.pricePerMinute.toLocaleString()} / minute
+        </p>
       </section>
       <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         <h2 className="text-sm font-semibold">Book this space</h2>
@@ -218,7 +314,9 @@ export function SpaceDetailPage() {
           <div className="flex justify-between">
             <dt className="text-muted-foreground">Time</dt>
             <dd>
-              {selectedSlots.length ? selectedSlots.join(", ") : "Select slots"}
+              {selectedDurationMinutes > 0
+                ? `${toAmPm(selectedStartMinutes)} – ${toAmPm(selectedEndMinutes)}`
+                : "Select time range"}
             </dd>
           </div>
           <div className="flex justify-between border-t border-border pt-2 font-semibold">
@@ -238,7 +336,13 @@ export function SpaceDetailPage() {
         <Button
           className="mt-4 w-full"
           onClick={() => void submitBooking()}
-          disabled={submitBookingMutation.isPending || !slotSelectable}
+          disabled={
+            submitBookingMutation.isPending ||
+            !slotSelectable ||
+            !!bookingDateErrors.bookingDate ||
+            !hasValidWindow ||
+            selectedDurationMinutes <= 0
+          }
         >
           {submitBookingMutation.isPending ? "Submitting…" : "Confirm booking"}
         </Button>

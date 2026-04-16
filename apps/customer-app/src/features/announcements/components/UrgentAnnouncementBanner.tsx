@@ -11,7 +11,9 @@ type Props = {
 
 export function UrgentAnnouncementBanner({ onView }: Props) {
   const session = useAuthSession();
-  const [dismissedBySession, setDismissedBySession] = useState<string | null>(null);
+  const [dismissedBySession, setDismissedBySession] = useState<string | null>(
+    null,
+  );
   const announcementQuery = useCustomerPublishedAnnouncements();
 
   const urgent = useMemo(() => {
@@ -21,6 +23,7 @@ export function UrgentAnnouncementBanner({ onView }: Props) {
   }, [announcementQuery.data]);
 
   if (!urgent) return null;
+
   const userId = session?.user.id ?? "guest";
   const dismissKey = `${userId}:${urgent.id}`;
   if (dismissedBySession === dismissKey) return null;
@@ -39,9 +42,12 @@ export function UrgentAnnouncementBanner({ onView }: Props) {
         >
           <AlertTriangle className="size-4 shrink-0 text-red-600" />
           <p className="truncate text-sm text-red-800">
-            <span className="font-semibold">Urgent:</span> {urgent.title} ({relativeTimeFromDate(urgent.publishDate)})
+            <span className="font-semibold">Urgent:</span> {urgent.title} (
+            {relativeTimeFromDate(urgent.publishDate)})
           </p>
-          <span className="shrink-0 text-xs font-medium text-red-700 hover:underline">View</span>
+          <span className="shrink-0 text-xs font-medium text-red-700 hover:underline">
+            View
+          </span>
         </button>
         <button
           type="button"

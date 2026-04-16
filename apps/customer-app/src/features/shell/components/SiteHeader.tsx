@@ -38,7 +38,7 @@ import {
   signOutAndRedirect,
 } from "@customer-app/shared/lib/auth-actions";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
-import { MOCK_UNREAD_NOTIFICATIONS } from "@customer-app/shared/mock";
+import { NotificationPopover } from "@customer-app/features/notifications/components/NotificationPopover";
 
 type SiteHeaderProps = {
   variant: "marketing" | "app";
@@ -102,13 +102,13 @@ function AppNavMenus() {
                   description="Select a floor first, then book units via floor plan view or list view."
                 />
               </li>
-              <li>
+              {/* <li>
                 <MegaLink
-                  to="/explore"
-                  title="Explore & book"
-                  description="Browse available units, see capacity, and start a reservation."
+                  to="/explore/floors"
+                  title="Available units"
+                  description="Browse units by floor, see capacity, and start a reservation."
                 />
-              </li>
+              </li> */}
               <li>
                 <MegaLink
                   to="/bookings"
@@ -116,13 +116,13 @@ function AppNavMenus() {
                   description="Upcoming and past reservations, modify or cancel when allowed."
                 />
               </li>
-              <li>
+              {/* <li>
                 <MegaLink
                   to="/bookings"
                   title="Booking calendar"
                   description="Calendar view of your reservations (coming soon)."
                 />
-              </li>
+              </li> */}
             </ul>
           </NavigationMenuContent>
         </NavigationMenuItem>
@@ -297,7 +297,6 @@ function MobileDrawer({ variant }: { variant: SiteHeaderProps["variant"] }) {
       : [
           { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
           { to: "/explore/floors", label: "Floors", icon: Search },
-          { to: "/explore", label: "Explore spaces", icon: Search },
           { to: "/bookings", label: "Bookings", icon: CalendarDays },
           { to: "/billing", label: "Billing", icon: CreditCard },
           { to: "/maintenance", label: "Maintenance", icon: Wrench },
@@ -372,25 +371,7 @@ export function SiteHeader({ variant }: SiteHeaderProps) {
         <div className="ml-auto flex items-center gap-2">
           {variant === "app" ? (
             <>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="hidden sm:inline-flex"
-                asChild
-              >
-                <Link to="/notifications" aria-label="Notifications">
-                  <span className="relative">
-                    <Bell className="size-5" />
-                    {MOCK_UNREAD_NOTIFICATIONS > 0 ? (
-                      <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-0.5 text-[10px] font-bold text-destructive-foreground">
-                        {MOCK_UNREAD_NOTIFICATIONS > 9
-                          ? "9+"
-                          : MOCK_UNREAD_NOTIFICATIONS}
-                      </span>
-                    ) : null}
-                  </span>
-                </Link>
-              </Button>
+              <NotificationPopover />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" size="icon" aria-label="Account">
