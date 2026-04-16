@@ -14,7 +14,7 @@ import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-a
  */
 export function AppLayout() {
   const session = useAuthSession();
-  useCustomerNotificationSocket(session?.user.id);
+  useCustomerNotificationSocket(session?.user.id, session?.accessToken);
   const [openAnnouncement, setOpenAnnouncement] =
     useState<CustomerAnnouncement | null>(null);
 
