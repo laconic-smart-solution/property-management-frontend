@@ -3,6 +3,7 @@ import { bookingsClient } from "../api/bookings-client";
 import type {
   ApiEnvelope,
   BlackoutDto,
+  CustomerBookingEditRequest,
   CustomerBookingPageRequestDto,
   CustomerBookingDto,
   CustomerBookingSubmitRequest,
@@ -15,7 +16,6 @@ import type {
 import type {
   Blackout,
   CustomerBooking,
-  CustomerBookingAdminActionStatus,
   CustomerBookingPageRequest,
   CustomerBookingPageResult,
   CustomerBookingStatus,
@@ -97,6 +97,8 @@ function mapCustomerBooking(d: CustomerBookingDto): CustomerBooking {
     id: String(d.id),
     booking_reference: d.bookingReference ?? "",
     unit_id: d.unitId ?? "",
+    prty_unit_id:
+      d.prtyUnitId != null && Number.isFinite(d.prtyUnitId) ? d.prtyUnitId : undefined,
     booking_date: d.bookingDate ?? "",
     slots: d.slots ?? [],
     total_price: d.totalPrice ?? 0,
@@ -339,12 +341,12 @@ export const bookingService = {
     req: CustomerBookingSubmitRequest,
   ): Promise<CustomerBooking> {
     const res = await bookingsClient.post<ApiEnvelope<CustomerBookingDto>>("", {
-      unit_id: req.unitId,
+      unitId: req.unitId,
       date: req.date,
       slots: req.slots,
-      total_price: req.totalPrice,
-      need_approval: req.needApproval,
-      currency_code: req.currencyCode ?? "THB",
+      totalPrice: req.totalPrice,
+      needApproval: req.needApproval,
+      currencyCode: req.currencyCode ?? "THB",
     });
     return mapCustomerBooking(res.data.data);
   },
@@ -357,14 +359,37 @@ export const bookingService = {
     return list.map(mapCustomerBooking);
   },
 
-  /** Customer: resolve one booking from the my-bookings list (no single GET in API). */
+  /** Customer: one booking by id (GET `/api/bookings/v1/my/{id}`). */
   async getMyCustomerBookingById(
     id: string,
   ): Promise<CustomerBooking | undefined> {
-    const res =
-      await bookingsClient.get<ApiEnvelope<CustomerBookingDto[]>>("/my");
-    const list = (res.data.data ?? []).map(mapCustomerBooking);
-    return list.find((b) => b.id === id);
+    const numericId = parsePositiveInt(id);
+    if (numericId == null) return undefined;
+    const res = await bookingsClient.get<ApiEnvelope<CustomerBookingDto>>(
+      `/my/${numericId}`,
+    );
+    const data = res.data.data;
+    if (data == null) return undefined;
+    return mapCustomerBooking(data);
+  },
+
+  /** Customer: edit date and slots (PATCH `/api/bookings/v1/my/{id}`). */
+  async updateMyCustomerBooking(
+    id: string,
+    body: CustomerBookingEditRequest,
+  ): Promise<CustomerBooking | undefined> {
+    const numericId = parsePositiveInt(id);
+    if (numericId == null) return undefined;
+    const res = await bookingsClient.patch<ApiEnvelope<CustomerBookingDto>>(
+      `/my/${numericId}`,
+      {
+        date: body.date,
+        slots: body.slots,
+      },
+    );
+    const data = res.data.data;
+    if (data == null) return undefined;
+    return mapCustomerBooking(data);
   },
 
   /** Admin: paginated customer bookings list (POST `/customer-bookings/pageable`). */
@@ -395,10 +420,10 @@ export const bookingService = {
     };
   },
 
-  /** Admin: update customer booking status. */
+  /** PATCH `/customer-bookings/{id}/status` — admin approve/reject; customer cancel (`CANCELLED`). */
   async updateCustomerBookingStatus(
     id: string,
-    status: CustomerBookingAdminActionStatus,
+    status: CustomerBookingStatus,
   ): Promise<CustomerBooking | undefined> {
     const numericId = parsePositiveInt(id);
     if (numericId == null) return undefined;
@@ -406,6 +431,8 @@ export const bookingService = {
       `/customer-bookings/${numericId}/status`,
       { status },
     );
-    return mapCustomerBooking(res.data.data);
+    const data = res.data.data;
+    if (data == null) return undefined;
+    return mapCustomerBooking(data);
   },
 };

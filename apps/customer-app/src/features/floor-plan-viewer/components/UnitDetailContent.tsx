@@ -1,24 +1,67 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useForm, useFormState } from "react-hook-form";
 import { X } from "lucide-react";
-import { Button, cn } from "@repo/ui";
+import { Button, Form, FormDateInput, Label, Slider } from "@repo/ui";
 import type { BlockData } from "@property-management/features/floor-plan/floor-plan.types";
 import { STATUS_COLORS, unitTypeLabel, unitTypeStyle } from "../constants";
 import type { BookingRequest, UnitAvailability } from "../types";
 
-function addDays(base: Date, n: number): Date {
-  const d = new Date(base);
-  d.setDate(d.getDate() + n);
-  return d;
+function toMinutes(value: string | undefined): number | null {
+  if (!value) return null;
+  const [h, m] = value.split(":");
+  const hours = Number(h);
+  const minutes = Number(m);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
+  return hours * 60 + minutes;
 }
 
-function isoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+function toHm(mins: number): string {
+  const safe = Math.max(0, Math.min(mins, 23 * 60 + 59));
+  const h = String(Math.floor(safe / 60)).padStart(2, "0");
+  const m = String(safe % 60).padStart(2, "0");
+  return `${h}:${m}`;
 }
 
-function formatDayChip(d: Date): { dow: string; day: string } {
-  const dow = d.toLocaleDateString("en-GB", { weekday: "short" });
-  const day = String(d.getDate());
-  return { dow, day };
+function toAmPm(mins: number): string {
+  const safe = Math.max(0, Math.min(mins, 23 * 60 + 59));
+  const h24 = Math.floor(safe / 60);
+  const minute = safe % 60;
+  const isPm = h24 >= 12;
+  let h12 = h24 % 12;
+  if (h12 === 0) h12 = 12;
+  const mm = String(minute).padStart(2, "0");
+  return `${h12}:${mm} ${isPm ? "PM" : "AM"}`;
+}
+
+const ISO_DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseLocalIsoDate(value: string): Date | null {
+  const v = value.trim();
+  if (!ISO_DATE_FORMAT.test(v)) return null;
+  const [y, mo, d] = v.split("-").map(Number);
+  const date = new Date(y, mo - 1, d);
+  if (
+    date.getFullYear() !== y ||
+    date.getMonth() !== mo - 1 ||
+    date.getDate() !== d
+  ) {
+    return null;
+  }
+  return date;
+}
+
+function validateBookingDateField(value: unknown): true | string {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return "Enter a booking date";
+  if (!ISO_DATE_FORMAT.test(raw)) return "Use format YYYY-MM-DD";
+  const parsed = parseLocalIsoDate(raw);
+  if (!parsed) return "Invalid date";
+  const min = new Date();
+  min.setHours(0, 0, 0, 0);
+  const day = new Date(parsed);
+  day.setHours(0, 0, 0, 0);
+  if (day < min) return "Date must be today or later";
+  return true;
 }
 
 export function UnitDetailContent({
@@ -35,21 +78,19 @@ export function UnitDetailContent({
   onBookUnit: (b: BookingRequest) => void | Promise<void>;
 }) {
   const ud = blocks[0]?.unit_data;
-
-  const [weekStart] = useState(() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
-  });
-  const weekDays = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
-    [weekStart],
-  );
-  const [dayIndex, setDayIndex] = useState(0);
-  const selectedDate = weekDays[dayIndex] ?? weekDays[0];
-
-  const [selectedSlots, setSelectedSlots] = useState<Set<string>>(new Set());
+  const [timeRange, setTimeRange] = useState<[number, number]>([0, 0]);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const bookingDateForm = useForm<{ bookingDate: string }>({
+    defaultValues: {
+      bookingDate: new Date().toISOString().slice(0, 10),
+    },
+    mode: "onChange",
+  });
+  const selectedDate = bookingDateForm.watch("bookingDate");
+  const { errors: bookingDateErrors } = useFormState({
+    control: bookingDateForm.control,
+  });
 
   if (!ud || !availability) {
     return (
@@ -60,32 +101,97 @@ export function UnitDetailContent({
   const typeColors = unitTypeStyle(ud);
   const sc = STATUS_COLORS[availability.status];
   const price = availability.price_per_hour;
-  const slots = availability.available_slots;
-  const dateIso = isoDate(selectedDate);
-
-  const toggleSlot = (t: string) => {
-    const slot = slots.find((s) => s.time === t);
-    if (!slot?.available) return;
-    setSelectedSlots((prev) => {
-      const next = new Set(prev);
-      if (next.has(t)) next.delete(t);
-      else next.add(t);
-      return next;
-    });
-  };
-
-  const total = price * selectedSlots.size;
+  const availableSlots = availability.available_slots.filter(
+    (s) => s.available,
+  );
+  const availableMinutes = availableSlots
+    .map((s) => toMinutes(s.time))
+    .filter((m): m is number => m != null)
+    .sort((a, b) => a - b);
+  const availableSet = useMemo(
+    () => new Set(availableSlots.map((s) => s.time)),
+    [availableSlots],
+  );
+  const minDurationMinutes = 60;
+  const hasValidWindow = availableMinutes.length > 0;
+  const availableFromMinutes = hasValidWindow ? availableMinutes[0]! : 9 * 60;
+  const availableToMinutes = hasValidWindow
+    ? availableMinutes[availableMinutes.length - 1]! + minDurationMinutes
+    : 18 * 60;
+  const selectedStartMinutes = timeRange[0];
+  const selectedEndMinutes = timeRange[1];
+  const selectedDurationMinutes =
+    selectedEndMinutes > selectedStartMinutes
+      ? selectedEndMinutes - selectedStartMinutes
+      : 0;
+  const selectedSlots = useMemo(() => {
+    if (selectedDurationMinutes <= 0) return [];
+    const out: string[] = [];
+    for (
+      let cursor = selectedStartMinutes;
+      cursor < selectedEndMinutes;
+      cursor += minDurationMinutes
+    ) {
+      out.push(toHm(cursor));
+    }
+    return out;
+  }, [
+    minDurationMinutes,
+    selectedDurationMinutes,
+    selectedEndMinutes,
+    selectedStartMinutes,
+  ]);
+  const selectedHourCount = selectedSlots.length;
+  const total = price * selectedHourCount;
   const needApproval = availability.need_approval ?? false;
 
+  useEffect(() => {
+    if (!hasValidWindow) {
+      setTimeRange([availableFromMinutes, availableFromMinutes]);
+      return;
+    }
+    setTimeRange([
+      availableFromMinutes,
+      Math.min(availableToMinutes, availableFromMinutes + minDurationMinutes),
+    ]);
+  }, [
+    availableFromMinutes,
+    availableToMinutes,
+    hasValidWindow,
+    minDurationMinutes,
+  ]);
+
   const handleBook = async () => {
-    if (selectedSlots.size === 0) return;
+    const dateOk = await bookingDateForm.trigger("bookingDate");
+    if (!dateOk) {
+      setSubmitError(null);
+      return;
+    }
+    if (!hasValidWindow || selectedHourCount <= 0) {
+      setSubmitError("Please select a valid time range.");
+      return;
+    }
+    if (
+      selectedEndMinutes <= selectedStartMinutes ||
+      selectedDurationMinutes % minDurationMinutes !== 0
+    ) {
+      setSubmitError("Please select a valid time range.");
+      return;
+    }
+    if (!selectedSlots.every((slot) => availableSet.has(slot))) {
+      setSubmitError(
+        "Selected range includes unavailable times. Please adjust the range.",
+      );
+      return;
+    }
     const booking: BookingRequest = {
       unit_id: availability.booking_unit_code ?? availability.unit_id,
-      date: dateIso,
-      slots: [...selectedSlots].sort(),
+      date: selectedDate || new Date().toISOString().slice(0, 10),
+      slots: selectedSlots,
       total_price: total,
       need_approval: needApproval,
     };
+    setSubmitError(null);
     setSubmitting(true);
     try {
       await onBookUnit(booking);
@@ -94,7 +200,10 @@ export function UnitDetailContent({
     }
   };
 
-  if (availability.status === "booked" || availability.status === "maintenance") {
+  if (
+    availability.status === "booked" ||
+    availability.status === "maintenance"
+  ) {
     return (
       <div className="relative space-y-3 p-1">
         <button
@@ -107,7 +216,11 @@ export function UnitDetailContent({
         </button>
         <p className="pr-8 text-sm font-medium">{ud.name}</p>
         <p className="text-xs text-muted-foreground">
-          This unit is {availability.status === "booked" ? "fully booked" : "under maintenance"} for the selected period.
+          This unit is{" "}
+          {availability.status === "booked"
+            ? "fully booked"
+            : "under maintenance"}{" "}
+          for the selected period.
         </p>
       </div>
     );
@@ -126,7 +239,11 @@ export function UnitDetailContent({
 
       <div className="h-24 w-full overflow-hidden rounded-lg bg-muted">
         {availability.images.length > 0 ? (
-          <img src={availability.images[0]} alt="" className="h-full w-full object-cover" />
+          <img
+            src={availability.images[0]}
+            alt=""
+            className="h-full w-full object-cover"
+          />
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
             Space photo
@@ -148,7 +265,10 @@ export function UnitDetailContent({
             className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
             style={{ backgroundColor: sc.bg, color: sc.text }}
           >
-            <span className="size-1.5 rounded-full" style={{ backgroundColor: sc.dot }} />
+            <span
+              className="size-1.5 rounded-full"
+              style={{ backgroundColor: sc.dot }}
+            />
             {sc.label}
           </span>
         </div>
@@ -160,7 +280,9 @@ export function UnitDetailContent({
           <p className="text-[10px] text-muted-foreground">Capacity</p>
         </div>
         <div className="rounded-lg bg-muted/80 px-2 py-2 text-center">
-          <p className="text-sm font-medium">{Math.round(blocks.reduce((s, b) => s + b.width_m * b.length_m, 0))}</p>
+          <p className="text-sm font-medium">
+            {Math.round(blocks.reduce((s, b) => s + b.width_m * b.length_m, 0))}
+          </p>
           <p className="text-[10px] text-muted-foreground">sqm</p>
         </div>
         <div className="rounded-lg bg-muted/80 px-2 py-2 text-center">
@@ -171,86 +293,125 @@ export function UnitDetailContent({
 
       <div className="flex flex-wrap gap-1.5">
         {availability.amenities.slice(0, 8).map((a) => (
-          <span key={a} className="rounded-md bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">
+          <span
+            key={a}
+            className="rounded-md bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground"
+          >
             {a}
           </span>
         ))}
       </div>
 
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Pick a date</p>
-        <div className="mt-2 flex gap-1 overflow-x-auto pb-1">
-          {weekDays.map((d, i) => {
-            const active = i === dayIndex;
-            const { dow, day } = formatDayChip(d);
-            return (
-              <button
-                key={d.toISOString()}
-                type="button"
-                onClick={() => {
-                  setDayIndex(i);
-                  setSelectedSlots(new Set());
+        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          Availability
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Pick booking date and time range within {toHm(availableFromMinutes)}-
+          {toHm(availableToMinutes)}.
+        </p>
+        <Form {...bookingDateForm}>
+          <div className="mt-3 grid gap-3">
+            <FormDateInput
+              form={bookingDateForm}
+              name="bookingDate"
+              label="Booking date"
+              required
+              placeholder="YYYY-MM-DD"
+              wrapperClassName="space-y-1"
+              labelClassName="text-xs font-medium text-muted-foreground"
+              rules={{ validate: validateBookingDateField }}
+              disabledDate={{
+                before: new Date(new Date().setHours(0, 0, 0, 0)),
+              }}
+            />
+            <div className="rounded-xl border border-border bg-card p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs text-muted-foreground">
+                  Time range
+                </Label>
+                <span className="text-xs font-medium">
+                  {selectedDurationMinutes > 0
+                    ? `${toAmPm(selectedStartMinutes)} – ${toAmPm(selectedEndMinutes)}`
+                    : "No valid booking window"}
+                </span>
+              </div>
+              <Slider
+                className="mt-4"
+                value={[selectedStartMinutes, selectedEndMinutes]}
+                onValueChange={(next) => {
+                  const [rawStart, rawEnd] = next;
+                  if (rawStart == null || rawEnd == null) return;
+                  const snappedStart =
+                    availableFromMinutes +
+                    Math.round(
+                      (rawStart - availableFromMinutes) / minDurationMinutes,
+                    ) *
+                      minDurationMinutes;
+                  const snappedEnd =
+                    availableFromMinutes +
+                    Math.round(
+                      (rawEnd - availableFromMinutes) / minDurationMinutes,
+                    ) *
+                      minDurationMinutes;
+                  const safeStart = Math.max(
+                    availableFromMinutes,
+                    Math.min(
+                      snappedStart,
+                      availableToMinutes - minDurationMinutes,
+                    ),
+                  );
+                  const safeEnd = Math.max(
+                    safeStart + minDurationMinutes,
+                    Math.min(snappedEnd, availableToMinutes),
+                  );
+                  setTimeRange([safeStart, safeEnd]);
                 }}
-                className={cn(
-                  "flex min-w-[52px] shrink-0 flex-col items-center rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors",
-                  active
-                    ? "border-stone-900 bg-stone-900 text-white"
-                    : "border-border bg-card text-muted-foreground hover:bg-muted",
-                )}
-              >
-                <span>{dow}</span>
-                <span>{day}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div>
-        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Available times</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {slots.map((s) => {
-            const sel = selectedSlots.has(s.time);
-            const disabled = !s.available;
-            return (
-              <button
-                key={s.time}
-                type="button"
-                disabled={disabled}
-                onClick={() => toggleSlot(s.time)}
-                className={cn(
-                  "min-h-[36px] rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-                  disabled && "cursor-not-allowed opacity-50",
-                  !disabled && !sel && "border-border bg-background hover:border-primary",
-                  !disabled && sel && "border-primary bg-primary text-primary-foreground",
-                )}
-              >
-                {s.time}
-              </button>
-            );
-          })}
-        </div>
+                min={availableFromMinutes}
+                max={availableToMinutes}
+                step={minDurationMinutes}
+                minStepsBetweenThumbs={1}
+                disabled={!hasValidWindow}
+              />
+            </div>
+          </div>
+        </Form>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Rate: ฿ {price.toLocaleString()} / hr
+        </p>
       </div>
 
       <div className="border-t border-border pt-3">
         <div className="flex items-baseline justify-between gap-2">
           <div>
             <p className="text-lg font-semibold">฿ {total.toLocaleString()}</p>
-            <p className="text-[11px] text-muted-foreground">฿ {price.toLocaleString()} / hr</p>
+            <p className="text-[11px] text-muted-foreground">
+              ฿ {price.toLocaleString()} / hr
+            </p>
           </div>
-          <p className="text-[11px] text-muted-foreground">{selectedSlots.size} hr selected</p>
+          <p className="text-[11px] text-muted-foreground">
+            {selectedHourCount} hr selected
+          </p>
         </div>
+        {submitError ? (
+          <p className="mt-3 text-sm text-destructive">{submitError}</p>
+        ) : null}
         <Button
           className="mt-3 w-full font-medium"
-          disabled={selectedSlots.size === 0 || submitting}
+          disabled={
+            selectedHourCount === 0 ||
+            submitting ||
+            !!bookingDateErrors.bookingDate ||
+            !hasValidWindow
+          }
           type="button"
           onClick={() => void handleBook()}
         >
           {submitting
             ? "Submitting…"
-            : selectedSlots.size === 0
+            : selectedHourCount === 0
               ? "Select time to book"
-              : `Book ${selectedSlots.size} hour${selectedSlots.size !== 1 ? "s" : ""} — ฿ ${total.toLocaleString()}`}
+              : `Book ${selectedHourCount} hour${selectedHourCount !== 1 ? "s" : ""} — ฿ ${total.toLocaleString()}`}
         </Button>
       </div>
     </div>

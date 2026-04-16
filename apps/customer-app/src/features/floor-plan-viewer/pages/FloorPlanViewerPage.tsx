@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Button, Tabs, TabsContent, TabsList, TabsTrigger, showToast } from "@repo/ui";
-import { extractApiErrorMessage as extractBookingError } from "@repo/booking-reservation";
+import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
 import { FloorPlanViewer } from "../components/FloorPlanViewer";
 import { facilitiesForProject } from "../lib/prty-floor-plan-loader";
 import { clusterBlocksByUnit, clusterUnitId } from "../lib/group-units";
@@ -73,6 +72,11 @@ export function FloorPlanViewerPage() {
             ? "bg-orange-50 text-orange-900"
             : "bg-stone-100 text-stone-700";
 
+      // "Explore bookings list view" should only surface reservable spaces.
+      if (status !== "available" && status !== "limited") {
+        continue;
+      }
+
       rows.push({
         key,
         unitId,
@@ -105,11 +109,8 @@ export function FloorPlanViewerPage() {
           currencyCode: "THB",
         });
         navigate(`/bookings/${result.id}/confirmation`, { state: { booking: result } });
-      } catch (e: unknown) {
-        showToast.error({
-          title: "Could not complete booking",
-          description: extractBookingError(e),
-        });
+      } catch {
+        /* Error toast: CustomerQueryProvider default mutation onError */
       }
     },
     [navigate, submitBooking],
@@ -201,16 +202,16 @@ export function FloorPlanViewerPage() {
         </TabsContent>
 
         <TabsContent value="explore-list" className="mt-4">
-          <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {unitsInActiveFloor.length === 0 ? (
-              <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+              <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground sm:col-span-2 xl:col-span-3">
                 No units found on this floor.
               </div>
             ) : (
               unitsInActiveFloor.map((unit) => (
                 <article
                   key={unit.key}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4"
+                  className="flex h-full min-h-[150px] flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4"
                 >
                   <div className="min-w-0">
                     <p className="font-medium text-foreground">
@@ -225,15 +226,17 @@ export function FloorPlanViewerPage() {
                       {unit.statusLabel}
                     </span>
                   </div>
-                  {unit.prtyUnitId != null ? (
-                    <Button asChild size="sm">
-                      <Link to={`/explore/${String(unit.prtyUnitId)}`}>Open booking</Link>
-                    </Button>
-                  ) : (
-                    <Button size="sm" variant="secondary" disabled>
-                      Open booking
-                    </Button>
-                  )}
+                  <div className="mt-auto">
+                    {unit.prtyUnitId != null ? (
+                      <Button asChild size="sm" className="w-full sm:w-auto">
+                        <Link to={`/explore/${String(unit.prtyUnitId)}`}>Open booking</Link>
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="secondary" className="w-full sm:w-auto" disabled>
+                        Open booking
+                      </Button>
+                    )}
+                  </div>
                 </article>
               ))
             )}

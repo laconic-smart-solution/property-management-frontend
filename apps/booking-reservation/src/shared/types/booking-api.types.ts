@@ -87,6 +87,21 @@ export type CustomerBookingSubmitRequest = {
   currencyCode?: string;
 };
 
+/** PATCH `/api/bookings/v1/my/{id}` — edit booking date and slots (requires `PMS-Time-Zone` header on client). */
+export type CustomerBookingEditRequest = {
+  date: string;
+  slots: string[];
+};
+
+/** PATCH `/api/bookings/v1/customer-bookings/{id}/status`. */
+export type CustomerBookingStatusUpdateRequest = {
+  status:
+    | "PENDING_APPROVAL"
+    | "CONFIRMED"
+    | "CANCELLED"
+    | "REJECTED";
+};
+
 export type CustomerBookingDto = {
   id: number;
   createdAt?: string;

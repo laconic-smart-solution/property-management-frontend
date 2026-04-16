@@ -21,6 +21,10 @@ export type ExploreSpace = {
   areaSqm: number;
   availability: "available" | "limited" | "unavailable";
   hourlyThb: number;
+  pricePerMinute: number;
+  minimumReservationTimeHours: number;
+  availableFromTime: string;
+  availableToTime: string;
   needApproval: boolean;
 };
 
@@ -86,6 +90,10 @@ function mapSpace(
   const floorLabel =
     floor?.displayName?.trim() ||
     (floor?.floorNumber != null ? `Floor ${floor.floorNumber}` : "Floor");
+  const hourlyThb = pickHourlyRate(id, rates);
+  const pricePerMinute = Number(
+    (unit.pricePerMinute ?? Math.max(1, hourlyThb / 60)).toFixed(2),
+  );
   return {
     id,
     bookingUnitId: unit.code?.trim() || id,
@@ -97,7 +105,11 @@ function mapSpace(
     capacity: unit.capacity ?? 1,
     areaSqm: Math.max(1, Math.round(unit.totalAreaSqm ?? 10)),
     availability,
-    hourlyThb: pickHourlyRate(id, rates),
+    hourlyThb,
+    pricePerMinute,
+    minimumReservationTimeHours: Math.max(1, unit.minimumReservationTimeHours ?? 1),
+    availableFromTime: unit.availableFromTime ?? "09:00:00",
+    availableToTime: unit.availableToTime ?? "18:00:00",
     needApproval: unit.needApproval ?? false,
   };
 }

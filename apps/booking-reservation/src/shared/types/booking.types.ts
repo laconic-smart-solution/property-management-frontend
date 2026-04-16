@@ -93,7 +93,10 @@ export type CustomerBookingAdminActionStatus = "CONFIRMED" | "REJECTED";
 export type CustomerBooking = {
   id: string;
   booking_reference: string;
+  /** Booking service unit identifier (string; may be code or external id). */
   unit_id: string;
+  /** Property-management unit id when provided by API (`prtyUnitId`); use for explore / images. */
+  prty_unit_id?: number;
   booking_date: string;
   slots: string[];
   total_price: number;

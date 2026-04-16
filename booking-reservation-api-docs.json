@@ -40,6 +40,93 @@
         }
       }
     },
+    "/api/bookings/v1/customer-bookings/pageable": {
+      "post": {
+        "tags": ["Bookings — customer admin"],
+        "summary": "List customer bookings for admin (paginated)",
+        "operationId": "page",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerBookingAdminPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCustomerBookingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bookings/v1/ai/property-assistant": {
+      "post": {
+        "tags": ["Bookings — AI assistant"],
+        "summary": "Ask AI assistant about property information",
+        "operationId": "askPropertyAssistant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookAiPropertyAssistantAskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseBookAiPropertyAssistantAnswerResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bookings/v1/ai/customer-assistant": {
+      "post": {
+        "tags": ["Bookings — AI assistant"],
+        "summary": "Ask AI assistant about my booking information",
+        "operationId": "askBookingAssistant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookAiCustomerAssistantAskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseBookAiCustomerAssistantAnswerResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/bookings/v1/reservations/{id}/status": {
       "patch": {
         "tags": ["Bookings — reservations"],
@@ -79,6 +166,82 @@
         }
       }
     },
+    "/api/bookings/v1/my/{id}": {
+      "get": {
+        "tags": ["Bookings — customer"],
+        "summary": "Get one of my customer bookings by id",
+        "operationId": "myBookingById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerBookingDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["Bookings — customer"],
+        "summary": "Edit my booking date and slots by id",
+        "operationId": "editMyBookingById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "PMS-Time-Zone",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerBookingEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerBookingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/bookings/v1/facility-reservations/{id}/status": {
       "patch": {
         "tags": ["Bookings — facility reservations"],
@@ -111,6 +274,46 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseFacilityReservationDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bookings/v1/customer-bookings/{id}/status": {
+      "patch": {
+        "tags": ["Bookings — customer admin"],
+        "summary": "Admin confirms or rejects a customer booking",
+        "operationId": "updateStatus_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerBookingStatusUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerBookingDto"
                 }
               }
             }
@@ -471,6 +674,204 @@
           }
         }
       },
+      "CustomerBookingAdminFilter": {
+        "type": "object",
+        "properties": {
+          "authServerUserId": {
+            "type": "string"
+          },
+          "bookingReference": {
+            "type": "string"
+          },
+          "unitId": {
+            "type": "string"
+          },
+          "prtyUnitId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING_APPROVAL", "CONFIRMED", "CANCELLED", "REJECTED"]
+          },
+          "needApproval": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CustomerBookingAdminPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/CustomerBookingAdminFilter"
+          }
+        }
+      },
+      "ApiResponseListCustomerBookingDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerBookingDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "BookAiPropertyAssistantAskRequest": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["question"]
+      },
+      "ApiResponseBookAiPropertyAssistantAnswerResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BookAiPropertyAssistantAnswerResponse"
+          },
+          "meta": {}
+        }
+      },
+      "BookAiPropertyAssistantAnswerResponse": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "intent": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "relatedUnitCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BookAiCustomerAssistantAskRequest": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bookingId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "includeRecentLimit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": ["question"]
+      },
+      "ApiResponseBookAiCustomerAssistantAnswerResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/BookAiCustomerAssistantAnswerResponse"
+          },
+          "meta": {}
+        }
+      },
+      "BookAiCustomerAssistantAnswerResponse": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "intent": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "relatedBookingReferences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ReservationStatusUpdateRequest": {
         "type": "object",
         "properties": {
@@ -570,6 +971,24 @@
           }
         }
       },
+      "CustomerBookingEditRequest": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        },
+        "required": ["date", "slots"]
+      },
       "FacilityReservationStatusUpdateRequest": {
         "type": "object",
         "properties": {
@@ -638,6 +1057,16 @@
             "enum": ["PENDING", "APPROVED", "REJECTED", "CANCELLED"]
           }
         }
+      },
+      "CustomerBookingStatusUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["PENDING_APPROVAL", "CONFIRMED", "CANCELLED", "REJECTED"]
+          }
+        },
+        "required": ["status"]
       },
       "ApiResponseListReservationDto": {
         "type": "object",
@@ -809,28 +1238,6 @@
             "type": "string",
             "enum": ["ACTIVE", "INACTIVE"]
           }
-        }
-      },
-      "ApiResponseListCustomerBookingDto": {
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean"
-          },
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CustomerBookingDto"
-            }
-          },
-          "meta": {}
         }
       },
       "ApiResponseListFacilityReservationDto": {

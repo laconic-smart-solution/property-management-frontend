@@ -40,6 +40,9 @@ const raw =
 /** API / app origin (no trailing slash). */
 export const baseURL = normalizeBaseUrl(raw);
 
+export const websocketServerURL =
+  import.meta.env.VITE_WEBSOCKET_SERVER_URL ?? "";
+
 /** Same as `baseURL`; prty axios uses `${prtyApiOrigin}/api/prty/v1`. */
 export const prtyApiOrigin = baseURL;
 
@@ -65,7 +68,9 @@ export const docuApiOrigin = rawDocu.trim()
   : baseURL;
 
 const rawAuth =
-  import.meta.env.VITE_AUTH_SERVER_URL || import.meta.env.VITE_AUTH_API_URL || "";
+  import.meta.env.VITE_AUTH_SERVER_URL ||
+  import.meta.env.VITE_AUTH_API_URL ||
+  "";
 
 /**
  * Auth / SSO API base (no trailing slash). Matches `VITE_AUTH_SERVER_URL` →
@@ -82,6 +87,7 @@ export const appEnv = {
   fileApiOrigin,
   docuApiOrigin,
   authServerURL,
+  websocketServerURL,
   dev: import.meta.env.DEV,
   mode: import.meta.env.MODE,
   prod: import.meta.env.PROD,

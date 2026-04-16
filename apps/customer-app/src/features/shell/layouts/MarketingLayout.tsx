@@ -9,7 +9,7 @@ export function MarketingLayout() {
       <main className="flex-1">
         <Outlet />
       </main>
-      <SiteFooter />
+      <SiteFooter variant="marketing" />
     </div>
   );
 }

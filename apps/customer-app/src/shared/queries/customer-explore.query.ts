@@ -33,6 +33,6 @@ export function useExploreUnitImageUrls(
   return useQuery({
     queryKey: customerKeys.explore.unitImages(id),
     queryFn: () => customerExploreService.getUnitImageUrls(id),
-    enabled: enabled && id.trim().length > 0,
+    enabled: enabled,
   });
 }

@@ -2462,6 +2462,7 @@ __metadata:
     typescript: "npm:^5.7.3"
     vaul: "npm:^1.1.2"
     vite: "npm:^6.2.5"
+    zustand: "npm:^5.0.12"
   languageName: unknown
   linkType: soft
 
@@ -7102,7 +7103,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"zustand@npm:^5.0.3":
+"zustand@npm:^5.0.12, zustand@npm:^5.0.3":
   version: 5.0.12
   resolution: "zustand@npm:5.0.12"
   peerDependencies:

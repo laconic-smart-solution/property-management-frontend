@@ -12,37 +12,23 @@ import {
   formatFullDate,
   relativeTimeFromDate,
 } from "@customer-app/shared/lib/customer-announcement.utils";
+import {
+  relativeTimeFromDateTime,
+  toNotificationTargetPath,
+} from "@customer-app/shared/lib/customer-notification.utils";
 import { useCustomerPublishedAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
+import { useCustomerNotificationStore } from "@customer-app/shared/providers/customer-notification.store";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
-
-const items = [
-  {
-    title: "Booking confirmed",
-    body: "Your booking for Meeting Room Alpha on 8 Apr has been confirmed.",
-    time: "2 hours ago",
-    unread: true,
-    action: { label: "View booking", to: "/bookings/bk-1" },
-  },
-  {
-    title: "Payment reminder",
-    body: "Invoice INV-2026-0042 (฿ 8,500) is due on 15 Apr.",
-    time: "Yesterday",
-    unread: true,
-    action: { label: "Pay now", to: "/billing/inv-1/pay" },
-  },
-  {
-    title: "Maintenance update",
-    body: "Your request #MR-0023 has been assigned to a technician.",
-    time: "2 days ago",
-    unread: false,
-  },
-];
 
 export function NotificationsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState<CustomerAnnouncement | null>(null);
   const tab =
     searchParams.get("tab") === "announcements" ? "announcements" : "activity";
+  const activityRows = useCustomerNotificationStore((s) => s.notifications);
+  const unreadCount = useCustomerNotificationStore((s) => s.unreadCount);
+  const isHydrating = useCustomerNotificationStore((s) => s.isHydrating);
+  const syncError = useCustomerNotificationStore((s) => s.error);
   const announcementsQuery = useCustomerPublishedAnnouncements();
   const announcements = announcementsQuery.data ?? [];
   const counts = useMemo(() => {
@@ -73,7 +59,7 @@ export function NotificationsPage() {
           className={cn(
             "rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all",
             tab === "activity"
-              ? "bg-stone-900 text-white"
+              ? "bg-primary text-white"
               : "bg-stone-100 text-stone-500 hover:bg-stone-200",
           )}
         >
@@ -85,7 +71,7 @@ export function NotificationsPage() {
           className={cn(
             "rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all",
             tab === "announcements"
-              ? "bg-stone-900 text-white"
+              ? "bg-primary text-white"
               : "bg-stone-100 text-stone-500 hover:bg-stone-200",
           )}
         >
@@ -97,52 +83,85 @@ export function NotificationsPage() {
           <div className="flex justify-end">
             <button
               type="button"
-              className="text-sm font-medium text-primary hover:underline"
+              className="text-sm font-medium text-muted-foreground"
+              disabled
             >
-              Mark all as read
+              Unread: {unreadCount}
             </button>
           </div>
-          <ul className="space-y-2">
-            {items.map((n) => (
-              <li
-                key={n.title}
-                className="rounded-2xl border border-border bg-card p-4 shadow-sm"
-              >
-                <div className="flex gap-2">
-                  {n.unread ? (
-                    <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
-                  ) : (
-                    <span className="w-2" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={
-                        n.unread
-                          ? "font-semibold text-foreground"
-                          : "font-medium text-muted-foreground"
-                      }
-                    >
-                      {n.title}
-                    </p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {n.body}
-                    </p>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {n.time}
-                    </p>
-                    {n.action ? (
-                      <Link
-                        to={n.action.to}
-                        className="mt-2 inline-block text-sm font-medium text-primary hover:underline"
-                      >
-                        {n.action.label} →
-                      </Link>
-                    ) : null}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {isHydrating ? (
+            <ul className="space-y-2">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <li
+                  key={`activity-skeleton-${idx + 1}`}
+                  className="rounded-2xl border border-border bg-card p-4 shadow-sm"
+                >
+                  <div className="h-14 animate-pulse rounded-md bg-muted" />
+                </li>
+              ))}
+            </ul>
+          ) : syncError ? (
+            <p className="text-sm text-destructive">
+              {syncError}
+            </p>
+          ) : activityRows.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-stone-300 py-16 text-center">
+              <div className="flex size-14 items-center justify-center rounded-2xl bg-stone-100">
+                <Megaphone className="size-6 text-stone-400" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-stone-700">
+                  No activity notifications
+                </p>
+                <p className="mt-1 text-xs text-stone-400">
+                  You're all caught up. Check back later for updates.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {activityRows.map((n) => {
+                const isUnread = n.status === "UNREAD";
+                return (
+                  <li
+                    key={n.id}
+                    className="rounded-2xl border border-border bg-card p-4 shadow-sm"
+                  >
+                    <div className="flex gap-2">
+                      {isUnread ? (
+                        <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
+                      ) : (
+                        <span className="w-2" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={
+                            isUnread
+                              ? "font-semibold text-foreground"
+                              : "font-medium text-muted-foreground"
+                          }
+                        >
+                          {n.title?.trim() || "Notification"}
+                        </p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {n.body?.trim() || "Open for details."}
+                        </p>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {relativeTimeFromDateTime(n.createdAt)}
+                        </p>
+                        <Link
+                          to={toNotificationTargetPath(n)}
+                          className="mt-2 inline-block text-sm font-medium text-primary hover:underline"
+                        >
+                          View details →
+                        </Link>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </>
       ) : (
         <div className="space-y-4">
@@ -164,7 +183,7 @@ export function NotificationsPage() {
                 className={cn(
                   "rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all",
                   priorityTab === t.key
-                    ? "bg-stone-900 text-white"
+                    ? "bg-primary text-white"
                     : "bg-stone-100 text-stone-500 hover:bg-stone-200",
                 )}
               >
@@ -238,9 +257,7 @@ export function NotificationsPage() {
                           {relativeTimeFromDate(a.publishDate)}
                         </span>
                       </div>
-                      <h3
-                        className="mt-3 line-clamp-1 text-base font-semibold text-stone-900"
-                      >
+                      <h3 className="mt-3 line-clamp-1 text-base font-semibold text-stone-900">
                         {a.title}
                       </h3>
                       <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-stone-500">

@@ -1,6 +1,9 @@
 import { getAccessToken } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
-import { createDocumentApis, extractStoredFileName } from "@repo/document-manager";
+import {
+  createDocumentApis,
+  extractStoredFileName,
+} from "@repo/document-manager";
 import { prtyUnitImageService } from "@property-management/shared/services/prty-unit-image.service";
 import type { ExploreSpace } from "@customer-app/features/explore/lib/explore-spaces";
 import {

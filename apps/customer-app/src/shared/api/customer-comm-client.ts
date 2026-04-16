@@ -1,0 +1,27 @@
+import { getAccessToken } from "@repo/auth-shared";
+import { attach401RefreshInterceptor } from "@repo/auth-ui";
+import { appEnv } from "@repo/config/public-env";
+import axios from "axios";
+
+let customerCommAuthToken: string | null = null;
+
+export const customerCommClient = axios.create({
+  baseURL: `${appEnv.baseURL}/api/comm/v1`,
+  headers: { "Content-Type": "application/json" },
+});
+
+customerCommClient.interceptors.request.use((config) => {
+  const token = getAccessToken();
+  if (token) {
+    config.headers = config.headers ?? {};
+    (config.headers as Record<string, string>).Authorization =
+      `Bearer ${token}`;
+  }
+  return config;
+});
+
+attach401RefreshInterceptor(customerCommClient, {
+  onAccessTokenUpdated: (accessToken) => {
+    customerCommAuthToken = accessToken;
+  },
+});

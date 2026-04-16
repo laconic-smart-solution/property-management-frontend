@@ -23,4 +23,17 @@ export const customerKeys = {
     all: () => [...customerKeys.all, "announcements"] as const,
     list: () => [...customerKeys.announcements.all(), "list"] as const,
   },
+
+  notifications: {
+    all: () => [...customerKeys.all, "notifications"] as const,
+    recent: (recipientAuthServerUserId: string) =>
+      [...customerKeys.notifications.all(), "recent", recipientAuthServerUserId] as const,
+    unread: (recipientAuthServerUserId: string) =>
+      [...customerKeys.notifications.all(), "unread", recipientAuthServerUserId] as const,
+  },
+
+  assistant: {
+    all: () => [...customerKeys.all, "assistant"] as const,
+    ask: () => [...customerKeys.assistant.all(), "ask"] as const,
+  },
 };
