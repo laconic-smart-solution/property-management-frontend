@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
 import { UrgentAnnouncementBanner } from "@customer-app/features/announcements/components/UrgentAnnouncementBanner";
+import { BookingAssistantWidget } from "@customer-app/features/faq/components/BookingAssistantWidget";
 import { SiteHeader } from "@customer-app/features/shell/components/SiteHeader";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
@@ -27,6 +28,7 @@ export function AppLayout() {
           if (!next) setOpenAnnouncement(null);
         }}
       />
+      <BookingAssistantWidget />
     </div>
   );
 }

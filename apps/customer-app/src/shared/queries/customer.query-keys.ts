@@ -23,4 +23,9 @@ export const customerKeys = {
     all: () => [...customerKeys.all, "announcements"] as const,
     list: () => [...customerKeys.announcements.all(), "list"] as const,
   },
+
+  assistant: {
+    all: () => [...customerKeys.all, "assistant"] as const,
+    ask: () => [...customerKeys.assistant.all(), "ask"] as const,
+  },
 };
