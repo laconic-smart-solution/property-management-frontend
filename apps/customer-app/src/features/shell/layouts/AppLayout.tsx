@@ -7,6 +7,7 @@ import { SiteFooter } from "@customer-app/features/shell/components/SiteFooter";
 import { SiteHeader } from "@customer-app/features/shell/components/SiteHeader";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { useCustomerNotificationSocket } from "@customer-app/shared/hooks/useCustomerNotificationSocket";
+import { resolveAuthServerUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
 /**
@@ -14,7 +15,8 @@ import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-a
  */
 export function AppLayout() {
   const session = useAuthSession();
-  useCustomerNotificationSocket(session?.user.id, session?.accessToken);
+  const authServerUserId = resolveAuthServerUserId(session);
+  useCustomerNotificationSocket(authServerUserId);
   const [openAnnouncement, setOpenAnnouncement] =
     useState<CustomerAnnouncement | null>(null);
 

@@ -1,4 +1,5 @@
 import { Bell } from "lucide-react";
+import { useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
   Button,
@@ -7,15 +8,36 @@ import {
   PopoverTrigger,
   Skeleton,
 } from "@repo/ui";
+import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
+import { resolveAuthServerUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
 import { relativeTimeFromDateTime } from "@customer-app/shared/lib/customer-notification.utils";
 import { toNotificationTargetPath } from "@customer-app/shared/lib/customer-notification.utils";
 import { useCustomerNotificationStore } from "@customer-app/shared/providers/customer-notification.store";
+import { customerNotificationService } from "@customer-app/shared/services/customer-notification.service";
 
 export function NotificationPopover() {
+  const session = useAuthSession();
+  const authServerUserId = resolveAuthServerUserId(session);
   const rows = useCustomerNotificationStore((s) => s.notifications).slice(0, 5);
   const unreadCount = useCustomerNotificationStore((s) => s.unreadCount);
   const isHydrating = useCustomerNotificationStore((s) => s.isHydrating);
   const syncError = useCustomerNotificationStore((s) => s.error);
+  const markOneRead = useCustomerNotificationStore((s) => s.markOneRead);
+
+  const onOpenNotification = useCallback(
+    (notificationId: number, isUnread: boolean) => {
+      if (!isUnread) return;
+      if (!authServerUserId) return;
+
+      markOneRead(notificationId);
+      void customerNotificationService
+        .markRead(notificationId, { recipientAuthServerUserId: authServerUserId })
+        .catch(() => {
+          // Keep optimistic state; next periodic sync will reconcile.
+        });
+    },
+    [authServerUserId, markOneRead],
+  );
 
   return (
     <Popover>
@@ -64,6 +86,7 @@ export function NotificationPopover() {
                     <Link
                       to={toNotificationTargetPath(n)}
                       className="block rounded-lg px-3 py-2 hover:bg-accent"
+                      onClick={() => onOpenNotification(n.id, isUnread)}
                     >
                       <div className="flex items-start gap-2">
                         <span

@@ -7,22 +7,6 @@ import type { CustomerNotification } from "@customer-app/shared/types/customer-n
 const MAX_RETRIES = 5;
 const REFRESH_INTERVAL_MS = 60_000;
 
-function decodeJwtSub(accessToken: string | undefined): string {
-  const token = String(accessToken ?? "").trim();
-  if (!token) return "";
-  const parts = token.split(".");
-  if (parts.length < 2) return "";
-  try {
-    const base64 = parts[1]!.replace(/-/g, "+").replace(/_/g, "/");
-    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
-    const json = atob(padded);
-    const payload = JSON.parse(json) as { sub?: unknown };
-    return typeof payload.sub === "string" ? payload.sub.trim() : "";
-  } catch {
-    return "";
-  }
-}
-
 function encodeStompFrame(
   command: string,
   headers: Record<string, string> = {},
@@ -79,10 +63,8 @@ function toNotificationPayload(raw: unknown): CustomerNotification | null {
 
 export function useCustomerNotificationSocket(
   authServerUserId: string | undefined,
-  accessToken?: string,
 ) {
-  const tokenSubject = decodeJwtSub(accessToken);
-  const userId = tokenSubject || String(authServerUserId ?? "").trim();
+  const userId = String(authServerUserId ?? "").trim();
   const socketRef = useRef<WebSocket | null>(null);
   const retryCountRef = useRef(0);
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(

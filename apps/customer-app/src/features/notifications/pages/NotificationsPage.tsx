@@ -8,19 +8,24 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { cn } from "@customer-app/lib/cn";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
+import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import {
   formatFullDate,
   relativeTimeFromDate,
 } from "@customer-app/shared/lib/customer-announcement.utils";
+import { resolveAuthServerUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
 import {
   relativeTimeFromDateTime,
   toNotificationTargetPath,
 } from "@customer-app/shared/lib/customer-notification.utils";
 import { useCustomerPublishedAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
 import { useCustomerNotificationStore } from "@customer-app/shared/providers/customer-notification.store";
+import { customerNotificationService } from "@customer-app/shared/services/customer-notification.service";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
 export function NotificationsPage() {
+  const session = useAuthSession();
+  const authServerUserId = resolveAuthServerUserId(session);
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState<CustomerAnnouncement | null>(null);
   const tab =
@@ -29,6 +34,8 @@ export function NotificationsPage() {
   const unreadCount = useCustomerNotificationStore((s) => s.unreadCount);
   const isHydrating = useCustomerNotificationStore((s) => s.isHydrating);
   const syncError = useCustomerNotificationStore((s) => s.error);
+  const markOneRead = useCustomerNotificationStore((s) => s.markOneRead);
+  const markAllRead = useCustomerNotificationStore((s) => s.markAllRead);
   const announcementsQuery = useCustomerPublishedAnnouncements();
   const announcements = announcementsQuery.data ?? [];
   const counts = useMemo(() => {
@@ -49,6 +56,26 @@ export function NotificationsPage() {
     if (priorityTab === "ALL") return sorted;
     return sorted.filter((a) => a.priority === priorityTab);
   }, [announcements, priorityTab]);
+
+  const onMarkOneRead = (notificationId: number, isUnread: boolean) => {
+    if (!isUnread || !authServerUserId) return;
+    markOneRead(notificationId);
+    void customerNotificationService
+      .markRead(notificationId, { recipientAuthServerUserId: authServerUserId })
+      .catch(() => {
+        // Keep optimistic state; next periodic sync will reconcile.
+      });
+  };
+
+  const onMarkAllRead = () => {
+    if (!authServerUserId || unreadCount <= 0) return;
+    markAllRead();
+    void customerNotificationService
+      .markAllRead({ recipientAuthServerUserId: authServerUserId })
+      .catch(() => {
+        // Keep optimistic state; next periodic sync will reconcile.
+      });
+  };
 
   return (
     <div className="space-y-4">
@@ -84,9 +111,10 @@ export function NotificationsPage() {
             <button
               type="button"
               className="text-sm font-medium text-muted-foreground"
-              disabled
+              onClick={onMarkAllRead}
+              disabled={unreadCount <= 0}
             >
-              Unread: {unreadCount}
+              {unreadCount > 0 ? `Mark all as read (${unreadCount})` : "You're all caught up"}
             </button>
           </div>
           {isHydrating ? (
@@ -152,6 +180,7 @@ export function NotificationsPage() {
                         <Link
                           to={toNotificationTargetPath(n)}
                           className="mt-2 inline-block text-sm font-medium text-primary hover:underline"
+                          onClick={() => onMarkOneRead(n.id, isUnread)}
                         >
                           View details →
                         </Link>

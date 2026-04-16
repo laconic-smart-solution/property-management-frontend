@@ -392,6 +392,18 @@ export const bookingService = {
     return mapCustomerBooking(data);
   },
 
+  /** Customer: cancel one booking (PATCH `/api/bookings/v1/my/{id}/cancel`). */
+  async cancelMyCustomerBooking(id: string): Promise<CustomerBooking | undefined> {
+    const numericId = parsePositiveInt(id);
+    if (numericId == null) return undefined;
+    const res = await bookingsClient.patch<ApiEnvelope<CustomerBookingDto>>(
+      `/my/${numericId}/cancel`,
+    );
+    const data = res.data.data;
+    if (data == null) return undefined;
+    return mapCustomerBooking(data);
+  },
+
   /** Admin: paginated customer bookings list (POST `/customer-bookings/pageable`). */
   async pageCustomerBookings(
     body: CustomerBookingPageRequest,

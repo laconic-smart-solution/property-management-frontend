@@ -2,6 +2,8 @@ import { customerCommClient } from "@customer-app/shared/api/customer-comm-clien
 import type {
   CommApiEnvelope,
   CustomerNotification,
+  CustomerNotificationReadAllResponse,
+  CustomerNotificationReadRequest,
   CustomerNotificationPageRequest,
 } from "@customer-app/shared/types/customer-notification.types";
 
@@ -39,5 +41,25 @@ export const customerNotificationService = {
       sortOrder: "DESC",
       filter: { recipientAuthServerUserId, status: "UNREAD" },
     });
+  },
+
+  markRead: async (
+    notificationId: number,
+    body: CustomerNotificationReadRequest,
+  ): Promise<CustomerNotification> => {
+    const res = await customerCommClient.post<CommApiEnvelope<CustomerNotification>>(
+      `/notifications/${notificationId}/read`,
+      body,
+    );
+    return res.data.data;
+  },
+
+  markAllRead: async (
+    body: CustomerNotificationReadRequest,
+  ): Promise<CustomerNotificationReadAllResponse> => {
+    const res = await customerCommClient.post<
+      CommApiEnvelope<CustomerNotificationReadAllResponse>
+    >("/notifications/read-all", body);
+    return res.data.data;
   },
 };

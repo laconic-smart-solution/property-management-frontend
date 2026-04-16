@@ -1,5 +1,8 @@
 import { create } from "zustand";
-import type { CustomerNotification } from "@customer-app/shared/types/customer-notification.types";
+import type {
+  CustomerNotification,
+  CustomerNotificationStatus,
+} from "@customer-app/shared/types/customer-notification.types";
 
 type CustomerNotificationState = {
   notifications: CustomerNotification[];
@@ -10,6 +13,8 @@ type CustomerNotificationState = {
   setError: (message: string | null) => void;
   replaceFromApi: (rows: CustomerNotification[]) => void;
   upsertRealtime: (row: CustomerNotification) => void;
+  markOneRead: (notificationId: number) => void;
+  markAllRead: () => void;
   clear: () => void;
 };
 
@@ -54,6 +59,31 @@ export const useCustomerNotificationStore = create<CustomerNotificationState>(
         return {
           notifications: merged,
           unreadCount: countUnread(merged),
+        };
+      }),
+
+    markOneRead: (notificationId) =>
+      set((state) => {
+        const readStatus: CustomerNotificationStatus = "READ";
+        const updated = state.notifications.map((item) =>
+          item.id === notificationId ? { ...item, status: readStatus } : item,
+        );
+        return {
+          notifications: updated,
+          unreadCount: countUnread(updated),
+        };
+      }),
+
+    markAllRead: () =>
+      set((state) => {
+        const readStatus: CustomerNotificationStatus = "READ";
+        const updated = state.notifications.map((item) => ({
+          ...item,
+          status: readStatus,
+        }));
+        return {
+          notifications: updated,
+          unreadCount: 0,
         };
       }),
 

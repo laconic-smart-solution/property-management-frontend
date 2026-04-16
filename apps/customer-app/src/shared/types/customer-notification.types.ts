@@ -46,3 +46,11 @@ export type CommApiEnvelope<T> = {
   data: T;
   meta?: unknown;
 };
+
+export type CustomerNotificationReadRequest = {
+  recipientAuthServerUserId: string;
+};
+
+export type CustomerNotificationReadAllResponse = {
+  updatedCount: number;
+};

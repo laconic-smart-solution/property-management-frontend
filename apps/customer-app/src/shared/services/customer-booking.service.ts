@@ -24,5 +24,5 @@ export const customerBookingService = {
 
   /** PATCH `/customer-bookings/{id}/status` with `CANCELLED`. */
   cancelMyBooking: async (id: string): Promise<CustomerBooking | undefined> =>
-    bookingService.updateCustomerBookingStatus(id, "CANCELLED"),
+    bookingService.cancelMyCustomerBooking(id),
 };
