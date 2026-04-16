@@ -16,6 +16,7 @@
     "@hookform/resolvers": "^5.2.2",
     "@repo/auth-shared": "workspace:*",
     "@repo/auth-ui": "workspace:*",
+    "@repo/booking-reservation": "workspace:*",
     "@repo/config": "workspace:*",
     "@repo/hooks": "workspace:*",
     "@repo/ui": "workspace:*",

@@ -13,6 +13,7 @@ import "../lib/chartjs";
 import { ChartCard } from "../components/ChartCard";
 import { KpiCard } from "../components/KpiCard";
 import { useAnalyticsFilters } from "../components/AnalyticsShell";
+import { useBookAnalyticsOverview } from "../shared/queries/use-book-analytics-overview";
 import { CHART_COLORS } from "../shared/lib/analytics.constants";
 import { formatCurrency, formatRelative } from "../shared/lib/analytics-formatters";
 import {
@@ -24,6 +25,11 @@ import {
   topUnitsData,
 } from "../shared/mock/analytics.mock";
 import { Button } from "@repo/ui";
+
+function toNumber(value: unknown, fallback = 0): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
 
 function OpsStat({ label, value, icon: Icon }: { label: string; value: number; icon: any }) {
   return (
@@ -39,8 +45,47 @@ function OpsStat({ label, value, icon: Icon }: { label: string; value: number; i
 
 export function OverviewPage() {
   const filters = useAnalyticsFilters();
+  const { data, isLoading, error } = useBookAnalyticsOverview(
+    filters.startDate,
+    filters.endDate,
+    filters.compareMode,
+  );
   const updatedAt = formatRelative(new Date(Date.now() - 35_000));
-  const totalBookings = bookingSourceData.reduce((sum, item) => sum + item.value, 0);
+
+  const trend = data?.revenueTrend ?? revenueData;
+  const bookingSources = data?.bookingSources ?? bookingSourceData;
+  const topUnits = data?.topUnits ?? topUnitsData;
+  const ops = data?.todayOps ?? todayOps;
+  const totalBookings = bookingSources.reduce((sum, item) => sum + toNumber(item.value), 0);
+
+  const totalRevenue = data
+    ? {
+        value: toNumber(data.kpis.totalRevenue.value),
+        change: toNumber(data.kpis.totalRevenue.change),
+        sparkline: data.kpis.totalRevenue.sparkline.map((x) => toNumber(x)),
+      }
+    : overviewKpis.totalRevenue;
+  const occupancyRate = data
+    ? {
+        value: toNumber(data.kpis.occupancyRate.value),
+        change: toNumber(data.kpis.occupancyRate.change),
+        sparkline: data.kpis.occupancyRate.sparkline.map((x) => toNumber(x)),
+      }
+    : overviewKpis.occupancyRate;
+  const totalBookingsKpi = data
+    ? {
+        value: toNumber(data.kpis.totalBookings.value),
+        change: toNumber(data.kpis.totalBookings.change),
+        sparkline: data.kpis.totalBookings.sparkline.map((x) => toNumber(x)),
+      }
+    : overviewKpis.totalBookings;
+  const activeTenants = data
+    ? {
+        value: toNumber(data.kpis.activeTenants.value),
+        change: toNumber(data.kpis.activeTenants.change),
+        sparkline: data.kpis.activeTenants.sparkline.map((x) => toNumber(x)),
+      }
+    : overviewKpis.activeTenants;
 
   return (
     <div className="space-y-4 pb-8">
@@ -58,11 +103,14 @@ export function OverviewPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Total revenue" value={overviewKpis.totalRevenue.value} unit="฿" change={overviewKpis.totalRevenue.change} changeLabel="vs last month" icon={Wallet} sparkline={overviewKpis.totalRevenue.sparkline} />
-        <KpiCard label="Occupancy rate" value={overviewKpis.occupancyRate.value} unit="%" change={overviewKpis.occupancyRate.change} changeLabel="vs last month" icon={Activity} sparkline={overviewKpis.occupancyRate.sparkline} />
-        <KpiCard label="Total bookings" value={overviewKpis.totalBookings.value} change={overviewKpis.totalBookings.change} changeLabel="vs last month" icon={LogIn} sparkline={overviewKpis.totalBookings.sparkline} />
-        <KpiCard label="Active tenants" value={overviewKpis.activeTenants.value} change={overviewKpis.activeTenants.change} changeLabel="vs last month" icon={Users} sparkline={overviewKpis.activeTenants.sparkline} />
+        <KpiCard label="Total revenue" value={totalRevenue.value} unit="฿" change={totalRevenue.change} changeLabel="vs last month" icon={Wallet} sparkline={totalRevenue.sparkline} />
+        <KpiCard label="Occupancy rate" value={occupancyRate.value} unit="%" change={occupancyRate.change} changeLabel="vs last month" icon={Activity} sparkline={occupancyRate.sparkline} />
+        <KpiCard label="Total bookings" value={totalBookingsKpi.value} change={totalBookingsKpi.change} changeLabel="vs last month" icon={LogIn} sparkline={totalBookingsKpi.sparkline} />
+        <KpiCard label="Active tenants" value={activeTenants.value} change={activeTenants.change} changeLabel="vs last month" icon={Users} sparkline={activeTenants.sparkline} />
       </div>
+
+      {isLoading ? <p className="text-xs text-stone-500">Loading analytics...</p> : null}
+      {error ? <p className="text-xs text-red-600">{error}</p> : null}
 
       <div className="rounded-xl border border-[#E7AE59]/30 bg-gradient-to-r from-[#FDF6EB] to-white p-4">
         <div className="flex items-center justify-between">
@@ -81,12 +129,12 @@ export function OverviewPage() {
           </span>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-6">
-          <OpsStat icon={LogIn} label="Check-ins today" value={todayOps.checkInsToday} />
-          <OpsStat icon={LogOut} label="Check-outs today" value={todayOps.checkOutsToday} />
-          <OpsStat icon={Users} label="In-house guests" value={todayOps.inHouseGuests} />
-          <OpsStat icon={Activity} label="Pending bookings" value={todayOps.pendingBookings} />
-          <OpsStat icon={Wrench} label="Open tickets" value={todayOps.openTickets} />
-          <OpsStat icon={AlertCircle} label="Overdue payments" value={todayOps.overduePayments} />
+          <OpsStat icon={LogIn} label="Check-ins today" value={ops.checkInsToday} />
+          <OpsStat icon={LogOut} label="Check-outs today" value={ops.checkOutsToday} />
+          <OpsStat icon={Users} label="In-house guests" value={ops.inHouseGuests} />
+          <OpsStat icon={Activity} label="Pending bookings" value={ops.pendingBookings} />
+          <OpsStat icon={Wrench} label="Open tickets" value={ops.openTickets} />
+          <OpsStat icon={AlertCircle} label="Overdue payments" value={ops.overduePayments} />
         </div>
       </div>
 
@@ -95,11 +143,11 @@ export function OverviewPage() {
           <div className="h-[260px]">
             <Line
               data={{
-                labels: revenueData.map((d) => d.date.slice(5)),
+                labels: trend.map((d) => d.date.slice(5)),
                 datasets: [
                   {
                     label: "Revenue",
-                    data: revenueData.map((d) => d.revenue),
+                    data: trend.map((d) => toNumber(d.revenue)),
                     borderColor: CHART_COLORS.gold,
                     borderWidth: 2,
                     pointRadius: 0,
@@ -109,7 +157,7 @@ export function OverviewPage() {
                     ? [
                         {
                           label: "Previous revenue",
-                          data: revenueData.map((d) => d.previousRevenue),
+                          data: trend.map((d) => toNumber(d.previousRevenue)),
                           borderColor: CHART_COLORS.stone400,
                           borderWidth: 1.5,
                           pointRadius: 0,
@@ -151,11 +199,11 @@ export function OverviewPage() {
           <div className="h-[260px]">
             <Line
               data={{
-                labels: revenueData.map((d) => d.date.slice(5)),
+                labels: trend.map((d) => d.date.slice(5)),
                 datasets: [
                   {
                     label: "Occupancy",
-                    data: revenueData.map((d) => d.occupancy),
+                    data: trend.map((d) => toNumber(d.occupancy)),
                     borderColor: CHART_COLORS.teal,
                     backgroundColor: "rgba(13, 148, 136, 0.2)",
                     fill: true,
@@ -181,11 +229,11 @@ export function OverviewPage() {
           <div className="h-[260px]">
             <Doughnut
               data={{
-                labels: bookingSourceData.map((entry) => entry.source),
+                labels: bookingSources.map((entry) => entry.source),
                 datasets: [
                   {
-                    data: bookingSourceData.map((entry) => entry.value),
-                    backgroundColor: bookingSourceData.map(
+                    data: bookingSources.map((entry) => toNumber(entry.value)),
+                    backgroundColor: bookingSources.map(
                       (_, i) => CHART_COLORS.series[i % CHART_COLORS.series.length],
                     ),
                     borderWidth: 0,
@@ -196,12 +244,15 @@ export function OverviewPage() {
             />
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
-            {bookingSourceData.map((entry, i) => (
+            {bookingSources.map((entry, i) => (
               <div key={entry.source} className="flex items-center gap-1.5">
-                <span className="size-2 rounded-sm" style={{ backgroundColor: CHART_COLORS.series[i] }} />
+                <span
+                  className="size-2 rounded-sm"
+                  style={{ backgroundColor: CHART_COLORS.series[i % CHART_COLORS.series.length] }}
+                />
                 <span className="text-xs text-stone-600">{entry.source}</span>
                 <span className="text-xs font-medium text-stone-900">
-                  {((entry.value / totalBookings) * 100).toFixed(0)}%
+                  {totalBookings > 0 ? ((toNumber(entry.value) / totalBookings) * 100).toFixed(0) : 0}%
                 </span>
               </div>
             ))}
@@ -212,11 +263,11 @@ export function OverviewPage() {
           <div className="h-[260px]">
             <Bar
               data={{
-                labels: topUnitsData.map((d) => d.unit),
+                labels: topUnits.map((d) => d.unit),
                 datasets: [
                   {
                     label: "Revenue",
-                    data: topUnitsData.map((d) => d.revenue),
+                    data: topUnits.map((d) => toNumber(d.revenue)),
                     backgroundColor: CHART_COLORS.gold,
                     borderRadius: 4,
                   },

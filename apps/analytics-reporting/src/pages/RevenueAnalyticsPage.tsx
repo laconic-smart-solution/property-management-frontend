@@ -3,6 +3,7 @@ import "../lib/chartjs";
 import { ChartCard } from "../components/ChartCard";
 import { KpiCard } from "../components/KpiCard";
 import { useAnalyticsFilters } from "../components/AnalyticsShell";
+import { useBookAnalyticsOverview } from "../shared/queries/use-book-analytics-overview";
 import { CHART_COLORS } from "../shared/lib/analytics.constants";
 import {
   outstandingPaymentBuckets,
@@ -11,8 +12,28 @@ import {
   revenueScatterData,
 } from "../shared/mock/analytics.mock";
 
+function toNumber(value: unknown, fallback = 0): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 export function RevenueAnalyticsPage() {
   const filters = useAnalyticsFilters();
+  const { data, isLoading, error } = useBookAnalyticsOverview(
+    filters.startDate,
+    filters.endDate,
+    filters.compareMode,
+  );
+  const trend = data?.revenueTrend ?? revenueData;
+  const totalRevenue = data ? toNumber(data.kpis.totalRevenue.value) : 1_247_500;
+  const totalRevenueChange = data ? toNumber(data.kpis.totalRevenue.change) : 12.4;
+  const avgPerUnit =
+    data && data.topUnits.length > 0
+      ? Math.round(
+          data.topUnits.reduce((sum, item) => sum + toNumber(item.revenue), 0) /
+            data.topUnits.length,
+        )
+      : 4250;
 
   return (
     <div className="space-y-4 pb-8">
@@ -22,22 +43,24 @@ export function RevenueAnalyticsPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Total revenue" value={1_247_500} unit="฿" change={12.4} />
-        <KpiCard label="Avg per unit" value={4250} unit="฿" change={3.1} />
+        <KpiCard label="Total revenue" value={totalRevenue} unit="฿" change={totalRevenueChange} />
+        <KpiCard label="Avg per unit" value={avgPerUnit} unit="฿" change={3.1} />
         <KpiCard label="Outstanding" value={85_000} unit="฿" change={-2.2} />
         <KpiCard label="YTD growth" value={24} unit="%" change={4.8} />
       </div>
+      {isLoading ? <p className="text-xs text-stone-500">Loading analytics...</p> : null}
+      {error ? <p className="text-xs text-red-600">{error}</p> : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ChartCard title="Revenue trend with comparison" subtitle={filters.compareMode ? "Current vs previous period" : "Current period"}>
           <div className="h-[260px]">
             <Line
               data={{
-                labels: revenueData.map((d) => d.date.slice(5)),
+                labels: trend.map((d) => d.date.slice(5)),
                 datasets: [
                   {
                     label: "Revenue",
-                    data: revenueData.map((d) => d.revenue),
+                    data: trend.map((d) => toNumber(d.revenue)),
                     borderColor: CHART_COLORS.gold,
                     borderWidth: 2,
                     pointRadius: 0,
@@ -47,7 +70,7 @@ export function RevenueAnalyticsPage() {
                     ? [
                         {
                           label: "Previous revenue",
-                          data: revenueData.map((d) => d.previousRevenue),
+                          data: trend.map((d) => toNumber(d.previousRevenue)),
                           borderColor: CHART_COLORS.stone400,
                           borderWidth: 1.5,
                           pointRadius: 0,

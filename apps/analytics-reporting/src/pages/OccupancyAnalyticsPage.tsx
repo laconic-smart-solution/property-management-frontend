@@ -3,6 +3,8 @@ import { Bar } from "react-chartjs-2";
 import "../lib/chartjs";
 import { ChartCard } from "../components/ChartCard";
 import { KpiCard } from "../components/KpiCard";
+import { useAnalyticsFilters } from "../components/AnalyticsShell";
+import { useBookAnalyticsOverview } from "../shared/queries/use-book-analytics-overview";
 import { CHART_COLORS } from "../shared/lib/analytics.constants";
 import {
   heatmapData,
@@ -20,6 +22,11 @@ import {
 
 const DAYS = Object.keys(heatmapData);
 
+function toNumber(value: unknown, fallback = 0): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 function getHeatmapColor(intensity: number) {
   if (intensity < 20) return "#FDF6EB";
   if (intensity < 40) return "#FAE8C8";
@@ -29,6 +36,28 @@ function getHeatmapColor(intensity: number) {
 }
 
 export function OccupancyAnalyticsPage() {
+  const filters = useAnalyticsFilters();
+  const { data, isLoading, error } = useBookAnalyticsOverview(
+    filters.startDate,
+    filters.endDate,
+    filters.compareMode,
+  );
+  const trend = data?.revenueTrend ?? [];
+  const currentOccupancy = data ? toNumber(data.kpis.occupancyRate.value) : 72;
+  const occupancyChange = data ? toNumber(data.kpis.occupancyRate.change) : 5.2;
+  const avgOccupancy =
+    trend.length > 0
+      ? trend.reduce((sum, point) => sum + toNumber(point.occupancy), 0) / trend.length
+      : 68;
+  const peakOccupancy =
+    trend.length > 0
+      ? Math.max(...trend.map((point) => toNumber(point.occupancy)))
+      : 89;
+  const lowestOccupancy =
+    trend.length > 0
+      ? Math.min(...trend.map((point) => toNumber(point.occupancy)))
+      : 58;
+
   return (
     <div className="space-y-4 pb-8">
       <div>
@@ -39,11 +68,13 @@ export function OccupancyAnalyticsPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Current occupancy" value={72} unit="%" change={5.2} />
-        <KpiCard label="Avg occupancy" value={68} unit="%" change={2.9} />
-        <KpiCard label="Peak occupancy" value={89} unit="%" />
-        <KpiCard label="Lowest occupancy day" value={58} unit="%" change={-1.4} changeLabel="Mon" />
+        <KpiCard label="Current occupancy" value={currentOccupancy} unit="%" change={occupancyChange} />
+        <KpiCard label="Avg occupancy" value={avgOccupancy} unit="%" change={2.9} />
+        <KpiCard label="Peak occupancy" value={peakOccupancy} unit="%" />
+        <KpiCard label="Lowest occupancy day" value={lowestOccupancy} unit="%" change={-1.4} changeLabel="period low" />
       </div>
+      {isLoading ? <p className="text-xs text-stone-500">Loading analytics...</p> : null}
+      {error ? <p className="text-xs text-red-600">{error}</p> : null}
 
       <div className="flex flex-wrap items-center gap-3">
         <Select defaultValue="ALL">

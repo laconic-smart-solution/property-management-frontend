@@ -6,7 +6,7 @@ import axios, {
   type AxiosInstance,
   type AxiosResponse,
 } from "axios";
-import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
+import { extractApiErrorMessage } from "./extract-api-error-message";
 
 function isFailureEnvelope(data: unknown): boolean {
   if (!data || typeof data !== "object") return false;

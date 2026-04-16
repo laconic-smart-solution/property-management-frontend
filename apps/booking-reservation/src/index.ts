@@ -5,5 +5,6 @@ export {
   bookingService,
   bookingsClient,
   extractApiErrorMessage,
+  propertyManagementClient,
   setBookingsAuthToken,
 } from "./shared";

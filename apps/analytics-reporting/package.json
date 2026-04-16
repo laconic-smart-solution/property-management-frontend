@@ -13,6 +13,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@repo/booking-reservation": "workspace:*",
     "@repo/ui": "workspace:*",
     "chart.js": "^4.5.0",
     "lucide-react": "^0.487.0",

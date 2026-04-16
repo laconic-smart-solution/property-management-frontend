@@ -1,2 +1,6 @@
-export { propertyManagementRoutes } from "@property-management/routes";
-export type * from "@property-management/types/erd";
+export { propertyManagementRoutes } from "./routes";
+export type * from "./types/erd";
+export {
+  prtyClient as propertyManagementClient,
+  setPrtyAuthToken as setPropertyManagementAuthToken,
+} from "./shared/api/prty-client";

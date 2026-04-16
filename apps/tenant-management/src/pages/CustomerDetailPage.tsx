@@ -7,6 +7,7 @@ import { StatCard } from "@tenant-management/components/StatCard";
 import { StatusBadge } from "@tenant-management/components/StatusBadge";
 import { CustomerDrawer } from "@tenant-management/features/customer/components/CustomerDrawer";
 import { parseRouteId } from "@tenant-management/lib/parse-route-id";
+import { useTnntLeaseContractsPage } from "@tenant-management/shared/queries/tnnt-lease-contract.query";
 import { useTnntCustomer } from "@tenant-management/shared/queries/tnnt-customer.query";
 
 export function CustomerDetailPage() {
@@ -14,6 +15,16 @@ export function CustomerDetailPage() {
   const customerId = parseRouteId(customerIdParam);
 
   const customerQuery = useTnntCustomer(customerId);
+  const contractsQuery = useTnntLeaseContractsPage(
+    {
+      pageNumber: 1,
+      pageSize: 20,
+      sortBy: "createdAt",
+      sortOrder: "DESC",
+      filter: customerId != null ? { customerId } : undefined,
+    },
+    { enabled: customerId != null },
+  );
 
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
 
@@ -66,14 +77,21 @@ export function CustomerDetailPage() {
           </span>
         }
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setEditDrawerOpen(true)}
-          >
-            <Pencil className="size-4" />
-            Edit Tenant
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline">
+              <Link to={`/tenants/contracts/new?customerId=${cid}`}>
+                New Lease
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEditDrawerOpen(true)}
+            >
+              <Pencil className="size-4" />
+              Edit Tenant
+            </Button>
+          </div>
         }
       />
 
@@ -120,6 +138,69 @@ export function CustomerDetailPage() {
             </dd>
           </div>
         </dl>
+      </div>
+
+      <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-stone-900">Lease contracts</h3>
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/tenants/contracts/new?customerId=${cid}`}>New Lease</Link>
+          </Button>
+        </div>
+        {contractsQuery.isPending ? (
+          <p className="text-sm text-stone-500">Loading leases...</p>
+        ) : contractsQuery.isError ? (
+          <p className="text-sm text-red-600">Could not load lease contracts.</p>
+        ) : (contractsQuery.data?.data ?? []).length === 0 ? (
+          <p className="text-sm text-stone-500">No lease contracts yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px]">
+              <thead>
+                <tr className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
+                  <th className="py-2 pr-3">Contract</th>
+                  <th className="py-2 pr-3">Type</th>
+                  <th className="py-2 pr-3">Status</th>
+                  <th className="py-2 pr-3">Period</th>
+                  <th className="py-2 pr-3 text-right">Rent</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(contractsQuery.data?.data ?? []).map((c) => (
+                  <tr key={c.id} className="border-b border-stone-100 text-sm">
+                    <td className="py-2 pr-3 font-mono text-stone-800">
+                      {c.id != null ? (
+                        <Link
+                          to={`/tenants/contracts/${c.id}/edit`}
+                          className="text-primary underline underline-offset-2 transition-colors hover:text-primary/80"
+                          title="Edit lease contract"
+                        >
+                          {c.contractNumber ?? `#${c.id}`}
+                        </Link>
+                      ) : (
+                        c.contractNumber ?? "-"
+                      )}
+                    </td>
+                    <td className="py-2 pr-3 text-stone-700">
+                      {c.agreementType ?? "-"}
+                    </td>
+                    <td className="py-2 pr-3">
+                      <StatusBadge>{c.status}</StatusBadge>
+                    </td>
+                    <td className="py-2 pr-3 text-stone-700">
+                      {(c.leaseStartDate ?? "-") + " to " + (c.leaseEndDate ?? "-")}
+                    </td>
+                    <td className="py-2 pr-3 text-right text-stone-800">
+                      {c.monthlyRent != null
+                        ? `${c.currencyCode ?? "THB"} ${Number(c.monthlyRent).toLocaleString()}`
+                        : "-"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <CustomerDrawer

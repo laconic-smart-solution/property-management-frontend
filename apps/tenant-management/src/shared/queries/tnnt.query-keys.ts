@@ -14,4 +14,10 @@ export const tnntKeys = {
     byCustomer: (customerId: number) =>
       [...tnntKeys.occupancies.all(), "customer", customerId] as const,
   },
+
+  contracts: {
+    all: () => [...tnntKeys.all, "contracts"] as const,
+    detail: (id: number) => [...tnntKeys.contracts.all(), "detail", id] as const,
+    page: (scope: string) => [...tnntKeys.contracts.all(), "page", scope] as const,
+  },
 };
