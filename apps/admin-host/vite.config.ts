@@ -12,9 +12,17 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      "@analytics-reporting": path.resolve(
+        __dirname,
+        "../analytics-reporting/src",
+      ),
       "@property-management": path.resolve(
         __dirname,
         "../property-management/src",
+      ),
+      "@communication-notification": path.resolve(
+        __dirname,
+        "../communication-notification/src",
       ),
       "@tenant-management": path.resolve(
         __dirname,

@@ -1,7 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@repo/ui";
-import { MOCK_USER } from "@customer-app/shared/mock";
+import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
+import { toCustomerUserView } from "@customer-app/shared/lib/customer-user";
 
 const links = [
   { to: "/profile/edit", label: "Edit profile" },
@@ -12,17 +13,25 @@ const links = [
 ] as const;
 
 export function ProfilePage() {
+  const session = useAuthSession();
+  const user = toCustomerUserView(session);
+
   return (
     <div className="mx-auto max-w-lg space-y-6">
       <div className="flex flex-col items-center text-center">
-        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/15 text-2xl font-bold text-primary">
-          {MOCK_USER.initials}
-        </div>
-        <h1 className="mt-3 text-xl font-bold">
-          {MOCK_USER.firstName} {MOCK_USER.lastName}
-        </h1>
-        <p className="text-sm text-muted-foreground">{MOCK_USER.email}</p>
-        <p className="text-xs text-muted-foreground">Member since {MOCK_USER.memberSince}</p>
+        {user.avatarUrl ? (
+          <img
+            src={user.avatarUrl}
+            alt={user.fullName}
+            className="h-20 w-20 rounded-full object-cover"
+          />
+        ) : (
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/15 text-2xl font-bold text-primary">
+            {user.initials}
+          </div>
+        )}
+        <h1 className="mt-3 text-xl font-bold">{user.fullName}</h1>
+        <p className="text-sm text-muted-foreground">{user.email}</p>
       </div>
       <div className="rounded-2xl border border-border bg-card p-4">
         <p className="text-xs font-semibold uppercase text-muted-foreground">My space</p>
@@ -46,9 +55,7 @@ export function ProfilePage() {
           </li>
         ))}
       </ul>
-      <p className="text-center text-xs text-muted-foreground">
-        Sign-in and sessions will be handled by the shared auth app (not part of this customer UI).
-      </p>
+      <p className="text-center text-xs text-muted-foreground">Profile information is synced from your sign-in account.</p>
     </div>
   );
 }

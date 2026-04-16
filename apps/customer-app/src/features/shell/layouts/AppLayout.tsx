@@ -1,18 +1,32 @@
+import { useState } from "react";
 import { Outlet } from "react-router-dom";
+import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
+import { UrgentAnnouncementBanner } from "@customer-app/features/announcements/components/UrgentAnnouncementBanner";
 import { SiteHeader } from "@customer-app/features/shell/components/SiteHeader";
+import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
 /**
  * Signed-in / app area: top navigation only (no sidebar, no bottom tab bar).
  */
 export function AppLayout() {
+  const [openAnnouncement, setOpenAnnouncement] = useState<CustomerAnnouncement | null>(null);
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <SiteHeader variant="app" />
+      <UrgentAnnouncementBanner onView={setOpenAnnouncement} />
       <main className="flex-1">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
           <Outlet />
         </div>
       </main>
+      <AnnouncementDetailDialog
+        announcement={openAnnouncement}
+        open={!!openAnnouncement}
+        onOpenChange={(next) => {
+          if (!next) setOpenAnnouncement(null);
+        }}
+      />
     </div>
   );
 }
