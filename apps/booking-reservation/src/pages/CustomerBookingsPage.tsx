@@ -16,6 +16,7 @@ import type {
   CustomerBooking,
   CustomerBookingAdminActionStatus,
   CustomerBookingStatus,
+  ReservationSummary,
 } from "../shared/types/booking.types";
 
 function customerStatusBadgeClass(status: CustomerBookingStatus): string {
@@ -34,6 +35,7 @@ function formatCustomerStatus(status: CustomerBookingStatus): string {
 
 export function CustomerBookingsPage() {
   const [rows, setRows] = useState<CustomerBooking[]>([]);
+  const [summary, setSummary] = useState<ReservationSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -57,6 +59,13 @@ export function CustomerBookingsPage() {
     const t = window.setTimeout(() => setDebouncedQuery(query.trim()), 400);
     return () => window.clearTimeout(t);
   }, [query]);
+
+  useEffect(() => {
+    void bookingService
+      .getReservationSummary()
+      .then(setSummary)
+      .catch(() => setSummary(null));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -109,6 +118,42 @@ export function CustomerBookingsPage() {
 
   return (
     <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-xl border border-stone-200 bg-white px-5 py-4">
+          <p className="text-xs font-medium text-stone-500">Total bookings</p>
+          <p className="mt-1 text-2xl font-semibold text-stone-900">
+            {summary?.total_bookings ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-orange-200 bg-orange-50/50 px-5 py-4">
+          <div className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-orange-500" />
+            <p className="text-xs font-medium text-orange-700">Pending</p>
+          </div>
+          <p className="mt-1 text-2xl font-semibold text-orange-900">
+            {summary?.pending ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-teal-200 bg-teal-50/50 px-5 py-4">
+          <div className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-teal-500" />
+            <p className="text-xs font-medium text-teal-700">Checked in</p>
+          </div>
+          <p className="mt-1 text-2xl font-semibold text-teal-900">
+            {summary?.checked_in ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4">
+          <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
+          <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
+            ฿
+            {(summary?.revenue ?? 0).toLocaleString(undefined, {
+              maximumFractionDigits: 0,
+            })}
+          </p>
+        </div>
+      </div>
+
       {loadError ? (
         <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
           {loadError}
