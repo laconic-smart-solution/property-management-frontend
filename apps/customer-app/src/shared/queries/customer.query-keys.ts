@@ -18,4 +18,9 @@ export const customerKeys = {
   floorCatalog: {
     all: () => [...customerKeys.all, "floor-catalog"] as const,
   },
+
+  announcements: {
+    all: () => [...customerKeys.all, "announcements"] as const,
+    list: () => [...customerKeys.announcements.all(), "list"] as const,
+  },
 };

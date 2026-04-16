@@ -15,7 +15,9 @@ import {
 import type { RouteObject } from "react-router-dom";
 import { Navigate } from "react-router-dom";
 import { authShellRoutesAdminHost } from "@repo/auth-ui";
+import { analyticsReportingRoutes } from "@repo/analytics-reporting";
 import { bookingReservationRoutes } from "@repo/booking-reservation";
+import { communicationNotificationRoutes } from "@repo/communication-notification";
 import { propertyManagementRoutes } from "@repo/property-management";
 import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
@@ -43,16 +45,6 @@ const PLACEHOLDER_ROUTES: Array<{
     moduleId: ModuleId.Maintenance,
     path: "maintenance",
     title: "Maintenance & Service",
-  },
-  {
-    moduleId: ModuleId.Communications,
-    path: "communications",
-    title: "Communication & Notification",
-  },
-  {
-    moduleId: ModuleId.Analytics,
-    path: "analytics",
-    title: "Analytics & Reporting",
   },
   { moduleId: ModuleId.Users, path: "users", title: "User & Access Control" },
   {
@@ -185,6 +177,12 @@ export function createAdminRouteObjects(
   }
   if (isAllowed(allowed, ModuleId.Tenants)) {
     children.push(tenantManagementRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.Communications)) {
+    children.push(communicationNotificationRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.Analytics)) {
+    children.push(analyticsReportingRoutes);
   }
   if (isAllowed(allowed, ModuleId.Documents)) {
     children.push({

@@ -11,9 +11,11 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@repo/analytics-reporting": "workspace:*",
     "@repo/auth-shared": "workspace:*",
     "@repo/auth-ui": "workspace:*",
     "@repo/booking-reservation": "workspace:*",
+    "@repo/communication-notification": "workspace:*",
     "@repo/document-manager": "workspace:*",
     "@repo/property-management": "workspace:*",
     "@repo/ui": "workspace:*",

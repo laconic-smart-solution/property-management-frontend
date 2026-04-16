@@ -12,7 +12,8 @@
     "typecheck": "turbo run typecheck",
     "clean": "turbo run clean && rm -rf node_modules",
     "admin-host:dev": "turbo run --filter=@repo/admin-host dev",
-    "customer-app:dev": "turbo run --filter=@repo/customer-app dev"
+    "customer-app:dev": "turbo run --filter=@repo/customer-app dev",
+    "dev:two-apps": "turbo run --filter=@repo/admin-host dev --filter=@repo/customer-app dev"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.2.2",

@@ -774,6 +774,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@kurkle/color@npm:^0.3.0":
+  version: 0.3.4
+  resolution: "@kurkle/color@npm:0.3.4"
+  checksum: 10c0/0e9fd55c614b005c5f0c4c755bca19ec0293bc7513b4ea3ec1725234f9c2fa81afbc78156baf555c8b9cb0d305619253c3f5bca016067daeebb3d00ebb4ea683
+  languageName: node
+  linkType: hard
+
 "@modelcontextprotocol/sdk@npm:^1.26.0":
   version: 1.29.0
   resolution: "@modelcontextprotocol/sdk@npm:1.29.0"
@@ -2295,9 +2302,11 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@repo/admin-host@workspace:apps/admin-host"
   dependencies:
+    "@repo/analytics-reporting": "workspace:*"
     "@repo/auth-shared": "workspace:*"
     "@repo/auth-ui": "workspace:*"
     "@repo/booking-reservation": "workspace:*"
+    "@repo/communication-notification": "workspace:*"
     "@repo/config": "workspace:*"
     "@repo/document-manager": "workspace:*"
     "@repo/property-management": "workspace:*"
@@ -2307,6 +2316,25 @@ __metadata:
     "@vitejs/plugin-react": "npm:^4.4.1"
     lucide-react: "npm:^0.487.0"
     react: "npm:^19.0.0"
+    react-dom: "npm:^19.0.0"
+    react-router-dom: "npm:^6.30.1"
+    typescript: "npm:^5.7.3"
+    vite: "npm:^6.2.5"
+  languageName: unknown
+  linkType: soft
+
+"@repo/analytics-reporting@workspace:*, @repo/analytics-reporting@workspace:apps/analytics-reporting":
+  version: 0.0.0-use.local
+  resolution: "@repo/analytics-reporting@workspace:apps/analytics-reporting"
+  dependencies:
+    "@repo/ui": "workspace:*"
+    "@types/react": "npm:^19.0.0"
+    "@types/react-dom": "npm:^19.0.0"
+    "@vitejs/plugin-react": "npm:^4.4.1"
+    chart.js: "npm:^4.5.0"
+    lucide-react: "npm:^0.487.0"
+    react: "npm:^19.0.0"
+    react-chartjs-2: "npm:^5.3.0"
     react-dom: "npm:^19.0.0"
     react-router-dom: "npm:^6.30.1"
     typescript: "npm:^5.7.3"
@@ -2371,6 +2399,32 @@ __metadata:
     tailwind-merge: "npm:^3.0.2"
     typescript: "npm:^5.7.3"
     vite: "npm:^6.2.5"
+  languageName: unknown
+  linkType: soft
+
+"@repo/communication-notification@workspace:*, @repo/communication-notification@workspace:apps/communication-notification":
+  version: 0.0.0-use.local
+  resolution: "@repo/communication-notification@workspace:apps/communication-notification"
+  dependencies:
+    "@hookform/resolvers": "npm:^5.2.2"
+    "@repo/auth-shared": "workspace:*"
+    "@repo/auth-ui": "workspace:*"
+    "@repo/config": "workspace:*"
+    "@repo/hooks": "workspace:*"
+    "@repo/ui": "workspace:*"
+    "@tanstack/react-query": "npm:^5.96.2"
+    "@types/react": "npm:^19.0.0"
+    "@types/react-dom": "npm:^19.0.0"
+    "@vitejs/plugin-react": "npm:^4.4.1"
+    axios: "npm:^1.14.0"
+    lucide-react: "npm:^0.487.0"
+    react: "npm:^19.0.0"
+    react-dom: "npm:^19.0.0"
+    react-hook-form: "npm:^7.72.1"
+    react-router-dom: "npm:^6.30.1"
+    typescript: "npm:^5.7.3"
+    vite: "npm:^6.2.5"
+    zod: "npm:^4.3.6"
   languageName: unknown
   linkType: soft
 
@@ -3415,6 +3469,15 @@ __metadata:
   version: 5.6.2
   resolution: "chalk@npm:5.6.2"
   checksum: 10c0/99a4b0f0e7991796b1e7e3f52dceb9137cae2a9dfc8fc0784a550dc4c558e15ab32ed70b14b21b52beb2679b4892b41a0aa44249bcb996f01e125d58477c6976
+  languageName: node
+  linkType: hard
+
+"chart.js@npm:^4.5.0":
+  version: 4.5.1
+  resolution: "chart.js@npm:4.5.1"
+  dependencies:
+    "@kurkle/color": "npm:^0.3.0"
+  checksum: 10c0/3f2a11dcaae9079e8e6b8ad077e2ae311f04996f9da14815730891e66215ee8b5f2c0eb70b5a156e5bde0f89a41bae13506dc6153e50fd22dcb282b21eec706f
   languageName: node
   linkType: hard
 
@@ -5769,6 +5832,16 @@ __metadata:
     iconv-lite: "npm:~0.7.0"
     unpipe: "npm:~1.0.0"
   checksum: 10c0/d266678d08e1e7abea62c0ce5864344e980fa81c64f6b481e9842c5beaed2cdcf975f658a3ccd67ad35fc919c1f6664ccc106067801850286a6cbe101de89f29
+  languageName: node
+  linkType: hard
+
+"react-chartjs-2@npm:^5.3.0":
+  version: 5.3.1
+  resolution: "react-chartjs-2@npm:5.3.1"
+  peerDependencies:
+    chart.js: ^4.1.1
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10c0/40fac3fe23a163232d952bf5cd2a14d7baceadea326b57909d5e556ed2481b7cfb177582ac8f39b8dc51ac11f3d19a6127784746f35f5771181ab700110e7326
   languageName: node
   linkType: hard
 

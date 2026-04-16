@@ -1,19 +1,23 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Calendar, CreditCard, Plus, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@repo/ui";
 import type { CustomerBooking } from "@repo/booking-reservation";
-import {
-  MOCK_ANNOUNCEMENTS,
-  MOCK_USER,
-} from "@customer-app/shared/mock";
 import { cn } from "@customer-app/lib/cn";
+import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
+import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
+import { toCustomerUserView } from "@customer-app/shared/lib/customer-user";
 import { useMyCustomerBookings } from "@customer-app/shared/queries/customer-booking.query";
+import { useCustomerPublishedAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
+import {
+  relativeTimeFromDate,
+} from "@customer-app/shared/lib/customer-announcement.utils";
 import {
   formatBookingDateLabel,
   formatSlotsRange,
   customerStatusLabel,
 } from "@customer-app/features/booking/lib/customer-booking-display";
+import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -41,8 +45,13 @@ const quickActions = [
 ] as const;
 
 export function DashboardPage() {
+  const [detail, setDetail] = useState<CustomerAnnouncement | null>(null);
+  const session = useAuthSession();
+  const user = toCustomerUserView(session);
   const bookingsQuery = useMyCustomerBookings();
+  const announcementsQuery = useCustomerPublishedAnnouncements();
   const bookings = (bookingsQuery.data ?? []) as CustomerBooking[];
+  const announcements = announcementsQuery.data ?? [];
 
   const t = todayIso();
   const todayBooking = useMemo(
@@ -67,11 +76,20 @@ export function DashboardPage() {
     [bookings, t],
   );
 
+  const dashboardAnnouncements = useMemo(
+    () =>
+      announcements
+        .filter((a) => a.priority !== "URGENT")
+        .sort((a, b) => b.publishDate.localeCompare(a.publishDate))
+        .slice(0, 2),
+    [announcements],
+  );
+
   return (
     <div className="space-y-8">
       <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         <p className="text-sm text-muted-foreground">
-          {MOCK_USER.firstName}, here is what is happening today.
+          {user.firstName}, here is what is happening today.
         </p>
         {todayBooking ? (
           <div className="mt-4 rounded-xl border-l-4 border-primary bg-accent/60 p-4">
@@ -154,27 +172,45 @@ export function DashboardPage() {
         </div>
       </section>
 
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-foreground">Announcements</h2>
-        <ul className="space-y-3">
-          {MOCK_ANNOUNCEMENTS.map((a) => (
-            <li
-              key={a.id}
-              className="rounded-2xl border border-border bg-card p-4 shadow-sm"
+      {dashboardAnnouncements.length > 0 ? (
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-foreground">Announcements</h2>
+            <Link
+              to="/notifications?tab=announcements"
+              className="text-xs font-medium text-[#E7AE59] hover:underline"
             >
-              <p className="font-medium text-foreground">{a.title}</p>
-              <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{a.preview}</p>
-              <p className="mt-2 text-xs text-muted-foreground">{a.datePosted}</p>
-              <button
-                type="button"
-                className="mt-2 text-sm font-medium text-primary hover:underline"
-              >
-                Read more
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+              See all →
+            </Link>
+          </div>
+          <ul className="space-y-3">
+            {dashboardAnnouncements.map((a) => (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onClick={() => setDetail(a)}
+                  className="w-full overflow-hidden rounded-xl border border-stone-200 bg-white p-4 text-left transition-all hover:border-stone-300"
+                >
+                  <div className="flex items-center gap-2 text-xs">
+                    {a.priority === "IMPORTANT" ? (
+                      <span className="inline-flex items-center gap-1 text-orange-600">
+                        <span className="size-1.5 rounded-full bg-orange-500" />
+                        <span className="font-medium">Important</span>
+                      </span>
+                    ) : (
+                      <span className="font-medium text-stone-400">Normal</span>
+                    )}
+                    <span className="text-stone-300">·</span>
+                    <span className="text-stone-400">{relativeTimeFromDate(a.publishDate)}</span>
+                  </div>
+                  <h3 className="mt-1.5 line-clamp-1 text-sm font-semibold text-stone-900">{a.title}</h3>
+                  <p className="mt-1 line-clamp-2 text-xs text-stone-500">{a.body}</p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-4">
@@ -190,6 +226,13 @@ export function DashboardPage() {
           <p className="mt-1 text-2xl font-semibold text-amber-900">฿ 3,300</p>
         </div>
       </section>
+      <AnnouncementDetailDialog
+        announcement={detail}
+        open={!!detail}
+        onOpenChange={(open) => {
+          if (!open) setDetail(null);
+        }}
+      />
     </div>
   );
 }
