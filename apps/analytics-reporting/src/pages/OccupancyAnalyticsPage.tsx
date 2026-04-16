@@ -4,14 +4,8 @@ import "../lib/chartjs";
 import { ChartCard } from "../components/ChartCard";
 import { KpiCard } from "../components/KpiCard";
 import { useAnalyticsFilters } from "../components/AnalyticsShell";
-import { useBookAnalyticsOverview } from "../shared/queries/use-book-analytics-overview";
+import { useBookAnalyticsDashboard } from "../shared/queries/use-book-analytics-dashboard";
 import { CHART_COLORS } from "../shared/lib/analytics.constants";
-import {
-  heatmapData,
-  occupancyByFloorData,
-  occupancyByUnitTypeData,
-  vacancyRows,
-} from "../shared/mock/analytics.mock";
 import {
   Select,
   SelectContent,
@@ -19,8 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui";
-
-const DAYS = Object.keys(heatmapData);
 
 function toNumber(value: unknown, fallback = 0): number {
   const n = Number(value);
@@ -37,26 +29,21 @@ function getHeatmapColor(intensity: number) {
 
 export function OccupancyAnalyticsPage() {
   const filters = useAnalyticsFilters();
-  const { data, isLoading, error } = useBookAnalyticsOverview(
+  const { data, isLoading, error } = useBookAnalyticsDashboard(
     filters.startDate,
     filters.endDate,
     filters.compareMode,
   );
-  const trend = data?.revenueTrend ?? [];
-  const currentOccupancy = data ? toNumber(data.kpis.occupancyRate.value) : 72;
-  const occupancyChange = data ? toNumber(data.kpis.occupancyRate.change) : 5.2;
-  const avgOccupancy =
-    trend.length > 0
-      ? trend.reduce((sum, point) => sum + toNumber(point.occupancy), 0) / trend.length
-      : 68;
-  const peakOccupancy =
-    trend.length > 0
-      ? Math.max(...trend.map((point) => toNumber(point.occupancy)))
-      : 89;
-  const lowestOccupancy =
-    trend.length > 0
-      ? Math.min(...trend.map((point) => toNumber(point.occupancy)))
-      : 58;
+  const occupancy = data?.occupancy;
+  const currentOccupancy = toNumber(occupancy?.currentOccupancy);
+  const occupancyChange = toNumber(data?.overview?.kpis.occupancyRate.change);
+  const avgOccupancy = toNumber(occupancy?.averageOccupancy);
+  const peakOccupancy = toNumber(occupancy?.peakOccupancy);
+  const lowestOccupancy = toNumber(occupancy?.lowestOccupancy);
+  const heatmapRows = occupancy?.heatmap ?? [];
+  const occupancyByUnitTypeData = occupancy?.occupancyByUnitType ?? [];
+  const occupancyByFloorData = occupancy?.occupancyByFloor ?? [];
+  const vacancyRows = occupancy?.vacancyRows ?? [];
 
   return (
     <div className="space-y-4 pb-8">
@@ -118,18 +105,17 @@ export function OccupancyAnalyticsPage() {
                 {h % 3 === 0 ? h : ""}
               </div>
             ))}
-            {DAYS.map((day) => (
-              <Fragment key={day}>
-                <div className="text-xs text-stone-600">{day}</div>
+            {heatmapRows.map((dayRow) => (
+              <Fragment key={dayRow.day}>
+                <div className="text-xs text-stone-600">{dayRow.day}</div>
                 {Array.from({ length: 24 }, (_, h) => {
-                  const intensity =
-                    heatmapData[day as keyof typeof heatmapData][h] ?? 0;
+                  const intensity = dayRow.hourlyValues[h] ?? 0;
                   return (
                     <div
                       key={h}
                       className="aspect-square rounded-sm"
                       style={{ backgroundColor: getHeatmapColor(intensity) }}
-                      title={`${day} ${h}:00 - ${intensity}% occupancy`}
+                      title={`${dayRow.day} ${h}:00 - ${intensity}% occupancy`}
                     />
                   );
                 })}
@@ -147,11 +133,11 @@ export function OccupancyAnalyticsPage() {
           <div className="h-[260px]">
             <Bar
               data={{
-                labels: occupancyByUnitTypeData.map((item) => item.type),
+                labels: occupancyByUnitTypeData.map((item) => item.label),
                 datasets: [
                   {
                     label: "Occupied %",
-                    data: occupancyByUnitTypeData.map((item) => item.occupied),
+                    data: occupancyByUnitTypeData.map((item) => toNumber(item.value)),
                     backgroundColor: CHART_COLORS.teal,
                     borderRadius: 4,
                   },
@@ -180,11 +166,11 @@ export function OccupancyAnalyticsPage() {
           <div className="h-[260px]">
             <Bar
               data={{
-                labels: occupancyByFloorData.map((item) => item.floor),
+                labels: occupancyByFloorData.map((item) => item.label),
                 datasets: [
                   {
                     label: "Occupancy %",
-                    data: occupancyByFloorData.map((item) => item.value),
+                    data: occupancyByFloorData.map((item) => toNumber(item.value)),
                     backgroundColor: CHART_COLORS.gold,
                     borderRadius: 4,
                   },
@@ -231,7 +217,7 @@ export function OccupancyAnalyticsPage() {
               >
                 <td className="py-2">{row.unit}</td>
                 <td>{row.type}</td>
-                <td>{row.vacantSince}</td>
+                <td>{row.vacantSince ?? "-"}</td>
                 <td>{row.daysVacant}</td>
               </tr>
             ))}

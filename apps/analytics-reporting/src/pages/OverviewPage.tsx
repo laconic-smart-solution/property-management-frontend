@@ -13,17 +13,9 @@ import "../lib/chartjs";
 import { ChartCard } from "../components/ChartCard";
 import { KpiCard } from "../components/KpiCard";
 import { useAnalyticsFilters } from "../components/AnalyticsShell";
-import { useBookAnalyticsOverview } from "../shared/queries/use-book-analytics-overview";
+import { useBookAnalyticsDashboard } from "../shared/queries/use-book-analytics-dashboard";
 import { CHART_COLORS } from "../shared/lib/analytics.constants";
 import { formatCurrency, formatRelative } from "../shared/lib/analytics-formatters";
-import {
-  activityFeed,
-  bookingSourceData,
-  overviewKpis,
-  revenueData,
-  todayOps,
-  topUnitsData,
-} from "../shared/mock/analytics.mock";
 import { Button } from "@repo/ui";
 
 function toNumber(value: unknown, fallback = 0): number {
@@ -45,47 +37,55 @@ function OpsStat({ label, value, icon: Icon }: { label: string; value: number; i
 
 export function OverviewPage() {
   const filters = useAnalyticsFilters();
-  const { data, isLoading, error } = useBookAnalyticsOverview(
+  const { data, isLoading, error } = useBookAnalyticsDashboard(
     filters.startDate,
     filters.endDate,
     filters.compareMode,
   );
   const updatedAt = formatRelative(new Date(Date.now() - 35_000));
 
-  const trend = data?.revenueTrend ?? revenueData;
-  const bookingSources = data?.bookingSources ?? bookingSourceData;
-  const topUnits = data?.topUnits ?? topUnitsData;
-  const ops = data?.todayOps ?? todayOps;
+  const overview = data?.overview;
+  const trend = overview?.revenueTrend ?? [];
+  const bookingSources = overview?.bookingSources ?? [];
+  const topUnits = overview?.topUnits ?? [];
+  const ops = overview?.todayOps ?? {
+    checkInsToday: 0,
+    checkOutsToday: 0,
+    inHouseGuests: 0,
+    pendingBookings: 0,
+    openTickets: 0,
+    overduePayments: 0,
+  };
   const totalBookings = bookingSources.reduce((sum, item) => sum + toNumber(item.value), 0);
 
-  const totalRevenue = data
+  const totalRevenue = overview
     ? {
-        value: toNumber(data.kpis.totalRevenue.value),
-        change: toNumber(data.kpis.totalRevenue.change),
-        sparkline: data.kpis.totalRevenue.sparkline.map((x) => toNumber(x)),
+        value: toNumber(overview.kpis.totalRevenue.value),
+        change: toNumber(overview.kpis.totalRevenue.change),
+        sparkline: overview.kpis.totalRevenue.sparkline.map((x) => toNumber(x)),
       }
-    : overviewKpis.totalRevenue;
-  const occupancyRate = data
+    : { value: 0, change: 0, sparkline: [] as number[] };
+  const occupancyRate = overview
     ? {
-        value: toNumber(data.kpis.occupancyRate.value),
-        change: toNumber(data.kpis.occupancyRate.change),
-        sparkline: data.kpis.occupancyRate.sparkline.map((x) => toNumber(x)),
+        value: toNumber(overview.kpis.occupancyRate.value),
+        change: toNumber(overview.kpis.occupancyRate.change),
+        sparkline: overview.kpis.occupancyRate.sparkline.map((x) => toNumber(x)),
       }
-    : overviewKpis.occupancyRate;
-  const totalBookingsKpi = data
+    : { value: 0, change: 0, sparkline: [] as number[] };
+  const totalBookingsKpi = overview
     ? {
-        value: toNumber(data.kpis.totalBookings.value),
-        change: toNumber(data.kpis.totalBookings.change),
-        sparkline: data.kpis.totalBookings.sparkline.map((x) => toNumber(x)),
+        value: toNumber(overview.kpis.totalBookings.value),
+        change: toNumber(overview.kpis.totalBookings.change),
+        sparkline: overview.kpis.totalBookings.sparkline.map((x) => toNumber(x)),
       }
-    : overviewKpis.totalBookings;
-  const activeTenants = data
+    : { value: 0, change: 0, sparkline: [] as number[] };
+  const activeTenants = overview
     ? {
-        value: toNumber(data.kpis.activeTenants.value),
-        change: toNumber(data.kpis.activeTenants.change),
-        sparkline: data.kpis.activeTenants.sparkline.map((x) => toNumber(x)),
+        value: toNumber(overview.kpis.activeTenants.value),
+        change: toNumber(overview.kpis.activeTenants.change),
+        sparkline: overview.kpis.activeTenants.sparkline.map((x) => toNumber(x)),
       }
-    : overviewKpis.activeTenants;
+    : { value: 0, change: 0, sparkline: [] as number[] };
 
   return (
     <div className="space-y-4 pb-8">
@@ -290,7 +290,7 @@ export function OverviewPage() {
 
       <ChartCard title="Recent activity">
         <div className="space-y-2">
-          {activityFeed.map((item) => (
+          {(data?.activityFeed ?? []).map((item) => (
             <div key={`${item.at}-${item.text}`} className="flex items-start gap-2 text-sm">
               <span
                 className={`mt-1.5 size-2 rounded-full ${

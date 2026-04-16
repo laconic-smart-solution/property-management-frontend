@@ -7,7 +7,9 @@ import {
   FileSpreadsheet,
   FileText,
 } from "lucide-react";
-import { recentReports, reportTemplates } from "../shared/mock/analytics.mock";
+import { useAnalyticsFilters } from "../components/AnalyticsShell";
+import { useBookAnalyticsDashboard } from "../shared/queries/use-book-analytics-dashboard";
+import type { AnalyticsReportTemplate } from "../shared/types/book-analytics-api.types";
 import {
   Button,
   Checkbox,
@@ -31,9 +33,15 @@ import {
 const ICONS = [FileBarChart, FileText, FileSpreadsheet, FileClock];
 
 export function ReportsPage() {
-  const [selectedTemplate, setSelectedTemplate] = useState<(typeof reportTemplates)[number] | null>(
-    null,
+  const filters = useAnalyticsFilters();
+  const { data, isLoading, error } = useBookAnalyticsDashboard(
+    filters.startDate,
+    filters.endDate,
+    filters.compareMode,
   );
+  const reportTemplates = data?.reports.templates ?? [];
+  const recentReports = data?.reports.recentReports ?? [];
+  const [selectedTemplate, setSelectedTemplate] = useState<AnalyticsReportTemplate | null>(null);
   const [format, setFormat] = useState<"PDF" | "EXCEL">("PDF");
 
   return (
@@ -65,6 +73,8 @@ export function ReportsPage() {
           );
         })}
       </div>
+      {isLoading ? <p className="text-xs text-stone-500">Loading analytics...</p> : null}
+      {error ? <p className="text-xs text-red-600">{error}</p> : null}
 
       <div className="rounded-xl border border-stone-200 bg-white p-5">
         <h3 className="text-sm font-semibold text-stone-900">Recent reports</h3>
@@ -74,7 +84,7 @@ export function ReportsPage() {
               <div>
                 <p className="font-medium text-stone-800">{row.name}</p>
                 <p className="text-xs text-stone-500">
-                  {row.by} · {row.at}
+                  {row.generatedBy} · {row.generatedAt}
                 </p>
               </div>
               <div className="flex items-center gap-2">

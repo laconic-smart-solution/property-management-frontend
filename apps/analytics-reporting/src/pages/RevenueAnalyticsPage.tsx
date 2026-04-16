@@ -3,14 +3,8 @@ import "../lib/chartjs";
 import { ChartCard } from "../components/ChartCard";
 import { KpiCard } from "../components/KpiCard";
 import { useAnalyticsFilters } from "../components/AnalyticsShell";
-import { useBookAnalyticsOverview } from "../shared/queries/use-book-analytics-overview";
+import { useBookAnalyticsDashboard } from "../shared/queries/use-book-analytics-dashboard";
 import { CHART_COLORS } from "../shared/lib/analytics.constants";
-import {
-  outstandingPaymentBuckets,
-  revenueByProjectData,
-  revenueData,
-  revenueScatterData,
-} from "../shared/mock/analytics.mock";
 
 function toNumber(value: unknown, fallback = 0): number {
   const n = Number(value);
@@ -19,21 +13,22 @@ function toNumber(value: unknown, fallback = 0): number {
 
 export function RevenueAnalyticsPage() {
   const filters = useAnalyticsFilters();
-  const { data, isLoading, error } = useBookAnalyticsOverview(
+  const { data, isLoading, error } = useBookAnalyticsDashboard(
     filters.startDate,
     filters.endDate,
     filters.compareMode,
   );
-  const trend = data?.revenueTrend ?? revenueData;
-  const totalRevenue = data ? toNumber(data.kpis.totalRevenue.value) : 1_247_500;
-  const totalRevenueChange = data ? toNumber(data.kpis.totalRevenue.change) : 12.4;
-  const avgPerUnit =
-    data && data.topUnits.length > 0
-      ? Math.round(
-          data.topUnits.reduce((sum, item) => sum + toNumber(item.revenue), 0) /
-            data.topUnits.length,
-        )
-      : 4250;
+  const overview = data?.overview;
+  const revenue = data?.revenue;
+  const trend = overview?.revenueTrend ?? [];
+  const totalRevenue = toNumber(revenue?.totalRevenue);
+  const totalRevenueChange = toNumber(revenue?.totalRevenueChange);
+  const avgPerUnit = toNumber(revenue?.averagePerUnit);
+  const outstanding = toNumber(revenue?.outstanding);
+  const ytdGrowth = toNumber(revenue?.ytdGrowth);
+  const revenueByProjectData = revenue?.revenueByProject ?? [];
+  const revenueScatterData = revenue?.revenueScatter ?? [];
+  const outstandingPaymentBuckets = revenue?.outstandingBuckets ?? [];
 
   return (
     <div className="space-y-4 pb-8">
@@ -45,8 +40,8 @@ export function RevenueAnalyticsPage() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="Total revenue" value={totalRevenue} unit="฿" change={totalRevenueChange} />
         <KpiCard label="Avg per unit" value={avgPerUnit} unit="฿" change={3.1} />
-        <KpiCard label="Outstanding" value={85_000} unit="฿" change={-2.2} />
-        <KpiCard label="YTD growth" value={24} unit="%" change={4.8} />
+        <KpiCard label="Outstanding" value={outstanding} unit="฿" change={-2.2} />
+        <KpiCard label="YTD growth" value={ytdGrowth} unit="%" change={4.8} />
       </div>
       {isLoading ? <p className="text-xs text-stone-500">Loading analytics...</p> : null}
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
@@ -97,11 +92,11 @@ export function RevenueAnalyticsPage() {
           <div className="h-[260px]">
             <Bar
               data={{
-                labels: revenueByProjectData.map((item) => item.project),
+                labels: revenueByProjectData.map((item) => item.label),
                 datasets: [
                   {
                     label: "Revenue",
-                    data: revenueByProjectData.map((item) => item.value),
+                    data: revenueByProjectData.map((item) => toNumber(item.value)),
                     backgroundColor: CHART_COLORS.indigo,
                     borderRadius: 4,
                   },
@@ -127,7 +122,10 @@ export function RevenueAnalyticsPage() {
                 datasets: [
                   {
                     label: "Units",
-                    data: revenueScatterData,
+                    data: revenueScatterData.map((item) => ({
+                      x: toNumber(item.x),
+                      y: toNumber(item.y),
+                    })),
                     backgroundColor: CHART_COLORS.violet,
                   },
                 ],
@@ -151,7 +149,7 @@ export function RevenueAnalyticsPage() {
                 labels: outstandingPaymentBuckets.map((item) => item.label),
                 datasets: [
                   {
-                    data: outstandingPaymentBuckets.map((item) => item.value),
+                    data: outstandingPaymentBuckets.map((item) => toNumber(item.value)),
                     backgroundColor: [
                       CHART_COLORS.teal,
                       CHART_COLORS.orange,
