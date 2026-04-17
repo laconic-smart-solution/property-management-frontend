@@ -2,6 +2,7 @@ import { Button, showToast } from "@repo/ui";
 import { Download, Pencil, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { LeaseContractStatusAdminSelect } from "@tenant-management/components/LeaseContractStatusAdminSelect";
 import { PageHeader } from "@tenant-management/components/PageHeader";
 import { StatCard } from "@tenant-management/components/StatCard";
 import { StatusBadge } from "@tenant-management/components/StatusBadge";
@@ -201,7 +202,15 @@ export function CustomerDetailPage() {
                       {c.agreementType ?? "-"}
                     </td>
                     <td className="py-2 pr-3">
-                      <StatusBadge>{c.status}</StatusBadge>
+                      {c.id != null ? (
+                        <LeaseContractStatusAdminSelect
+                          contractId={c.id}
+                          currentStatus={c.status}
+                          triggerClassName="h-8 w-[min(100%,11rem)] min-w-[9rem] text-xs"
+                        />
+                      ) : (
+                        <StatusBadge>{c.status}</StatusBadge>
+                      )}
                     </td>
                     <td className="py-2 pr-3 text-stone-700">
                       {(c.leaseStartDate ?? "-") + " to " + (c.leaseEndDate ?? "-")}
