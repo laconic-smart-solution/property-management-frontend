@@ -155,16 +155,9 @@ function AppNavMenus() {
             <ul className="grid gap-2 p-4 md:w-[480px] md:grid-cols-2">
               <li>
                 <MegaLink
-                  to="/maintenance"
-                  title="Requests & tracking"
-                  description="Submit maintenance requests and follow technician progress."
-                />
-              </li>
-              <li>
-                <MegaLink
-                  to="/maintenance/new"
-                  title="New request"
-                  description="Report an issue with location and photos."
+                  to="/leases"
+                  title="Leases & maintenance"
+                  description="View your leases and submit maintenance requests tied to each lease."
                 />
               </li>
             </ul>
@@ -206,9 +199,9 @@ function AppNavMenus() {
               </li>
               <li>
                 <MegaLink
-                  to="/profile/lease"
-                  title="Lease"
-                  description="Active lease terms, renewal, and attached documents."
+                  to="/leases"
+                  title="Leases"
+                  description="Active leases, terms, and maintenance requests per lease."
                 />
               </li>
             </ul>
@@ -243,9 +236,9 @@ function MarketingNavMenus() {
               </li>
               <li>
                 <MegaLink
-                  to="/maintenance"
-                  title="Maintenance & service"
-                  description="Requests, work orders, scheduling, and completion tracking — module 5."
+                  to="/leases"
+                  title="Leases & maintenance"
+                  description="Lease details and maintenance requests with simple status tracking."
                 />
               </li>
               <li>
@@ -299,7 +292,7 @@ function MobileDrawer({ variant }: { variant: SiteHeaderProps["variant"] }) {
           { to: "/explore/floors", label: "Floors", icon: Search },
           { to: "/bookings", label: "Bookings", icon: CalendarDays },
           { to: "/billing", label: "Billing", icon: CreditCard },
-          { to: "/maintenance", label: "Maintenance", icon: Wrench },
+          { to: "/leases", label: "Leases", icon: Wrench },
           { to: "/messages", label: "Messages", icon: MessageSquare },
           { to: "/notifications", label: "Notifications", icon: Bell },
           { to: "/profile", label: "Account", icon: User },
@@ -387,7 +380,7 @@ export function SiteHeader({ variant }: SiteHeaderProps) {
                     <Link to="/profile">Profile</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link to="/profile/lease">Lease</Link>
+                    <Link to="/leases">Leases</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to="/profile/documents">Documents</Link>

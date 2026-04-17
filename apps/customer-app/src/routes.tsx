@@ -14,9 +14,11 @@ import { SpaceDetailPage } from "@customer-app/features/explore/pages/SpaceDetai
 import { FloorListPage } from "@customer-app/features/floor-plan-viewer/pages/FloorListPage";
 import { FloorPlanViewerPage } from "@customer-app/features/floor-plan-viewer/pages/FloorPlanViewerPage";
 import { LandingPage } from "@customer-app/features/landing/pages/LandingPage";
-import { MaintenanceDetailPage } from "@customer-app/features/maintenance/pages/MaintenanceDetailPage";
-import { MaintenanceListPage } from "@customer-app/features/maintenance/pages/MaintenanceListPage";
-import { MaintenanceNewPage } from "@customer-app/features/maintenance/pages/MaintenanceNewPage";
+import { LeaseDetailPage } from "@customer-app/features/leases/pages/LeaseDetailPage";
+import { LeaseListPage } from "@customer-app/features/leases/pages/LeaseListPage";
+import { LeaseMaintenanceDetailPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceDetailPage";
+import { LeaseMaintenanceListPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceListPage";
+import { LeaseMaintenanceNewPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceNewPage";
 import { ChatThreadPage } from "@customer-app/features/messaging/pages/ChatThreadPage";
 import { MessagesPage } from "@customer-app/features/messaging/pages/MessagesPage";
 import { NotificationsPage } from "@customer-app/features/notifications/pages/NotificationsPage";
@@ -57,9 +59,16 @@ export const customerRoutes: RouteObject[] = [
       { path: "billing/:invoiceId/pay", element: <InvoicePayPage /> },
       { path: "billing/:invoiceId", element: <InvoiceDetailPage /> },
       { path: "billing", element: <BillingPage /> },
-      { path: "maintenance/new", element: <MaintenanceNewPage /> },
-      { path: "maintenance/:requestId", element: <MaintenanceDetailPage /> },
-      { path: "maintenance", element: <MaintenanceListPage /> },
+      { path: "leases", element: <LeaseListPage /> },
+      { path: "leases/:leaseId", element: <LeaseDetailPage /> },
+      { path: "leases/:leaseId/maintenance/new", element: <LeaseMaintenanceNewPage /> },
+      {
+        path: "leases/:leaseId/maintenance/:ticketId",
+        element: <LeaseMaintenanceDetailPage />,
+      },
+      { path: "leases/:leaseId/maintenance", element: <LeaseMaintenanceListPage /> },
+      { path: "maintenance", element: <Navigate to="/leases" replace /> },
+      { path: "maintenance/*", element: <Navigate to="/leases" replace /> },
       { path: "messages/:conversationId", element: <ChatThreadPage /> },
       { path: "messages", element: <MessagesPage /> },
       { path: "notifications", element: <NotificationsPage /> },

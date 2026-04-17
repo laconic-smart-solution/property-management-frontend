@@ -28,6 +28,10 @@ export default defineConfig({
         __dirname,
         "../tenant-management/src",
       ),
+      "@maintenance-service": path.resolve(
+        __dirname,
+        "../maintenance-service/src",
+      ),
     },
     dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   },

@@ -106,7 +106,7 @@ export function FloorListPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-8">
+    <div className="mx-auto space-y-6 pb-8">
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
           Select floor
@@ -117,21 +117,29 @@ export function FloorListPage() {
         </p>
       </div>
 
-      <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={searchDraft}
-            onChange={(e) => setSearchDraft(e.target.value)}
-            placeholder="Search by floor name…"
-            className="pl-9"
-            aria-label="Search floors by name"
-          />
-        </div>
+      <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <div className="flex min-w-0 flex-nowrap items-end gap-3">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Label
+              htmlFor="floor-list-search"
+              className="text-xs text-muted-foreground"
+            >
+              Search
+            </Label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="floor-list-search"
+                type="search"
+                value={searchDraft}
+                onChange={(e) => setSearchDraft(e.target.value)}
+                placeholder="Search by floor name…"
+                className="min-w-0 pl-9"
+              />
+            </div>
+          </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
+          <div className="w-40 shrink-0 space-y-1.5">
             <Label className="text-xs text-muted-foreground">Building</Label>
             <Select
               value={buildingId != null ? String(buildingId) : "all"}
@@ -156,7 +164,7 @@ export function FloorListPage() {
             </Select>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="w-36 shrink-0 space-y-1.5">
             <Label className="text-xs text-muted-foreground">Status</Label>
             <Select
               value={status === "" ? "all" : status}
@@ -204,10 +212,14 @@ export function FloorListPage() {
 
               return (
                 <article
-                  key={id ?? `${floor.buildingId}-${floor.floorNumber}-${title}`}
+                  key={
+                    id ?? `${floor.buildingId}-${floor.floorNumber}-${title}`
+                  }
                   className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
                 >
-                  <p className="text-sm font-semibold text-foreground">{title}</p>
+                  <p className="text-sm font-semibold text-foreground">
+                    {title}
+                  </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     Project: {project}
                   </p>

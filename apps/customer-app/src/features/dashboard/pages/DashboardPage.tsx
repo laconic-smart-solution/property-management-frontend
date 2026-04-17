@@ -7,7 +7,13 @@ import { cn } from "@customer-app/lib/cn";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { toCustomerUserView } from "@customer-app/shared/lib/customer-user";
+import {
+  leaseContractStatusLabel,
+  leaseFormDataForContract,
+  leaseListTitle,
+} from "@customer-app/features/leases/lib/lease-contract-view";
 import { useMyCustomerBookings } from "@customer-app/shared/queries/customer-booking.query";
+import { useCustomerLeaseContractsPage } from "@customer-app/shared/queries/customer-lease-contract.query";
 import { useCustomerPublishedAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
 import { relativeTimeFromDate } from "@customer-app/shared/lib/customer-announcement.utils";
 import {
@@ -38,7 +44,7 @@ function customerStatusBadgeClass(status: CustomerBooking["status"]): string {
 const quickActions = [
   { to: "/explore/floors", label: "Book a space", icon: Plus },
   { to: "/bookings", label: "My bookings", icon: Calendar },
-  { to: "/maintenance/new", label: "Report issue", icon: Wrench },
+  { to: "/leases", label: "Leases & maintenance", icon: Wrench },
   { to: "/billing", label: "Payments", icon: CreditCard },
 ] as const;
 
@@ -47,6 +53,7 @@ export function DashboardPage() {
   const session = useAuthSession();
   const user = toCustomerUserView(session);
   const bookingsQuery = useMyCustomerBookings();
+  const leasesQuery = useCustomerLeaseContractsPage(1, 5);
   const announcementsQuery = useCustomerPublishedAnnouncements();
   const bookings = (bookingsQuery.data ?? []) as CustomerBooking[];
   const announcements = announcementsQuery.data ?? [];
@@ -243,7 +250,29 @@ export function DashboardPage() {
         </div>
         <div className="rounded-2xl border border-border bg-card p-4">
           <p className="text-xs text-muted-foreground">Lease</p>
-          <p className="mt-1 text-sm font-medium">Dedicated desk · Active</p>
+          {leasesQuery.isPending ? (
+            <p className="mt-1 text-sm text-muted-foreground">Loading…</p>
+          ) : leasesQuery.data?.data?.[0] ? (
+            <>
+              <p className="mt-1 line-clamp-2 text-sm font-medium">
+                {leaseListTitle(leasesQuery.data.data[0])}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {leaseContractStatusLabel(leasesQuery.data.data[0].status)}
+                {leasesQuery.data.data[0].unitId != null
+                  ? ` · Unit #${leasesQuery.data.data[0].unitId}`
+                  : ""}
+                {(() => {
+                  const fd = leaseFormDataForContract(leasesQuery.data.data[0]);
+                  return fd?.premises?.usePurpose
+                    ? ` · ${fd.premises.usePurpose === "COMMERCIAL" ? "Commercial" : "Residential"}`
+                    : "";
+                })()}
+              </p>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">No lease on file</p>
+          )}
         </div>
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
           <p className="text-xs text-amber-900/80">Outstanding</p>
