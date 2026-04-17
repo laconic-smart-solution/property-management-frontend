@@ -19,6 +19,7 @@
     "@repo/booking-reservation": "workspace:*",
     "@repo/config": "workspace:*",
     "@repo/hooks": "workspace:*",
+    "@repo/lease-pdf": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-query": "^5.96.2",
     "axios": "^1.14.0",

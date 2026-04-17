@@ -1,4 +1,6 @@
 import { useDebounce } from "@repo/hooks";
+import type { LeaseFormData } from "@repo/lease-pdf";
+import { downloadLeasePdf, LeaseAgreementPreviewDialog } from "@repo/lease-pdf";
 import {
   Button,
   Command,
@@ -11,11 +13,17 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  showToast,
   Textarea,
 } from "@repo/ui";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown, Download, Eye } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { Field } from "@tenant-management/components/Field";
 import { LeaseContractStatusAdminSelect } from "@tenant-management/components/LeaseContractStatusAdminSelect";
 import { cn } from "@tenant-management/lib/cn";
@@ -136,13 +144,17 @@ function formatLines(values: string[]): string {
   return values.join("\n");
 }
 
-function formatOccupants(values: { name: string; relationship: string }[]): string {
+function formatOccupants(
+  values: { name: string; relationship: string }[],
+): string {
   return values
     .map((v) => `${v.name}${v.relationship ? ` | ${v.relationship}` : ""}`)
     .join("\n");
 }
 
-function parseOccupants(value: string): { name: string; relationship: string }[] {
+function parseOccupants(
+  value: string,
+): { name: string; relationship: string }[] {
   return value
     .split("\n")
     .map((line) => line.trim())
@@ -188,8 +200,10 @@ const PAYMENT_METHOD_OPTIONS: { code: PaymentMethodCode; label: string }[] = [
 function normalizePaymentMethods(values: string[]): PaymentMethodCode[] {
   const normalized = values
     .map((v) => v.trim().toUpperCase().replace(/\s+/g, "_"))
-    .filter((v): v is PaymentMethodCode =>
-      v === "BANK_TRANSFER" || v === "CREDIT_CARD" || v === "CASH");
+    .filter(
+      (v): v is PaymentMethodCode =>
+        v === "BANK_TRANSFER" || v === "CREDIT_CARD" || v === "CASH",
+    );
   return Array.from(new Set(normalized));
 }
 
@@ -199,16 +213,34 @@ function parsePaymentDetails(raw?: string): PaymentDetails {
   }
 
   try {
-    const parsed = JSON.parse(raw) as Partial<Record<keyof PaymentDetails, unknown>>;
+    const parsed = JSON.parse(raw) as Partial<
+      Record<keyof PaymentDetails, unknown>
+    >;
     return {
-      bankAccountName: typeof parsed.bankAccountName === "string" ? parsed.bankAccountName : "",
-      bankAccountNumber: typeof parsed.bankAccountNumber === "string" ? parsed.bankAccountNumber : "",
-      bankBranch: typeof parsed.bankBranch === "string" ? parsed.bankBranch : "",
-      creditCardNumber: typeof parsed.creditCardNumber === "string" ? parsed.creditCardNumber : "",
+      bankAccountName:
+        typeof parsed.bankAccountName === "string"
+          ? parsed.bankAccountName
+          : "",
+      bankAccountNumber:
+        typeof parsed.bankAccountNumber === "string"
+          ? parsed.bankAccountNumber
+          : "",
+      bankBranch:
+        typeof parsed.bankBranch === "string" ? parsed.bankBranch : "",
+      creditCardNumber:
+        typeof parsed.creditCardNumber === "string"
+          ? parsed.creditCardNumber
+          : "",
       creditCardExpiration:
-        typeof parsed.creditCardExpiration === "string" ? parsed.creditCardExpiration : "",
-      creditCardCvc: typeof parsed.creditCardCvc === "string" ? parsed.creditCardCvc : "",
-      cashReceiverName: typeof parsed.cashReceiverName === "string" ? parsed.cashReceiverName : "",
+        typeof parsed.creditCardExpiration === "string"
+          ? parsed.creditCardExpiration
+          : "",
+      creditCardCvc:
+        typeof parsed.creditCardCvc === "string" ? parsed.creditCardCvc : "",
+      cashReceiverName:
+        typeof parsed.cashReceiverName === "string"
+          ? parsed.cashReceiverName
+          : "",
     };
   } catch {
     return {
@@ -235,11 +267,15 @@ export function LeaseContractCreatePage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [form, setForm] = useState<LeaseFormDataPayload>(SAMPLE_FORM);
   const [unitPickerOpen, setUnitPickerOpen] = useState(false);
+  const [leasePdfBusy, setLeasePdfBusy] = useState(false);
+  const [leasePreviewOpen, setLeasePreviewOpen] = useState(false);
   const [unitSearch, setUnitSearch] = useState("");
   const debouncedUnitSearch = useDebounce(unitSearch, 300);
   const createMutation = useCreateTnntLeaseContract();
   const updateMutation = useUpdateTnntLeaseContract();
-  const contractQuery = useTnntLeaseContract(contractId, { enabled: isEditMode });
+  const contractQuery = useTnntLeaseContract(contractId, {
+    enabled: isEditMode,
+  });
   const selectedUnitId = form.premises.unitId;
   const unitsQuery = useTnntPrtyUnitsPageableSearch(
     debouncedUnitSearch,
@@ -275,6 +311,13 @@ export function LeaseContractCreatePage() {
     () => parsePaymentDetails(form.rent.bankDetails),
     [form.rent.bankDetails],
   );
+
+  const leasePdfFilename = useMemo(() => {
+    const num = contractQuery.data?.contractNumber?.trim();
+    if (num) return `${num.replace(/[^\w.-]+/g, "_")}.pdf`;
+    if (contractId != null) return `lease-contract-${contractId}.pdf`;
+    return "lease-agreement-draft.pdf";
+  }, [contractQuery.data?.contractNumber, contractId]);
 
   function update<K extends keyof LeaseFormDataPayload>(
     key: K,
@@ -325,7 +368,9 @@ export function LeaseContractCreatePage() {
 
   async function submit(status: "DRAFT" | "PENDING_SIGNATURE" | "ACTIVE") {
     if (customerId == null) {
-      setSubmitError("Missing customerId in URL. Open this page from tenant profile.");
+      setSubmitError(
+        "Missing customerId in URL. Open this page from tenant profile.",
+      );
       return;
     }
     setSubmitError(null);
@@ -360,6 +405,23 @@ export function LeaseContractCreatePage() {
     }
   }
 
+  const leasePdfData = form as LeaseFormData;
+
+  function handleLeasePdfPreview() {
+    setLeasePreviewOpen(true);
+  }
+
+  async function handleLeasePdfDownload() {
+    setLeasePdfBusy(true);
+    try {
+      await downloadLeasePdf(leasePdfData, leasePdfFilename);
+    } catch {
+      showToast.error({ title: "Could not download PDF" });
+    } finally {
+      setLeasePdfBusy(false);
+    }
+  }
+
   if (isEditMode && contractQuery.isPending) {
     return <p className="text-sm text-stone-500">Loading lease contract...</p>;
   }
@@ -367,7 +429,10 @@ export function LeaseContractCreatePage() {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <Link to={customerId != null ? `/tenants/${customerId}` : "/tenants"} className="text-sm text-stone-500 hover:text-stone-700">
+        <Link
+          to={customerId != null ? `/tenants/${customerId}` : "/tenants"}
+          className="text-sm text-stone-500 hover:text-stone-700"
+        >
           &larr; Back to leases
         </Link>
         <h1 className="text-2xl font-semibold text-stone-900">
@@ -382,10 +447,13 @@ export function LeaseContractCreatePage() {
 
       {isEditMode && contractId != null && contractQuery.data?.id != null ? (
         <div className="rounded-lg border border-amber-200 bg-[#FFFDF8] p-4 shadow-sm">
-          <h2 className="text-sm font-semibold text-stone-900">Admin: contract status</h2>
+          <h2 className="text-sm font-semibold text-stone-900">
+            Admin: contract status
+          </h2>
           <p className="mt-1 text-xs text-stone-600">
-            Draft, pending signature, active, expired, or terminated — updates immediately via the
-            status API. Saving the wizard still posts the full contract body separately.
+            Draft, pending signature, active, expired, or terminated — updates
+            immediately via the status API. Saving the wizard still posts the
+            full contract body separately.
           </p>
           <div className="mt-3 max-w-xs">
             <LeaseContractStatusAdminSelect
@@ -435,7 +503,8 @@ export function LeaseContractCreatePage() {
                   onChange={(e) =>
                     update("landlord", {
                       ...form.landlord,
-                      type: e.target.value as LeaseFormDataPayload["landlord"]["type"],
+                      type: e.target
+                        .value as LeaseFormDataPayload["landlord"]["type"],
                     })
                   }
                   className="h-10 w-full rounded-md border border-stone-200 px-3 text-sm"
@@ -450,7 +519,8 @@ export function LeaseContractCreatePage() {
                   onChange={(e) =>
                     update("tenant", {
                       ...form.tenant,
-                      type: e.target.value as LeaseFormDataPayload["tenant"]["type"],
+                      type: e.target
+                        .value as LeaseFormDataPayload["tenant"]["type"],
                     })
                   }
                   className="h-10 w-full rounded-md border border-stone-200 px-3 text-sm"
@@ -483,7 +553,10 @@ export function LeaseContractCreatePage() {
                 <Input
                   value={form.landlord.idNumber}
                   onChange={(e) =>
-                    update("landlord", { ...form.landlord, idNumber: e.target.value })
+                    update("landlord", {
+                      ...form.landlord,
+                      idNumber: e.target.value,
+                    })
                   }
                   placeholder="Landlord ID number"
                 />
@@ -492,7 +565,10 @@ export function LeaseContractCreatePage() {
                 <Input
                   value={form.tenant.idNumber}
                   onChange={(e) =>
-                    update("tenant", { ...form.tenant, idNumber: e.target.value })
+                    update("tenant", {
+                      ...form.tenant,
+                      idNumber: e.target.value,
+                    })
                   }
                   placeholder="Tenant ID number"
                 />
@@ -503,7 +579,10 @@ export function LeaseContractCreatePage() {
                 <Input
                   value={form.landlord.phone}
                   onChange={(e) =>
-                    update("landlord", { ...form.landlord, phone: e.target.value })
+                    update("landlord", {
+                      ...form.landlord,
+                      phone: e.target.value,
+                    })
                   }
                   placeholder="Landlord phone"
                 />
@@ -524,7 +603,10 @@ export function LeaseContractCreatePage() {
                   type="email"
                   value={form.landlord.email}
                   onChange={(e) =>
-                    update("landlord", { ...form.landlord, email: e.target.value })
+                    update("landlord", {
+                      ...form.landlord,
+                      email: e.target.value,
+                    })
                   }
                   placeholder="Landlord email"
                 />
@@ -544,7 +626,10 @@ export function LeaseContractCreatePage() {
               <Textarea
                 value={form.landlord.address}
                 onChange={(e) =>
-                  update("landlord", { ...form.landlord, address: e.target.value })
+                  update("landlord", {
+                    ...form.landlord,
+                    address: e.target.value,
+                  })
                 }
                 placeholder="Landlord address"
               />
@@ -632,7 +717,7 @@ export function LeaseContractCreatePage() {
                   </Command>
                 </PopoverContent>
               </Popover>
-            </Field>            
+            </Field>
             <Field label="Possession date">
               <Input
                 type="date"
@@ -659,7 +744,7 @@ export function LeaseContractCreatePage() {
                 <option value="RESIDENTIAL">Residential</option>
                 <option value="COMMERCIAL">Commercial</option>
               </select>
-            </Field>            
+            </Field>
             {form.premises.usePurpose === "COMMERCIAL" ? (
               <Field label="Commercial use details">
                 <Textarea
@@ -680,7 +765,8 @@ export function LeaseContractCreatePage() {
                 onChange={(e) =>
                   update("premises", {
                     ...form.premises,
-                    furnishingStatus: e.target.value as LeaseFormDataPayload["premises"]["furnishingStatus"],
+                    furnishingStatus: e.target
+                      .value as LeaseFormDataPayload["premises"]["furnishingStatus"],
                   })
                 }
                 className="h-10 w-full rounded-md border border-stone-200 px-3 text-sm"
@@ -732,7 +818,10 @@ export function LeaseContractCreatePage() {
                   type="number"
                   value={form.rent.amount}
                   onChange={(e) =>
-                    update("rent", { ...form.rent, amount: Number(e.target.value) || 0 })
+                    update("rent", {
+                      ...form.rent,
+                      amount: Number(e.target.value) || 0,
+                    })
                   }
                   placeholder="Monthly rent"
                 />
@@ -743,7 +832,8 @@ export function LeaseContractCreatePage() {
                   onChange={(e) =>
                     update("rent", {
                       ...form.rent,
-                      currency: e.target.value as LeaseFormDataPayload["rent"]["currency"],
+                      currency: e.target
+                        .value as LeaseFormDataPayload["rent"]["currency"],
                     })
                   }
                   className="h-10 w-full rounded-md border border-stone-200 px-3 text-sm"
@@ -808,7 +898,9 @@ export function LeaseContractCreatePage() {
               <select
                 value={selectedPaymentMethod}
                 onChange={(e) =>
-                  updatePaymentMethod((e.target.value as PaymentMethodCode | "") ?? "")
+                  updatePaymentMethod(
+                    (e.target.value as PaymentMethodCode | "") ?? "",
+                  )
                 }
                 className="h-10 w-full rounded-md border border-stone-200 px-3 text-sm"
               >
@@ -825,21 +917,29 @@ export function LeaseContractCreatePage() {
                 <Field label="Bank account name">
                   <Input
                     value={paymentDetails.bankAccountName}
-                    onChange={(e) => updatePaymentDetails({ bankAccountName: e.target.value })}
+                    onChange={(e) =>
+                      updatePaymentDetails({ bankAccountName: e.target.value })
+                    }
                     placeholder="Account name"
                   />
                 </Field>
                 <Field label="Bank account number">
                   <Input
                     value={paymentDetails.bankAccountNumber}
-                    onChange={(e) => updatePaymentDetails({ bankAccountNumber: e.target.value })}
+                    onChange={(e) =>
+                      updatePaymentDetails({
+                        bankAccountNumber: e.target.value,
+                      })
+                    }
                     placeholder="Account number"
                   />
                 </Field>
                 <Field label="Bank branch">
                   <Input
                     value={paymentDetails.bankBranch}
-                    onChange={(e) => updatePaymentDetails({ bankBranch: e.target.value })}
+                    onChange={(e) =>
+                      updatePaymentDetails({ bankBranch: e.target.value })
+                    }
                     placeholder="Branch"
                   />
                 </Field>
@@ -850,21 +950,29 @@ export function LeaseContractCreatePage() {
                 <Field label="Card number">
                   <Input
                     value={paymentDetails.creditCardNumber}
-                    onChange={(e) => updatePaymentDetails({ creditCardNumber: e.target.value })}
+                    onChange={(e) =>
+                      updatePaymentDetails({ creditCardNumber: e.target.value })
+                    }
                     placeholder="Card number"
                   />
                 </Field>
                 <Field label="Expiration">
                   <Input
                     value={paymentDetails.creditCardExpiration}
-                    onChange={(e) => updatePaymentDetails({ creditCardExpiration: e.target.value })}
+                    onChange={(e) =>
+                      updatePaymentDetails({
+                        creditCardExpiration: e.target.value,
+                      })
+                    }
                     placeholder="MM/YY"
                   />
                 </Field>
                 <Field label="CVC">
                   <Input
                     value={paymentDetails.creditCardCvc}
-                    onChange={(e) => updatePaymentDetails({ creditCardCvc: e.target.value })}
+                    onChange={(e) =>
+                      updatePaymentDetails({ creditCardCvc: e.target.value })
+                    }
                     placeholder="CVC"
                   />
                 </Field>
@@ -874,7 +982,9 @@ export function LeaseContractCreatePage() {
               <Field label="Cash receiver name">
                 <Input
                   value={paymentDetails.cashReceiverName}
-                  onChange={(e) => updatePaymentDetails({ cashReceiverName: e.target.value })}
+                  onChange={(e) =>
+                    updatePaymentDetails({ cashReceiverName: e.target.value })
+                  }
                   placeholder="Person receiving cash"
                 />
               </Field>
@@ -882,14 +992,19 @@ export function LeaseContractCreatePage() {
             <Field label="Utilities included">
               <Textarea
                 value={formatLines(form.utilitiesIncluded)}
-                onChange={(e) => update("utilitiesIncluded", parseLines(e.target.value))}
+                onChange={(e) =>
+                  update("utilitiesIncluded", parseLines(e.target.value))
+                }
                 placeholder="Write utilities included"
               />
             </Field>
             <Field label="Additional charges">
               <div className="space-y-3">
                 {form.additionalCharges.map((charge, index) => (
-                  <div key={`charge-${index}`} className="grid gap-2 md:grid-cols-[1fr_160px_auto]">
+                  <div
+                    key={`charge-${index}`}
+                    className="grid gap-2 md:grid-cols-[1fr_160px_auto]"
+                  >
                     <Input
                       value={charge.label}
                       onChange={(e) => {
@@ -904,7 +1019,10 @@ export function LeaseContractCreatePage() {
                       value={charge.amount}
                       onChange={(e) => {
                         const next = [...form.additionalCharges];
-                        next[index] = { ...next[index], amount: Number(e.target.value) || 0 };
+                        next[index] = {
+                          ...next[index],
+                          amount: Number(e.target.value) || 0,
+                        };
                         update("additionalCharges", next);
                       }}
                       placeholder="Amount"
@@ -913,7 +1031,9 @@ export function LeaseContractCreatePage() {
                       type="button"
                       variant="outline"
                       onClick={() => {
-                        const next = form.additionalCharges.filter((_, i) => i !== index);
+                        const next = form.additionalCharges.filter(
+                          (_, i) => i !== index,
+                        );
                         update("additionalCharges", next);
                       }}
                     >
@@ -940,25 +1060,33 @@ export function LeaseContractCreatePage() {
 
         {step === 3 ? (
           <div className="space-y-4">
-            <h2 className="font-semibold text-stone-900">Rules & responsibilities</h2>
+            <h2 className="font-semibold text-stone-900">
+              Rules & responsibilities
+            </h2>
             <Field label="Additional restrictions">
               <Textarea
                 value={form.additionalRestrictions}
-                onChange={(e) => update("additionalRestrictions", e.target.value)}
+                onChange={(e) =>
+                  update("additionalRestrictions", e.target.value)
+                }
                 placeholder="Additional restrictions"
               />
             </Field>
             <Field label="Tenant responsibilities">
               <Textarea
                 value={form.tenantResponsibilities}
-                onChange={(e) => update("tenantResponsibilities", e.target.value)}
+                onChange={(e) =>
+                  update("tenantResponsibilities", e.target.value)
+                }
                 placeholder="Tenant responsibilities"
               />
             </Field>
             <Field label="Landlord responsibilities">
               <Textarea
                 value={form.landlordResponsibilities}
-                onChange={(e) => update("landlordResponsibilities", e.target.value)}
+                onChange={(e) =>
+                  update("landlordResponsibilities", e.target.value)
+                }
                 placeholder="Landlord responsibilities"
               />
             </Field>
@@ -972,7 +1100,9 @@ export function LeaseContractCreatePage() {
             <Field label="Facilities included (one per line)">
               <Textarea
                 value={formatLines(form.facilitiesIncluded)}
-                onChange={(e) => update("facilitiesIncluded", parseLines(e.target.value))}
+                onChange={(e) =>
+                  update("facilitiesIncluded", parseLines(e.target.value))
+                }
                 placeholder={"Meeting room\nParking\nGym"}
               />
             </Field>
@@ -988,14 +1118,18 @@ export function LeaseContractCreatePage() {
                 type="number"
                 min={1}
                 value={form.maxOccupants}
-                onChange={(e) => update("maxOccupants", Number(e.target.value) || 1)}
+                onChange={(e) =>
+                  update("maxOccupants", Number(e.target.value) || 1)
+                }
                 placeholder="Maximum occupants"
               />
             </Field>
             <Field label="Occupants (one per line: name | relationship)">
               <Textarea
                 value={formatOccupants(form.occupantNames)}
-                onChange={(e) => update("occupantNames", parseOccupants(e.target.value))}
+                onChange={(e) =>
+                  update("occupantNames", parseOccupants(e.target.value))
+                }
                 placeholder={"John Doe | Spouse\nJane Doe | Child"}
               />
             </Field>
@@ -1004,7 +1138,9 @@ export function LeaseContractCreatePage() {
 
         {step === 4 ? (
           <div className="space-y-4">
-            <h2 className="font-semibold text-stone-900">Termination & renewal</h2>
+            <h2 className="font-semibold text-stone-900">
+              Termination & renewal
+            </h2>
             <Field label="Notice period (days)">
               <Input
                 type="number"
@@ -1024,7 +1160,8 @@ export function LeaseContractCreatePage() {
                 onChange={(e) =>
                   update("noticePeriod", {
                     ...form.noticePeriod,
-                    unit: e.target.value as LeaseFormDataPayload["noticePeriod"]["unit"],
+                    unit: e.target
+                      .value as LeaseFormDataPayload["noticePeriod"]["unit"],
                   })
                 }
                 className="h-10 w-full rounded-md border border-stone-200 px-3 text-sm"
@@ -1056,14 +1193,18 @@ export function LeaseContractCreatePage() {
             <Field label="Additional move-out conditions">
               <Textarea
                 value={form.additionalMoveOutConditions}
-                onChange={(e) => update("additionalMoveOutConditions", e.target.value)}
+                onChange={(e) =>
+                  update("additionalMoveOutConditions", e.target.value)
+                }
                 placeholder="Move-out conditions"
               />
             </Field>
             <Field label="Deposit usable for (one per line)">
               <Textarea
                 value={formatLines(form.depositUsableFor)}
-                onChange={(e) => update("depositUsableFor", parseLines(e.target.value))}
+                onChange={(e) =>
+                  update("depositUsableFor", parseLines(e.target.value))
+                }
                 placeholder={"Unpaid rent\nDamages beyond wear and tear"}
               />
             </Field>
@@ -1074,7 +1215,8 @@ export function LeaseContractCreatePage() {
                   onChange={(e) =>
                     update("latePayment", {
                       ...form.latePayment,
-                      feeType: e.target.value as LeaseFormDataPayload["latePayment"]["feeType"],
+                      feeType: e.target
+                        .value as LeaseFormDataPayload["latePayment"]["feeType"],
                     })
                   }
                   className="h-10 w-full rounded-md border border-stone-200 px-3 text-sm"
@@ -1130,7 +1272,8 @@ export function LeaseContractCreatePage() {
                   onChange={(e) =>
                     update("settlementDeadline", {
                       ...form.settlementDeadline,
-                      unit: e.target.value as LeaseFormDataPayload["settlementDeadline"]["unit"],
+                      unit: e.target
+                        .value as LeaseFormDataPayload["settlementDeadline"]["unit"],
                     })
                   }
                   className="h-10 w-full rounded-md border border-stone-200 px-3 text-sm"
@@ -1167,7 +1310,8 @@ export function LeaseContractCreatePage() {
                 onChange={(e) =>
                   update("renewal", {
                     ...form.renewal,
-                    type: e.target.value as LeaseFormDataPayload["renewal"]["type"],
+                    type: e.target
+                      .value as LeaseFormDataPayload["renewal"]["type"],
                   })
                 }
                 className="h-10 w-full rounded-md border border-stone-200 px-3 text-sm"
@@ -1211,7 +1355,10 @@ export function LeaseContractCreatePage() {
               <select
                 value={form.signatureMethod}
                 onChange={(e) =>
-                  update("signatureMethod", e.target.value as LeaseFormDataPayload["signatureMethod"])
+                  update(
+                    "signatureMethod",
+                    e.target.value as LeaseFormDataPayload["signatureMethod"],
+                  )
                 }
                 className="h-10 w-full rounded-md border border-stone-200 px-3 text-sm"
               >
@@ -1251,14 +1398,50 @@ export function LeaseContractCreatePage() {
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void submit("DRAFT")}
-          disabled={(createMutation.isPending || updateMutation.isPending) || customerId == null}
-        >
-          {isEditMode ? "Update draft" : "Save as draft"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void submit("DRAFT")}
+            disabled={
+              createMutation.isPending ||
+              updateMutation.isPending ||
+              customerId == null
+            }
+          >
+            {isEditMode ? "Update draft" : "Save as draft"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="gap-1.5"
+            disabled={
+              leasePdfBusy ||
+              createMutation.isPending ||
+              updateMutation.isPending ||
+              customerId == null
+            }
+            onClick={handleLeasePdfPreview}
+          >
+            <Eye className="size-4" aria-hidden />
+            Preview
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="gap-1.5"
+            disabled={
+              leasePdfBusy ||
+              createMutation.isPending ||
+              updateMutation.isPending ||
+              customerId == null
+            }
+            onClick={() => void handleLeasePdfDownload()}
+          >
+            <Download className="size-4" aria-hidden />
+            Download PDF
+          </Button>
+        </div>
         <div className="flex gap-2">
           <Button
             type="button"
@@ -1269,20 +1452,33 @@ export function LeaseContractCreatePage() {
             Previous
           </Button>
           {step < STEPS.length - 1 ? (
-            <Button type="button" onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}>
+            <Button
+              type="button"
+              onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
+            >
               Next
             </Button>
           ) : (
             <Button
               type="button"
               onClick={() => void submit("PENDING_SIGNATURE")}
-              disabled={(createMutation.isPending || updateMutation.isPending) || !canSubmit}
+              disabled={
+                createMutation.isPending ||
+                updateMutation.isPending ||
+                !canSubmit
+              }
             >
               {isEditMode ? "Update lease" : "Create lease"}
             </Button>
           )}
         </div>
       </div>
+
+      <LeaseAgreementPreviewDialog
+        open={leasePreviewOpen}
+        onOpenChange={setLeasePreviewOpen}
+        data={leasePdfData}
+      />
     </div>
   );
 }

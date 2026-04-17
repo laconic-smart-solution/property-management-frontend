@@ -1,11 +1,15 @@
 import { Link, Navigate, useParams } from "react-router-dom";
 import { Button } from "@repo/ui";
+import { ArrowLeft, ClipboardList, Clock, Wrench } from "lucide-react";
 import { isInactiveCustomerLeaseStatus } from "@customer-app/features/leases/lib/customer-lease-visibility";
 import { parseLeaseContractRouteId } from "@customer-app/features/leases/lib/parse-lease-route-id";
 import { leaseListTitle } from "@customer-app/features/leases/lib/lease-contract-view";
 import { useCustomerLeaseContract } from "@customer-app/shared/queries/customer-lease-contract.query";
 import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
-import { maintenanceStatusBadgeClass, maintenanceStatusLabel } from "../lib/maintenance-display";
+import {
+  maintenanceStatusBadgeClass,
+  maintenanceStatusLabel,
+} from "../lib/maintenance-display";
 
 function formatLong(iso: string) {
   try {
@@ -31,7 +35,12 @@ export function LeaseMaintenanceDetailPage() {
 
   const idStr = contractId != null ? String(contractId) : "";
 
-  if (!leaseQuery.isPending && !leaseQuery.isError && contract == null && contractId != null) {
+  if (
+    !leaseQuery.isPending &&
+    !leaseQuery.isError &&
+    contract == null &&
+    contractId != null
+  ) {
     return <Navigate to="/leases" replace />;
   }
 
@@ -47,50 +56,129 @@ export function LeaseMaintenanceDetailPage() {
   const ticket = tickets.find((t) => t.id === ticketId && t.leaseId === idStr);
 
   if (loading && !ticket) {
-    return <p className="text-sm text-muted-foreground">Loading request…</p>;
+    return (
+      <div className="mx-auto max-w-2xl space-y-4 pb-10">
+        <div className="h-9 w-32 animate-pulse rounded-md bg-muted" />
+        <div className="h-40 animate-pulse rounded-2xl border border-border bg-card" />
+        <div className="h-32 animate-pulse rounded-2xl border border-border bg-card" />
+      </div>
+    );
   }
 
   if (!ticket) {
     return (
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">Request not found.</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to={`/leases/${idStr}/maintenance`}>Back to list</Link>
+      <div className="mx-auto space-y-6 pb-10">
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="-ml-2 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
+        >
+          <Link to={`/leases/${idStr}/maintenance`}>
+            <ArrowLeft className="size-4" />
+            Requests
+          </Link>
         </Button>
+        <div className="rounded-2xl border border-dashed border-border bg-muted/15 px-6 py-10 text-center">
+          <Wrench
+            className="mx-auto size-10 text-muted-foreground/60"
+            aria-hidden
+          />
+          <p className="mt-4 text-sm font-medium text-foreground">
+            Request not found
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            It may have been removed or the link is incorrect.
+          </p>
+          <Button asChild variant="outline" className="mt-6">
+            <Link to={`/leases/${idStr}/maintenance`}>Back to requests</Link>
+          </Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
-      <Button asChild variant="ghost" size="sm" className="-ml-2 h-8 px-2">
-        <Link to={`/leases/${idStr}/maintenance`}>← Requests</Link>
+    <div className="mx-auto space-y-8 pb-10">
+      <Button
+        asChild
+        variant="ghost"
+        size="sm"
+        className="-ml-2 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
+      >
+        <Link to={`/leases/${idStr}/maintenance`}>
+          <ArrowLeft className="size-4" />
+          Requests
+        </Link>
       </Button>
 
-      {contract ? (
-        <p className="text-xs text-muted-foreground">{leaseListTitle(contract)}</p>
-      ) : null}
-
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="font-mono text-sm text-muted-foreground">{ticket.ticketNumber}</p>
-          <h1 className="text-lg font-bold">{ticket.title}</h1>
+      {/* Hero */}
+      <header className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/[0.07] via-transparent to-transparent"
+          aria-hidden
+        />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-2">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Maintenance request
+            </p>
+            <p className="font-mono text-xs text-muted-foreground sm:text-sm">
+              {ticket.ticketNumber}
+            </p>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {ticket.title}
+            </h1>
+            {contract ? (
+              <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
+                <span className="font-medium text-foreground/80">Lease:</span>{" "}
+                {leaseListTitle(contract)}
+              </p>
+            ) : null}
+          </div>
+          <span
+            className={`shrink-0 self-start rounded-full px-3 py-1 text-xs font-semibold ${maintenanceStatusBadgeClass(ticket.status)}`}
+          >
+            {maintenanceStatusLabel(ticket.status)}
+          </span>
         </div>
-        <span
-          className={`rounded-full px-2.5 py-1 text-xs font-medium ${maintenanceStatusBadgeClass(ticket.status)}`}
-        >
-          {maintenanceStatusLabel(ticket.status)}
-        </span>
-      </div>
+      </header>
 
-      <section className="rounded-2xl border border-border bg-card p-4">
-        <h2 className="text-sm font-semibold">Details</h2>
-        <p className="mt-2 whitespace-pre-wrap text-sm">{ticket.description}</p>
+      {/* Description */}
+      <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+        <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
+          <ClipboardList className="size-4 shrink-0 text-primary" aria-hidden />
+          What you reported
+        </h2>
+        <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+          {ticket.description}
+        </p>
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
-        <p>Submitted {formatLong(ticket.submittedAt)}</p>
-        <p className="mt-1">Updated {formatLong(ticket.updatedAt)}</p>
+      {/* Timeline */}
+      <section className="rounded-2xl border border-border bg-muted/20 p-6">
+        <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
+          <Clock className="size-4 shrink-0 text-primary" aria-hidden />
+          Timeline
+        </h2>
+        <div className="mt-5 space-y-5 border-l-2 border-primary/25 pl-5">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Submitted
+            </p>
+            <p className="mt-0.5 text-sm text-foreground">
+              {formatLong(ticket.submittedAt)}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Last update
+            </p>
+            <p className="mt-0.5 text-sm text-foreground">
+              {formatLong(ticket.updatedAt)}
+            </p>
+          </div>
+        </div>
       </section>
     </div>
   );

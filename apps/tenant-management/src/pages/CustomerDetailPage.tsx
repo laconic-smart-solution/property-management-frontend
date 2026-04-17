@@ -1,5 +1,11 @@
+import {
+  type LeaseFormData,
+  downloadLeasePdf,
+  LeaseAgreementPreviewDialog,
+  parseLeaseFormJsonForPdf,
+} from "@repo/lease-pdf";
 import { Button, showToast } from "@repo/ui";
-import { Download, Pencil, Users } from "lucide-react";
+import { Download, Eye, Pencil, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { LeaseContractStatusAdminSelect } from "@tenant-management/components/LeaseContractStatusAdminSelect";
@@ -10,7 +16,7 @@ import { CustomerDrawer } from "@tenant-management/features/customer/components/
 import { parseRouteId } from "@tenant-management/lib/parse-route-id";
 import { useTnntLeaseContractsPage } from "@tenant-management/shared/queries/tnnt-lease-contract.query";
 import { useTnntCustomer } from "@tenant-management/shared/queries/tnnt-customer.query";
-import { tnntLeaseContractService } from "@tenant-management/shared/services/tnnt-lease-contract.service";
+import type { TnntLeaseContractDto } from "@tenant-management/shared/types/tnnt-api.types";
 
 export function CustomerDetailPage() {
   const { customerId: customerIdParam = "" } = useParams();
@@ -29,6 +35,8 @@ export function CustomerDetailPage() {
   );
 
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
+  const [pdfBusyContractId, setPdfBusyContractId] = useState<number | null>(null);
+  const [previewLeaseData, setPreviewLeaseData] = useState<LeaseFormData | null>(null);
 
   if (customerId === undefined) {
     return (
@@ -65,17 +73,45 @@ export function CustomerDetailPage() {
   const customer = customerQuery.data;
   const cid = customer.id!;
 
-  async function handleDownloadContractPdf(contractId: number, contractNumber?: string) {
+  function leasePdfBasename(contract: TnntLeaseContractDto): string {
+    const id = contract.id;
+    const num = contract.contractNumber?.trim();
+    if (num) return num.replace(/[^\w.-]+/g, "_");
+    return id != null ? `lease-contract-${id}` : "lease-agreement";
+  }
+
+  function handlePreviewLeasePdf(contract: TnntLeaseContractDto) {
+    const id = contract.id;
+    if (id == null) return;
+    const data = parseLeaseFormJsonForPdf(contract.formDataJson);
+    if (!data) {
+      showToast.error({
+        title: "No agreement form data",
+        description: "Save the lease with form details before generating a PDF.",
+      });
+      return;
+    }
+    setPreviewLeaseData(data);
+  }
+
+  async function handleDownloadLeasePdf(contract: TnntLeaseContractDto) {
+    const id = contract.id;
+    if (id == null) return;
+    const data = parseLeaseFormJsonForPdf(contract.formDataJson);
+    if (!data) {
+      showToast.error({
+        title: "No agreement form data",
+        description: "Save the lease with form details before generating a PDF.",
+      });
+      return;
+    }
+    setPdfBusyContractId(id);
     try {
-      const blob = await tnntLeaseContractService.downloadPdf(contractId);
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = (contractNumber?.trim() || `lease-contract-${contractId}`) + ".pdf";
-      anchor.click();
-      URL.revokeObjectURL(url);
+      await downloadLeasePdf(data, `${leasePdfBasename(contract)}.pdf`);
     } catch {
-      showToast.error({ title: "Could not download lease contract PDF" });
+      showToast.error({ title: "Could not download lease agreement PDF" });
+    } finally {
+      setPdfBusyContractId(null);
     }
   }
 
@@ -222,15 +258,30 @@ export function CustomerDetailPage() {
                     </td>
                     <td className="py-2 text-right">
                       {c.id != null ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => void handleDownloadContractPdf(c.id!, c.contractNumber)}
-                        >
-                          <Download className="size-4" />
-                          PDF
-                        </Button>
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="gap-1"
+                            disabled={pdfBusyContractId === c.id}
+                            onClick={() => handlePreviewLeasePdf(c)}
+                          >
+                            <Eye className="size-4" />
+                            Preview
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="gap-1"
+                            disabled={pdfBusyContractId === c.id}
+                            onClick={() => void handleDownloadLeasePdf(c)}
+                          >
+                            <Download className="size-4" />
+                            PDF
+                          </Button>
+                        </div>
                       ) : (
                         <span className="text-xs text-stone-400">-</span>
                       )}
@@ -247,6 +298,14 @@ export function CustomerDetailPage() {
         open={editDrawerOpen}
         onOpenChange={setEditDrawerOpen}
         customer={customer}
+      />
+
+      <LeaseAgreementPreviewDialog
+        open={previewLeaseData != null}
+        onOpenChange={(open) => {
+          if (!open) setPreviewLeaseData(null);
+        }}
+        data={previewLeaseData}
       />
     </div>
   );

@@ -9,6 +9,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   envDir: monorepoRootEnvDir,
   plugins: [react()],
+  optimizeDeps: {
+    include: ["html2pdf.js"],
+  },
   resolve: {
     alias: {
       "@customer-app": path.resolve(__dirname, "./src"),
