@@ -5,10 +5,7 @@ import {
   CalendarCheck,
   CreditCard,
   FileText,
-  LayoutDashboard,
   MessageSquare,
-  Plug,
-  Shield,
   Users,
   Wrench,
 } from "lucide-react";
@@ -23,7 +20,6 @@ import { propertyManagementRoutes } from "@repo/property-management";
 import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
 import { BillingInvoicesPage } from "@/pages/BillingInvoicesPage";
-import { DashboardPage } from "@/pages/DashboardPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { ModuleId } from "./module-ids";
@@ -51,11 +47,12 @@ const PLACEHOLDER_ROUTES: Array<{
 ];
 
 export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
+  // Keep analytics first in sidebar as requested.
   {
-    moduleId: ModuleId.Core,
-    to: "/",
-    label: "Dashboard",
-    icon: LayoutDashboard,
+    moduleId: ModuleId.Analytics,
+    to: "/analytics",
+    label: "Analytics & Reporting",
+    icon: BarChart3,
     section: "main",
   },
   {
@@ -101,27 +98,6 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
     section: "main",
   },
   {
-    moduleId: ModuleId.Analytics,
-    to: "/analytics",
-    label: "Analytics & Reporting",
-    icon: BarChart3,
-    section: "main",
-  },
-  {
-    moduleId: ModuleId.Users,
-    to: "/users",
-    label: "User & Access Control",
-    icon: Shield,
-    section: "lower",
-  },
-  {
-    moduleId: ModuleId.Integrations,
-    to: "/integrations",
-    label: "Integration & API",
-    icon: Plug,
-    section: "lower",
-  },
-  {
     moduleId: ModuleId.Documents,
     to: "/documents",
     label: "Document Management",
@@ -154,7 +130,7 @@ export function filterNavItemsForAllowedModules(allowed: ReadonlySet<string>): {
 export function createAdminRouteObjects(
   allowed: ReadonlySet<string>,
 ): RouteObject[] {
-  const children: RouteObject[] = [{ index: true, element: <DashboardPage /> }];
+  const children: RouteObject[] = [{ index: true, element: <Navigate to="/analytics" replace /> }];
 
   for (const def of PLACEHOLDER_ROUTES) {
     if (isAllowed(allowed, def.moduleId)) {
