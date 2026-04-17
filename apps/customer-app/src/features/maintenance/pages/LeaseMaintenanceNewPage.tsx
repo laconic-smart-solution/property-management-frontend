@@ -45,13 +45,13 @@ export function LeaseMaintenanceNewPage() {
   const form = contract ? leaseFormDataForContract(contract) : null;
   const leaseLabel = contract ? leaseMaintenanceContextLabel(contract, form) : "";
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!contract?.id) return;
     const t = title.trim();
     const d = description.trim();
     if (!t || !d) return;
-    const created = createTicket({
+    const created = await createTicket({
       leaseId: String(contract.id),
       leaseLabel,
       customerName: user.fullName || "Customer",
@@ -78,7 +78,7 @@ export function LeaseMaintenanceNewPage() {
         )}
       </div>
 
-      <form onSubmit={submit} className="space-y-4 rounded-2xl border border-border bg-card p-4">
+      <form onSubmit={(e) => void submit(e)} className="space-y-4 rounded-2xl border border-border bg-card p-4">
         <div className="space-y-2">
           <Label htmlFor="mt-title">Title</Label>
           <Input

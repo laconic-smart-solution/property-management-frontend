@@ -2,53 +2,61 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
 import type { MaintenanceTicket } from "../maintenance.types";
-import {
-  appendMaintenanceTicket,
-  MAINTENANCE_TICKETS_MOCK_EVENT,
-  readMaintenanceTickets,
-  type NewMaintenanceTicketInput,
-} from "../lib/mock-ticket-storage";
+import { customerMaintenanceTicketService } from "@customer-app/shared/services/customer-maintenance-ticket.service";
 
 type Value = {
   tickets: MaintenanceTicket[];
-  refresh: () => void;
-  createTicket: (input: NewMaintenanceTicketInput) => MaintenanceTicket;
+  loading: boolean;
+  refresh: () => Promise<void>;
+  createTicket: (input: {
+    leaseId: string;
+    leaseLabel: string;
+    customerName: string;
+    title: string;
+    description: string;
+  }) => Promise<MaintenanceTicket>;
 };
 
 const Ctx = createContext<Value | null>(null);
 
 export function MaintenanceTicketsProvider({ children }: { children: ReactNode }) {
-  const [tickets, setTickets] = useState<MaintenanceTicket[]>(() => readMaintenanceTickets());
+  const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  const refresh = useCallback(() => {
-    setTickets(readMaintenanceTickets());
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const rows = await customerMaintenanceTicketService.pageMine();
+      setTickets(rows);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  useEffect(() => {
-    const onSync = () => setTickets(readMaintenanceTickets());
-    window.addEventListener(MAINTENANCE_TICKETS_MOCK_EVENT, onSync);
-    window.addEventListener("storage", onSync);
-    return () => {
-      window.removeEventListener(MAINTENANCE_TICKETS_MOCK_EVENT, onSync);
-      window.removeEventListener("storage", onSync);
-    };
-  }, []);
-
-  const createTicket = useCallback((input: NewMaintenanceTicketInput) => {
-    const created = appendMaintenanceTicket(input);
-    setTickets(readMaintenanceTickets());
+  const createTicket = useCallback(async (input: {
+    leaseId: string;
+    leaseLabel: string;
+    customerName: string;
+    title: string;
+    description: string;
+  }) => {
+    const created = await customerMaintenanceTicketService.createMine({
+      leaseContractId: Number(input.leaseId),
+      title: input.title,
+      description: input.description,
+    });
+    setTickets((prev) => [created, ...prev]);
     return created;
   }, []);
 
   const value = useMemo(
-    () => ({ tickets, refresh, createTicket }),
-    [tickets, refresh, createTicket],
+    () => ({ tickets, loading, refresh, createTicket }),
+    [tickets, loading, refresh, createTicket],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

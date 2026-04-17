@@ -2513,11 +2513,14 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@repo/maintenance-service@workspace:apps/maintenance-service"
   dependencies:
+    "@repo/auth-shared": "workspace:*"
+    "@repo/auth-ui": "workspace:*"
     "@repo/config": "workspace:*"
     "@repo/ui": "workspace:*"
     "@types/react": "npm:^19.0.0"
     "@types/react-dom": "npm:^19.0.0"
     "@vitejs/plugin-react": "npm:^4.4.1"
+    axios: "npm:^1.14.0"
     lucide-react: "npm:^0.487.0"
     react: "npm:^19.0.0"
     react-dom: "npm:^19.0.0"

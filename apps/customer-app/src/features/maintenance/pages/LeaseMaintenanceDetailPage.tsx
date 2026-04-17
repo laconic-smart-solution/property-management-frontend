@@ -23,7 +23,7 @@ export function LeaseMaintenanceDetailPage() {
   const contractId = parseLeaseContractRouteId(leaseId);
   const leaseQuery = useCustomerLeaseContract(contractId);
   const contract = leaseQuery.data;
-  const { tickets } = useMaintenanceTickets();
+  const { tickets, loading } = useMaintenanceTickets();
 
   if (leaseId != null && contractId == null) {
     return <Navigate to="/leases" replace />;
@@ -45,6 +45,10 @@ export function LeaseMaintenanceDetailPage() {
   }
 
   const ticket = tickets.find((t) => t.id === ticketId && t.leaseId === idStr);
+
+  if (loading && !ticket) {
+    return <p className="text-sm text-muted-foreground">Loading request…</p>;
+  }
 
   if (!ticket) {
     return (

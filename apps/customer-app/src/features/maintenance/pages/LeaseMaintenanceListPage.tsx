@@ -13,7 +13,7 @@ export function LeaseMaintenanceListPage() {
   const contractId = parseLeaseContractRouteId(leaseId);
   const leaseQuery = useCustomerLeaseContract(contractId);
   const contract = leaseQuery.data;
-  const { tickets } = useMaintenanceTickets();
+  const { tickets, loading: maintenanceLoading } = useMaintenanceTickets();
 
   if (leaseId != null && contractId == null) {
     return <Navigate to="/leases" replace />;
@@ -57,6 +57,9 @@ export function LeaseMaintenanceListPage() {
       </div>
 
       <ul className="space-y-3">
+        {maintenanceLoading ? (
+          <li className="text-sm text-muted-foreground">Loading maintenance requests…</li>
+        ) : null}
         {forLease.map((t) => (
           <li key={t.id}>
             <Link

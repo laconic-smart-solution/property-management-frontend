@@ -2,22 +2,18 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
 import type { MaintenanceTicket, MaintenanceTicketStatus } from "../shared/maintenance.types";
-import {
-  MAINTENANCE_TICKETS_MOCK_EVENT,
-  readMaintenanceTickets,
-  updateMaintenanceTicketStatus,
-} from "../shared/mock-ticket-storage";
+import { maintenanceTicketService } from "../shared/services/maintenance-ticket.service";
 
 type MaintenanceTicketsContextValue = {
   tickets: MaintenanceTicket[];
-  refresh: () => void;
-  setTicketStatus: (id: string, status: MaintenanceTicketStatus) => void;
+  loading: boolean;
+  refresh: () => Promise<void>;
+  setTicketStatus: (id: string, status: MaintenanceTicketStatus) => Promise<void>;
 };
 
 const MaintenanceTicketsContext = createContext<MaintenanceTicketsContextValue | null>(
@@ -25,30 +21,27 @@ const MaintenanceTicketsContext = createContext<MaintenanceTicketsContextValue |
 );
 
 export function MaintenanceTicketsProvider({ children }: { children: ReactNode }) {
-  const [tickets, setTickets] = useState<MaintenanceTicket[]>(() => readMaintenanceTickets());
+  const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(() => {
-    setTickets(readMaintenanceTickets());
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const rows = await maintenanceTicketService.pageAdmin();
+      setTickets(rows);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  useEffect(() => {
-    const onSync = () => setTickets(readMaintenanceTickets());
-    window.addEventListener(MAINTENANCE_TICKETS_MOCK_EVENT, onSync);
-    window.addEventListener("storage", onSync);
-    return () => {
-      window.removeEventListener(MAINTENANCE_TICKETS_MOCK_EVENT, onSync);
-      window.removeEventListener("storage", onSync);
-    };
-  }, []);
-
-  const setTicketStatus = useCallback((id: string, status: MaintenanceTicketStatus) => {
-    const next = updateMaintenanceTicketStatus(id, status);
-    setTickets(next);
+  const setTicketStatus = useCallback(async (id: string, status: MaintenanceTicketStatus) => {
+    const updated = await maintenanceTicketService.changeStatus(id, status);
+    setTickets((prev) => prev.map((ticket) => (ticket.id === id ? updated : ticket)));
   }, []);
 
   const value = useMemo(
-    () => ({ tickets, refresh, setTicketStatus }),
-    [tickets, refresh, setTicketStatus],
+    () => ({ tickets, loading, refresh, setTicketStatus }),
+    [tickets, loading, refresh, setTicketStatus],
   );
 
   return (

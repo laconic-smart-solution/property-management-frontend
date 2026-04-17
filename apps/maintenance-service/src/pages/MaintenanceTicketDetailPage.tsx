@@ -20,7 +20,7 @@ function formatLong(iso: string) {
 
 export function MaintenanceTicketDetailPage() {
   const { ticketId } = useParams();
-  const { tickets, setTicketStatus } = useMaintenanceTickets();
+  const { tickets, setTicketStatus, loading } = useMaintenanceTickets();
 
   const ticket = useMemo(
     () => tickets.find((t) => t.id === ticketId) ?? null,
@@ -40,9 +40,9 @@ export function MaintenanceTicketDetailPage() {
 
   const next = nextAdminStatus(ticket.status);
 
-  const applyNext = () => {
+  const applyNext = async () => {
     if (!next) return;
-    setTicketStatus(ticket.id, next);
+    await setTicketStatus(ticket.id, next);
     showToast.success({ title: "Status updated", description: maintenanceStatusLabel(next) });
   };
 
@@ -91,7 +91,7 @@ export function MaintenanceTicketDetailPage() {
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {next ? (
-            <Button type="button" onClick={applyNext}>
+            <Button type="button" onClick={() => void applyNext()} disabled={loading}>
               Mark as {maintenanceStatusLabel(next)}
             </Button>
           ) : (

@@ -14,10 +14,13 @@ function formatShort(iso: string) {
 }
 
 export function MaintenanceInboxPage() {
-  const { tickets } = useMaintenanceTickets();
+  const { tickets, loading } = useMaintenanceTickets();
 
   return (
     <div className="space-y-4">
+      {loading ? (
+        <p className="text-sm text-muted-foreground">Loading requests…</p>
+      ) : null}
       <p className="text-sm text-muted-foreground">
         {tickets.length} request{tickets.length === 1 ? "" : "s"}
       </p>

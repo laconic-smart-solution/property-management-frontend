@@ -20,7 +20,7 @@ export function MaintenanceShell({ children }: MaintenanceShellProps) {
           </Link>
         </div>
         <p className="text-sm text-muted-foreground">
-          Mock data stored in browser localStorage — shared with the customer app for demos.
+          Track customer repair requests and update ticket status in one inbox.
         </p>
       </div>
 
