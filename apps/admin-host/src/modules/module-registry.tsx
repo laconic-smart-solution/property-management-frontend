@@ -21,6 +21,7 @@ import { communicationNotificationRoutes } from "@repo/communication-notificatio
 import { propertyManagementRoutes } from "@repo/property-management";
 import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
+import { BillingInvoicesPage } from "@/pages/BillingInvoicesPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
@@ -40,7 +41,6 @@ const PLACEHOLDER_ROUTES: Array<{
   path: string;
   title: string;
 }> = [
-  { moduleId: ModuleId.Billing, path: "billing", title: "Billing & Payment" },
   {
     moduleId: ModuleId.Maintenance,
     path: "maintenance",
@@ -177,6 +177,12 @@ export function createAdminRouteObjects(
   }
   if (isAllowed(allowed, ModuleId.Tenants)) {
     children.push(tenantManagementRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.Billing)) {
+    children.push({
+      path: "billing",
+      element: <BillingInvoicesPage />,
+    });
   }
   if (isAllowed(allowed, ModuleId.Communications)) {
     children.push(communicationNotificationRoutes);

@@ -32,6 +32,12 @@ export const customerKeys = {
       [...customerKeys.notifications.all(), "unread", recipientAuthServerUserId] as const,
   },
 
+  invoices: {
+    all: () => [...customerKeys.all, "invoices"] as const,
+    byBooking: (bookingId: number) =>
+      [...customerKeys.invoices.all(), "booking", bookingId] as const,
+  },
+
   assistant: {
     all: () => [...customerKeys.all, "assistant"] as const,
     ask: () => [...customerKeys.assistant.all(), "ask"] as const,

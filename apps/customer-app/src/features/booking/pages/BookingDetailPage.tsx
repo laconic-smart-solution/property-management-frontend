@@ -27,6 +27,10 @@ import {
   useCancelMyCustomerBooking,
   useMyCustomerBooking,
 } from "@customer-app/shared/queries/customer-booking.query";
+import {
+  useCheckoutMyInvoice,
+  useMyBookingInvoice,
+} from "@customer-app/shared/queries/customer-invoice.query";
 
 function statusBadgeClass(status: CustomerBooking["status"]): string {
   switch (status) {
@@ -78,6 +82,13 @@ export function BookingDetailPage() {
     : null;
   const [cancelOpen, setCancelOpen] = useState(false);
   const cancelBookingMutation = useCancelMyCustomerBooking();
+  const bookingNumericId = booking?.id ? Number(booking.id) : undefined;
+  const resolvedBookingId =
+    typeof bookingNumericId === "number" && Number.isFinite(bookingNumericId)
+      ? bookingNumericId
+      : undefined;
+  const invoiceQuery = useMyBookingInvoice(resolvedBookingId);
+  const checkoutInvoiceMutation = useCheckoutMyInvoice();
 
   if (loading) {
     return (
@@ -124,6 +135,9 @@ export function BookingDetailPage() {
   const statusLabel = customerStatusLabel(b.status).toUpperCase();
   const canModify = b.status === "PENDING_APPROVAL" || b.status === "CONFIRMED";
   const refDisplay = b.booking_reference || b.id;
+  const invoice = invoiceQuery.data;
+  const invoiceStatus = invoice?.status ?? "PENDING";
+  const canPayInvoice = invoiceStatus === "PENDING" && typeof invoice?.id === "number";
 
   const space = spaceQuery.data;
   const unitImageUrls = unitImagesQuery.data ?? [];
@@ -252,6 +266,74 @@ export function BookingDetailPage() {
           </p>
         </section>
       </div>
+
+      {b.status === "CONFIRMED" ? (
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">Invoice</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Billing for this confirmed booking.
+              </p>
+            </div>
+            {invoiceQuery.isPending ? (
+              <span className="text-xs text-muted-foreground">Loading...</span>
+            ) : null}
+          </div>
+          {!invoice ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Invoice is being prepared. Please check again shortly.
+            </p>
+          ) : (
+            <div className="mt-3 space-y-3">
+              <p className="text-sm text-foreground">
+                <span className="text-muted-foreground">Invoice No:</span>{" "}
+                {invoice.invoiceNumber || "-"}
+              </p>
+              <p className="text-sm text-foreground">
+                <span className="text-muted-foreground">Amount:</span>{" "}
+                {invoice.currencyCode || "THB"} {invoice.amount ?? 0}
+              </p>
+              <p className="text-sm text-foreground">
+                <span className="text-muted-foreground">Status:</span> {invoiceStatus}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="default"
+                  disabled={!canPayInvoice || checkoutInvoiceMutation.isPending}
+                  onClick={async () => {
+                    if (!invoice?.id) return;
+                    try {
+                      const checkout = await checkoutInvoiceMutation.mutateAsync({
+                        invoiceId: invoice.id,
+                      });
+                      if (checkout.redirectUrl?.trim()) {
+                        window.open(checkout.redirectUrl, "_blank");
+                        showToast.success({ title: "Redirecting to Payni" });
+                      }
+                    } catch (error: unknown) {
+                      showToast.error({
+                        title: "Could not start payment",
+                          description: extractApiErrorMessage(error),
+                      });
+                    }
+                  }}
+                >
+                  Pay invoice
+                </Button>
+                {invoice.invoicePdfUrl?.trim() ? (
+                  <Button asChild variant="outline">
+                    <a href={invoice.invoicePdfUrl} target="_blank" rel="noreferrer">
+                      View PDF
+                    </a>
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          )}
+        </section>
+      ) : null}
 
       <div className="flex flex-col gap-3 sm:flex-row">
         {canModify ? (
