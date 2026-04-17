@@ -1,5 +1,5 @@
-import { Button } from "@repo/ui";
-import { Pencil, Users } from "lucide-react";
+import { Button, showToast } from "@repo/ui";
+import { Download, Pencil, Users } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { PageHeader } from "@tenant-management/components/PageHeader";
@@ -9,6 +9,7 @@ import { CustomerDrawer } from "@tenant-management/features/customer/components/
 import { parseRouteId } from "@tenant-management/lib/parse-route-id";
 import { useTnntLeaseContractsPage } from "@tenant-management/shared/queries/tnnt-lease-contract.query";
 import { useTnntCustomer } from "@tenant-management/shared/queries/tnnt-customer.query";
+import { tnntLeaseContractService } from "@tenant-management/shared/services/tnnt-lease-contract.service";
 
 export function CustomerDetailPage() {
   const { customerId: customerIdParam = "" } = useParams();
@@ -62,6 +63,20 @@ export function CustomerDetailPage() {
 
   const customer = customerQuery.data;
   const cid = customer.id!;
+
+  async function handleDownloadContractPdf(contractId: number, contractNumber?: string) {
+    try {
+      const blob = await tnntLeaseContractService.downloadPdf(contractId);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = (contractNumber?.trim() || `lease-contract-${contractId}`) + ".pdf";
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      showToast.error({ title: "Could not download lease contract PDF" });
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -163,6 +178,7 @@ export function CustomerDetailPage() {
                   <th className="py-2 pr-3">Status</th>
                   <th className="py-2 pr-3">Period</th>
                   <th className="py-2 pr-3 text-right">Rent</th>
+                  <th className="py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -194,6 +210,21 @@ export function CustomerDetailPage() {
                       {c.monthlyRent != null
                         ? `${c.currencyCode ?? "THB"} ${Number(c.monthlyRent).toLocaleString()}`
                         : "-"}
+                    </td>
+                    <td className="py-2 text-right">
+                      {c.id != null ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleDownloadContractPdf(c.id!, c.contractNumber)}
+                        >
+                          <Download className="size-4" />
+                          PDF
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-stone-400">-</span>
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -52,4 +52,11 @@ export const tnntLeaseContractService = {
       { pageNumber: body.pageNumber, pageSize: body.pageSize },
     );
   },
+
+  downloadPdf: async (id: number): Promise<Blob> => {
+    const res = await tnntClient.get<Blob>(`/contracts/${id}/pdf`, {
+      responseType: "blob",
+    });
+    return res.data;
+  },
 };
