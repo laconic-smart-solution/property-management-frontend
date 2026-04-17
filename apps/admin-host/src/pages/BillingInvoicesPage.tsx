@@ -1,7 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
-import { Button, Skeleton, showToast } from "@repo/ui";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Skeleton,
+  showToast,
+} from "@repo/ui";
+import { FileText, MoreVertical, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
 
 type AdminInvoice = {
@@ -50,6 +65,8 @@ export function BillingInvoicesPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [draftStatusById, setDraftStatusById] = useState<Record<number, AdminInvoice["status"]>>({});
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [statusModalInvoice, setStatusModalInvoice] = useState<AdminInvoice | null>(null);
+  const [statusModalValue, setStatusModalValue] = useState<AdminInvoice["status"]>("PENDING");
 
   const loadInvoices = async (opts: { silent?: boolean } = {}) => {
     const { silent = false } = opts;
@@ -108,8 +125,7 @@ export function BillingInvoicesPage() {
     };
   }, [page, pageSize]);
 
-  async function saveStatus(row: AdminInvoice) {
-    const nextStatus = draftStatusById[row.id] ?? row.status;
+  async function saveStatus(row: AdminInvoice, nextStatus: AdminInvoice["status"] | undefined) {
     if (!nextStatus || nextStatus === row.status) {
       return;
     }
@@ -128,6 +144,10 @@ export function BillingInvoicesPage() {
         throw new Error(`Request failed (${res.status})`);
       }
       await loadInvoices({ silent: true });
+      setDraftStatusById((prev) => ({
+        ...prev,
+        [row.id]: nextStatus,
+      }));
       showToast.success({
         title: "Invoice status updated",
         description: `${row.invoiceNumber ?? `Invoice #${row.id}`} -> ${nextStatus}`,
@@ -140,6 +160,19 @@ export function BillingInvoicesPage() {
     } finally {
       setSavingId(null);
     }
+  }
+
+  async function submitStatusFromModal() {
+    if (!statusModalInvoice) {
+      return;
+    }
+    await saveStatus(statusModalInvoice, statusModalValue);
+    setStatusModalInvoice(null);
+  }
+
+  function openStatusModal(row: AdminInvoice) {
+    setStatusModalInvoice(row);
+    setStatusModalValue(draftStatusById[row.id] ?? row.status ?? "PENDING");
   }
 
   const hasPrev = page > 1;
@@ -171,8 +204,7 @@ export function BillingInvoicesPage() {
               <th className="px-3 py-2">Customer</th>
               <th className="px-3 py-2">Amount</th>
               <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Change Status</th>
-              <th className="px-3 py-2">PDF</th>
+              <th className="px-3 py-2 text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -189,48 +221,36 @@ export function BillingInvoicesPage() {
                     {row.status || "-"}
                   </span>
                 </td>
-                <td className="px-3 py-2">
-                  <div className="flex items-center gap-2">
-                    <select
-                      className="h-8 rounded-md border border-stone-200 bg-white px-2 text-xs"
-                      value={draftStatusById[row.id] ?? row.status ?? "PENDING"}
-                      disabled={savingId === row.id}
-                      onChange={(e) =>
-                        setDraftStatusById((prev) => ({
-                          ...prev,
-                          [row.id]: e.target.value as AdminInvoice["status"],
-                        }))
-                      }
-                    >
-                      {STATUS_OPTIONS.map((status) => (
-                        <option key={status} value={status}>
-                          {status}
-                        </option>
-                      ))}
-                    </select>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={savingId === row.id || (draftStatusById[row.id] ?? row.status) === row.status}
-                      onClick={() => void saveStatus(row)}
-                    >
-                      {savingId === row.id ? "Saving..." : "Apply"}
-                    </Button>
-                  </div>
-                </td>
-                <td className="px-3 py-2">
-                  {row.invoicePdfUrl ? (
-                    <a
-                      href={row.invoicePdfUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-primary hover:underline"
-                    >
-                      Open
-                    </a>
-                  ) : (
-                    "-"
-                  )}
+                <td className="px-3 py-2 text-right">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 w-8 p-0"
+                        disabled={savingId === row.id}
+                        aria-label="Invoice actions"
+                      >
+                        <MoreVertical className="size-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-[180px]">
+                      <DropdownMenuItem onSelect={() => openStatusModal(row)}>
+                        <RefreshCw className="size-4" />
+                        Change status
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={!row.invoicePdfUrl}
+                        onSelect={() => {
+                          if (!row.invoicePdfUrl) return;
+                          window.open(row.invoicePdfUrl, "_blank", "noopener,noreferrer");
+                        }}
+                      >
+                        <FileText className="size-4" />
+                        Open PDF
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </td>
               </tr>
             ))}
@@ -238,7 +258,7 @@ export function BillingInvoicesPage() {
         </table>
       </div>
     );
-  }, [error, loading, rows]);
+  }, [error, loading, rows, savingId, draftStatusById]);
 
   return (
     <div className="space-y-6">
@@ -261,6 +281,46 @@ export function BillingInvoicesPage() {
           </Button>
         </div>
       </div>
+      <Dialog open={statusModalInvoice != null} onOpenChange={(open) => !open && setStatusModalInvoice(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change invoice status</DialogTitle>
+            <DialogDescription>
+              {statusModalInvoice?.invoiceNumber ?? `Invoice #${statusModalInvoice?.id ?? ""}`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-stone-700">New status</label>
+            <select
+              className="h-10 w-full rounded-md border border-stone-200 bg-white px-3 text-sm"
+              value={statusModalValue}
+              onChange={(e) => setStatusModalValue(e.target.value as AdminInvoice["status"])}
+              disabled={statusModalInvoice == null || (savingId != null && savingId === statusModalInvoice.id)}
+            >
+              {STATUS_OPTIONS.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStatusModalInvoice(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => void submitStatusFromModal()}
+              disabled={
+                statusModalInvoice == null ||
+                statusModalValue === (statusModalInvoice.status ?? "PENDING") ||
+                (savingId != null && savingId === statusModalInvoice.id)
+              }
+            >
+              {statusModalInvoice && savingId === statusModalInvoice.id ? "Saving..." : "Save status"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
