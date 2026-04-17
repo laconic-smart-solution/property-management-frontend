@@ -1,7 +1,5 @@
 import { clamp } from "../lib/analytics-formatters";
 
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
-
 function randomWalk(base: number, spread: number, index: number, wave = 5) {
   return Math.round(base + Math.sin(index / wave) * spread + Math.random() * spread * 0.8);
 }
@@ -14,7 +12,6 @@ export const projects = [
 
 export const overviewKpis = {
   totalRevenue: { value: 1_247_500, change: 12.4, sparkline: Array.from({ length: 30 }, (_, i) => randomWalk(38_000, 7_000, i, 4)) },
-  occupancyRate: { value: 72, change: 5.2, sparkline: Array.from({ length: 30 }, (_, i) => clamp(randomWalk(68, 9, i, 4), 45, 95)) },
   totalBookings: { value: 342, change: 18.1, sparkline: Array.from({ length: 30 }, (_, i) => clamp(randomWalk(12, 5, i, 3), 2, 25)) },
   activeTenants: { value: 189, change: 0, sparkline: Array.from({ length: 30 }, (_, i) => clamp(randomWalk(188, 3, i, 7), 170, 210)) },
 };
@@ -26,7 +23,6 @@ export const revenueData = Array.from({ length: 30 }, (_, i) => {
     date: date.toISOString().split("T")[0]!,
     revenue: randomWalk(38_000, 10_000, i),
     previousRevenue: randomWalk(33_000, 8_000, i),
-    occupancy: clamp(randomWalk(72, 12, i, 4), 35, 100),
     bookings: clamp(randomWalk(14, 8, i, 3), 2, 40),
   };
 });
@@ -62,39 +58,6 @@ export const activityFeed = [
   { type: "neutral", at: "1 hour ago", text: "Maintenance ticket #MR-0042 marked as completed" },
   { type: "success", at: "2 hours ago", text: "New tenant Pimchanok T. signed lease for Desk B2-04" },
   { type: "danger", at: "3 hours ago", text: "Booking BK-2026-0124 cancelled" },
-];
-
-export const heatmapData = Object.fromEntries(
-  DAYS.map((day, dayIndex) => [
-    day,
-    Array.from({ length: 24 }, (_, hour) => {
-      const peak = hour >= 8 && hour <= 17;
-      const weekdayBoost = dayIndex < 5 ? 12 : -15;
-      const value = randomWalk(peak ? 70 : 25, peak ? 18 : 12, hour + dayIndex * 3, 2.2) + weekdayBoost;
-      return clamp(value, 0, 100);
-    }),
-  ]),
-) as Record<(typeof DAYS)[number], number[]>;
-
-export const vacancyRows = [
-  { unit: "3F-02", type: "Phone Booth", vacantSince: "20 Mar 2026", daysVacant: 19 },
-  { unit: "3B-03", type: "Meeting Room", vacantSince: "25 Mar 2026", daysVacant: 14 },
-  { unit: "2A-10", type: "Hot Desk", vacantSince: "29 Mar 2026", daysVacant: 10 },
-  { unit: "1C-05", type: "Private Office", vacantSince: "2 Apr 2026", daysVacant: 6 },
-];
-
-export const occupancyByUnitTypeData = [
-  { type: "Hot desk", occupied: 76 },
-  { type: "Meeting", occupied: 69 },
-  { type: "Private", occupied: 84 },
-  { type: "Phone booth", occupied: 58 },
-];
-
-export const occupancyByFloorData = [
-  { floor: "1F", value: 63 },
-  { floor: "2F", value: 71 },
-  { floor: "3F", value: 79 },
-  { floor: "4F", value: 68 },
 ];
 
 export const bookingVolumeData = [
@@ -136,7 +99,6 @@ export const outstandingPaymentBuckets = [
 
 export const reportTemplates = [
   { id: "revenue-summary", name: "Revenue summary", description: "Monthly revenue breakdown by project, unit type and source." },
-  { id: "occupancy-report", name: "Occupancy report", description: "Occupancy rates over time with daily and weekly averages." },
   { id: "booking-history", name: "Booking history", description: "All bookings in selected period with full details." },
   { id: "tenant-statement", name: "Tenant statement", description: "Per-tenant billing summary for a specific period." },
   { id: "maintenance-summary", name: "Maintenance summary", description: "Maintenance tickets with response and resolution times." },
@@ -147,6 +109,5 @@ export const reportTemplates = [
 
 export const recentReports = [
   { name: "Revenue Summary - March 2026", by: "John D.", at: "2 days ago" },
-  { name: "Occupancy Report - Q1 2026", by: "Sarah K.", at: "5 days ago" },
   { name: "Booking History - Week 14", by: "Admin", at: "1 week ago" },
 ];

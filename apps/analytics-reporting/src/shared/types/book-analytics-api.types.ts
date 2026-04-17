@@ -12,7 +12,6 @@ export type AnalyticsKpiMetric = {
 
 export type AnalyticsOverviewKpis = {
   totalRevenue: AnalyticsKpiMetric;
-  occupancyRate: AnalyticsKpiMetric;
   totalBookings: AnalyticsKpiMetric;
   activeTenants: AnalyticsKpiMetric;
 };
@@ -30,7 +29,6 @@ export type AnalyticsTrendPoint = {
   date: string;
   revenue: number;
   previousRevenue: number;
-  occupancy: number;
   bookings: number;
 };
 
@@ -62,29 +60,6 @@ export type AnalyticsOverviewRequest = {
 export type AnalyticsLabelValue = {
   label: string;
   value: number;
-};
-
-export type AnalyticsHeatmapRow = {
-  day: string;
-  hourlyValues: number[];
-};
-
-export type AnalyticsVacancyRow = {
-  unit: string;
-  type: string;
-  vacantSince: string;
-  daysVacant: number;
-};
-
-export type AnalyticsOccupancyDto = {
-  currentOccupancy: number;
-  averageOccupancy: number;
-  peakOccupancy: number;
-  lowestOccupancy: number;
-  heatmap: AnalyticsHeatmapRow[];
-  occupancyByUnitType: AnalyticsLabelValue[];
-  occupancyByFloor: AnalyticsLabelValue[];
-  vacancyRows: AnalyticsVacancyRow[];
 };
 
 export type AnalyticsScatterPoint = {
@@ -146,7 +121,6 @@ export type AnalyticsActivityFeedItem = {
 
 export type AnalyticsDashboardDto = {
   overview: AnalyticsOverviewDto;
-  occupancy: AnalyticsOccupancyDto;
   revenue: AnalyticsRevenueDto;
   bookings: AnalyticsBookingsDto;
   reports: AnalyticsReportsDto;
