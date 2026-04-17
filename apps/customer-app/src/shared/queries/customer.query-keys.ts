@@ -13,6 +13,13 @@ export const customerKeys = {
     detail: (unitId: string) => [...customerKeys.explore.all(), "detail", unitId] as const,
     unitImages: (unitId: string) =>
       [...customerKeys.explore.all(), "unit-images", unitId] as const,
+    floorsPage: (params: {
+      pageSize: number;
+      search: string;
+      buildingId?: number;
+      status?: string;
+    }) => [...customerKeys.explore.all(), "floors-page", params] as const,
+    buildingsBrief: () => [...customerKeys.explore.all(), "buildings-brief"] as const,
   },
 
   floorCatalog: {

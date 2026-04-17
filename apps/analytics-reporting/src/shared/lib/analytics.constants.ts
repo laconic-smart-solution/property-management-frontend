@@ -16,10 +16,15 @@ export const CHART_COLORS = {
 
 export const ANALYTICS_TABS = [
   { to: "/analytics", label: "Overview", end: true },
-  { to: "/analytics/occupancy", label: "Occupancy", end: false },
   { to: "/analytics/revenue", label: "Revenue", end: false },
   { to: "/analytics/bookings", label: "Bookings", end: false },
   { to: "/analytics/reports", label: "Reports", end: false },
 ] as const;
 
-export const DATE_PRESETS = ["Today", "7 days", "30 days", "3 months", "12 months", "YTD"] as const;
+export const DATE_PRESETS = [
+  "Today",
+  "7 days",
+  "30 days",
+  "3 months",
+  "12 months",
+] as const;

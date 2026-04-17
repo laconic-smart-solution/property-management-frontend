@@ -65,13 +65,6 @@ export function OverviewPage() {
         sparkline: overview.kpis.totalRevenue.sparkline.map((x) => toNumber(x)),
       }
     : { value: 0, change: 0, sparkline: [] as number[] };
-  const occupancyRate = overview
-    ? {
-        value: toNumber(overview.kpis.occupancyRate.value),
-        change: toNumber(overview.kpis.occupancyRate.change),
-        sparkline: overview.kpis.occupancyRate.sparkline.map((x) => toNumber(x)),
-      }
-    : { value: 0, change: 0, sparkline: [] as number[] };
   const totalBookingsKpi = overview
     ? {
         value: toNumber(overview.kpis.totalBookings.value),
@@ -102,9 +95,8 @@ export function OverviewPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <KpiCard label="Total revenue" value={totalRevenue.value} unit="฿" change={totalRevenue.change} changeLabel="vs last month" icon={Wallet} sparkline={totalRevenue.sparkline} />
-        <KpiCard label="Occupancy rate" value={occupancyRate.value} unit="%" change={occupancyRate.change} changeLabel="vs last month" icon={Activity} sparkline={occupancyRate.sparkline} />
         <KpiCard label="Total bookings" value={totalBookingsKpi.value} change={totalBookingsKpi.change} changeLabel="vs last month" icon={LogIn} sparkline={totalBookingsKpi.sparkline} />
         <KpiCard label="Active tenants" value={activeTenants.value} change={activeTenants.change} changeLabel="vs last month" icon={Users} sparkline={activeTenants.sparkline} />
       </div>
@@ -189,36 +181,6 @@ export function OverviewPage() {
                     },
                     grid: { color: "#E7E5E4" },
                   },
-                },
-              }}
-            />
-          </div>
-        </ChartCard>
-
-        <ChartCard title="Occupancy rate" subtitle="Percentage of units occupied over time">
-          <div className="h-[260px]">
-            <Line
-              data={{
-                labels: trend.map((d) => d.date.slice(5)),
-                datasets: [
-                  {
-                    label: "Occupancy",
-                    data: trend.map((d) => toNumber(d.occupancy)),
-                    borderColor: CHART_COLORS.teal,
-                    backgroundColor: "rgba(13, 148, 136, 0.2)",
-                    fill: true,
-                    pointRadius: 0,
-                    tension: 0.35,
-                  },
-                ],
-              }}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                  x: { ticks: { color: CHART_COLORS.stone500, maxTicksLimit: 6 }, grid: { display: false } },
-                  y: { min: 0, max: 100, ticks: { color: CHART_COLORS.stone500, callback: (v) => `${v}%` }, grid: { color: "#E7E5E4" } },
                 },
               }}
             />
