@@ -112,7 +112,7 @@ export function UnitDetailContent({
     () => new Set(availableSlots.map((s) => s.time)),
     [availableSlots],
   );
-  const minDurationMinutes = 60;
+  const minDurationMinutes = 60 * (ud.minimum_reservation_time_hours ?? 1);
   const hasValidWindow = availableMinutes.length > 0;
   const availableFromMinutes = hasValidWindow ? availableMinutes[0]! : 9 * 60;
   const availableToMinutes = hasValidWindow
@@ -386,11 +386,13 @@ export function UnitDetailContent({
           <div>
             <p className="text-lg font-semibold">฿ {total.toLocaleString()}</p>
             <p className="text-[11px] text-muted-foreground">
-              ฿ {price.toLocaleString()} / hr
+              ฿ {price.toLocaleString()} /{" "}
+              {ud.minimum_reservation_time_hours ?? 1} hours
             </p>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            {selectedHourCount} hr selected
+            {selectedHourCount * (ud.minimum_reservation_time_hours ?? 1)} hours
+            selected
           </p>
         </div>
         {submitError ? (
@@ -411,7 +413,7 @@ export function UnitDetailContent({
             ? "Submitting…"
             : selectedHourCount === 0
               ? "Select time to book"
-              : `Book ${selectedHourCount} hour${selectedHourCount !== 1 ? "s" : ""} — ฿ ${total.toLocaleString()}`}
+              : `Book ${selectedHourCount * (ud.minimum_reservation_time_hours ?? 1)} hours — ฿ ${total.toLocaleString()}`}
         </Button>
       </div>
     </div>

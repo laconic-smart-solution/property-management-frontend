@@ -226,7 +226,9 @@ export function FloorPlanEditor({
 
   const lockTypeAndStatus = useMemo(() => {
     if (selectedGroupBlocks.length < 2) return false;
-    return selectedGroupBlocks.some((b) => parseServerUnitId(b.unit_id) != null);
+    return selectedGroupBlocks.some(
+      (b) => parseServerUnitId(b.unit_id) != null,
+    );
   }, [selectedGroupBlocks]);
 
   const overlapCount = useMemo(() => countOverlaps(blocks), [blocks]);
@@ -586,9 +588,7 @@ export function FloorPlanEditor({
     const canonicalId =
       serverIds.length > 0 ? Math.min(...serverIds) : undefined;
     const idsToDelete =
-      canonicalId != null
-        ? serverIds.filter((id) => id !== canonicalId)
-        : [];
+      canonicalId != null ? serverIds.filter((id) => id !== canonicalId) : [];
 
     if (idsToDelete.length > 0 && !onDeleteUnit) {
       showToast.error({
@@ -714,45 +714,46 @@ export function FloorPlanEditor({
   duplicateSelectedRef.current = duplicateSelected;
   cycleRotationRef.current = cycleRotation;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const meta = e.ctrlKey || e.metaKey;
-      if (meta && e.key === "z" && !e.shiftKey) {
-        e.preventDefault();
-        undoRef.current();
-        return;
-      }
-      if (meta && (e.key === "y" || (e.key === "z" && e.shiftKey))) {
-        e.preventDefault();
-        redoRef.current();
-        return;
-      }
-      if (meta && e.key === "s") {
-        e.preventDefault();
-        void handleSaveUnitRef.current();
-        return;
-      }
-      if (e.key === "v" || e.key === "V") setTool("select");
-      if (e.key === "m" || e.key === "M") setTool("move");
-      if (e.key === "r" || e.key === "R") setTool("draw");
-      if (e.key === "g" || e.key === "G") setSnap((s) => !s);
-      if (e.key === "o" || e.key === "O") cycleRotationRef.current();
-      if (e.key === "Escape") {
-        setSelectedId(null);
-        setDrawStart(null);
-        setDrawCurrent(null);
-      }
-      if (e.key === "Delete") {
-        if (selectedIdRef.current) deleteSelectedRef.current();
-      }
-      if (meta && e.key === "d" && selectedIdRef.current) {
-        e.preventDefault();
-        duplicateSelectedRef.current();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  //temporary remove keyboard shortcuts
+  // useEffect(() => {
+  //   const onKey = (e: KeyboardEvent) => {
+  //     const meta = e.ctrlKey || e.metaKey;
+  //     if (meta && e.key === "z" && !e.shiftKey) {
+  //       e.preventDefault();
+  //       undoRef.current();
+  //       return;
+  //     }
+  //     if (meta && (e.key === "y" || (e.key === "z" && e.shiftKey))) {
+  //       e.preventDefault();
+  //       redoRef.current();
+  //       return;
+  //     }
+  //     if (meta && e.key === "s") {
+  //       e.preventDefault();
+  //       void handleSaveUnitRef.current();
+  //       return;
+  //     }
+  //     if (e.key === "v" || e.key === "V") setTool("select");
+  //     if (e.key === "m" || e.key === "M") setTool("move");
+  //     if (e.key === "r" || e.key === "R") setTool("draw");
+  //     if (e.key === "g" || e.key === "G") setSnap((s) => !s);
+  //     if (e.key === "o" || e.key === "O") cycleRotationRef.current();
+  //     if (e.key === "Escape") {
+  //       setSelectedId(null);
+  //       setDrawStart(null);
+  //       setDrawCurrent(null);
+  //     }
+  //     if (e.key === "Delete") {
+  //       if (selectedIdRef.current) deleteSelectedRef.current();
+  //     }
+  //     if (meta && e.key === "d" && selectedIdRef.current) {
+  //       e.preventDefault();
+  //       duplicateSelectedRef.current();
+  //     }
+  //   };
+  //   window.addEventListener("keydown", onKey);
+  //   return () => window.removeEventListener("keydown", onKey);
+  // }, []);
 
   const previewRect = useMemo(() => {
     if (!drawStart || !drawCurrent) return null;
