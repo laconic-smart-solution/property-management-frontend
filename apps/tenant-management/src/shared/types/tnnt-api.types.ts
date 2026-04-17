@@ -231,6 +231,19 @@ export type TnntLeaseContractCreateRequest = {
 
 export type TnntLeaseContractUpdateRequest = TnntLeaseContractCreateRequest;
 
+/** `PATCH /api/tnnt/v1/contracts/{id}/status` */
+export type TnntLeaseContractStatusUpdateRequest = {
+  status: LeaseContractStatusDto;
+};
+
+export const TNNT_LEASE_CONTRACT_STATUSES: LeaseContractStatusDto[] = [
+  "DRAFT",
+  "PENDING_SIGNATURE",
+  "ACTIVE",
+  "EXPIRED",
+  "TERMINATED",
+];
+
 export type TnntLeaseContractFilter = {
   customerId?: number;
   unitId?: number;

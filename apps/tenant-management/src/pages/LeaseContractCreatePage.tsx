@@ -17,6 +17,7 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Field } from "@tenant-management/components/Field";
+import { LeaseContractStatusAdminSelect } from "@tenant-management/components/LeaseContractStatusAdminSelect";
 import { cn } from "@tenant-management/lib/cn";
 import { extractApiErrorMessage } from "@tenant-management/shared/api/extract-api-error-message";
 import {
@@ -378,6 +379,22 @@ export function LeaseContractCreatePage() {
             : "Create a new residential or commercial lease contract."}
         </p>
       </div>
+
+      {isEditMode && contractId != null && contractQuery.data?.id != null ? (
+        <div className="rounded-lg border border-amber-200 bg-[#FFFDF8] p-4 shadow-sm">
+          <h2 className="text-sm font-semibold text-stone-900">Admin: contract status</h2>
+          <p className="mt-1 text-xs text-stone-600">
+            Draft, pending signature, active, expired, or terminated — updates immediately via the
+            status API. Saving the wizard still posts the full contract body separately.
+          </p>
+          <div className="mt-3 max-w-xs">
+            <LeaseContractStatusAdminSelect
+              contractId={contractQuery.data.id}
+              currentStatus={contractQuery.data.status}
+            />
+          </div>
+        </div>
+      ) : null}
 
       <div className="flex items-center gap-3 overflow-x-auto pb-1">
         {STEPS.map((s, i) => (

@@ -5,6 +5,7 @@ import type {
   TnntLeaseContractCreateRequest,
   TnntLeaseContractDto,
   TnntLeaseContractPageRequest,
+  TnntLeaseContractStatusUpdateRequest,
   TnntLeaseContractUpdateRequest,
   TnntPageResult,
 } from "@tenant-management/shared/types/tnnt-api.types";
@@ -33,6 +34,18 @@ export const tnntLeaseContractService = {
   ): Promise<TnntLeaseContractDto> => {
     const res = await tnntClient.put<TnntApiEnvelope<TnntLeaseContractDto>>(
       `/contracts/${id}`,
+      body,
+    );
+    return res.data.data;
+  },
+
+  /** `PATCH /api/tnnt/v1/contracts/{id}/status` — admin workflow status. */
+  updateStatus: async (
+    id: number,
+    body: TnntLeaseContractStatusUpdateRequest,
+  ): Promise<TnntLeaseContractDto> => {
+    const res = await tnntClient.patch<TnntApiEnvelope<TnntLeaseContractDto>>(
+      `/contracts/${id}/status`,
       body,
     );
     return res.data.data;
