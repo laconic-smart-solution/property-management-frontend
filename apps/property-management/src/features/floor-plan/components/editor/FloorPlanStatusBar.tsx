@@ -36,7 +36,7 @@ export function FloorPlanStatusBar({
         )}
       </div>
 
-      <div className="ml-auto flex flex-wrap items-center gap-3">
+      {/* <div className="ml-auto flex flex-wrap items-center gap-3">
         <span className="text-[10px] text-stone-400">
           Shortcuts:{" "}
           <kbd className="rounded border border-stone-200 bg-stone-50 px-1 py-0.5 font-mono text-[10px]">
@@ -68,7 +68,7 @@ export function FloorPlanStatusBar({
           </kbd>{" "}
           rotate
         </span>
-      </div>
+      </div> */}
     </div>
   );
 }

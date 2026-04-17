@@ -127,7 +127,7 @@ function AppNavMenus() {
           </NavigationMenuContent>
         </NavigationMenuItem>
 
-        <NavigationMenuItem>
+        {/* <NavigationMenuItem>
           <NavigationMenuTrigger>Billing</NavigationMenuTrigger>
           <NavigationMenuContent>
             <ul className="grid gap-2 p-4 md:w-[480px] md:grid-cols-2">
@@ -147,7 +147,7 @@ function AppNavMenus() {
               </li>
             </ul>
           </NavigationMenuContent>
-        </NavigationMenuItem>
+        </NavigationMenuItem> */}
 
         <NavigationMenuItem>
           <NavigationMenuTrigger>Service</NavigationMenuTrigger>

@@ -30,3 +30,13 @@ export const ALL_GATED_MODULE_IDS: ModuleId[] = [
   ModuleId.Integrations,
   ModuleId.Documents,
 ];
+
+/**
+ * Full route tree until {@link fetchAllowedModules} resolves. Prevents a reload
+ * on a deep link from matching the host `*` redirect to `/` while only `core`
+ * is temporarily in the authorization set.
+ */
+export const ALL_KNOWN_MODULES_FOR_ROUTING: ReadonlySet<string> = new Set([
+  ModuleId.Core,
+  ...ALL_GATED_MODULE_IDS,
+]);

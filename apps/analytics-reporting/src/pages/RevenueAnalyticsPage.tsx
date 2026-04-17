@@ -34,122 +34,51 @@ export function RevenueAnalyticsPage() {
     <div className="space-y-4 pb-8">
       <div>
         <h2 className="text-xl font-semibold text-stone-900">Revenue</h2>
-        <p className="mt-0.5 text-sm text-stone-500">Financial performance deep dive</p>
+        <p className="mt-0.5 text-sm text-stone-500">
+          Financial performance deep dive
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Total revenue" value={totalRevenue} unit="฿" change={totalRevenueChange} />
-        <KpiCard label="Avg per unit" value={avgPerUnit} unit="฿" change={3.1} />
-        <KpiCard label="Outstanding" value={outstanding} unit="฿" change={-2.2} />
+        <KpiCard
+          label="Total revenue"
+          value={totalRevenue}
+          unit="฿"
+          change={totalRevenueChange}
+        />
+        <KpiCard
+          label="Avg per unit"
+          value={avgPerUnit}
+          unit="฿"
+          change={3.1}
+        />
+        <KpiCard
+          label="Outstanding"
+          value={outstanding}
+          unit="฿"
+          change={-2.2}
+        />
         <KpiCard label="YTD growth" value={ytdGrowth} unit="%" change={4.8} />
       </div>
-      {isLoading ? <p className="text-xs text-stone-500">Loading analytics...</p> : null}
+      {isLoading ? (
+        <p className="text-xs text-stone-500">Loading analytics...</p>
+      ) : null}
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ChartCard title="Revenue trend with comparison" subtitle={filters.compareMode ? "Current vs previous period" : "Current period"}>
-          <div className="h-[260px]">
-            <Line
-              data={{
-                labels: trend.map((d) => d.date.slice(5)),
-                datasets: [
-                  {
-                    label: "Revenue",
-                    data: trend.map((d) => toNumber(d.revenue)),
-                    borderColor: CHART_COLORS.gold,
-                    borderWidth: 2,
-                    pointRadius: 0,
-                    tension: 0.35,
-                  },
-                  ...(filters.compareMode
-                    ? [
-                        {
-                          label: "Previous revenue",
-                          data: trend.map((d) => toNumber(d.previousRevenue)),
-                          borderColor: CHART_COLORS.stone400,
-                          borderWidth: 1.5,
-                          pointRadius: 0,
-                          tension: 0.35,
-                          borderDash: [4, 4] as number[],
-                        },
-                      ]
-                    : []),
-                ],
-              }}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                  x: { ticks: { color: CHART_COLORS.stone500, maxTicksLimit: 6 }, grid: { display: false } },
-                  y: { ticks: { color: CHART_COLORS.stone500 }, grid: { color: "#E7E5E4" } },
-                },
-              }}
-            />
-          </div>
-        </ChartCard>
-
-        <ChartCard title="Revenue by project" subtitle="Side-by-side comparison">
-          <div className="h-[260px]">
-            <Bar
-              data={{
-                labels: revenueByProjectData.map((item) => item.label),
-                datasets: [
-                  {
-                    label: "Revenue",
-                    data: revenueByProjectData.map((item) => toNumber(item.value)),
-                    backgroundColor: CHART_COLORS.indigo,
-                    borderRadius: 4,
-                  },
-                ],
-              }}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                  x: { ticks: { color: CHART_COLORS.stone500 }, grid: { display: false } },
-                  y: { ticks: { color: CHART_COLORS.stone500 }, grid: { color: "#E7E5E4" } },
-                },
-              }}
-            />
-          </div>
-        </ChartCard>
-
-        <ChartCard title="Revenue per square meter" subtitle="Unit efficiency scatter plot">
-          <div className="h-[260px]">
-            <Scatter
-              data={{
-                datasets: [
-                  {
-                    label: "Units",
-                    data: revenueScatterData.map((item) => ({
-                      x: toNumber(item.x),
-                      y: toNumber(item.y),
-                    })),
-                    backgroundColor: CHART_COLORS.violet,
-                  },
-                ],
-              }}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                  x: { ticks: { color: CHART_COLORS.stone500 }, grid: { color: "#E7E5E4" } },
-                  y: { ticks: { color: CHART_COLORS.stone500 }, grid: { color: "#E7E5E4" } },
-                },
-              }}
-            />
-          </div>
-        </ChartCard>
-
-        <ChartCard title="Outstanding payments breakdown" subtitle="Current / 30 / 60 / 90+ days">
+        <ChartCard
+          title="Outstanding payments breakdown"
+          subtitle="Current / 30 / 60 / 90+ days"
+        >
           <div className="h-[260px]">
             <Doughnut
               data={{
                 labels: outstandingPaymentBuckets.map((item) => item.label),
                 datasets: [
                   {
-                    data: outstandingPaymentBuckets.map((item) => toNumber(item.value)),
+                    data: outstandingPaymentBuckets.map((item) =>
+                      toNumber(item.value),
+                    ),
                     backgroundColor: [
                       CHART_COLORS.teal,
                       CHART_COLORS.orange,
@@ -160,7 +89,11 @@ export function RevenueAnalyticsPage() {
                   },
                 ],
               }}
-              options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }}
+              options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: "bottom" } },
+              }}
             />
           </div>
         </ChartCard>
