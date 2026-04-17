@@ -26,10 +26,10 @@ export const TENANT_CAPABILITY_GROUPS = [
   {
     title: "Maintenance & service",
     description:
-      "Submit service requests, follow work progress, and see when issues are resolved.",
-    bullets: ["Service requests & work orders", "Status tracking", "Maintenance history"],
-    href: "/maintenance",
-    cta: "Service requests",
+      "Submit requests from a lease, track status (pending, doing, resolved), and review history.",
+    bullets: ["Lease-scoped requests", "Simple status tracking", "Request history per lease"],
+    href: "/leases",
+    cta: "My leases",
   },
   {
     title: "Communication & notifications",

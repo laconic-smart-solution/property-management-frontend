@@ -18,6 +18,7 @@ import { authShellRoutesAdminHost } from "@repo/auth-ui";
 import { analyticsReportingRoutes } from "@repo/analytics-reporting";
 import { bookingReservationRoutes } from "@repo/booking-reservation";
 import { communicationNotificationRoutes } from "@repo/communication-notification";
+import { maintenanceServiceRoutes } from "@repo/maintenance-service";
 import { propertyManagementRoutes } from "@repo/property-management";
 import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
@@ -41,11 +42,6 @@ const PLACEHOLDER_ROUTES: Array<{
   path: string;
   title: string;
 }> = [
-  {
-    moduleId: ModuleId.Maintenance,
-    path: "maintenance",
-    title: "Maintenance & Service",
-  },
   { moduleId: ModuleId.Users, path: "users", title: "User & Access Control" },
   {
     moduleId: ModuleId.Integrations,
@@ -189,6 +185,9 @@ export function createAdminRouteObjects(
   }
   if (isAllowed(allowed, ModuleId.Analytics)) {
     children.push(analyticsReportingRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.Maintenance)) {
+    children.push(maintenanceServiceRoutes);
   }
   if (isAllowed(allowed, ModuleId.Documents)) {
     children.push({

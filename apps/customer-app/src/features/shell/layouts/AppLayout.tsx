@@ -4,6 +4,7 @@ import { AnnouncementDetailDialog } from "@customer-app/features/announcements/c
 import { UrgentAnnouncementBanner } from "@customer-app/features/announcements/components/UrgentAnnouncementBanner";
 import { BookingAssistantWidget } from "@customer-app/features/faq/components/BookingAssistantWidget";
 import { SiteFooter } from "@customer-app/features/shell/components/SiteFooter";
+import { MaintenanceTicketsProvider } from "@customer-app/features/maintenance/context/MaintenanceTicketsContext";
 import { SiteHeader } from "@customer-app/features/shell/components/SiteHeader";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { useCustomerNotificationSocket } from "@customer-app/shared/hooks/useCustomerNotificationSocket";
@@ -26,7 +27,9 @@ export function AppLayout() {
       <UrgentAnnouncementBanner onView={setOpenAnnouncement} />
       <main className="flex-1">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-          <Outlet />
+          <MaintenanceTicketsProvider>
+            <Outlet />
+          </MaintenanceTicketsProvider>
         </div>
       </main>
       <AnnouncementDetailDialog

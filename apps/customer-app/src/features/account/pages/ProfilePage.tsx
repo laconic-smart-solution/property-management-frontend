@@ -1,20 +1,31 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@repo/ui";
+import {
+  leaseContractPeriodLabel,
+  leaseContractRentLabel,
+  leaseFormDataForContract,
+  leaseListSubtitle,
+  leaseListTitle,
+} from "@customer-app/features/leases/lib/lease-contract-view";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { toCustomerUserView } from "@customer-app/shared/lib/customer-user";
+import { useCustomerLeaseContractsPage } from "@customer-app/shared/queries/customer-lease-contract.query";
 
 const links = [
   { to: "/profile/edit", label: "Edit profile" },
   { to: "/profile/documents", label: "My documents" },
   { to: "/profile/payment-methods", label: "Payment methods" },
   { to: "/profile/notifications", label: "Notification settings" },
-  { to: "/profile/lease", label: "Lease" },
+  { to: "/leases", label: "My leases" },
 ] as const;
 
 export function ProfilePage() {
   const session = useAuthSession();
   const user = toCustomerUserView(session);
+  const leasesQuery = useCustomerLeaseContractsPage(1, 8);
+  const first = leasesQuery.data?.data?.[0];
+  const firstForm = first ? leaseFormDataForContract(first) : null;
 
   return (
     <div className="mx-auto max-w-lg space-y-6">
@@ -34,12 +45,28 @@ export function ProfilePage() {
         <p className="text-sm text-muted-foreground">{user.email}</p>
       </div>
       <div className="rounded-2xl border border-border bg-card p-4">
-        <p className="text-xs font-semibold uppercase text-muted-foreground">My space</p>
-        <p className="mt-1 font-medium">Dedicated Desk B2-04</p>
-        <p className="text-sm text-muted-foreground">Siam Square Hub · Floor 2</p>
-        <p className="text-sm text-muted-foreground">Lease: 1 Jan — 31 Dec 2026</p>
+        <p className="text-xs font-semibold uppercase text-muted-foreground">Primary lease</p>
+        {leasesQuery.isPending ? (
+          <p className="mt-2 text-sm text-muted-foreground">Loading…</p>
+        ) : first ? (
+          <>
+            <p className="mt-1 font-medium">{leaseListTitle(first)}</p>
+            <p className="text-sm text-muted-foreground">{leaseListSubtitle(first, firstForm)}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {leaseContractPeriodLabel(first, firstForm)}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {leaseContractRentLabel(first, firstForm)}
+            </p>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">
+            No active lease contracts yet. Open <span className="font-medium">My leases</span> for
+            the full list.
+          </p>
+        )}
         <Button asChild variant="outline" size="sm" className="mt-3">
-          <Link to="/profile/lease">View lease</Link>
+          <Link to="/leases">View leases</Link>
         </Button>
       </div>
       <ul className="overflow-hidden rounded-2xl border border-border bg-card">

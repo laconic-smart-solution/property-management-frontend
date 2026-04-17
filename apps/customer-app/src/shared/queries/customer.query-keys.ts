@@ -49,4 +49,11 @@ export const customerKeys = {
     all: () => [...customerKeys.all, "assistant"] as const,
     ask: () => [...customerKeys.assistant.all(), "ask"] as const,
   },
+
+  leases: {
+    all: () => [...customerKeys.all, "leases"] as const,
+    list: (params: { pageNumber: number; pageSize: number; status: "ACTIVE" }) =>
+      [...customerKeys.leases.all(), "list", params] as const,
+    detail: (contractId: number) => [...customerKeys.leases.all(), "detail", contractId] as const,
+  },
 };

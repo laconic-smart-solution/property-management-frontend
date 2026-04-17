@@ -21,6 +21,7 @@
     "@repo/property-management": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-query": "^5.97.0",
+    "axios": "^1.14.0",
     "clsx": "^2.1.1",
     "lucide-react": "^0.487.0",
     "react": "^19.0.0",

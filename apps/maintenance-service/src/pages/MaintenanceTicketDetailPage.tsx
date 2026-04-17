@@ -1,0 +1,104 @@
+import { useMemo } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Button, showToast } from "@repo/ui";
+import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
+import {
+  maintenanceStatusBadgeClass,
+  maintenanceStatusLabel,
+  nextAdminStatus,
+} from "../lib/maintenance-display";
+function formatLong(iso: string) {
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      dateStyle: "full",
+      timeStyle: "short",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+export function MaintenanceTicketDetailPage() {
+  const { ticketId } = useParams();
+  const { tickets, setTicketStatus } = useMaintenanceTickets();
+
+  const ticket = useMemo(
+    () => tickets.find((t) => t.id === ticketId) ?? null,
+    [tickets, ticketId],
+  );
+
+  if (!ticket) {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">Request not found.</p>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/maintenance">Back to inbox</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const next = nextAdminStatus(ticket.status);
+
+  const applyNext = () => {
+    if (!next) return;
+    setTicketStatus(ticket.id, next);
+    showToast.success({ title: "Status updated", description: maintenanceStatusLabel(next) });
+  };
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button asChild variant="ghost" size="sm" className="-ml-2">
+          <Link to="/maintenance">← Inbox</Link>
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-mono text-sm text-muted-foreground">{ticket.ticketNumber}</p>
+          <h2 className="mt-1 text-xl font-semibold">{ticket.title}</h2>
+        </div>
+        <span
+          className={`rounded-full px-2.5 py-1 text-xs font-medium ${maintenanceStatusBadgeClass(ticket.status)}`}
+        >
+          {maintenanceStatusLabel(ticket.status)}
+        </span>
+      </div>
+
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h3 className="text-sm font-semibold">Lease</h3>
+        <p className="mt-1 text-sm text-muted-foreground">{ticket.leaseLabel}</p>
+        <p className="mt-2 text-sm">
+          <span className="text-muted-foreground">Customer:</span> {ticket.customerName}
+        </p>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h3 className="text-sm font-semibold">Description</h3>
+        <p className="mt-2 whitespace-pre-wrap text-sm">{ticket.description}</p>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
+        <p>Submitted {formatLong(ticket.submittedAt)}</p>
+        <p className="mt-1">Last update {formatLong(ticket.updatedAt)}</p>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h3 className="text-sm font-semibold">Update status</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          One step at a time: pending → doing → resolved.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {next ? (
+            <Button type="button" onClick={applyNext}>
+              Mark as {maintenanceStatusLabel(next)}
+            </Button>
+          ) : (
+            <p className="text-sm text-muted-foreground">No further status changes.</p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
