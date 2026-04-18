@@ -45,13 +45,17 @@ export function ProfilePage() {
         <p className="text-sm text-muted-foreground">{user.email}</p>
       </div>
       <div className="rounded-2xl border border-border bg-card p-4">
-        <p className="text-xs font-semibold uppercase text-muted-foreground">Primary lease</p>
+        <p className="text-xs font-semibold uppercase text-muted-foreground">
+          Primary lease
+        </p>
         {leasesQuery.isPending ? (
           <p className="mt-2 text-sm text-muted-foreground">Loading…</p>
         ) : first ? (
           <>
             <p className="mt-1 font-medium">{leaseListTitle(first)}</p>
-            <p className="text-sm text-muted-foreground">{leaseListSubtitle(first, firstForm)}</p>
+            <p className="text-sm text-muted-foreground">
+              {leaseListSubtitle(first, firstForm)}
+            </p>
             <p className="mt-1 text-sm text-muted-foreground">
               {leaseContractPeriodLabel(first, firstForm)}
             </p>
@@ -61,15 +65,15 @@ export function ProfilePage() {
           </>
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">
-            No active lease contracts yet. Open <span className="font-medium">My leases</span> for
-            the full list.
+            No active lease contracts yet. Open{" "}
+            <span className="font-medium">My leases</span> for the full list.
           </p>
         )}
         <Button asChild variant="outline" size="sm" className="mt-3">
           <Link to="/leases">View leases</Link>
         </Button>
       </div>
-      <ul className="overflow-hidden rounded-2xl border border-border bg-card">
+      {/* <ul className="overflow-hidden rounded-2xl border border-border bg-card">
         {links.map((l) => (
           <li key={l.to} className="border-b border-border last:border-b-0">
             <Link
@@ -81,8 +85,10 @@ export function ProfilePage() {
             </Link>
           </li>
         ))}
-      </ul>
-      <p className="text-center text-xs text-muted-foreground">Profile information is synced from your sign-in account.</p>
+      </ul> */}
+      <p className="text-center text-xs text-muted-foreground">
+        Profile information is synced from your sign-in account.
+      </p>
     </div>
   );
 }

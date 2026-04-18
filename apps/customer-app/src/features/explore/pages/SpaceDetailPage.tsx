@@ -1,8 +1,16 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useForm, useFormState } from "react-hook-form";
-import { Button, Form, FormDateInput, Label, Slider } from "@repo/ui";
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  MapPin,
+  Ruler,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+import { Button, cn, Form, FormDateInput, Label } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import { UnitImageHeroDialog } from "@customer-app/features/explore/components/UnitImageHeroDialog";
 import {
@@ -11,14 +19,7 @@ import {
 } from "@customer-app/shared/queries/customer-explore.query";
 import { useSubmitCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
 
-const amenities = [
-  "Wi-Fi",
-  "Whiteboard",
-  "TV / Screen",
-  "Power outlets",
-  "Air conditioning",
-  "Printer access",
-] as const;
+// ── Helpers ─────────────────────────────────────────────────────────
 
 function toMinutes(value: string | undefined): number | null {
   if (!value) return null;
@@ -47,7 +48,43 @@ function toAmPm(mins: number): string {
   return `${h12}:${mm} ${isPm ? "PM" : "AM"}`;
 }
 
-/** Strict ISO calendar date (YYYY-MM-DD), local midnight semantics for validation. */
+/** Parse value from `<input type="time">` (HH:mm or HH:mm:ss). */
+function parseTimeInput(v: string): number | null {
+  const t = v.trim();
+  if (!t) return null;
+  const [hStr, mStr] = t.split(":");
+  if (hStr == null || mStr == null) return null;
+  const h = Number(hStr);
+  const m = Number(mStr.slice(0, 2));
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+function snapStartToGrid(
+  minutes: number,
+  windowStart: number,
+  windowEnd: number,
+  step: number,
+): number {
+  const hi = windowEnd - step;
+  const clamped = Math.max(windowStart, Math.min(minutes, hi));
+  const steps = Math.round((clamped - windowStart) / step);
+  return Math.max(windowStart, Math.min(windowStart + steps * step, hi));
+}
+
+function snapEndToGrid(
+  minutes: number,
+  start: number,
+  windowEnd: number,
+  step: number,
+): number {
+  const lo = start + step;
+  const clamped = Math.max(lo, Math.min(minutes, windowEnd));
+  const steps = Math.round((clamped - start) / step);
+  return Math.max(lo, Math.min(start + steps * step, windowEnd));
+}
+
 const ISO_DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
 
 function parseLocalIsoDate(value: string): Date | null {
@@ -59,18 +96,15 @@ function parseLocalIsoDate(value: string): Date | null {
     date.getFullYear() !== y ||
     date.getMonth() !== mo - 1 ||
     date.getDate() !== d
-  ) {
+  )
     return null;
-  }
   return date;
 }
 
 function validateBookingDateField(value: unknown): true | string {
   const raw = typeof value === "string" ? value.trim() : "";
   if (!raw) return "Enter a booking date";
-  if (!ISO_DATE_FORMAT.test(raw)) {
-    return "Use format YYYY-MM-DD";
-  }
+  if (!ISO_DATE_FORMAT.test(raw)) return "Use format YYYY-MM-DD";
   const parsed = parseLocalIsoDate(raw);
   if (!parsed) return "Invalid date";
   const min = new Date();
@@ -81,14 +115,36 @@ function validateBookingDateField(value: unknown): true | string {
   return true;
 }
 
+function formatDuration(minutes: number): string {
+  if (minutes <= 0) return "—";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  if (m === 0) return `${h} hr${h > 1 ? "s" : ""}`;
+  return `${h} hr${h > 1 ? "s" : ""} ${m} min`;
+}
+
+// ── Amenity icons (simple mapping) ──────────────────────────────────
+
+const AMENITY_LIST = [
+  "Wi-Fi",
+  "Whiteboard",
+  "TV / Screen",
+  "Power outlets",
+  "Air conditioning",
+  "Printer access",
+] as const;
+
+// ── Component ───────────────────────────────────────────────────────
+
 export function SpaceDetailPage() {
   const navigate = useNavigate();
   const { unitId } = useParams();
-  const [timeRange, setTimeRange] = useState<[number, number]>([0, 0]);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const submitBookingMutation = useSubmitCustomerBooking();
+
+  // Queries
   const spaceQuery = useExploreSpace(unitId);
   const unitImagesQuery = useExploreUnitImageUrls(unitId);
+  const submitBookingMutation = useSubmitCustomerBooking();
   const unit = spaceQuery.data ?? null;
   const unitImageUrls = unitImagesQuery.data ?? [];
   const loading = spaceQuery.isPending || unitImagesQuery.isPending;
@@ -97,10 +153,10 @@ export function SpaceDetailPage() {
     (unitImagesQuery.isError &&
       extractApiErrorMessage(unitImagesQuery.error)) ||
     null;
+
+  // Booking form
   const bookingDateForm = useForm<{ bookingDate: string }>({
-    defaultValues: {
-      bookingDate: new Date().toISOString().slice(0, 10),
-    },
+    defaultValues: { bookingDate: new Date().toISOString().slice(0, 10) },
     mode: "onChange",
   });
   const selectedDate = bookingDateForm.watch("bookingDate");
@@ -108,6 +164,12 @@ export function SpaceDetailPage() {
     control: bookingDateForm.control,
   });
 
+  // Time range state
+  const [startMinutes, setStartMinutes] = useState(0);
+  const [endMinutes, setEndMinutes] = useState(0);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // Derived values
   const current = unit;
   const slotSelectable = current?.availability !== "unavailable";
   const availableFromMinutes = toMinutes(current?.availableFromTime) ?? 9 * 60;
@@ -118,28 +180,38 @@ export function SpaceDetailPage() {
   );
   const hasValidWindow =
     availableToMinutes - availableFromMinutes >= minDurationMinutes;
-  const selectedStartMinutes = timeRange[0];
-  const selectedEndMinutes = timeRange[1];
-  const selectedDurationMinutes =
-    selectedEndMinutes > selectedStartMinutes
-      ? selectedEndMinutes - selectedStartMinutes
-      : 0;
-  const startTime = selectedDurationMinutes > 0 ? toHm(selectedStartMinutes) : "";
-  const endTime = selectedDurationMinutes > 0 ? toHm(selectedEndMinutes) : "";
+  const selectedDuration =
+    endMinutes > startMinutes ? endMinutes - startMinutes : 0;
+  const startTime = selectedDuration > 0 ? toHm(startMinutes) : "";
+  const endTime = selectedDuration > 0 ? toHm(endMinutes) : "";
   const total = Number(
-    ((current?.pricePerMinute ?? 0) * selectedDurationMinutes).toFixed(2),
+    ((current?.pricePerMinute ?? 0) * selectedDuration).toFixed(2),
   );
 
+  const timeStepSeconds = minDurationMinutes * 60;
+
+  // Duration error
+  const durationTooShort =
+    selectedDuration > 0 && selectedDuration < minDurationMinutes;
+
+  // Init time range
   useEffect(() => {
     if (!hasValidWindow) {
-      setTimeRange([availableFromMinutes, availableFromMinutes]);
+      setStartMinutes(availableFromMinutes);
+      setEndMinutes(availableFromMinutes);
       return;
     }
-    setTimeRange([
-      availableFromMinutes,
+    setStartMinutes(availableFromMinutes);
+    setEndMinutes(
       Math.min(availableToMinutes, availableFromMinutes + minDurationMinutes),
-    ]);
-  }, [unitId, availableFromMinutes, availableToMinutes, minDurationMinutes]);
+    );
+  }, [
+    unitId,
+    availableFromMinutes,
+    availableToMinutes,
+    minDurationMinutes,
+    hasValidWindow,
+  ]);
 
   async function submitBooking() {
     if (!current) return;
@@ -148,18 +220,20 @@ export function SpaceDetailPage() {
       setSubmitError(null);
       return;
     }
-    if (!hasValidWindow || !startTime || !endTime || selectedDurationMinutes <= 0) {
+    if (!hasValidWindow || !startTime || !endTime || selectedDuration <= 0) {
       setSubmitError("Please select a valid time range.");
       return;
     }
-    const start = selectedStartMinutes;
-    const end = selectedEndMinutes;
-    if (end <= start || selectedDurationMinutes % minDurationMinutes !== 0) {
+    if (selectedDuration % minDurationMinutes !== 0) {
       setSubmitError("Please select a valid time range.");
       return;
     }
     const slots: string[] = [];
-    for (let cursor = start; cursor < end; cursor += minDurationMinutes) {
+    for (
+      let cursor = startMinutes;
+      cursor < endMinutes;
+      cursor += minDurationMinutes
+    ) {
       slots.push(toHm(cursor));
     }
     setSubmitError(null);
@@ -176,210 +250,446 @@ export function SpaceDetailPage() {
         state: { booking: created },
       });
     } catch {
-      /* API failure: CustomerQueryProvider default mutation onError (toast) */
+      /* handled by global error handler */
     }
   }
 
+  // ── Loading ─────────────────────────────────────────────────────
+
   if (loading) {
     return (
-      <p className="text-sm text-muted-foreground">Loading space details…</p>
+      <div className="space-y-4">
+        <div className="h-64 w-full animate-pulse rounded-2xl bg-muted" />
+        <div className="h-6 w-2/3 animate-pulse rounded bg-muted" />
+        <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
+        <div className="grid grid-cols-3 gap-3">
+          <div className="h-20 animate-pulse rounded-xl bg-muted" />
+          <div className="h-20 animate-pulse rounded-xl bg-muted" />
+          <div className="h-20 animate-pulse rounded-xl bg-muted" />
+        </div>
+      </div>
     );
   }
-  if (error) {
-    return <p className="text-sm text-destructive">{error}</p>;
-  }
-  if (!current) {
-    return <p className="text-sm text-muted-foreground">Space not found.</p>;
+
+  // ── Error ───────────────────────────────────────────────────────
+
+  if (error || !current) {
+    return (
+      <div className="mx-auto flex max-w-sm flex-col items-center gap-4 rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
+        <div className="flex size-12 items-center justify-center rounded-full bg-destructive/10">
+          <MapPin className="size-5 text-destructive" />
+        </div>
+        <h2 className="text-base font-semibold text-foreground">
+          Space not found
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {error ?? "This space may have been removed or the link is invalid."}
+        </p>
+        <Button
+          variant="outline"
+          onClick={() => navigate("/explore/floor-plan")}
+        >
+          Back to explore
+        </Button>
+      </div>
+    );
   }
 
+  // ── Main content ────────────────────────────────────────────────
+
   return (
-    <div className="space-y-6">
-      <UnitImageHeroDialog imageUrls={unitImageUrls} spaceTitle={current.name} />
+    <div className="mx-auto space-y-6 pb-8">
+      {/* Back button */}
+      <button
+        onClick={() => navigate(-1)}
+        className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" />
+        Back
+      </button>
+
+      {/* ── Hero image ────────────────────────────────────────── */}
+      <div className="overflow-hidden rounded-2xl border border-border shadow-sm">
+        <UnitImageHeroDialog
+          imageUrls={unitImageUrls}
+          spaceTitle={current.name}
+          variant="gallery"
+        />
+      </div>
+
+      {/* ── Header ────────────────────────────────────────────── */}
       <div>
-        <h1 className="text-xl font-bold text-foreground">{current.name}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {current.projectName} · {current.buildingName} · {current.floorLabel}
-        </p>
-        <section className="mt-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Location and floor
-          </h2>
-          <dl className="mt-3 grid gap-2 text-sm">
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Floor</dt>
-              <dd className="text-right font-medium text-foreground">
-                {current.floorLabel}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Building</dt>
-              <dd className="text-right font-medium text-foreground">
-                {current.buildingName}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Project</dt>
-              <dd className="text-right font-medium text-foreground">
-                {current.projectName}
-              </dd>
-            </div>
-            {current.cityName || current.countryName ? (
-              <div className="flex justify-between gap-4 border-t border-border pt-2">
-                <dt className="text-muted-foreground">City and country</dt>
-                <dd className="text-right font-medium text-foreground">
-                  {[current.cityName, current.countryName].filter(Boolean).join(", ")}
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-        </section>
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-xl border border-border bg-card p-3">
-            <p className="text-lg font-semibold">👥 {current.capacity}</p>
-            <p className="text-[10px] text-muted-foreground">Capacity</p>
-          </div>
-          <div className="rounded-xl border border-border bg-card p-3">
-            <p className="text-lg font-semibold">📐 {current.areaSqm}</p>
-            <p className="text-[10px] text-muted-foreground">sqm</p>
-          </div>
-          <div className="rounded-xl border border-border bg-card p-3">
-            <p className="text-xs font-semibold leading-tight">
-              {current.type}
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              {current.name}
+            </h1>
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+              <MapPin className="size-3.5" />
+              {[current.projectName, current.buildingName, current.floorLabel]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
-            <p className="text-[10px] text-muted-foreground">Type</p>
+          </div>
+
+          {/* Availability badge */}
+          <span
+            className={cn(
+              "mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1",
+              current.availability === "unavailable"
+                ? "bg-destructive/10 text-destructive ring-destructive/20"
+                : "bg-emerald-50 text-emerald-900 ring-emerald-200/80",
+            )}
+          >
+            <span
+              className={cn(
+                "size-1.5 rounded-full",
+                current.availability === "unavailable"
+                  ? "bg-destructive"
+                  : "bg-emerald-500",
+              )}
+            />
+            {current.availability === "unavailable"
+              ? "Unavailable"
+              : "Available"}
+          </span>
+        </div>
+
+        {/* Unit type badge */}
+        <span className="mt-3 inline-flex items-center rounded-md bg-[#FDF6EB] px-2 py-0.5 text-xs font-medium text-[#8B6520]">
+          {current.type?.replace(/_/g, " ")}
+        </span>
+      </div>
+
+      {/* ── Quick stats ───────────────────────────────────────── */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3.5">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-indigo-50">
+            <Users className="size-4 text-indigo-600" />
+          </div>
+          <div>
+            <p className="text-lg font-semibold text-foreground">
+              {current.capacity}
+            </p>
+            <p className="text-[11px] text-muted-foreground">Capacity</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3.5">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-teal-50">
+            <Ruler className="size-4 text-teal-600" />
+          </div>
+          <div>
+            <p className="text-lg font-semibold text-foreground">
+              {current.areaSqm}
+            </p>
+            <p className="text-[11px] text-muted-foreground">sqm</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3.5">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-[#FDF6EB]">
+            <Clock className="size-4 text-[#8B6520]" />
+          </div>
+          <div>
+            <p className="text-lg font-semibold text-foreground">
+              {current.minimumReservationTimeHours ?? 1}h
+            </p>
+            <p className="text-[11px] text-muted-foreground">Min booking</p>
           </div>
         </div>
       </div>
-      {/* <SpacePhotoPlaceholder
-        className="h-32 w-full rounded-xl"
-        label="Floor plan preview"
-      /> */}
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-        <div className="flex items-center justify-between gap-2">
+
+      {/* ── Location details (collapsible or subtle) ──────────── */}
+      <section className="rounded-2xl border border-border bg-card shadow-sm">
+        <div className="border-b border-border/60 px-5 py-3">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <MapPin className="size-3.5 text-muted-foreground" />
+            Location
+          </h2>
+        </div>
+        <dl className="divide-y divide-border/40 px-5">
+          {[
+            { label: "Floor", value: current.floorLabel },
+            { label: "Building", value: current.buildingName },
+            { label: "Project", value: current.projectName },
+            ...(current.cityName || current.countryName
+              ? [
+                  {
+                    label: "City / Country",
+                    value: [current.cityName, current.countryName]
+                      .filter(Boolean)
+                      .join(", "),
+                  },
+                ]
+              : []),
+          ].map(({ label, value }) => (
+            <div
+              key={label}
+              className="flex items-center justify-between gap-4 py-2.5 text-sm"
+            >
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="text-right font-medium text-foreground">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {/* ── Amenities ─────────────────────────────────────────── */}
+      <section className="rounded-2xl border border-border bg-card shadow-sm">
+        <div className="border-b border-border/60 px-5 py-3">
           <h2 className="text-sm font-semibold text-foreground">Amenities</h2>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {amenities.map((amenity) => (
+        <div className="flex flex-wrap gap-2 px-5 py-4">
+          {AMENITY_LIST.map((amenity) => (
             <span
               key={amenity}
-              className="inline-flex items-center rounded-full border border-border bg-muted/50 px-3 py-1 text-xs font-medium text-foreground"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-muted/60 px-3 py-1.5 text-xs font-medium text-foreground"
             >
               {amenity}
             </span>
           ))}
         </div>
       </section>
-      <section>
-        <h2 className="mb-2 text-sm font-semibold">Availability</h2>
-        <p className="text-xs text-muted-foreground">
-          Pick booking date and time range within {toHm(availableFromMinutes)}-
-          {toHm(availableToMinutes)}.
-        </p>
-        <Form {...bookingDateForm}>
-          <div className="mt-3 grid gap-3">
+
+      {/* ── Booking section ───────────────────────────────────── */}
+      <section className="overflow-hidden rounded-2xl border border-[#E7AE59]/30 bg-card shadow-sm">
+        {/* Gold accent top */}
+        <div className="h-1 w-full bg-[#E7AE59]" />
+
+        <div className="px-5 pt-4 pb-2">
+          <h2 className="text-base font-semibold text-foreground">
+            Book this space
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Available {toAmPm(availableFromMinutes)} –{" "}
+            {toAmPm(availableToMinutes)} · Min{" "}
+            {current.minimumReservationTimeHours ?? 1}h
+          </p>
+        </div>
+
+        <div className="space-y-4 px-5 py-4">
+          {/* Date picker */}
+          <Form {...bookingDateForm}>
             <FormDateInput
               form={bookingDateForm}
               name="bookingDate"
-              label="Booking date"
+              label="Date"
               required
               placeholder="YYYY-MM-DD"
-              wrapperClassName="space-y-1"
+              wrapperClassName="space-y-1.5"
               labelClassName="text-xs font-medium text-muted-foreground"
               rules={{ validate: validateBookingDateField }}
               disabledDate={{
                 before: new Date(new Date().setHours(0, 0, 0, 0)),
               }}
             />
-            <div className="rounded-xl border border-border bg-card p-3">
-              <div className="flex items-center justify-between gap-2">
-                <Label className="text-xs text-muted-foreground">Time range</Label>
-                <span className="text-sm font-medium">
-                  {selectedDurationMinutes > 0
-                    ? `${toAmPm(selectedStartMinutes)} – ${toAmPm(selectedEndMinutes)}`
-                    : "No valid booking window"}
-                </span>
+          </Form>
+
+          {/* Time range — native time inputs */}
+          <div>
+            <Label className="text-xs font-medium text-muted-foreground">
+              Time range
+            </Label>
+            <div className="mt-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+              <div className="relative min-w-0">
+                <Clock className="pointer-events-none absolute left-3 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="time"
+                  step={timeStepSeconds}
+                  min={toHm(availableFromMinutes)}
+                  max={toHm(availableToMinutes - minDurationMinutes)}
+                  value={hasValidWindow ? toHm(startMinutes) : ""}
+                  disabled={!slotSelectable || !hasValidWindow}
+                  onChange={(e) => {
+                    const parsed = parseTimeInput(e.target.value);
+                    if (parsed == null) return;
+                    const next = snapStartToGrid(
+                      parsed,
+                      availableFromMinutes,
+                      availableToMinutes,
+                      minDurationMinutes,
+                    );
+                    setStartMinutes(next);
+                    if (endMinutes < next + minDurationMinutes) {
+                      setEndMinutes(
+                        Math.min(next + minDurationMinutes, availableToMinutes),
+                      );
+                    } else {
+                      setEndMinutes(
+                        snapEndToGrid(
+                          endMinutes,
+                          next,
+                          availableToMinutes,
+                          minDurationMinutes,
+                        ),
+                      );
+                    }
+                  }}
+                  className={cn(
+                    "h-11 w-full min-w-0 rounded-lg border border-border bg-background py-2 pl-9 pr-2 text-sm font-medium tabular-nums text-foreground shadow-sm outline-none transition-[border-color,box-shadow]",
+                    "focus-visible:border-[#C5A373] focus-visible:ring-2 focus-visible:ring-[#C5A373]/25",
+                    "disabled:cursor-not-allowed disabled:opacity-50",
+                  )}
+                  aria-label="Start time"
+                />
               </div>
-              <Slider
-                className="mt-4"
-                value={[selectedStartMinutes, selectedEndMinutes]}
-                onValueChange={(next) => {
-                  const [rawStart, rawEnd] = next;
-                  if (rawStart == null || rawEnd == null) return;
-                  const snappedStart =
-                    availableFromMinutes +
-                    Math.round((rawStart - availableFromMinutes) / minDurationMinutes) *
-                      minDurationMinutes;
-                  const snappedEnd =
-                    availableFromMinutes +
-                    Math.round((rawEnd - availableFromMinutes) / minDurationMinutes) *
-                      minDurationMinutes;
-                  const safeStart = Math.max(
-                    availableFromMinutes,
-                    Math.min(snappedStart, availableToMinutes - minDurationMinutes),
-                  );
-                  const safeEnd = Math.max(
-                    safeStart + minDurationMinutes,
-                    Math.min(snappedEnd, availableToMinutes),
-                  );
-                  setTimeRange([safeStart, safeEnd]);
-                }}
-                min={availableFromMinutes}
-                max={availableToMinutes}
-                step={minDurationMinutes}
-                minStepsBetweenThumbs={1}
-                disabled={!slotSelectable || !hasValidWindow}
-              />
+
+              <span
+                className="shrink-0 text-sm text-muted-foreground"
+                aria-hidden
+              >
+                →
+              </span>
+
+              <div className="relative min-w-0">
+                <Clock className="pointer-events-none absolute left-3 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="time"
+                  step={timeStepSeconds}
+                  min={toHm(
+                    Math.min(
+                      startMinutes + minDurationMinutes,
+                      availableToMinutes,
+                    ),
+                  )}
+                  max={toHm(availableToMinutes)}
+                  value={hasValidWindow ? toHm(endMinutes) : ""}
+                  disabled={!slotSelectable || !hasValidWindow}
+                  onChange={(e) => {
+                    const parsed = parseTimeInput(e.target.value);
+                    if (parsed == null) return;
+                    setEndMinutes(
+                      snapEndToGrid(
+                        parsed,
+                        startMinutes,
+                        availableToMinutes,
+                        minDurationMinutes,
+                      ),
+                    );
+                  }}
+                  className={cn(
+                    "h-11 w-full min-w-0 rounded-lg border border-border bg-background py-2 pl-9 pr-2 text-sm font-medium tabular-nums text-foreground shadow-sm outline-none transition-[border-color,box-shadow]",
+                    "focus-visible:border-[#C5A373] focus-visible:ring-2 focus-visible:ring-[#C5A373]/25",
+                    "disabled:cursor-not-allowed disabled:opacity-50",
+                  )}
+                  aria-label="End time"
+                />
+              </div>
             </div>
+
+            {/* Duration display */}
+            {selectedDuration > 0 ? (
+              <p
+                className={cn(
+                  "mt-2 flex items-center gap-1.5 text-xs",
+                  durationTooShort
+                    ? "text-destructive"
+                    : "text-muted-foreground",
+                )}
+              >
+                <Clock className="size-3" />
+                Duration: {formatDuration(selectedDuration)}
+                {durationTooShort &&
+                  ` (minimum ${formatDuration(minDurationMinutes)})`}
+              </p>
+            ) : !hasValidWindow ? (
+              <p className="mt-2 text-xs text-destructive">
+                No available booking window for this unit.
+              </p>
+            ) : null}
           </div>
-        </Form>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Min duration: {current.minimumReservationTimeHours} hour(s) · Rate: ฿{" "}
-          {current.pricePerMinute.toLocaleString()} / minute
-        </p>
-      </section>
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-        <h2 className="text-sm font-semibold">Book this space</h2>
-        <dl className="mt-3 space-y-1 text-sm">
-          <div className="flex justify-between">
-            <dt className="text-muted-foreground">Date</dt>
-            <dd>{selectedDate}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt className="text-muted-foreground">Time</dt>
-            <dd>
-              {selectedDurationMinutes > 0
-                ? `${toAmPm(selectedStartMinutes)} – ${toAmPm(selectedEndMinutes)}`
-                : "Select time range"}
-            </dd>
-          </div>
-          <div className="flex justify-between border-t border-border pt-2 font-semibold">
-            <dt>Total</dt>
-            <dd>฿ {total.toLocaleString()}</dd>
-          </div>
+
+          {/* Approval notice */}
           {current.needApproval ? (
-            <div className="flex justify-between">
-              <dt className="text-muted-foreground">Approval</dt>
-              <dd>Required</dd>
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/60 px-3.5 py-2.5">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-600" />
+              <p className="text-xs leading-relaxed text-amber-900">
+                This space requires approval from property management. You'll be
+                notified once your booking is confirmed.
+              </p>
             </div>
           ) : null}
-        </dl>
-        {submitError ? (
-          <p className="mt-3 text-sm text-destructive">{submitError}</p>
-        ) : null}
-        <Button
-          className="mt-4 w-full"
-          onClick={() => void submitBooking()}
-          disabled={
-            submitBookingMutation.isPending ||
-            !slotSelectable ||
-            !!bookingDateErrors.bookingDate ||
-            !hasValidWindow ||
-            selectedDurationMinutes <= 0
-          }
-        >
-          {submitBookingMutation.isPending ? "Submitting…" : "Confirm booking"}
-        </Button>
-      </div>
+        </div>
+
+        {/* Price summary + submit */}
+        <div className="border-t border-border/60 bg-muted/20 px-5 py-4">
+          <div className="space-y-2 text-sm">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Calendar className="size-3.5" />
+                Date
+              </span>
+              <span className="font-medium text-foreground">
+                {selectedDate
+                  ? new Date(selectedDate).toLocaleDateString("en-GB", {
+                      weekday: "short",
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : "—"}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Clock className="size-3.5" />
+                Time
+              </span>
+              <span className="font-medium text-foreground">
+                {selectedDuration > 0
+                  ? `${toAmPm(startMinutes)} – ${toAmPm(endMinutes)} (${formatDuration(selectedDuration)})`
+                  : "Select time"}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span>Rate</span>
+              <span className="text-xs text-muted-foreground">
+                ฿{current.pricePerMinute.toLocaleString()} / min
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between border-t border-dashed border-border pt-3">
+              <span className="text-base font-semibold text-foreground">
+                Total
+              </span>
+              <span className="text-xl font-bold text-foreground">
+                ฿{total.toLocaleString()}
+                <span className="ml-1 text-xs font-medium text-muted-foreground">
+                  THB
+                </span>
+              </span>
+            </div>
+          </div>
+
+          {submitError ? (
+            <p className="mt-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+              {submitError}
+            </p>
+          ) : null}
+
+          <Button
+            className="mt-4 h-12 w-full bg-[#E7AE59] text-base font-semibold text-white hover:bg-[#D49A42]"
+            onClick={() => void submitBooking()}
+            disabled={
+              submitBookingMutation.isPending ||
+              !slotSelectable ||
+              !!bookingDateErrors.bookingDate ||
+              !hasValidWindow ||
+              selectedDuration <= 0 ||
+              durationTooShort
+            }
+          >
+            {submitBookingMutation.isPending
+              ? "Submitting…"
+              : selectedDuration > 0
+                ? `Confirm booking — ฿${total.toLocaleString()}`
+                : "Select time to book"}
+          </Button>
+        </div>
+      </section>
     </div>
   );
 }

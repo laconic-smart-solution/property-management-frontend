@@ -26,7 +26,7 @@ export function buildCustomerExploreUnitFilter(
     reservable: true,
   };
   const q = filters.search.trim();
-  if (q) f.name = q;
+  if (q) f.keyword = q;
   if (filters.unitTypeId != null && Number.isFinite(filters.unitTypeId)) {
     f.unitTypeId = filters.unitTypeId;
   }

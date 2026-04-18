@@ -51,6 +51,8 @@ export type BookingInvoiceSectionProps = {
     Error,
     { invoiceId: number }
   >;
+  /** `section` — full card on the page. `popover` — compact body for PopoverContent (no outer card). */
+  variant?: "section" | "popover";
 };
 
 export function BookingInvoiceSection({
@@ -58,13 +60,14 @@ export function BookingInvoiceSection({
   invoice,
   invoiceLoading,
   checkoutInvoiceMutation,
+  variant = "section",
 }: BookingInvoiceSectionProps) {
   const invoiceStatus = invoice?.status ?? "PENDING";
   const canPay =
     invoiceStatus === "PENDING" && typeof invoice?.id === "number";
 
-  return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+  const body = (
+    <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -91,7 +94,7 @@ export function BookingInvoiceSection({
         ) : null}
       </div>
 
-      <div className="mt-4">
+      <div className={variant === "popover" ? "mt-3" : "mt-4"}>
         {invoiceLoading ? (
           <div className="space-y-3">
             <Skeleton className="h-8 w-40" />
@@ -223,6 +226,18 @@ export function BookingInvoiceSection({
           </div>
         )}
       </div>
+    </>
+  );
+
+  if (variant === "popover") {
+    return (
+      <div className="max-w-[min(100vw-2rem,20rem)] sm:max-w-sm">{body}</div>
+    );
+  }
+
+  return (
+    <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+      {body}
     </section>
   );
 }
