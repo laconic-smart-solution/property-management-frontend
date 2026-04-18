@@ -1,13 +1,14 @@
 import { parseDate } from "chrono-node";
 import { CalendarIcon } from "lucide-react";
 import type { ComponentProps, HTMLInputTypeAttribute, ReactNode } from "react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type {
   ControllerProps,
   FieldValues,
   Path,
   UseFormReturn,
 } from "react-hook-form";
+import type { Matcher } from "react-day-picker";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Calendar } from "../ui/calendar";
@@ -59,6 +60,19 @@ export function FormDateInput<T extends FieldValues>({
 }: FormDateInputProps<T>) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState<Date | undefined>(new Date());
+
+  const calendarDisabled = useMemo((): Matcher | Matcher[] | undefined => {
+    if (disabled) return true;
+    const matchers: Matcher[] = [];
+    if (disabledDate?.before != null) {
+      matchers.push({ before: disabledDate.before });
+    }
+    if (disabledDate?.after != null) {
+      matchers.push({ after: disabledDate.after });
+    }
+    if (matchers.length === 0) return undefined;
+    return matchers.length === 1 ? matchers[0]! : matchers;
+  }, [disabled, disabledDate?.before, disabledDate?.after]);
 
   return (
     <FormField
@@ -131,15 +145,7 @@ export function FormDateInput<T extends FieldValues>({
                         field.onChange(toIsoDate(selectedDate));
                         setOpen(false);
                       }}
-                      disabled={
-                        disabled
-                          ? ([disabledDate?.before, disabledDate?.after].filter(
-                              Boolean,
-                            ) as Date[])
-                          : ([disabledDate?.before, disabledDate?.after].filter(
-                              Boolean,
-                            ) as Date[])
-                      }
+                      disabled={calendarDisabled}
                     />
                   </PopoverContent>
                 </Popover>

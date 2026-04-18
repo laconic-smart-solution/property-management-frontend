@@ -3,6 +3,7 @@ import { customerInvoiceClient } from "@customer-app/shared/api/customer-invoice
 import type {
   CustomerInvoice,
   CustomerInvoiceCheckoutResponse,
+  CustomerInvoiceStatus,
   InvoiceApiEnvelope,
 } from "@customer-app/shared/types/customer-invoice.types";
 
@@ -29,6 +30,17 @@ export const customerInvoiceService = {
     const res = await customerInvoiceClient.patch<
       InvoiceApiEnvelope<CustomerInvoiceCheckoutResponse>
     >(`/invoices/my/${invoiceId}/checkout`);
+    return res.data.data;
+  },
+
+  /** Admin-style status patch (`PATCH /invoices/{id}/status`). */
+  updateInvoiceStatus: async (
+    invoiceId: number,
+    status: CustomerInvoiceStatus,
+  ): Promise<CustomerInvoice> => {
+    const res = await customerInvoiceClient.patch<
+      InvoiceApiEnvelope<CustomerInvoice>
+    >(`/invoices/${invoiceId}/status`, { status });
     return res.data.data;
   },
 };

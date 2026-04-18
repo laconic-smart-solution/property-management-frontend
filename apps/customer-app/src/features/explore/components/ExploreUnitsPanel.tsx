@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { MapPin, Search, Users, Ruler, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   Button,
@@ -261,63 +261,149 @@ export function ExploreUnitsPanel({
           const badgeFg = badgeHex
             ? contrastForegroundForBg(badgeHex)
             : undefined;
+          const isUnavailable = u.availability === "unavailable";
+
           return (
             <article
               key={u.id}
-              className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+              className={cn(
+                "group relative flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition-all",
+                isUnavailable
+                  ? "border-border opacity-75"
+                  : "border-border hover:border-border/80 hover:shadow-md",
+              )}
             >
-              {thumb ? (
-                <div className="aspect-3/2 w-full overflow-hidden bg-muted">
+              {/* ── Image area ───────────────────────────────── */}
+              <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
+                {thumb ? (
                   <img
                     src={thumb}
-                    alt=""
-                    className="size-full object-cover"
+                    alt={u.name}
+                    loading="lazy"
+                    className={cn(
+                      "size-full object-cover transition-transform duration-300",
+                      !isUnavailable && "group-hover:scale-105",
+                    )}
                   />
-                </div>
-              ) : (
-                <SpacePhotoPlaceholder className="aspect-3/2 w-full rounded-none rounded-t-2xl" />
-              )}
-              <div className="flex flex-1 flex-col p-3">
-                <h3 className="font-semibold leading-tight text-foreground">
-                  {u.name}
-                </h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {u.projectName} · {u.buildingName} · {u.floorLabel}
-                </p>
-                {u.cityName || u.countryName ? (
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {[u.cityName, u.countryName].filter(Boolean).join(", ")}
-                  </p>
-                ) : null}
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                ) : (
+                  <SpacePhotoPlaceholder className="size-full rounded-none" />
+                )}
+
+                {/* Availability badge — top left */}
+                <div className="absolute left-2.5 top-2.5">
                   <span
-                    className="rounded-md px-1.5 py-0.5 font-medium"
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold backdrop-blur-sm",
+                      u.availability === "available"
+                        ? "bg-emerald-500/90 text-white"
+                        : u.availability === "limited"
+                          ? "bg-amber-500/90 text-white"
+                          : "bg-stone-800/70 text-white",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "size-1.5 rounded-full",
+                        u.availability === "available"
+                          ? "bg-white"
+                          : u.availability === "limited"
+                            ? "bg-white"
+                            : "bg-stone-400",
+                      )}
+                    />
+                    {av.label}
+                  </span>
+                </div>
+
+                {/* Unit type badge — top right */}
+                <div className="absolute right-2.5 top-2.5">
+                  <span
+                    className="rounded-md px-2 py-1 text-[10px] font-semibold backdrop-blur-sm"
                     style={
                       badgeHex
                         ? {
-                            backgroundColor: `${badgeHex}33`,
-                            color: badgeFg,
+                            backgroundColor: `${badgeHex}CC`,
+                            color: "#fff",
                           }
-                        : { backgroundColor: "hsl(var(--secondary))" }
+                        : {
+                            backgroundColor: "rgba(28, 25, 23, 0.6)",
+                            color: "#fff",
+                          }
                     }
                   >
-                    {u.type}
+                    {u.type?.replace(/_/g, " ")}
                   </span>
-                  <span>👥 {u.capacity}</span>
-                  <span>📐 {u.areaSqm} sqm</span>
                 </div>
-                <div className="mt-3 flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-xs">
-                    <span className={cn("size-2 rounded-full", av.dot)} />
-                    {av.label}
+              </div>
+
+              {/* ── Content area ─────────────────────────────── */}
+              <div className="flex flex-1 flex-col p-3.5">
+                {/* Title */}
+                <h3 className="text-sm font-semibold leading-snug text-foreground line-clamp-1">
+                  {u.name}
+                </h3>
+
+                {/* Location */}
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground line-clamp-1">
+                  <MapPin className="size-3 shrink-0" />
+                  {[u.projectName, u.buildingName, u.floorLabel]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+
+                {/* City / country (if available) */}
+                {u.cityName || u.countryName ? (
+                  <p className="mt-0.5 pl-4 text-[10px] text-muted-foreground/70">
+                    {[u.cityName, u.countryName].filter(Boolean).join(", ")}
+                  </p>
+                ) : null}
+
+                {/* Stats row */}
+                <div className="mt-3 flex items-center gap-3">
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Users className="size-3 text-muted-foreground/70" />
+                    {u.capacity}
                   </span>
-                  {u.availability === "unavailable" ? (
-                    <Button size="sm" variant="secondary" disabled>
-                      Book
-                    </Button>
+                  <span className="text-border">·</span>
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Ruler className="size-3 text-muted-foreground/70" />
+                    {u.areaSqm} sqm
+                  </span>
+                </div>
+
+                {/* Bottom action row */}
+                <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-3 mt-3">
+                  {/* Price hint (if available from the API later) */}
+                  <div className="min-w-0">
+                    {u.pricePerMinute ? (
+                      <p className="text-sm font-semibold text-foreground">
+                        ฿{(u.pricePerMinute * 60).toLocaleString()}
+                        <span className="text-[10px] font-normal text-muted-foreground">
+                          {" "}
+                          /hr
+                        </span>
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        View pricing
+                      </p>
+                    )}
+                  </div>
+
+                  {isUnavailable ? (
+                    <span className="rounded-lg bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                      Unavailable
+                    </span>
                   ) : (
-                    <Button asChild size="sm" variant="default">
-                      <Link to={`/explore/${u.id}`}>Book</Link>
+                    <Button
+                      asChild
+                      size="sm"
+                      className="gap-1 bg-[#E7AE59] text-white hover:bg-[#D49A42]"
+                    >
+                      <Link to={`/explore/${u.id}`}>
+                        Book
+                        <ArrowRight className="size-3" />
+                      </Link>
                     </Button>
                   )}
                 </div>
@@ -326,6 +412,44 @@ export function ExploreUnitsPanel({
           );
         })}
       </div>
+
+      {loading ? (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div
+              key={i}
+              className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card"
+            >
+              <div className="aspect-[4/3] w-full animate-pulse bg-muted" />
+              <div className="space-y-2.5 p-3.5">
+                <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-full animate-pulse rounded bg-muted/60" />
+                <div className="h-3 w-1/2 animate-pulse rounded bg-muted/40" />
+                <div className="flex items-center justify-between border-t border-border/60 pt-3">
+                  <div className="h-4 w-16 animate-pulse rounded bg-muted" />
+                  <div className="h-8 w-16 animate-pulse rounded-lg bg-muted" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {!loading && !message && spaces.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border py-16 text-center">
+          <div className="flex size-12 items-center justify-center rounded-xl bg-muted">
+            <Search className="size-5 text-muted-foreground" />
+          </div>
+          <div>
+            <p className="text-sm font-medium text-foreground">
+              No spaces found
+            </p>
+            <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+              {emptyHint}
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {unitsQ.hasNextPage ? (
         <div className="flex justify-center pt-2">

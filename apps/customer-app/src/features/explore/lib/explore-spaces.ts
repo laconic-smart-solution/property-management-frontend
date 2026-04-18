@@ -99,7 +99,7 @@ function mapSpace(
 ): ExploreSpace | null {
   const id = unit.id != null ? String(unit.id) : "";
   if (!id) return null;
-  if (unit.status === "DISABLED") return null;
+  if (unit.status != null && unit.status !== "AVAILABLE") return null;
   const canBook = unit.bookable !== false && unit.reservable !== false;
   const blackout = currentBlackoutByUnit(id, blackouts);
   const availability: ExploreSpace["availability"] = blackout

@@ -1,7 +1,6 @@
 import { buildLeaseHtml, type LeaseFormData } from "./generate-lease-pdf";
 
-// @ts-expect-error html2pdf.js has no official TypeScript declarations
-import html2pdfUntyped from "html2pdf.js";
+import html2pdf from "html2pdf.js";
 
 type Html2PdfWorker = {
   set(options: Record<string, unknown>): Html2PdfWorker;
@@ -11,7 +10,7 @@ type Html2PdfWorker = {
   };
 };
 
-const html2pdf = html2pdfUntyped as () => Html2PdfWorker;
+const html2pdfWorker = html2pdf as () => Html2PdfWorker;
 
 function pdfOptions(filename: string) {
   return {
@@ -64,7 +63,7 @@ async function withHiddenLeaseRoot(
 export async function renderLeaseFormToPdfBlob(data: LeaseFormData): Promise<Blob> {
   let blob!: Blob;
   await withHiddenLeaseRoot(data, async (container) => {
-    blob = (await html2pdf()
+    blob = (await html2pdfWorker()
       .set(pdfOptions("lease-preview.pdf"))
       .from(container)
       .outputPdf("blob")) as Blob;
@@ -75,6 +74,6 @@ export async function renderLeaseFormToPdfBlob(data: LeaseFormData): Promise<Blo
 /** Client-side PDF download — hidden `div` + html2pdf. */
 export async function downloadLeasePdf(data: LeaseFormData, filename: string): Promise<void> {
   await withHiddenLeaseRoot(data, async (container) => {
-    await html2pdf().set(pdfOptions(filename)).from(container).save(filename);
+    await html2pdfWorker().set(pdfOptions(filename)).from(container).save(filename);
   });
 }

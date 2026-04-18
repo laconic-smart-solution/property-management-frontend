@@ -2,9 +2,11 @@ import {
   Check,
   Download,
   ExternalLink,
+  FileText,
   Receipt,
   RefreshCw,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { Button, cn, showToast, Skeleton } from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
@@ -12,6 +14,12 @@ import type {
   CustomerInvoice,
   CustomerInvoiceCheckoutResponse,
 } from "@customer-app/shared/types/customer-invoice.types";
+
+type MarkPaidMutation = UseMutationResult<
+  CustomerInvoice,
+  Error,
+  { invoiceId: number }
+>;
 
 function formatBaht(amount: number): string {
   return amount.toLocaleString(undefined, {
@@ -44,6 +52,7 @@ function invoiceStatusLabel(status: CustomerInvoice["status"]): string {
 
 export type BookingInvoiceSectionProps = {
   bookingReferenceDisplay: string;
+  bookingId?: string;
   invoice: CustomerInvoice | null | undefined;
   invoiceLoading: boolean;
   checkoutInvoiceMutation: UseMutationResult<
@@ -51,15 +60,18 @@ export type BookingInvoiceSectionProps = {
     Error,
     { invoiceId: number }
   >;
+  markInvoicePaidMutation?: MarkPaidMutation;
   /** `section` — full card on the page. `popover` — compact body for PopoverContent (no outer card). */
   variant?: "section" | "popover";
 };
 
 export function BookingInvoiceSection({
   bookingReferenceDisplay,
+  bookingId,
   invoice,
   invoiceLoading,
   checkoutInvoiceMutation,
+  markInvoicePaidMutation,
   variant = "section",
 }: BookingInvoiceSectionProps) {
   const invoiceStatus = invoice?.status ?? "PENDING";
@@ -159,67 +171,143 @@ export function BookingInvoiceSection({
               ) : null}
             </dl>
 
-            <div className="grid grid-cols-1 gap-2 border-t border-border pt-4 sm:grid-cols-2 sm:gap-3">
-              {canPay ? (
+            <div className="space-y-2 border-t border-border pt-4">
+              {invoice.status === "PAID" ? (
+                <>
+                  <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-200/80 bg-emerald-50/80 py-2.5 text-sm font-medium text-emerald-900 sm:min-h-11">
+                    <Check className="size-4 shrink-0" />
+                    Payment complete
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                    {bookingId?.trim() ? (
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="w-full gap-2 sm:min-h-11 sm:flex-1"
+                      >
+                        <Link to={`/bookings/${bookingId}/receipt`}>
+                          <FileText className="size-4" />
+                          View receipt
+                        </Link>
+                      </Button>
+                    ) : null}
+                    {invoice.invoicePdfUrl?.trim() ? (
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="w-full gap-2 sm:min-h-11 sm:flex-1"
+                      >
+                        <a
+                          href={invoice.invoicePdfUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <Download className="size-4" />
+                          Invoice PDF
+                        </a>
+                      </Button>
+                    ) : null}
+                  </div>
+                </>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
+                  {canPay ? (
+                    <Button
+                      type="button"
+                      className="w-full gap-2 sm:min-h-11"
+                      disabled={
+                        checkoutInvoiceMutation.isPending ||
+                        Boolean(markInvoicePaidMutation?.isPending)
+                      }
+                      onClick={async () => {
+                        if (!invoice?.id) return;
+                        try {
+                          const checkout =
+                            await checkoutInvoiceMutation.mutateAsync({
+                              invoiceId: invoice.id,
+                            });
+                          if (checkout.redirectUrl?.trim()) {
+                            window.open(checkout.redirectUrl, "_blank");
+                            showToast.success({
+                              title: "Redirecting to payment",
+                            });
+                          }
+                        } catch (err: unknown) {
+                          showToast.error({
+                            title: "Could not start payment",
+                            description: extractApiErrorMessage(err),
+                          });
+                        }
+                      }}
+                    >
+                      {checkoutInvoiceMutation.isPending ? (
+                        <>
+                          <RefreshCw className="size-4 animate-spin" />
+                          Processing…
+                        </>
+                      ) : (
+                        <>
+                          <ExternalLink className="size-4" />
+                          Pay ฿{formatBaht(invoice.amount ?? 0)}
+                        </>
+                      )}
+                    </Button>
+                  ) : null}
+
+                  {invoice.invoicePdfUrl?.trim() ? (
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="w-full gap-2 sm:min-h-11"
+                    >
+                      <a
+                        href={invoice.invoicePdfUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <Download className="size-4" />
+                        Invoice PDF
+                      </a>
+                    </Button>
+                  ) : null}
+                </div>
+              )}
+
+              {canPay && markInvoicePaidMutation ? (
                 <Button
                   type="button"
-                  className="w-full gap-2 sm:min-h-11"
-                  disabled={checkoutInvoiceMutation.isPending}
+                  variant="secondary"
+                  className="w-full sm:min-h-11"
+                  disabled={
+                    checkoutInvoiceMutation.isPending ||
+                    markInvoicePaidMutation.isPending
+                  }
+                  title="Confirm payment received (manual, until online pay is enabled)"
                   onClick={async () => {
                     if (!invoice?.id) return;
                     try {
-                      const checkout = await checkoutInvoiceMutation.mutateAsync(
-                        { invoiceId: invoice.id },
-                      );
-                      if (checkout.redirectUrl?.trim()) {
-                        window.open(checkout.redirectUrl, "_blank");
-                        showToast.success({
-                          title: "Redirecting to payment",
-                        });
-                      }
+                      await markInvoicePaidMutation.mutateAsync({
+                        invoiceId: invoice.id,
+                      });
+                      showToast.success({
+                        title: "Invoice marked as paid",
+                      });
                     } catch (err: unknown) {
                       showToast.error({
-                        title: "Could not start payment",
+                        title: "Could not update invoice",
                         description: extractApiErrorMessage(err),
                       });
                     }
                   }}
                 >
-                  {checkoutInvoiceMutation.isPending ? (
+                  {markInvoicePaidMutation.isPending ? (
                     <>
                       <RefreshCw className="size-4 animate-spin" />
-                      Processing…
+                      Updating…
                     </>
                   ) : (
-                    <>
-                      <ExternalLink className="size-4" />
-                      Pay ฿{formatBaht(invoice.amount ?? 0)}
-                    </>
+                    "Done"
                   )}
-                </Button>
-              ) : null}
-
-              {invoice.status === "PAID" ? (
-                <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-200/80 bg-emerald-50/80 py-2.5 text-sm font-medium text-emerald-900 sm:min-h-11">
-                  <Check className="size-4 shrink-0" />
-                  Payment complete
-                </div>
-              ) : null}
-
-              {invoice.invoicePdfUrl?.trim() ? (
-                <Button
-                  asChild
-                  variant="outline"
-                  className="w-full gap-2 sm:min-h-11"
-                >
-                  <a
-                    href={invoice.invoicePdfUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <Download className="size-4" />
-                    {invoice.status === "PAID" ? "Receipt" : "Invoice PDF"}
-                  </a>
                 </Button>
               ) : null}
             </div>

@@ -312,7 +312,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@babel/runtime@npm:^7.12.5, @babel/runtime@npm:^7.28.4":
+"@babel/runtime@npm:^7.12.5, @babel/runtime@npm:^7.28.4, @babel/runtime@npm:^7.28.6":
   version: 7.29.2
   resolution: "@babel/runtime@npm:7.29.2"
   checksum: 10c0/30b80a0140d16467792e1bbeb06f655b0dab70407da38dfac7fedae9c859f9ae9d846ef14ad77bd3814c064295fe9b1bc551f1541ea14646ae9f22b71a8bc17a
@@ -2465,6 +2465,7 @@ __metadata:
     "@vitejs/plugin-react": "npm:^4.4.1"
     axios: "npm:^1.14.0"
     clsx: "npm:^2.1.1"
+    html2pdf.js: "npm:^0.14.0"
     lucide-react: "npm:^0.487.0"
     react: "npm:^19.0.0"
     react-dom: "npm:^19.0.0"
@@ -3930,7 +3931,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"dompurify@npm:^3.2.4":
+"dompurify@npm:^3.2.4, dompurify@npm:^3.3.1":
   version: 3.4.0
   resolution: "dompurify@npm:3.4.0"
   dependencies:
@@ -4700,6 +4701,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"html2pdf.js@npm:^0.14.0":
+  version: 0.14.0
+  resolution: "html2pdf.js@npm:0.14.0"
+  dependencies:
+    dompurify: "npm:^3.3.1"
+    html2canvas: "npm:^1.0.0"
+    jspdf: "npm:^4.0.0"
+  checksum: 10c0/355ba306e9b0a570c33e2289adcd99fe769540547c974ed5a0dfae3c018f0c907e4fbe6e43cea818c17598b6fac8d78020e11c15b461b86dbea46da3bac0a520
+  languageName: node
+  linkType: hard
+
 "http-cache-semantics@npm:^4.1.1":
   version: 4.2.0
   resolution: "http-cache-semantics@npm:4.2.0"
@@ -5107,6 +5119,30 @@ __metadata:
     html2canvas:
       optional: true
   checksum: 10c0/08e6cdb38319b68725d9b13072aac554b07aa66cbd490b0db6571ba74bbf356a56dac06ee758fe10f9e9640b5f5c209ab44801f34c6eeedab14c0f2bc90439e9
+  languageName: node
+  linkType: hard
+
+"jspdf@npm:^4.0.0":
+  version: 4.2.1
+  resolution: "jspdf@npm:4.2.1"
+  dependencies:
+    "@babel/runtime": "npm:^7.28.6"
+    canvg: "npm:^3.0.11"
+    core-js: "npm:^3.6.0"
+    dompurify: "npm:^3.3.1"
+    fast-png: "npm:^6.2.0"
+    fflate: "npm:^0.8.1"
+    html2canvas: "npm:^1.0.0-rc.5"
+  dependenciesMeta:
+    canvg:
+      optional: true
+    core-js:
+      optional: true
+    dompurify:
+      optional: true
+    html2canvas:
+      optional: true
+  checksum: 10c0/d905809b374de1060ab39ba4b1603935fcced314bef8f63f7fd272d3f96eff0b50a96e48d3c2063ac8e51b84a1442464ff2b037af13f54b082e456416da470b7
   languageName: node
   linkType: hard
 

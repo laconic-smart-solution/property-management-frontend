@@ -17,6 +17,11 @@ import {
   useExploreSpace,
   useExploreUnitImageUrls,
 } from "@customer-app/shared/queries/customer-explore.query";
+import {
+  defaultGuestBookingIsoDate,
+  minBookableGuestDay,
+  validateGuestBookableIsoDate,
+} from "@customer-app/features/booking/lib/customer-guest-booking-date";
 import { useSubmitCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
 
 // ── Helpers ─────────────────────────────────────────────────────────
@@ -85,36 +90,6 @@ function snapEndToGrid(
   return Math.max(lo, Math.min(start + steps * step, windowEnd));
 }
 
-const ISO_DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
-
-function parseLocalIsoDate(value: string): Date | null {
-  const v = value.trim();
-  if (!ISO_DATE_FORMAT.test(v)) return null;
-  const [y, mo, d] = v.split("-").map(Number);
-  const date = new Date(y, mo - 1, d);
-  if (
-    date.getFullYear() !== y ||
-    date.getMonth() !== mo - 1 ||
-    date.getDate() !== d
-  )
-    return null;
-  return date;
-}
-
-function validateBookingDateField(value: unknown): true | string {
-  const raw = typeof value === "string" ? value.trim() : "";
-  if (!raw) return "Enter a booking date";
-  if (!ISO_DATE_FORMAT.test(raw)) return "Use format YYYY-MM-DD";
-  const parsed = parseLocalIsoDate(raw);
-  if (!parsed) return "Invalid date";
-  const min = new Date();
-  min.setHours(0, 0, 0, 0);
-  const day = new Date(parsed);
-  day.setHours(0, 0, 0, 0);
-  if (day < min) return "Date must be today or later";
-  return true;
-}
-
 function formatDuration(minutes: number): string {
   if (minutes <= 0) return "—";
   const h = Math.floor(minutes / 60);
@@ -156,9 +131,10 @@ export function SpaceDetailPage() {
 
   // Booking form
   const bookingDateForm = useForm<{ bookingDate: string }>({
-    defaultValues: { bookingDate: new Date().toISOString().slice(0, 10) },
+    defaultValues: { bookingDate: defaultGuestBookingIsoDate() },
     mode: "onChange",
   });
+  const { reset: resetBookingDateForm } = bookingDateForm;
   const selectedDate = bookingDateForm.watch("bookingDate");
   const { errors: bookingDateErrors } = useFormState({
     control: bookingDateForm.control,
@@ -212,6 +188,10 @@ export function SpaceDetailPage() {
     minDurationMinutes,
     hasValidWindow,
   ]);
+
+  useEffect(() => {
+    resetBookingDateForm({ bookingDate: defaultGuestBookingIsoDate() });
+  }, [unitId, resetBookingDateForm]);
 
   async function submitBooking() {
     if (!current) return;
@@ -479,9 +459,9 @@ export function SpaceDetailPage() {
               placeholder="YYYY-MM-DD"
               wrapperClassName="space-y-1.5"
               labelClassName="text-xs font-medium text-muted-foreground"
-              rules={{ validate: validateBookingDateField }}
+              rules={{ validate: validateGuestBookableIsoDate }}
               disabledDate={{
-                before: new Date(new Date().setHours(0, 0, 0, 0)),
+                before: minBookableGuestDay(),
               }}
             />
           </Form>
