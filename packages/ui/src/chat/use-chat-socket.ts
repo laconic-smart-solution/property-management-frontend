@@ -27,17 +27,38 @@ export function useChatSocket(options: UseChatSocketOptions) {
   const socketRef = useRef<WebSocket | null>(null);
   const retryCountRef = useRef(0);
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const socketGenerationRef = useRef(0);
 
   useEffect(() => {
-    if (!enabled || !url?.trim()) return;
+    const normalizedUrl = url?.trim();
+    if (!enabled || !normalizedUrl) return;
 
+    const generation = socketGenerationRef.current + 1;
+    socketGenerationRef.current = generation;
     let isMounted = true;
 
+    const clearReconnect = () => {
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+        reconnectTimeoutRef.current = null;
+      }
+    };
+
+    // Force fresh connection for each room/url change.
+    clearReconnect();
+    retryCountRef.current = 0;
+    if (socketRef.current) {
+      socketRef.current.close(1000, "Room changed");
+      socketRef.current = null;
+    }
+
     const connect = () => {
-      const socket = new WebSocket(url);
+      if (!isMounted || socketGenerationRef.current !== generation) return;
+      const socket = new WebSocket(normalizedUrl);
       socketRef.current = socket;
 
       socket.onopen = () => {
+        if (socketGenerationRef.current !== generation) return;
         retryCountRef.current = 0;
       };
 
@@ -71,6 +92,8 @@ export function useChatSocket(options: UseChatSocketOptions) {
 
       socket.onclose = (event) => {
         if (!isMounted) return;
+        if (socketGenerationRef.current !== generation) return;
+        if (socketRef.current !== socket) return;
         if (event.code === 1000) return;
 
         if (retryCountRef.current < maxRetries) {
@@ -87,10 +110,11 @@ export function useChatSocket(options: UseChatSocketOptions) {
 
     return () => {
       isMounted = false;
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
+      clearReconnect();
+      if (socketRef.current) {
+        socketRef.current.close(1000, "Cleanup");
+        socketRef.current = null;
       }
-      socketRef.current?.close();
     };
   }, [
     url,

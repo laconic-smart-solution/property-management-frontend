@@ -14,7 +14,7 @@ import {
   type ChatMessageSendPayload,
 } from "@repo/ui";
 import { readSessionFromCookies } from "@repo/auth-shared";
-import { MOCK_ADMIN_CHAT_CONVERSATIONS } from "@communication-notification/data/mock-admin-chats";
+import { useSupportChatConversationsPage } from "@communication-notification/shared/queries/comm-support-chat.query";
 
 export function ChatThreadPage() {
   const { conversationId } = useParams();
@@ -34,7 +34,27 @@ export function ChatThreadPage() {
     enabled: Boolean(roomId),
   });
 
-  const items = useMemo(() => MOCK_ADMIN_CHAT_CONVERSATIONS, []);
+  const { data } = useSupportChatConversationsPage({
+    pageNumber: 1,
+    pageSize: 50,
+    sortBy: "lastMessageAt",
+    sortOrder: "DESC",
+    filter: {
+      status: "OPEN",
+    },
+  });
+
+  const items = useMemo(
+    () =>
+      (data ?? []).map((row) => ({
+        id: row.roomId,
+        title: row.customerName?.trim() || row.customerAuthServerUserId,
+        subtitle: row.propertyLabel?.trim() || `Customer: ${row.customerAuthServerUserId}`,
+        lastMessagePreview: row.lastMessagePreview || "",
+        unreadCount: row.unreadForAdmin ?? 0,
+      })),
+    [data],
+  );
 
   const activeSummary = items.find((i) => i.id === roomId);
 

@@ -4,4 +4,8 @@ export const commKeys = {
     page: (body: string) => ["comm", "announcements", "page", body] as const,
     detail: (id: number) => ["comm", "announcements", "detail", id] as const,
   },
+  supportChats: {
+    all: () => ["comm", "support-chats"] as const,
+    conversationsPage: (body: string) => ["comm", "support-chats", "conversations", body] as const,
+  },
 };

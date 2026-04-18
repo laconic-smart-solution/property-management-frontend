@@ -1,17 +1,37 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChatConversationList, ChatSplitView } from "@repo/ui";
-import { MOCK_ADMIN_CHAT_CONVERSATIONS } from "@communication-notification/data/mock-admin-chats";
+import { useSupportChatConversationsPage } from "@communication-notification/shared/queries/comm-support-chat.query";
 
 export function ChatInboxPage() {
   const navigate = useNavigate();
 
-  const items = useMemo(() => MOCK_ADMIN_CHAT_CONVERSATIONS, []);
+  const { data, isLoading } = useSupportChatConversationsPage({
+    pageNumber: 1,
+    pageSize: 50,
+    sortBy: "lastMessageAt",
+    sortOrder: "DESC",
+    filter: {
+      status: "OPEN",
+    },
+  });
+
+  const items = useMemo(
+    () =>
+      (data ?? []).map((row) => ({
+        id: row.roomId,
+        title: row.customerName?.trim() || row.customerAuthServerUserId,
+        subtitle: row.propertyLabel?.trim() || `Customer: ${row.customerAuthServerUserId}`,
+        lastMessagePreview: row.lastMessagePreview || "",
+        unreadCount: row.unreadForAdmin ?? 0,
+      })),
+    [data],
+  );
 
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Operator inbox — mock conversations until the chat API is wired.
+        Operator inbox for customer property-support conversations.
       </p>
 
       <ChatSplitView
@@ -30,7 +50,7 @@ export function ChatInboxPage() {
         }
         main={
           <div className="flex h-full min-h-[70vh] items-center justify-center p-6 text-center text-sm text-muted-foreground">
-            Select a conversation to open the thread.
+            {isLoading ? "Loading conversations..." : "Select a conversation to open the thread."}
           </div>
         }
       />

@@ -64,3 +64,37 @@ export interface CommPageResult<T> {
   totalCount: number;
   totalPages: number;
 }
+
+export type SupportConversationStatus = "OPEN" | "CLOSED";
+
+export interface SupportChatConversation {
+  id: number;
+  roomId: string;
+  customerAuthServerUserId: string;
+  customerName?: string | null;
+  adminAuthServerUserId?: string | null;
+  adminName?: string | null;
+  propertyId?: number | null;
+  propertyLabel?: string | null;
+  lastMessagePreview?: string | null;
+  lastMessageAt?: string | null;
+  unreadForAdmin?: number | null;
+  unreadForCustomer?: number | null;
+  status: SupportConversationStatus;
+}
+
+export interface SupportConversationFilter {
+  roomId?: string;
+  customerAuthServerUserId?: string;
+  adminAuthServerUserId?: string;
+  propertyId?: number;
+  status?: SupportConversationStatus;
+}
+
+export interface SupportConversationPageRequest {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: SortOrder;
+  filter?: SupportConversationFilter;
+}
