@@ -10,6 +10,14 @@ export function useMyBookingInvoice(bookingId: number | undefined) {
   });
 }
 
+export function useMyBookingReceipt(bookingId: number | undefined) {
+  return useQuery({
+    queryKey: [...customerKeys.invoices.byBooking(bookingId ?? 0), "receipt"] as const,
+    queryFn: () => customerInvoiceService.getMyReceiptByBookingId(bookingId ?? 0),
+    enabled: typeof bookingId === "number" && bookingId > 0,
+  });
+}
+
 export function useCheckoutMyInvoice() {
   return useMutation({
     mutationFn: ({ invoiceId }: { invoiceId: number }) =>
