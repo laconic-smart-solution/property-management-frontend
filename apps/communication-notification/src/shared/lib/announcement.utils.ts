@@ -10,11 +10,20 @@ export function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function toDateTime(date: string, time: string): number {
+  return new Date(`${date}T${time}:00`).getTime();
+}
+
 export function getEffectiveStatus(row: Announcement): AnnouncementStatus {
+  const now = Date.now();
+  const publishAt = toDateTime(row.publishDate, row.publishTime || "00:00");
+  if (row.status === "PUBLISHED" && publishAt > now) {
+    return "DRAFT";
+  }
   if (
     row.status === "PUBLISHED" &&
     row.expiryDate &&
-    row.expiryDate < todayIsoDate()
+    toDateTime(row.expiryDate, row.expiryTime || "23:59") < now
   ) {
     return "EXPIRED";
   }

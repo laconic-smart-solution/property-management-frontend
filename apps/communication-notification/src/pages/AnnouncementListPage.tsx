@@ -78,15 +78,28 @@ const formSchema = z
     priority: z.enum(["NORMAL", "IMPORTANT", "URGENT"]),
     targetAudience: z.enum(["ALL_TENANTS", "OWNERS", "STAFF"]),
     publishDate: z.string().min(1),
+    publishTime: z.string().min(1),
     expiryDate: z.string().optional(),
+    expiryTime: z.string().optional(),
   })
   .superRefine((val, ctx) => {
     const today = todayIsoDate();
     if (val.publishDate < today) {
       ctx.addIssue({ code: "custom", path: ["publishDate"], message: "Publish date must be today or later." });
     }
-    if (val.expiryDate && val.expiryDate <= val.publishDate) {
-      ctx.addIssue({ code: "custom", path: ["expiryDate"], message: "Expiry must be after publish date." });
+    if (val.expiryDate) {
+      const publishAt = toLocalDateTime(val.publishDate, val.publishTime || "00:00");
+      const expiryAt = toLocalDateTime(
+        val.expiryDate,
+        (val.expiryTime || "").trim() || "23:59",
+      );
+      if (expiryAt <= publishAt) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["expiryDate"],
+          message: "Expiry must be after publish date/time.",
+        });
+      }
     }
   });
 
@@ -98,8 +111,28 @@ function formatDate(date: string | undefined): string {
   return new Date(`${date}T00:00:00`).toLocaleDateString();
 }
 
+function formatTime(time: string | undefined): string {
+  if (!time?.trim()) return "—";
+  const [hRaw, mRaw] = time.split(":");
+  const h = Number(hRaw);
+  const m = Number(mRaw);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return time;
+  const d = new Date();
+  d.setHours(h, m, 0, 0);
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
 function formatDateTime(date: string): string {
   return new Date(date).toLocaleString();
+}
+
+function toLocalDateTime(date: string, time: string): Date {
+  return new Date(`${date}T${time}:00`);
+}
+
+function currentTimeHHmm(): string {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 }
 
 function currentUserId(): number {
@@ -170,7 +203,9 @@ export function AnnouncementListPage() {
       priority: "NORMAL",
       targetAudience: "ALL_TENANTS",
       publishDate: todayIsoDate(),
+      publishTime: currentTimeHHmm(),
       expiryDate: "",
+      expiryTime: "",
     },
   });
 
@@ -182,7 +217,9 @@ export function AnnouncementListPage() {
       priority: "NORMAL",
       targetAudience: "ALL_TENANTS",
       publishDate: todayIsoDate(),
+      publishTime: currentTimeHHmm(),
       expiryDate: "",
+      expiryTime: "",
     });
     setModalOpen(true);
   };
@@ -198,7 +235,9 @@ export function AnnouncementListPage() {
         priority: a.priority,
         targetAudience: a.targetAudience,
         publishDate: a.publishDate,
+        publishTime: a.publishTime,
         expiryDate: a.expiryDate ?? "",
+        expiryTime: a.expiryTime ?? "",
       });
       setModalOpen(true);
     }, 120);
@@ -216,7 +255,9 @@ export function AnnouncementListPage() {
       priority: values.priority,
       targetAudience: values.targetAudience,
       publishDate: values.publishDate,
-      expiryDate: values.expiryDate ?? "",
+      publishTime: values.publishTime,
+      expiryDate: values.expiryDate?.trim() ? values.expiryDate : undefined,
+      expiryTime: values.expiryTime?.trim() ? values.expiryTime : undefined,
       status,
     } as const;
     if (editing) {
@@ -230,7 +271,13 @@ export function AnnouncementListPage() {
   const publishNow = async (a: Announcement) => {
     await updateMutation.mutateAsync({
       id: a.id,
-      body: { ...a, status: "PUBLISHED", expiryDate: a.expiryDate ?? "", createdBy: a.createdBy },
+      body: {
+        ...a,
+        status: "PUBLISHED",
+        expiryDate: a.expiryDate ?? undefined,
+        expiryTime: a.expiryTime ?? undefined,
+        createdBy: a.createdBy,
+      },
     });
   };
 
@@ -242,7 +289,9 @@ export function AnnouncementListPage() {
       priority: a.priority,
       targetAudience: a.targetAudience,
       publishDate: todayIsoDate(),
+      publishTime: currentTimeHHmm(),
       expiryDate: a.expiryDate ?? "",
+      expiryTime: a.expiryTime ?? "",
     });
     setModalOpen(true);
   };
@@ -383,7 +432,7 @@ export function AnnouncementListPage() {
       </div>
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="w-[min(92vw,860px)] max-w-[860px] overflow-hidden p-0">
+        <DialogContent className="flex max-h-[92vh] w-[min(96vw,860px)] max-w-[860px] flex-col overflow-hidden p-0">
           <DialogTitle className="sr-only">{editing ? "Edit announcement" : "New announcement"}</DialogTitle>
           <div className="flex items-center justify-between border-b border-stone-200 px-5 py-3.5">
             <div>
@@ -392,7 +441,10 @@ export function AnnouncementListPage() {
             </div>
             <button onClick={() => setModalOpen(false)} className="rounded-md p-1.5 text-stone-400 hover:bg-stone-100"><X className="size-4" /></button>
           </div>
-          <form className="grid max-h-[78vh] grid-cols-1 gap-0 overflow-y-auto lg:grid-cols-3" onSubmit={(e) => e.preventDefault()}>
+          <form
+            className="grid min-h-0 flex-1 grid-cols-1 gap-0 overflow-y-auto lg:grid-cols-3"
+            onSubmit={(e) => e.preventDefault()}
+          >
             <div className="space-y-4 p-4 lg:col-span-2 lg:p-5">
               <div className="space-y-1.5">
                 <Label className="text-xs">Title <span className="text-red-500">*</span></Label>
@@ -433,10 +485,21 @@ export function AnnouncementListPage() {
                 <InlineError msg={form.formState.errors.publishDate?.message} />
               </div>
               <div className="space-y-1.5">
+                <Label className="text-xs">Publish time <span className="text-red-500">*</span></Label>
+                <Input type="time" {...form.register("publishTime")} />
+                <InlineError msg={form.formState.errors.publishTime?.message} />
+              </div>
+              <div className="space-y-1.5">
                 <Label className="text-xs">Expiry date</Label>
                 <Input type="date" min={form.watch("publishDate") || todayIsoDate()} {...form.register("expiryDate")} />
                 <p className="text-[10px] text-stone-400">Leave empty for no expiry</p>
                 <InlineError msg={form.formState.errors.expiryDate?.message} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Expiry time</Label>
+                <Input type="time" {...form.register("expiryTime")} />
+                <p className="text-[10px] text-stone-400">Optional. Used with expiry date.</p>
+                <InlineError msg={form.formState.errors.expiryTime?.message} />
               </div>
             </div>
           </form>
@@ -483,7 +546,9 @@ export function AnnouncementListPage() {
                   <div className="mt-6 space-y-3 rounded-lg border border-stone-200 bg-stone-50/50 p-4 text-xs">
                     <MetaRow k="Project" v={ANNOUNCEMENT_PROJECTS.find((x) => x.id === viewing.projectId)?.name ?? `Project #${viewing.projectId}`} />
                     <MetaRow k="Publish date" v={formatDate(viewing.publishDate)} />
+                    <MetaRow k="Publish time" v={formatTime(viewing.publishTime)} />
                     {viewing.expiryDate ? <MetaRow k="Expires" v={formatDate(viewing.expiryDate)} /> : null}
+                    {viewing.expiryDate ? <MetaRow k="Expiry time" v={formatTime(viewing.expiryTime)} /> : null}
                     <MetaRow k="Created by" v={`User #${viewing.createdBy}`} />
                     <MetaRow k="Created at" v={formatDateTime(viewing.createdAt)} />
                     {viewing.updatedAt !== viewing.createdAt ? <MetaRow k="Last updated" v={formatDateTime(viewing.updatedAt)} /> : null}
@@ -633,8 +698,8 @@ function AnnouncementCard({
         <p className="mt-1 line-clamp-2 text-xs text-stone-500">{announcement.body}</p>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-stone-400">
           <div className="flex items-center gap-1"><Building2 className="size-3" /> {ANNOUNCEMENT_PROJECTS.find((x) => x.id === announcement.projectId)?.name ?? `Project #${announcement.projectId}`}</div>
-          <div className="flex items-center gap-1"><CalendarCheck className="size-3" /> Published: {formatDate(announcement.publishDate)}</div>
-          {announcement.expiryDate ? <div className="flex items-center gap-1"><CalendarX className="size-3" /> Expires: {formatDate(announcement.expiryDate)}</div> : null}
+          <div className="flex items-center gap-1"><CalendarCheck className="size-3" /> Published: {formatDate(announcement.publishDate)} {formatTime(announcement.publishTime)}</div>
+          {announcement.expiryDate ? <div className="flex items-center gap-1"><CalendarX className="size-3" /> Expires: {formatDate(announcement.expiryDate)} {formatTime(announcement.expiryTime)}</div> : null}
           <div className="flex items-center gap-1"><User className="size-3" /> By User #{announcement.createdBy}</div>
         </div>
       </div>

@@ -4,10 +4,15 @@ export function todayIso() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function toDateTimeMs(date: string, time: string): number {
+  return new Date(`${date}T${time}:00`).getTime();
+}
+
 export function isActivePublishedAnnouncement(row: CustomerAnnouncement): boolean {
   if (row.status !== "PUBLISHED") return false;
-  if (row.publishDate > todayIso()) return false;
-  if (row.expiryDate && row.expiryDate < todayIso()) return false;
+  const now = Date.now();
+  if (toDateTimeMs(row.publishDate, row.publishTime || "00:00") > now) return false;
+  if (row.expiryDate && toDateTimeMs(row.expiryDate, row.expiryTime || "23:59") < now) return false;
   return true;
 }
 

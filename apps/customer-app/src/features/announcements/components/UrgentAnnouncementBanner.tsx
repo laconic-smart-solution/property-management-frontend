@@ -17,9 +17,11 @@ export function UrgentAnnouncementBanner({ onView }: Props) {
   const announcementQuery = useCustomerPublishedAnnouncements();
 
   const urgent = useMemo(() => {
+    const toStamp = (a: CustomerAnnouncement) =>
+      new Date(`${a.publishDate}T${a.publishTime || "00:00"}:00`).getTime();
     return (announcementQuery.data ?? [])
       .filter((a) => a.priority === "URGENT")
-      .sort((a, b) => b.publishDate.localeCompare(a.publishDate))[0];
+      .sort((a, b) => toStamp(b) - toStamp(a))[0];
   }, [announcementQuery.data]);
 
   if (!urgent) return null;

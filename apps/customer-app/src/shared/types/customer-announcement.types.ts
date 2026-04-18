@@ -12,7 +12,9 @@ export interface CustomerAnnouncement {
   priority: AnnouncementPriority;
   targetAudience: "ALL_TENANTS" | "OWNERS" | "STAFF";
   publishDate: string;
+  publishTime: string;
   expiryDate?: string;
+  expiryTime?: string;
   status: AnnouncementStatus;
 }
 

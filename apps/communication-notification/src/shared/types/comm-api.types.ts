@@ -14,7 +14,9 @@ export interface Announcement {
   priority: AnnouncementPriority;
   targetAudience: AnnouncementAudience;
   publishDate: string;
+  publishTime: string;
   expiryDate?: string;
+  expiryTime?: string;
   status: AnnouncementStatus;
 }
 
@@ -26,7 +28,9 @@ export interface CreateAnnouncementRequest {
   priority: AnnouncementPriority;
   targetAudience: AnnouncementAudience;
   publishDate: string;
-  expiryDate: string;
+  publishTime: string;
+  expiryDate?: string;
+  expiryTime?: string;
   status: AnnouncementStatus;
 }
 
@@ -39,7 +43,9 @@ export interface AnnouncementFilter {
   priority?: AnnouncementPriority;
   targetAudience?: AnnouncementAudience;
   publishDate?: string;
+  publishTime?: string;
   expiryDate?: string;
+  expiryTime?: string;
   status?: AnnouncementStatus;
 }
 
