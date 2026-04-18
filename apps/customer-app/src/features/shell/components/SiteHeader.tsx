@@ -211,7 +211,7 @@ function MarketingNavMenus() {
                 <MegaLink
                   to="/bookings"
                   title="Bookings & payments"
-                  description="Reservations, changes, payment status, checkout, and receipts — all from each booking."
+                  description="Reservations, changes, payment status, checkout, and receipts"
                 />
               </li>
               <li>
@@ -225,13 +225,13 @@ function MarketingNavMenus() {
                 <MegaLink
                   to="/messages"
                   title="Communication"
-                  description="Messaging, notifications, and announcements — module 6."
+                  description="Messaging, notifications, and announcements"
                 />
               </li>
             </ul>
           </NavigationMenuContent>
         </NavigationMenuItem>
-        <NavigationMenuItem>
+        {/* <NavigationMenuItem>
           <NavigationMenuLink asChild>
             <Link
               to="#features"
@@ -240,7 +240,7 @@ function MarketingNavMenus() {
               Features
             </Link>
           </NavigationMenuLink>
-        </NavigationMenuItem>
+        </NavigationMenuItem> */}
       </NavigationMenuList>
     </NavigationMenu>
   );
@@ -256,7 +256,7 @@ function MobileDrawer({ variant }: { variant: SiteHeaderProps["variant"] }) {
           { to: "/#spaces", label: "Featured" },
           { to: "/#features", label: "Features" },
           { to: signInHref, label: "Sign in" },
-          { to: "/dashboard", label: "Open app" },
+          { to: "/dashboard", label: "Get started" },
         ]
       : [
           { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -377,7 +377,7 @@ export function SiteHeader({ variant }: SiteHeaderProps) {
                 </Button>
               ) : null}
               <Button asChild>
-                <Link to="/dashboard">Open app</Link>
+                <Link to="/dashboard">Get started</Link>
               </Button>
             </div>
           )}
@@ -388,7 +388,7 @@ export function SiteHeader({ variant }: SiteHeaderProps) {
       {variant === "marketing" && onLanding ? (
         <div className="flex items-center justify-center gap-2 border-t border-border/60 px-4 py-2 sm:hidden">
           <Button size="sm" asChild>
-            <Link to="/dashboard">Open app</Link>
+            <Link to="/dashboard">Get started</Link>
           </Button>
         </div>
       ) : null}

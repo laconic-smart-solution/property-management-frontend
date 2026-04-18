@@ -75,8 +75,7 @@ export function BookingInvoiceSection({
   variant = "section",
 }: BookingInvoiceSectionProps) {
   const invoiceStatus = invoice?.status ?? "PENDING";
-  const canPay =
-    invoiceStatus === "PENDING" && typeof invoice?.id === "number";
+  const canPay = invoiceStatus === "PENDING" && typeof invoice?.id === "number";
 
   const body = (
     <>
@@ -175,7 +174,7 @@ export function BookingInvoiceSection({
 
             <div className="space-y-2 border-t border-border pt-4">
               {invoice.status === "PAID" ? (
-                <>                  
+                <>
                   <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                     {bookingId?.trim() ? (
                       <Button
