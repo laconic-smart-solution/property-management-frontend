@@ -7,6 +7,7 @@ import { InvoicePayPage } from "@customer-app/features/billing/pages/InvoicePayP
 import { PaymentHistoryPage } from "@customer-app/features/billing/pages/PaymentHistoryPage";
 import { BookingConfirmationPage } from "@customer-app/features/booking/pages/BookingConfirmationPage";
 import { BookingDetailPage } from "@customer-app/features/booking/pages/BookingDetailPage";
+import { PaymentReceiptPage } from "@customer-app/features/booking/pages/PaymentReceiptPage";
 import { BookingsPage } from "@customer-app/features/booking/pages/BookingsPage";
 import { ModifyBookingPage } from "@customer-app/features/booking/pages/ModifyBookingPage";
 import { DashboardPage } from "@customer-app/features/dashboard/pages/DashboardPage";
@@ -69,6 +70,7 @@ export const customerRoutes: RouteObject[] = [
         element: <BookingConfirmationPage />,
       },
       { path: "bookings/:bookingId/modify", element: <ModifyBookingPage /> },
+      { path: "bookings/:bookingId/receipt", element: <PaymentReceiptPage /> },
       { path: "bookings/:bookingId", element: <BookingDetailPage /> },
       { path: "bookings", element: <BookingsPage /> },
       { path: "billing/history", element: <PaymentHistoryPage /> },

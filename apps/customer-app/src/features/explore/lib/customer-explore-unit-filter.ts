@@ -22,6 +22,7 @@ export function buildCustomerExploreUnitFilter(
   scope: CustomerExploreUnitsScope | undefined,
 ): PrtyUnitFilter {
   const f: PrtyUnitFilter = {
+    status: "AVAILABLE",
     bookable: true,
     reservable: true,
   };

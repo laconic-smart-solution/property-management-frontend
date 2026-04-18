@@ -2,6 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm, useFormState } from "react-hook-form";
 import { X } from "lucide-react";
 import { Button, Form, FormDateInput, Label, Slider } from "@repo/ui";
+import {
+  defaultGuestBookingIsoDate,
+  minBookableGuestDay,
+  validateGuestBookableIsoDate,
+} from "@customer-app/features/booking/lib/customer-guest-booking-date";
 import type { BlockData } from "@property-management/features/floor-plan/floor-plan.types";
 import { STATUS_COLORS, unitTypeLabel, unitTypeStyle } from "../constants";
 import type { BookingRequest, UnitAvailability } from "../types";
@@ -33,37 +38,6 @@ function toAmPm(mins: number): string {
   return `${h12}:${mm} ${isPm ? "PM" : "AM"}`;
 }
 
-const ISO_DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
-
-function parseLocalIsoDate(value: string): Date | null {
-  const v = value.trim();
-  if (!ISO_DATE_FORMAT.test(v)) return null;
-  const [y, mo, d] = v.split("-").map(Number);
-  const date = new Date(y, mo - 1, d);
-  if (
-    date.getFullYear() !== y ||
-    date.getMonth() !== mo - 1 ||
-    date.getDate() !== d
-  ) {
-    return null;
-  }
-  return date;
-}
-
-function validateBookingDateField(value: unknown): true | string {
-  const raw = typeof value === "string" ? value.trim() : "";
-  if (!raw) return "Enter a booking date";
-  if (!ISO_DATE_FORMAT.test(raw)) return "Use format YYYY-MM-DD";
-  const parsed = parseLocalIsoDate(raw);
-  if (!parsed) return "Invalid date";
-  const min = new Date();
-  min.setHours(0, 0, 0, 0);
-  const day = new Date(parsed);
-  day.setHours(0, 0, 0, 0);
-  if (day < min) return "Date must be today or later";
-  return true;
-}
-
 export function UnitDetailContent({
   blocks,
   availability,
@@ -83,7 +57,7 @@ export function UnitDetailContent({
   const [submitting, setSubmitting] = useState(false);
   const bookingDateForm = useForm<{ bookingDate: string }>({
     defaultValues: {
-      bookingDate: new Date().toISOString().slice(0, 10),
+      bookingDate: defaultGuestBookingIsoDate(),
     },
     mode: "onChange",
   });
@@ -320,9 +294,9 @@ export function UnitDetailContent({
               placeholder="YYYY-MM-DD"
               wrapperClassName="space-y-1"
               labelClassName="text-xs font-medium text-muted-foreground"
-              rules={{ validate: validateBookingDateField }}
+              rules={{ validate: validateGuestBookableIsoDate }}
               disabledDate={{
-                before: new Date(new Date().setHours(0, 0, 0, 0)),
+                before: minBookableGuestDay(),
               }}
             />
             <div className="rounded-xl border border-border bg-card p-3">

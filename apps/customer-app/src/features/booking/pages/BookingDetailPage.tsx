@@ -43,6 +43,7 @@ import {
 import { BookingInvoiceSection } from "@customer-app/features/booking/components/BookingInvoiceSection";
 import {
   useCheckoutMyInvoice,
+  useMarkInvoicePaid,
   useMyBookingInvoice,
 } from "@customer-app/shared/queries/customer-invoice.query";
 
@@ -103,6 +104,7 @@ export function BookingDetailPage() {
       : undefined;
   const invoiceQuery = useMyBookingInvoice(resolvedBookingId);
   const checkoutInvoiceMutation = useCheckoutMyInvoice();
+  const markInvoicePaidMutation = useMarkInvoicePaid(resolvedBookingId);
 
   if (loading) {
     return (
@@ -239,9 +241,11 @@ export function BookingDetailPage() {
               >
                 <BookingInvoiceSection
                   bookingReferenceDisplay={refDisplay}
+                  bookingId={b.id}
                   invoice={invoice}
                   invoiceLoading={invoiceQuery.isPending}
                   checkoutInvoiceMutation={checkoutInvoiceMutation}
+                  markInvoicePaidMutation={markInvoicePaidMutation}
                   variant="popover"
                 />
               </PopoverContent>

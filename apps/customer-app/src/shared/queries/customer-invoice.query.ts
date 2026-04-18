@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { customerInvoiceService } from "@customer-app/shared/services/customer-invoice.service";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 
@@ -14,5 +14,20 @@ export function useCheckoutMyInvoice() {
   return useMutation({
     mutationFn: ({ invoiceId }: { invoiceId: number }) =>
       customerInvoiceService.checkoutMine(invoiceId),
+  });
+}
+
+export function useMarkInvoicePaid(bookingId: number | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ invoiceId }: { invoiceId: number }) =>
+      customerInvoiceService.updateInvoiceStatus(invoiceId, "PAID"),
+    onSuccess: () => {
+      if (typeof bookingId === "number" && bookingId > 0) {
+        void qc.invalidateQueries({
+          queryKey: customerKeys.invoices.byBooking(bookingId),
+        });
+      }
+    },
   });
 }
