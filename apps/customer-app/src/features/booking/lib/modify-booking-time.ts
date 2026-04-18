@@ -84,3 +84,49 @@ export function slotsFromTimeRange(
   }
   return slots;
 }
+
+/** Parse value from `<input type="time">` (HH:mm or HH:mm:ss). */
+export function parseTimeInput(v: string): number | null {
+  const t = v.trim();
+  if (!t) return null;
+  const [hStr, mStr] = t.split(":");
+  if (hStr == null || mStr == null) return null;
+  const h = Number(hStr);
+  const m = Number(mStr.slice(0, 2));
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+export function snapStartToGrid(
+  minutes: number,
+  windowStart: number,
+  windowEnd: number,
+  step: number,
+): number {
+  const hi = windowEnd - step;
+  const clamped = Math.max(windowStart, Math.min(minutes, hi));
+  const steps = Math.round((clamped - windowStart) / step);
+  return Math.max(windowStart, Math.min(windowStart + steps * step, hi));
+}
+
+export function snapEndToGrid(
+  minutes: number,
+  start: number,
+  windowEnd: number,
+  step: number,
+): number {
+  const lo = start + step;
+  const clamped = Math.max(lo, Math.min(minutes, windowEnd));
+  const steps = Math.round((clamped - start) / step);
+  return Math.max(lo, Math.min(start + steps * step, windowEnd));
+}
+
+export function formatDuration(minutes: number): string {
+  if (minutes <= 0) return "—";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  if (m === 0) return `${h} hr${h > 1 ? "s" : ""}`;
+  return `${h} hr${h > 1 ? "s" : ""} ${m} min`;
+}

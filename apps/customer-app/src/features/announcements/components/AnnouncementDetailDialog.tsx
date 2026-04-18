@@ -1,9 +1,7 @@
 import { AlertCircle, AlertTriangle, ChevronLeft, X } from "lucide-react";
-import { Dialog, DialogContent } from "@repo/ui";
+import { Dialog, DialogContent, DialogTitle } from "@repo/ui";
 import { cn } from "@customer-app/lib/cn";
-import {
-  formatFullDate,
-} from "@customer-app/shared/lib/customer-announcement.utils";
+import { formatFullDate } from "@customer-app/shared/lib/customer-announcement.utils";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
 type Props = {
@@ -23,53 +21,85 @@ export function AnnouncementDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] w-[min(96vw,760px)] overflow-y-auto p-0">
-        <div className="mx-auto max-w-[640px] px-4 pb-8">
-          <div className="sticky top-0 -mx-4 flex items-center justify-between border-b border-stone-100 bg-white/90 px-4 py-3 backdrop-blur-sm">
-            <button
-              onClick={() => onOpenChange(false)}
-              className="flex items-center gap-1.5 text-sm text-stone-600 hover:text-stone-900"
-            >
-              <ChevronLeft className="size-4" />
-              Back
-            </button>
-            <button onClick={() => onOpenChange(false)} className="rounded-md p-1 hover:bg-stone-100">
-              <X className="size-4 text-stone-500" />
-            </button>
-          </div>
+      <DialogContent className="flex max-h-[min(90vh,720px)] w-[min(96vw,640px)] flex-col gap-0 overflow-hidden rounded-2xl border-border p-0 shadow-lg">
+        <header className="flex shrink-0 items-center justify-between border-b border-border bg-card px-4 py-3 sm:px-5">
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="flex items-center gap-1.5 rounded-lg px-1 py-0.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <ChevronLeft className="size-4" />
+            Back
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            aria-label="Close"
+          >
+            <X className="size-4" />
+          </button>
+        </header>
 
-          {priority !== "NORMAL" ? (
-            <div
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="px-4 pb-8 pt-4 sm:px-6 sm:pt-5">
+            {priority !== "NORMAL" ? (
+              <div
+                className={cn(
+                  "flex items-start gap-2.5 rounded-xl border px-3.5 py-3",
+                  priority === "URGENT" &&
+                    "border-destructive/25 bg-destructive/10",
+                  priority === "IMPORTANT" &&
+                    "border-amber-200/90 bg-amber-50/90",
+                )}
+              >
+                {priority === "URGENT" ? (
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                ) : (
+                  <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-700" />
+                )}
+                <p
+                  className={cn(
+                    "text-xs font-medium leading-relaxed",
+                    priority === "URGENT"
+                      ? "text-destructive"
+                      : "text-amber-950",
+                  )}
+                >
+                  {priority === "URGENT"
+                    ? "This is an urgent announcement that requires your attention."
+                    : "This is an important announcement. Please read carefully."}
+                </p>
+              </div>
+            ) : null}
+
+            <p
               className={cn(
-                "mt-4 flex items-start gap-2 rounded-xl border p-3",
-                priority === "URGENT" && "border-red-200 bg-red-50",
-                priority === "IMPORTANT" && "border-orange-200 bg-orange-50",
+                "text-xs text-muted-foreground",
+                priority !== "NORMAL" ? "mt-4" : "mt-0",
               )}
             >
-              {priority === "URGENT" ? (
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600" />
-              ) : (
-                <AlertCircle className="mt-0.5 size-4 shrink-0 text-orange-600" />
-              )}
-              <p className={cn("text-xs font-medium", priority === "URGENT" ? "text-red-800" : "text-orange-800")}>
-                {priority === "URGENT"
-                  ? "This is an urgent announcement that requires your attention."
-                  : "This is an important announcement. Please read carefully."}
-              </p>
+              Published {formatFullDate(announcement.publishDate)}
+            </p>
+
+            <DialogTitle className="mt-3 text-left text-xl font-semibold leading-snug tracking-tight text-foreground sm:text-2xl">
+              {announcement.title}
+            </DialogTitle>
+
+            <div className="my-5 h-px w-full bg-border" />
+
+            <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground/90">
+              {announcement.body}
             </div>
-          ) : null}
 
-          <div className="mt-5 flex flex-wrap items-center gap-2 text-xs text-stone-400">
-            <span>Published {formatFullDate(announcement.publishDate)}</span>
-          </div>
+            <div className="my-6 h-px w-full bg-border" />
 
-          <h1 className="mt-2 text-2xl font-semibold leading-tight text-stone-900">{announcement.title}</h1>
-          <div className="mt-6 border-t border-stone-100" />
-          <div className="mt-6 whitespace-pre-wrap text-[15px] leading-relaxed text-stone-700">{announcement.body}</div>
-          <div className="mt-8 border-t border-stone-100" />
-          <div className="mt-6 space-y-1 text-xs text-stone-400">
-            <p>Posted by Property Management</p>
-            {announcement.expiryDate ? <p>Expires: {formatFullDate(announcement.expiryDate)}</p> : null}
+            <footer className="space-y-1 text-xs text-muted-foreground">
+              <p>Posted by Property Management</p>
+              {announcement.expiryDate ? (
+                <p>Expires {formatFullDate(announcement.expiryDate)}</p>
+              ) : null}
+            </footer>
           </div>
         </div>
       </DialogContent>

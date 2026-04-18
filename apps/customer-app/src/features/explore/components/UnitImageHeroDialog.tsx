@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Camera, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Button,
   Dialog,
@@ -20,23 +20,29 @@ function placeholderSurfaceClass(previewImgClassName: string): string {
     .trim();
 }
 
+export type UnitImageHeroVariant = "card" | "gallery";
+
 type UnitImageHeroDialogProps = {
   imageUrls: string[];
   spaceTitle: string;
   /** When true, shows a skeleton instead of the hero (e.g. images query loading). */
   isLoading?: boolean;
   className?: string;
-  /** Classes on the clickable hero wrapper (e.g. rounded-2xl vs rounded-xl). */
+  /** Classes on the clickable hero wrapper (e.g. rounded-2xl vs rounded-xl). Card variant only. */
   wrapperClassName?: string;
-  /** Classes on the preview &lt;img&gt; (height, aspect, object-fit). */
+  /** Classes on the preview &lt;img&gt; (height, aspect, object-fit). Card variant only. */
   previewImgClassName?: string;
-  /** Optional skeleton shape when `isLoading` (defaults from preview or h-48). */
+  /** Optional skeleton shape when `isLoading` (defaults from preview or h-48). Card variant only. */
   skeletonClassName?: string;
+  /**
+   * `gallery` — detail-style viewer: dark stage, letterboxed main image, arrows, thumbnails.
+   * `card` — compact cover + optional full-screen dialog (e.g. booking sidebar).
+   */
+  variant?: UnitImageHeroVariant;
 };
 
 /**
- * Hero image with photo count overlay + full-screen dialog viewer (prev/next),
- * matching `SpaceDetailPage` behaviour.
+ * Unit photos: either a cinematic inline gallery (`variant="gallery"`) or a card + dialog (`card`).
  */
 export function UnitImageHeroDialog({
   imageUrls,
@@ -46,9 +52,11 @@ export function UnitImageHeroDialog({
   wrapperClassName,
   previewImgClassName = "h-48 w-full object-cover transition-transform duration-200 group-hover:scale-[1.01]",
   skeletonClassName,
+  variant = "card",
 }: UnitImageHeroDialogProps) {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [imageViewerOpen, setImageViewerOpen] = useState(false);
+  const galleryRef = useRef<HTMLDivElement>(null);
 
   const urlsKey = imageUrls.join("|");
   useEffect(() => {
@@ -58,20 +66,49 @@ export function UnitImageHeroDialog({
 
   const selectedImageUrl = imageUrls[selectedImageIndex];
   const hasImages = imageUrls.length > 0;
+  const count = imageUrls.length;
 
-  function showPrevImage() {
+  const showPrevImage = useCallback(() => {
     if (!hasImages) return;
     setSelectedImageIndex(
       (prev) => (prev - 1 + imageUrls.length) % imageUrls.length,
     );
-  }
+  }, [hasImages, imageUrls.length]);
 
-  function showNextImage() {
+  const showNextImage = useCallback(() => {
     if (!hasImages) return;
     setSelectedImageIndex((prev) => (prev + 1) % imageUrls.length);
-  }
+  }, [hasImages, imageUrls.length]);
+
+  useEffect(() => {
+    if (variant !== "gallery") return;
+    const el = galleryRef.current;
+    if (!el) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        showPrevImage();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        showNextImage();
+      }
+    };
+    el.addEventListener("keydown", onKey);
+    return () => el.removeEventListener("keydown", onKey);
+  }, [variant, showPrevImage, showNextImage]);
 
   if (isLoading) {
+    if (variant === "gallery") {
+      return (
+        <Skeleton
+          className={cn(
+            "w-full overflow-hidden rounded-2xl border border-border bg-muted/40",
+            "min-h-[320px] md:min-h-[380px]",
+            className,
+          )}
+        />
+      );
+    }
     return (
       <Skeleton
         className={cn(
@@ -83,6 +120,100 @@ export function UnitImageHeroDialog({
           className,
         )}
       />
+    );
+  }
+
+  if (variant === "gallery") {
+    return (
+      <div
+        ref={galleryRef}
+        tabIndex={0}
+        className={cn(
+          "overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-primary",
+          className,
+        )}
+        aria-label={`${spaceTitle} photo gallery`}
+      >
+        <div className="relative flex min-h-[min(56vh,420px)] items-center justify-center bg-muted/25 md:min-h-[min(60vh,480px)]">
+          {selectedImageUrl ? (
+            <img
+              src={selectedImageUrl}
+              alt={`${spaceTitle} — photo ${selectedImageIndex + 1} of ${count}`}
+              className="max-h-[min(56vh,520px)] w-full object-contain"
+              loading="lazy"
+            />
+          ) : (
+            <div className="flex w-full items-center justify-center py-16">
+              <SpacePhotoPlaceholder className="h-40 max-w-md rounded-xl" />
+            </div>
+          )}
+
+          {hasImages ? (
+            <div className="absolute right-3 top-3 md:right-4 md:top-4">
+              <span
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-background/95 px-3 py-1.5 text-sm font-medium text-foreground shadow-sm backdrop-blur-sm"
+                role="status"
+              >
+                <Camera className="size-4 shrink-0 text-muted-foreground" />
+                View {count} {count === 1 ? "photo" : "photos"}
+              </span>
+            </div>
+          ) : null}
+
+          {hasImages && count > 1 ? (
+            <>
+              <button
+                type="button"
+                onClick={showPrevImage}
+                className="absolute left-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/95 text-foreground shadow-md backdrop-blur-sm transition-colors hover:bg-muted md:left-4 md:size-12"
+                aria-label="Previous photo"
+              >
+                <ChevronLeft className="size-6 md:size-7" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                onClick={showNextImage}
+                className="absolute right-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/95 text-foreground shadow-md backdrop-blur-sm transition-colors hover:bg-muted md:right-4 md:size-12"
+                aria-label="Next photo"
+              >
+                <ChevronRight className="size-6 md:size-7" strokeWidth={2} />
+              </button>
+            </>
+          ) : null}
+        </div>
+
+        {hasImages ? (
+          <div className="border-t border-border bg-muted/30 px-2 py-3 md:px-3">
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {imageUrls.map((url, i) => {
+                const active = i === selectedImageIndex;
+                return (
+                  <button
+                    key={`${url}-${i}`}
+                    type="button"
+                    onClick={() => setSelectedImageIndex(i)}
+                    className={cn(
+                      "relative h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 transition-[opacity,box-shadow] md:h-18 md:w-28",
+                      active
+                        ? "border-primary opacity-100 shadow-md ring-2 ring-primary/20"
+                        : "border-border/50 opacity-80 hover:border-border hover:opacity-100",
+                    )}
+                    aria-label={`Show photo ${i + 1}`}
+                    aria-current={active ? "true" : undefined}
+                  >
+                    <img
+                      src={url}
+                      alt=""
+                      className="size-full object-cover"
+                      loading="lazy"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </div>
     );
   }
 

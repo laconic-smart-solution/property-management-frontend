@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useForm, useFormState } from "react-hook-form";
+import { ArrowLeft, Calendar, Clock, MapPin } from "lucide-react";
 import {
   Button,
+  cn,
   Form,
   FormDateInput,
   Label,
   showToast,
   Skeleton,
-  Slider,
 } from "@repo/ui";
 import type { CustomerBooking } from "@repo/booking-reservation";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
@@ -21,8 +22,12 @@ import {
   customerModifyCancelBlockedReason,
 } from "@customer-app/features/booking/lib/booking-detail-actions";
 import {
+  formatDuration,
   minSelectableModifyDate,
+  parseTimeInput,
   slotsFromTimeRange,
+  snapEndToGrid,
+  snapStartToGrid,
   toAmPm,
   toHm,
   toMinutes,
@@ -72,7 +77,8 @@ export function ModifyBookingPage() {
   });
   const unit = spaceQuery.data ?? null;
 
-  const [timeRange, setTimeRange] = useState<[number, number]>([0, 0]);
+  const [startMinutes, setStartMinutes] = useState(0);
+  const [endMinutes, setEndMinutes] = useState(0);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const bookingDateForm = useForm<{ bookingDate: string }>({
@@ -94,15 +100,14 @@ export function ModifyBookingPage() {
   );
   const hasValidWindow =
     availableToMinutes - availableFromMinutes >= minDurationMinutes;
+  const timeStepSeconds = minDurationMinutes * 60;
 
-  const selectedStartMinutes = timeRange[0];
-  const selectedEndMinutes = timeRange[1];
-  const selectedDurationMinutes =
-    selectedEndMinutes > selectedStartMinutes
-      ? selectedEndMinutes - selectedStartMinutes
-      : 0;
-  const startTime = selectedDurationMinutes > 0 ? toHm(selectedStartMinutes) : "";
-  const endTime = selectedDurationMinutes > 0 ? toHm(selectedEndMinutes) : "";
+  const selectedDuration =
+    endMinutes > startMinutes ? endMinutes - startMinutes : 0;
+  const startTime = selectedDuration > 0 ? toHm(startMinutes) : "";
+  const endTime = selectedDuration > 0 ? toHm(endMinutes) : "";
+  const durationTooShort =
+    selectedDuration > 0 && selectedDuration < minDurationMinutes;
 
   const loading = bookingQuery.isPending;
   const fetchError = bookingQuery.isError
@@ -135,6 +140,9 @@ export function ModifyBookingPage() {
         })
       : null;
 
+  const spaceTitle =
+    unit?.name?.trim() || (b ? `Unit ${b.unit_id}` : "Booking");
+
   useEffect(() => {
     if (!b) return;
     reset({ bookingDate: b.booking_date });
@@ -143,7 +151,8 @@ export function ModifyBookingPage() {
   useEffect(() => {
     if (!b || !hasValidWindow) {
       if (b && !hasValidWindow) {
-        setTimeRange([availableFromMinutes, availableFromMinutes]);
+        setStartMinutes(availableFromMinutes);
+        setEndMinutes(availableFromMinutes);
       }
       return;
     }
@@ -152,10 +161,10 @@ export function ModifyBookingPage() {
       .filter((m): m is number => m != null)
       .sort((a, c) => a - c);
     if (slotMins.length === 0) {
-      setTimeRange([
-        availableFromMinutes,
+      setStartMinutes(availableFromMinutes);
+      setEndMinutes(
         Math.min(availableToMinutes, availableFromMinutes + minDurationMinutes),
-      ]);
+      );
       return;
     }
     const rawStart = slotMins[0]!;
@@ -176,7 +185,8 @@ export function ModifyBookingPage() {
       safeStart + minDurationMinutes,
       Math.min(snappedEnd, availableToMinutes),
     );
-    setTimeRange([safeStart, safeEnd]);
+    setStartMinutes(safeStart);
+    setEndMinutes(safeEnd);
   }, [
     b?.id,
     b?.slots?.join("|"),
@@ -193,17 +203,28 @@ export function ModifyBookingPage() {
     const dateOk = await bookingDateForm.trigger("bookingDate");
     if (!dateOk) return;
 
-    if (!hasValidWindow || !startTime || !endTime || selectedDurationMinutes <= 0) {
+    if (
+      !hasValidWindow ||
+      !startTime ||
+      !endTime ||
+      selectedDuration <= 0 ||
+      durationTooShort
+    ) {
       setLocalError("Please select a valid time range.");
       return;
     }
-    const start = selectedStartMinutes;
-    const end = selectedEndMinutes;
-    if (end <= start || selectedDurationMinutes % minDurationMinutes !== 0) {
+    if (
+      endMinutes <= startMinutes ||
+      selectedDuration % minDurationMinutes !== 0
+    ) {
       setLocalError("Please select a valid time range.");
       return;
     }
-    const slots = slotsFromTimeRange(start, end, minDurationMinutes);
+    const slots = slotsFromTimeRange(
+      startMinutes,
+      endMinutes,
+      minDurationMinutes,
+    );
     if (slots.length === 0) {
       setLocalError("Please select a valid time range.");
       return;
@@ -239,9 +260,9 @@ export function ModifyBookingPage() {
 
   if (loading || !b) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-4 w-2/3" />
-        <Skeleton className="h-32 w-full rounded-2xl" />
+      <div className="space-y-4 pb-8">
+        <Skeleton className="h-4 w-48" />
+        <Skeleton className="h-96 w-full max-w-3xl rounded-2xl" />
       </div>
     );
   }
@@ -249,15 +270,41 @@ export function ModifyBookingPage() {
   const disabledControls = !canModify || updateMutation.isPending;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-8">
-      <p className="text-sm text-muted-foreground">
-        Adjust date or time for{" "}
-        <span className="font-medium text-foreground">Unit {b.unit_id}</span>.
-      </p>
-      <p className="text-xs text-muted-foreground">
-        Current: {formatBookingDateLabel(b.booking_date)} ·{" "}
-        {formatSlotsRange(b.slots)}
-      </p>
+    <div className="mx-auto max-w-3xl space-y-5 pb-8">
+      <Button
+        asChild
+        variant="ghost"
+        size="sm"
+        className="-ml-2 w-fit gap-1.5 text-muted-foreground hover:text-foreground"
+      >
+        <Link to={`/bookings/${b.id}`}>
+          <ArrowLeft className="size-4" />
+          Back to booking
+        </Link>
+      </Button>
+
+      <div>
+        <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          Adjust date &amp; time
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">{spaceTitle}</span>
+          <span className="mx-1.5 text-border">·</span>
+          Current: {formatBookingDateLabel(b.booking_date)} ·{" "}
+          {formatSlotsRange(b.slots)}
+        </p>
+        {unit ? (
+          <p className="mt-1.5 flex items-start gap-1.5 text-xs text-muted-foreground">
+            <MapPin className="mt-0.5 size-3.5 shrink-0" />
+            <span>
+              {[unit.projectName, unit.buildingName, unit.floorLabel]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </p>
+        ) : null}
+      </div>
+
       {!canModify ? (
         <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
           {modifyBlockedReason ??
@@ -265,21 +312,29 @@ export function ModifyBookingPage() {
         </p>
       ) : null}
 
-      <section>
-        <h2 className="mb-2 text-sm font-semibold">Availability</h2>
-        <p className="text-xs text-muted-foreground">
-          Pick booking date and time range within {toHm(availableFromMinutes)}–
-          {toHm(availableToMinutes)}.
-        </p>
-        <Form {...bookingDateForm}>
-          <div className="mt-3 grid gap-3">
+      <section className="overflow-hidden rounded-2xl border border-[#E7AE59]/30 bg-card shadow-sm">
+        <div className="h-1 w-full bg-[#E7AE59]" />
+
+        <div className="px-5 pt-4 pb-2">
+          <h2 className="text-base font-semibold text-foreground">
+            Availability
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Choose date and time within {toAmPm(availableFromMinutes)} –{" "}
+            {toAmPm(availableToMinutes)} · Min{" "}
+            {unit?.minimumReservationTimeHours ?? 1}h
+          </p>
+        </div>
+
+        <div className="space-y-4 px-5 py-4">
+          <Form {...bookingDateForm}>
             <FormDateInput
               form={bookingDateForm}
               name="bookingDate"
-              label="Booking date"
+              label="Date"
               required
               placeholder="YYYY-MM-DD"
-              wrapperClassName="space-y-1"
+              wrapperClassName="space-y-1.5"
               labelClassName="text-xs font-medium text-muted-foreground"
               rules={{ validate: validateModifyBookingDateField(b.booking_date) }}
               disabledDate={{
@@ -287,101 +342,189 @@ export function ModifyBookingPage() {
               }}
               disabled={disabledControls}
             />
-            <div className="rounded-xl border border-border bg-card p-3">
-              <div className="flex items-center justify-between gap-2">
-                <Label className="text-xs text-muted-foreground">Time range</Label>
-                <span className="text-sm font-medium">
-                  {selectedDurationMinutes > 0
-                    ? `${toAmPm(selectedStartMinutes)} – ${toAmPm(selectedEndMinutes)}`
-                    : "No valid booking window"}
-                </span>
+          </Form>
+
+          <div>
+            <Label className="text-xs font-medium text-muted-foreground">
+              Time range
+            </Label>
+            <div className="mt-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+              <div className="relative min-w-0">
+                <Clock className="pointer-events-none absolute left-3 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="time"
+                  step={timeStepSeconds}
+                  min={toHm(availableFromMinutes)}
+                  max={toHm(availableToMinutes - minDurationMinutes)}
+                  value={hasValidWindow ? toHm(startMinutes) : ""}
+                  disabled={
+                    disabledControls || !slotSelectable || !hasValidWindow
+                  }
+                  onChange={(e) => {
+                    const parsed = parseTimeInput(e.target.value);
+                    if (parsed == null) return;
+                    const next = snapStartToGrid(
+                      parsed,
+                      availableFromMinutes,
+                      availableToMinutes,
+                      minDurationMinutes,
+                    );
+                    setStartMinutes(next);
+                    if (endMinutes < next + minDurationMinutes) {
+                      setEndMinutes(
+                        Math.min(
+                          next + minDurationMinutes,
+                          availableToMinutes,
+                        ),
+                      );
+                    } else {
+                      setEndMinutes(
+                        snapEndToGrid(
+                          endMinutes,
+                          next,
+                          availableToMinutes,
+                          minDurationMinutes,
+                        ),
+                      );
+                    }
+                  }}
+                  className={cn(
+                    "h-11 w-full min-w-0 rounded-lg border border-border bg-background py-2 pl-9 pr-2 text-sm font-medium tabular-nums text-foreground shadow-sm outline-none transition-[border-color,box-shadow]",
+                    "focus-visible:border-[#C5A373] focus-visible:ring-2 focus-visible:ring-[#C5A373]/25",
+                    "disabled:cursor-not-allowed disabled:opacity-50",
+                  )}
+                  aria-label="Start time"
+                />
               </div>
-              <Slider
-                className="mt-4"
-                value={[selectedStartMinutes, selectedEndMinutes]}
-                onValueChange={(next) => {
-                  const [rawStart, rawEnd] = next;
-                  if (rawStart == null || rawEnd == null) return;
-                  const snappedStart =
-                    availableFromMinutes +
-                    Math.round(
-                      (rawStart - availableFromMinutes) / minDurationMinutes,
-                    ) *
-                      minDurationMinutes;
-                  const snappedEnd =
-                    availableFromMinutes +
-                    Math.round(
-                      (rawEnd - availableFromMinutes) / minDurationMinutes,
-                    ) *
-                      minDurationMinutes;
-                  const safeStart = Math.max(
-                    availableFromMinutes,
+
+              <span
+                className="shrink-0 text-sm text-muted-foreground"
+                aria-hidden
+              >
+                →
+              </span>
+
+              <div className="relative min-w-0">
+                <Clock className="pointer-events-none absolute left-3 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="time"
+                  step={timeStepSeconds}
+                  min={toHm(
                     Math.min(
-                      snappedStart,
-                      availableToMinutes - minDurationMinutes,
+                      startMinutes + minDurationMinutes,
+                      availableToMinutes,
                     ),
-                  );
-                  const safeEnd = Math.max(
-                    safeStart + minDurationMinutes,
-                    Math.min(snappedEnd, availableToMinutes),
-                  );
-                  setTimeRange([safeStart, safeEnd]);
-                }}
-                min={availableFromMinutes}
-                max={availableToMinutes}
-                step={minDurationMinutes}
-                minStepsBetweenThumbs={1}
-                disabled={
-                  disabledControls || !slotSelectable || !hasValidWindow
-                }
-              />
+                  )}
+                  max={toHm(availableToMinutes)}
+                  value={hasValidWindow ? toHm(endMinutes) : ""}
+                  disabled={
+                    disabledControls || !slotSelectable || !hasValidWindow
+                  }
+                  onChange={(e) => {
+                    const parsed = parseTimeInput(e.target.value);
+                    if (parsed == null) return;
+                    setEndMinutes(
+                      snapEndToGrid(
+                        parsed,
+                        startMinutes,
+                        availableToMinutes,
+                        minDurationMinutes,
+                      ),
+                    );
+                  }}
+                  className={cn(
+                    "h-11 w-full min-w-0 rounded-lg border border-border bg-background py-2 pl-9 pr-2 text-sm font-medium tabular-nums text-foreground shadow-sm outline-none transition-[border-color,box-shadow]",
+                    "focus-visible:border-[#C5A373] focus-visible:ring-2 focus-visible:ring-[#C5A373]/25",
+                    "disabled:cursor-not-allowed disabled:opacity-50",
+                  )}
+                  aria-label="End time"
+                />
+              </div>
+            </div>
+
+            {selectedDuration > 0 ? (
+              <p
+                className={cn(
+                  "mt-2 flex items-center gap-1.5 text-xs",
+                  durationTooShort
+                    ? "text-destructive"
+                    : "text-muted-foreground",
+                )}
+              >
+                <Clock className="size-3" />
+                Duration: {formatDuration(selectedDuration)}
+                {durationTooShort &&
+                  ` (minimum ${formatDuration(minDurationMinutes)})`}
+              </p>
+            ) : !hasValidWindow ? (
+              <p className="mt-2 text-xs text-destructive">
+                No available booking window for this unit.
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="border-t border-border/60 bg-muted/20 px-5 py-4">
+          <div className="space-y-2 text-sm">
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Calendar className="size-3.5" />
+                Date
+              </span>
+              <span className="font-medium text-foreground">
+                {selectedDate
+                  ? new Date(selectedDate + "T12:00:00").toLocaleDateString(
+                      "en-GB",
+                      {
+                        weekday: "short",
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      },
+                    )
+                  : "—"}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Clock className="size-3.5" />
+                Time
+              </span>
+              <span className="text-right font-medium text-foreground">
+                {selectedDuration > 0
+                  ? `${toAmPm(startMinutes)} – ${toAmPm(endMinutes)} (${formatDuration(selectedDuration)})`
+                  : "Select time"}
+              </span>
             </div>
           </div>
-        </Form>
-        {unit ? (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Min duration: {unit.minimumReservationTimeHours} hour(s)
-          </p>
-        ) : null}
-      </section>
 
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-        <h2 className="text-sm font-semibold">Summary</h2>
-        <dl className="mt-3 space-y-1 text-sm">
-          <div className="flex justify-between">
-            <dt className="text-muted-foreground">Date</dt>
-            <dd>{selectedDate || b.booking_date}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt className="text-muted-foreground">Time</dt>
-            <dd>
-              {selectedDurationMinutes > 0
-                ? `${toAmPm(selectedStartMinutes)} – ${toAmPm(selectedEndMinutes)}`
-                : "Select time range"}
-            </dd>
-          </div>
-        </dl>
-        {localError ? (
-          <p className="mt-3 text-sm text-destructive">{localError}</p>
-        ) : null}
-        <Button
-          className="mt-4 w-full"
-          type="button"
-          onClick={() => void handleSave()}
-          disabled={
-            disabledControls ||
-            !!bookingDateErrors.bookingDate ||
-            !hasValidWindow ||
-            !slotSelectable ||
-            selectedDurationMinutes <= 0
-          }
-        >
-          {updateMutation.isPending ? "Saving…" : "Save changes"}
-        </Button>
-        <Button asChild variant="outline" className="mt-2 w-full">
-          <Link to={`/bookings/${b.id}`}>Back to booking</Link>
-        </Button>
-      </div>
+          {localError ? (
+            <p className="mt-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+              {localError}
+            </p>
+          ) : null}
+
+          <Button
+            className="mt-4 h-12 w-full bg-[#E7AE59] text-base font-semibold text-white hover:bg-[#D49A42]"
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={
+              disabledControls ||
+              !!bookingDateErrors.bookingDate ||
+              !hasValidWindow ||
+              !slotSelectable ||
+              selectedDuration <= 0 ||
+              durationTooShort
+            }
+          >
+            {updateMutation.isPending ? "Saving…" : "Save changes"}
+          </Button>
+          <Button asChild variant="outline" className="mt-2 w-full">
+            <Link to={`/bookings/${b.id}`}>Cancel</Link>
+          </Button>
+        </div>
+      </section>
     </div>
   );
 }

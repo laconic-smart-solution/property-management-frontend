@@ -135,7 +135,7 @@ export function FloorDetailPage() {
       floorId: floorId ?? -1,
     };
     const q = search.trim();
-    if (q) filter.name = q;
+    if (q) filter.keyword = q;
     if (typeFilter !== "ALL") {
       const id = Number(typeFilter);
       if (Number.isFinite(id)) filter.unitTypeId = id;

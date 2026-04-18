@@ -6,10 +6,19 @@ import {
   Calendar,
   Clock,
   Hash,
-  Pencil,
+  MapPin,
+  Receipt,
   XCircle,
 } from "lucide-react";
-import { Button, cn, showToast, Skeleton } from "@repo/ui";
+import {
+  Button,
+  cn,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  showToast,
+  Skeleton,
+} from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 import type { CustomerBooking } from "@repo/booking-reservation";
 import { ConfirmAlertDialog } from "@customer-app/components/ConfirmAlertDialog";
@@ -97,18 +106,23 @@ export function BookingDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-8 w-48" />
-        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          <Skeleton className="h-40 w-full rounded-none md:h-48" />
-          <div className="space-y-4 p-5">
-            <Skeleton className="h-6 w-2/3" />
-            <Skeleton className="h-4 w-1/2" />
+      <div className="space-y-6 pb-8">
+        <Skeleton className="h-8 w-32" />
+        <div className="h-64 w-full animate-pulse rounded-2xl border border-border bg-muted" />
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+          <div className="flex justify-between gap-3">
+            <Skeleton className="h-8 w-40" />
+            <Skeleton className="h-9 w-28" />
           </div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Skeleton className="h-28 rounded-2xl" />
-          <Skeleton className="h-28 rounded-2xl" />
+          <Skeleton className="h-9 w-3/4 max-w-sm" />
+          <Skeleton className="h-4 w-full max-w-md" />
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-10 w-32" />
+            <Skeleton className="h-10 w-28" />
+          </div>
+          <Skeleton className="h-px w-full" />
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-40 w-full rounded-xl" />
         </div>
       </div>
     );
@@ -166,7 +180,7 @@ export function BookingDetailPage() {
   const spaceTitle = space?.name?.trim() || `Unit ${b.unit_id}`;
 
   return (
-    <div className="mx-auto  space-y-6 pb-8">
+    <div className="mx-auto space-y-6 pb-8">
       <Button
         asChild
         variant="ghost"
@@ -179,182 +193,176 @@ export function BookingDetailPage() {
         </Link>
       </Button>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        <div className="border-b border-border bg-muted/20 px-5 py-5 sm:px-8 sm:py-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 gap-y-2">
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold tracking-wide ring-1",
-                  statusBadgeClass(b.status),
-                )}
-              >
-                {statusLabel}
+      <div className="overflow-hidden rounded-2xl border border-border shadow-sm">
+        <UnitImageHeroDialog
+          imageUrls={unitImageUrls}
+          spaceTitle={spaceTitle}
+          isLoading={imagesLoading}
+          variant="gallery"
+        />
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6 md:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 gap-y-2">
+            <span
+              className={cn(
+                "inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold tracking-wide ring-1",
+                statusBadgeClass(b.status),
+              )}
+            >
+              {statusLabel}
+            </span>
+            <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+              <Hash className="size-3.5 shrink-0 opacity-70" />
+              <span className="truncate font-mono text-xs sm:text-sm">
+                {refDisplay}
               </span>
-              <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-                <Hash className="size-3.5 shrink-0 opacity-70" />
-                <span className="truncate font-mono text-xs sm:text-sm">
-                  {refDisplay}
-                </span>
-              </span>
-            </div>
-            {statusAllowsManageUI ? (
-              <div className="flex shrink-0 items-center gap-1.5">
-                {canRequestChanges ? (
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="icon"
-                    className="size-9 shrink-0"
-                    title="Modify booking"
-                  >
-                    <Link
-                      to={`/bookings/${b.id}/modify`}
-                      aria-label="Modify booking"
-                    >
-                      <Pencil className="size-4" />
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="size-9 shrink-0"
-                    disabled
-                    title={manageBlockReason ?? "Modify unavailable"}
-                    aria-label="Modify booking"
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
-                )}
+            </span>
+          </div>
+          {b.status === "CONFIRMED" ? (
+            <Popover>
+              <PopoverTrigger asChild>
                 <Button
                   type="button"
                   variant="outline"
-                  size="icon"
-                  className="size-9 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  disabled={!canRequestChanges}
-                  title={
-                    canRequestChanges
-                      ? "Cancel booking"
-                      : (manageBlockReason ?? "Cancel unavailable")
-                  }
-                  aria-label="Cancel booking"
-                  onClick={() => setCancelOpen(true)}
+                  size="sm"
+                  className="shrink-0 gap-1.5"
                 >
-                  <XCircle className="size-4" />
+                  <Receipt className="size-3.5" />
+                  View invoice
                 </Button>
-              </div>
-            ) : null}
-          </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Booking details
-          </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Review your reservation, schedule, and total before your visit.
-          </p>
-          {!statusAllowsManageUI ? (
-            <p className="mt-3 text-xs text-muted-foreground">
-              This booking can no longer be changed.
-            </p>
-          ) : manageBlockReason ? (
-            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-              {manageBlockReason}
-            </p>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="w-[min(calc(100vw-1.5rem),22rem)] p-4"
+              >
+                <BookingInvoiceSection
+                  bookingReferenceDisplay={refDisplay}
+                  invoice={invoice}
+                  invoiceLoading={invoiceQuery.isPending}
+                  checkoutInvoiceMutation={checkoutInvoiceMutation}
+                  variant="popover"
+                />
+              </PopoverContent>
+            </Popover>
           ) : null}
         </div>
 
-        <div className="grid gap-0 md:grid-cols-[minmax(0,260px)_1fr] md:items-stretch">
-          <div className="border-b border-border bg-muted/20 p-4 sm:p-5 md:border-b-0 md:border-r">
-            <div className="overflow-hidden rounded-xl border border-border bg-background">
-              <UnitImageHeroDialog
-                imageUrls={unitImageUrls}
-                spaceTitle={spaceTitle}
-                isLoading={imagesLoading}
-                wrapperClassName="group relative block w-full overflow-hidden rounded-xl"
-                previewImgClassName="aspect-5/4 w-full object-cover transition-transform duration-200 group-hover:scale-[1.01]"
-                skeletonClassName="aspect-5/4 min-h-48 w-full rounded-none border-0"
-                className="rounded-none border-0"
-              />
+        <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Booking details
+        </h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Review your reservation, schedule, and total before your visit.
+        </p>
+
+        {!statusAllowsManageUI ? (
+          <p className="mt-3 text-xs text-muted-foreground">
+            This booking can no longer be changed.
+          </p>
+        ) : manageBlockReason ? (
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+            {manageBlockReason}
+          </p>
+        ) : null}
+
+        {statusAllowsManageUI ? (
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            {canRequestChanges ? (
+              <Button asChild variant="outline" className="w-full sm:w-auto">
+                <Link to={`/bookings/${b.id}/modify`}>Modify booking</Link>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full sm:w-auto"
+                disabled
+                title={manageBlockReason ?? "Modify unavailable"}
+              >
+                Modify booking
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
+              disabled={!canRequestChanges}
+              title={
+                canRequestChanges
+                  ? "Cancel booking"
+                  : (manageBlockReason ?? "Cancel unavailable")
+              }
+              onClick={() => setCancelOpen(true)}
+            >
+              Cancel booking
+            </Button>
+          </div>
+        ) : null}
+
+        <div className="my-6 h-px w-full bg-border" />
+
+        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          Space
+        </p>
+        <p className="mt-1 text-xl font-semibold text-foreground">
+          {spaceTitle}
+        </p>
+        {space ? (
+          <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
+            <MapPin className="mt-0.5 size-3.5 shrink-0" />
+            <span>
+              {space.projectName} · {space.buildingName} · {space.floorLabel}
+            </span>
+          </p>
+        ) : null}
+
+        <div className="mt-5  overflow-hidden rounded-xl">
+          <div className="flex items-start gap-3  py-3 ">
+            <Clock className="mt-0.5 size-4 shrink-0 text-primary/80" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium text-muted-foreground">Time</p>
+              <p className="mt-0.5 text-sm font-semibold text-foreground">
+                {b.slots.length > 0 ? formatSlotsRangeAmPm(b.slots) : "—"}
+              </p>
             </div>
           </div>
-          <div className="flex flex-col justify-center p-4 sm:p-6 md:p-8">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Space
-            </p>
-            <p className="mt-1 text-xl font-semibold text-foreground">
-              {spaceTitle}
-            </p>
-            {space ? (
-              <p className="mt-1 text-sm text-muted-foreground">
-                {space.projectName} · {space.buildingName} · {space.floorLabel}
+          <div className="flex items-start gap-3  py-3 ">
+            <Calendar className="mt-0.5 size-4 shrink-0 text-primary/80" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium text-muted-foreground">Date</p>
+              <p className="mt-0.5 text-sm font-semibold text-foreground">
+                {formatBookingDateLabel(b.booking_date)}
               </p>
-            ) : null}
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <Clock className="size-4 shrink-0 text-primary/80" />
-              <span>
-                {b.slots.length > 0 ? (
-                  <span className="font-medium text-foreground">
-                    {formatSlotsRangeAmPm(b.slots)}
-                  </span>
-                ) : (
-                  "—"
-                )}
-              </span>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Local date for your booking
+              </p>
             </div>
-            {b.need_approval ? (
-              <p className="mt-4 rounded-lg border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
-                This booking may require manager approval before it is
-                confirmed.
+          </div>
+          <div className="flex items-start gap-3  py-3 ">
+            <Banknote className="mt-0.5 size-4 shrink-0 text-primary/80" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium text-muted-foreground">Total</p>
+              <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
+                ฿
+                {b.total_price.toLocaleString(undefined, {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 2,
+                })}
+                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                  {b.currency_code}
+                </span>
               </p>
-            ) : null}
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Calendar className="size-4" />
-            </span>
-            <h2 className="text-sm font-semibold text-foreground">Schedule</h2>
-          </div>
-          <p className="mt-4 text-lg font-medium text-foreground">
-            {formatBookingDateLabel(b.booking_date)}
+        {b.need_approval ? (
+          <p className="mt-4 rounded-lg border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
+            This booking may require manager approval before it is confirmed.
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Local date for your booking
-          </p>
-        </section>
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Banknote className="size-4" />
-            </span>
-            <h2 className="text-sm font-semibold text-foreground">Pricing</h2>
-          </div>
-          <p className="mt-4 text-lg font-medium tabular-nums text-foreground">
-            ฿
-            {b.total_price.toLocaleString(undefined, {
-              minimumFractionDigits: 0,
-              maximumFractionDigits: 2,
-            })}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Total · {b.currency_code}
-          </p>
-        </section>
+        ) : null}
       </div>
-
-      {b.status === "CONFIRMED" ? (
-        <BookingInvoiceSection
-          bookingReferenceDisplay={refDisplay}
-          invoice={invoice}
-          invoiceLoading={invoiceQuery.isPending}
-          checkoutInvoiceMutation={checkoutInvoiceMutation}
-        />
-      ) : null}
 
       <ConfirmAlertDialog
         open={cancelOpen}
