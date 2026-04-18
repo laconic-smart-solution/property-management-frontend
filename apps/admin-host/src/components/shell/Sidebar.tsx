@@ -37,10 +37,74 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        "flex h-full flex-col border-r border-stone-700 bg-stone-900 text-stone-300 transition-[width] duration-200 ease-out",
+        "flex h-full shrink-0 flex-col border-r border-stone-700 bg-stone-900 text-stone-300 transition-[width] duration-200 ease-out",
         collapsed ? "w-[72px]" : "w-64",
       )}
     >
+      <div
+        className={cn(
+          "relative border-b border-stone-800 px-2 py-3",
+          collapsed && "flex justify-center",
+        )}
+        title={collapsed ? profileTitle : undefined}
+      >
+        <div
+          className={cn(
+            "flex items-center gap-3 rounded-md px-2 py-2",
+            collapsed ? "justify-center px-0 py-1" : "pr-9",
+          )}
+        >
+          {avatarSrc ? (
+            <img
+              src={avatarSrc}
+              alt=""
+              className="size-10 shrink-0 rounded-full object-cover ring-2 ring-stone-700"
+            />
+          ) : (
+            <span
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-stone-700 text-xs font-semibold text-stone-100"
+              aria-hidden
+            >
+              {initialsFromName(displayName)}
+            </span>
+          )}
+          {!collapsed ? (
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-stone-100">
+                {displayName}
+              </p>
+              {displayEmail ? (
+                <p className="truncate text-xs text-stone-500">
+                  {displayEmail}
+                </p>
+              ) : user?.role ? (
+                <p className="truncate text-xs text-stone-500 capitalize">
+                  {user.role}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        <button
+          type="button"
+          onClick={onToggle}
+          className={cn(
+            "absolute right-0 top-1/2 z-20 flex size-7 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full  bg-stone-800 text-stone-200 shadow-md transition-colors",
+            "hover:border-primary/50 hover:bg-stone-700 hover:text-primary",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-stone-900",
+          )}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? (
+            <ChevronRight className="size-3.5" aria-hidden />
+          ) : (
+            <ChevronLeft className="size-3.5" aria-hidden />
+          )}
+        </button>
+      </div>
+
       <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-3">
         {mainNav.map((item) => (
           <NavLink
@@ -83,69 +147,16 @@ export function Sidebar({
           </NavLink>
         ))}
       </nav>
+
       <div className="border-t border-stone-800 p-2">
-        <div
-          className={cn(
-            "mb-2 flex items-center gap-3 rounded-md px-2 py-2",
-            collapsed && "justify-center py-3",
-          )}
-          title={collapsed ? profileTitle : undefined}
-        >
-          {avatarSrc ? (
-            <img
-              src={avatarSrc}
-              alt=""
-              className="size-10 shrink-0 rounded-full object-cover ring-2 ring-stone-700"
-            />
-          ) : (
-            <span
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-stone-700 text-xs font-semibold text-stone-100"
-              aria-hidden
-            >
-              {initialsFromName(displayName)}
-            </span>
-          )}
-          {!collapsed ? (
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-stone-100">
-                {displayName}
-              </p>
-              {displayEmail ? (
-                <p className="truncate text-xs text-stone-500">
-                  {displayEmail}
-                </p>
-              ) : user?.role ? (
-                <p className="truncate text-xs text-stone-500 capitalize">
-                  {user.role}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
         <button
           type="button"
           onClick={() => signOutAndRedirect()}
-          className="mb-2 flex w-full items-center justify-center gap-2 rounded-md px-2 py-3 text-sm font-medium text-stone-400 hover:bg-stone-800 hover:text-red-300"
+          className="flex w-full items-center justify-center gap-2 rounded-md px-2 py-3 text-sm font-medium text-stone-400 hover:bg-stone-800 hover:text-red-300"
           title={collapsed ? "Log out" : undefined}
         >
           <LogOut className="size-5 shrink-0" aria-hidden />
           {!collapsed ? <span>Log out</span> : null}
-        </button>
-        <button
-          type="button"
-          onClick={onToggle}
-          className="flex w-full items-center justify-center gap-2 rounded-md px-2 py-2 text-sm font-medium text-stone-400 hover:bg-stone-800 hover:text-stone-100"
-          aria-expanded={!collapsed}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {collapsed ? (
-            <ChevronRight className="size-5" aria-hidden />
-          ) : (
-            <>
-              <ChevronLeft className="size-5" aria-hidden />
-              <span>Collapse</span>
-            </>
-          )}
         </button>
       </div>
     </aside>
