@@ -99,9 +99,19 @@ export function ExploreBuildingsListPage() {
       const pn = project?.name?.trim().toLowerCase() ?? "";
       const cn = city?.name?.trim().toLowerCase() ?? "";
       const ctry = city?.countryName?.trim().toLowerCase() ?? "";
-      return name.includes(q) || pn.includes(q) || cn.includes(q) || ctry.includes(q);
+      return (
+        name.includes(q) || pn.includes(q) || cn.includes(q) || ctry.includes(q)
+      );
     });
-  }, [buildingsQ.data, search, status, countryId, cityId, projectById, cityById]);
+  }, [
+    buildingsQ.data,
+    search,
+    status,
+    countryId,
+    cityId,
+    projectById,
+    cityById,
+  ]);
 
   const loading =
     buildingsQ.isPending || projectsQ.isPending || citiesQ.isPending;
@@ -113,7 +123,7 @@ export function ExploreBuildingsListPage() {
   const errorMessage = err ? extractApiErrorMessage(err) : null;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-8 sm:px-6">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-8 sm:px-6 min-h-screen">
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
           Buildings
@@ -154,7 +164,9 @@ export function ExploreBuildingsListPage() {
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No buildings match your filters.</p>
+        <p className="text-sm text-muted-foreground">
+          No buildings match your filters.
+        </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((b) => {
@@ -163,7 +175,9 @@ export function ExploreBuildingsListPage() {
             const project = pid != null ? projectById.get(pid) : undefined;
             const cid = project?.cityId;
             const city = cid != null ? cityById.get(cid) : undefined;
-            const loc = [city?.name, city?.countryName].filter(Boolean).join(", ");
+            const loc = [city?.name, city?.countryName]
+              .filter(Boolean)
+              .join(", ");
             const canOpen = typeof id === "number" && Number.isFinite(id);
             return (
               <article
@@ -191,7 +205,9 @@ export function ExploreBuildingsListPage() {
                 ) : null}
                 {canOpen ? (
                   <Button asChild size="sm" className="mt-3 w-full">
-                    <Link to={`/explore/buildings/${id}/units`}>View units</Link>
+                    <Link to={`/explore/buildings/${id}/units`}>
+                      View units
+                    </Link>
                   </Button>
                 ) : (
                   <Button size="sm" className="mt-3 w-full" disabled>

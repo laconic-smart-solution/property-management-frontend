@@ -95,7 +95,7 @@ export function ExploreProjectsListPage() {
   const errorMessage = err ? extractApiErrorMessage(err) : null;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-8 sm:px-6">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-8 sm:px-6 min-h-screen">
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
           Projects
@@ -136,13 +136,17 @@ export function ExploreProjectsListPage() {
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No projects match your filters.</p>
+        <p className="text-sm text-muted-foreground">
+          No projects match your filters.
+        </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((p) => {
             const id = p.id;
             const city = p.cityId != null ? cityById.get(p.cityId) : undefined;
-            const loc = [city?.name, city?.countryName].filter(Boolean).join(", ");
+            const loc = [city?.name, city?.countryName]
+              .filter(Boolean)
+              .join(", ");
             const canOpen = typeof id === "number" && Number.isFinite(id);
             return (
               <article
