@@ -15,7 +15,6 @@ import { useCustomerLeaseContractsPage } from "@customer-app/shared/queries/cust
 const links = [
   { to: "/profile/edit", label: "Edit profile" },
   { to: "/profile/documents", label: "My documents" },
-  { to: "/profile/payment-methods", label: "Payment methods" },
   { to: "/profile/notifications", label: "Notification settings" },
   { to: "/leases", label: "My leases" },
 ] as const;

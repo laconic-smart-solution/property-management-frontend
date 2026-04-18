@@ -15,6 +15,11 @@
  *   const html = buildLeaseHtml(leaseData);
  */
 
+import {
+  buildLeasePaymentDetailsHtml,
+  formatPaymentMethodsLine,
+} from "./lease-payment-html";
+
 // ── Types ──────────────────────────────────────────────────────────
 
 export interface LeaseParty {
@@ -552,9 +557,9 @@ export function buildLeaseHtml(data: LeaseFormData): string {
         <span class="subsection-num">3.4</span>Payment Method
       </div>
       <div class="body">
-        ${rent.paymentMethods?.length ? escapeHtml(rent.paymentMethods.join(", ")) : "—"}
+        ${escapeHtml(formatPaymentMethodsLine(rent.paymentMethods))}
       </div>
-      ${rent.bankDetails ? `<div class="body">Bank Details: ${escapeHtml(val(rent.bankDetails))}</div>` : ""}
+      ${buildLeasePaymentDetailsHtml(rent.paymentMethods, rent.bankDetails)}
     
       <div class="subsection-head">
         <span class="subsection-num">3.5</span>Utilities and Additional Charges

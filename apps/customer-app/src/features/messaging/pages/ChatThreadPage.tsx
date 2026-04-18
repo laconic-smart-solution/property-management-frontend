@@ -33,7 +33,9 @@ export function ChatThreadPage() {
   useChatRoomReset(roomId);
 
   const wsUrl =
-    websocketServerURL.trim() && roomId ? buildChatWebSocketUrl(websocketServerURL, roomId) : null;
+    websocketServerURL.trim() && roomId
+      ? buildChatWebSocketUrl(websocketServerURL, roomId)
+      : null;
 
   const { send } = useChatSocket({
     url: wsUrl,
@@ -55,7 +57,11 @@ export function ChatThreadPage() {
     });
   };
 
-  const handleEdit = (messageId: number, newMessage: string, senderId: number) => {
+  const handleEdit = (
+    messageId: number,
+    newMessage: string,
+    senderId: number,
+  ) => {
     send({
       messageId,
       message: newMessage,
@@ -84,13 +90,15 @@ export function ChatThreadPage() {
     <div className="flex min-h-[70vh] min-w-0 flex-col rounded-2xl border border-border bg-card">
       <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
         <Button asChild variant="ghost" size="icon" className="shrink-0">
-          <Link to="/messages" aria-label="Back">
+          <Link to="/dashboard" aria-label="Back">
             <ArrowLeft className="size-5" />
           </Link>
         </Button>
         <div className="min-w-0">
           <p className="font-semibold">Property support</p>
-          <p className="truncate text-xs text-muted-foreground">Chat with your admin team</p>
+          <p className="truncate text-xs text-muted-foreground">
+            Chat with your admin team
+          </p>
         </div>
       </div>
 
@@ -98,6 +106,7 @@ export function ChatThreadPage() {
         <ChatMessageViewport
           roomId={roomId}
           currentUserId={currentUserId}
+          currentUserAuthServerUserId={session?.user.id}
           historyMessages={historyMessages}
           isLoadingInitial={isLoadingMessages}
           isErrorInitial={isErrorMessages}
@@ -107,7 +116,11 @@ export function ChatThreadPage() {
         />
       </div>
 
-      <ChatComposer currentUserId={currentUserId} sendMessage={sendText} className="border-t border-border" />
+      <ChatComposer
+        currentUserId={currentUserId}
+        sendMessage={sendText}
+        className="border-t border-border"
+      />
     </div>
   );
 }

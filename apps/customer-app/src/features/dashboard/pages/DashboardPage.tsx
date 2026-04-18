@@ -1,5 +1,11 @@
 import { useMemo, useState } from "react";
-import { Calendar, CreditCard, Plus, Wrench } from "lucide-react";
+import {
+  Calendar,
+  CreditCard,
+  MessageSquare,
+  Plus,
+  Wrench,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@repo/ui";
 import type { CustomerBooking } from "@repo/booking-reservation";
@@ -45,7 +51,7 @@ const quickActions = [
   { to: "/explore/units", label: "Book a space", icon: Plus },
   { to: "/bookings", label: "My bookings", icon: Calendar },
   { to: "/leases", label: "Leases & maintenance", icon: Wrench },
-  { to: "/billing", label: "Payments", icon: CreditCard },
+  { to: "/messages", label: "Chat with support", icon: MessageSquare },
 ] as const;
 
 export function DashboardPage() {
@@ -271,7 +277,9 @@ export function DashboardPage() {
               </p>
             </>
           ) : (
-            <p className="mt-1 text-sm text-muted-foreground">No lease on file</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              No lease on file
+            </p>
           )}
         </div>
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">

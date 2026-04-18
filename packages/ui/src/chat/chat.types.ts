@@ -22,6 +22,8 @@ export type ChatMessage = {
   message: string;
   file: string | null;
   sender: ChatMessageSender;
+  /** Stable identity from auth (socket / API); preferred over numeric `senderId` for `isMe`. */
+  senderAuthServerUserId?: string | null;
   createdAt: string;
   status: ChatWireMessageStatus;
   /** Raw socket field; UI only treats `CHAT_ROOM_UPDATED` as a system line. */

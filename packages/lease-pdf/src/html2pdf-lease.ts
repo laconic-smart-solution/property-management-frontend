@@ -23,7 +23,11 @@ function pdfOptions(filename: string) {
       logging: false,
       backgroundColor: "#ffffff",
     },
-    jsPDF: { unit: "mm" as const, format: "a4" as const, orientation: "portrait" as const },
+    jsPDF: {
+      unit: "mm" as const,
+      format: "a4" as const,
+      orientation: "portrait" as const,
+    },
   };
 }
 
@@ -31,15 +35,15 @@ function pdfOptions(filename: string) {
 function createHiddenLeasePdfRoot(html: string): HTMLDivElement {
   const container = document.createElement("div");
   container.setAttribute("aria-hidden", "true");
-  container.style.cssText = [
-    "position:fixed",
-    "left:-10000px",
-    "top:0",
-    "width:210mm",
-    "box-sizing:border-box",
-    "padding:20mm 18mm 25mm 18mm",
-    "pointer-events:none",
-  ].join(";");
+  // container.style.cssText = [
+  //   "position:fixed",
+  //   "left:-10000px",
+  //   "top:0",
+  //   "width:210mm",
+  //   "box-sizing:border-box",
+  //   "padding:20mm 18mm 25mm 18mm",
+  //   "pointer-events:none",
+  // ].join(";");
   container.innerHTML = html;
   document.body.appendChild(container);
   return container;
@@ -60,7 +64,9 @@ async function withHiddenLeaseRoot(
 /**
  * Builds a PDF {@link Blob} from lease form data (same html2pdf pipeline as {@link downloadLeasePdf}).
  */
-export async function renderLeaseFormToPdfBlob(data: LeaseFormData): Promise<Blob> {
+export async function renderLeaseFormToPdfBlob(
+  data: LeaseFormData,
+): Promise<Blob> {
   let blob!: Blob;
   await withHiddenLeaseRoot(data, async (container) => {
     blob = (await html2pdfWorker()
@@ -72,8 +78,12 @@ export async function renderLeaseFormToPdfBlob(data: LeaseFormData): Promise<Blo
 }
 
 /** Client-side PDF download — hidden `div` + html2pdf. */
-export async function downloadLeasePdf(data: LeaseFormData, filename: string): Promise<void> {
+export async function downloadLeasePdf(
+  data: LeaseFormData,
+  filename: string,
+): Promise<void> {
   await withHiddenLeaseRoot(data, async (container) => {
-    await html2pdfWorker().set(pdfOptions(filename)).from(container).save(filename);
+    await new Promise((r) => setTimeout(r, 100)); // let DOM paint
+    await html2pdf().set(pdfOptions(filename)).from(container).save();
   });
 }

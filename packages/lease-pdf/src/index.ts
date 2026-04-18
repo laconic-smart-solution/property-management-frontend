@@ -16,4 +16,7 @@ export { downloadLeasePdf, renderLeaseFormToPdfBlob } from "./html2pdf-lease";
 export type { LeaseAgreementPreviewDialogProps } from "./LeaseAgreementPreviewDialog";
 export { LeaseAgreementPreviewDialog } from "./LeaseAgreementPreviewDialog";
 
+export type { LeaseAgreementPreviewScreenProps } from "./LeaseAgreementPreviewScreen";
+export { LeaseAgreementPreviewScreen } from "./LeaseAgreementPreviewScreen";
+
 export { parseLeaseFormJsonForPdf } from "./parse-lease-form-json";

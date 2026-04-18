@@ -1,6 +1,10 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, Check } from "lucide-react";
 import { Button } from "@repo/ui";
+import {
+  LandingUnitsShowcase,
+  LandingUnitsShowcaseFooter,
+} from "@customer-app/features/landing/components/LandingUnitsShowcase";
 import { TENANT_CAPABILITY_GROUPS } from "@customer-app/features/landing/lib/landing-content";
 
 export function LandingPage() {
@@ -15,8 +19,9 @@ export function LandingPage() {
             Your workspace, bookings, and services — in one calm, modern app.
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">
-            Built from the same capability model as the platform: reservations, billing,
-            maintenance, messaging, and account tools — without the admin noise.
+            Built from the same capability model as the platform: reservations,
+            payments on bookings, maintenance, messaging, and account tools — without
+            the admin noise.
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
             <Button size="lg" asChild>
@@ -28,6 +33,23 @@ export function LandingPage() {
               <Link to="/explore/units">Browse spaces</Link>
             </Button>
           </div>
+        </div>
+      </section>
+
+      <section
+        id="spaces"
+        className="scroll-mt-20 border-b border-border bg-background px-4 py-16 sm:px-6 sm:py-24"
+      >
+        <div className="mx-auto max-w-6xl">
+          <h2 className="text-center text-3xl font-bold text-foreground">
+            Explore available spaces
+          </h2>
+          <p className="mx-auto mt-3 max-w-2xl text-center text-muted-foreground">
+            Live units from our catalog — open any space to see details. Sign in when
+            you&apos;re ready to book.
+          </p>
+          <LandingUnitsShowcase />
+          <LandingUnitsShowcaseFooter />
         </div>
       </section>
 
@@ -64,17 +86,17 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section id="pricing" className="scroll-mt-20 border-t border-border bg-muted/20 px-4 py-16 sm:px-6 sm:py-24">
+      <section id="access" className="scroll-mt-20 border-t border-border bg-muted/20 px-4 py-16 sm:px-6 sm:py-24">
         <div className="mx-auto max-w-3xl text-center">
           <h2 className="text-3xl font-bold text-foreground">Simple access</h2>
           <p className="mt-3 text-muted-foreground">
-            This demo uses dummy data. Production pricing and plans will come from your operator.
+            This demo uses dummy data. Production plans and access rules will come from your operator.
           </p>
           <div className="mt-10 rounded-2xl border border-border bg-card p-8 shadow-sm">
             <p className="text-sm font-medium text-primary">Member access</p>
             <p className="mt-2 text-4xl font-bold">Included with your lease</p>
             <p className="mt-2 text-sm text-muted-foreground">
-              Book spaces, pay invoices, request service, and message your property team.
+              Book spaces, pay from your bookings, request service, and message your property team.
             </p>
             <Button className="mt-8" size="lg" asChild>
               <Link to="/dashboard">Open the app</Link>

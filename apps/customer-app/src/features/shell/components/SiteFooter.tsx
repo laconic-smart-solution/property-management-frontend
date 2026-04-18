@@ -1,15 +1,4 @@
-import {
-  Apple,
-  ChevronDown,
-  ChevronRight,
-  Facebook,
-  Globe,
-  Instagram,
-  Linkedin,
-  MapPin,
-  Play,
-  Twitter,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, Globe, MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -24,30 +13,10 @@ type FooterSection = {
 
 const MARKETING_SECTIONS: FooterSection[] = [
   {
-    title: "Product",
-    links: [
-      { label: "Explore spaces", to: "/explore/units" },
-      { label: "Book a space", to: "/explore/units" },
-      { label: "For members", to: "/dashboard" },
-      { label: "Pricing", to: "/#pricing" },
-    ],
-  },
-  {
     title: "Company",
     links: [
       { label: "About us", to: "/about" },
-      { label: "Careers", to: "/careers" },
-      { label: "Blog", to: "/blog" },
-      { label: "Partners", to: "/partners" },
-    ],
-  },
-  {
-    title: "Resources",
-    links: [
-      { label: "Help center", to: "/help" },
       { label: "Contact us", to: "/contact" },
-      { label: "FAQ", to: "/faq" },
-      { label: "Community", to: "/community" },
     ],
   },
   {
@@ -73,35 +42,15 @@ function FooterLink({ to, children }: { to: string; children: ReactNode }) {
   );
 }
 
-function SocialLink({
-  href,
-  icon: Icon,
-  label,
-}: {
-  href: string;
-  icon: typeof Instagram;
-  label: string;
-}) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={label}
-      className="flex size-9 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-500 transition-all hover:border-[#E7AE59] hover:bg-[#FDF6EB] hover:text-[#8B6520]"
-    >
-      <Icon className="size-4" />
-    </a>
-  );
-}
-
 function BrandLogo() {
   return (
     <Link to="/" className="flex items-center gap-2">
       <div className="flex size-8 items-center justify-center rounded-lg bg-[#E7AE59]">
         <span className="text-sm font-bold text-white">P</span>
       </div>
-      <span className="text-base font-semibold text-stone-900">PropManager</span>
+      <span className="text-base font-semibold text-stone-900">
+        PropManager
+      </span>
     </Link>
   );
 }
@@ -111,43 +60,15 @@ function MarketingFooterDesktop() {
     <footer className="hidden border-t border-stone-200 bg-stone-50 lg:block">
       <div className="mx-auto max-w-7xl px-6 py-12 lg:px-8 lg:py-16">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-5">
             <BrandLogo />
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-stone-500">
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-stone-500">
               Your workspace, beautifully managed. Book, manage, and pay for
               co-working spaces, meeting rooms, and private offices with ease.
             </p>
-            <div className="mt-6 flex gap-2">
-              <a href="#" className="inline-block">
-                <div className="rounded-lg border border-stone-200 bg-white px-3 py-2 transition-colors hover:border-stone-300">
-                  <div className="flex items-center gap-2">
-                    <Apple className="size-5 text-stone-900" />
-                    <div className="text-left">
-                      <p className="text-[9px] text-stone-500">Download on</p>
-                      <p className="text-xs font-semibold text-stone-900">
-                        App Store
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </a>
-              <a href="#" className="inline-block">
-                <div className="rounded-lg border border-stone-200 bg-white px-3 py-2 transition-colors hover:border-stone-300">
-                  <div className="flex items-center gap-2">
-                    <Play className="size-5 text-stone-900" />
-                    <div className="text-left">
-                      <p className="text-[9px] text-stone-500">Get it on</p>
-                      <p className="text-xs font-semibold text-stone-900">
-                        Google Play
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </a>
-            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:col-span-8">
+          <div className="grid grid-cols-2 gap-8 sm:max-w-md lg:col-span-7 lg:max-w-none lg:justify-end">
             {MARKETING_SECTIONS.map((section) => (
               <div key={section.title}>
                 <h3 className="text-[11px] font-semibold uppercase tracking-widest text-stone-400">
@@ -165,19 +86,7 @@ function MarketingFooterDesktop() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-6 border-t border-stone-200 pt-8 lg:flex-row lg:items-center">
-          <div>
-            <h3 className="text-[11px] font-semibold uppercase tracking-widest text-stone-400">
-              Stay connected
-            </h3>
-            <div className="mt-3 flex items-center gap-2">
-              <SocialLink href="#" icon={Instagram} label="Instagram" />
-              <SocialLink href="#" icon={Facebook} label="Facebook" />
-              <SocialLink href="#" icon={Twitter} label="Twitter / X" />
-              <SocialLink href="#" icon={Linkedin} label="LinkedIn" />
-            </div>
-          </div>
-
+        <div className="mt-10 border-t border-stone-200 pt-8">
           <div className="w-full max-w-sm">
             <h3 className="text-[11px] font-semibold uppercase tracking-widest text-stone-400">
               Get updates
@@ -205,11 +114,14 @@ function MarketingFooterDesktop() {
             reserved.
           </p>
           <div className="flex items-center gap-4">
-            <button className="flex items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-600 transition-colors hover:border-stone-300">
+            {/* <button
+              type="button"
+              className="flex items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-600 transition-colors hover:border-stone-300"
+            >
               <Globe className="size-3 text-stone-400" />
               <span>English</span>
               <ChevronDown className="size-3 text-stone-400" />
-            </button>
+            </button> */}
             <div className="flex items-center gap-1 text-xs text-stone-400">
               <MapPin className="size-3" />
               <span>Made in Bangkok</span>
@@ -225,12 +137,14 @@ function MarketingFooterMobile() {
   return (
     <footer className="border-t border-stone-200 bg-stone-50 lg:hidden">
       <div className="px-6 py-8">
-        <div className="flex items-center gap-2">
+        <Link to="/" className="flex items-center gap-2">
           <div className="flex size-7 items-center justify-center rounded-lg bg-[#E7AE59]">
             <span className="text-xs font-bold text-white">P</span>
           </div>
-          <span className="text-sm font-semibold text-stone-900">PropManager</span>
-        </div>
+          <span className="text-sm font-semibold text-stone-900">
+            PropManager
+          </span>
+        </Link>
 
         <div className="mt-6 divide-y divide-stone-200">
           {MARKETING_SECTIONS.map((section) => (
@@ -257,12 +171,6 @@ function MarketingFooterMobile() {
           ))}
         </div>
 
-        <div className="mt-6 flex items-center gap-2">
-          <SocialLink href="#" icon={Instagram} label="Instagram" />
-          <SocialLink href="#" icon={Facebook} label="Facebook" />
-          <SocialLink href="#" icon={Twitter} label="Twitter" />
-        </div>
-
         <p className="mt-6 text-[11px] text-stone-400">
           © {new Date().getFullYear()} PropManager Co., Ltd.
         </p>
@@ -276,10 +184,13 @@ function AppFooter() {
     <footer className="hidden border-t border-stone-100 bg-white lg:block">
       <div className="mx-auto max-w-7xl px-6 py-4 lg:px-8">
         <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4 text-xs text-stone-400">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-400">
             <span>© {new Date().getFullYear()} PropManager</span>
-            <span className="text-stone-200">·</span>
-            <Link to="/terms" className="transition-colors hover:text-stone-600">
+            <span className="hidden text-stone-200 sm:inline">·</span>
+            <Link
+              to="/terms"
+              className="transition-colors hover:text-stone-600"
+            >
               Terms
             </Link>
             <Link
@@ -288,14 +199,17 @@ function AppFooter() {
             >
               Privacy
             </Link>
-            <Link to="/help" className="transition-colors hover:text-stone-600">
-              Help
+            <Link
+              to="/cookies"
+              className="transition-colors hover:text-stone-600"
+            >
+              Cookies
             </Link>
           </div>
           <div className="flex items-center gap-3">
             <span className="text-xs text-stone-400">Need help?</span>
             <Link
-              to="/support"
+              to="/contact"
               className="flex items-center gap-1 text-xs font-medium text-[#E7AE59] transition-colors hover:text-[#D49A42]"
             >
               Contact us

@@ -51,7 +51,7 @@ export const customerExploreService = {
         sortOrder: "ASC",
         filter: { unitId: numericId },
       }),
-      documentApis.listDocuments("UNIT", numericId),
+      documentApis.listDocuments("UNIT", numericId).catch(() => []),
     ]);
 
     const docsById = new Map<number, string>();

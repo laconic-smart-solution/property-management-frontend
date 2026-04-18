@@ -7,6 +7,12 @@ const defaultSender: ChatMessage["sender"] = {
   name: "",
 };
 
+function coerceAuthServerUserId(raw: unknown): string | null {
+  if (raw == null) return null;
+  const s = String(raw).trim();
+  return s.length > 0 ? s : null;
+}
+
 function coerceSender(raw: unknown): ChatMessage["sender"] {
   if (!raw || typeof raw !== "object") return { ...defaultSender };
   const s = raw as Record<string, unknown>;
@@ -38,11 +44,20 @@ export function normalizeSocketChatPayload(raw: unknown): ChatMessage | null {
           name: r.name,
         });
 
+  const senderAuthFromNested =
+    senderRaw && typeof senderRaw === "object"
+      ? coerceAuthServerUserId(
+          (senderRaw as Record<string, unknown>).senderAuthServerUserId,
+        )
+      : null;
+
   return {
     messageId,
     message: String(r.message ?? ""),
     file: r.file == null ? null : String(r.file),
     sender,
+    senderAuthServerUserId:
+      coerceAuthServerUserId(r.senderAuthServerUserId) ?? senderAuthFromNested,
     createdAt: String(r.createdAt ?? r.created_at ?? Date.now()),
     status,
     event: r.event == null ? null : String(r.event),

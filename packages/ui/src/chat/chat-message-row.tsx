@@ -12,6 +12,7 @@ import {
 import { Textarea } from "../components/ui/textarea";
 import { ConfirmAlertModal } from "../components/ui/confirm-alert-modal";
 import { cn } from "../lib/utils";
+import { chatMessageIsFromCurrentUser } from "./chat-identity";
 import type { ChatMessage, ChatWireMessageStatus } from "./chat.types";
 
 const STATUS_LABELS: Record<ChatWireMessageStatus, string> = {
@@ -105,6 +106,7 @@ function SenderAvatar({
 export type ChatMessageRowProps = {
   message: ChatMessage;
   currentUserId: number;
+  currentUserAuthServerUserId?: string | null;
   isShowAvatar?: boolean;
   onDelete?: (messageId: number, senderId: number) => void;
   onEdit?: (messageId: number, newMessage: string, senderId: number) => void;
@@ -113,11 +115,16 @@ export type ChatMessageRowProps = {
 export function ChatMessageRow({
   message,
   currentUserId,
+  currentUserAuthServerUserId,
   isShowAvatar = true,
   onDelete,
   onEdit,
 }: ChatMessageRowProps) {
-  const isMe = message.sender.senderId === currentUserId;
+  const isMe = chatMessageIsFromCurrentUser(
+    message,
+    currentUserId,
+    currentUserAuthServerUserId,
+  );
   const status = (message.status ?? "SENT") as ChatWireMessageStatus;
   const isDeleted = status === "DELETED";
   const time = formatChatTimestamp(message.createdAt);

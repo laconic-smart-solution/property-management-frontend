@@ -1,5 +1,5 @@
 import { bookingService } from "@repo/booking-reservation";
-import type { Rate } from "@repo/booking-reservation";
+import type { Blackout, Rate } from "@repo/booking-reservation";
 import type {
   PrtyBuildingDto,
   PrtyCityDto,
@@ -65,7 +65,9 @@ function todayIsoDate(): string {
 }
 
 function pickHourlyRate(unitId: string, rates: Rate[]): number {
-  const unitRates = rates.filter((r) => r.unit_id === unitId && r.status === "ACTIVE");
+  const unitRates = rates.filter(
+    (r) => r.unit_id === unitId && r.status === "ACTIVE",
+  );
   if (unitRates.length === 0) return 200;
   const today = todayIsoDate();
   const current = unitRates.filter(
@@ -75,6 +77,30 @@ function pickHourlyRate(unitId: string, rates: Rate[]): number {
   const daily = source.find((r) => r.rate_type === "DAILY");
   if (daily) return Math.max(80, Math.round(daily.amount));
   return Math.max(80, Math.round(source[0]?.amount ?? 200));
+}
+
+/** Booking feeds for pricing / blackout hints; empty when API is unavailable (e.g. anonymous). */
+export async function loadExploreBookingFeeds(): Promise<{
+  rates: Rate[];
+  blackouts: Blackout[];
+}> {
+  const [rates, blackouts] = await Promise.all([
+    (async (): Promise<Rate[]> => {
+      try {
+        return await bookingService.listRates();
+      } catch {
+        return [];
+      }
+    })(),
+    (async (): Promise<Blackout[]> => {
+      try {
+        return await bookingService.listBlackouts();
+      } catch {
+        return [];
+      }
+    })(),
+  ]);
+  return { rates, blackouts };
 }
 
 function currentBlackoutByUnit(
@@ -116,8 +142,7 @@ function mapSpace(
   const pricePerMinute = Number(
     (unit.pricePerMinute ?? Math.max(1, hourlyThb / 60)).toFixed(2),
   );
-  const cityName =
-    project?.cityName?.trim() || city?.name?.trim() || "";
+  const cityName = project?.cityName?.trim() || city?.name?.trim() || "";
   const countryName = city?.countryName?.trim() || "";
   const cityId = project?.cityId ?? city?.id;
   const countryId = city?.countryId;
@@ -136,10 +161,9 @@ function mapSpace(
     bookingUnitId: unit.code?.trim() || id,
     name: unit.name?.trim() || unit.code?.trim() || `Unit ${id}`,
     projectName:
-      building?.projectName?.trim() ||
-      project?.name?.trim() ||
-      "Project",
-    buildingName: building?.name?.trim() || building?.code?.trim() || "Building",
+      building?.projectName?.trim() || project?.name?.trim() || "Project",
+    buildingName:
+      building?.name?.trim() || building?.code?.trim() || "Building",
     floorLabel,
     type: typeLabel,
     unitTypeId:
@@ -152,22 +176,30 @@ function mapSpace(
     availability,
     hourlyThb,
     pricePerMinute,
-    minimumReservationTimeHours: Math.max(1, unit.minimumReservationTimeHours ?? 1),
+    minimumReservationTimeHours: Math.max(
+      1,
+      unit.minimumReservationTimeHours ?? 1,
+    ),
     availableFromTime: unit.availableFromTime ?? "09:00:00",
     availableToTime: unit.availableToTime ?? "18:00:00",
     needApproval: unit.needApproval ?? false,
-    projectId: projectId != null && Number.isFinite(projectId) ? projectId : undefined,
-    buildingId: buildingId != null && Number.isFinite(buildingId) ? buildingId : undefined,
+    projectId:
+      projectId != null && Number.isFinite(projectId) ? projectId : undefined,
+    buildingId:
+      buildingId != null && Number.isFinite(buildingId)
+        ? buildingId
+        : undefined,
     floorId: floorId != null && Number.isFinite(floorId) ? floorId : undefined,
     cityId: cityId != null && Number.isFinite(cityId) ? cityId : undefined,
-    countryId: countryId != null && Number.isFinite(countryId) ? countryId : undefined,
+    countryId:
+      countryId != null && Number.isFinite(countryId) ? countryId : undefined,
     cityName,
     countryName,
   };
 }
 
 export async function loadExploreSpaces(): Promise<ExploreSpace[]> {
-  const [units, floors, buildings, projects, cities, unitTypes, rates, blackouts] =
+  const [units, floors, buildings, projects, cities, unitTypes, bookingFeeds] =
     await Promise.all([
       prtyUnitService.getAll(),
       prtyFloorService.getAll(),
@@ -175,9 +207,9 @@ export async function loadExploreSpaces(): Promise<ExploreSpace[]> {
       prtyProjectService.getAll(),
       prtyCityService.getAll(),
       prtyUnitTypeService.getAll(),
-      bookingService.listRates(),
-      bookingService.listBlackouts(),
+      loadExploreBookingFeeds(),
     ]);
+  const { rates, blackouts } = bookingFeeds;
   const floorById = new Map<number, PrtyFloorDto>();
   const buildingById = new Map<number, PrtyBuildingDto>();
   const projectById = new Map<number, PrtyProjectDto>();
@@ -193,9 +225,13 @@ export async function loadExploreSpaces(): Promise<ExploreSpace[]> {
     .map((u) => {
       const floor = u.floorId != null ? floorById.get(u.floorId) : undefined;
       const building =
-        floor?.buildingId != null ? buildingById.get(floor.buildingId) : undefined;
+        floor?.buildingId != null
+          ? buildingById.get(floor.buildingId)
+          : undefined;
       const project =
-        building?.projectId != null ? projectById.get(building.projectId) : undefined;
+        building?.projectId != null
+          ? projectById.get(building.projectId)
+          : undefined;
       const city =
         project?.cityId != null ? cityById.get(project.cityId) : undefined;
       const ut =
@@ -213,12 +249,11 @@ export async function loadExploreSpaceById(
   if (!Number.isFinite(numericId)) return undefined;
 
   const unit = await prtyUnitService.getById(numericId);
-  const [rates, blackouts] = await Promise.all([
-    bookingService.listRates(),
-    bookingService.listBlackouts(),
-  ]);
+  const { rates, blackouts } = await loadExploreBookingFeeds();
   const floor =
-    unit.floorId != null ? await prtyFloorService.getById(unit.floorId) : undefined;
+    unit.floorId != null
+      ? await prtyFloorService.getById(unit.floorId)
+      : undefined;
   const building =
     floor?.buildingId != null
       ? await prtyBuildingService.getById(floor.buildingId)
@@ -236,8 +271,16 @@ export async function loadExploreSpaceById(
       ? await prtyUnitTypeService.getById(unit.unitTypeId)
       : undefined;
   return (
-    mapSpace(unit, floor, building, project, city, unitType, rates, blackouts) ??
-    undefined
+    mapSpace(
+      unit,
+      floor,
+      building,
+      project,
+      city,
+      unitType,
+      rates,
+      blackouts,
+    ) ?? undefined
   );
 }
 
@@ -257,8 +300,8 @@ export function buildExploreHydrationContext(
   projects: PrtyProjectDto[],
   cities: PrtyCityDto[],
   unitTypes: PrtyUnitTypeDto[],
-  rates: Rate[],
-  blackouts: Array<{ unit_id: string; start_date: string; end_date: string }>,
+  // rates: Rate[],
+  // blackouts: Array<{ unit_id: string; start_date: string; end_date: string }>,
 ): ExploreHydrationContext {
   const floorById = new Map<number, PrtyFloorDto>();
   const buildingById = new Map<number, PrtyBuildingDto>();
@@ -276,8 +319,8 @@ export function buildExploreHydrationContext(
     projectById,
     cityById,
     unitTypeById,
-    rates,
-    blackouts,
+    rates: [],
+    blackouts: [],
   };
 }
 
@@ -287,9 +330,12 @@ export function exploreSpacesFromUnits(
 ): ExploreSpace[] {
   return units
     .map((u) => {
-      const floor = u.floorId != null ? ctx.floorById.get(u.floorId) : undefined;
+      const floor =
+        u.floorId != null ? ctx.floorById.get(u.floorId) : undefined;
       const building =
-        floor?.buildingId != null ? ctx.buildingById.get(floor.buildingId) : undefined;
+        floor?.buildingId != null
+          ? ctx.buildingById.get(floor.buildingId)
+          : undefined;
       const project =
         building?.projectId != null
           ? ctx.projectById.get(building.projectId)
@@ -298,7 +344,16 @@ export function exploreSpacesFromUnits(
         project?.cityId != null ? ctx.cityById.get(project.cityId) : undefined;
       const ut =
         u.unitTypeId != null ? ctx.unitTypeById.get(u.unitTypeId) : undefined;
-      return mapSpace(u, floor, building, project, city, ut, ctx.rates, ctx.blackouts);
+      return mapSpace(
+        u,
+        floor,
+        building,
+        project,
+        city,
+        ut,
+        ctx.rates,
+        ctx.blackouts,
+      );
     })
     .filter((x): x is ExploreSpace => x != null);
 }

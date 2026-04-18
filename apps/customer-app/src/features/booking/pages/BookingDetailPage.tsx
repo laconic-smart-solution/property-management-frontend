@@ -7,7 +7,6 @@ import {
   Clock,
   Hash,
   MapPin,
-  Receipt,
   XCircle,
 } from "lucide-react";
 import {
@@ -46,6 +45,23 @@ import {
   useMarkInvoicePaid,
   useMyBookingInvoice,
 } from "@customer-app/shared/queries/customer-invoice.query";
+import type { CustomerInvoice } from "@customer-app/shared/types/customer-invoice.types";
+
+function invoicePaymentLinkLabel(
+  invoiceLoading: boolean,
+  invoice: CustomerInvoice | null | undefined,
+): string {
+  if (invoiceLoading) return "Payment status";
+  if (!invoice) return "Invoice pending";
+  switch (invoice.status) {
+    case "PAID":
+      return "Paid";
+    case "CANCELLED":
+      return "Cancelled";
+    default:
+      return "Unpaid";
+  }
+}
 
 function statusBadgeClass(status: CustomerBooking["status"]): string {
   switch (status) {
@@ -225,15 +241,16 @@ export function BookingDetailPage() {
           {b.status === "CONFIRMED" ? (
             <Popover>
               <PopoverTrigger asChild>
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 gap-1.5"
+                  className={cn(
+                    "shrink-0 border-0 bg-transparent p-0 text-sm font-medium text-primary underline decoration-primary/70 underline-offset-4 transition-colors",
+                    "hover:text-primary/90 hover:decoration-primary",
+                    "focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                  )}
                 >
-                  <Receipt className="size-3.5" />
-                  View invoice
-                </Button>
+                  {invoicePaymentLinkLabel(invoiceQuery.isPending, invoice)}
+                </button>
               </PopoverTrigger>
               <PopoverContent
                 align="end"

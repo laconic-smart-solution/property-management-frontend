@@ -1,9 +1,4 @@
-import {
-  type LeaseFormData,
-  downloadLeasePdf,
-  LeaseAgreementPreviewDialog,
-  parseLeaseFormJsonForPdf,
-} from "@repo/lease-pdf";
+import { downloadLeasePdf, parseLeaseFormJsonForPdf } from "@repo/lease-pdf";
 import { Button, showToast } from "@repo/ui";
 import { Download, Eye, Pencil, Users } from "lucide-react";
 import { useState } from "react";
@@ -36,7 +31,6 @@ export function CustomerDetailPage() {
 
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [pdfBusyContractId, setPdfBusyContractId] = useState<number | null>(null);
-  const [previewLeaseData, setPreviewLeaseData] = useState<LeaseFormData | null>(null);
 
   if (customerId === undefined) {
     return (
@@ -78,20 +72,6 @@ export function CustomerDetailPage() {
     const num = contract.contractNumber?.trim();
     if (num) return num.replace(/[^\w.-]+/g, "_");
     return id != null ? `lease-contract-${id}` : "lease-agreement";
-  }
-
-  function handlePreviewLeasePdf(contract: TnntLeaseContractDto) {
-    const id = contract.id;
-    if (id == null) return;
-    const data = parseLeaseFormJsonForPdf(contract.formDataJson);
-    if (!data) {
-      showToast.error({
-        title: "No agreement form data",
-        description: "Save the lease with form details before generating a PDF.",
-      });
-      return;
-    }
-    setPreviewLeaseData(data);
   }
 
   async function handleDownloadLeasePdf(contract: TnntLeaseContractDto) {
@@ -260,15 +240,15 @@ export function CustomerDetailPage() {
                       {c.id != null ? (
                         <div className="flex flex-wrap justify-end gap-1.5">
                           <Button
-                            type="button"
+                            asChild
                             variant="outline"
                             size="sm"
                             className="gap-1"
-                            disabled={pdfBusyContractId === c.id}
-                            onClick={() => handlePreviewLeasePdf(c)}
                           >
-                            <Eye className="size-4" />
-                            Preview
+                            <Link to={`/tenants/contracts/${c.id}/preview`}>
+                              <Eye className="size-4" />
+                              Preview
+                            </Link>
                           </Button>
                           <Button
                             type="button"
@@ -300,13 +280,6 @@ export function CustomerDetailPage() {
         customer={customer}
       />
 
-      <LeaseAgreementPreviewDialog
-        open={previewLeaseData != null}
-        onOpenChange={(open) => {
-          if (!open) setPreviewLeaseData(null);
-        }}
-        data={previewLeaseData}
-      />
     </div>
   );
 }
