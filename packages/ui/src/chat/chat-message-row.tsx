@@ -406,7 +406,7 @@ function AdminChatBubble({
             )}
           >
             {!isMe && (
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-blue-500/40 bg-blue-500/10 text-[10px] font-semibold text-blue-700 dark:text-blue-200">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-muted text-[10px] font-semibold text-foreground">
                 {message.sender.profileUrl ? (
                   <img src={message.sender.profileUrl} alt="" className="size-full rounded-full object-cover" />
                 ) : (
@@ -415,8 +415,8 @@ function AdminChatBubble({
               </span>
             )}
             <div className="flex min-w-0 max-w-[min(100%,280px)] flex-col gap-0.5">
-              <span className="truncate text-xs font-semibold text-blue-900 dark:text-blue-100">{name}</span>
-              <span className="inline-flex w-fit items-center gap-1 rounded-full border border-blue-600/35 bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-blue-800 dark:text-blue-200">
+              <span className="truncate text-xs font-semibold text-foreground">{name}</span>
+              <span className="inline-flex w-fit items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 <Shield className="size-3 shrink-0" aria-hidden />
                 Admin
               </span>
@@ -426,32 +426,34 @@ function AdminChatBubble({
 
         <div
           className={cn(
-            "relative w-fit max-w-full overflow-hidden rounded-2xl border border-blue-500/45 bg-linear-to-br from-slate-950 via-slate-900 to-slate-950 shadow-lg ring-1 ring-blue-400/25 dark:ring-blue-500/30",
-            isMe ? "rounded-br-md" : "rounded-bl-md",
+            "relative w-fit max-w-full overflow-hidden rounded-2xl border px-4 py-3 shadow-sm",
+            isMe
+              ? "rounded-br-md border-primary/80 bg-primary text-primary-foreground"
+              : "rounded-bl-md bg-card",
             isDeleted && "opacity-85",
           )}
         >
-          <div className="relative px-4 pb-3 pt-4">
-            <div className="mb-2 flex items-center gap-2 border-b border-blue-500/20 pb-2">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg text-blue-400">
-                <Shield className="size-6" strokeWidth={2.2} aria-hidden />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-300/95">Official message</p>
-                <p className="text-[10px] text-blue-200/60">Sent by platform administration</p>
-              </div>
-            </div>
+          <div className="relative">
             {isDeleted ? (
-              <p className="text-sm italic text-slate-500">Message deleted</p>
+              <p className="text-sm italic text-muted-foreground">Message deleted</p>
             ) : (
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-100">{message.message}</p>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.message}</p>
             )}
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <span className="whitespace-nowrap text-xs text-blue-200/65">{time}</span>
+              <span
+                className={cn(
+                  "whitespace-nowrap text-xs",
+                  isMe ? "text-primary-foreground/80" : "text-muted-foreground",
+                )}
+              >
+                {time}
+              </span>
               {status === "EDITED" && !isDeleted && (
-                <span className="text-[10px] text-blue-200/45">(edited)</span>
+                <span className={cn("text-[10px]", isMe ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                  (edited)
+                </span>
               )}
-              <StatusBadge status={status} isMe />
+              <StatusBadge status={status} isMe={isMe} />
             </div>
           </div>
         </div>

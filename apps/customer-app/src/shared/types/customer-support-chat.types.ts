@@ -7,8 +7,6 @@ export type CustomerSupportConversation = {
   customerName?: string | null;
   adminAuthServerUserId?: string | null;
   adminName?: string | null;
-  propertyId?: number | null;
-  propertyLabel?: string | null;
   lastMessagePreview?: string | null;
   lastMessageAt?: string | null;
   unreadForAdmin?: number | null;
@@ -28,4 +26,38 @@ export type CommApiEnvelope<T> = {
   message?: string;
   data: T;
   meta?: unknown;
+};
+
+export type SupportMessageStatus = "SENT" | "DELIVERED" | "READ" | "DELETED" | "EDITED";
+export type SupportSenderRole = "CUSTOMER" | "ADMIN" | "SYSTEM";
+export type SortOrder = "ASC" | "DESC";
+
+export type CustomerSupportMessage = {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+  conversationId: number;
+  roomId: string;
+  senderAuthServerUserId?: string | null;
+  senderName?: string | null;
+  senderRole: SupportSenderRole;
+  message: string;
+  status: SupportMessageStatus;
+  readByAdmin?: boolean | null;
+  readByCustomer?: boolean | null;
+};
+
+export type CustomerSupportMessageFilter = {
+  roomId?: string;
+  senderAuthServerUserId?: string;
+  senderRole?: SupportSenderRole;
+  status?: SupportMessageStatus;
+};
+
+export type CustomerSupportMessagePageRequest = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: SortOrder;
+  filter?: CustomerSupportMessageFilter;
 };

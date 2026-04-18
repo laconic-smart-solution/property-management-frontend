@@ -74,8 +74,6 @@ export interface SupportChatConversation {
   customerName?: string | null;
   adminAuthServerUserId?: string | null;
   adminName?: string | null;
-  propertyId?: number | null;
-  propertyLabel?: string | null;
   lastMessagePreview?: string | null;
   lastMessageAt?: string | null;
   unreadForAdmin?: number | null;
@@ -97,4 +95,37 @@ export interface SupportConversationPageRequest {
   sortBy?: string;
   sortOrder?: SortOrder;
   filter?: SupportConversationFilter;
+}
+
+export type SupportMessageStatus = "SENT" | "DELIVERED" | "READ" | "DELETED" | "EDITED";
+export type SupportSenderRole = "CUSTOMER" | "ADMIN" | "SYSTEM";
+
+export interface SupportChatMessage {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+  conversationId: number;
+  roomId: string;
+  senderAuthServerUserId?: string | null;
+  senderName?: string | null;
+  senderRole: SupportSenderRole;
+  message: string;
+  status: SupportMessageStatus;
+  readByAdmin?: boolean | null;
+  readByCustomer?: boolean | null;
+}
+
+export interface SupportMessageFilter {
+  roomId?: string;
+  senderAuthServerUserId?: string;
+  senderRole?: SupportSenderRole;
+  status?: SupportMessageStatus;
+}
+
+export interface SupportMessagePageRequest {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: SortOrder;
+  filter?: SupportMessageFilter;
 }

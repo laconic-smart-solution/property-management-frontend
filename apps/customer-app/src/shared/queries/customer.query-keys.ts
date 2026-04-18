@@ -48,6 +48,12 @@ export const customerKeys = {
       [...customerKeys.notifications.all(), "unread", recipientAuthServerUserId] as const,
   },
 
+  supportChats: {
+    all: () => [...customerKeys.all, "support-chats"] as const,
+    messagesPage: (roomId: string, body: string) =>
+      [...customerKeys.supportChats.all(), "messages", roomId, body] as const,
+  },
+
   invoices: {
     all: () => [...customerKeys.all, "invoices"] as const,
     byBooking: (bookingId: number) =>

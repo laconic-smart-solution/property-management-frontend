@@ -1,9 +1,41 @@
 import { customerCommClient } from "@customer-app/shared/api/customer-comm-client";
+import type { ChatMessage } from "@repo/ui";
 import type {
   CommApiEnvelope,
+  CustomerSupportMessage,
+  CustomerSupportMessagePageRequest,
   CustomerSupportConversation,
   ResolveCustomerSupportRoomRequest,
 } from "@customer-app/shared/types/customer-support-chat.types";
+
+function toSenderId(authId: string | null | undefined): number {
+  const raw = String(authId ?? "");
+  const asNumber = Number(raw);
+  if (Number.isFinite(asNumber) && asNumber > 0) return asNumber;
+  let hash = 0;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash = (hash * 31 + raw.charCodeAt(i)) >>> 0;
+  }
+  return hash || 1;
+}
+
+function toChatMessage(row: CustomerSupportMessage): ChatMessage {
+  const senderId = toSenderId(row.senderAuthServerUserId);
+  return {
+    messageId: row.id,
+    message: row.message ?? "",
+    file: null,
+    createdAt: row.createdAt,
+    status: row.status,
+    event: null,
+    sender: {
+      senderId,
+      profileUrl: "",
+      isAdmin: row.senderRole === "ADMIN",
+      name: row.senderName?.trim() || row.senderAuthServerUserId || "Unknown",
+    },
+  };
+}
 
 export const customerSupportChatService = {
   resolveRoom: async (
@@ -13,5 +45,13 @@ export const customerSupportChatService = {
       CommApiEnvelope<CustomerSupportConversation>
     >("/support-chats/customer-room", body);
     return res.data.data;
+  },
+
+  pageMessages: async (body: CustomerSupportMessagePageRequest): Promise<ChatMessage[]> => {
+    const res = await customerCommClient.post<
+      CommApiEnvelope<CustomerSupportMessage[]>
+    >("/support-chats/messages/pageable", body);
+    const rows = Array.isArray(res.data.data) ? res.data.data : [];
+    return rows.map(toChatMessage);
   },
 };

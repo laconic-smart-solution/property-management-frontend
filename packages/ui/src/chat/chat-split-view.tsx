@@ -16,8 +16,10 @@ export function ChatSplitView({ sidebar, main, className }: ChatSplitViewProps) 
         className,
       )}
     >
-      <aside className="flex min-h-0 flex-col border-b border-border md:border-b-0 md:border-r">{sidebar}</aside>
-      <section className="flex min-h-0 min-w-0 flex-col">{main}</section>
+      <aside className="flex min-h-0 flex-col overflow-hidden border-b border-border md:border-b-0 md:border-r">
+        {sidebar}
+      </aside>
+      <section className="flex min-h-0 min-w-0 flex-col overflow-hidden">{main}</section>
     </div>
   );
 }

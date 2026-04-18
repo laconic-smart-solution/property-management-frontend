@@ -11,12 +11,24 @@ import {
   type ChatMessageSendPayload,
 } from "@repo/ui";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
+import { useCustomerSupportChatMessages } from "@customer-app/shared/queries/customer-support-chat.query";
+
+function userIdToNumeric(userId: string | undefined): number {
+  if (!userId) return 0;
+  const asNumber = Number(userId);
+  if (Number.isFinite(asNumber) && asNumber > 0) return asNumber;
+  let hash = 0;
+  for (let i = 0; i < userId.length; i += 1) {
+    hash = (hash * 31 + userId.charCodeAt(i)) >>> 0;
+  }
+  return hash || 1;
+}
 
 export function ChatThreadPage() {
   const { conversationId } = useParams();
   const roomId = conversationId?.trim() ?? "";
   const session = useAuthSession();
-  const currentUserId = Number(session?.user.id) || 0;
+  const currentUserId = userIdToNumeric(session?.user.id);
 
   useChatRoomReset(roomId);
 
@@ -27,10 +39,18 @@ export function ChatThreadPage() {
     url: wsUrl,
     enabled: Boolean(roomId),
   });
+  const {
+    data: historyMessages,
+    isLoading: isLoadingMessages,
+    isError: isErrorMessages,
+  } = useCustomerSupportChatMessages(roomId, { enabled: Boolean(roomId) });
 
   const sendText = (data: ChatMessageSendPayload) => {
     send({
       ...data,
+      senderId: currentUserId,
+      senderAuthServerUserId: session?.user.id,
+      name: session?.user.name,
       isAdmin: false,
     });
   };
@@ -39,7 +59,9 @@ export function ChatThreadPage() {
     send({
       messageId,
       message: newMessage,
-      senderId,
+      senderId: senderId || currentUserId,
+      senderAuthServerUserId: session?.user.id,
+      name: session?.user.name,
       status: "EDITED",
       file: null,
       event: null,
@@ -51,7 +73,9 @@ export function ChatThreadPage() {
     send({
       messageId,
       status: "DELETED",
-      senderId,
+      senderId: senderId || currentUserId,
+      senderAuthServerUserId: session?.user.id,
+      name: session?.user.name,
       isAdmin: false,
     });
   };
@@ -74,6 +98,9 @@ export function ChatThreadPage() {
         <ChatMessageViewport
           roomId={roomId}
           currentUserId={currentUserId}
+          historyMessages={historyMessages}
+          isLoadingInitial={isLoadingMessages}
+          isErrorInitial={isErrorMessages}
           className="h-[min(560px,65vh)]"
           onEditMessage={handleEdit}
           onDeleteMessage={handleDelete}

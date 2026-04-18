@@ -11,11 +11,13 @@ export function MessagesPage() {
   const userId = session?.user.id?.trim() || "";
   const userName = session?.user.name?.trim() || "";
   const [resolvedRoomId, setResolvedRoomId] = useState<string | null>(null);
+  const fallbackRoom = userId ? `support-${userId.replace(/[^a-zA-Z0-9_-]/g, "-")}-general` : DEFAULT_ROOM;
 
   useEffect(() => {
     let cancelled = false;
     if (!userId) {
-      setResolvedRoomId(DEFAULT_ROOM);
+      // Avoid redirecting to generic "support" when auth session isn't ready.
+      setResolvedRoomId(null);
       return;
     }
 
@@ -26,19 +28,19 @@ export function MessagesPage() {
       })
       .then((room) => {
         if (!cancelled) {
-          setResolvedRoomId(room.roomId || DEFAULT_ROOM);
+          setResolvedRoomId(room.roomId || fallbackRoom);
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setResolvedRoomId(DEFAULT_ROOM);
+          setResolvedRoomId(fallbackRoom);
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [userId, userName]);
+  }, [fallbackRoom, userId, userName]);
 
   const targetRoom = useMemo(() => resolvedRoomId?.trim() || "", [resolvedRoomId]);
 

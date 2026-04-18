@@ -21,7 +21,7 @@ export function ChatInboxPage() {
       (data ?? []).map((row) => ({
         id: row.roomId,
         title: row.customerName?.trim() || row.customerAuthServerUserId,
-        subtitle: row.propertyLabel?.trim() || `Customer: ${row.customerAuthServerUserId}`,
+        subtitle: `Customer: ${row.customerAuthServerUserId}`,
         lastMessagePreview: row.lastMessagePreview || "",
         unreadCount: row.unreadForAdmin ?? 0,
       })),
@@ -35,8 +35,9 @@ export function ChatInboxPage() {
       </p>
 
       <ChatSplitView
+        className="h-full"
         sidebar={
-          <div className="flex h-full min-h-[70vh] flex-col">
+          <div className="flex h-full min-h-0 flex-col">
             <div className="border-b border-border px-4 py-3">
               <p className="text-sm font-medium">Conversations</p>
             </div>
@@ -49,7 +50,7 @@ export function ChatInboxPage() {
           </div>
         }
         main={
-          <div className="flex h-full min-h-[70vh] items-center justify-center p-6 text-center text-sm text-muted-foreground">
+          <div className="flex h-full min-h-0 items-center justify-center p-6 text-center text-sm text-muted-foreground">
             {isLoading ? "Loading conversations..." : "Select a conversation to open the thread."}
           </div>
         }

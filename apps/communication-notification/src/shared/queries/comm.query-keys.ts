@@ -7,5 +7,7 @@ export const commKeys = {
   supportChats: {
     all: () => ["comm", "support-chats"] as const,
     conversationsPage: (body: string) => ["comm", "support-chats", "conversations", body] as const,
+    messagesPage: (roomId: string, body: string) =>
+      ["comm", "support-chats", "messages", roomId, body] as const,
   },
 };

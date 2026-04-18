@@ -8,7 +8,7 @@ const MODULE_BASE = "/communications";
 export function CommunicationModuleLayout() {
   return (
     <CommQueryProvider>
-      <div className="space-y-6">
+      <div className="flex min-h-[calc(100vh-9.5rem)] min-w-0 flex-col gap-6">
         <header className="space-y-1">
           <p className="text-sm text-muted-foreground">Module</p>
           <h1 className="text-2xl font-semibold tracking-tight">
@@ -57,7 +57,9 @@ export function CommunicationModuleLayout() {
           </div>
         </nav>
 
-        <Outlet />
+        <div className="min-h-0 flex-1">
+          <Outlet />
+        </div>
       </div>
     </CommQueryProvider>
   );
