@@ -22,6 +22,7 @@ import type {
 function customerStatusBadgeClass(status: CustomerBookingStatus): string {
   const map: Record<CustomerBookingStatus, string> = {
     PENDING_APPROVAL: "bg-orange-50 text-orange-700",
+    APPROVED: "bg-sky-50 text-sky-700",
     CONFIRMED: "bg-teal-50 text-teal-700",
     CANCELLED: "bg-red-50 text-red-700",
     REJECTED: "bg-stone-100 text-stone-700",
@@ -177,6 +178,7 @@ export function CustomerBookingsPage() {
         >
           <option value="ALL">All statuses</option>
           <option value="PENDING_APPROVAL">Pending approval</option>
+          <option value="APPROVED">Approved</option>
           <option value="CONFIRMED">Confirmed</option>
           <option value="REJECTED">Rejected</option>
           <option value="CANCELLED">Cancelled</option>
@@ -241,7 +243,7 @@ export function CustomerBookingsPage() {
                             onClick={() =>
                               setConfirmAction({
                                 id: r.id,
-                                nextStatus: "CONFIRMED",
+                                nextStatus: "APPROVED",
                                 title: "Approve booking?",
                                 description: `Approve ${r.booking_reference || r.id}.`,
                               })

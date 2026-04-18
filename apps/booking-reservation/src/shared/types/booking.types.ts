@@ -84,11 +84,12 @@ export type ReservationSummary = {
 /** Customer site booking (`/my`, submit). */
 export type CustomerBookingStatus =
   | "PENDING_APPROVAL"
+  | "APPROVED"
   | "CONFIRMED"
   | "CANCELLED"
   | "REJECTED";
 
-export type CustomerBookingAdminActionStatus = "CONFIRMED" | "REJECTED";
+export type CustomerBookingAdminActionStatus = "APPROVED" | "REJECTED";
 
 export type CustomerBooking = {
   id: string;

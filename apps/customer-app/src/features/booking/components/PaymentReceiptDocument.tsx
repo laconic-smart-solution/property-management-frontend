@@ -1,9 +1,9 @@
 import { forwardRef } from "react";
 import type { CustomerBooking } from "@repo/booking-reservation";
-import type { CustomerInvoice } from "@customer-app/shared/types/customer-invoice.types";
+import type { CustomerPaymentReceipt } from "@customer-app/shared/types/customer-invoice.types";
 
 export type PaymentReceiptDocumentProps = {
-  invoice: CustomerInvoice;
+  invoice: CustomerPaymentReceipt;
   booking: CustomerBooking | null;
 };
 

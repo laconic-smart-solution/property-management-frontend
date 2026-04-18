@@ -20,6 +20,25 @@ export type CustomerInvoice = {
   invoicePdfUrl: string;
 };
 
+export type CustomerPaymentReceipt = {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+  invoiceNumber: string;
+  bookingId: number;
+  bookingReference: string;
+  authServerUserId: string;
+  unitRef: string;
+  bookingDate: string;
+  amount: number;
+  currencyCode: string;
+  status: CustomerInvoiceStatus;
+  paymentProvider: string;
+  paidAt: string | null;
+  invoicePdfUrl: string;
+  receiptPdfUrl: string;
+};
+
 export type CustomerInvoiceCheckoutResponse = {
   transactionId: string;
   redirectUrl: string;

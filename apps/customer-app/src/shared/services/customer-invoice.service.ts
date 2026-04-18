@@ -3,6 +3,7 @@ import { customerInvoiceClient } from "@customer-app/shared/api/customer-invoice
 import type {
   CustomerInvoice,
   CustomerInvoiceCheckoutResponse,
+  CustomerPaymentReceipt,
   CustomerInvoiceStatus,
   InvoiceApiEnvelope,
 } from "@customer-app/shared/types/customer-invoice.types";
@@ -14,6 +15,22 @@ export const customerInvoiceService = {
     try {
       const res = await customerInvoiceClient.get<InvoiceApiEnvelope<CustomerInvoice>>(
         `/invoices/my/booking/${bookingId}`,
+      );
+      return res.data.data;
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        return undefined;
+      }
+      throw error;
+    }
+  },
+
+  getMyReceiptByBookingId: async (
+    bookingId: number,
+  ): Promise<CustomerPaymentReceipt | undefined> => {
+    try {
+      const res = await customerInvoiceClient.get<InvoiceApiEnvelope<CustomerPaymentReceipt>>(
+        `/receipts/my/booking/${bookingId}`,
       );
       return res.data.data;
     } catch (error: unknown) {

@@ -43,6 +43,8 @@ export function customerStatusLabel(status: CustomerBooking["status"]): string {
   switch (status) {
     case "PENDING_APPROVAL":
       return "Pending approval";
+    case "APPROVED":
+      return "Approved";
     case "CONFIRMED":
       return "Confirmed";
     case "CANCELLED":
@@ -55,7 +57,11 @@ export function customerStatusLabel(status: CustomerBooking["status"]): string {
 }
 
 export function tabUpcomingFilter(b: CustomerBooking): boolean {
-  return b.status === "CONFIRMED" || b.status === "PENDING_APPROVAL";
+  return (
+    b.status === "CONFIRMED" ||
+    b.status === "APPROVED" ||
+    b.status === "PENDING_APPROVAL"
+  );
 }
 
 export function tabPastFilter(b: CustomerBooking, todayIso: string): boolean {

@@ -6,7 +6,7 @@ import { extractApiErrorMessage } from "@repo/booking-reservation";
 import { PaymentReceiptDocument } from "@customer-app/features/booking/components/PaymentReceiptDocument";
 import { downloadReceiptPdf } from "@customer-app/features/booking/lib/download-receipt-pdf";
 import { useMyCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
-import { useMyBookingInvoice } from "@customer-app/shared/queries/customer-invoice.query";
+import { useMyBookingReceipt } from "@customer-app/shared/queries/customer-invoice.query";
 
 export function PaymentReceiptPage() {
   const { bookingId } = useParams();
@@ -19,20 +19,35 @@ export function PaymentReceiptPage() {
     typeof numericBookingId === "number" && Number.isFinite(numericBookingId)
       ? numericBookingId
       : undefined;
-  const invoiceQuery = useMyBookingInvoice(resolvedId);
+  const invoiceQuery = useMyBookingReceipt(resolvedId);
   const invoice = invoiceQuery.data ?? null;
 
   const receiptRef = useRef<HTMLDivElement>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
 
   const handleDownloadPdf = useCallback(async () => {
-    const el = receiptRef.current;
-    if (!el || !invoice) return;
+    if (!invoice) return;
     const safeName = (invoice.invoiceNumber || `booking-${booking?.id || "receipt"}`)
       .replace(/[^\w.-]+/g, "_")
       .slice(0, 80);
     setPdfBusy(true);
     try {
+      const receiptUrl = invoice.receiptPdfUrl?.trim();
+      if (receiptUrl) {
+        const link = document.createElement("a");
+        link.href = receiptUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.download = `receipt-${safeName}.pdf`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        showToast.success({ title: "Receipt download started" });
+        return;
+      }
+
+      const el = receiptRef.current;
+      if (!el) return;
       await downloadReceiptPdf(el, `receipt-${safeName}.pdf`);
       showToast.success({ title: "Receipt downloaded" });
     } catch (e: unknown) {

@@ -130,7 +130,9 @@ export function ModifyBookingPage() {
     });
   const modifyBlockedReason =
     b != null &&
-    (b.status === "PENDING_APPROVAL" || b.status === "CONFIRMED")
+    (b.status === "PENDING_APPROVAL" ||
+      b.status === "APPROVED" ||
+      b.status === "CONFIRMED")
       ? customerModifyCancelBlockedReason({
           status: b.status,
           bookingDate: b.booking_date,
