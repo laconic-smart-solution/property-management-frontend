@@ -41,7 +41,9 @@ export function ChatThreadPage() {
   useChatRoomReset(roomId);
 
   const wsUrl =
-    websocketServerURL.trim() && roomId ? buildChatWebSocketUrl(websocketServerURL, roomId) : null;
+    websocketServerURL.trim() && roomId
+      ? buildChatWebSocketUrl(websocketServerURL, roomId)
+      : null;
 
   const { send } = useChatSocket({
     url: wsUrl,
@@ -87,7 +89,11 @@ export function ChatThreadPage() {
     });
   };
 
-  const handleEdit = (messageId: number, newMessage: string, senderId: number) => {
+  const handleEdit = (
+    messageId: number,
+    newMessage: string,
+    senderId: number,
+  ) => {
     send({
       messageId,
       message: newMessage,
@@ -124,27 +130,43 @@ export function ChatThreadPage() {
             className="min-h-0 flex-1"
             items={items}
             activeId={roomId}
-            onSelect={(id) => navigate(`/communications/chats/${encodeURIComponent(id)}`)}
+            onSelect={(id) =>
+              navigate(`/communications/chats/${encodeURIComponent(id)}`)
+            }
           />
         </div>
       }
       main={
         <div className="flex h-full min-h-0 min-w-0 flex-col">
           <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
-            <Button asChild variant="ghost" size="icon" className="shrink-0 md:hidden">
+            <Button
+              asChild
+              variant="ghost"
+              size="icon"
+              className="shrink-0 md:hidden"
+            >
               <Link to="/communications/chats" aria-label="All chats">
                 <ArrowLeft className="size-5" />
               </Link>
             </Button>
-            <Button asChild variant="ghost" size="icon" className="hidden shrink-0 md:inline-flex">
+            <Button
+              asChild
+              variant="ghost"
+              size="icon"
+              className="hidden shrink-0 md:inline-flex"
+            >
               <Link to="/communications/chats" aria-label="Back to list">
                 <ArrowLeft className="size-5" />
               </Link>
             </Button>
             <div className="min-w-0">
-              <p className="truncate font-semibold">{activeSummary?.title ?? "Conversation"}</p>
+              <p className="truncate font-semibold">
+                {activeSummary?.title ?? "Conversation"}
+              </p>
               {activeSummary?.subtitle ? (
-                <p className="truncate text-xs text-muted-foreground">{activeSummary.subtitle}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {activeSummary.subtitle}
+                </p>
               ) : null}
             </div>
           </div>
@@ -152,10 +174,11 @@ export function ChatThreadPage() {
             <ChatMessageViewport
               roomId={roomId}
               currentUserId={currentUserId}
+              currentUserAuthServerUserId={session?.user.id}
               historyMessages={historyMessages}
               isLoadingInitial={isLoadingMessages}
               isErrorInitial={isErrorMessages}
-              className="h-full"
+              className="h-[min(560px,65vh)]"
               onEditMessage={handleEdit}
               onDeleteMessage={handleDelete}
             />

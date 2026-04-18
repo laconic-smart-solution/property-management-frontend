@@ -25,6 +25,8 @@ export const customerKeys = {
     prtyBuildingsAll: () => [...customerKeys.explore.all(), "prty-buildings"] as const,
     prtyFloorsAll: () => [...customerKeys.explore.all(), "prty-floors"] as const,
     catalogBundle: () => [...customerKeys.explore.all(), "catalog-bundle"] as const,
+    landingPreview: (limit: number) =>
+      [...customerKeys.explore.all(), "landing-preview", limit] as const,
     unitsInfinite: (params: Record<string, unknown>) =>
       [...customerKeys.explore.all(), "units-infinite", params] as const,
     unitThumbs: (idsKey: string) =>

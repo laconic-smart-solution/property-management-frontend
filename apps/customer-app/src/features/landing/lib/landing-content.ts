@@ -16,12 +16,12 @@ export const TENANT_CAPABILITY_GROUPS = [
     cta: "Explore spaces",
   },
   {
-    title: "Billing & payments",
+    title: "Payments on your bookings",
     description:
-      "View invoices, track balances, pay online, and keep a clear record of transactions.",
-    bullets: ["Invoices & statements", "Payment status & digital payments", "Financial history"],
-    href: "/billing",
-    cta: "Open billing",
+      "See payment status, complete checkout, and download receipts from each booking — no separate billing area.",
+    bullets: ["Invoice & pay from booking detail", "Payment status & receipts", "History via My bookings"],
+    href: "/bookings",
+    cta: "My bookings",
   },
   {
     title: "Maintenance & service",

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState, useCallback } from "react";
 import {
   Button,
   Dialog,
@@ -6,61 +6,47 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  showToast,
 } from "@repo/ui";
 import type { LeaseFormData } from "./generate-lease-pdf";
-import { renderLeaseFormToPdfBlob } from "./html2pdf-lease";
+import { buildLeaseHtml } from "./generate-lease-pdf";
+import { downloadLeasePdf } from "./html2pdf-lease";
 
 export type LeaseAgreementPreviewDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   data: LeaseFormData | null;
+  /** Full filename including `.pdf` for the download action */
+  downloadFileName?: string;
 };
 
-type Phase = "idle" | "loading" | "ready" | "error";
-
 /**
- * Generates a PDF from lease data (html2pdf), then shows it in a Radix dialog via blob URL + iframe.
+ * Shows the lease as HTML ({@link buildLeaseHtml}) in a dialog iframe — same document the PDF pipeline renders.
  */
 export function LeaseAgreementPreviewDialog({
   open,
   onOpenChange,
   data,
+  downloadFileName = "lease-agreement.pdf",
 }: LeaseAgreementPreviewDialogProps) {
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [phase, setPhase] = useState<Phase>("idle");
+  const [downloading, setDownloading] = useState(false);
 
-  useEffect(() => {
-    if (!open || data == null) {
-      setPdfUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return null;
-      });
-      setPhase("idle");
-      return;
+  const srcDoc = useMemo(
+    () => (open && data != null ? buildLeaseHtml(data) : null),
+    [open, data],
+  );
+
+  const handleDownload = useCallback(async () => {
+    if (data == null) return;
+    setDownloading(true);
+    try {
+      await downloadLeasePdf(data, downloadFileName);
+    } catch {
+      showToast.error({ title: "Could not download PDF" });
+    } finally {
+      setDownloading(false);
     }
-
-    let cancelled = false;
-    setPhase("loading");
-    setPdfUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return null;
-    });
-
-    void (async () => {
-      try {
-        const blob = await renderLeaseFormToPdfBlob(data);
-        if (cancelled) return;
-        setPdfUrl(URL.createObjectURL(blob));
-        setPhase("ready");
-      } catch {
-        if (!cancelled) setPhase("error");
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [open, data]);
+  }, [data, downloadFileName]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -70,26 +56,29 @@ export function LeaseAgreementPreviewDialog({
         </DialogHeader>
 
         <div className="relative flex min-h-[50vh] flex-1 flex-col bg-muted/20">
-          {phase === "loading" ? (
-            <div className="flex min-h-[min(50vh,24rem)] flex-1 items-center justify-center px-6 py-10 text-sm text-muted-foreground">
-              Generating PDF…
-            </div>
-          ) : null}
-          {phase === "error" ? (
-            <div className="flex min-h-[min(50vh,24rem)] flex-1 items-center justify-center px-6 py-10 text-center text-sm text-destructive">
-              Could not generate PDF preview.
-            </div>
-          ) : null}
-          {phase === "ready" && pdfUrl != null ? (
+          {open && data != null && srcDoc != null ? (
             <iframe
-              title="Lease agreement PDF preview"
-              src={pdfUrl}
+              title="Lease agreement preview"
+              srcDoc={srcDoc}
+              sandbox="allow-same-origin"
               className="h-[min(78vh,52rem)] min-h-[50vh] w-full flex-1 border-0 bg-background"
             />
+          ) : open && data == null ? (
+            <div className="flex min-h-[min(50vh,24rem)] flex-1 items-center justify-center px-6 py-10 text-sm text-muted-foreground">
+              Nothing to preview.
+            </div>
           ) : null}
         </div>
 
-        <DialogFooter className="shrink-0 border-t px-4 py-3 sm:justify-end">
+        <DialogFooter className="shrink-0 border-t px-4 py-3 sm:justify-end sm:gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={data == null || downloading}
+            onClick={() => void handleDownload()}
+          >
+            Download PDF
+          </Button>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Close
           </Button>

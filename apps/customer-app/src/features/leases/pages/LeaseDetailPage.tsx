@@ -1,8 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import type { LeaseFormData } from "@repo/lease-pdf";
-import { downloadLeasePdf, LeaseAgreementPreviewDialog } from "@repo/lease-pdf";
+import { downloadLeasePdf, parseLeaseFormJsonForPdf } from "@repo/lease-pdf";
 import { Button, showToast } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import {
@@ -64,7 +63,6 @@ export function LeaseDetailPage() {
   const { leaseId } = useParams();
   const contractId = parseLeaseContractRouteId(leaseId);
   const [leasePdfBusy, setLeasePdfBusy] = useState(false);
-  const [leasePreviewOpen, setLeasePreviewOpen] = useState(false);
   const q = useCustomerLeaseContract(contractId);
   const contract = q.data;
   const loading = q.isPending;
@@ -96,23 +94,28 @@ export function LeaseDetailPage() {
     ? leaseAgreementTypeLabel(contract.agreementType)
     : "—";
 
-  const pdfData = form ? (form as LeaseFormData) : null;
+  const pdfData = contract
+    ? parseLeaseFormJsonForPdf(contract.formDataJson)
+    : null;
   const pdfBasename =
     contract?.contractNumber?.trim().replace(/[^\w.-]+/g, "_") ||
     (contractId != null ? `lease-contract-${contractId}` : "lease-agreement");
 
-  function handleLeasePdfPreview() {
-    if (!pdfData) return;
-    setLeasePreviewOpen(true);
-  }
-
   async function handleLeasePdfDownload() {
-    if (!pdfData) return;
-    // setLeasePdfBusy(true);
+    if (!pdfData) {
+      showToast.error({
+        title: "No agreement form data",
+        description: "This lease does not have saved agreement details yet.",
+      });
+      return;
+    }
+    setLeasePdfBusy(true);
     try {
       await downloadLeasePdf(pdfData, `${pdfBasename}.pdf`);
     } catch {
       showToast.error({ title: "Could not download agreement PDF" });
+    } finally {
+      setLeasePdfBusy(false);
     }
   }
 
@@ -167,28 +170,36 @@ export function LeaseDetailPage() {
               </div>
               {form ? (
                 <div className="relative mt-5 flex flex-wrap gap-2 border-t border-border/70 pt-5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5"
-                    disabled={leasePdfBusy}
-                    onClick={handleLeasePdfPreview}
-                  >
-                    <Eye className="size-4" aria-hidden />
-                    Preview agreement
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5"
-                    disabled={leasePdfBusy}
-                    onClick={() => void handleLeasePdfDownload()}
-                  >
-                    <Download className="size-4" aria-hidden />
-                    Download PDF
-                  </Button>
+                  {pdfData ? (
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5"
+                    >
+                      <Link to={`/leases/${idStr}/agreement-preview`}>
+                        <Eye className="size-4" aria-hidden />
+                        Preview agreement
+                      </Link>
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={() =>
+                        showToast.error({
+                          title: "No agreement form data",
+                          description:
+                            "Saved agreement details are required to preview or download.",
+                        })
+                      }
+                    >
+                      <Eye className="size-4" aria-hidden />
+                      Preview agreement
+                    </Button>
+                  )}
                 </div>
               ) : null}
             </header>
@@ -348,12 +359,6 @@ export function LeaseDetailPage() {
           </div>
         ) : null}
       </div>
-
-      <LeaseAgreementPreviewDialog
-        open={leasePreviewOpen}
-        onOpenChange={setLeasePreviewOpen}
-        data={pdfData}
-      />
     </div>
   );
 }

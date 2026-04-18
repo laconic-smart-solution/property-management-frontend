@@ -1,10 +1,6 @@
 import type { RouteObject } from "react-router-dom";
 import { Navigate } from "react-router-dom";
 import { authShellRoutes } from "@repo/auth-ui";
-import { BillingPage } from "@customer-app/features/billing/pages/BillingPage";
-import { InvoiceDetailPage } from "@customer-app/features/billing/pages/InvoiceDetailPage";
-import { InvoicePayPage } from "@customer-app/features/billing/pages/InvoicePayPage";
-import { PaymentHistoryPage } from "@customer-app/features/billing/pages/PaymentHistoryPage";
 import { BookingConfirmationPage } from "@customer-app/features/booking/pages/BookingConfirmationPage";
 import { BookingDetailPage } from "@customer-app/features/booking/pages/BookingDetailPage";
 import { PaymentReceiptPage } from "@customer-app/features/booking/pages/PaymentReceiptPage";
@@ -20,6 +16,12 @@ import { ExploreFloorsListPage } from "@customer-app/features/explore/pages/Expl
 import { ExploreProjectUnitsPage } from "@customer-app/features/explore/pages/ExploreProjectUnitsPage";
 import { ExploreProjectsListPage } from "@customer-app/features/explore/pages/ExploreProjectsListPage";
 import { LandingPage } from "@customer-app/features/landing/pages/LandingPage";
+import { AboutPage } from "@customer-app/features/marketing/pages/AboutPage";
+import { ContactPage } from "@customer-app/features/marketing/pages/ContactPage";
+import { CookiePolicyPage } from "@customer-app/features/marketing/pages/CookiePolicyPage";
+import { PrivacyPolicyPage } from "@customer-app/features/marketing/pages/PrivacyPolicyPage";
+import { TermsOfServicePage } from "@customer-app/features/marketing/pages/TermsOfServicePage";
+import { LeaseAgreementPreviewPage } from "@customer-app/features/leases/pages/LeaseAgreementPreviewPage";
 import { LeaseDetailPage } from "@customer-app/features/leases/pages/LeaseDetailPage";
 import { LeaseListPage } from "@customer-app/features/leases/pages/LeaseListPage";
 import { LeaseMaintenanceDetailPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceDetailPage";
@@ -33,22 +35,22 @@ import { ProfileEditPage } from "@customer-app/features/account/pages/ProfileEdi
 import { ProfileLeasePage } from "@customer-app/features/account/pages/ProfileLeasePage";
 import { ProfileNotificationSettingsPage } from "@customer-app/features/account/pages/ProfileNotificationSettingsPage";
 import { ProfilePage } from "@customer-app/features/account/pages/ProfilePage";
-import { ProfilePaymentMethodsPage } from "@customer-app/features/account/pages/ProfilePaymentMethodsPage";
 import { AppLayout } from "@customer-app/features/shell/layouts/AppLayout";
 import { MarketingLayout } from "@customer-app/features/shell/layouts/MarketingLayout";
 
-/** Customer routes: marketing is public; app shell is gated by `RequireCustomerSession`. */
+/** Customer routes: marketing + `/explore/*` are public; signed-in app lives under `AppLayout`. */
 export const customerRoutes: RouteObject[] = [
   ...authShellRoutes,
   {
     path: "/",
     element: <MarketingLayout />,
-    children: [{ index: true, element: <LandingPage /> }],
-  },
-  {
-    element: <AppLayout />,
     children: [
-      { path: "dashboard", element: <DashboardPage /> },
+      { index: true, element: <LandingPage /> },
+      { path: "about", element: <AboutPage /> },
+      { path: "contact", element: <ContactPage /> },
+      { path: "terms", element: <TermsOfServicePage /> },
+      { path: "privacy", element: <PrivacyPolicyPage /> },
+      { path: "cookies", element: <CookiePolicyPage /> },
       { path: "explore", element: <Navigate to="/explore/units" replace /> },
       { path: "explore/units", element: <ExploreAllUnitsPage /> },
       {
@@ -65,6 +67,12 @@ export const customerRoutes: RouteObject[] = [
       { path: "explore/floors", element: <ExploreFloorsListPage /> },
       { path: "explore/floor-plan", element: <Navigate to="/explore/units" replace /> },
       { path: "explore/:unitId", element: <SpaceDetailPage /> },
+    ],
+  },
+  {
+    element: <AppLayout />,
+    children: [
+      { path: "dashboard", element: <DashboardPage /> },
       {
         path: "bookings/:bookingId/confirmation",
         element: <BookingConfirmationPage />,
@@ -73,11 +81,11 @@ export const customerRoutes: RouteObject[] = [
       { path: "bookings/:bookingId/receipt", element: <PaymentReceiptPage /> },
       { path: "bookings/:bookingId", element: <BookingDetailPage /> },
       { path: "bookings", element: <BookingsPage /> },
-      { path: "billing/history", element: <PaymentHistoryPage /> },
-      { path: "billing/:invoiceId/pay", element: <InvoicePayPage /> },
-      { path: "billing/:invoiceId", element: <InvoiceDetailPage /> },
-      { path: "billing", element: <BillingPage /> },
       { path: "leases", element: <LeaseListPage /> },
+      {
+        path: "leases/:leaseId/agreement-preview",
+        element: <LeaseAgreementPreviewPage />,
+      },
       { path: "leases/:leaseId", element: <LeaseDetailPage /> },
       { path: "leases/:leaseId/maintenance/new", element: <LeaseMaintenanceNewPage /> },
       {
@@ -92,10 +100,6 @@ export const customerRoutes: RouteObject[] = [
       { path: "notifications", element: <NotificationsPage /> },
       { path: "profile/edit", element: <ProfileEditPage /> },
       { path: "profile/documents", element: <ProfileDocumentsPage /> },
-      {
-        path: "profile/payment-methods",
-        element: <ProfilePaymentMethodsPage />,
-      },
       {
         path: "profile/notifications",
         element: <ProfileNotificationSettingsPage />,

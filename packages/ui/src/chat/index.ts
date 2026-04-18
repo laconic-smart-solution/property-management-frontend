@@ -9,6 +9,10 @@ export type {
 export { useChatStore, type ChatStoreState } from "./chat-store";
 export { buildChatWebSocketUrl } from "./chat-websocket-url";
 export { normalizeSocketChatPayload } from "./socket-payload";
+export {
+  chatMessageIsFromCurrentUser,
+  chatMessagesShareSender,
+} from "./chat-identity";
 export { useChatSocket, type UseChatSocketOptions } from "./use-chat-socket";
 export { useChatActions } from "./use-chat-actions";
 export { useChatInfiniteScroll } from "./use-chat-infinite-scroll";

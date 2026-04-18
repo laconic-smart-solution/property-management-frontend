@@ -113,7 +113,7 @@ export function ExploreBuildingsListPage() {
   const errorMessage = err ? extractApiErrorMessage(err) : null;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-8 sm:px-6">
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
           Buildings

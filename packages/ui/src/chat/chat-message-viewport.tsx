@@ -14,12 +14,14 @@ import { useChatStore } from "./chat-store";
 import { useChatActions } from "./use-chat-actions";
 import { useChatInfiniteScroll } from "./use-chat-infinite-scroll";
 import { scrollChatToBottom } from "./chat-scroll";
+import { chatMessagesShareSender } from "./chat-identity";
 import { ChatMessageRow } from "./chat-message-row";
 import type { ChatMessage } from "./chat.types";
 
 export type ChatMessageViewportProps = {
   roomId: string;
   currentUserId: number;
+  currentUserAuthServerUserId?: string | null;
   /** Server history (newest page first or mixed); replaced into the store when present. */
   historyMessages?: ChatMessage[];
   isLoadingInitial?: boolean;
@@ -35,6 +37,7 @@ export type ChatMessageViewportProps = {
 export function ChatMessageViewport({
   roomId,
   currentUserId,
+  currentUserAuthServerUserId,
   historyMessages,
   isLoadingInitial,
   isErrorInitial,
@@ -165,12 +168,13 @@ export function ChatMessageViewport({
         ) : (
           messages.map((msg, index) => {
             const isShowAvatar =
-              index === 0 || messages[index - 1].sender.senderId !== msg.sender.senderId;
+              index === 0 || !chatMessagesShareSender(messages[index - 1]!, msg);
             return (
               <ChatMessageRow
                 key={msg.messageId}
                 message={msg}
                 currentUserId={currentUserId}
+                currentUserAuthServerUserId={currentUserAuthServerUserId}
                 isShowAvatar={isShowAvatar}
                 onDelete={handleDelete}
                 onEdit={handleEdit}

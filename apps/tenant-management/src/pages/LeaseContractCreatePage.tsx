@@ -1478,6 +1478,7 @@ export function LeaseContractCreatePage() {
         open={leasePreviewOpen}
         onOpenChange={setLeasePreviewOpen}
         data={leasePdfData}
+        downloadFileName={leasePdfFilename}
       />
     </div>
   );

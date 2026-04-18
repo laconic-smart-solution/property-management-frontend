@@ -23,6 +23,11 @@ import {
   validateGuestBookableIsoDate,
 } from "@customer-app/features/booking/lib/customer-guest-booking-date";
 import { useSubmitCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
+import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
+import {
+  buildCustomerReturnUrl,
+  customerSignInUrl,
+} from "@customer-app/shared/lib/auth-actions";
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
@@ -115,6 +120,7 @@ const AMENITY_LIST = [
 export function SpaceDetailPage() {
   const navigate = useNavigate();
   const { unitId } = useParams();
+  const session = useAuthSession();
 
   // Queries
   const spaceQuery = useExploreSpace(unitId);
@@ -195,6 +201,14 @@ export function SpaceDetailPage() {
 
   async function submitBooking() {
     if (!current) return;
+    if (!session?.accessToken) {
+      const returnPath =
+        unitId != null && String(unitId).trim() !== ""
+          ? `/explore/${unitId}`
+          : "/explore/units";
+      navigate(customerSignInUrl(buildCustomerReturnUrl(returnPath)));
+      return;
+    }
     const dateOk = await bookingDateForm.trigger("bookingDate");
     if (!dateOk) {
       setSubmitError(null);
@@ -265,10 +279,7 @@ export function SpaceDetailPage() {
         <p className="text-sm text-muted-foreground">
           {error ?? "This space may have been removed or the link is invalid."}
         </p>
-        <Button
-          variant="outline"
-          onClick={() => navigate("/explore/floor-plan")}
-        >
+        <Button variant="outline" onClick={() => navigate("/explore/units")}>
           Back to explore
         </Button>
       </div>
@@ -278,7 +289,7 @@ export function SpaceDetailPage() {
   // ── Main content ────────────────────────────────────────────────
 
   return (
-    <div className="mx-auto space-y-6 pb-8">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 pb-8 sm:px-6">
       {/* Back button */}
       <button
         onClick={() => navigate(-1)}
@@ -665,7 +676,9 @@ export function SpaceDetailPage() {
             {submitBookingMutation.isPending
               ? "Submitting…"
               : selectedDuration > 0
-                ? `Confirm booking — ฿${total.toLocaleString()}`
+                ? session?.accessToken
+                  ? `Confirm booking — ฿${total.toLocaleString()}`
+                  : `Sign in to book — ฿${total.toLocaleString()}`
                 : "Select time to book"}
           </Button>
         </div>

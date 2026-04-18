@@ -21,6 +21,7 @@ function toSenderId(authId: string | null | undefined): number {
 
 function toChatMessage(row: SupportChatMessage): ChatMessage {
   const senderId = toSenderId(row.senderAuthServerUserId);
+  const authId = row.senderAuthServerUserId?.trim() || null;
   return {
     messageId: row.id,
     message: row.message ?? "",
@@ -28,6 +29,7 @@ function toChatMessage(row: SupportChatMessage): ChatMessage {
     createdAt: row.createdAt,
     status: row.status,
     event: null,
+    senderAuthServerUserId: authId,
     sender: {
       senderId,
       profileUrl: "",

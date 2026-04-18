@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Wrench } from "lucide-react";
 import { Button, Input, Label, Textarea } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import { isInactiveCustomerLeaseStatus } from "@customer-app/features/leases/lib/customer-lease-visibility";
 import { parseLeaseContractRouteId } from "@customer-app/features/leases/lib/parse-lease-route-id";
 import {
   leaseFormDataForContract,
+  leaseListTitle,
   leaseMaintenanceContextLabel,
 } from "@customer-app/features/leases/lib/lease-contract-view";
 import { useCustomerLeaseContract } from "@customer-app/shared/queries/customer-lease-contract.query";
@@ -31,19 +33,28 @@ export function LeaseMaintenanceNewPage() {
   }
 
   const loading = leaseQuery.isPending;
-  const error = leaseQuery.isError ? extractApiErrorMessage(leaseQuery.error) : null;
+  const error = leaseQuery.isError
+    ? extractApiErrorMessage(leaseQuery.error)
+    : null;
   const idStr = contractId != null ? String(contractId) : "";
 
   if (!loading && !error && contract == null && contractId != null) {
     return <Navigate to="/leases" replace />;
   }
 
-  if (!loading && !error && contract != null && isInactiveCustomerLeaseStatus(contract.status)) {
+  if (
+    !loading &&
+    !error &&
+    contract != null &&
+    isInactiveCustomerLeaseStatus(contract.status)
+  ) {
     return <Navigate to="/leases" replace />;
   }
 
   const form = contract ? leaseFormDataForContract(contract) : null;
-  const leaseLabel = contract ? leaseMaintenanceContextLabel(contract, form) : "";
+  const leaseLabel = contract
+    ? leaseMaintenanceContextLabel(contract, form)
+    : "";
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -62,55 +73,111 @@ export function LeaseMaintenanceNewPage() {
   };
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
-      <Button asChild variant="ghost" size="sm" className="-ml-2 h-8 px-2">
-        <Link to={`/leases/${idStr}`}>← Lease</Link>
+    <div className="mx-auto space-y-8 pb-10">
+      <Button
+        asChild
+        variant="ghost"
+        size="sm"
+        className="-ml-2 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
+      >
+        <Link to={`/leases/${idStr}`}>
+          <ArrowLeft className="size-4" />
+          {contract ? leaseListTitle(contract) : "Lease"}
+        </Link>
       </Button>
 
-      <div>
-        <h1 className="text-lg font-bold">New maintenance request</h1>
-        {loading ? (
-          <p className="text-sm text-muted-foreground">Loading lease…</p>
-        ) : error ? (
-          <p className="text-sm text-destructive">{error}</p>
-        ) : (
-          <p className="text-sm text-muted-foreground">{leaseLabel}</p>
-        )}
-      </div>
+      <header className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <div
+          className="pointer-events-none absolute inset-0 bg-linear-to-br from-primary/[0.07] via-transparent to-transparent"
+          aria-hidden
+        />
+        <div className="relative space-y-2">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Maintenance
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            New maintenance request
+          </h1>
+          {loading ? (
+            <div className="mt-2 h-4 w-full max-w-md animate-pulse rounded bg-muted" />
+          ) : error ? (
+            <p className="text-sm text-destructive">{error}</p>
+          ) : (
+            <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
+              {leaseLabel}
+            </p>
+          )}
+        </div>
+      </header>
 
-      <form onSubmit={(e) => void submit(e)} className="space-y-4 rounded-2xl border border-border bg-card p-4">
-        <div className="space-y-2">
-          <Label htmlFor="mt-title">Title</Label>
-          <Input
-            id="mt-title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Short summary"
-            required
-            disabled={!contract}
-          />
+      {loading ? (
+        <div className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+          <div className="h-5 w-40 animate-pulse rounded bg-muted" />
+          <div className="h-4 w-full max-w-sm animate-pulse rounded bg-muted" />
+          <div className="h-10 w-full animate-pulse rounded-md bg-muted" />
+          <div className="h-32 w-full animate-pulse rounded-md bg-muted" />
+          <div className="flex justify-between gap-3 pt-2">
+            <div className="h-10 w-24 animate-pulse rounded-md bg-muted" />
+            <div className="h-10 w-36 animate-pulse rounded-md bg-muted" />
+          </div>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="mt-body">Details</Label>
-          <Textarea
-            id="mt-body"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Describe the issue"
-            rows={5}
-            required
-            disabled={!contract}
-          />
-        </div>
-        <div className="flex gap-2 pt-2">
-          <Button type="submit" disabled={!contract}>
-            Submit request
-          </Button>
-          <Button type="button" variant="outline" asChild>
-            <Link to={`/leases/${idStr}/maintenance`}>Cancel</Link>
-          </Button>
-        </div>
-      </form>
+      ) : (
+        <section className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+          <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
+            <Wrench className="size-4 shrink-0 text-primary" aria-hidden />
+            Request details
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            A clear title and description help the team triage and respond
+            faster.
+          </p>
+
+          <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-6">
+            <div className="space-y-2">
+              <Label htmlFor="mt-title">Title</Label>
+              <Input
+                id="mt-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Short summary (e.g. leak under kitchen sink)"
+                required
+                disabled={!contract}
+                className="h-11"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="mt-body">Details</Label>
+              <Textarea
+                id="mt-body"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="What is happening, where it is, and when you first noticed it"
+                rows={6}
+                required
+                disabled={!contract}
+                className="min-h-[148px] resize-y"
+              />
+            </div>
+            <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full sm:w-auto"
+                asChild
+              >
+                <Link to={`/leases/${idStr}/maintenance`}>Cancel</Link>
+              </Button>
+              <Button
+                type="submit"
+                className="w-full shadow-sm sm:w-auto"
+                disabled={!contract}
+              >
+                Submit request
+              </Button>
+            </div>
+          </form>
+        </section>
+      )}
     </div>
   );
 }

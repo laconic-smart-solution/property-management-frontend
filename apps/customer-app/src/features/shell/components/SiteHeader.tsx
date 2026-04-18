@@ -3,7 +3,6 @@ import { Link, useLocation } from "react-router-dom";
 import {
   Bell,
   CalendarDays,
-  CreditCard,
   LayoutDashboard,
   Menu,
   MessageSquare,
@@ -127,28 +126,6 @@ function AppNavMenus() {
           </NavigationMenuContent>
         </NavigationMenuItem>
 
-        {/* <NavigationMenuItem>
-          <NavigationMenuTrigger>Billing</NavigationMenuTrigger>
-          <NavigationMenuContent>
-            <ul className="grid gap-2 p-4 md:w-[480px] md:grid-cols-2">
-              <li>
-                <MegaLink
-                  to="/billing"
-                  title="Invoices & balance"
-                  description="Automated billing, unpaid and paid invoices, next due dates."
-                />
-              </li>
-              <li>
-                <MegaLink
-                  to="/billing/history"
-                  title="Payment history"
-                  description="Chronological payments and receipts."
-                />
-              </li>
-            </ul>
-          </NavigationMenuContent>
-        </NavigationMenuItem> */}
-
         <NavigationMenuItem>
           <NavigationMenuTrigger>Service</NavigationMenuTrigger>
           <NavigationMenuContent>
@@ -179,7 +156,7 @@ function AppNavMenus() {
                 <MegaLink
                   to="/notifications"
                   title="Notifications"
-                  description="Booking, billing, maintenance, and announcement alerts."
+                  description="Booking, payments, maintenance, and announcement alerts."
                 />
               </li>
             </ul>
@@ -217,21 +194,24 @@ function MarketingNavMenus() {
     <NavigationMenu className="hidden max-w-none flex-1 justify-center xl:flex">
       <NavigationMenuList>
         <NavigationMenuItem>
+          <NavigationMenuLink asChild>
+            <Link
+              to="/explore/units"
+              className="inline-flex h-9 items-center rounded-md px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
+            >
+              Spaces
+            </Link>
+          </NavigationMenuLink>
+        </NavigationMenuItem>
+        <NavigationMenuItem>
           <NavigationMenuTrigger>Platform</NavigationMenuTrigger>
           <NavigationMenuContent>
             <ul className="grid gap-2 p-4 md:w-[600px] md:grid-cols-2 lg:w-[720px]">
               <li>
                 <MegaLink
                   to="/bookings"
-                  title="Booking & reservations"
-                  description="Availability, reservations, calendar, changes, and history — aligned with platform module 2."
-                />
-              </li>
-              <li>
-                <MegaLink
-                  to="/billing"
-                  title="Billing & payments"
-                  description="Invoices, balances, digital payments, and records — module 4."
+                  title="Bookings & payments"
+                  description="Reservations, changes, payment status, checkout, and receipts — all from each booking."
                 />
               </li>
               <li>
@@ -261,16 +241,6 @@ function MarketingNavMenus() {
             </Link>
           </NavigationMenuLink>
         </NavigationMenuItem>
-        <NavigationMenuItem>
-          <NavigationMenuLink asChild>
-            <Link
-              to="#pricing"
-              className="inline-flex h-9 items-center rounded-md px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
-            >
-              Pricing
-            </Link>
-          </NavigationMenuLink>
-        </NavigationMenuItem>
       </NavigationMenuList>
     </NavigationMenu>
   );
@@ -282,8 +252,9 @@ function MobileDrawer({ variant }: { variant: SiteHeaderProps["variant"] }) {
   const links =
     variant === "marketing"
       ? [
+          { to: "/explore/units", label: "Spaces" },
+          { to: "/#spaces", label: "Featured" },
           { to: "/#features", label: "Features" },
-          { to: "/#pricing", label: "Pricing" },
           { to: signInHref, label: "Sign in" },
           { to: "/dashboard", label: "Open app" },
         ]
@@ -291,7 +262,6 @@ function MobileDrawer({ variant }: { variant: SiteHeaderProps["variant"] }) {
           { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
           { to: "/explore/units", label: "Spaces", icon: Search },
           { to: "/bookings", label: "Bookings", icon: CalendarDays },
-          { to: "/billing", label: "Billing", icon: CreditCard },
           { to: "/leases", label: "Leases", icon: Wrench },
           { to: "/messages", label: "Messages", icon: MessageSquare },
           { to: "/notifications", label: "Notifications", icon: Bell },

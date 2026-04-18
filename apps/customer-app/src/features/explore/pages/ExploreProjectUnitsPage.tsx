@@ -9,7 +9,7 @@ export function ExploreProjectUnitsPage() {
 
   if (!Number.isFinite(id)) {
     return (
-      <div className="space-y-4 pb-8">
+      <div className="space-y-4 px-4 pb-8 sm:px-6">
         <ExploreHubNav />
         <p className="text-sm text-muted-foreground">Invalid project.</p>
       </div>
@@ -17,7 +17,7 @@ export function ExploreProjectUnitsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-8 sm:px-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
