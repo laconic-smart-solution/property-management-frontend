@@ -255,7 +255,7 @@ export function DashboardPage() {
         </section>
       ) : null}
 
-      <section className="grid gap-3 sm:grid-cols-3">
+      <section className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-border bg-card p-4">
           <p className="text-xs text-muted-foreground">Bookings this month</p>
           <p className="mt-1 text-2xl font-semibold">{bookings.length}</p>
@@ -288,10 +288,10 @@ export function DashboardPage() {
             </p>
           )}
         </div>
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+        {/* <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
           <p className="text-xs text-amber-900/80">Outstanding</p>
           <p className="mt-1 text-2xl font-semibold text-amber-900">฿ 3,300</p>
-        </div>
+        </div> */}
       </section>
       <AnnouncementDetailDialog
         announcement={detail}

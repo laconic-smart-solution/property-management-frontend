@@ -12,6 +12,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@maintenance-service": path.resolve(__dirname, "./src"),
+      "@property-management": path.resolve(__dirname, "../property-management/src"),
     },
     dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   },
