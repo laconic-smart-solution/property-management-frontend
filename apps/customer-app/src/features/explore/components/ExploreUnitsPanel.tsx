@@ -141,7 +141,7 @@ export function ExploreUnitsPanel({
     catalog.isPending || (unitsQ.isPending && spaces.length === 0);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-h-screen">
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <input
