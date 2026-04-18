@@ -49,6 +49,8 @@ import {
 
 function statusBadgeClass(status: CustomerBooking["status"]): string {
   switch (status) {
+    case "APPROVED":
+      return "bg-amber-50 text-amber-900 ring-amber-200/80";
     case "CONFIRMED":
       return "bg-emerald-50 text-emerald-900 ring-emerald-200/80";
     case "PENDING_APPROVAL":
@@ -155,7 +157,9 @@ export function BookingDetailPage() {
   const b = booking;
   const statusLabel = customerStatusLabel(b.status).toUpperCase();
   const statusAllowsManageUI =
-    b.status === "PENDING_APPROVAL" || b.status === "CONFIRMED";
+    b.status === "PENDING_APPROVAL" ||
+    b.status === "APPROVED" ||
+    b.status === "CONFIRMED";
   const refDisplay = b.booking_reference || b.id;
   const invoice = invoiceQuery.data;
   const invoicePendingForGate =
@@ -222,7 +226,7 @@ export function BookingDetailPage() {
               </span>
             </span>
           </div>
-          {b.status === "CONFIRMED" ? (
+          {b.status === "APPROVED" || b.status === "CONFIRMED" ? (
             <Popover>
               <PopoverTrigger asChild>
                 <Button
@@ -232,7 +236,7 @@ export function BookingDetailPage() {
                   className="shrink-0 gap-1.5"
                 >
                   <Receipt className="size-3.5" />
-                  View invoice
+                  {b.status === "APPROVED" ? "Payment required" : "Payment Details"}
                 </Button>
               </PopoverTrigger>
               <PopoverContent
@@ -259,6 +263,11 @@ export function BookingDetailPage() {
         <p className="mt-1.5 text-sm text-muted-foreground">
           Review your reservation, schedule, and total before your visit.
         </p>
+        {b.status === "APPROVED" ? (
+          <p className="mt-3 rounded-lg border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
+            Payment is required to confirm this booking.
+          </p>
+        ) : null}
 
         {!statusAllowsManageUI ? (
           <p className="mt-3 text-xs text-muted-foreground">

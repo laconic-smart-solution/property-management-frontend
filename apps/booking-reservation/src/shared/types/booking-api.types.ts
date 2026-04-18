@@ -97,6 +97,7 @@ export type CustomerBookingEditRequest = {
 export type CustomerBookingStatusUpdateRequest = {
   status:
     | "PENDING_APPROVAL"
+    | "APPROVED"
     | "CONFIRMED"
     | "CANCELLED"
     | "REJECTED";

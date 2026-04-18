@@ -51,7 +51,8 @@ export function BookingConfirmationPage() {
   }
 
   const ref = booking.booking_reference || booking.id;
-  const pending = booking.status === "PENDING_APPROVAL";
+  const pending =
+    booking.status === "PENDING_APPROVAL" || booking.status === "APPROVED";
   const statusLabel = customerStatusLabel(booking.status);
 
   const copyReference = async () => {

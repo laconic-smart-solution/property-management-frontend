@@ -52,6 +52,7 @@ const FACILITY_STATUSES: FacilityReservationStatus[] = [
 
 const CUSTOMER_STATUSES: CustomerBookingStatus[] = [
   "PENDING_APPROVAL",
+  "APPROVED",
   "CONFIRMED",
   "CANCELLED",
   "REJECTED",

@@ -35,7 +35,13 @@ export function canCustomerModifyOrCancelBooking(params: {
   invoiceError: boolean;
 }): boolean {
   const { status, bookingDate, invoice, invoicePending, invoiceError } = params;
-  if (status !== "PENDING_APPROVAL" && status !== "CONFIRMED") return false;
+  if (
+    status !== "PENDING_APPROVAL" &&
+    status !== "APPROVED" &&
+    status !== "CONFIRMED"
+  ) {
+    return false;
+  }
   if (isBookingDateTodayLocal(bookingDate)) return false;
   if (status === "CONFIRMED") {
     return confirmedInvoiceAllowsModifyCancel(
@@ -56,7 +62,13 @@ export function customerModifyCancelBlockedReason(params: {
 }): string | null {
   const { status, bookingDate, invoice, invoicePending, invoiceError } =
     params;
-  if (status !== "PENDING_APPROVAL" && status !== "CONFIRMED") return null;
+  if (
+    status !== "PENDING_APPROVAL" &&
+    status !== "APPROVED" &&
+    status !== "CONFIRMED"
+  ) {
+    return null;
+  }
   if (isBookingDateTodayLocal(bookingDate)) {
     return "Modify and cancel are not available on the day of your booking.";
   }

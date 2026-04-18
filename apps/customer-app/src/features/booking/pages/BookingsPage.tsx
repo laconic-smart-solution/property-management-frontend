@@ -46,6 +46,7 @@ export function BookingsPage() {
 
   function badgeClass(b: CustomerBooking): string {
     if (b.status === "CONFIRMED") return "bg-teal-50 text-teal-900";
+    if (b.status === "APPROVED") return "bg-amber-50 text-amber-900";
     if (b.status === "PENDING_APPROVAL") return "bg-orange-50 text-orange-900";
     if (b.status === "CANCELLED" || b.status === "REJECTED") return "bg-red-50 text-red-900";
     return "bg-muted text-muted-foreground";

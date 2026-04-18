@@ -29,6 +29,8 @@ function todayIso(): string {
 
 function customerStatusBadgeClass(status: CustomerBooking["status"]): string {
   switch (status) {
+    case "APPROVED":
+      return "bg-amber-50 text-amber-900 ring-1 ring-amber-200";
     case "CONFIRMED":
       return "bg-teal-50 text-[#115E59] ring-1 ring-teal-200";
     case "PENDING_APPROVAL":
@@ -64,7 +66,9 @@ export function DashboardPage() {
       bookings.find(
         (b) =>
           b.booking_date === t &&
-          (b.status === "CONFIRMED" || b.status === "PENDING_APPROVAL"),
+          (b.status === "CONFIRMED" ||
+            b.status === "APPROVED" ||
+            b.status === "PENDING_APPROVAL"),
       ),
     [bookings, t],
   );
@@ -75,7 +79,9 @@ export function DashboardPage() {
         .filter(
           (b) =>
             b.booking_date >= t &&
-            (b.status === "CONFIRMED" || b.status === "PENDING_APPROVAL"),
+            (b.status === "CONFIRMED" ||
+              b.status === "APPROVED" ||
+              b.status === "PENDING_APPROVAL"),
         )
         .slice(0, 3),
     [bookings, t],
