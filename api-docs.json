@@ -2457,6 +2457,10 @@
       "PrtyUnitFilter": {
         "type": "object",
         "properties": {
+          "keyword": {
+            "type": "string",
+            "description": "Free-text search across unit-related fields"
+          },
           "floorId": {
             "type": "integer",
             "format": "int64"
@@ -2487,6 +2491,16 @@
           },
           "bookable": {
             "type": "boolean"
+          },
+          "minimumReservationTimeHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "availableFromTime": {
+            "type": "string"
+          },
+          "availableToTime": {
+            "type": "string"
           },
           "projectId": {
             "type": "integer",

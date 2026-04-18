@@ -384,6 +384,8 @@ export type PrtyFloorPageRequest = {
 };
 
 export type PrtyUnitFilter = {
+  /** Free-text search across unit fields (preferred over separate name/code for explore). */
+  keyword?: string;
   floorId?: number;
   unitTypeId?: number;
   code?: string;

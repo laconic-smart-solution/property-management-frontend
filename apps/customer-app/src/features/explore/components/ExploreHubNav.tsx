@@ -5,7 +5,6 @@ const links = [
   { to: "/explore/units", label: "All units" },
   { to: "/explore/projects", label: "Projects" },
   { to: "/explore/buildings", label: "Buildings" },
-  { to: "/explore/floors", label: "Floors" },
 ] as const;
 
 export function ExploreHubNav() {
