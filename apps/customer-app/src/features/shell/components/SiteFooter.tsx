@@ -26,8 +26,8 @@ const MARKETING_SECTIONS: FooterSection[] = [
   {
     title: "Product",
     links: [
-      { label: "Explore spaces", to: "/explore/floors" },
-      { label: "Book a space", to: "/explore/floors" },
+      { label: "Explore spaces", to: "/explore/units" },
+      { label: "Book a space", to: "/explore/units" },
       { label: "For members", to: "/dashboard" },
       { label: "Pricing", to: "/#pricing" },
     ],

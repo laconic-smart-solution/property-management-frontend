@@ -396,6 +396,11 @@ export type PrtyUnitFilter = {
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
   availableToTime?: string;
+  /** Geographic / hierarchy filters (supported when backend implements them). */
+  projectId?: number;
+  buildingId?: number;
+  cityId?: number;
+  countryId?: number;
 };
 
 export type PrtyUnitPageRequest = {

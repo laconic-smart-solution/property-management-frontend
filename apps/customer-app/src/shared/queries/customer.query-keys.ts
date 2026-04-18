@@ -20,6 +20,15 @@ export const customerKeys = {
       status?: string;
     }) => [...customerKeys.explore.all(), "floors-page", params] as const,
     buildingsBrief: () => [...customerKeys.explore.all(), "buildings-brief"] as const,
+    prtyProjectsAll: () => [...customerKeys.explore.all(), "prty-projects"] as const,
+    prtyCitiesAll: () => [...customerKeys.explore.all(), "prty-cities"] as const,
+    prtyBuildingsAll: () => [...customerKeys.explore.all(), "prty-buildings"] as const,
+    prtyFloorsAll: () => [...customerKeys.explore.all(), "prty-floors"] as const,
+    catalogBundle: () => [...customerKeys.explore.all(), "catalog-bundle"] as const,
+    unitsInfinite: (params: Record<string, unknown>) =>
+      [...customerKeys.explore.all(), "units-infinite", params] as const,
+    unitThumbs: (idsKey: string) =>
+      [...customerKeys.explore.all(), "unit-thumbs", idsKey] as const,
   },
 
   floorCatalog: {

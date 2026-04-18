@@ -25,7 +25,7 @@ export function LandingPage() {
               </Link>
             </Button>
             <Button size="lg" variant="outline" asChild>
-              <Link to="/explore/floors">Browse spaces</Link>
+              <Link to="/explore/units">Browse spaces</Link>
             </Button>
           </div>
         </div>

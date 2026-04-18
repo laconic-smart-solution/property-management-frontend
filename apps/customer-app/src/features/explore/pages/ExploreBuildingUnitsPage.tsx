@@ -1,0 +1,41 @@
+import { Link, useParams } from "react-router-dom";
+import { Button } from "@repo/ui";
+import { ExploreHubNav } from "@customer-app/features/explore/components/ExploreHubNav";
+import { ExploreUnitsPanel } from "@customer-app/features/explore/components/ExploreUnitsPanel";
+
+export function ExploreBuildingUnitsPage() {
+  const { buildingId } = useParams();
+  const id = Number(buildingId);
+
+  if (!Number.isFinite(id)) {
+    return (
+      <div className="space-y-4 pb-8">
+        <ExploreHubNav />
+        <p className="text-sm text-muted-foreground">Invalid building.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 pb-8">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Building units
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Units in this building.
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/explore/buildings">All buildings</Link>
+        </Button>
+      </div>
+      <ExploreHubNav />
+      <ExploreUnitsPanel
+        scope={{ buildingId: id }}
+        emptyHint="No units in this building match your filters."
+      />
+    </div>
+  );
+}

@@ -11,8 +11,13 @@ import { BookingsPage } from "@customer-app/features/booking/pages/BookingsPage"
 import { ModifyBookingPage } from "@customer-app/features/booking/pages/ModifyBookingPage";
 import { DashboardPage } from "@customer-app/features/dashboard/pages/DashboardPage";
 import { SpaceDetailPage } from "@customer-app/features/explore/pages/SpaceDetailPage";
-import { FloorListPage } from "@customer-app/features/floor-plan-viewer/pages/FloorListPage";
-import { FloorPlanViewerPage } from "@customer-app/features/floor-plan-viewer/pages/FloorPlanViewerPage";
+import { ExploreAllUnitsPage } from "@customer-app/features/explore/pages/ExploreAllUnitsPage";
+import { ExploreBuildingUnitsPage } from "@customer-app/features/explore/pages/ExploreBuildingUnitsPage";
+import { ExploreBuildingsListPage } from "@customer-app/features/explore/pages/ExploreBuildingsListPage";
+import { ExploreFloorUnitsPage } from "@customer-app/features/explore/pages/ExploreFloorUnitsPage";
+import { ExploreFloorsListPage } from "@customer-app/features/explore/pages/ExploreFloorsListPage";
+import { ExploreProjectUnitsPage } from "@customer-app/features/explore/pages/ExploreProjectUnitsPage";
+import { ExploreProjectsListPage } from "@customer-app/features/explore/pages/ExploreProjectsListPage";
 import { LandingPage } from "@customer-app/features/landing/pages/LandingPage";
 import { LeaseDetailPage } from "@customer-app/features/leases/pages/LeaseDetailPage";
 import { LeaseListPage } from "@customer-app/features/leases/pages/LeaseListPage";
@@ -43,10 +48,21 @@ export const customerRoutes: RouteObject[] = [
     element: <AppLayout />,
     children: [
       { path: "dashboard", element: <DashboardPage /> },
-      { path: "explore", element: <Navigate to="/explore/floors" replace /> },
-      { path: "explore/floors", element: <FloorListPage /> },
-      { path: "explore/floors/:floorId", element: <FloorPlanViewerPage /> },
-      { path: "explore/floor-plan", element: <Navigate to="/explore/floors" replace /> },
+      { path: "explore", element: <Navigate to="/explore/units" replace /> },
+      { path: "explore/units", element: <ExploreAllUnitsPage /> },
+      {
+        path: "explore/projects/:projectId/units",
+        element: <ExploreProjectUnitsPage />,
+      },
+      { path: "explore/projects", element: <ExploreProjectsListPage /> },
+      {
+        path: "explore/buildings/:buildingId/units",
+        element: <ExploreBuildingUnitsPage />,
+      },
+      { path: "explore/buildings", element: <ExploreBuildingsListPage /> },
+      { path: "explore/floors/:floorId", element: <ExploreFloorUnitsPage /> },
+      { path: "explore/floors", element: <ExploreFloorsListPage /> },
+      { path: "explore/floor-plan", element: <Navigate to="/explore/units" replace /> },
       { path: "explore/:unitId", element: <SpaceDetailPage /> },
       {
         path: "bookings/:bookingId/confirmation",

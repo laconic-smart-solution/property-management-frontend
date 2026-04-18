@@ -130,3 +130,32 @@ export {
 export { Modal, type ModalProps } from "./Modal";
 export { showToast, type ToastOptions } from "./lib/show-toast";
 export { cn } from "./lib/utils";
+
+export {
+  buildChatWebSocketUrl,
+  ChatComposer,
+  type ChatComposerProps,
+  ChatConversationList,
+  type ChatConversationListProps,
+  ChatMessageRow,
+  type ChatMessageRowProps,
+  ChatMessageViewport,
+  type ChatMessageViewportProps,
+  ChatSplitView,
+  type ChatSplitViewProps,
+  normalizeSocketChatPayload,
+  scrollChatToBottom,
+  useChatActions,
+  useChatInfiniteScroll,
+  useChatRoomReset,
+  useChatSocket,
+  type UseChatSocketOptions,
+  useChatStore,
+  type ChatStoreState,
+  type ChatConversationSummary,
+  type ChatMessage,
+  type ChatMessageEditDeleteSendPayload,
+  type ChatMessageSendPayload,
+  type ChatMessageSender,
+  type ChatWireMessageStatus,
+} from "./chat";

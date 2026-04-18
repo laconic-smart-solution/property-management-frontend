@@ -12,7 +12,7 @@ export const TENANT_CAPABILITY_GROUPS = [
       "Calendar scheduling & modifications",
       "Reservation history",
     ],
-    href: "/explore/floors",
+    href: "/explore/units",
     cta: "Explore spaces",
   },
   {

@@ -20,6 +20,20 @@ const documentApis = createDocumentApis({
 export const customerExploreService = {
   listSpaces: async (): Promise<ExploreSpace[]> => loadExploreSpaces(),
 
+  /** First image URL per unit id (parallel requests; for grid thumbnails). */
+  getUnitFirstImageUrlMap: async (
+    unitIds: string[],
+  ): Promise<Record<string, string>> => {
+    const unique = [...new Set(unitIds.map((id) => id.trim()).filter(Boolean))];
+    const entries = await Promise.all(
+      unique.map(async (id) => {
+        const urls = await customerExploreService.getUnitImageUrls(id);
+        return [id, urls[0] ?? ""] as const;
+      }),
+    );
+    return Object.fromEntries(entries.filter(([, url]) => Boolean(url)));
+  },
+
   getSpaceById: async (
     unitId: string | undefined,
   ): Promise<ExploreSpace | undefined> => loadExploreSpaceById(unitId),
