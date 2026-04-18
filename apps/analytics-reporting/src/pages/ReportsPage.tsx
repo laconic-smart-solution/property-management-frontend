@@ -1,18 +1,27 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  Check,
   ChevronRight,
+  ChevronsUpDown,
   Download,
   FileBarChart,
   FileClock,
   FileSpreadsheet,
   FileText,
 } from "lucide-react";
+import axios from "axios";
 import { useAnalyticsFilters } from "../components/AnalyticsShell";
 import { useBookAnalyticsDashboard } from "../shared/queries/use-book-analytics-dashboard";
 import type { AnalyticsReportTemplate } from "../shared/types/book-analytics-api.types";
+import { bookAnalyticsService } from "../shared/services/book-analytics.service";
 import {
   Button,
-  Checkbox,
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -22,6 +31,9 @@ import {
   DialogTitle,
   Input,
   Label,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Select,
   SelectContent,
   SelectItem,
@@ -29,8 +41,42 @@ import {
   SelectValue,
   cn,
 } from "@repo/ui";
+import { getAccessToken } from "@repo/auth-shared";
+import { appEnv } from "@repo/config/public-env";
 
 const ICONS = [FileBarChart, FileText, FileSpreadsheet, FileClock];
+const ENABLED_REPORT_TEMPLATE_IDS = new Set([
+  "maintenance-summary",
+  "booking-history",
+]);
+
+type ProjectOption = {
+  id: number;
+  name: string;
+};
+
+type ApiEnvelope<T> = {
+  data: T;
+};
+
+function normalizeProjectOptions(raw: unknown): ProjectOption[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((row) => {
+      if (!row || typeof row !== "object") return null;
+      const source = row as Record<string, unknown>;
+      const id = Number(source.id ?? source.projectId);
+      if (!Number.isFinite(id) || id <= 0) return null;
+      const rawName = source.name ?? source.projectName;
+      const name =
+        typeof rawName === "string" && rawName.trim().length > 0
+          ? rawName.trim()
+          : `Project #${id}`;
+      return { id, name } satisfies ProjectOption;
+    })
+    .filter((x): x is ProjectOption => x != null)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
 
 export function ReportsPage() {
   const filters = useAnalyticsFilters();
@@ -40,10 +86,115 @@ export function ReportsPage() {
     filters.compareMode,
   );
   const reportTemplates = data?.reports.templates ?? [];
+  const visibleTemplates = reportTemplates.filter((template) =>
+    ENABLED_REPORT_TEMPLATE_IDS.has(template.id),
+  );
   const recentReports = data?.reports.recentReports ?? [];
   const [selectedTemplate, setSelectedTemplate] =
     useState<AnalyticsReportTemplate | null>(null);
   const [format, setFormat] = useState<"PDF" | "EXCEL">("PDF");
+  const [projectOptions, setProjectOptions] = useState<ProjectOption[]>([]);
+  const [projectLoading, setProjectLoading] = useState(false);
+  const [projectError, setProjectError] = useState<string | null>(null);
+  const [projectSelectOpen, setProjectSelectOpen] = useState(false);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("ALL");
+  const [reportStartDate, setReportStartDate] = useState(filters.startDate);
+  const [reportEndDate, setReportEndDate] = useState(filters.endDate);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedTemplate || projectOptions.length > 0) return;
+    let active = true;
+    setProjectLoading(true);
+    setProjectError(null);
+    const token = getAccessToken();
+    void axios
+      .get<unknown>(
+        `${appEnv.prtyApiOrigin}/api/prty/v1/projects`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        },
+      )
+      .then((res) => {
+        if (!active) return;
+        const payload = (res.data ?? {}) as Record<string, unknown>;
+        const firstLayer = payload.data;
+        const rawRows = Array.isArray(firstLayer)
+          ? firstLayer
+          : firstLayer && typeof firstLayer === "object"
+            ? Array.isArray((firstLayer as Record<string, unknown>).data)
+              ? ((firstLayer as Record<string, unknown>).data as unknown[])
+              : []
+            : [];
+        setProjectOptions(normalizeProjectOptions(rawRows));
+      })
+      .catch(() => {
+        if (!active) return;
+        setProjectError("Could not load projects");
+      })
+      .finally(() => {
+        if (!active) return;
+        setProjectLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedTemplate, projectOptions.length]);
+
+  useEffect(() => {
+    if (!selectedTemplate) return;
+    setReportStartDate(filters.startDate);
+    setReportEndDate(filters.endDate);
+    setGenerateError(null);
+  }, [selectedTemplate, filters.startDate, filters.endDate]);
+
+  const selectedProjectLabel = useMemo(() => {
+    if (selectedProjectId === "ALL") return "All projects";
+    const hit = projectOptions.find((p) => String(p.id) === selectedProjectId);
+    return hit?.name ?? "Select project";
+  }, [projectOptions, selectedProjectId]);
+
+  async function handleGenerateReport() {
+    if (!selectedTemplate) return;
+    if (
+      selectedTemplate.id !== "booking-history" &&
+      selectedTemplate.id !== "maintenance-summary"
+    ) {
+      setGenerateError("This report template is not supported.");
+      return;
+    }
+    try {
+      setIsGenerating(true);
+      setGenerateError(null);
+      const projectId =
+        selectedProjectId === "ALL" ? undefined : Number(selectedProjectId);
+      const { blob, fileName } = await bookAnalyticsService.exportReport(
+        selectedTemplate.id,
+        format,
+        {
+          startDate: reportStartDate,
+          endDate: reportEndDate,
+          projectId: Number.isFinite(projectId) ? projectId : undefined,
+        },
+      );
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = fileName;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setSelectedTemplate(null);
+    } catch (error: unknown) {
+      setGenerateError(
+        error instanceof Error ? error.message : "Failed to generate report",
+      );
+    } finally {
+      setIsGenerating(false);
+    }
+  }
 
   return (
     <div className="space-y-4 pb-8">
@@ -55,7 +206,7 @@ export function ReportsPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {reportTemplates.map((template, index) => {
+        {visibleTemplates.map((template, index) => {
           const Icon = ICONS[index % ICONS.length];
           return (
             <button
@@ -100,21 +251,86 @@ export function ReportsPage() {
               <div className="space-y-1">
                 <Label className="text-xs">Date range</Label>
                 <div className="grid grid-cols-2 gap-2">
-                  <Input type="date" defaultValue="2026-01-01" />
-                  <Input type="date" defaultValue="2026-03-31" />
+                  <Input
+                    type="date"
+                    value={reportStartDate}
+                    onChange={(event) => setReportStartDate(event.target.value)}
+                  />
+                  <Input
+                    type="date"
+                    value={reportEndDate}
+                    onChange={(event) => setReportEndDate(event.target.value)}
+                  />
                 </div>
               </div>
 
               <div className="space-y-1">
                 <Label className="text-xs">Project</Label>
-                <Select defaultValue="ALL">
-                  <SelectTrigger>
-                    <SelectValue placeholder="All projects" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">All projects</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Popover
+                  open={projectSelectOpen}
+                  onOpenChange={setProjectSelectOpen}
+                >
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background"
+                    >
+                      <span className="truncate">{selectedProjectLabel}</span>
+                      <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-[--radix-popover-trigger-width] p-0">
+                    <Command>
+                      <CommandInput placeholder="Search..." />
+                      <CommandList>
+                        <CommandEmpty>No project found.</CommandEmpty>
+                        <CommandGroup>
+                          <CommandItem
+                            value="all projects"
+                            onSelect={() => {
+                              setSelectedProjectId("ALL");
+                              setProjectSelectOpen(false);
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                "mr-2 size-4",
+                                selectedProjectId === "ALL" ? "opacity-100" : "opacity-0",
+                              )}
+                            />
+                            All projects
+                          </CommandItem>
+                          {projectOptions.map((project) => (
+                            <CommandItem
+                              key={project.id}
+                              value={`${project.name} ${project.id}`}
+                              onSelect={() => {
+                                setSelectedProjectId(String(project.id));
+                                setProjectSelectOpen(false);
+                              }}
+                            >
+                              <Check
+                                className={cn(
+                                  "mr-2 size-4",
+                                  selectedProjectId === String(project.id)
+                                    ? "opacity-100"
+                                    : "opacity-0",
+                                )}
+                              />
+                              {project.name}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+                {projectLoading ? (
+                  <p className="text-[10px] text-stone-400">Loading projects…</p>
+                ) : null}
+                {projectError ? (
+                  <p className="text-[10px] text-red-600">{projectError}</p>
+                ) : null}
               </div>
 
               <div className="space-y-1">
@@ -146,25 +362,27 @@ export function ReportsPage() {
                   </button>
                 </div>
               </div>
+              {generateError ? (
+                <p className="text-xs text-red-600">{generateError}</p>
+              ) : null}
 
-              <div className="flex items-center gap-2">
-                <Checkbox id="includeCharts" />
-                <Label htmlFor="includeCharts" className="text-xs">
-                  Include charts and visualizations
-                </Label>
-              </div>
             </div>
 
             <DialogFooter>
               <Button
                 variant="outline"
                 onClick={() => setSelectedTemplate(null)}
+                disabled={isGenerating}
               >
                 Cancel
               </Button>
-              <Button className="bg-[#E7AE59] text-white hover:bg-[#D49A42]">
+              <Button
+                className="bg-[#E7AE59] text-white hover:bg-[#D49A42]"
+                onClick={() => void handleGenerateReport()}
+                disabled={isGenerating}
+              >
                 <Download className="mr-1.5 size-3.5" />
-                Generate report
+                {isGenerating ? "Generating..." : "Generate report"}
               </Button>
             </DialogFooter>
           </DialogContent>

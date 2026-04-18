@@ -57,6 +57,12 @@ export type AnalyticsOverviewRequest = {
   timeZone?: string;
 };
 
+export type AnalyticsReportExportRequest = {
+  startDate: string;
+  endDate: string;
+  projectId?: number;
+};
+
 export type AnalyticsLabelValue = {
   label: string;
   value: number;
