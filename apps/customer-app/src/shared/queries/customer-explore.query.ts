@@ -1,4 +1,22 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { bookingService } from "@repo/booking-reservation";
+import {
+  type ExploreSpace,
+  buildExploreHydrationContext,
+  exploreSpacesFromUnits,
+} from "@customer-app/features/explore/lib/explore-spaces";
+import {
+  buildCustomerExploreUnitFilter,
+  customerExploreUnitsPageSize,
+  type CustomerExploreUnitsFilters,
+  type CustomerExploreUnitsScope,
+} from "@customer-app/features/explore/lib/customer-explore-unit-filter";
+import { prtyBuildingService } from "@property-management/shared/services/prty-building.service";
+import { prtyCityService } from "@property-management/shared/services/prty-city.service";
+import { prtyFloorService } from "@property-management/shared/services/prty-floor.service";
+import { prtyProjectService } from "@property-management/shared/services/prty-project.service";
+import { prtyUnitService } from "@property-management/shared/services/prty-unit.service";
+import { prtyUnitTypeService } from "@property-management/shared/services/prty-unit-type.service";
 import { customerExploreService } from "@customer-app/shared/services/customer-explore.service";
 import { customerKeys } from "./customer.query-keys";
 
@@ -8,6 +26,112 @@ export function useExploreSpaces(options: { enabled?: boolean } = {}) {
     queryKey: customerKeys.explore.list(),
     queryFn: () => customerExploreService.listSpaces(),
     enabled,
+  });
+}
+
+export function useExploreCatalogBundle() {
+  return useQuery({
+    queryKey: customerKeys.explore.catalogBundle(),
+    queryFn: async () => {
+      const [
+        floors,
+        buildings,
+        projects,
+        cities,
+        unitTypes,
+        rates,
+        blackouts,
+      ] = await Promise.all([
+        prtyFloorService.getAll(),
+        prtyBuildingService.getAll(),
+        prtyProjectService.getAll(),
+        prtyCityService.getAll(),
+        prtyUnitTypeService.getAll(),
+        bookingService.listRates(),
+        bookingService.listBlackouts(),
+      ]);
+      return {
+        floors,
+        buildings,
+        projects,
+        cities,
+        unitTypes,
+        rates,
+        blackouts,
+      };
+    },
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+export type ExploreUnitsPageChunk = {
+  spaces: ExploreSpace[];
+  pageNumber: number;
+  totalPages: number;
+  totalCount: number;
+};
+
+export function useExploreUnitsInfinite(
+  filters: CustomerExploreUnitsFilters,
+  scope: CustomerExploreUnitsScope | undefined,
+  options: { enabled?: boolean } = {},
+) {
+  const { enabled = true } = options;
+  const catalog = useExploreCatalogBundle();
+
+  return useInfiniteQuery({
+    queryKey: customerKeys.explore.unitsInfinite({
+      s: filters.search,
+      c: filters.countryId,
+      ci: filters.cityId,
+      ut: filters.unitTypeId ?? null,
+      p: scope?.projectId ?? null,
+      b: scope?.buildingId ?? null,
+      f: scope?.floorId ?? null,
+    }),
+    enabled: enabled && catalog.isSuccess,
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }): Promise<ExploreUnitsPageChunk> => {
+      const bundle = catalog.data!;
+      const ctx = buildExploreHydrationContext(
+        bundle.floors,
+        bundle.buildings,
+        bundle.projects,
+        bundle.cities,
+        bundle.unitTypes,
+        bundle.rates,
+        bundle.blackouts,
+      );
+      const filter = buildCustomerExploreUnitFilter(filters, scope);
+      const result = await prtyUnitService.page({
+        pageNumber: pageParam as number,
+        pageSize: customerExploreUnitsPageSize,
+        sortBy: "name",
+        sortOrder: "ASC",
+        filter,
+      });
+      const spaces = exploreSpacesFromUnits(result.data, ctx);
+      return {
+        spaces,
+        pageNumber: pageParam as number,
+        totalPages: result.totalPages,
+        totalCount: result.totalCount,
+      };
+    },
+    getNextPageParam: (last) =>
+      last.pageNumber < last.totalPages ? last.pageNumber + 1 : undefined,
+  });
+}
+
+export function useExploreUnitThumbnailMap(unitIds: string[]) {
+  const uniqueSorted = [...new Set(unitIds)].sort();
+  const sortedKey = uniqueSorted.join("|");
+  return useQuery({
+    queryKey: customerKeys.explore.unitThumbs(sortedKey),
+    queryFn: () =>
+      customerExploreService.getUnitFirstImageUrlMap(uniqueSorted),
+    enabled: uniqueSorted.length > 0,
+    staleTime: 60_000,
   });
 }
 

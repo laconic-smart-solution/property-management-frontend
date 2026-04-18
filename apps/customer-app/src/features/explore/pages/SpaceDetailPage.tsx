@@ -200,6 +200,39 @@ export function SpaceDetailPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           {current.projectName} · {current.buildingName} · {current.floorLabel}
         </p>
+        <section className="mt-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Location and floor
+          </h2>
+          <dl className="mt-3 grid gap-2 text-sm">
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Floor</dt>
+              <dd className="text-right font-medium text-foreground">
+                {current.floorLabel}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Building</dt>
+              <dd className="text-right font-medium text-foreground">
+                {current.buildingName}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Project</dt>
+              <dd className="text-right font-medium text-foreground">
+                {current.projectName}
+              </dd>
+            </div>
+            {current.cityName || current.countryName ? (
+              <div className="flex justify-between gap-4 border-t border-border pt-2">
+                <dt className="text-muted-foreground">City and country</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {[current.cityName, current.countryName].filter(Boolean).join(", ")}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        </section>
         <div className="mt-4 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl border border-border bg-card p-3">
             <p className="text-lg font-semibold">👥 {current.capacity}</p>

@@ -1,7 +1,20 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
+import { useMemo } from "react";
 import { NavLink } from "react-router-dom";
 import { cn } from "@repo/ui";
-import { filterNavItemsForAllowedModules, useModuleAuthorization } from "@/modules";
+import { readSessionFromCookies } from "@repo/auth-shared";
+import {
+  filterNavItemsForAllowedModules,
+  useModuleAuthorization,
+} from "@/modules";
+import { signOutAndRedirect } from "@/lib/auth-actions";
+
+function initialsFromName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "—";
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
+}
 
 export function Sidebar({
   collapsed,
@@ -11,9 +24,15 @@ export function Sidebar({
   onToggle: () => void;
 }) {
   const { allowedModules } = useModuleAuthorization();
-  const { main: mainNav, lower: lowerNav } = filterNavItemsForAllowedModules(
-    allowedModules,
-  );
+  const { main: mainNav, lower: lowerNav } =
+    filterNavItemsForAllowedModules(allowedModules);
+
+  const session = useMemo(() => readSessionFromCookies(), []);
+  const user = session?.user;
+  const displayName = user?.name?.trim() || "Admin";
+  const displayEmail = user?.email?.trim() || "";
+  const avatarSrc = user?.avatarUrl || user?.profilePictureUrl || undefined;
+  const profileTitle = [displayName, displayEmail].filter(Boolean).join(" · ");
 
   return (
     <aside
@@ -65,6 +84,53 @@ export function Sidebar({
         ))}
       </nav>
       <div className="border-t border-stone-800 p-2">
+        <div
+          className={cn(
+            "mb-2 flex items-center gap-3 rounded-md px-2 py-2",
+            collapsed && "justify-center py-3",
+          )}
+          title={collapsed ? profileTitle : undefined}
+        >
+          {avatarSrc ? (
+            <img
+              src={avatarSrc}
+              alt=""
+              className="size-10 shrink-0 rounded-full object-cover ring-2 ring-stone-700"
+            />
+          ) : (
+            <span
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-stone-700 text-xs font-semibold text-stone-100"
+              aria-hidden
+            >
+              {initialsFromName(displayName)}
+            </span>
+          )}
+          {!collapsed ? (
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-stone-100">
+                {displayName}
+              </p>
+              {displayEmail ? (
+                <p className="truncate text-xs text-stone-500">
+                  {displayEmail}
+                </p>
+              ) : user?.role ? (
+                <p className="truncate text-xs text-stone-500 capitalize">
+                  {user.role}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          onClick={() => signOutAndRedirect()}
+          className="mb-2 flex w-full items-center justify-center gap-2 rounded-md px-2 py-3 text-sm font-medium text-stone-400 hover:bg-stone-800 hover:text-red-300"
+          title={collapsed ? "Log out" : undefined}
+        >
+          <LogOut className="size-5 shrink-0" aria-hidden />
+          {!collapsed ? <span>Log out</span> : null}
+        </button>
         <button
           type="button"
           onClick={onToggle}

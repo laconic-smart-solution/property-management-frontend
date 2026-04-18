@@ -1,0 +1,41 @@
+import { Link, useParams } from "react-router-dom";
+import { Button } from "@repo/ui";
+import { ExploreHubNav } from "@customer-app/features/explore/components/ExploreHubNav";
+import { ExploreUnitsPanel } from "@customer-app/features/explore/components/ExploreUnitsPanel";
+
+export function ExploreProjectUnitsPage() {
+  const { projectId } = useParams();
+  const id = Number(projectId);
+
+  if (!Number.isFinite(id)) {
+    return (
+      <div className="space-y-4 pb-8">
+        <ExploreHubNav />
+        <p className="text-sm text-muted-foreground">Invalid project.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 pb-8">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Project units
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Units in this project. Adjust search and filters to narrow the list.
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/explore/projects">All projects</Link>
+        </Button>
+      </div>
+      <ExploreHubNav />
+      <ExploreUnitsPanel
+        scope={{ projectId: id }}
+        emptyHint="No units in this project match your filters."
+      />
+    </div>
+  );
+}

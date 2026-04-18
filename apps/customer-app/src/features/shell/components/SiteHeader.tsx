@@ -97,9 +97,9 @@ function AppNavMenus() {
             <ul className="grid gap-2 p-4 md:w-[520px] md:grid-cols-2">
               <li>
                 <MegaLink
-                  to="/explore/floors"
-                  title="Floors & units"
-                  description="Select a floor first, then book units via floor plan view or list view."
+                  to="/explore/units"
+                  title="Browse spaces"
+                  description="All units in one place, or drill in by project, building, or floor."
                 />
               </li>
               {/* <li>
@@ -289,7 +289,7 @@ function MobileDrawer({ variant }: { variant: SiteHeaderProps["variant"] }) {
         ]
       : [
           { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-          { to: "/explore/floors", label: "Floors", icon: Search },
+          { to: "/explore/units", label: "Spaces", icon: Search },
           { to: "/bookings", label: "Bookings", icon: CalendarDays },
           { to: "/billing", label: "Billing", icon: CreditCard },
           { to: "/leases", label: "Leases", icon: Wrench },

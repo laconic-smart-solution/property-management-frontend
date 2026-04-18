@@ -1,0 +1,170 @@
+[
+  {
+    "id": "analytics-overview",
+    "path": "/analytics",
+    "title": "Analytics overview",
+    "subtitle": "Summary KPIs and charts",
+    "keywords": ["analytics", "reporting", "dashboard", "overview", "metrics", "home", "kpi"],
+    "moduleId": "analytics"
+  },
+  {
+    "id": "analytics-revenue",
+    "path": "/analytics/revenue",
+    "title": "Revenue analytics",
+    "subtitle": "Income and revenue trends",
+    "keywords": ["revenue", "income", "money", "analytics", "finance", "earnings"],
+    "moduleId": "analytics"
+  },
+  {
+    "id": "analytics-bookings",
+    "path": "/analytics/bookings",
+    "title": "Booking analytics",
+    "subtitle": "Reservation and booking insights",
+    "keywords": ["bookings", "reservations", "analytics", "occupancy", "calendar"],
+    "moduleId": "analytics"
+  },
+  {
+    "id": "analytics-reports",
+    "path": "/analytics/reports",
+    "title": "Reports",
+    "subtitle": "Exported and scheduled reports",
+    "keywords": ["reports", "export", "csv", "pdf", "analytics"],
+    "moduleId": "analytics"
+  },
+  {
+    "id": "properties-list",
+    "path": "/properties",
+    "title": "Projects",
+    "subtitle": "Property project list",
+    "keywords": ["properties", "projects", "portfolio", "buildings", "real estate"],
+    "moduleId": "property-management"
+  },
+  {
+    "id": "properties-hierarchy",
+    "path": "/properties/overall",
+    "title": "Property hierarchy",
+    "subtitle": "Overall buildings, floors, and units",
+    "keywords": ["hierarchy", "overall", "structure", "floors", "units", "buildings", "map"],
+    "moduleId": "property-management"
+  },
+  {
+    "id": "properties-project-hint",
+    "path": "/properties",
+    "title": "Project detail",
+    "subtitle": "Choose a project from the list to open floors and units",
+    "keywords": ["project", "detail", "edit", "building", "tower"],
+    "moduleId": "property-management"
+  },
+  {
+    "id": "bookings-inbox",
+    "path": "/bookings",
+    "title": "Bookings",
+    "subtitle": "Customer bookings and reservations",
+    "keywords": ["bookings", "reservations", "calendar", "guest", "stay"],
+    "moduleId": "bookings"
+  },
+  {
+    "id": "bookings-customer",
+    "path": "/bookings/customer-bookings",
+    "title": "Customer bookings",
+    "subtitle": "List of customer reservation records",
+    "keywords": ["customer", "guest", "booking", "reservation", "list"],
+    "moduleId": "bookings"
+  },
+  {
+    "id": "tenants-list",
+    "path": "/tenants",
+    "title": "Tenants & customers",
+    "subtitle": "Customer and tenant directory",
+    "keywords": ["tenants", "customers", "people", "directory", "crm", "residents"],
+    "moduleId": "tenants"
+  },
+  {
+    "id": "tenants-new-contract",
+    "path": "/tenants/contracts/new",
+    "title": "New lease contract",
+    "subtitle": "Create a lease agreement",
+    "keywords": ["lease", "contract", "new", "agreement", "rent", "tenant"],
+    "moduleId": "tenants"
+  },
+  {
+    "id": "tenants-customer-hint",
+    "path": "/tenants",
+    "title": "Customer profile",
+    "subtitle": "Select a customer from the list to view details",
+    "keywords": ["profile", "customer", "detail", "tenant"],
+    "moduleId": "tenants"
+  },
+  {
+    "id": "billing",
+    "path": "/billing",
+    "title": "Billing & invoices",
+    "subtitle": "Payments and invoice workspace",
+    "keywords": ["billing", "invoice", "payment", "money", "charges", "ledger"],
+    "moduleId": "billing"
+  },
+  {
+    "id": "maintenance-inbox",
+    "path": "/maintenance",
+    "title": "Maintenance inbox",
+    "subtitle": "Service requests and tickets",
+    "keywords": ["maintenance", "repair", "ticket", "work order", "service", "inbox"],
+    "moduleId": "maintenance"
+  },
+  {
+    "id": "maintenance-ticket-hint",
+    "path": "/maintenance",
+    "title": "Maintenance ticket",
+    "subtitle": "Open a ticket from the inbox to view details",
+    "keywords": ["ticket", "fix", "issue", "resolved", "doing"],
+    "moduleId": "maintenance"
+  },
+  {
+    "id": "communications-root",
+    "path": "/communications",
+    "title": "Communications",
+    "subtitle": "Announcements and messaging hub",
+    "keywords": ["communications", "messages", "notify", "notification", "broadcast"],
+    "moduleId": "communications"
+  },
+  {
+    "id": "communications-announcements",
+    "path": "/communications/announcements",
+    "title": "Announcements",
+    "subtitle": "Publish updates to tenants and staff",
+    "keywords": ["announcements", "broadcast", "news", "bulletin", "megaphone"],
+    "moduleId": "communications"
+  },
+  {
+    "id": "communications-chats",
+    "path": "/communications/chats",
+    "title": "Chats",
+    "subtitle": "Operator inbox and tenant conversations",
+    "keywords": ["chat", "inbox", "messages", "dm", "support"],
+    "moduleId": "communications"
+  },
+  {
+    "id": "documents",
+    "path": "/documents",
+    "title": "Documents",
+    "subtitle": "File and document management",
+    "keywords": ["documents", "files", "upload", "storage", "pdf"],
+    "moduleId": "documents"
+  },
+  {
+    "id": "users-access",
+    "path": "/users",
+    "title": "User & access control",
+    "subtitle": "Roles, permissions, and accounts",
+    "keywords": ["users", "access", "roles", "permissions", "security", "admin"],
+    "moduleId": "users"
+  },
+  {
+    "id": "integrations",
+    "path": "/integrations",
+    "title": "Integrations & API",
+    "subtitle": "Third-party connections and API keys",
+    "keywords": ["integrations", "api", "webhook", "connect", "developer"],
+    "moduleId": "integrations"
+  }
+]

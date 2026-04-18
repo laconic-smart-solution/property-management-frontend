@@ -1,6 +1,17 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Button, showToast } from "@repo/ui";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  showToast,
+} from "@repo/ui";
 import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
 import {
   maintenanceStatusBadgeClass,
@@ -21,6 +32,7 @@ function formatLong(iso: string) {
 export function MaintenanceTicketDetailPage() {
   const { ticketId } = useParams();
   const { tickets, setTicketStatus, loading } = useMaintenanceTickets();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const ticket = useMemo(
     () => tickets.find((t) => t.id === ticketId) ?? null,
@@ -43,11 +55,14 @@ export function MaintenanceTicketDetailPage() {
   const applyNext = async () => {
     if (!next) return;
     await setTicketStatus(ticket.id, next);
-    showToast.success({ title: "Status updated", description: maintenanceStatusLabel(next) });
+    showToast.success({
+      title: "Status updated",
+      description: maintenanceStatusLabel(next),
+    });
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Button asChild variant="ghost" size="sm" className="-ml-2">
           <Link to="/maintenance">← Inbox</Link>
@@ -56,7 +71,9 @@ export function MaintenanceTicketDetailPage() {
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-mono text-sm text-muted-foreground">{ticket.ticketNumber}</p>
+          <p className="font-mono text-sm text-muted-foreground">
+            {ticket.ticketNumber}
+          </p>
           <h2 className="mt-1 text-xl font-semibold">{ticket.title}</h2>
         </div>
         <span
@@ -68,9 +85,12 @@ export function MaintenanceTicketDetailPage() {
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <h3 className="text-sm font-semibold">Lease</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{ticket.leaseLabel}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {ticket.leaseLabel}
+        </p>
         <p className="mt-2 text-sm">
-          <span className="text-muted-foreground">Customer:</span> {ticket.customerName}
+          <span className="text-muted-foreground">Customer:</span>{" "}
+          {ticket.customerName}
         </p>
       </section>
 
@@ -91,11 +111,42 @@ export function MaintenanceTicketDetailPage() {
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {next ? (
-            <Button type="button" onClick={() => void applyNext()} disabled={loading}>
-              Mark as {maintenanceStatusLabel(next)}
-            </Button>
+            <>
+              <Button
+                type="button"
+                onClick={() => setConfirmOpen(true)}
+                disabled={loading}
+              >
+                Mark as {maintenanceStatusLabel(next)}
+              </Button>
+              <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Change ticket status?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This will set the ticket to{" "}
+                      <strong>{maintenanceStatusLabel(next)}</strong>. You can
+                      still move it forward from there when appropriate.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel disabled={loading}>
+                      Cancel
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                      disabled={loading}
+                      onClick={() => void applyNext()}
+                    >
+                      Confirm
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </>
           ) : (
-            <p className="text-sm text-muted-foreground">No further status changes.</p>
+            <p className="text-sm text-muted-foreground">
+              No further status changes.
+            </p>
           )}
         </div>
       </section>

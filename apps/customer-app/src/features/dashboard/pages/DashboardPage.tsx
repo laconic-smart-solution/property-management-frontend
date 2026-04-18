@@ -42,7 +42,7 @@ function customerStatusBadgeClass(status: CustomerBooking["status"]): string {
 }
 
 const quickActions = [
-  { to: "/explore/floors", label: "Book a space", icon: Plus },
+  { to: "/explore/units", label: "Book a space", icon: Plus },
   { to: "/bookings", label: "My bookings", icon: Calendar },
   { to: "/leases", label: "Leases & maintenance", icon: Wrench },
   { to: "/billing", label: "Payments", icon: CreditCard },
