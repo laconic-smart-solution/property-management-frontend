@@ -1,11 +1,14 @@
 import { attach401RefreshInterceptor } from "@repo/auth-ui";
 import axios, { AxiosError, type AxiosResponse } from "axios";
 import type {
+  CreateDocuFolderRequest,
   CreateDocuDocumentRequest,
   DocuDocumentDto,
+  DocuFolderDto,
   DocuPageableRequest,
   DocuPageResult,
   ImageUploadResult,
+  UpdateDocuFolderRequest,
 } from "../types";
 
 function isFailureEnvelope(data: unknown): boolean {
@@ -113,6 +116,13 @@ export type DocumentApis = {
   pageable: (
     body: DocuPageableRequest,
   ) => Promise<DocuPageResult<DocuDocumentDto>>;
+  listFolders: (entityType: string, entityId: number) => Promise<DocuFolderDto[]>;
+  createFolder: (body: CreateDocuFolderRequest) => Promise<DocuFolderDto | void>;
+  updateFolder: (
+    id: number,
+    body: UpdateDocuFolderRequest,
+  ) => Promise<DocuFolderDto | void>;
+  deleteFolder: (id: number) => Promise<void>;
 };
 
 export function createDocumentApis(options: {
@@ -158,6 +168,7 @@ export function createDocumentApis(options: {
   const docuOrigin = options.docuApiOrigin.replace(/\/$/, "");
   const fileBase = `${fileOrigin}/api/v1/image`;
   const docuBase = `${docuOrigin}/api/docu/v1/documents`;
+  const folderBase = `${docuOrigin}/api/docu/v1/folders`;
 
   return {
     async uploadFile(file, onProgress) {
@@ -210,7 +221,47 @@ export function createDocumentApis(options: {
 
     async pageable(body) {
       const res = await docuClient.post<unknown>(`${docuBase}/pageable`, body);
-      return res.data as DocuPageResult<DocuDocumentDto>;
+      return normalizePageable(res.data);
+    },
+
+    async listFolders(entityType, entityId) {
+      const res = await docuClient.get(folderBase, {
+        params: { entityType, entityId },
+      });
+      const inner = unwrapEnvelope<unknown>(res.data);
+      return Array.isArray(inner) ? (inner as DocuFolderDto[]) : [];
+    },
+
+    async createFolder(body) {
+      const res = await docuClient.post<unknown>(folderBase, body);
+      const raw = res.data;
+      if (raw == null) return;
+      if (typeof raw === "object" && Object.keys(raw as object).length === 0) {
+        return;
+      }
+      const inner = unwrapEnvelope<DocuFolderDto | undefined>(raw);
+      if (inner && typeof inner === "object" && "id" in inner) {
+        return inner as DocuFolderDto;
+      }
+      return;
+    },
+
+    async updateFolder(id, body) {
+      const res = await docuClient.put<unknown>(`${folderBase}/${id}`, body);
+      const raw = res.data;
+      if (raw == null) return;
+      if (typeof raw === "object" && Object.keys(raw as object).length === 0) {
+        return;
+      }
+      const inner = unwrapEnvelope<DocuFolderDto | undefined>(raw);
+      if (inner && typeof inner === "object" && "id" in inner) {
+        return inner as DocuFolderDto;
+      }
+      return;
+    },
+
+    async deleteFolder(id) {
+      await docuClient.delete(`${folderBase}/${id}`);
     },
   };
 }

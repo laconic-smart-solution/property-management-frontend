@@ -21,10 +21,13 @@ export {
 } from "./constants";
 export { documentManagerKeys } from "./query-keys";
 export { useDocumentsPageable } from "./hooks/use-documents-pageable";
+export { useDocumentFolders } from "./hooks/use-document-folders";
 export { extractStoredFileName } from "./lib/extract-stored-file-name";
 export type {
+  CreateDocuFolderRequest,
   CreateDocuDocumentRequest,
   DocuDocumentDto,
+  DocuFolderDto,
   DocuDocumentsPageableFilter,
   DocuPageableRequest,
   DocuPageResult,
@@ -32,6 +35,7 @@ export type {
   EntityType,
   ImageUploadResult,
   SortOrder,
+  UpdateDocuFolderRequest,
   UploadQueueItem,
 } from "./types";
 export { ALL_DOCUMENT_TYPES } from "./types";
