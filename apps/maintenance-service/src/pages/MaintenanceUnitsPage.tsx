@@ -1,0 +1,180 @@
+import { useDebounce, usePagination } from "@repo/hooks";
+import { usePrtyUnitsPage } from "@property-management/shared/queries/prty-unit.query";
+import type { PrtyUnitPageRequest } from "@property-management/shared/types/prty-api.types";
+import {
+  Button,
+  ErrorState,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+} from "@repo/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+
+export function MaintenanceUnitsPage() {
+  const { page, pageSize, setPage, setPageSize } = usePagination({
+    defaultPageSize: 20,
+  });
+  const [keyword, setKeyword] = useState("");
+  const debouncedKeyword = useDebounce(keyword, 320);
+  const debounceResetSkip = useRef(true);
+  useEffect(() => {
+    if (debounceResetSkip.current) {
+      debounceResetSkip.current = false;
+      return;
+    }
+    setPage(1);
+  }, [debouncedKeyword, setPage]);
+
+  const pageRequest = useMemo((): PrtyUnitPageRequest => {
+    const filter: NonNullable<PrtyUnitPageRequest["filter"]> = {
+      status: "MAINTENANCE",
+    };
+    const q = debouncedKeyword.trim();
+    if (q) filter.keyword = q;
+    return {
+      pageNumber: page,
+      pageSize,
+      sortBy: "code",
+      sortOrder: "ASC",
+      filter,
+    };
+  }, [page, pageSize, debouncedKeyword]);
+
+  const query = usePrtyUnitsPage(pageRequest);
+
+  const result = query.data;
+  const rows = result?.data ?? [];
+  const totalPages = Math.max(1, result?.totalPages ?? 1);
+  const totalCount = result?.totalCount ?? rows.length;
+
+  return (
+    <div className="space-y-4">
+      <div className="max-w-md space-y-2">
+        <Label htmlFor="unit-search">Search (maintenance units only)</Label>
+        <Input
+          id="unit-search"
+          placeholder="Code, name, floor…"
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+        />
+      </div>
+
+      {query.isError ? (
+        <ErrorState
+          title="Could not load units"
+          description={query.error instanceof Error ? query.error.message : "Request failed"}
+          onRetry={() => void query.refetch()}
+        />
+      ) : null}
+
+      {query.isPending && !query.data ? (
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-48 w-full rounded-md" />
+        </div>
+      ) : null}
+
+      {query.isSuccess ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {totalCount} unit{totalCount === 1 ? "" : "s"} in maintenance
+            {totalPages > 1 ? ` · Page ${page} of ${totalPages}` : null}
+          </p>
+
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className="border-b border-border bg-muted/40">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Code</th>
+                  <th className="px-3 py-2 font-medium">Name</th>
+                  <th className="px-3 py-2 font-medium">Floor</th>
+                  <th className="px-3 py-2 font-medium">Type</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((u) => (
+                  <tr key={u.id ?? `${u.code}-${u.floorId}`} className="border-b border-border/80">
+                    <td className="px-3 py-2 font-mono text-xs">{u.code ?? "—"}</td>
+                    <td className="px-3 py-2">{u.name ?? "—"}</td>
+                    <td className="px-3 py-2 text-muted-foreground">
+                      {u.floorDisplayName ?? (u.floorId != null ? `#${u.floorId}` : "—")}
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">
+                      {u.type?.replaceAll("_", " ") ?? "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No units are currently marked maintenance.
+            </p>
+          ) : null}
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">Rows per page</span>
+              <Select
+                value={String(pageSize)}
+                onValueChange={(v) => {
+                  setPageSize(Number(v));
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="w-[88px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[10, 20, 50].map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      {n}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+              >
+                Previous
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage(page + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            Data from property API{" "}
+            <code className="rounded bg-muted px-1 py-0.5">/units/pageable</code> with{" "}
+            <code className="rounded bg-muted px-1 py-0.5">status=MAINTENANCE</code>. Manage units in{" "}
+            <Link to="/properties/overall" className="font-medium text-primary underline-offset-4 hover:underline">
+              Property management
+            </Link>
+            .
+          </p>
+        </>
+      ) : null}
+    </div>
+  );
+}

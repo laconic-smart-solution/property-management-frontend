@@ -3,7 +3,6 @@ import {
   type ExploreSpace,
   buildExploreHydrationContext,
   exploreSpacesFromUnits,
-  loadExploreBookingFeeds,
 } from "@customer-app/features/explore/lib/explore-spaces";
 import {
   buildCustomerExploreUnitFilter,
@@ -33,24 +32,19 @@ export function useExploreCatalogBundle() {
   return useQuery({
     queryKey: customerKeys.explore.catalogBundle(),
     queryFn: async () => {
-      const [floors, buildings, projects, cities, unitTypes, bookingFeeds] =
-        await Promise.all([
-          prtyFloorService.getAll(),
-          prtyBuildingService.getAll(),
-          prtyProjectService.getAll(),
-          prtyCityService.getAll(),
-          prtyUnitTypeService.getAll(),
-          loadExploreBookingFeeds(),
-        ]);
-      const { rates, blackouts } = bookingFeeds;
+      const [floors, buildings, projects, cities, unitTypes] = await Promise.all([
+        prtyFloorService.getAll(),
+        prtyBuildingService.getAll(),
+        prtyProjectService.getAll(),
+        prtyCityService.getAll(),
+        prtyUnitTypeService.getAll(),
+      ]);
       return {
         floors,
         buildings,
         projects,
         cities,
         unitTypes,
-        rates,
-        blackouts,
       };
     },
     staleTime: 1000 * 60 * 2,
@@ -59,28 +53,24 @@ export function useExploreCatalogBundle() {
 
 const LANDING_UNITS_PREVIEW = 8;
 
-/** Featured units for the marketing landing page (public property API + optional booking feeds). */
+/** Featured units for the marketing landing page (public property API). */
 export function useLandingUnitsPreview() {
   return useQuery({
     queryKey: customerKeys.explore.landingPreview(LANDING_UNITS_PREVIEW),
     queryFn: async (): Promise<ExploreSpace[]> => {
-      const [floors, buildings, projects, cities, unitTypes] =
-        await Promise.all([
-          prtyFloorService.getAll(),
-          prtyBuildingService.getAll(),
-          prtyProjectService.getAll(),
-          prtyCityService.getAll(),
-          prtyUnitTypeService.getAll(),
-        ]);
-      // const { rates, blackouts } = bookingFeeds;
+      const [floors, buildings, projects, cities, unitTypes] = await Promise.all([
+        prtyFloorService.getAll(),
+        prtyBuildingService.getAll(),
+        prtyProjectService.getAll(),
+        prtyCityService.getAll(),
+        prtyUnitTypeService.getAll(),
+      ]);
       const ctx = buildExploreHydrationContext(
         floors,
         buildings,
         projects,
         cities,
         unitTypes,
-        // rates,
-        // blackouts,
       );
       const page = await prtyUnitService.page({
         pageNumber: 1,
@@ -130,8 +120,6 @@ export function useExploreUnitsInfinite(
         bundle.projects,
         bundle.cities,
         bundle.unitTypes,
-        // bundle.rates,
-        // bundle.blackouts,
       );
       const filter = buildCustomerExploreUnitFilter(filters, scope);
       const result = await prtyUnitService.page({

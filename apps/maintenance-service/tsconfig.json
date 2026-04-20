@@ -3,7 +3,8 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@maintenance-service/*": ["./src/*"]
+      "@maintenance-service/*": ["./src/*"],
+      "@property-management/*": ["../property-management/src/*"]
     }
   },
   "include": ["src/**/*"]

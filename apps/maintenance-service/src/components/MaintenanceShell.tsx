@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 
 type MaintenanceShellProps = {
   children: ReactNode;
@@ -10,17 +10,11 @@ export function MaintenanceShell({ children }: MaintenanceShellProps) {
     <div className="space-y-4">
       <div className="space-y-1">
         <p className="text-sm text-muted-foreground">Operations</p>
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Maintenance &amp; service</h1>
-          <Link
-            to="/maintenance"
-            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Inbox
-          </Link>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Maintenance &amp; service
+        </h1>
         <p className="text-sm text-muted-foreground">
-          Track customer repair requests and update ticket status in one inbox.
+          Track customer repair requests and see which units are marked maintenance (paginated).
         </p>
       </div>
 
@@ -29,7 +23,7 @@ export function MaintenanceShell({ children }: MaintenanceShellProps) {
           to="/maintenance"
           end
           className={({ isActive }) =>
-            `mr-4 inline-block pb-3 text-sm font-medium transition-colors ${
+            `mr-6 inline-block pb-3 text-sm font-medium transition-colors ${
               isActive
                 ? "border-b-2 border-primary text-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -37,6 +31,18 @@ export function MaintenanceShell({ children }: MaintenanceShellProps) {
           }
         >
           All requests
+        </NavLink>
+        <NavLink
+          to="/maintenance/units"
+          className={({ isActive }) =>
+            `inline-block pb-3 text-sm font-medium transition-colors ${
+              isActive
+                ? "border-b-2 border-primary text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`
+          }
+        >
+          Maintenance units
         </NavLink>
       </div>
 
