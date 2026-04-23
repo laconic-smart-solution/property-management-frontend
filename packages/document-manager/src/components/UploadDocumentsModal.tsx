@@ -43,6 +43,7 @@ export type UploadDocumentsModalProps = {
   onOpenChange: (open: boolean) => void;
   entityType: EntityType;
   entityId: number;
+  folderId?: number | null;
   allowedDocumentTypes?: DocumentType[];
   uploadedBy?: string;
   apis: DocumentApis;
@@ -54,6 +55,7 @@ export function UploadDocumentsModal({
   onOpenChange,
   entityType,
   entityId,
+  folderId = null,
   allowedDocumentTypes,
   uploadedBy = "",
   apis,
@@ -152,6 +154,7 @@ export function UploadDocumentsModal({
           await apis.createDocument({
             entityType,
             entityId,
+            folderId,
             documentType: docType,
             fileName: uploadData.originalFileName,
             filePath: uploadData.fileUrl,
@@ -185,6 +188,7 @@ export function UploadDocumentsModal({
     docType,
     entityId,
     entityType,
+    folderId,
     expiryDate,
     onUploadsFinished,
     queue,

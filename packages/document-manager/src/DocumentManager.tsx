@@ -20,7 +20,15 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import axios from "axios";
-import { FileText, Search, Upload } from "lucide-react";
+import {
+  ChevronRight,
+  FileText,
+  FolderOpen,
+  FolderPlus,
+  Home,
+  Search,
+  Upload,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createDocumentApis } from "./api/create-document-apis";
 import { DOCUMENT_TYPE_COLORS, DOCUMENT_TYPE_LABELS } from "./constants";
@@ -31,6 +39,7 @@ import { extractStoredFileName } from "./lib/extract-stored-file-name";
 import { documentManagerKeys } from "./query-keys";
 import type {
   DocuDocumentDto,
+  DocuFolderDto,
   DocuDocumentsPageableFilter,
   DocuPageableRequest,
   DocumentType,
@@ -90,6 +99,8 @@ export function DocumentManager({
   const [filterType, setFilterType] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [currentFolderId, setCurrentFolderId] = useState<number | null>(null);
+  const [newFolderName, setNewFolderName] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<DocuDocumentDto | null>(
     null,
   );
@@ -117,7 +128,12 @@ export function DocumentManager({
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, filterType, entityId, entityType, setPage]);
+  }, [currentFolderId, debouncedSearch, filterType, entityId, entityType, setPage]);
+
+  useEffect(() => {
+    setCurrentFolderId(null);
+    setNewFolderName("");
+  }, [entityId, entityType]);
 
   const fileOrigin = fileOriginProp ?? appEnv.fileApiOrigin;
   const docuOrigin = docuOriginProp ?? appEnv.docuApiOrigin;
@@ -139,6 +155,9 @@ export function DocumentManager({
       entityType,
       entityId,
     };
+    if (currentFolderId != null) {
+      filter.folderId = currentFolderId;
+    }
     if (filterType !== "ALL" && isDocumentType(filterType)) {
       filter.documentType = filterType;
     }
@@ -157,6 +176,7 @@ export function DocumentManager({
     entityId,
     entityType,
     filterType,
+    currentFolderId,
     page,
     pageSize,
     pageableSortBy,
@@ -174,6 +194,44 @@ export function DocumentManager({
   const documents = pageData?.data ?? [];
   const totalCount = pageData?.meta?.totalElements ?? 0;
   const totalPages = pageData?.meta?.totalPages ?? 1;
+
+  const foldersQuery = useQuery({
+    queryKey: documentManagerKeys.folderEntity(entityType, entityId),
+    queryFn: () => apis.listFolders(entityType, entityId),
+    enabled: Number.isFinite(entityId) && entityId >= 0,
+  });
+
+  const folders = foldersQuery.data ?? [];
+
+  const folderById = useMemo(() => {
+    return new Map(folders.map((f) => [f.id, f] as const));
+  }, [folders]);
+
+  useEffect(() => {
+    if (currentFolderId == null) return;
+    if (!folderById.has(currentFolderId)) {
+      setCurrentFolderId(null);
+    }
+  }, [currentFolderId, folderById]);
+
+  const breadcrumbs = useMemo(() => {
+    const chain: DocuFolderDto[] = [];
+    let cursor = currentFolderId;
+    const seen = new Set<number>();
+    while (cursor != null) {
+      if (seen.has(cursor)) break;
+      seen.add(cursor);
+      const current = folderById.get(cursor);
+      if (!current) break;
+      chain.unshift(current);
+      cursor = current.parentFolderId ?? null;
+    }
+    return chain;
+  }, [currentFolderId, folderById]);
+
+  const visibleFolders = useMemo(() => {
+    return folders.filter((f) => (f.parentFolderId ?? null) === currentFolderId);
+  }, [currentFolderId, folders]);
 
   useEffect(() => {
     if (!listQuery.isSuccess) return;
@@ -196,6 +254,30 @@ export function DocumentManager({
         ? String(err.message)
         : "Could not delete the document.";
       showToast.error({ title: "Delete failed", description: msg });
+    },
+  });
+
+  const createFolderMutation = useMutation({
+    mutationFn: (folderName: string) =>
+      apis.createFolder({
+        entityType,
+        entityId,
+        parentFolderId: currentFolderId,
+        folderName,
+        createdBy: uploadedBy,
+      }),
+    onSuccess: async () => {
+      setNewFolderName("");
+      await queryClient.invalidateQueries({
+        queryKey: documentManagerKeys.folderEntity(entityType, entityId),
+      });
+      showToast.success({ title: "Folder created" });
+    },
+    onError: (err: unknown) => {
+      const msg = axios.isAxiosError(err)
+        ? String(err.message)
+        : "Could not create folder.";
+      showToast.error({ title: "Create folder failed", description: msg });
     },
   });
 
@@ -280,6 +362,96 @@ export function DocumentManager({
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 text-xs text-stone-500">
+            <button
+              type="button"
+              onClick={() => setCurrentFolderId(null)}
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-stone-100"
+            >
+              <Home className="size-3.5" />
+              Root
+            </button>
+            {breadcrumbs.map((folder) => (
+              <div key={folder.id} className="flex items-center gap-1.5">
+                <ChevronRight className="size-3.5 text-stone-400" />
+                <button
+                  type="button"
+                  onClick={() => setCurrentFolderId(folder.id)}
+                  className="truncate rounded-md px-1.5 py-1 hover:bg-stone-100"
+                  title={folder.folderName}
+                >
+                  {folder.folderName}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {!readOnly ? (
+            <div className="flex items-center gap-2">
+              <Input
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                placeholder="New folder name"
+                className="h-8 w-[180px]"
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  const name = newFolderName.trim();
+                  if (!name || createFolderMutation.isPending) return;
+                  void createFolderMutation.mutateAsync(name);
+                }}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5"
+                disabled={
+                  !newFolderName.trim() || createFolderMutation.isPending
+                }
+                onClick={() => {
+                  const name = newFolderName.trim();
+                  if (!name) return;
+                  void createFolderMutation.mutateAsync(name);
+                }}
+              >
+                <FolderPlus className="size-3.5" />
+                New folder
+              </Button>
+            </div>
+          ) : null}
+        </div>
+
+        {foldersQuery.isLoading ? (
+          <p className="text-xs text-stone-400">Loading folders…</p>
+        ) : null}
+
+        {!foldersQuery.isLoading && visibleFolders.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {visibleFolders.map((folder) => (
+              <button
+                key={folder.id}
+                type="button"
+                onClick={() => setCurrentFolderId(folder.id)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:border-stone-300 hover:bg-stone-100"
+              >
+                <FolderOpen className="size-3.5 text-[#E7AE59]" />
+                <span className="max-w-[180px] truncate" title={folder.folderName}>
+                  {folder.folderName}
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {!foldersQuery.isLoading && folders.length === 0 ? (
+          <p className="text-xs text-stone-400">
+            No folders yet. Create one to better organize files.
+          </p>
+        ) : null}
       </div>
 
       {listQuery.isLoading ? (
@@ -389,12 +561,16 @@ export function DocumentManager({
         onOpenChange={setUploadOpen}
         entityType={entityType}
         entityId={entityId}
+        folderId={currentFolderId}
         allowedDocumentTypes={allowedDocumentTypes}
         uploadedBy={uploadedBy}
         apis={apis}
         onUploadsFinished={() => {
           void queryClient.invalidateQueries({
             queryKey: documentManagerKeys.entity(entityType, entityId),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: documentManagerKeys.folderEntity(entityType, entityId),
           });
         }}
       />

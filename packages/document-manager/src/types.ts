@@ -34,6 +34,7 @@ export type DocuDocumentDto = {
   id: number;
   entityType: EntityType | string;
   entityId: number;
+  folderId?: number | null;
   documentType: DocumentType | string;
   fileName: string;
   filePath: string;
@@ -47,6 +48,7 @@ export type DocuDocumentDto = {
 export type CreateDocuDocumentRequest = {
   entityType: EntityType;
   entityId: number;
+  folderId?: number | null;
   documentType: DocumentType;
   fileName: string;
   filePath: string;
@@ -68,9 +70,38 @@ export type SortOrder = "ASC" | "DESC";
 export type DocuDocumentsPageableFilter = {
   entityType: EntityType;
   entityId: number;
+  folderId?: number;
   documentType?: DocumentType;
   /** Search / match on original file name (maps UI search input). */
   fileName?: string;
+};
+
+export type DocuFolderDto = {
+  id: number;
+  entityType: EntityType | string;
+  entityId: number;
+  parentFolderId?: number | null;
+  folderName: string;
+  folderPath?: string | null;
+  createdBy?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export type CreateDocuFolderRequest = {
+  entityType: EntityType;
+  entityId: number;
+  parentFolderId?: number | null;
+  folderName: string;
+  createdBy?: string;
+};
+
+export type UpdateDocuFolderRequest = {
+  entityType: EntityType;
+  entityId: number;
+  parentFolderId?: number | null;
+  folderName: string;
+  createdBy?: string;
 };
 
 /**
