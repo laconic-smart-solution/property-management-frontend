@@ -34,7 +34,7 @@ import {
 } from "@customer-app/features/booking/lib/booking-detail-actions";
 import {
   useExploreSpace,
-  useExploreUnitImageUrls,
+  useExploreUnitImageStoredKeys,
 } from "@customer-app/shared/queries/customer-explore.query";
 import {
   useCancelMyCustomerBooking,
@@ -89,7 +89,7 @@ export function BookingDetailPage() {
   const spaceQuery = useExploreSpace(exploreUnitKey, {
     enabled: exploreEnabled,
   });
-  const unitImagesQuery = useExploreUnitImageUrls(exploreUnitKey, {
+  const unitImagesQuery = useExploreUnitImageStoredKeys(exploreUnitKey, {
     enabled: exploreEnabled,
   });
 
@@ -181,7 +181,7 @@ export function BookingDetailPage() {
   });
 
   const space = spaceQuery.data;
-  const unitImageUrls = unitImagesQuery.data ?? [];
+  const unitImageStoredKeys = unitImagesQuery.data ?? [];
   const imagesLoading = unitImagesQuery.isPending;
   const spaceTitle = space?.name?.trim() || `Unit ${b.unit_id}`;
 
@@ -201,7 +201,7 @@ export function BookingDetailPage() {
 
       <div className="overflow-hidden rounded-2xl border border-border shadow-sm">
         <UnitImageHeroDialog
-          imageUrls={unitImageUrls}
+          imageStoredKeys={unitImageStoredKeys}
           spaceTitle={spaceTitle}
           isLoading={imagesLoading}
           variant="gallery"

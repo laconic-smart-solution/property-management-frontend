@@ -1,5 +1,13 @@
 import { Search } from "lucide-react";
-import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@repo/ui";
+import {
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui";
+import { cn } from "@customer-app/lib/cn";
 
 export type ExploreLocationOption = {
   id: number;
@@ -17,6 +25,9 @@ type ExploreListToolbarProps = {
   cityId: number | "all";
   onCountryChange: (v: number | "all") => void;
   onCityChange: (v: number | "all") => void;
+  /** Tighter controls to match the Browse units filter card. */
+  compact?: boolean;
+  className?: string;
 };
 
 export function ExploreListToolbar({
@@ -29,6 +40,8 @@ export function ExploreListToolbar({
   cityId,
   onCountryChange,
   onCityChange,
+  compact = false,
+  className,
 }: ExploreListToolbarProps) {
   const citiesForCountry =
     countryId === "all"
@@ -36,18 +49,32 @@ export function ExploreListToolbar({
       : cities.filter((c) => c.countryId === countryId);
 
   return (
-    <div className="space-y-4">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="search"
-          placeholder={searchPlaceholder}
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-          className="h-12 w-full rounded-2xl border border-border bg-card pl-10 pr-4 text-sm shadow-sm outline-none ring-primary/30 placeholder:text-muted-foreground focus:ring-2"
-        />
+    <div className={cn("space-y-4", className)}>
+      <div className="space-y-1.5">
+        <Label
+          htmlFor="explore-list-search"
+          className="text-xs text-muted-foreground"
+        >
+          Search
+        </Label>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            id="explore-list-search"
+            type="search"
+            placeholder={searchPlaceholder}
+            value={search}
+            onChange={(e) => onSearchChange(e.target.value)}
+            className={cn(
+              "w-full border border-border text-sm outline-none placeholder:text-muted-foreground focus:ring-2",
+              compact
+                ? "h-10 rounded-xl bg-background pl-9 pr-3 ring-primary/25"
+                : "h-12 rounded-2xl bg-card pl-10 pr-4 shadow-sm ring-primary/30",
+            )}
+          />
+        </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3">
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Country</Label>
           <Select
@@ -57,7 +84,9 @@ export function ExploreListToolbar({
               onCityChange("all");
             }}
           >
-            <SelectTrigger className="w-full">
+            <SelectTrigger
+              className={cn("w-full", compact && "h-10 rounded-xl")}
+            >
               <SelectValue placeholder="All countries" />
             </SelectTrigger>
             <SelectContent>
@@ -77,7 +106,9 @@ export function ExploreListToolbar({
             onValueChange={(v) => onCityChange(v === "all" ? "all" : Number(v))}
             disabled={citiesForCountry.length === 0}
           >
-            <SelectTrigger className="w-full">
+            <SelectTrigger
+              className={cn("w-full", compact && "h-10 rounded-xl")}
+            >
               <SelectValue placeholder="All cities" />
             </SelectTrigger>
             <SelectContent>

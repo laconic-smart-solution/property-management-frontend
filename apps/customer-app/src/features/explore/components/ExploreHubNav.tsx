@@ -7,11 +7,18 @@ const links = [
   { to: "/explore/buildings", label: "Buildings" },
 ] as const;
 
-export function ExploreHubNav() {
+type ExploreHubNavProps = {
+  className?: string;
+};
+
+export function ExploreHubNav({ className }: ExploreHubNavProps) {
   const { pathname } = useLocation();
   return (
     <nav
-      className="-mx-1 flex gap-1 overflow-x-auto pb-1"
+      className={cn(
+        "-mx-1 flex flex-wrap gap-1.5 overflow-x-auto pb-0.5",
+        className,
+      )}
       aria-label="Explore navigation"
     >
       {links.map((item) => {

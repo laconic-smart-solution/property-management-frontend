@@ -11,8 +11,8 @@ export const customerKeys = {
     all: () => [...customerKeys.all, "explore"] as const,
     list: () => [...customerKeys.explore.all(), "list"] as const,
     detail: (unitId: string) => [...customerKeys.explore.all(), "detail", unitId] as const,
-    unitImages: (unitId: string) =>
-      [...customerKeys.explore.all(), "unit-images", unitId] as const,
+    unitImageStoredKeys: (unitId: string) =>
+      [...customerKeys.explore.all(), "unit-image-stored-keys", unitId] as const,
     floorsPage: (params: {
       pageSize: number;
       search: string;
@@ -29,8 +29,8 @@ export const customerKeys = {
       [...customerKeys.explore.all(), "landing-preview", limit] as const,
     unitsInfinite: (params: Record<string, unknown>) =>
       [...customerKeys.explore.all(), "units-infinite", params] as const,
-    unitThumbs: (idsKey: string) =>
-      [...customerKeys.explore.all(), "unit-thumbs", idsKey] as const,
+    unitThumbKeys: (idsKey: string) =>
+      [...customerKeys.explore.all(), "unit-thumb-keys", idsKey] as const,
   },
 
   floorCatalog: {

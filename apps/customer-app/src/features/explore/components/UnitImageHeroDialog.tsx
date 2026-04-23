@@ -9,6 +9,7 @@ import {
   Skeleton,
   cn,
 } from "@repo/ui";
+import { ExploreUnitImageFromStoredKey } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
 import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
 
 function placeholderSurfaceClass(previewImgClassName: string): string {
@@ -23,7 +24,8 @@ function placeholderSurfaceClass(previewImgClassName: string): string {
 export type UnitImageHeroVariant = "card" | "gallery";
 
 type UnitImageHeroDialogProps = {
-  imageUrls: string[];
+  /** Lily stored file keys (not public URLs) — each is loaded with JWT like the admin unit gallery. */
+  imageStoredKeys: string[];
   spaceTitle: string;
   /** When true, shows a skeleton instead of the hero (e.g. images query loading). */
   isLoading?: boolean;
@@ -45,7 +47,7 @@ type UnitImageHeroDialogProps = {
  * Unit photos: either a cinematic inline gallery (`variant="gallery"`) or a card + dialog (`card`).
  */
 export function UnitImageHeroDialog({
-  imageUrls,
+  imageStoredKeys,
   spaceTitle,
   isLoading = false,
   className,
@@ -58,27 +60,27 @@ export function UnitImageHeroDialog({
   const [imageViewerOpen, setImageViewerOpen] = useState(false);
   const galleryRef = useRef<HTMLDivElement>(null);
 
-  const urlsKey = imageUrls.join("|");
+  const keysKey = imageStoredKeys.join("|");
   useEffect(() => {
     setSelectedImageIndex(0);
     setImageViewerOpen(false);
-  }, [urlsKey, spaceTitle]);
+  }, [keysKey, spaceTitle]);
 
-  const selectedImageUrl = imageUrls[selectedImageIndex];
-  const hasImages = imageUrls.length > 0;
-  const count = imageUrls.length;
+  const selectedStoredKey = imageStoredKeys[selectedImageIndex];
+  const hasImages = imageStoredKeys.length > 0;
+  const count = imageStoredKeys.length;
 
   const showPrevImage = useCallback(() => {
     if (!hasImages) return;
     setSelectedImageIndex(
-      (prev) => (prev - 1 + imageUrls.length) % imageUrls.length,
+      (prev) => (prev - 1 + imageStoredKeys.length) % imageStoredKeys.length,
     );
-  }, [hasImages, imageUrls.length]);
+  }, [hasImages, imageStoredKeys.length]);
 
   const showNextImage = useCallback(() => {
     if (!hasImages) return;
-    setSelectedImageIndex((prev) => (prev + 1) % imageUrls.length);
-  }, [hasImages, imageUrls.length]);
+    setSelectedImageIndex((prev) => (prev + 1) % imageStoredKeys.length);
+  }, [hasImages, imageStoredKeys.length]);
 
   useEffect(() => {
     if (variant !== "gallery") return;
@@ -135,12 +137,12 @@ export function UnitImageHeroDialog({
         aria-label={`${spaceTitle} photo gallery`}
       >
         <div className="relative flex min-h-[min(56vh,420px)] items-center justify-center bg-muted/25 md:min-h-[min(60vh,480px)]">
-          {selectedImageUrl ? (
-            <img
-              src={selectedImageUrl}
+          {selectedStoredKey ? (
+            <ExploreUnitImageFromStoredKey
+              storedKey={selectedStoredKey}
               alt={`${spaceTitle} — photo ${selectedImageIndex + 1} of ${count}`}
-              className="max-h-[min(56vh,520px)] w-full object-contain"
-              loading="lazy"
+              className="flex max-h-[min(56vh,520px)] w-full justify-center"
+              imgClassName="max-h-[min(56vh,520px)] w-full object-contain"
             />
           ) : (
             <div className="flex w-full items-center justify-center py-16">
@@ -185,11 +187,11 @@ export function UnitImageHeroDialog({
         {hasImages ? (
           <div className="border-t border-border bg-muted/30 px-2 py-3 md:px-3">
             <div className="flex gap-2 overflow-x-auto pb-1">
-              {imageUrls.map((url, i) => {
+              {imageStoredKeys.map((storedKey, i) => {
                 const active = i === selectedImageIndex;
                 return (
                   <button
-                    key={`${url}-${i}`}
+                    key={`${storedKey}-${i}`}
                     type="button"
                     onClick={() => setSelectedImageIndex(i)}
                     className={cn(
@@ -201,11 +203,11 @@ export function UnitImageHeroDialog({
                     aria-label={`Show photo ${i + 1}`}
                     aria-current={active ? "true" : undefined}
                   >
-                    <img
-                      src={url}
+                    <ExploreUnitImageFromStoredKey
+                      storedKey={storedKey}
                       alt=""
-                      className="size-full object-cover"
-                      loading="lazy"
+                      className="size-full"
+                      imgClassName="size-full object-cover"
                     />
                   </button>
                 );
@@ -231,15 +233,15 @@ export function UnitImageHeroDialog({
           className,
         )}
         aria-label={
-          hasImages ? `View ${imageUrls.length} photos` : "No photos available"
+          hasImages ? `View ${imageStoredKeys.length} photos` : "No photos available"
         }
       >
-        {selectedImageUrl ? (
-          <img
-            src={selectedImageUrl}
+        {selectedStoredKey ? (
+          <ExploreUnitImageFromStoredKey
+            storedKey={selectedStoredKey}
             alt={`${spaceTitle} preview`}
-            className={previewImgClassName}
-            loading="lazy"
+            className="block size-full min-h-0"
+            imgClassName={previewImgClassName}
           />
         ) : (
           <SpacePhotoPlaceholder
@@ -248,7 +250,7 @@ export function UnitImageHeroDialog({
         )}
         <div className="absolute inset-0 flex items-center justify-center bg-black/35 text-white">
           <span className="rounded-full bg-black/45 px-3 py-1 text-sm font-semibold">
-            {hasImages ? `${imageUrls.length} photos` : "No photos"}
+            {hasImages ? `${imageStoredKeys.length} photos` : "No photos"}
           </span>
         </div>
       </button>
@@ -259,11 +261,12 @@ export function UnitImageHeroDialog({
             <DialogTitle>{spaceTitle} images</DialogTitle>
           </DialogHeader>
           <div className="relative">
-            {selectedImageUrl ? (
-              <img
-                src={selectedImageUrl}
+            {selectedStoredKey ? (
+              <ExploreUnitImageFromStoredKey
+                storedKey={selectedStoredKey}
                 alt={`${spaceTitle} image ${selectedImageIndex + 1}`}
-                className="max-h-[82vh] w-full object-contain"
+                className="flex max-h-[82vh] w-full justify-center"
+                imgClassName="max-h-[82vh] w-full object-contain"
               />
             ) : (
               <div className="flex h-[60vh] items-center justify-center">
@@ -271,7 +274,7 @@ export function UnitImageHeroDialog({
               </div>
             )}
 
-            {hasImages && imageUrls.length > 1 ? (
+            {hasImages && imageStoredKeys.length > 1 ? (
               <>
                 <Button
                   type="button"
@@ -296,7 +299,7 @@ export function UnitImageHeroDialog({
 
             {hasImages ? (
               <p className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs font-medium">
-                {selectedImageIndex + 1} / {imageUrls.length}
+                {selectedImageIndex + 1} / {imageStoredKeys.length}
               </p>
             ) : null}
           </div>

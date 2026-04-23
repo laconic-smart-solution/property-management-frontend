@@ -158,8 +158,8 @@ export function useExploreUnitThumbnailMap(unitIds: string[]) {
   const uniqueSorted = [...new Set(unitIds)].sort();
   const sortedKey = uniqueSorted.join("|");
   return useQuery({
-    queryKey: customerKeys.explore.unitThumbs(sortedKey),
-    queryFn: () => customerExploreService.getUnitFirstImageUrlMap(uniqueSorted),
+    queryKey: customerKeys.explore.unitThumbKeys(sortedKey),
+    queryFn: () => customerExploreService.getUnitFirstStoredKeyMap(uniqueSorted),
     enabled: uniqueSorted.length > 0,
     staleTime: 60_000,
   });
@@ -178,15 +178,15 @@ export function useExploreSpace(
   });
 }
 
-export function useExploreUnitImageUrls(
+export function useExploreUnitImageStoredKeys(
   unitId: string | undefined,
   options: { enabled?: boolean } = {},
 ) {
   const { enabled = true } = options;
   const id = String(unitId ?? "");
   return useQuery({
-    queryKey: customerKeys.explore.unitImages(id),
-    queryFn: () => customerExploreService.getUnitImageUrls(id),
-    enabled: enabled,
+    queryKey: customerKeys.explore.unitImageStoredKeys(id),
+    queryFn: () => customerExploreService.getUnitImageStoredKeys(id),
+    enabled,
   });
 }

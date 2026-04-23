@@ -6,7 +6,7 @@ import axios from "axios";
 let customerInvoiceAuthToken: string | null = null;
 
 export const customerInvoiceClient = axios.create({
-  baseURL: `${appEnv.baseURL}/api/invoices/v1`,
+  baseURL: `${appEnv.baseURL}/api/v1/invoices`,
   headers: { "Content-Type": "application/json" },
 });
 
@@ -14,7 +14,8 @@ customerInvoiceClient.interceptors.request.use((config) => {
   const token = customerInvoiceAuthToken ?? getAccessToken();
   if (token) {
     config.headers = config.headers ?? {};
-    (config.headers as Record<string, string>).Authorization = `Bearer ${token}`;
+    (config.headers as Record<string, string>).Authorization =
+      `Bearer ${token}`;
   }
   return config;
 });

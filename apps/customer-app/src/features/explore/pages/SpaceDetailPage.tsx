@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { useForm, useFormState } from "react-hook-form";
 import {
   ArrowLeft,
   Calendar,
   Clock,
   MapPin,
+  MessageSquare,
   Ruler,
   ShieldCheck,
   Users,
@@ -15,7 +16,7 @@ import { extractApiErrorMessage } from "@property-management/shared/api/extract-
 import { UnitImageHeroDialog } from "@customer-app/features/explore/components/UnitImageHeroDialog";
 import {
   useExploreSpace,
-  useExploreUnitImageUrls,
+  useExploreUnitImageStoredKeys,
 } from "@customer-app/shared/queries/customer-explore.query";
 import {
   defaultGuestBookingIsoDate,
@@ -124,10 +125,10 @@ export function SpaceDetailPage() {
 
   // Queries
   const spaceQuery = useExploreSpace(unitId);
-  const unitImagesQuery = useExploreUnitImageUrls(unitId);
+  const unitImagesQuery = useExploreUnitImageStoredKeys(unitId);
   const submitBookingMutation = useSubmitCustomerBooking();
   const unit = spaceQuery.data ?? null;
-  const unitImageUrls = unitImagesQuery.data ?? [];
+  const unitImageStoredKeys = unitImagesQuery.data ?? [];
   const loading = spaceQuery.isPending || unitImagesQuery.isPending;
   const error =
     (spaceQuery.isError && extractApiErrorMessage(spaceQuery.error)) ||
@@ -302,7 +303,7 @@ export function SpaceDetailPage() {
       {/* ── Hero image ────────────────────────────────────────── */}
       <div className="overflow-hidden rounded-2xl border border-border shadow-sm">
         <UnitImageHeroDialog
-          imageUrls={unitImageUrls}
+          imageStoredKeys={unitImageStoredKeys}
           spaceTitle={current.name}
           variant="gallery"
         />
@@ -443,17 +444,20 @@ export function SpaceDetailPage() {
         </div>
       </section>
 
-      {/* ── Booking vs rent notice ───────────────────────────── */}
+      {/* ── Rentable units: contact admin via chat ───────────── */}
       {current.usageKind === "rent" ? (
         <section className="rounded-2xl border border-border bg-muted/40 p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">
-            Rent this space
-          </h2>
+          <h2 className="text-base font-semibold text-foreground">Contact admin</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            This space is offered as a <strong className="text-foreground">lease-style rental</strong>, not
-            hourly self-serve booking. Use the details above to decide if it fits you, then contact the
-            property for lease terms and availability.
+            This space is set up as a lease-style rental rather than hourly booking. Message the property
+            team to ask about availability, terms, and next steps.
           </p>
+          <Button asChild className="mt-4 w-full gap-2 sm:w-auto">
+            <Link to="/messages">
+              <MessageSquare className="size-4 shrink-0" />
+              Open messages
+            </Link>
+          </Button>
         </section>
       ) : null}
 

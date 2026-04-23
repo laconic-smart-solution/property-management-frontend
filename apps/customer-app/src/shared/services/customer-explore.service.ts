@@ -1,9 +1,6 @@
 import { getAccessToken } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
-import {
-  createDocumentApis,
-  extractStoredFileName,
-} from "@repo/document-manager";
+import { createDocumentApis, extractStoredFileName } from "@repo/document-manager";
 import { prtyUnitImageService } from "@property-management/shared/services/prty-unit-image.service";
 import type { ExploreSpace } from "@customer-app/features/explore/lib/explore-spaces";
 import {
@@ -20,25 +17,13 @@ const documentApis = createDocumentApis({
 export const customerExploreService = {
   listSpaces: async (): Promise<ExploreSpace[]> => loadExploreSpaces(),
 
-  /** First image URL per unit id (parallel requests; for grid thumbnails). */
-  getUnitFirstImageUrlMap: async (
-    unitIds: string[],
-  ): Promise<Record<string, string>> => {
-    const unique = [...new Set(unitIds.map((id) => id.trim()).filter(Boolean))];
-    const entries = await Promise.all(
-      unique.map(async (id) => {
-        const urls = await customerExploreService.getUnitImageUrls(id);
-        return [id, urls[0] ?? ""] as const;
-      }),
-    );
-    return Object.fromEntries(entries.filter(([, url]) => Boolean(url)));
-  },
-
-  getSpaceById: async (
+  /**
+   * Stored file keys for unit images (sorted by `sortOrder`), for authenticated blob downloads.
+   * Do not use as plain `img` URLs — render with `ExploreUnitImageFromStoredKey` or `downloadFileBlob`.
+   */
+  getUnitImageStoredKeys: async (
     unitId: string | undefined,
-  ): Promise<ExploreSpace | undefined> => loadExploreSpaceById(unitId),
-
-  getUnitImageUrls: async (unitId: string | undefined): Promise<string[]> => {
+  ): Promise<string[]> => {
     if (!unitId) return [];
     const numericId = Number(unitId);
     if (!Number.isFinite(numericId)) return [];
@@ -54,22 +39,37 @@ export const customerExploreService = {
       documentApis.listDocuments("UNIT", numericId).catch(() => []),
     ]);
 
-    const docsById = new Map<number, string>();
+    const storedByDocId = new Map<number, string>();
     for (const doc of documents) {
       if (doc.id == null) continue;
       const stored = extractStoredFileName(doc.filePath);
       if (!stored) continue;
-      docsById.set(
-        doc.id,
-        `${appEnv.fileApiOrigin}/api/v1/image/file?image=${encodeURIComponent(stored)}`,
-      );
+      storedByDocId.set(doc.id, stored);
     }
 
     return imagesPage.data
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
       .map((image) =>
-        image.docuDocumentId ? docsById.get(image.docuDocumentId) : undefined,
+        image.docuDocumentId ? storedByDocId.get(image.docuDocumentId) : undefined,
       )
-      .filter((url): url is string => Boolean(url));
+      .filter((k): k is string => Boolean(k));
   },
+
+  /** First image stored key per unit id (parallel requests; for grid thumbnails). */
+  getUnitFirstStoredKeyMap: async (
+    unitIds: string[],
+  ): Promise<Record<string, string>> => {
+    const unique = [...new Set(unitIds.map((id) => id.trim()).filter(Boolean))];
+    const entries = await Promise.all(
+      unique.map(async (id) => {
+        const keys = await customerExploreService.getUnitImageStoredKeys(id);
+        return [id, keys[0] ?? ""] as const;
+      }),
+    );
+    return Object.fromEntries(entries.filter(([, key]) => Boolean(key)));
+  },
+
+  getSpaceById: async (
+    unitId: string | undefined,
+  ): Promise<ExploreSpace | undefined> => loadExploreSpaceById(unitId),
 };
