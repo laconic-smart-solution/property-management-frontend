@@ -65,17 +65,40 @@ function resolvePrtyUnit(uid: string | null, units: PrtyUnitDto[]): PrtyUnitDto 
   return units.find((u) => u.code === uid || String(u.id) === uid);
 }
 
+function legacyLayoutOffersBooking(ud: BlockUnitData): boolean {
+  const raw = ud as unknown as { is_bookable?: boolean; is_reservable?: boolean };
+  if (typeof raw.is_bookable !== "boolean" && typeof raw.is_reservable !== "boolean") {
+    return false;
+  }
+  return raw.is_bookable !== false && raw.is_reservable !== false;
+}
+
 function mapUnitStatusToAvailability(
   u: PrtyUnitDto | undefined,
   ud: BlockUnitData | null | undefined,
 ): UnitAvailability["status"] {
   if (u?.status === "MAINTENANCE" || ud?.status === "MAINTENANCE") return "maintenance";
   if (u?.status === "DISABLED" || ud?.status === "DISABLED") return "booked";
-  if (u && (u.bookable === false || u.reservable === false)) return "booked";
-  if (ud && (ud.is_bookable === false || ud.is_reservable === false)) return "booked";
-  if (u?.bookable && u.reservable) return "available";
-  if (ud?.is_bookable && ud.is_reservable) return "available";
-  return "limited";
+
+  if (u != null) {
+    const apiOffered =
+      u.rentable === true ||
+      u.bookable === true ||
+      u.reservable === true;
+    if (!apiOffered) return "booked";
+    return "available";
+  }
+
+  if (ud != null) {
+    const layoutOffered =
+      ud.booking_mode === "bookable" ||
+      ud.booking_mode === "rentable" ||
+      legacyLayoutOffersBooking(ud);
+    if (!layoutOffered) return "booked";
+    return "available";
+  }
+
+  return "booked";
 }
 
 /**

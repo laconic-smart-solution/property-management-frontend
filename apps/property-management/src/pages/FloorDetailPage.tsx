@@ -17,7 +17,7 @@ import {
   TabsTrigger,
 } from "@repo/ui";
 import { FloorPlanTab } from "@property-management/features/floor-plan/components/FloorPlanTab";
-import { Check, LayoutGrid, Package, Pencil, Trash2, X } from "lucide-react";
+import { LayoutGrid, Package, Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AppDrawer, DrawerFooterActions } from "@property-management/components/AppDrawer";
@@ -82,9 +82,11 @@ function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
     minimumReservationTimeHours: u.minimumReservationTimeHours,
     availableFromTime: u.availableFromTime,
     availableToTime: u.availableToTime,
-    reservable: u.reservable ?? false,
+    reservable: false,
     bookable: u.bookable ?? false,
-    needApproval: u.needApproval ?? false,
+    rentable: u.rentable ?? false,
+    needApproval: true,
+    facility: u.facility ?? false,
     status: (u.status ?? "AVAILABLE") as UnitStatusDto,
   };
 }
@@ -404,35 +406,23 @@ export function FloorDetailPage() {
       cell: (r) => r.pricePerMinute ?? 0,
     },
     {
-      id: "res",
-      header: "Reservable",
+      id: "booking",
+      header: "Booking",
       sortable: true,
-      sortValue: (r) => (r.reservable ? 1 : 0),
-      cell: (r) =>
-        r.reservable ? (
-          <Check className="size-4 text-emerald-600" />
-        ) : (
-          <X className="size-4 text-stone-300" />
-        ),
+      sortValue: (r) =>
+        r.rentable === true ? 2 : r.bookable === true ? 1 : 0,
+      cell: (r) => {
+        if (r.rentable === true) return "Rentable";
+        if (r.bookable === true) return "Bookable";
+        return "—";
+      },
     },
     {
-      id: "book",
-      header: "Bookable",
+      id: "facility",
+      header: "Facility",
       sortable: true,
-      sortValue: (r) => (r.bookable ? 1 : 0),
-      cell: (r) =>
-        r.bookable ? (
-          <Check className="size-4 text-emerald-600" />
-        ) : (
-          <X className="size-4 text-stone-300" />
-        ),
-    },
-    {
-      id: "appr",
-      header: "Approval",
-      sortable: true,
-      sortValue: (r) => (r.needApproval ? 1 : 0),
-      cell: (r) => (r.needApproval ? "Required" : "Not required"),
+      sortValue: (r) => (r.facility ? 1 : 0),
+      cell: (r) => (r.facility ? "Yes" : "No"),
     },
     {
       id: "status",
@@ -777,31 +767,27 @@ export function FloorDetailPage() {
               <div className="mt-3 flex flex-wrap gap-2">
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-medium ${
-                    drawerUnit.reservable
+                    drawerUnit.rentable === true || drawerUnit.bookable === true
                       ? "bg-emerald-50 text-emerald-800"
                       : "bg-stone-100 text-stone-600"
                   }`}
                 >
-                  Reservable: {drawerUnit.reservable ? "Yes" : "No"}
+                  Booking:{" "}
+                  {drawerUnit.rentable === true
+                    ? "Rentable"
+                    : drawerUnit.bookable === true
+                      ? "Bookable"
+                      : "—"}
                 </span>
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-medium ${
-                    drawerUnit.bookable
-                      ? "bg-emerald-50 text-emerald-800"
+                    drawerUnit.facility === true
+                      ? "bg-sky-50 text-sky-800"
                       : "bg-stone-100 text-stone-600"
                   }`}
                 >
-                  Bookable: {drawerUnit.bookable ? "Yes" : "No"}
-                </span>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-medium ${
-                    drawerUnit.needApproval
-                      ? "bg-amber-50 text-amber-800"
-                      : "bg-stone-100 text-stone-600"
-                  }`}
-                >
-                  Approval:{" "}
-                  {drawerUnit.needApproval ? "Required" : "Not required"}
+                  Facility area:{" "}
+                  {drawerUnit.facility === true ? "Yes" : "No"}
                 </span>
               </div>
             </section>

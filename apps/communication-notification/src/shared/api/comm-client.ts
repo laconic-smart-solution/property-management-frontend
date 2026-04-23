@@ -1,7 +1,11 @@
 import { getAccessToken } from "@repo/auth-shared";
 import { attach401RefreshInterceptor } from "@repo/auth-ui";
 import { appEnv } from "@repo/config/public-env";
-import axios, { AxiosError, type AxiosInstance, type AxiosResponse } from "axios";
+import axios, {
+  AxiosError,
+  type AxiosInstance,
+  type AxiosResponse,
+} from "axios";
 import { extractApiErrorMessage } from "@communication-notification/shared/api/extract-api-error-message";
 
 function isFailureEnvelope(data: unknown): boolean {
@@ -23,7 +27,7 @@ function rejectAsEnvelopeError(response: AxiosResponse): Promise<never> {
 }
 
 export const commClient: AxiosInstance = axios.create({
-  baseURL: `${appEnv.baseURL}/api/comm/v1`,
+  baseURL: `${appEnv.baseURL}/api/v1/comm`,
   headers: {
     "Content-Type": "application/json",
     "PMS-Time-Zone": Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC",
@@ -31,7 +35,10 @@ export const commClient: AxiosInstance = axios.create({
 });
 
 commClient.interceptors.response.use(
-  (response) => (isFailureEnvelope(response.data) ? rejectAsEnvelopeError(response) : response),
+  (response) =>
+    isFailureEnvelope(response.data)
+      ? rejectAsEnvelopeError(response)
+      : response,
   (error: unknown) => {
     if (error instanceof AxiosError && !axios.isCancel(error)) {
       error.message = extractApiErrorMessage(error);
@@ -45,7 +52,8 @@ commClient.interceptors.request.use((config) => {
   const token = commAuthToken ?? getAccessToken();
   if (token) {
     config.headers = config.headers ?? {};
-    (config.headers as Record<string, string>).Authorization = `Bearer ${token}`;
+    (config.headers as Record<string, string>).Authorization =
+      `Bearer ${token}`;
   }
   return config;
 });

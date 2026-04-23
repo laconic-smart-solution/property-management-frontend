@@ -9,6 +9,9 @@ export type LegacyUnitType =
 
 export type UnitStatus = "AVAILABLE" | "MAINTENANCE" | "DISABLED";
 
+/** Exactly one applies when saving a unit (maps to API `bookable` / `rentable`). */
+export type UnitBookingMode = "bookable" | "rentable";
+
 export interface BlockUnitData {
   code: string;
   name: string;
@@ -25,8 +28,9 @@ export interface BlockUnitData {
   minimum_reservation_time_hours?: number;
   available_from_time?: string;
   available_to_time?: string;
-  is_reservable: boolean;
-  is_bookable: boolean;
+  booking_mode: UnitBookingMode;
+  /** Maps to API `facility`. */
+  is_facility: boolean;
   need_approval: boolean;
   status: UnitStatus;
 }
@@ -66,8 +70,8 @@ export interface UnitPayload {
   available_from_time?: string;
   available_to_time?: string;
   total_area_sqm: number;
-  is_reservable: boolean;
-  is_bookable: boolean;
+  booking_mode: UnitBookingMode;
+  is_facility: boolean;
   need_approval: boolean;
   status: UnitStatus;
   /** When set, the server updates this unit instead of creating a new one. */

@@ -37,6 +37,7 @@ import { ProfileNotificationSettingsPage } from "@customer-app/features/account/
 import { ProfilePage } from "@customer-app/features/account/pages/ProfilePage";
 import { AppLayout } from "@customer-app/features/shell/layouts/AppLayout";
 import { MarketingLayout } from "@customer-app/features/shell/layouts/MarketingLayout";
+import { NotFoundPage } from "@customer-app/pages/NotFoundPage";
 
 /** Customer routes: marketing + `/explore/*` are public; signed-in app lives under `AppLayout`. */
 export const customerRoutes: RouteObject[] = [
@@ -67,6 +68,7 @@ export const customerRoutes: RouteObject[] = [
       { path: "explore/floors", element: <ExploreFloorsListPage /> },
       { path: "explore/floor-plan", element: <Navigate to="/explore/units" replace /> },
       { path: "explore/:unitId", element: <SpaceDetailPage /> },
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
   {
@@ -106,7 +108,7 @@ export const customerRoutes: RouteObject[] = [
       },
       { path: "profile/lease", element: <ProfileLeasePage /> },
       { path: "profile", element: <ProfilePage /> },
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
-  { path: "*", element: <Navigate to="/" replace /> },
 ];

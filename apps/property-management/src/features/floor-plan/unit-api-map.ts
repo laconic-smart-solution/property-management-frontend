@@ -22,9 +22,11 @@ export function unitPayloadToCreateRequest(
     availableFromTime: p.available_from_time || undefined,
     availableToTime: p.available_to_time || undefined,
     totalAreaSqm: p.total_area_sqm,
-    reservable: p.is_reservable,
-    bookable: p.is_bookable,
-    needApproval: p.need_approval,
+    reservable: false,
+    bookable: p.booking_mode === "bookable",
+    rentable: p.booking_mode === "rentable",
+    needApproval: true,
+    facility: p.is_facility,
     status: p.status,
   };
 }
@@ -46,9 +48,11 @@ export function unitPayloadToUpdateRequest(
     availableFromTime: p.available_from_time || undefined,
     availableToTime: p.available_to_time || undefined,
     totalAreaSqm: p.total_area_sqm,
-    reservable: p.is_reservable,
-    bookable: p.is_bookable,
-    needApproval: p.need_approval,
+    reservable: false,
+    bookable: p.booking_mode === "bookable",
+    rentable: p.booking_mode === "rentable",
+    needApproval: true,
+    facility: p.is_facility,
     status: p.status,
   };
 }

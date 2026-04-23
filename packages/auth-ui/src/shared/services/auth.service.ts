@@ -107,7 +107,7 @@ async function demoLogin(credentials: LoginCredentials): Promise<AuthSession> {
 export const authService = {
   getMe: async (authServerUserId: string): Promise<AuthMeResponse> => {
     const res = await apiClient.get<ApiEnvelope<AuthMeResponse>>(
-      `/api/users/v1/accounts/auth/${authServerUserId}`,
+      `/api/v1/users/auth/${authServerUserId}`,
     );
     return res.data.data;
   },
@@ -144,7 +144,7 @@ export const authService = {
       status: "ACTIVE",
     };
     const res = await apiClient.post<ApiEnvelope<unknown>>(
-      "/api/users/v1/accounts",
+      "/api/v1/users",
       request,
     );
     return res.data;

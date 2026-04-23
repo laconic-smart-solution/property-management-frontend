@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  Checkbox,
   Form,
   FormControl,
   FormField,
@@ -9,6 +8,9 @@ import {
   FormSelect,
   type FormSelectOption,
   FormTextInput,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
 } from "@repo/ui";
 import { useEffect, useMemo } from "react";
 import { useForm, type Resolver, type UseFormReturn } from "react-hook-form";
@@ -23,6 +25,12 @@ import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-
 import type { PrtyUnitDto } from "@property-management/shared/types/prty-api.types";
 
 export const UNIT_FORM_ID = "prty-unit-form";
+
+function dtoToUsageMode(u: PrtyUnitDto): UnitFormValues["usageMode"] {
+  if (u.rentable === true) return "rentable";
+  if (u.bookable === true) return "bookable";
+  return "bookable";
+}
 
 const STATUS_OPTIONS = ["AVAILABLE", "MAINTENANCE", "DISABLED"].map((s) => ({
   value: s,
@@ -71,9 +79,8 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       minimumReservationTimeHours: "",
       availableFromTime: "",
       availableToTime: "",
-      reservable: true,
-      bookable: true,
-      needApproval: false,
+      usageMode: "bookable",
+      facility: false,
       status: "AVAILABLE",
     },
   });
@@ -98,9 +105,8 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             : "",
         availableFromTime: toTimeInputValue(editing.availableFromTime),
         availableToTime: toTimeInputValue(editing.availableToTime),
-        reservable: editing.reservable ?? false,
-        bookable: editing.bookable ?? false,
-        needApproval: editing.needApproval ?? false,
+        usageMode: dtoToUsageMode(editing),
+        facility: editing.facility ?? false,
         status: (editing.status as UnitFormValues["status"]) ?? "AVAILABLE",
       });
       return;
@@ -115,9 +121,8 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       minimumReservationTimeHours: "",
       availableFromTime: "",
       availableToTime: "",
-      reservable: true,
-      bookable: true,
-      needApproval: false,
+      usageMode: "bookable",
+      facility: false,
       status: "AVAILABLE",
     });
   }, [open, editing, form, typeOptions]);
@@ -139,9 +144,11 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       minimumReservationTimeHours: values.minimumReservationTimeHours,
       availableFromTime: values.availableFromTime || undefined,
       availableToTime: values.availableToTime || undefined,
-      reservable: values.reservable,
-      bookable: values.bookable,
-      needApproval: values.needApproval,
+      reservable: false,
+      bookable: values.usageMode === "bookable",
+      rentable: values.usageMode === "rentable",
+      needApproval: true,
+      facility: values.facility,
       status: values.status,
     };
     await update.mutateAsync({
@@ -228,51 +235,82 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             label="Available to"
             type="time"
           />
-          <FormField
-            control={formForFields.control}
-            name="reservable"
-            render={({ field }) => (
-              <FormItem className="flex flex-row items-center gap-2 space-y-0">
-                <FormControl>
-                  <Checkbox
-                    checked={field.value}
-                    onCheckedChange={(v) => field.onChange(v === true)}
-                  />
-                </FormControl>
-                <FormLabel className="font-normal">Reservable</FormLabel>
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={formForFields.control}
-            name="bookable"
-            render={({ field }) => (
-              <FormItem className="flex flex-row items-center gap-2 space-y-0">
-                <FormControl>
-                  <Checkbox
-                    checked={field.value}
-                    onCheckedChange={(v) => field.onChange(v === true)}
-                  />
-                </FormControl>
-                <FormLabel className="font-normal">Bookable</FormLabel>
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={formForFields.control}
-            name="needApproval"
-            render={({ field }) => (
-              <FormItem className="flex flex-row items-center gap-2 space-y-0">
-                <FormControl>
-                  <Checkbox
-                    checked={field.value}
-                    onCheckedChange={(v) => field.onChange(v === true)}
-                  />
-                </FormControl>
-                <FormLabel className="font-normal">Needs approval</FormLabel>
-              </FormItem>
-            )}
-          />
+          <div className="space-y-3">
+            <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+              Options
+            </p>
+            <FormField
+              control={formForFields.control}
+              name="usageMode"
+              render={({ field }) => (
+                <FormItem className="space-y-2">
+                  <FormControl>
+                    <RadioGroup
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      className="flex flex-col gap-2"
+                    >
+                      <div className="flex items-center gap-2">
+                        <RadioGroupItem value="bookable" id="unit-usage-bookable" />
+                        <Label
+                          htmlFor="unit-usage-bookable"
+                          className="cursor-pointer font-normal"
+                        >
+                          Bookable
+                        </Label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <RadioGroupItem value="rentable" id="unit-usage-rentable" />
+                        <Label
+                          htmlFor="unit-usage-rentable"
+                          className="cursor-pointer font-normal"
+                        >
+                          Rentable
+                        </Label>
+                      </div>
+                    </RadioGroup>
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={formForFields.control}
+              name="facility"
+              render={({ field }) => (
+                <FormItem className="space-y-2">
+                  <FormLabel className="font-normal leading-snug">
+                    Is this unit a facility area?
+                  </FormLabel>
+                  <FormControl>
+                    <RadioGroup
+                      value={field.value ? "yes" : "no"}
+                      onValueChange={(v) => field.onChange(v === "yes")}
+                      className="flex flex-row flex-wrap gap-4"
+                    >
+                      <div className="flex items-center gap-2">
+                        <RadioGroupItem value="yes" id="unit-facility-yes" />
+                        <Label
+                          htmlFor="unit-facility-yes"
+                          className="cursor-pointer font-normal"
+                        >
+                          Yes
+                        </Label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <RadioGroupItem value="no" id="unit-facility-no" />
+                        <Label
+                          htmlFor="unit-facility-no"
+                          className="cursor-pointer font-normal"
+                        >
+                          No
+                        </Label>
+                      </div>
+                    </RadioGroup>
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+          </div>
           <FormSelect
             form={formForFields}
             name="status"

@@ -11,7 +11,6 @@ import {
   type ReactElement,
 } from "react";
 import {
-  Circle,
   Group,
   Layer,
   Line,
@@ -55,6 +54,11 @@ import { FloorPlanTypeLegend } from "./editor/FloorPlanTypeLegend";
 
 const MIN_BLOCK_M = 1;
 
+/** User zoom multiplier on top of viewport fit scale (wheel + toolbar). */
+const MIN_USER_ZOOM = 0.35;
+const MAX_USER_ZOOM = 4;
+const ZOOM_STEP = 1.12;
+
 function newId(): string {
   return crypto.randomUUID();
 }
@@ -69,9 +73,9 @@ function emptyUnitData(): BlockUnitData {
     minimum_reservation_time_hours: undefined,
     available_from_time: "",
     available_to_time: "",
-    is_reservable: false,
-    is_bookable: false,
-    need_approval: false,
+    booking_mode: "bookable",
+    is_facility: false,
+    need_approval: true,
     status: "AVAILABLE",
   };
 }
@@ -137,8 +141,25 @@ export function FloorPlanEditor({
   onDeleteUnit,
 }: FloorPlanEditorProps) {
   const stageViewportRef = useRef<HTMLDivElement>(null);
+  /** Horizontal ruler strip — scroll synced with {@link stageViewportRef} X. */
+  const rulerHScrollRef = useRef<HTMLDivElement>(null);
+
+  const syncHorizontalScrollFromViewport = useCallback((scrollLeft: number) => {
+    const r = rulerHScrollRef.current;
+    if (r && Math.abs(r.scrollLeft - scrollLeft) > 0.5) r.scrollLeft = scrollLeft;
+  }, []);
+
+  const syncViewportScrollFromRuler = useCallback((scrollLeft: number) => {
+    const v = stageViewportRef.current;
+    if (v && Math.abs(v.scrollLeft - scrollLeft) > 0.5) v.scrollLeft = scrollLeft;
+  }, []);
   /** Shrinks the canvas to fit the viewport (no scroll). */
   const [fitScale, setFitScale] = useState(1);
+  const [userZoom, setUserZoom] = useState(1);
+
+  const clampUserZoom = useCallback((z: number) => {
+    return Math.min(MAX_USER_ZOOM, Math.max(MIN_USER_ZOOM, z));
+  }, []);
 
   useLayoutEffect(() => {
     const el = stageViewportRef.current;
@@ -155,7 +176,7 @@ export function FloorPlanEditor({
     return () => ro.disconnect();
   }, [canvasWidth, canvasHeight]);
 
-  const ppm = PIXELS_PER_METER * fitScale;
+  const ppm = PIXELS_PER_METER * fitScale * userZoom;
   const stageW = canvasWidth * ppm;
   const stageH = canvasHeight * ppm;
 
@@ -284,6 +305,14 @@ export function FloorPlanEditor({
       y = snapMeters(y, gridSize);
     }
     return { x, y };
+  }
+
+  function handleStageWheel(e: Konva.KonvaEventObject<WheelEvent>) {
+    e.evt.preventDefault();
+    const dy = e.evt.deltaY;
+    setUserZoom((z) =>
+      clampUserZoom(dy > 0 ? z / ZOOM_STEP : z * ZOOM_STEP),
+    );
   }
 
   function handleStageMouseMove() {
@@ -436,9 +465,9 @@ export function FloorPlanEditor({
         minimum_reservation_time_hours: ud.minimum_reservation_time_hours,
         available_from_time: ud.available_from_time,
         available_to_time: ud.available_to_time,
-        is_reservable: ud.is_reservable,
-        is_bookable: ud.is_bookable,
-        need_approval: ud.need_approval,
+        booking_mode: ud.booking_mode,
+        is_facility: ud.is_facility,
+        need_approval: true,
         status: ud.status,
         existing_unit_id: serverUnitId,
         blocks: remaining.map((b) => ({
@@ -616,9 +645,9 @@ export function FloorPlanEditor({
       minimum_reservation_time_hours: ud.minimum_reservation_time_hours,
       available_from_time: ud.available_from_time,
       available_to_time: ud.available_to_time,
-      is_reservable: ud.is_reservable,
-      is_bookable: ud.is_bookable,
-      need_approval: ud.need_approval,
+      booking_mode: ud.booking_mode,
+      is_facility: ud.is_facility,
+      need_approval: true,
       status: ud.status,
       existing_unit_id: canonicalId,
       blocks: codeBlocks.map((b) => ({
@@ -774,8 +803,10 @@ export function FloorPlanEditor({
         <Line
           key={`v-${m}`}
           points={[x, 0, x, stageH]}
-          stroke={bold ? "rgba(87,83,78,0.45)" : "rgba(87,83,78,0.22)"}
-          strokeWidth={bold ? 1.25 : 0.75}
+          stroke={
+            bold ? "rgba(68,64,60,0.42)" : "rgba(120,113,108,0.28)"
+          }
+          strokeWidth={bold ? 1.35 : 0.85}
           listening={false}
         />,
       );
@@ -787,37 +818,15 @@ export function FloorPlanEditor({
         <Line
           key={`h-${m}`}
           points={[0, y, stageW, y]}
-          stroke={bold ? "rgba(87,83,78,0.45)" : "rgba(87,83,78,0.22)"}
-          strokeWidth={bold ? 1.25 : 0.75}
+          stroke={
+            bold ? "rgba(68,64,60,0.42)" : "rgba(120,113,108,0.28)"
+          }
+          strokeWidth={bold ? 1.35 : 0.85}
           listening={false}
         />,
       );
     }
     return lines;
-  }, [canvasWidth, canvasHeight, gridSize, ppm, stageH, stageW]);
-
-  const gridDots = useMemo(() => {
-    const dots: ReactElement[] = [];
-    const nx = Math.ceil(canvasWidth / gridSize) + 1;
-    const ny = Math.ceil(canvasHeight / gridSize) + 1;
-    for (let xi = 0; xi < nx; xi++) {
-      for (let yi = 0; yi < ny; yi++) {
-        const x = xi * gridSize * ppm;
-        const y = yi * gridSize * ppm;
-        if (x > stageW + 0.01 || y > stageH + 0.01) continue;
-        dots.push(
-          <Circle
-            key={`dot-${xi}-${yi}`}
-            x={x}
-            y={y}
-            radius={0.85}
-            fill="rgba(87,83,78,0.28)"
-            listening={false}
-          />,
-        );
-      }
-    }
-    return dots;
   }, [canvasWidth, canvasHeight, gridSize, ppm, stageH, stageW]);
 
   const cellPx = gridSize * ppm;
@@ -852,6 +861,14 @@ export function FloorPlanEditor({
         }}
         onRotationChange={applyGroupRotation}
         onDuplicate={() => duplicateSelected()}
+        zoomPercent={Math.round(userZoom * 100)}
+        onZoomIn={() =>
+          setUserZoom((z) => clampUserZoom(z * ZOOM_STEP))
+        }
+        onZoomOut={() =>
+          setUserZoom((z) => clampUserZoom(z / ZOOM_STEP))
+        }
+        onZoomReset={() => setUserZoom(1)}
       />
       {/* 
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -868,41 +885,52 @@ export function FloorPlanEditor({
 
       <FloorPlanTypeLegend blocks={blocks} />
 
-      <div className="flex h-[min(70vh,720px)] min-h-[280px] flex-col overflow-hidden rounded-xl border border-stone-200 bg-white lg:flex-row">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="relative flex min-h-0 flex-1 flex-col">
-            <div className="ml-7 flex h-5 shrink-0 border-b border-stone-200 bg-stone-50">
-              {Array.from(
-                { length: Math.ceil(canvasWidth / gridSize) + 1 },
-                (_, i) => {
-                  const m = i * gridSize;
-                  if (m > canvasWidth) return null;
-                  const isBold = i % 5 === 0;
-                  return (
-                    <div
-                      key={m}
-                      className="relative shrink-0"
-                      style={{ width: cellPx }}
-                    >
-                      {isBold && (
-                        <span className="absolute left-0 top-0.5 -translate-x-1/2 text-[9px] text-stone-400">
-                          {m}
-                        </span>
-                      )}
+      <div className="flex h-[min(70vh,720px)] min-h-[280px] flex-col overflow-hidden rounded-xl border border-stone-200 bg-white lg:flex-row lg:overflow-hidden">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <div
+              ref={rulerHScrollRef}
+              className="ml-7 shrink-0 overflow-x-auto overflow-y-hidden border-b border-stone-200 bg-stone-50 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              onScroll={(e) =>
+                syncViewportScrollFromRuler(e.currentTarget.scrollLeft)
+              }
+            >
+              <div
+                className="flex h-5"
+                style={{ width: stageW, minWidth: stageW }}
+              >
+                {Array.from(
+                  { length: Math.ceil(canvasWidth / gridSize) + 1 },
+                  (_, i) => {
+                    const m = i * gridSize;
+                    if (m > canvasWidth) return null;
+                    const isBold = i % 5 === 0;
+                    return (
                       <div
-                        className="absolute bottom-0 left-0 bg-stone-300"
-                        style={{
-                          width: 0.5,
-                          height: isBold ? 8 : 4,
-                        }}
-                      />
-                    </div>
-                  );
-                },
-              )}
+                        key={m}
+                        className="relative shrink-0"
+                        style={{ width: cellPx }}
+                      >
+                        {isBold && (
+                          <span className="absolute left-0 top-0.5 -translate-x-1/2 text-[9px] text-stone-400">
+                            {m}
+                          </span>
+                        )}
+                        <div
+                          className="absolute bottom-0 left-0 bg-stone-300"
+                          style={{
+                            width: 0.5,
+                            height: isBold ? 8 : 4,
+                          }}
+                        />
+                      </div>
+                    );
+                  },
+                )}
+              </div>
             </div>
 
-            <div className="flex min-h-0 flex-1">
+            <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
               <div className="flex w-7 shrink-0 flex-col self-stretch overflow-hidden border-r border-stone-200 bg-stone-50">
                 {Array.from(
                   { length: Math.ceil(canvasHeight / gridSize) + 1 },
@@ -936,7 +964,10 @@ export function FloorPlanEditor({
 
               <div
                 ref={stageViewportRef}
-                className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+                className="relative min-h-0 min-w-0 flex-1 overflow-auto"
+                onScroll={(e) =>
+                  syncHorizontalScrollFromViewport(e.currentTarget.scrollLeft)
+                }
               >
                 <Stage
                   width={stageW}
@@ -944,20 +975,18 @@ export function FloorPlanEditor({
                   ref={stageRef}
                   onMouseMove={handleStageMouseMove}
                   onMouseUp={handleStageMouseUp}
+                  onWheel={handleStageWheel}
                   className="bg-[#e8e7e4]"
                 >
-                  <Layer listening={false}>
-                    {gridLines}
-                    {gridDots}
-                  </Layer>
                   <Layer>
                     <Rect
                       name="floor-bg"
                       width={stageW}
                       height={stageH}
-                      fill="#e8e7e4"
+                      fill="#ebeae6"
                       onMouseDown={handleStageMouseDown}
                     />
+                    {gridLines}
                     {previewRect && previewRect.w > 0 && previewRect.h > 0 ? (
                       <>
                         <Rect
@@ -1274,7 +1303,7 @@ export function FloorPlanEditor({
           </div>
         </div>
 
-        <aside className="flex min-h-0 w-full shrink-0 flex-col border-t border-stone-200 bg-white lg:w-80 lg:border-l lg:border-t-0">
+        <aside className="flex min-h-0 w-full shrink-0 flex-col overflow-hidden border-t border-stone-200 bg-white lg:w-80 lg:max-w-xs lg:flex-none lg:border-l lg:border-t-0">
           <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
             <h3 className="text-sm font-medium text-stone-900">
               Unit properties

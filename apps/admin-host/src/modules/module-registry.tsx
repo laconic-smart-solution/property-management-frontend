@@ -21,6 +21,7 @@ import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
 import { BillingInvoicesPage } from "@/pages/BillingInvoicesPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
+import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { ModuleId } from "./module-ids";
 import { RequireAdminSession } from "@/auth/RequireAdminSession";
@@ -172,6 +173,8 @@ export function createAdminRouteObjects(
     });
   }
 
+  children.push({ path: "*", element: <NotFoundPage /> });
+
   return [
     ...authShellRoutesAdminHost,
     {
@@ -183,6 +186,5 @@ export function createAdminRouteObjects(
       ),
       children,
     },
-    { path: "*", element: <Navigate to="/" replace /> },
   ];
 }

@@ -38,8 +38,9 @@ function unitData(
   type: string,
   capacity: number,
   unitTypeId: number,
-  opts?: { bookable?: boolean; needApproval?: boolean },
+  opts?: { bookable?: boolean },
 ): BlockUnitData {
+  const bookable = opts?.bookable !== false;
   return {
     code,
     name,
@@ -48,9 +49,9 @@ function unitData(
     type: type as BlockUnitData["type"],
     capacity,
     price_per_minute: 3,
-    is_reservable: opts?.bookable !== false,
-    is_bookable: opts?.bookable !== false,
-    need_approval: opts?.needApproval ?? false,
+    booking_mode: bookable ? "bookable" : "rentable",
+    is_facility: false,
+    need_approval: true,
     status: "AVAILABLE",
   };
 }
@@ -118,7 +119,7 @@ export function buildFloor1(): DemoFloor {
   const u = unitData;
   const hd1 = u("HD-1A", "Hot Desk Zone A", "HOT_DESK", 24, 1);
   const hd2 = u("HD-1B", "Hot Desk Zone B", "HOT_DESK", 20, 1);
-  const ev = u("EV-01", "Town Hall", "EVENT_SPACE", 80, 5, { needApproval: true });
+  const ev = u("EV-01", "Town Hall", "EVENT_SPACE", 80, 5);
   const reception = u("REC", "Reception", "HOT_DESK", 0, 1, { bookable: false });
 
   const gHd1 = "grp-hd1";

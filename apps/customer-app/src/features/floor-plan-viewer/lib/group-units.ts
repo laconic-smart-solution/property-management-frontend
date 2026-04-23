@@ -28,7 +28,9 @@ export function clusterUnitId(blocks: BlockData[]): string | null {
 export function isBookableCluster(blocks: BlockData[]): boolean {
   const ud = blocks[0]?.unit_data;
   if (!ud) return false;
-  return ud.is_bookable !== false && ud.is_reservable !== false;
+  if (ud.booking_mode === "bookable" || ud.booking_mode === "rentable") return true;
+  const raw = ud as unknown as { is_bookable?: boolean; is_reservable?: boolean };
+  return raw.is_bookable !== false && raw.is_reservable !== false;
 }
 
 export function isStructuralBlock(block: BlockData): boolean {

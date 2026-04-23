@@ -27,7 +27,7 @@ function rejectAsEnvelopeError(response: AxiosResponse): Promise<never> {
 }
 
 export const prtyClient: AxiosInstance = axios.create({
-  baseURL: `${appEnv.prtyApiOrigin}/api/prty/v1`,
+  baseURL: `${appEnv.prtyApiOrigin}/api/v1/prty`,
   headers: {
     "Content-Type": "application/json",
     "PMS-Time-Zone": Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC",
