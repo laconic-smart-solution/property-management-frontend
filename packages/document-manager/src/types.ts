@@ -68,6 +68,10 @@ export type CreateDocuDocumentRequest = {
   uploadedBy?: string;
 };
 
+export type MoveDocuDocumentFolderRequest = {
+  folderId?: number | null;
+};
+
 export type ImageUploadResult = {
   originalFileName: string;
   storedFileName: string;
@@ -114,6 +118,14 @@ export type UpdateDocuFolderRequest = {
   createdBy?: string;
 };
 
+/** Filter object inside the folders pageable request body. */
+export type DocuFoldersPageableFilter = {
+  entityType: EntityType;
+  entityId: number;
+  parentFolderId?: number | null;
+  folderName?: string;
+};
+
 /**
  * POST body for `/api/docu/v1/documents/pageable`.
  * `pageNumber` is **1-based** (matches `usePagination` / URL `page`).
@@ -124,6 +136,15 @@ export type DocuPageableRequest = {
   sortBy?: string;
   sortOrder?: SortOrder;
   filter: DocuDocumentsPageableFilter;
+};
+
+/** POST body for `/api/docu/v1/folders/pageable`. */
+export type DocuFolderPageableRequest = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: SortOrder;
+  filter: DocuFoldersPageableFilter;
 };
 
 export type DocuPageMeta = {

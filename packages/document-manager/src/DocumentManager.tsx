@@ -4,6 +4,11 @@ import { usePagination } from "@repo/hooks";
 import {
   Button,
   ConfirmAlertModal,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   ErrorState,
   Input,
   Select,
@@ -26,6 +31,7 @@ import {
   FolderOpen,
   FolderPlus,
   Home,
+  Trash2,
   Search,
   Upload,
 } from "lucide-react";
@@ -41,6 +47,7 @@ import { extractStoredFileName } from "./lib/extract-stored-file-name";
 import { documentManagerKeys } from "./query-keys";
 import type {
   DocuDocumentDto,
+  DocuFolderPageableRequest,
   DocuFolderDto,
   DocuDocumentsPageableFilter,
   DocuPageableRequest,
@@ -119,7 +126,13 @@ export function DocumentManager({
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [currentFolderId, setCurrentFolderId] = useState<number | null>(null);
+  const [folderTrail, setFolderTrail] = useState<DocuFolderDto[]>([]);
   const [newFolderName, setNewFolderName] = useState("");
+  const [folderDeleteTarget, setFolderDeleteTarget] = useState<DocuFolderDto | null>(
+    null,
+  );
+  const [moveTarget, setMoveTarget] = useState<DocuDocumentDto | null>(null);
+  const [moveFolderValue, setMoveFolderValue] = useState<string>("ROOT");
   const [deleteTarget, setDeleteTarget] = useState<DocuDocumentDto | null>(
     null,
   );
@@ -151,6 +164,7 @@ export function DocumentManager({
 
   useEffect(() => {
     setCurrentFolderId(null);
+    setFolderTrail([]);
     setNewFolderName("");
   }, [entityId, entityType]);
 
@@ -260,43 +274,33 @@ export function DocumentManager({
   const totalCount = pageData?.meta?.totalElements ?? 0;
   const totalPages = pageData?.meta?.totalPages ?? 1;
 
+  const folderPageableRequest = useMemo((): DocuFolderPageableRequest => {
+    return {
+      pageNumber: 1,
+      pageSize: 200,
+      sortBy: "folderName",
+      sortOrder: "ASC",
+      filter: {
+        entityType,
+        entityId,
+        parentFolderId: currentFolderId,
+      },
+    };
+  }, [currentFolderId, entityId, entityType]);
+
   const foldersQuery = useQuery({
+    queryKey: documentManagerKeys.folderPageable(folderPageableRequest),
+    queryFn: () => apis.folderPageable(folderPageableRequest),
+    enabled: Number.isFinite(entityId) && entityId >= 0,
+  });
+
+  const visibleFolders = foldersQuery.data?.data ?? [];
+  const allFoldersQuery = useQuery({
     queryKey: documentManagerKeys.folderEntity(entityType, entityId),
     queryFn: () => apis.listFolders(entityType, entityId),
     enabled: Number.isFinite(entityId) && entityId >= 0,
   });
-
-  const folders = foldersQuery.data ?? [];
-
-  const folderById = useMemo(() => {
-    return new Map(folders.map((f) => [f.id, f] as const));
-  }, [folders]);
-
-  useEffect(() => {
-    if (currentFolderId == null) return;
-    if (!folderById.has(currentFolderId)) {
-      setCurrentFolderId(null);
-    }
-  }, [currentFolderId, folderById]);
-
-  const breadcrumbs = useMemo(() => {
-    const chain: DocuFolderDto[] = [];
-    let cursor = currentFolderId;
-    const seen = new Set<number>();
-    while (cursor != null) {
-      if (seen.has(cursor)) break;
-      seen.add(cursor);
-      const current = folderById.get(cursor);
-      if (!current) break;
-      chain.unshift(current);
-      cursor = current.parentFolderId ?? null;
-    }
-    return chain;
-  }, [currentFolderId, folderById]);
-
-  const visibleFolders = useMemo(() => {
-    return folders.filter((f) => (f.parentFolderId ?? null) === currentFolderId);
-  }, [currentFolderId, folders]);
+  const allFolders = allFoldersQuery.data ?? [];
 
   useEffect(() => {
     if (!listQuery.isSuccess) return;
@@ -334,7 +338,7 @@ export function DocumentManager({
     onSuccess: async () => {
       setNewFolderName("");
       await queryClient.invalidateQueries({
-        queryKey: documentManagerKeys.folderEntity(entityType, entityId),
+        queryKey: documentManagerKeys.folders,
       });
       showToast.success({ title: "Folder created" });
     },
@@ -347,6 +351,53 @@ export function DocumentManager({
   });
 
   const filterTypeSelectOptions = resolvedDocumentTypeOptions;
+
+  const deleteFolderMutation = useMutation({
+    mutationFn: (id: number) => apis.deleteFolder(id),
+    onSuccess: async () => {
+      if (folderDeleteTarget?.id === currentFolderId) {
+        setCurrentFolderId(null);
+        setFolderTrail([]);
+      }
+      await queryClient.invalidateQueries({
+        queryKey: documentManagerKeys.folders,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: documentManagerKeys.documents,
+      });
+      setFolderDeleteTarget(null);
+      showToast.success({ title: "Folder deleted" });
+    },
+    onError: (err: unknown) => {
+      const msg = axios.isAxiosError(err)
+        ? (err.response?.data as { message?: string } | undefined)?.message ??
+          err.message ??
+          "Could not delete folder."
+        : "Could not delete folder.";
+      // Close confirm modal on failure so UI does not get stuck.
+      setFolderDeleteTarget(null);
+      showToast.error({ title: "Delete folder failed", description: msg });
+    },
+  });
+
+  const moveDocumentMutation = useMutation({
+    mutationFn: (payload: { id: number; folderId: number | null }) =>
+      apis.moveDocumentFolder(payload.id, { folderId: payload.folderId }),
+    onSuccess: async () => {
+      setMoveTarget(null);
+      await queryClient.invalidateQueries({
+        queryKey: documentManagerKeys.documents,
+      });
+      showToast.success({ title: "File moved successfully" });
+    },
+    onError: (err: unknown) => {
+      const msg = axios.isAxiosError(err)
+        ? (err.response?.data as { message?: string } | undefined)?.message ??
+          err.message
+        : "Could not move file.";
+      showToast.error({ title: "Move file failed", description: msg });
+    },
+  });
 
   async function handleDownload(doc: DocuDocumentDto) {
     try {
@@ -443,18 +494,24 @@ export function DocumentManager({
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-stone-500">
             <button
               type="button"
-              onClick={() => setCurrentFolderId(null)}
+              onClick={() => {
+                setCurrentFolderId(null);
+                setFolderTrail([]);
+              }}
               className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-stone-100"
             >
               <Home className="size-3.5" />
               Root
             </button>
-            {breadcrumbs.map((folder) => (
+            {folderTrail.map((folder, index) => (
               <div key={folder.id} className="flex items-center gap-1.5">
                 <ChevronRight className="size-3.5 text-stone-400" />
                 <button
                   type="button"
-                  onClick={() => setCurrentFolderId(folder.id)}
+                  onClick={() => {
+                    setCurrentFolderId(folder.id);
+                    setFolderTrail((prev) => prev.slice(0, index + 1));
+                  }}
                   className="truncate rounded-md px-1.5 py-1 hover:bg-stone-100"
                   title={folder.folderName}
                 >
@@ -506,24 +563,49 @@ export function DocumentManager({
         {!foldersQuery.isLoading && visibleFolders.length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {visibleFolders.map((folder) => (
-              <button
+              <div
                 key={folder.id}
-                type="button"
-                onClick={() => setCurrentFolderId(folder.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:border-stone-300 hover:bg-stone-100"
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 px-1.5 py-1 text-xs font-medium text-stone-700"
               >
-                <FolderOpen className="size-3.5 text-[#E7AE59]" />
-                <span className="max-w-[180px] truncate" title={folder.folderName}>
-                  {folder.folderName}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentFolderId(folder.id);
+                    setFolderTrail((prev) => {
+                      const idx = prev.findIndex((p) => p.id === folder.id);
+                      if (idx >= 0) {
+                        return prev.slice(0, idx + 1);
+                      }
+                      return [...prev, folder];
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 hover:bg-stone-100"
+                >
+                  <FolderOpen className="size-3.5 text-[#E7AE59]" />
+                  <span className="max-w-[180px] truncate" title={folder.folderName}>
+                    {folder.folderName}
+                  </span>
+                </button>
+                {!readOnly ? (
+                  <button
+                    type="button"
+                    onClick={() => setFolderDeleteTarget(folder)}
+                    className="rounded-md p-1 text-stone-400 hover:bg-stone-100 hover:text-red-600"
+                    aria-label={`Delete folder ${folder.folderName}`}
+                  >
+                    <Trash2 className="size-3" />
+                  </button>
+                ) : null}
+              </div>
             ))}
           </div>
         ) : null}
 
-        {!foldersQuery.isLoading && folders.length === 0 ? (
+        {!foldersQuery.isLoading && visibleFolders.length === 0 ? (
           <p className="text-xs text-stone-400">
-            No folders yet. Create one to better organize files.
+            {currentFolderId == null
+              ? "No folders yet. Create one to better organize files."
+              : "No subfolders here yet."}
           </p>
         ) : null}
       </div>
@@ -608,6 +690,12 @@ export function DocumentManager({
                 document={doc}
                 readOnly={readOnly}
                 onDownload={handleDownload}
+                onRequestMove={(d) => {
+                  setMoveTarget(d);
+                  setMoveFolderValue(
+                    d.folderId == null ? "ROOT" : String(d.folderId),
+                  );
+                }}
                 onRequestDelete={setDeleteTarget}
               />
             ))}
@@ -655,6 +743,87 @@ export function DocumentManager({
           });
         }}
       />
+
+      <ConfirmAlertModal
+        open={folderDeleteTarget != null}
+        onOpenChange={(o) => !o && setFolderDeleteTarget(null)}
+        title="Delete folder?"
+        description={
+          folderDeleteTarget
+            ? `You are deleting “${folderDeleteTarget.folderName}”. This action cannot be undone.`
+            : undefined
+        }
+        confirmLabel="Delete"
+        destructive
+        pending={deleteFolderMutation.isPending}
+        onConfirm={async () => {
+          const id = folderDeleteTarget?.id;
+          if (id == null) return;
+          await deleteFolderMutation.mutateAsync(id);
+        }}
+      />
+
+      <Dialog
+        open={moveTarget != null}
+        onOpenChange={(open) => !open && setMoveTarget(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Move file to folder</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <p className="text-xs text-stone-500">
+              {moveTarget ? `File: ${moveTarget.fileName}` : ""}
+            </p>
+            <Select value={moveFolderValue} onValueChange={setMoveFolderValue}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select target folder" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ROOT">Root (no folder)</SelectItem>
+                {allFolders.map((folder) => (
+                  <SelectItem key={folder.id} value={String(folder.id)}>
+                    {folder.folderName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setMoveTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={moveDocumentMutation.isPending || moveTarget == null}
+              onClick={async () => {
+                if (!moveTarget) return;
+                const folderId =
+                  moveFolderValue === "ROOT"
+                    ? null
+                    : Number.parseInt(moveFolderValue, 10);
+                if (Number.isNaN(folderId as number) && moveFolderValue !== "ROOT") {
+                  showToast.error({
+                    title: "Move file failed",
+                    description: "Please select a valid destination folder.",
+                  });
+                  return;
+                }
+                await moveDocumentMutation.mutateAsync({
+                  id: moveTarget.id,
+                  folderId,
+                });
+              }}
+            >
+              {moveDocumentMutation.isPending ? "Moving..." : "Move"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmAlertModal
         open={deleteTarget != null}

@@ -44,6 +44,7 @@ export type {
   CreateDocuDocumentRequest,
   DocuDocumentDto,
   DocuFolderDto,
+  MoveDocuDocumentFolderRequest,
   DocuDocumentsPageableFilter,
   DocuPageableRequest,
   DocuPageResult,

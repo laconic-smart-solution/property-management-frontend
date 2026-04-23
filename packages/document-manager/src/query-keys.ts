@@ -1,4 +1,8 @@
-import type { DocuPageableRequest, EntityType } from "./types";
+import type {
+  DocuFolderPageableRequest,
+  DocuPageableRequest,
+  EntityType,
+} from "./types";
 
 export const documentManagerKeys = {
   all: ["document-manager"] as const,
@@ -19,6 +23,20 @@ export const documentManagerKeys = {
     [...documentManagerKeys.documents, entityType, entityId] as const,
   folderEntity: (entityType: EntityType, entityId: number) =>
     [...documentManagerKeys.folders, entityType, entityId] as const,
+  folderPageable: (req: DocuFolderPageableRequest) =>
+    [
+      ...documentManagerKeys.folderEntity(
+        req.filter.entityType,
+        req.filter.entityId,
+      ),
+      "pageable",
+      req.pageNumber,
+      req.pageSize,
+      req.sortBy ?? "",
+      req.sortOrder ?? "",
+      req.filter.parentFolderId ?? "ROOT",
+      req.filter.folderName ?? "",
+    ] as const,
   /** Full key for a pageable list fetch (must match `useDocumentsPageable`). */
   pageable: (req: DocuPageableRequest) =>
     [

@@ -5,7 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@repo/ui";
-import { Download, MoreVertical, Trash2 } from "lucide-react";
+import { Download, FolderInput, MoreVertical, Trash2 } from "lucide-react";
 import { DOCUMENT_TYPE_COLORS, DOCUMENT_TYPE_LABELS } from "../constants";
 import type { DocuDocumentDto, DocumentType } from "../types";
 import { formatDisplayDate } from "../lib/format-date";
@@ -37,6 +37,7 @@ export type DocumentCardProps = {
   document: DocuDocumentDto;
   readOnly?: boolean;
   onDownload: (doc: DocuDocumentDto) => void;
+  onRequestMove: (doc: DocuDocumentDto) => void;
   onRequestDelete: (doc: DocuDocumentDto) => void;
 };
 
@@ -44,6 +45,7 @@ export function DocumentCard({
   document: doc,
   readOnly,
   onDownload,
+  onRequestMove,
   onRequestDelete,
 }: DocumentCardProps) {
   const fileTypeIcon = getFileTypeStyle(doc.mimeType || "");
@@ -125,6 +127,10 @@ export function DocumentCard({
                 <DropdownMenuItem onClick={() => onDownload(doc)}>
                   <Download className="mr-2 size-3.5" />
                   Download
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onRequestMove(doc)}>
+                  <FolderInput className="mr-2 size-3.5" />
+                  Move folder
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="text-red-600"

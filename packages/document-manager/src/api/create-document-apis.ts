@@ -4,17 +4,24 @@ import type {
   CreateDocuFolderRequest,
   CreateDocuDocumentRequest,
   DocuDocumentDto,
+  DocuFolderPageableRequest,
   DocuFolderDto,
   DocuPageableRequest,
   DocuPageResult,
   ImageUploadResult,
+  MoveDocuDocumentFolderRequest,
   UpdateDocuFolderRequest,
 } from "../types";
 
 function isFailureEnvelope(data: unknown): boolean {
   if (!data || typeof data !== "object") return false;
   const s = (data as { success?: unknown }).success;
-  return s === false || s === 0;
+  if (s === false || s === 0) return true;
+  if (typeof s === "string") {
+    const v = s.trim().toLowerCase();
+    return v === "false" || v === "0" || v === "fail" || v === "failed";
+  }
+  return false;
 }
 
 function rejectAsEnvelopeError(response: AxiosResponse): Promise<never> {
@@ -54,17 +61,54 @@ function normalizeDocumentList(data: unknown): DocuDocumentDto[] {
   return [];
 }
 
-function normalizePageable(data: unknown): DocuPageResult<DocuDocumentDto> {
-  const inner = unwrapEnvelope<unknown>(data);
+function normalizePageable<T>(
+  data: unknown,
+  fallbackSize = 12,
+): DocuPageResult<T> {
+  const envelope =
+    data && typeof data === "object"
+      ? (data as Partial<{ data: unknown; meta: unknown }>)
+      : null;
+
+  // `ApiResponse` shape keeps `data` and `meta` on the same envelope.
+  // Do not unwrap first, otherwise `meta` is lost.
   if (
-    !inner ||
-    typeof inner !== "object" ||
-    !("data" in inner) ||
-    !("meta" in inner)
+    envelope &&
+    "data" in envelope &&
+    envelope.data !== undefined &&
+    "meta" in envelope
   ) {
+    const rows = Array.isArray(envelope.data) ? (envelope.data as T[]) : [];
+    const metaObj =
+      envelope.meta && typeof envelope.meta === "object"
+        ? (envelope.meta as Partial<{
+            page: number;
+            size: number;
+            totalElements: number;
+            totalPages: number;
+          }>)
+        : {};
+
+    return {
+      data: rows,
+      meta: {
+        page: typeof metaObj.page === "number" ? metaObj.page : 1,
+        size: typeof metaObj.size === "number" ? metaObj.size : fallbackSize,
+        totalElements:
+          typeof metaObj.totalElements === "number"
+            ? metaObj.totalElements
+            : rows.length,
+        totalPages:
+          typeof metaObj.totalPages === "number" ? metaObj.totalPages : 1,
+      },
+    };
+  }
+
+  const inner = unwrapEnvelope<unknown>(data);
+  if (!inner || typeof inner !== "object") {
     return {
       data: [],
-      meta: { page: 1, size: 12, totalElements: 0, totalPages: 1 },
+      meta: { page: 1, size: fallbackSize, totalElements: 0, totalPages: 1 },
     };
   }
 
@@ -73,7 +117,11 @@ function normalizePageable(data: unknown): DocuPageResult<DocuDocumentDto> {
     meta?: unknown;
   };
 
-  const rows = Array.isArray(o.data) ? (o.data as DocuDocumentDto[]) : [];
+  const rows = Array.isArray(o.data)
+    ? (o.data as T[])
+    : Array.isArray(inner)
+      ? (inner as T[])
+      : [];
   const metaObj =
     o.meta && typeof o.meta === "object"
       ? (o.meta as Partial<{
@@ -88,7 +136,7 @@ function normalizePageable(data: unknown): DocuPageResult<DocuDocumentDto> {
     data: rows,
     meta: {
       page: typeof metaObj.page === "number" ? metaObj.page : 1,
-      size: typeof metaObj.size === "number" ? metaObj.size : 12,
+      size: typeof metaObj.size === "number" ? metaObj.size : fallbackSize,
       totalElements:
         typeof metaObj.totalElements === "number"
           ? metaObj.totalElements
@@ -113,6 +161,10 @@ export type DocumentApis = {
     body: CreateDocuDocumentRequest,
   ) => Promise<DocuDocumentDto | void>;
   deleteDocument: (id: number) => Promise<void>;
+  moveDocumentFolder: (
+    id: number,
+    body: MoveDocuDocumentFolderRequest,
+  ) => Promise<DocuDocumentDto | void>;
   pageable: (
     body: DocuPageableRequest,
   ) => Promise<DocuPageResult<DocuDocumentDto>>;
@@ -120,6 +172,9 @@ export type DocumentApis = {
     entityType: string,
     entityId: number,
   ) => Promise<DocuFolderDto[]>;
+  folderPageable: (
+    body: DocuFolderPageableRequest,
+  ) => Promise<DocuPageResult<DocuFolderDto>>;
   createFolder: (
     body: CreateDocuFolderRequest,
   ) => Promise<DocuFolderDto | void>;
@@ -225,9 +280,23 @@ export function createDocumentApis(options: {
       await docuClient.delete(`${docuBase}/${id}`);
     },
 
+    async moveDocumentFolder(id, body) {
+      const res = await docuClient.patch<unknown>(
+        `${docuBase}/${id}/move-folder`,
+        body,
+      );
+      const raw = res.data;
+      if (raw == null) return;
+      const inner = unwrapEnvelope<DocuDocumentDto | undefined>(raw);
+      if (inner && typeof inner === "object" && "id" in inner) {
+        return inner as DocuDocumentDto;
+      }
+      return;
+    },
+
     async pageable(body) {
       const res = await docuClient.post<unknown>(`${docuBase}/pageable`, body);
-      return normalizePageable(res.data);
+      return normalizePageable<DocuDocumentDto>(res.data, body.pageSize);
     },
 
     async listFolders(entityType, entityId) {
@@ -236,6 +305,11 @@ export function createDocumentApis(options: {
       });
       const inner = unwrapEnvelope<unknown>(res.data);
       return Array.isArray(inner) ? (inner as DocuFolderDto[]) : [];
+    },
+
+    async folderPageable(body) {
+      const res = await docuClient.post<unknown>(`${folderBase}/pageable`, body);
+      return normalizePageable<DocuFolderDto>(res.data, body.pageSize);
     },
 
     async createFolder(body) {
