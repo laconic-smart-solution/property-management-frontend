@@ -29,9 +29,11 @@ import {
   Search,
   Upload,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { createDocumentApis } from "./api/create-document-apis";
-import { DOCUMENT_TYPE_COLORS, DOCUMENT_TYPE_LABELS } from "./constants";
+import { fetchDocumentTypeCodeValues } from "./api/document-type-code-values";
+import { DOCUMENT_TYPE_COLORS } from "./constants";
 import { DocumentCard } from "./components/DocumentCard";
 import { DocumentPaginationBar } from "./components/DocumentPaginationBar";
 import { UploadDocumentsModal } from "./components/UploadDocumentsModal";
@@ -42,15 +44,24 @@ import type {
   DocuFolderDto,
   DocuDocumentsPageableFilter,
   DocuPageableRequest,
-  DocumentType,
+  DocumentTypeOption,
   EntityType,
 } from "./types";
-import { ALL_DOCUMENT_TYPES } from "./types";
+
+/** Swatch color for filters/upload; matches unit-type rows (API `color` or neutral). */
+function badgeColorFromCodeValue(apiColor?: string): string {
+  const raw = apiColor?.trim();
+  if (raw) {
+    return raw.startsWith("#") ? raw : `#${raw.replace(/^#/, "")}`;
+  }
+  return DOCUMENT_TYPE_COLORS.OTHER.text;
+}
 
 export type DocumentManagerProps = {
   entityType: EntityType;
   entityId: number;
-  allowedDocumentTypes?: DocumentType[];
+  /** When set, only these code-value `type` strings appear in filters and upload (subset of API). */
+  allowedDocumentTypes?: string[];
   title?: string;
   readOnly?: boolean;
   /** Shown on cards and sent as `uploadedBy` when creating documents. */
@@ -59,6 +70,8 @@ export type DocumentManagerProps = {
   fileApiOrigin?: string;
   /** Override document service origin (default: `appEnv.docuApiOrigin`). */
   docuApiOrigin?: string;
+  /** Property API origin for code-value types (`POST /api/v1/code-value-types/pageable`). Default: `appEnv.prtyApiOrigin`. */
+  prtyApiOrigin?: string;
   getAccessToken?: () => string | null | undefined;
   /** Initial page size for the pageable list. */
   defaultPageSize?: number;
@@ -71,11 +84,15 @@ export type DocumentManagerProps = {
   pageableSortBy?: string;
   /** Pageable `sortOrder` (default `DESC`). */
   pageableSortOrder?: "ASC" | "DESC";
+  /**
+   * Renders the “Manage document types” dialog; same contract as the unit type combobox
+   * manage action. When omitted, the combobox omits the manage footer.
+   */
+  documentTypeManageDialog?: (ctx: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+  }) => ReactNode;
 };
-
-function isDocumentType(v: string): v is DocumentType {
-  return (ALL_DOCUMENT_TYPES as string[]).includes(v);
-}
 
 export function DocumentManager({
   entityType,
@@ -86,6 +103,7 @@ export function DocumentManager({
   uploadedBy = "",
   fileApiOrigin: fileOriginProp,
   docuApiOrigin: docuOriginProp,
+  prtyApiOrigin: prtyApiOriginProp,
   getAccessToken: getAccessTokenProp,
   defaultPageSize = 12,
   pageSizeOptions = [8, 12, 24, 48],
@@ -93,6 +111,7 @@ export function DocumentManager({
   paginationPageSizeParam,
   pageableSortBy = "uploadedAt",
   pageableSortOrder = "DESC",
+  documentTypeManageDialog,
 }: DocumentManagerProps) {
   const queryClient = useQueryClient();
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -137,18 +156,64 @@ export function DocumentManager({
 
   const fileOrigin = fileOriginProp ?? appEnv.fileApiOrigin;
   const docuOrigin = docuOriginProp ?? appEnv.docuApiOrigin;
+  const prtyOrigin = prtyApiOriginProp ?? appEnv.prtyApiOrigin;
+
+  const tokenGetter = useMemo(
+    () =>
+      getAccessTokenProp ??
+      (() => getAccessTokenFromCookies() ?? undefined),
+    [getAccessTokenProp],
+  );
 
   const apis = useMemo(
     () =>
       createDocumentApis({
         fileApiOrigin: fileOrigin,
         docuApiOrigin: docuOrigin,
-        getAccessToken:
-          getAccessTokenProp ??
-          (() => getAccessTokenFromCookies() ?? undefined),
+        getAccessToken: tokenGetter,
       }),
-    [docuOrigin, fileOrigin, getAccessTokenProp],
+    [docuOrigin, fileOrigin, tokenGetter],
   );
+
+  const documentTypeCodesQuery = useQuery({
+    queryKey: documentManagerKeys.documentTypeCodes(prtyOrigin),
+    queryFn: () =>
+      fetchDocumentTypeCodeValues({
+        prtyApiOrigin: prtyOrigin,
+        getAccessToken: tokenGetter,
+      }),
+    staleTime: 60_000,
+  });
+
+  const resolvedDocumentTypeOptions = useMemo((): DocumentTypeOption[] => {
+    if (!documentTypeCodesQuery.isSuccess || !documentTypeCodesQuery.data) {
+      return [];
+    }
+
+    let opts: DocumentTypeOption[] = documentTypeCodesQuery.data
+      .filter((r) => r.id != null)
+      .map((r) => ({
+        value: r.type,
+        label: r.type?.trim() ? r.type : `Type #${r.id}`,
+        color: badgeColorFromCodeValue(r.color),
+      }));
+
+    if (allowedDocumentTypes?.length) {
+      const allow = new Set(allowedDocumentTypes);
+      opts = opts.filter((o) => allow.has(o.value));
+    }
+    return opts;
+  }, [
+    allowedDocumentTypes,
+    documentTypeCodesQuery.data,
+    documentTypeCodesQuery.isSuccess,
+  ]);
+
+  useEffect(() => {
+    if (filterType === "ALL") return;
+    const allowed = new Set(resolvedDocumentTypeOptions.map((o) => o.value));
+    if (!allowed.has(filterType)) setFilterType("ALL");
+  }, [filterType, resolvedDocumentTypeOptions]);
 
   const pageableRequest = useMemo((): DocuPageableRequest => {
     const filter: DocuDocumentsPageableFilter = {
@@ -158,7 +223,7 @@ export function DocumentManager({
     if (currentFolderId != null) {
       filter.folderId = currentFolderId;
     }
-    if (filterType !== "ALL" && isDocumentType(filterType)) {
+    if (filterType !== "ALL") {
       filter.documentType = filterType;
     }
     if (debouncedSearch) {
@@ -281,7 +346,7 @@ export function DocumentManager({
     },
   });
 
-  const typeOptions = allowedDocumentTypes ?? ALL_DOCUMENT_TYPES;
+  const filterTypeSelectOptions = resolvedDocumentTypeOptions;
 
   async function handleDownload(doc: DocuDocumentDto) {
     try {
@@ -331,37 +396,46 @@ export function DocumentManager({
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Select value={filterType} onValueChange={setFilterType}>
-          <SelectTrigger className="w-full sm:w-[160px]">
-            <SelectValue placeholder="All types" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">All types</SelectItem>
-            {typeOptions.map((t) => (
-              <SelectItem key={t} value={t}>
-                <div className="flex items-center gap-2">
-                  <span
-                    className="inline-block size-2 rounded-sm"
-                    style={{
-                      backgroundColor: DOCUMENT_TYPE_COLORS[t].text,
-                    }}
-                  />
-                  {DOCUMENT_TYPE_LABELS[t]}
-                </div>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-stone-400" />
-          <Input
-            placeholder="Search by file name…"
-            className="pl-9"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+      <div className="space-y-1">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Select value={filterType} onValueChange={setFilterType}>
+            <SelectTrigger className="w-full sm:w-[160px]">
+              <SelectValue placeholder="All types" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All types</SelectItem>
+              {filterTypeSelectOptions.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="inline-block size-2 rounded-sm"
+                      style={{
+                        backgroundColor: opt.color,
+                      }}
+                    />
+                    {opt.label}
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-stone-400" />
+            <Input
+              placeholder="Search by file name…"
+              className="pl-9"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
         </div>
+        {!documentTypeCodesQuery.isLoading &&
+        resolvedDocumentTypeOptions.length === 0 ? (
+          <p className="text-xs text-amber-700">
+            No document types exist yet. Add code values with category
+            DOCUMENT_TYPE.
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-3">
@@ -562,7 +636,14 @@ export function DocumentManager({
         entityType={entityType}
         entityId={entityId}
         folderId={currentFolderId}
+        prtyApiOrigin={prtyOrigin}
+        getAccessToken={tokenGetter}
         allowedDocumentTypes={allowedDocumentTypes}
+        showDocumentTypesEmptyHint={
+          !documentTypeCodesQuery.isLoading &&
+          resolvedDocumentTypeOptions.length === 0
+        }
+        documentTypeManageDialog={documentTypeManageDialog}
         uploadedBy={uploadedBy}
         apis={apis}
         onUploadsFinished={() => {

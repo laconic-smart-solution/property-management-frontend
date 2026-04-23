@@ -169,6 +169,20 @@ export type PrtyUnitTypePageRequest = {
 /** Code-value category used for configurable unit types (`/api/v1/code-value-types`). */
 export const PRTY_CODE_VALUE_CATEGORY_UNIT_TYPE = "UNIT_TYPE" as const;
 
+/** Code-value category for document types in the admin document manager upload flow. */
+export const PRTY_CODE_VALUE_CATEGORY_DOCUMENT_TYPE = "DOCUMENT_TYPE" as const;
+
+/** Same shape as {@link PrtyUnitTypeDto}; persisted with category {@link PRTY_CODE_VALUE_CATEGORY_DOCUMENT_TYPE}. */
+export type PrtyDocumentTypeDto = PrtyUnitTypeDto;
+
+export type PrtyDocumentTypeCreateRequest = PrtyUnitTypeCreateRequest;
+
+export type PrtyDocumentTypeUpdateRequest = PrtyUnitTypeUpdateRequest;
+
+export type PrtyDocumentTypeFilter = PrtyUnitTypeFilter;
+
+export type PrtyDocumentTypePageRequest = PrtyUnitTypePageRequest;
+
 export type CodeValueTypeDto = {
   id?: number;
   createdAt?: string;

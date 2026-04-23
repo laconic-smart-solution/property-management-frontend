@@ -19,6 +19,15 @@ export type DocumentType =
   | "REPORT"
   | "OTHER";
 
+/** Dropdown row built from `POST /api/v1/code-value-types/pageable` (category DOCUMENT_TYPE). */
+export type DocumentTypeOption = {
+  /** Code-value `type` string sent as `documentType` when creating documents. */
+  value: string;
+  label: string;
+  /** CSS color for filter/upload dot (from API `color`). */
+  color: string;
+};
+
 export const ALL_DOCUMENT_TYPES: DocumentType[] = [
   "ID_CARD",
   "PASSPORT",
@@ -49,7 +58,8 @@ export type CreateDocuDocumentRequest = {
   entityType: EntityType;
   entityId: number;
   folderId?: number | null;
-  documentType: DocumentType;
+  /** Code-value `type` string for category `DOCUMENT_TYPE`, or legacy enum value. */
+  documentType: string;
   fileName: string;
   filePath: string;
   fileSize: number;
@@ -71,7 +81,7 @@ export type DocuDocumentsPageableFilter = {
   entityType: EntityType;
   entityId: number;
   folderId?: number;
-  documentType?: DocumentType;
+  documentType?: string;
   /** Search / match on original file name (maps UI search input). */
   fileName?: string;
 };

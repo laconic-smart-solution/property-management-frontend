@@ -1,6 +1,9 @@
 import { DocumentManager } from "@repo/document-manager";
 import { useAuthStore } from "@repo/auth-ui";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { getAccessToken } from "@repo/auth-shared";
+import { appEnv } from "@repo/config/public-env";
+import { DocumentTypesManageDialog } from "@property-management/features/document-types/components/DocumentTypesManageDialog";
 
 const ADMIN_DOCUMENTS_ENTITY_TYPE = "OTHER" as const;
 const ADMIN_DOCUMENTS_ENTITY_ID = 0;
@@ -25,6 +28,11 @@ export function DocumentsPage() {
           uploadedBy={uploadedBy}
           paginationPageParam="docPage"
           paginationPageSizeParam="docPageSize"
+          prtyApiOrigin={appEnv.prtyApiOrigin}
+          getAccessToken={() => getAccessToken() ?? undefined}
+          documentTypeManageDialog={({ open, onOpenChange }) => (
+            <DocumentTypesManageDialog open={open} onOpenChange={onOpenChange} />
+          )}
         />
       </div>
     </div>
