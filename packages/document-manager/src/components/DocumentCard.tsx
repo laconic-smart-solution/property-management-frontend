@@ -50,7 +50,11 @@ export function DocumentCard({
 }: DocumentCardProps) {
   const fileTypeIcon = getFileTypeStyle(doc.mimeType || "");
   const Icon = fileTypeIcon.icon;
-  const badge = typeStyle(String(doc.documentType));
+  const docTypeKey =
+    doc.documentType != null && String(doc.documentType).trim() !== ""
+      ? String(doc.documentType)
+      : "OTHER";
+  const badge = typeStyle(docTypeKey);
   const uploadedBy = doc.uploadedBy?.trim() || "—";
 
   return (

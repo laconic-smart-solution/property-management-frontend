@@ -171,7 +171,7 @@ export function UploadDocumentsModal({
             folderId,
             documentType: docType,
             fileName: uploadData.originalFileName,
-            filePath: uploadData.fileUrl,
+            filePath: uploadData.relativePath || uploadData.fileUrl,
             fileSize: item.raw.size,
             mimeType: item.raw.type || "application/octet-stream",
             expiryDate: expiryDate.trim() ? expiryDate : null,

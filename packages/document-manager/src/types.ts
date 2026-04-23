@@ -75,6 +75,8 @@ export type MoveDocuDocumentFolderRequest = {
 export type ImageUploadResult = {
   originalFileName: string;
   storedFileName: string;
+  /** Storage key for lily/file-service download (`GET …/image/file?image=`). */
+  relativePath: string;
   fileUrl: string;
 };
 

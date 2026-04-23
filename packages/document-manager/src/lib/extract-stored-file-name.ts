@@ -1,9 +1,24 @@
 /**
- * Derives the `image` query value for `GET /api/v1/image/file?image=…` from a stored `filePath` / URL.
+ * Derives the `image` query value for `GET /api/v1/image/file?image=…` from a stored `filePath`.
+ * Supports:
+ * - Lily-style `?image=…`
+ * - File-service / upload `?relativePath=…` (URL-encoded)
+ * - Plain relative storage paths (`folder/uuid.png`)
  */
 export function extractStoredFileName(filePath: string): string {
   const trimmed = filePath.trim();
   if (!trimmed) return "";
+
+  const fromQuery = (s: string): string | null => {
+    const q = s.indexOf("?");
+    if (q < 0) return null;
+    const params = new URLSearchParams(s.slice(q));
+    const image = params.get("image");
+    if (image) return image;
+    const rel = params.get("relativePath");
+    if (rel) return rel;
+    return null;
+  };
 
   try {
     const base =
@@ -11,10 +26,23 @@ export function extractStoredFileName(filePath: string): string {
     const u = new URL(trimmed, base);
     const imageParam = u.searchParams.get("image");
     if (imageParam) return imageParam;
+    const relativePathParam = u.searchParams.get("relativePath");
+    if (relativePathParam) return relativePathParam;
+
     const parts = u.pathname.split("/").filter(Boolean);
     const last = parts[parts.length - 1];
+    // …/api/file/v1/file?relativePath=… — if query was stripped, last segment would wrongly be "file"
+    if (
+      last === "file" &&
+      (u.pathname.endsWith("/api/file/v1/file") ||
+        u.pathname.endsWith("/api/v1/image/file"))
+    ) {
+      return "";
+    }
     return last ?? trimmed;
   } catch {
+    const qp = fromQuery(trimmed);
+    if (qp) return qp;
     const noQuery = trimmed.split("?")[0] ?? trimmed;
     const seg = noQuery.split("/").filter(Boolean).pop();
     return seg ?? trimmed;
