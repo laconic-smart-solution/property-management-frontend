@@ -13,7 +13,12 @@ import {
   RadioGroupItem,
 } from "@repo/ui";
 import { useEffect, useMemo } from "react";
-import { useForm, type Resolver, type UseFormReturn } from "react-hook-form";
+import {
+  useForm,
+  useWatch,
+  type Resolver,
+  type UseFormReturn,
+} from "react-hook-form";
 import { AppDialog, DialogActions } from "@property-management/components/AppDialog";
 import {
   unitFormSchema,
@@ -127,6 +132,11 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
     });
   }, [open, editing, form, typeOptions]);
 
+  const isFacility = useWatch({ control: form.control, name: "facility" });
+  useEffect(() => {
+    if (isFacility === true) form.setValue("usageMode", "bookable");
+  }, [isFacility, form]);
+
   const saving = update.isPending;
 
   const formForFields = form as unknown as UseFormReturn<z.input<typeof unitFormSchema>>;
@@ -145,8 +155,8 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       availableFromTime: values.availableFromTime || undefined,
       availableToTime: values.availableToTime || undefined,
       reservable: false,
-      bookable: values.usageMode === "bookable",
-      rentable: values.usageMode === "rentable",
+      bookable: values.facility ? false : values.usageMode === "bookable",
+      rentable: values.facility ? false : values.usageMode === "rentable",
       needApproval: true,
       facility: values.facility,
       status: values.status,
@@ -239,39 +249,12 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
               Options
             </p>
-            <FormField
-              control={formForFields.control}
-              name="usageMode"
-              render={({ field }) => (
-                <FormItem className="space-y-2">
-                  <FormControl>
-                    <RadioGroup
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      className="flex flex-col gap-2"
-                    >
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="bookable" id="unit-usage-bookable" />
-                        <Label
-                          htmlFor="unit-usage-bookable"
-                          className="cursor-pointer font-normal"
-                        >
-                          Bookable
-                        </Label>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="rentable" id="unit-usage-rentable" />
-                        <Label
-                          htmlFor="unit-usage-rentable"
-                          className="cursor-pointer font-normal"
-                        >
-                          Rentable
-                        </Label>
-                      </div>
-                    </RadioGroup>
-                  </FormControl>
-                </FormItem>
-              )}
+            <FormSelect
+              form={formForFields}
+              name="status"
+              label="Status"
+              required
+              options={STATUS_OPTIONS}
             />
             <FormField
               control={formForFields.control}
@@ -310,14 +293,47 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
                 </FormItem>
               )}
             />
+            {isFacility !== true ? (
+              <FormField
+                control={formForFields.control}
+                name="usageMode"
+                render={({ field }) => (
+                  <FormItem className="space-y-2">
+                    <FormControl>
+                      <RadioGroup
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        className="flex flex-col gap-2"
+                      >
+                        <div className="flex items-center gap-2">
+                          <RadioGroupItem value="bookable" id="unit-usage-bookable" />
+                          <Label
+                            htmlFor="unit-usage-bookable"
+                            className="cursor-pointer font-normal"
+                          >
+                            Bookable
+                          </Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <RadioGroupItem value="rentable" id="unit-usage-rentable" />
+                          <Label
+                            htmlFor="unit-usage-rentable"
+                            className="cursor-pointer font-normal"
+                          >
+                            Rentable
+                          </Label>
+                        </div>
+                      </RadioGroup>
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            ) : (
+              <p className="text-muted-foreground text-xs">
+                Facility areas are not bookable or rentable as regular units.
+              </p>
+            )}
           </div>
-          <FormSelect
-            form={formForFields}
-            name="status"
-            label="Status"
-            required
-            options={STATUS_OPTIONS}
-          />
         </form>
       </Form>
     </AppDialog>

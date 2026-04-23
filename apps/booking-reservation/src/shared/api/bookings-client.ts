@@ -27,7 +27,7 @@ function rejectAsEnvelopeError(response: AxiosResponse): Promise<never> {
 }
 
 export const bookingsClient: AxiosInstance = axios.create({
-  baseURL: `${appEnv.bookingsApiOrigin}/api/bookings/v1`,
+  baseURL: `${appEnv.bookingsApiOrigin}/api/v1/bookings`,
   headers: {
     "Content-Type": "application/json",
     "PMS-Time-Zone": Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC",

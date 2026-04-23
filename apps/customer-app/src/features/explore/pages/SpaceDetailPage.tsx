@@ -443,7 +443,22 @@ export function SpaceDetailPage() {
         </div>
       </section>
 
-      {/* ── Booking section ───────────────────────────────────── */}
+      {/* ── Booking vs rent notice ───────────────────────────── */}
+      {current.usageKind === "rent" ? (
+        <section className="rounded-2xl border border-border bg-muted/40 p-5 shadow-sm">
+          <h2 className="text-base font-semibold text-foreground">
+            Rent this space
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            This space is offered as a <strong className="text-foreground">lease-style rental</strong>, not
+            hourly self-serve booking. Use the details above to decide if it fits you, then contact the
+            property for lease terms and availability.
+          </p>
+        </section>
+      ) : null}
+
+      {/* ── Booking section (bookable units only) ─────────────── */}
+      {current.usageKind !== "rent" ? (
       <section className="overflow-hidden rounded-2xl border border-[#E7AE59]/30 bg-card shadow-sm">
         {/* Gold accent top */}
         <div className="h-1 w-full bg-[#E7AE59]" />
@@ -683,6 +698,7 @@ export function SpaceDetailPage() {
           </Button>
         </div>
       </section>
+      ) : null}
     </div>
   );
 }

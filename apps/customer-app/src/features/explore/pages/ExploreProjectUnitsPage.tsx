@@ -24,7 +24,7 @@ export function ExploreProjectUnitsPage() {
             Project units
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Units in this project. Adjust search and filters to narrow the list.
+            Switch between Book and Rent to explore this project’s spaces separately.
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
@@ -34,7 +34,7 @@ export function ExploreProjectUnitsPage() {
       <ExploreHubNav />
       <ExploreUnitsPanel
         scope={{ projectId: id }}
-        emptyHint="No units in this project match your filters."
+        emptyHint="No units in this project match your filters for this tab."
       />
     </div>
   );

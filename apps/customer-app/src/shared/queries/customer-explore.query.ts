@@ -72,12 +72,22 @@ export function useLandingUnitsPreview() {
         cities,
         unitTypes,
       );
+      const filter = buildCustomerExploreUnitFilter(
+        {
+          search: "",
+          countryId: "all",
+          cityId: "all",
+          unitTypeId: undefined,
+          listingMode: "book",
+        },
+        undefined,
+      );
       const page = await prtyUnitService.page({
         pageNumber: 1,
         pageSize: LANDING_UNITS_PREVIEW,
         sortBy: "name",
         sortOrder: "ASC",
-        filter: {},
+        filter,
       });
       return exploreSpacesFromUnits(page.data, ctx);
     },
@@ -106,6 +116,7 @@ export function useExploreUnitsInfinite(
       c: filters.countryId,
       ci: filters.cityId,
       ut: filters.unitTypeId ?? null,
+      m: filters.listingMode,
       p: scope?.projectId ?? null,
       b: scope?.buildingId ?? null,
       f: scope?.floorId ?? null,
@@ -129,7 +140,8 @@ export function useExploreUnitsInfinite(
         sortOrder: "ASC",
         filter,
       });
-      const spaces = exploreSpacesFromUnits(result.data, ctx);
+      let spaces = exploreSpacesFromUnits(result.data, ctx);
+      spaces = spaces.filter((s) => s.usageKind === filters.listingMode);
       return {
         spaces,
         pageNumber: pageParam as number,

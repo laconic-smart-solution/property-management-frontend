@@ -24,7 +24,7 @@ export function ExploreBuildingUnitsPage() {
             Building units
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Units in this building.
+            Use Book or Rent to list this building’s spaces separately.
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
@@ -34,7 +34,7 @@ export function ExploreBuildingUnitsPage() {
       <ExploreHubNav />
       <ExploreUnitsPanel
         scope={{ buildingId: id }}
-        emptyHint="No units in this building match your filters."
+        emptyHint="No units in this building match your filters for this tab."
       />
     </div>
   );

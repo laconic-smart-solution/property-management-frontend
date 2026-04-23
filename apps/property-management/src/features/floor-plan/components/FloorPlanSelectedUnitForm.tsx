@@ -215,34 +215,6 @@ export function FloorPlanSelectedUnitForm({
         <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
           Options
         </p>
-        <RadioGroup
-          value={form.booking_mode}
-          onValueChange={(value) =>
-            updateGroupUnitData({
-              booking_mode: value as UnitBookingMode,
-            })
-          }
-          className="flex flex-col gap-2.5"
-        >
-          <div className="flex items-center gap-2.5">
-            <RadioGroupItem value="bookable" id="fp-booking-bookable" />
-            <Label
-              htmlFor="fp-booking-bookable"
-              className="cursor-pointer font-normal text-sm text-stone-700"
-            >
-              Bookable
-            </Label>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <RadioGroupItem value="rentable" id="fp-booking-rentable" />
-            <Label
-              htmlFor="fp-booking-rentable"
-              className="cursor-pointer font-normal text-sm text-stone-700"
-            >
-              Rentable
-            </Label>
-          </div>
-        </RadioGroup>
         <div className="space-y-1">
           <Label className="text-xs">Status</Label>
           <Select
@@ -304,6 +276,40 @@ export function FloorPlanSelectedUnitForm({
             </div>
           </RadioGroup>
         </div>
+        {!form.is_facility ? (
+          <RadioGroup
+            value={form.booking_mode}
+            onValueChange={(value) =>
+              updateGroupUnitData({
+                booking_mode: value as UnitBookingMode,
+              })
+            }
+            className="flex flex-col gap-2.5"
+          >
+            <div className="flex items-center gap-2.5">
+              <RadioGroupItem value="bookable" id="fp-booking-bookable" />
+              <Label
+                htmlFor="fp-booking-bookable"
+                className="cursor-pointer font-normal text-sm text-stone-700"
+              >
+                Bookable
+              </Label>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <RadioGroupItem value="rentable" id="fp-booking-rentable" />
+              <Label
+                htmlFor="fp-booking-rentable"
+                className="cursor-pointer font-normal text-sm text-stone-700"
+              >
+                Rentable
+              </Label>
+            </div>
+          </RadioGroup>
+        ) : (
+          <p className="text-[11px] text-stone-500">
+            Facility areas are not bookable or rentable as regular units.
+          </p>
+        )}
       </div>
 
       <div className="mx-4 border-t border-stone-100" />
