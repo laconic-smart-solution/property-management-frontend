@@ -9,7 +9,7 @@ import {
 } from "@repo/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, Trash2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useCreatePrtyUnitImage,
   useDeletePrtyUnitImage,
@@ -27,9 +27,63 @@ type UnitImageGalleryProps = {
 type UnitImageListItem = {
   image: PrtyUnitImageDto;
   document?: DocuDocumentDto;
-  imageUrl: string;
+  /** Storage key for lily `GET /api/v1/image/file?image=…` (from `extractStoredFileName(doc.filePath)`). */
+  storedFileKey: string;
   sortOrder: number;
 };
+
+type GalleryAuthenticatedImageProps = {
+  storedKey: string;
+  alt: string;
+  downloadBlob: (storedFileName: string) => Promise<Blob>;
+};
+
+/**
+ * Lily image download is JWT-protected; plain {@code <img src={apiUrl}>} sends no Authorization and gets 401.
+ * Loads bytes with the same client as DocumentManager downloads, then displays a blob URL.
+ */
+function GalleryAuthenticatedImage({ storedKey, alt, downloadBlob }: GalleryAuthenticatedImageProps) {
+  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let created: string | null = null;
+    setObjectUrl(null);
+    setFailed(false);
+
+    void downloadBlob(storedKey)
+      .then((blob) => {
+        if (cancelled) return;
+        created = URL.createObjectURL(blob);
+        setObjectUrl(created);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+
+    return () => {
+      cancelled = true;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [storedKey, downloadBlob]);
+
+  if (failed) {
+    return (
+      <div className="flex h-40 items-center justify-center bg-stone-100 text-xs text-stone-500">
+        Could not load image
+      </div>
+    );
+  }
+
+  if (!objectUrl) {
+    return <div className="h-40 animate-pulse rounded-none bg-stone-100" aria-hidden />;
+  }
+
+  return (
+    <img src={objectUrl} alt={alt} className="h-auto w-full bg-stone-100 object-cover" loading="lazy" />
+  );
+}
 
 export function UnitImageGallery({ unitId, uploadedBy }: UnitImageGalleryProps) {
   const queryClient = useQueryClient();
@@ -93,7 +147,7 @@ export function UnitImageGallery({ unitId, uploadedBy }: UnitImageGalleryProps) 
           document: {
             documentType: "PHOTO",
             fileName: uploadData.originalFileName || file.name,
-            filePath: uploadData.fileUrl,
+            filePath: uploadData.relativePath || uploadData.fileUrl,
             fileSize: file.size,
             mimeType: file.type || "application/octet-stream",
             uploadedBy: uploadedBy.trim() || "system",
@@ -128,14 +182,11 @@ export function UnitImageGallery({ unitId, uploadedBy }: UnitImageGalleryProps) 
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
       .map((image, index) => {
         const doc = image.docuDocumentId ? docsById.get(image.docuDocumentId) : undefined;
-        const storedFileName = doc?.filePath ? extractStoredFileName(doc.filePath) : "";
-        const imageUrl = storedFileName
-          ? `${appEnv.fileApiOrigin}/api/v1/image/file?image=${encodeURIComponent(storedFileName)}`
-          : "";
+        const storedFileKey = doc?.filePath ? extractStoredFileName(doc.filePath) : "";
         return {
           image,
           document: doc,
-          imageUrl,
+          storedFileKey,
           sortOrder: image.sortOrder ?? index + 1,
         };
       });
@@ -257,12 +308,11 @@ export function UnitImageGallery({ unitId, uploadedBy }: UnitImageGalleryProps) 
               }}
               onDragEnd={() => setDraggingId(null)}
             >
-              {item.imageUrl ? (
-                <img
-                  src={item.imageUrl}
+              {item.storedFileKey ? (
+                <GalleryAuthenticatedImage
+                  storedKey={item.storedFileKey}
                   alt={item.document?.fileName ?? "Unit image"}
-                  className="h-auto w-full bg-stone-100 object-cover"
-                  loading="lazy"
+                  downloadBlob={documentApis.downloadFileBlob}
                 />
               ) : (
                 <div className="flex h-40 items-center justify-center bg-stone-100 text-xs text-stone-500">

@@ -20,6 +20,11 @@ export function extractStoredFileName(filePath: string): string {
     return null;
   };
 
+  // Resolve `?relativePath=` / `?image=` from the raw string first so odd prefixes
+  // (e.g. a port pasted into the path) do not break `new URL()`-based parsing.
+  const fromRawQuery = fromQuery(trimmed);
+  if (fromRawQuery) return fromRawQuery;
+
   try {
     const base =
       typeof window !== "undefined" ? window.location.origin : "http://local";
