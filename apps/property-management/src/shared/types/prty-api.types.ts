@@ -459,6 +459,8 @@ export type PrtyUnitFilter = {
   capacity?: number;
   reservable?: boolean;
   bookable?: boolean;
+  /** When supported by the units API, narrows to lease-style spaces (mutually exclusive with bookable in normal use). */
+  rentable?: boolean;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
   availableToTime?: string;

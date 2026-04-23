@@ -4,7 +4,7 @@ import {
   ChevronRight,
   Megaphone,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { cn } from "@customer-app/lib/cn";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
@@ -36,8 +36,40 @@ export function NotificationsPage() {
   const syncError = useCustomerNotificationStore((s) => s.error);
   const markOneRead = useCustomerNotificationStore((s) => s.markOneRead);
   const markAllRead = useCustomerNotificationStore((s) => s.markAllRead);
-  const announcementsQuery = useCustomerPublishedAnnouncements();
+  const replaceFromApi = useCustomerNotificationStore((s) => s.replaceFromApi);
+  const setError = useCustomerNotificationStore((s) => s.setError);
+  const announcementsQuery = useCustomerPublishedAnnouncements({
+    enabled: tab === "announcements",
+  });
   const announcements = announcementsQuery.data ?? [];
+  const [isActivityTabSyncing, setIsActivityTabSyncing] = useState(false);
+
+  useEffect(() => {
+    if (tab !== "activity" || !authServerUserId) return;
+    let cancelled = false;
+    setIsActivityTabSyncing(true);
+    void customerNotificationService
+      .listRecent(authServerUserId, 200)
+      .then((rows) => {
+        if (!cancelled) replaceFromApi(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not sync notifications.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsActivityTabSyncing(false);
+      });
+    return () => {
+      cancelled = true;
+      setIsActivityTabSyncing(false);
+    };
+  }, [tab, authServerUserId, replaceFromApi, setError]);
+
+  const showActivityLoading = isHydrating || isActivityTabSyncing;
+  const showAnnouncementsLoading =
+    tab === "announcements" &&
+    !announcementsQuery.data &&
+    (announcementsQuery.isPending || announcementsQuery.isFetching);
   const counts = useMemo(() => {
     return {
       all: announcements.length,
@@ -117,7 +149,7 @@ export function NotificationsPage() {
               {unreadCount > 0 ? `Mark all as read (${unreadCount})` : "You're all caught up"}
             </button>
           </div>
-          {isHydrating ? (
+          {showActivityLoading ? (
             <ul className="space-y-2">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <li
@@ -233,7 +265,18 @@ export function NotificationsPage() {
             ))}
           </div>
 
-          {filteredAnnouncements.length === 0 ? (
+          {showAnnouncementsLoading ? (
+            <ul className="space-y-3">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <li
+                  key={`announcements-skeleton-${idx + 1}`}
+                  className="rounded-xl border border-border bg-card p-5 shadow-sm"
+                >
+                  <div className="h-24 animate-pulse rounded-md bg-muted" />
+                </li>
+              ))}
+            </ul>
+          ) : !showAnnouncementsLoading && filteredAnnouncements.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-stone-300 py-16 text-center">
               <div className="flex size-14 items-center justify-center rounded-2xl bg-stone-100">
                 <Megaphone className="size-6 text-stone-400" />
@@ -247,7 +290,7 @@ export function NotificationsPage() {
                 </p>
               </div>
             </div>
-          ) : (
+          ) : !showAnnouncementsLoading ? (
             <ul className="space-y-3">
               {filteredAnnouncements.map((a) => {
                 return (
@@ -306,7 +349,7 @@ export function NotificationsPage() {
                 );
               })}
             </ul>
-          )}
+          ) : null}
           <AnnouncementDetailDialog
             announcement={selected}
             open={!!selected}

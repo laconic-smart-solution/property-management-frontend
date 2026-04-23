@@ -6,7 +6,7 @@ import axios from "axios";
 let customerCommAuthToken: string | null = null;
 
 export const customerCommClient = axios.create({
-  baseURL: `${appEnv.baseURL}/api/comm/v1`,
+  baseURL: `${appEnv.baseURL}/api/v1/comm`,
   headers: { "Content-Type": "application/json" },
 });
 

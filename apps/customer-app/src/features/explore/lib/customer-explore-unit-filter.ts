@@ -6,12 +6,16 @@ export type CustomerExploreUnitsScope = {
   floorId?: number;
 };
 
+/** Primary explore split: hourly booking vs lease-style rent (see unit `bookable` / `rentable`). */
+export type CustomerExploreListingMode = "book" | "rent";
+
 export type CustomerExploreUnitsFilters = {
   search: string;
   countryId: number | "all";
   cityId: number | "all";
   /** When set, restricts to this catalog unit type id */
   unitTypeId?: number;
+  listingMode: CustomerExploreListingMode;
 };
 
 const PAGE_SIZE = 24;
@@ -23,9 +27,15 @@ export function buildCustomerExploreUnitFilter(
 ): PrtyUnitFilter {
   const f: PrtyUnitFilter = {
     status: "AVAILABLE",
-    bookable: true,
     reservable: true,
   };
+  if (filters.listingMode === "rent") {
+    f.rentable = true;
+    f.bookable = false;
+  } else {
+    f.bookable = true;
+    f.rentable = false;
+  }
   const q = filters.search.trim();
   if (q) f.keyword = q;
   if (filters.unitTypeId != null && Number.isFinite(filters.unitTypeId)) {

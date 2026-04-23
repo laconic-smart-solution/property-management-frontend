@@ -10,6 +10,7 @@ export function unitPayloadToCreateRequest(
   payload: UnitPayload,
 ): PrtyUnitCreateRequest {
   const { existing_unit_id: _omit, ...p } = payload;
+  const isFacility = p.is_facility === true;
   return {
     floorId,
     unitTypeId: p.unitTypeId,
@@ -23,8 +24,8 @@ export function unitPayloadToCreateRequest(
     availableToTime: p.available_to_time || undefined,
     totalAreaSqm: p.total_area_sqm,
     reservable: false,
-    bookable: p.booking_mode === "bookable",
-    rentable: p.booking_mode === "rentable",
+    bookable: isFacility ? false : p.booking_mode === "bookable",
+    rentable: isFacility ? false : p.booking_mode === "rentable",
     needApproval: true,
     facility: p.is_facility,
     status: p.status,
@@ -36,6 +37,7 @@ export function unitPayloadToUpdateRequest(
   payload: UnitPayload,
 ): PrtyUnitUpdateRequest {
   const { existing_unit_id: _omit, ...p } = payload;
+  const isFacility = p.is_facility === true;
   return {
     floorId,
     unitTypeId: p.unitTypeId,
@@ -49,8 +51,8 @@ export function unitPayloadToUpdateRequest(
     availableToTime: p.available_to_time || undefined,
     totalAreaSqm: p.total_area_sqm,
     reservable: false,
-    bookable: p.booking_mode === "bookable",
-    rentable: p.booking_mode === "rentable",
+    bookable: isFacility ? false : p.booking_mode === "bookable",
+    rentable: isFacility ? false : p.booking_mode === "rentable",
     needApproval: true,
     facility: p.is_facility,
     status: p.status,

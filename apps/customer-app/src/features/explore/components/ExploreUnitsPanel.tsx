@@ -14,7 +14,10 @@ import {
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import type { PrtyUnitTypeDto } from "@property-management/shared/types/prty-api.types";
 import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
-import type { CustomerExploreUnitsScope } from "@customer-app/features/explore/lib/customer-explore-unit-filter";
+import type {
+  CustomerExploreListingMode,
+  CustomerExploreUnitsScope,
+} from "@customer-app/features/explore/lib/customer-explore-unit-filter";
 import { exploreLocationOptionsFromCities } from "@customer-app/features/explore/lib/explore-filters";
 import {
   contrastForegroundForBg,
@@ -59,13 +62,21 @@ type ExploreUnitsPanelProps = {
 
 export function ExploreUnitsPanel({
   scope,
-  emptyHint = "No units match your filters.",
+  emptyHint,
 }: ExploreUnitsPanelProps) {
+  const [listingMode, setListingMode] =
+    useState<CustomerExploreListingMode>("book");
   const [searchDraft, setSearchDraft] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [countryId, setCountryId] = useState<number | "all">("all");
   const [cityId, setCityId] = useState<number | "all">("all");
   const [unitTypeId, setUnitTypeId] = useState<number | undefined>(undefined);
+
+  const resolvedEmptyHint =
+    emptyHint ??
+    (listingMode === "rent"
+      ? "No rentable spaces match your filters."
+      : "No bookable spaces match your filters.");
 
   useEffect(() => {
     const id = window.setTimeout(
@@ -81,8 +92,9 @@ export function ExploreUnitsPanel({
       countryId,
       cityId,
       unitTypeId,
+      listingMode,
     }),
-    [debouncedSearch, countryId, cityId, unitTypeId],
+    [debouncedSearch, countryId, cityId, unitTypeId, listingMode],
   );
 
   const catalog = useExploreCatalogBundle();
@@ -142,6 +154,47 @@ export function ExploreUnitsPanel({
 
   return (
     <div className="space-y-4 min-h-screen">
+      <div
+        className="flex rounded-2xl border border-border bg-muted/30 p-1 shadow-sm"
+        role="tablist"
+        aria-label="How you want to use a space"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={listingMode === "book"}
+          onClick={() => setListingMode("book")}
+          className={cn(
+            "flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors",
+            listingMode === "book"
+              ? "bg-card text-foreground shadow-sm ring-1 ring-border"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          Book
+          <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
+            Reserve by the hour
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={listingMode === "rent"}
+          onClick={() => setListingMode("rent")}
+          className={cn(
+            "flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors",
+            listingMode === "rent"
+              ? "bg-card text-foreground shadow-sm ring-1 ring-border"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          Rent
+          <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
+            Lease-style spaces
+          </span>
+        </button>
+      </div>
+
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <input
@@ -289,8 +342,8 @@ export function ExploreUnitsPanel({
                   <SpacePhotoPlaceholder className="size-full rounded-none" />
                 )}
 
-                {/* Availability badge — top left */}
-                <div className="absolute left-2.5 top-2.5">
+                {/* Availability + Book / Rent — top left */}
+                <div className="absolute left-2.5 top-2.5 flex flex-wrap items-center gap-1.5">
                   <span
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold backdrop-blur-sm",
@@ -312,6 +365,9 @@ export function ExploreUnitsPanel({
                       )}
                     />
                     {av.label}
+                  </span>
+                  <span className="rounded-full bg-stone-900/75 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur-sm">
+                    {u.usageKind === "rent" ? "Rent" : "Book"}
                   </span>
                 </div>
 
@@ -401,7 +457,7 @@ export function ExploreUnitsPanel({
                       className="gap-1 bg-[#E7AE59] text-white hover:bg-[#D49A42]"
                     >
                       <Link to={`/explore/${u.id}`}>
-                        Book
+                        {listingMode === "rent" ? "View space" : "Book"}
                         <ArrowRight className="size-3" />
                       </Link>
                     </Button>
@@ -445,7 +501,7 @@ export function ExploreUnitsPanel({
               No spaces found
             </p>
             <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-              {emptyHint}
+              {resolvedEmptyHint}
             </p>
           </div>
         </div>
@@ -465,9 +521,6 @@ export function ExploreUnitsPanel({
         </div>
       ) : null}
 
-      {!loading && !message && spaces.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{emptyHint}</p>
-      ) : null}
     </div>
   );
 }

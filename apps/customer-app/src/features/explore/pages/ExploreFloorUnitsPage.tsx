@@ -66,7 +66,7 @@ export function ExploreFloorUnitsPage() {
       <ExploreHubNav />
       <ExploreUnitsPanel
         scope={{ floorId: id }}
-        emptyHint="No units on this floor match your filters."
+        emptyHint="No units on this floor match your filters for this tab."
       />
     </div>
   );

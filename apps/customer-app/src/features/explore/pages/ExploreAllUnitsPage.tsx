@@ -9,8 +9,9 @@ export function ExploreAllUnitsPage() {
           Browse units
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Search every bookable space, narrow by location and type, then open a
-          unit to reserve.
+          Use <strong className="font-medium text-foreground">Book</strong> for
+          hourly reservations or <strong className="font-medium text-foreground">Rent</strong>{" "}
+          for lease-style spaces. Filter by location and type, then open a unit.
         </p>
       </div>
       <ExploreHubNav />
