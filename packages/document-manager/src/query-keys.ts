@@ -2,6 +2,17 @@ import type { DocuPageableRequest, EntityType } from "./types";
 
 export const documentManagerKeys = {
   all: ["document-manager"] as const,
+  /** Code-value document types (aggregated from `POST /api/v1/code-value-types/pageable`). */
+  documentTypeCodes: (prtyApiOrigin: string) =>
+    [...documentManagerKeys.all, "document-type-codes", prtyApiOrigin] as const,
+  /** Infinite search document types (`POST …/code-value-types/pageable`, category DOCUMENT_TYPE). */
+  documentTypeInfinite: (prtyApiOrigin: string, search: string) =>
+    [
+      ...documentManagerKeys.all,
+      "document-type-infinite",
+      prtyApiOrigin,
+      search,
+    ] as const,
   documents: ["document-manager", "documents"] as const,
   folders: ["document-manager", "folders"] as const,
   entity: (entityType: EntityType, entityId: number) =>

@@ -70,14 +70,19 @@ export const prtyUnitTypeService = {
     );
   },
 
+  /** Uses `POST …/code-value-types/pageable` only (api-docs: type lists use pageable). */
   getAll: async (): Promise<PrtyUnitTypeDto[]> => {
-    const res = await prtyClient.get<ApiEnvelope<CodeValueTypeDto[]>>(
-      `${apiV1Root()}/code-value-types`,
-    );
-    const data = res.data.data;
-    return (Array.isArray(data) ? data : [])
-      .filter(isUnitTypeRow)
-      .map(toPrtyUnitTypeDto);
+    const pageSize = 500;
+    let pageNumber = 1;
+    const acc: PrtyUnitTypeDto[] = [];
+    while (true) {
+      const res = await prtyUnitTypeService.page({ pageNumber, pageSize });
+      if (res.data.length === 0) break;
+      acc.push(...res.data);
+      if (res.data.length < pageSize) break;
+      pageNumber += 1;
+    }
+    return acc;
   },
 
   getById: async (id: number): Promise<PrtyUnitTypeDto> => {

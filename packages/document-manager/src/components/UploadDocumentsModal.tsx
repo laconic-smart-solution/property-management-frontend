@@ -7,23 +7,16 @@ import {
   DialogTitle,
   Input,
   Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   showToast,
   cn,
 } from "@repo/ui";
 import { Check, Upload, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DocumentApis } from "../api/create-document-apis";
-import {
-  ALLOWED_EXTENSIONS,
-  DOCUMENT_TYPE_LABELS,
-} from "../constants";
-import type { DocumentType, EntityType, UploadQueueItem } from "../types";
-import { ALL_DOCUMENT_TYPES } from "../types";
+import { ALLOWED_EXTENSIONS } from "../constants";
+import { DocumentTypeCombobox } from "./DocumentTypeCombobox";
+import type { EntityType, UploadQueueItem } from "../types";
 import { formatFileSize } from "../lib/format-file-size";
 import { getFileTypeStyle } from "../lib/file-type-style";
 import {
@@ -44,7 +37,24 @@ export type UploadDocumentsModalProps = {
   entityType: EntityType;
   entityId: number;
   folderId?: number | null;
-  allowedDocumentTypes?: DocumentType[];
+  /** Property API base for `code-value-types` (category DOCUMENT_TYPE). */
+  prtyApiOrigin: string;
+  getAccessToken: () => string | null | undefined;
+  /** When set, only these `type` strings appear in the combobox. */
+  allowedDocumentTypes?: readonly string[];
+  /**
+   * When no code values with id exist (from the list used in the host for filters),
+   * show the amber hint under the field.
+   */
+  showDocumentTypesEmptyHint?: boolean;
+  /**
+   * Optional “Manage” flow; same contract as unit type combobox
+   * (`open` / `onOpenChange` for a host-provided manage dialog).
+   */
+  documentTypeManageDialog?: (ctx: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+  }) => ReactNode;
   uploadedBy?: string;
   apis: DocumentApis;
   onUploadsFinished: () => void;
@@ -56,24 +66,28 @@ export function UploadDocumentsModal({
   entityType,
   entityId,
   folderId = null,
+  prtyApiOrigin,
+  getAccessToken,
   allowedDocumentTypes,
+  showDocumentTypesEmptyHint = false,
+  documentTypeManageDialog,
   uploadedBy = "",
   apis,
   onUploadsFinished,
 }: UploadDocumentsModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [docType, setDocType] = useState<DocumentType | "">("");
+  const [docType, setDocType] = useState("");
+  const [docTypeColor, setDocTypeColor] = useState<string | undefined>();
   const [expiryDate, setExpiryDate] = useState("");
   const [queue, setQueue] = useState<UploadQueueItem[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-
-  const types = allowedDocumentTypes ?? ALL_DOCUMENT_TYPES;
 
   useEffect(() => {
     if (!open) {
       setQueue([]);
       setDocType("");
+      setDocTypeColor(undefined);
       setExpiryDate("");
       setIsDragging(false);
       setIsUploading(false);
@@ -188,8 +202,8 @@ export function UploadDocumentsModal({
     docType,
     entityId,
     entityType,
-    folderId,
     expiryDate,
+    folderId,
     onUploadsFinished,
     queue,
     uploadedBy,
@@ -270,21 +284,25 @@ export function UploadDocumentsModal({
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="space-y-1">
             <Label className="text-xs">Document type</Label>
-            <Select
-              value={docType || undefined}
-              onValueChange={(v) => setDocType(v as DocumentType)}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select type" />
-              </SelectTrigger>
-              <SelectContent>
-                {types.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {DOCUMENT_TYPE_LABELS[t]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <DocumentTypeCombobox
+              value={docType}
+              onSelect={(row) => {
+                setDocType(row.type);
+                setDocTypeColor(row.color);
+              }}
+              displayColor={docTypeColor}
+              disabled={isUploading}
+              prtyApiOrigin={prtyApiOrigin}
+              getAccessToken={getAccessToken}
+              allowedTypes={allowedDocumentTypes}
+              manageDialog={documentTypeManageDialog}
+            />
+            {showDocumentTypesEmptyHint ? (
+              <p className="text-xs text-amber-700">
+                No document types exist yet. Add code values with category
+                DOCUMENT_TYPE.
+              </p>
+            ) : null}
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Expiry date (optional)</Label>

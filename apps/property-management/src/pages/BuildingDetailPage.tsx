@@ -1,5 +1,6 @@
 import { readSessionFromCookies } from "@repo/auth-shared";
 import { DocumentManager } from "@repo/document-manager";
+import { DocumentTypesManageDialog } from "@property-management/features/document-types/components/DocumentTypesManageDialog";
 import {
   Button,
   EmptyState,
@@ -419,6 +420,12 @@ export function BuildingDetailPage() {
               uploadedBy={documentUploadedBy}
               paginationPageParam="buildingDocPage"
               paginationPageSizeParam="buildingDocPageSize"
+              documentTypeManageDialog={({ open, onOpenChange }) => (
+                <DocumentTypesManageDialog
+                  open={open}
+                  onOpenChange={onOpenChange}
+                />
+              )}
             />
           </div>
         </TabsContent>

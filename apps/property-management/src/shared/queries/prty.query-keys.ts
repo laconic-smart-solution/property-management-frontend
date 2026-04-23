@@ -65,5 +65,16 @@ export const prtyKeys = {
       [...prtyKeys.unitTypes.all(), "infinite", search] as const,
   },
 
+  documentTypes: {
+    all: () => [...prtyKeys.all, "documentTypes"] as const,
+    list: () => [...prtyKeys.documentTypes.all(), "list"] as const,
+    detail: (id: number) =>
+      [...prtyKeys.documentTypes.all(), "detail", id] as const,
+    page: (scope: string) =>
+      [...prtyKeys.documentTypes.all(), "page", scope] as const,
+    infinite: (search: string) =>
+      [...prtyKeys.documentTypes.all(), "infinite", search] as const,
+  },
+
   info: () => [...prtyKeys.all, "info"] as const,
 };

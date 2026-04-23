@@ -116,8 +116,13 @@ export type DocumentApis = {
   pageable: (
     body: DocuPageableRequest,
   ) => Promise<DocuPageResult<DocuDocumentDto>>;
-  listFolders: (entityType: string, entityId: number) => Promise<DocuFolderDto[]>;
-  createFolder: (body: CreateDocuFolderRequest) => Promise<DocuFolderDto | void>;
+  listFolders: (
+    entityType: string,
+    entityId: number,
+  ) => Promise<DocuFolderDto[]>;
+  createFolder: (
+    body: CreateDocuFolderRequest,
+  ) => Promise<DocuFolderDto | void>;
   updateFolder: (
     id: number,
     body: UpdateDocuFolderRequest,
@@ -168,9 +173,8 @@ export function createDocumentApis(options: {
   const docuOrigin = options.docuApiOrigin.replace(/\/$/, "");
   const fileBase = `${fileOrigin}/api/v1/image`;
 
-  const docuBase = `${docuOrigin}/v1/api/docu/documents`;
-  const folderBase = `${docuOrigin}/v1/api/docu/folders`;
-
+  const docuBase = `${docuOrigin}/api/v1/docu/documents`;
+  const folderBase = `${docuOrigin}/api/v1/docu/folders`;
 
   return {
     async uploadFile(file, onProgress) {

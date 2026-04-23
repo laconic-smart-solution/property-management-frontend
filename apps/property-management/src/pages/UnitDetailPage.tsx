@@ -1,5 +1,6 @@
 import { readSessionFromCookies } from "@repo/auth-shared";
 import { DocumentManager } from "@repo/document-manager";
+import { DocumentTypesManageDialog } from "@property-management/features/document-types/components/DocumentTypesManageDialog";
 import { Button, ErrorState, Skeleton } from "@repo/ui";
 import { Pencil, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -252,6 +253,12 @@ export function UnitDetailPage() {
           uploadedBy={documentUploadedBy}
           paginationPageParam="unitDocPage"
           paginationPageSizeParam="unitDocPageSize"
+          documentTypeManageDialog={({ open, onOpenChange }) => (
+            <DocumentTypesManageDialog
+              open={open}
+              onOpenChange={onOpenChange}
+            />
+          )}
         />
       </div>
 
