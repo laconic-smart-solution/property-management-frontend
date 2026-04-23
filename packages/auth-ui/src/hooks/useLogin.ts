@@ -1,3 +1,4 @@
+import type { AuthUser } from "@repo/auth-shared";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { authService } from "../shared/services/auth.service";
@@ -8,11 +9,31 @@ import {
 import { resolvePostLoginRedirect } from "../lib/redirect";
 import { useAuthStore } from "../store/auth.store";
 
+function userFromMe(
+  me: Awaited<ReturnType<typeof authService.getMe>>,
+  fallbackUserId: number,
+  fallbackEmail: string,
+): AuthUser {
+  const fullName =
+    `${String(me.firstName ?? "").trim()} ${String(me.lastName ?? "").trim()}`.trim();
+  return {
+    id: String(me.id ?? fallbackUserId),
+    email: String(me.email ?? fallbackEmail),
+    name: fullName || String(me.username ?? me.email ?? fallbackEmail),
+    role:
+      String(me.roleName).toLowerCase() === "admin" ? "admin" : "customer",
+    avatarUrl: null,
+    phoneNumber: null,
+    profilePictureUrl: null,
+  };
+}
+
 export function useLogin() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const login = useAuthStore((s) => s.login);
   const [error, setError] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
   const signInMutation = useAuthSignInMutation();
   const returnUrl = searchParams.get("returnUrl");
 
@@ -21,6 +42,7 @@ export function useLogin() {
     password: string;
   }) => {
     setError(null);
+    setIsBusy(true);
     try {
       const res = await signInMutation.mutateAsync({
         identifier: credentials.identifier,
@@ -45,40 +67,25 @@ export function useLogin() {
       });
 
       const me = await authService.getMe(String(res.userId));
+      const finalUser = userFromMe(me, res.userId, res.email);
       login({
         accessToken,
         refreshToken,
-        user: {
-          id: String(res.userId),
-          email: String(me.email),
-          name: String(me.firstName + " " + me.lastName),
-          role:
-            String(me.roleName).toLowerCase() === "admin"
-              ? "admin"
-              : "customer",
-        },
+        user: finalUser,
       });
 
-      navigate(
-        resolvePostLoginRedirect(
-          {
-            id: String(res.userId),
-            email: res.email,
-            name: res.email,
-            role: "customer",
-          },
-          returnUrl,
-        ),
-      );
+      navigate(resolvePostLoginRedirect(finalUser, returnUrl));
       return;
     } catch (e: unknown) {
       setError(getAuthErrorMessage(e, "Sign in failed. Please try again."));
+    } finally {
+      setIsBusy(false);
     }
   };
 
   return {
     mutate,
-    isPending: signInMutation.isPending,
+    isPending: isBusy,
     error,
     clearError: () => setError(null),
   };

@@ -1,6 +1,13 @@
 import { Checkbox, Slider } from "@repo/ui";
 import type { PointerEvent } from "react";
-import { Copy, Hand, MousePointer2, RotateCw, Square } from "lucide-react";
+import {
+  Hand,
+  Minus,
+  MousePointer2,
+  Plus,
+  RotateCw,
+  Square,
+} from "lucide-react";
 import { cn } from "@property-management/lib/cn";
 import type { BlockData, EditorTool } from "../../floor-plan.types";
 
@@ -17,6 +24,10 @@ export type FloorPlanToolbarProps = {
   onRotationSliderPointerLeave: (e: PointerEvent) => void;
   onRotationChange: (deg: number) => void;
   onDuplicate: () => void;
+  zoomPercent: number;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onZoomReset: () => void;
 };
 
 export function FloorPlanToolbar({
@@ -32,6 +43,10 @@ export function FloorPlanToolbar({
   onRotationSliderPointerLeave,
   onRotationChange,
   onDuplicate,
+  zoomPercent,
+  onZoomIn,
+  onZoomOut,
+  onZoomReset,
 }: FloorPlanToolbarProps) {
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-stone-200 bg-white p-3">
@@ -107,6 +122,37 @@ export function FloorPlanToolbar({
           <span className="w-8 shrink-0 tabular-nums text-[11px] text-stone-500">
             {selectedBlock ? `${rotationSliderDeg}°` : "—"}
           </span>
+        </div>
+
+        <div className="h-6 w-px bg-stone-200" />
+
+        <div className="flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-1 py-0.5">
+          <button
+            type="button"
+            className="rounded-md p-1.5 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900"
+            title="Zoom out"
+            aria-label="Zoom out"
+            onClick={onZoomOut}
+          >
+            <Minus className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            className="min-w-[3rem] px-1 text-center text-[11px] tabular-nums text-stone-500"
+            title="Reset zoom to 100%"
+            onClick={onZoomReset}
+          >
+            {zoomPercent}%
+          </button>
+          <button
+            type="button"
+            className="rounded-md p-1.5 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900"
+            title="Zoom in"
+            aria-label="Zoom in"
+            onClick={onZoomIn}
+          >
+            <Plus className="size-3.5" />
+          </button>
         </div>
 
         <div className="h-6 w-px bg-stone-200" />

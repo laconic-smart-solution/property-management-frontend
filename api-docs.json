@@ -6,15 +6,108 @@
   },
   "servers": [
     {
-      "url": "http://192.168.23.224:8082",
+      "url": "http://192.168.23.224:8080",
       "description": "Generated server url"
     }
   ],
   "paths": {
-    "/api/prty/v1/units/{id}": {
+    "/api/v1/users/{id}": {
+      "get": {
+        "tags": ["user-controller"],
+        "operationId": "getById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLilyUserDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["user-controller"],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LilyUserUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLilyUserDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["user-controller"],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prty/units/{id}": {
       "get": {
         "tags": ["prty-unit-controller"],
-        "operationId": "getById",
+        "operationId": "getById_1",
         "parameters": [
           {
             "name": "id",
@@ -41,7 +134,7 @@
       },
       "put": {
         "tags": ["prty-unit-controller"],
-        "operationId": "update",
+        "operationId": "update_1",
         "parameters": [
           {
             "name": "id",
@@ -78,99 +171,6 @@
       },
       "delete": {
         "tags": ["prty-unit-controller"],
-        "operationId": "delete",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/prty/v1/unit-types/{id}": {
-      "get": {
-        "tags": ["prty-unit-type-controller"],
-        "operationId": "getById_1",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePrtyUnitTypeDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": ["prty-unit-type-controller"],
-        "operationId": "update_1",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PrtyUnitTypeUpdateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePrtyUnitTypeDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": ["prty-unit-type-controller"],
         "operationId": "delete_1",
         "parameters": [
           {
@@ -197,9 +197,9 @@
         }
       }
     },
-    "/api/prty/v1/unit-images/{id}": {
+    "/api/v1/prty/unit-images/{id}": {
       "get": {
-        "tags": ["Unit images"],
+        "tags": ["prty-unit-image-controller"],
         "operationId": "getById_2",
         "parameters": [
           {
@@ -226,7 +226,7 @@
         }
       },
       "put": {
-        "tags": ["Unit images"],
+        "tags": ["prty-unit-image-controller"],
         "operationId": "update_2",
         "parameters": [
           {
@@ -263,7 +263,7 @@
         }
       },
       "delete": {
-        "tags": ["Unit images"],
+        "tags": ["prty-unit-image-controller"],
         "operationId": "delete_2",
         "parameters": [
           {
@@ -290,7 +290,7 @@
         }
       }
     },
-    "/api/prty/v1/projects/{id}": {
+    "/api/v1/prty/projects/{id}": {
       "get": {
         "tags": ["prty-project-controller"],
         "operationId": "getById_3",
@@ -383,7 +383,7 @@
         }
       }
     },
-    "/api/prty/v1/floors/{id}": {
+    "/api/v1/prty/floors/{id}": {
       "get": {
         "tags": ["prty-floor-controller"],
         "operationId": "getById_4",
@@ -476,103 +476,10 @@
         }
       }
     },
-    "/api/prty/v1/facilities/{id}": {
-      "get": {
-        "tags": ["prty-facility-controller"],
-        "operationId": "getById_5",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePrtyFacilityDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": ["prty-facility-controller"],
-        "operationId": "update_5",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PrtyFacilityUpdateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePrtyFacilityDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": ["prty-facility-controller"],
-        "operationId": "delete_5",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/prty/v1/countries/{id}": {
+    "/api/v1/prty/countries/{id}": {
       "get": {
         "tags": ["prty-country-controller"],
-        "operationId": "getById_6",
+        "operationId": "getById_5",
         "parameters": [
           {
             "name": "id",
@@ -599,7 +506,7 @@
       },
       "put": {
         "tags": ["prty-country-controller"],
-        "operationId": "update_6",
+        "operationId": "update_5",
         "parameters": [
           {
             "name": "id",
@@ -636,7 +543,7 @@
       },
       "delete": {
         "tags": ["prty-country-controller"],
-        "operationId": "delete_6",
+        "operationId": "delete_5",
         "parameters": [
           {
             "name": "id",
@@ -662,10 +569,10 @@
         }
       }
     },
-    "/api/prty/v1/cities/{id}": {
+    "/api/v1/prty/cities/{id}": {
       "get": {
         "tags": ["prty-city-controller"],
-        "operationId": "getById_7",
+        "operationId": "getById_6",
         "parameters": [
           {
             "name": "id",
@@ -692,7 +599,7 @@
       },
       "put": {
         "tags": ["prty-city-controller"],
-        "operationId": "update_7",
+        "operationId": "update_6",
         "parameters": [
           {
             "name": "id",
@@ -729,7 +636,7 @@
       },
       "delete": {
         "tags": ["prty-city-controller"],
-        "operationId": "delete_7",
+        "operationId": "delete_6",
         "parameters": [
           {
             "name": "id",
@@ -755,10 +662,10 @@
         }
       }
     },
-    "/api/prty/v1/buildings/{id}": {
+    "/api/v1/prty/buildings/{id}": {
       "get": {
         "tags": ["prty-building-controller"],
-        "operationId": "getById_8",
+        "operationId": "getById_7",
         "parameters": [
           {
             "name": "id",
@@ -785,7 +692,7 @@
       },
       "put": {
         "tags": ["prty-building-controller"],
-        "operationId": "update_8",
+        "operationId": "update_7",
         "parameters": [
           {
             "name": "id",
@@ -822,6 +729,99 @@
       },
       "delete": {
         "tags": ["prty-building-controller"],
+        "operationId": "delete_7",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/code-value-types/{id}": {
+      "get": {
+        "tags": ["code-value-type-controller"],
+        "operationId": "getById_8",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCodeValueTypeDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["code-value-type-controller"],
+        "operationId": "update_8",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeValueTypeUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCodeValueTypeDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["code-value-type-controller"],
         "operationId": "delete_8",
         "parameters": [
           {
@@ -848,10 +848,240 @@
         }
       }
     },
-    "/api/prty/v1/units": {
+    "/api/docu/v1/folders/{id}": {
+      "get": {
+        "tags": ["docu-folder-controller"],
+        "operationId": "getById_9",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDocuFolderDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["docu-folder-controller"],
+        "operationId": "update_9",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocuFolderUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDocuFolderDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["docu-folder-controller"],
+        "operationId": "delete_9",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docu/v1/documents/{id}": {
+      "get": {
+        "tags": ["Documents"],
+        "operationId": "getById_10",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDocuDocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Documents"],
+        "operationId": "update_10",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocuDocumentUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDocuDocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Documents"],
+        "operationId": "delete_10",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "tags": ["user-controller"],
+        "operationId": "getAll",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListLilyUserDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["user-controller"],
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LilyUserCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLilyUserDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prty/units": {
       "get": {
         "tags": ["prty-unit-controller"],
-        "operationId": "getAll",
+        "operationId": "getAll_1",
         "responses": {
           "200": {
             "description": "OK",
@@ -867,7 +1097,7 @@
       },
       "post": {
         "tags": ["prty-unit-controller"],
-        "operationId": "create",
+        "operationId": "create_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -892,10 +1122,10 @@
         }
       }
     },
-    "/api/prty/v1/units/pageable": {
+    "/api/v1/prty/units/pageable": {
       "post": {
         "tags": ["prty-unit-controller"],
-        "operationId": "page",
+        "operationId": "pageable",
         "requestBody": {
           "content": {
             "application/json": {
@@ -920,81 +1150,9 @@
         }
       }
     },
-    "/api/prty/v1/unit-types": {
+    "/api/v1/prty/unit-images": {
       "get": {
-        "tags": ["prty-unit-type-controller"],
-        "operationId": "getAll_1",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListPrtyUnitTypeDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": ["prty-unit-type-controller"],
-        "operationId": "create_1",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PrtyUnitTypeCreateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePrtyUnitTypeDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/prty/v1/unit-types/pageable": {
-      "post": {
-        "tags": ["prty-unit-type-controller"],
-        "operationId": "page_1",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PrtyUnitTypePageRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListPrtyUnitTypeDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/prty/v1/unit-images": {
-      "get": {
-        "tags": ["Unit images"],
+        "tags": ["prty-unit-image-controller"],
         "operationId": "getAll_2",
         "responses": {
           "200": {
@@ -1010,7 +1168,7 @@
         }
       },
       "post": {
-        "tags": ["Unit images"],
+        "tags": ["prty-unit-image-controller"],
         "operationId": "create_2",
         "requestBody": {
           "content": {
@@ -1036,10 +1194,10 @@
         }
       }
     },
-    "/api/prty/v1/unit-images/pageable": {
+    "/api/v1/prty/unit-images/pageable": {
       "post": {
-        "tags": ["Unit images"],
-        "operationId": "page_2",
+        "tags": ["prty-unit-image-controller"],
+        "operationId": "pageable_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1064,7 +1222,7 @@
         }
       }
     },
-    "/api/prty/v1/projects": {
+    "/api/v1/prty/projects": {
       "get": {
         "tags": ["prty-project-controller"],
         "operationId": "getAll_3",
@@ -1108,10 +1266,10 @@
         }
       }
     },
-    "/api/prty/v1/projects/pageable": {
+    "/api/v1/prty/projects/pageable": {
       "post": {
         "tags": ["prty-project-controller"],
-        "operationId": "page_3",
+        "operationId": "pageable_2",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1136,7 +1294,7 @@
         }
       }
     },
-    "/api/prty/v1/projects/all/pageable": {
+    "/api/v1/prty/projects/all/pageable": {
       "post": {
         "tags": ["prty-project-controller"],
         "operationId": "pageAll",
@@ -1164,7 +1322,7 @@
         }
       }
     },
-    "/api/prty/v1/floors": {
+    "/api/v1/prty/floors": {
       "get": {
         "tags": ["prty-floor-controller"],
         "operationId": "getAll_4",
@@ -1208,10 +1366,10 @@
         }
       }
     },
-    "/api/prty/v1/floors/pageable": {
+    "/api/v1/prty/floors/pageable": {
       "post": {
         "tags": ["prty-floor-controller"],
-        "operationId": "page_4",
+        "operationId": "pageable_3",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1236,82 +1394,10 @@
         }
       }
     },
-    "/api/prty/v1/facilities": {
-      "get": {
-        "tags": ["prty-facility-controller"],
-        "operationId": "getAll_5",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListPrtyFacilityDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": ["prty-facility-controller"],
-        "operationId": "create_5",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePrtyFacilityDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/prty/v1/facilities/pageable": {
-      "post": {
-        "tags": ["prty-facility-controller"],
-        "operationId": "page_5",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PrtyFacilityPageRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListPrtyFacilityDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/prty/v1/countries": {
+    "/api/v1/prty/countries": {
       "get": {
         "tags": ["prty-country-controller"],
-        "operationId": "getAll_6",
+        "operationId": "getAll_5",
         "responses": {
           "200": {
             "description": "OK",
@@ -1327,7 +1413,7 @@
       },
       "post": {
         "tags": ["prty-country-controller"],
-        "operationId": "create_6",
+        "operationId": "create_5",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1352,10 +1438,10 @@
         }
       }
     },
-    "/api/prty/v1/countries/pageable": {
+    "/api/v1/prty/countries/pageable": {
       "post": {
         "tags": ["prty-country-controller"],
-        "operationId": "page_6",
+        "operationId": "pageable_4",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1380,10 +1466,10 @@
         }
       }
     },
-    "/api/prty/v1/cities": {
+    "/api/v1/prty/cities": {
       "get": {
         "tags": ["prty-city-controller"],
-        "operationId": "getAll_7",
+        "operationId": "getAll_6",
         "responses": {
           "200": {
             "description": "OK",
@@ -1399,7 +1485,7 @@
       },
       "post": {
         "tags": ["prty-city-controller"],
-        "operationId": "create_7",
+        "operationId": "create_6",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1424,10 +1510,10 @@
         }
       }
     },
-    "/api/prty/v1/cities/pageable": {
+    "/api/v1/prty/cities/pageable": {
       "post": {
         "tags": ["prty-city-controller"],
-        "operationId": "page_7",
+        "operationId": "pageable_5",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1452,10 +1538,10 @@
         }
       }
     },
-    "/api/prty/v1/buildings": {
+    "/api/v1/prty/buildings": {
       "get": {
         "tags": ["prty-building-controller"],
-        "operationId": "getAll_8",
+        "operationId": "getAll_7",
         "responses": {
           "200": {
             "description": "OK",
@@ -1471,7 +1557,7 @@
       },
       "post": {
         "tags": ["prty-building-controller"],
-        "operationId": "create_8",
+        "operationId": "create_7",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1496,10 +1582,10 @@
         }
       }
     },
-    "/api/prty/v1/buildings/pageable": {
+    "/api/v1/prty/buildings/pageable": {
       "post": {
         "tags": ["prty-building-controller"],
-        "operationId": "page_8",
+        "operationId": "pageable_6",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1524,11 +1610,354 @@
         }
       }
     },
-    "/api/prty/v1/unit-images/{id}/docu-document": {
+    "/api/v1/code-value-types": {
+      "get": {
+        "tags": ["code-value-type-controller"],
+        "operationId": "getAll_8",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCodeValueTypeDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["code-value-type-controller"],
+        "operationId": "create_8",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeValueTypeCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCodeValueTypeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/code-value-types/pageable": {
+      "post": {
+        "tags": ["code-value-type-controller"],
+        "operationId": "pageable_7",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeValueTypePageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCodeValueTypeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docu/v1/folders": {
+      "get": {
+        "tags": ["docu-folder-controller"],
+        "operationId": "getAll_9",
+        "parameters": [
+          {
+            "name": "entityId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListDocuFolderDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["docu-folder-controller"],
+        "operationId": "create_9",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocuFolderCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDocuFolderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docu/v1/folders/pageable": {
+      "post": {
+        "tags": ["docu-folder-controller"],
+        "operationId": "pageable_8",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocuFolderPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListDocuFolderDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docu/v1/documents": {
+      "get": {
+        "tags": ["Documents"],
+        "operationId": "getAll_10",
+        "parameters": [
+          {
+            "name": "entityId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListDocuDocumentDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Documents"],
+        "operationId": "create_10",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocuDocumentCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDocuDocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docu/v1/documents/upload": {
+      "post": {
+        "tags": ["Documents"],
+        "summary": "Upload file to file-service (REST), then save document metadata",
+        "operationId": "uploadDocument",
+        "parameters": [
+          {
+            "name": "folderPath",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "folderId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "documentTypeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "uploadedByUserId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "expiryDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDocuDocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docu/v1/documents/pageable": {
+      "post": {
+        "tags": ["Documents"],
+        "operationId": "pageable_9",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocuDocumentPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListDocuDocumentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/docu/v1/documents/{id}/move-folder": {
       "patch": {
-        "tags": ["Unit images"],
-        "summary": "Set DocuDocument id (used by notification-service after async registration)",
-        "operationId": "linkDocuDocument",
+        "tags": ["Documents"],
+        "operationId": "moveFolder",
         "parameters": [
           {
             "name": "id",
@@ -1544,7 +1973,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PrtyUnitImageDocuDocumentLinkRequest"
+                "$ref": "#/components/schemas/DocuDocumentMoveFolderRequest"
               }
             }
           },
@@ -1556,7 +1985,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePrtyUnitImageDto"
+                  "$ref": "#/components/schemas/ApiResponseDocuDocumentDto"
                 }
               }
             }
@@ -1564,20 +1993,27 @@
         }
       }
     },
-    "/api/prty/v1/info": {
+    "/api/v1/users/auth/{authServerUserId}": {
       "get": {
-        "tags": ["prty-api-controller"],
-        "operationId": "info",
+        "tags": ["user-controller"],
+        "operationId": "getByAuthServerUserId",
+        "parameters": [
+          {
+            "name": "authServerUserId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "*/*": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "string"
-                  }
+                  "$ref": "#/components/schemas/ApiResponseLilyUserDto"
                 }
               }
             }
@@ -1588,6 +2024,133 @@
   },
   "components": {
     "schemas": {
+      "LilyUserUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "minLength": 1
+          },
+          "username": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "authServerUserId": {
+            "type": "string"
+          },
+          "profilePhotoUrl": {
+            "type": "string"
+          }
+        },
+        "required": ["email", "roleId"]
+      },
+      "ApiResponseLilyUserDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LilyUserDto"
+          },
+          "meta": {}
+        }
+      },
+      "AuthTokenDto": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "access_token": {
+            "type": "string"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "refresh_expires_in": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "token_type": {
+            "type": "string"
+          }
+        }
+      },
+      "LilyUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "roleId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "authServerUserId": {
+            "type": "string"
+          },
+          "profilePhotoUrl": {
+            "type": "string"
+          },
+          "authToken": {
+            "$ref": "#/components/schemas/AuthTokenDto"
+          }
+        }
+      },
       "PrtyUnitUpdateRequest": {
         "type": "object",
         "properties": {
@@ -1619,6 +2182,15 @@
           },
           "pricePerMinute": {
             "type": "number"
+          },
+          "minimumReservationTimeHours": {
+            "type": "number"
+          },
+          "availableFromTime": {
+            "type": "string"
+          },
+          "availableToTime": {
+            "type": "string"
           },
           "reservable": {
             "type": "boolean"
@@ -1709,6 +2281,15 @@
           "pricePerMinute": {
             "type": "number"
           },
+          "minimumReservationTimeHours": {
+            "type": "number"
+          },
+          "availableFromTime": {
+            "type": "string"
+          },
+          "availableToTime": {
+            "type": "string"
+          },
           "reservable": {
             "type": "boolean"
           },
@@ -1721,62 +2302,6 @@
           "status": {
             "type": "string",
             "enum": ["AVAILABLE", "MAINTENANCE", "DISABLED"]
-          }
-        }
-      },
-      "PrtyUnitTypeUpdateRequest": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "minLength": 1
-          },
-          "color": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": ["color", "type"]
-      },
-      "ApiResponsePrtyUnitTypeDto": {
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean"
-          },
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/PrtyUnitTypeDto"
-          },
-          "meta": {}
-        }
-      },
-      "PrtyUnitTypeDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "type": {
-            "type": "string"
-          },
-          "color": {
-            "type": "string"
           }
         }
       },
@@ -2041,108 +2566,6 @@
           }
         }
       },
-      "PrtyFacilityUpdateRequest": {
-        "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "type": {
-            "type": "string",
-            "enum": ["GYM", "PARKING", "POOL", "MEETING_ROOM"]
-          },
-          "locationDescription": {
-            "type": "string"
-          },
-          "capacity": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "reservable": {
-            "type": "boolean"
-          },
-          "operatingHours": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": ["ACTIVE", "MAINTENANCE", "CLOSED"]
-          }
-        },
-        "required": ["name", "projectId", "reservable", "status", "type"]
-      },
-      "ApiResponsePrtyFacilityDto": {
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean"
-          },
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/PrtyFacilityDto"
-          },
-          "meta": {}
-        }
-      },
-      "PrtyFacilityDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "projectId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "projectName": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["GYM", "PARKING", "POOL", "MEETING_ROOM"]
-          },
-          "locationDescription": {
-            "type": "string"
-          },
-          "capacity": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "reservable": {
-            "type": "boolean"
-          },
-          "operatingHours": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": ["ACTIVE", "MAINTENANCE", "CLOSED"]
-          }
-        }
-      },
       "PrtyCountryUpdateRequest": {
         "type": "object",
         "properties": {
@@ -2397,6 +2820,330 @@
           }
         }
       },
+      "CodeValueTypeUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "color": {
+            "type": "string"
+          }
+        },
+        "required": ["category", "type"]
+      },
+      "ApiResponseCodeValueTypeDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CodeValueTypeDto"
+          },
+          "meta": {}
+        }
+      },
+      "CodeValueTypeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "category": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          }
+        }
+      },
+      "DocuFolderUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "documentTypeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "parentFolderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "folderName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "folderPath": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          }
+        },
+        "required": ["entityId", "folderName"]
+      },
+      "ApiResponseDocuFolderDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DocuFolderDto"
+          },
+          "meta": {}
+        }
+      },
+      "DocuFolderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "documentTypeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documentTypeName": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "parentFolderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "folderName": {
+            "type": "string"
+          },
+          "folderPath": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "totalDocumentCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DocuDocumentUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "folderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documentTypeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uploadedByUserId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "filePath": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mimeType": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["entityId", "fileName", "filePath", "fileSize", "mimeType"]
+      },
+      "ApiResponseDocuDocumentDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DocuDocumentDto"
+          },
+          "meta": {}
+        }
+      },
+      "DocuDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "folderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documentTypeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documentTypeName": {
+            "type": "string"
+          },
+          "uploadedByUserId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uploadedByEmail": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "filePath": {
+            "type": "string"
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LilyUserCreateRequest": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "minLength": 1
+          },
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "authServerUserId": {
+            "type": "string"
+          },
+          "profilePhotoUrl": {
+            "type": "string"
+          }
+        },
+        "required": ["email", "roleId"]
+      },
       "PrtyUnitCreateRequest": {
         "type": "object",
         "properties": {
@@ -2429,6 +3176,15 @@
           "pricePerMinute": {
             "type": "number"
           },
+          "minimumReservationTimeHours": {
+            "type": "number"
+          },
+          "availableFromTime": {
+            "type": "string"
+          },
+          "availableToTime": {
+            "type": "string"
+          },
           "reservable": {
             "type": "boolean"
           },
@@ -2458,8 +3214,7 @@
         "type": "object",
         "properties": {
           "keyword": {
-            "type": "string",
-            "description": "Free-text search across unit-related fields"
+            "type": "string"
           },
           "floorId": {
             "type": "integer",
@@ -2492,16 +3247,6 @@
           "bookable": {
             "type": "boolean"
           },
-          "minimumReservationTimeHours": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "availableFromTime": {
-            "type": "string"
-          },
-          "availableToTime": {
-            "type": "string"
-          },
           "projectId": {
             "type": "integer",
             "format": "int64"
@@ -2517,6 +3262,15 @@
           "countryId": {
             "type": "integer",
             "format": "int64"
+          },
+          "minimumReservationTimeHours": {
+            "type": "number"
+          },
+          "availableFromTime": {
+            "type": "string"
+          },
+          "availableToTime": {
+            "type": "string"
           }
         }
       },
@@ -2563,80 +3317,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PrtyUnitDto"
-            }
-          },
-          "meta": {}
-        }
-      },
-      "PrtyUnitTypeCreateRequest": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "minLength": 1
-          },
-          "color": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": ["color", "type"]
-      },
-      "PrtyUnitTypeFilter": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string"
-          },
-          "color": {
-            "type": "string"
-          }
-        }
-      },
-      "PrtyUnitTypePageRequest": {
-        "type": "object",
-        "description": "Pagination + filter body (POST /pageable)",
-        "properties": {
-          "pageNumber": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32",
-            "maximum": 500,
-            "minimum": 1
-          },
-          "sortBy": {
-            "type": "string"
-          },
-          "sortOrder": {
-            "type": "string",
-            "enum": ["ASC", "DESC"]
-          },
-          "filter": {
-            "$ref": "#/components/schemas/PrtyUnitTypeFilter"
-          }
-        }
-      },
-      "ApiResponseListPrtyUnitTypeDto": {
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean"
-          },
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PrtyUnitTypeDto"
             }
           },
           "meta": {}
@@ -3062,116 +3742,6 @@
           "meta": {}
         }
       },
-      "CreateRequest": {
-        "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "type": {
-            "type": "string",
-            "enum": ["GYM", "PARKING", "POOL", "MEETING_ROOM"]
-          },
-          "locationDescription": {
-            "type": "string"
-          },
-          "capacity": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "reservable": {
-            "type": "boolean"
-          },
-          "operatingHours": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": ["ACTIVE", "MAINTENANCE", "CLOSED"]
-          }
-        },
-        "required": ["name", "projectId", "reservable", "status", "type"]
-      },
-      "PrtyFacilityFilter": {
-        "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "name": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["GYM", "PARKING", "POOL", "MEETING_ROOM"]
-          },
-          "status": {
-            "type": "string",
-            "enum": ["ACTIVE", "MAINTENANCE", "CLOSED"]
-          },
-          "capacity": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "reservable": {
-            "type": "boolean"
-          }
-        }
-      },
-      "PrtyFacilityPageRequest": {
-        "type": "object",
-        "properties": {
-          "pageNumber": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32",
-            "maximum": 500,
-            "minimum": 1
-          },
-          "sortBy": {
-            "type": "string"
-          },
-          "sortOrder": {
-            "type": "string",
-            "enum": ["ASC", "DESC"]
-          },
-          "filter": {
-            "$ref": "#/components/schemas/PrtyFacilityFilter"
-          }
-        }
-      },
-      "ApiResponseListPrtyFacilityDto": {
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean"
-          },
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PrtyFacilityDto"
-            }
-          },
-          "meta": {}
-        }
-      },
       "PrtyCountryCreateRequest": {
         "type": "object",
         "properties": {
@@ -3414,15 +3984,344 @@
           "meta": {}
         }
       },
-      "PrtyUnitImageDocuDocumentLinkRequest": {
+      "CodeValueTypeCreateRequest": {
         "type": "object",
         "properties": {
-          "docuDocumentId": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "color": {
+            "type": "string"
+          }
+        },
+        "required": ["category", "type"]
+      },
+      "CodeValueTypeFilter": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "category": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          }
+        }
+      },
+      "CodeValueTypePageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/CodeValueTypeFilter"
+          }
+        }
+      },
+      "ApiResponseListCodeValueTypeDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeValueTypeDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "DocuFolderCreateRequest": {
+        "type": "object",
+        "properties": {
+          "documentTypeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "parentFolderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "folderName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "folderPath": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          }
+        },
+        "required": ["entityId", "folderName"]
+      },
+      "DocuFolderFilter": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "parentFolderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documentTypeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "folderName": {
+            "type": "string"
+          }
+        },
+        "required": ["entityId"]
+      },
+      "DocuFolderPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/DocuFolderFilter"
+          }
+        },
+        "required": ["filter"]
+      },
+      "ApiResponseListDocuFolderDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocuFolderDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "DocuDocumentCreateRequest": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "folderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documentTypeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uploadedByUserId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "filePath": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mimeType": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["entityId", "fileName", "filePath", "fileSize", "mimeType"]
+      },
+      "DocuDocumentFilter": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "folderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documentTypeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uploadedByUserId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          }
+        },
+        "required": ["entityId"]
+      },
+      "DocuDocumentPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/DocuDocumentFilter"
+          }
+        },
+        "required": ["filter"]
+      },
+      "ApiResponseListDocuDocumentDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocuDocumentDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "DocuDocumentMoveFolderRequest": {
+        "type": "object",
+        "properties": {
+          "folderId": {
             "type": "integer",
             "format": "int64"
           }
-        },
-        "required": ["docuDocumentId"]
+        }
+      },
+      "ApiResponseListLilyUserDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LilyUserDto"
+            }
+          },
+          "meta": {}
+        }
       },
       "ApiResponseVoid": {
         "type": "object",

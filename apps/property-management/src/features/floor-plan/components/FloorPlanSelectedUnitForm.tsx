@@ -1,7 +1,8 @@
 import {
-  Checkbox,
   Input,
   Label,
+  RadioGroup,
+  RadioGroupItem,
   Select,
   SelectContent,
   SelectItem,
@@ -9,7 +10,12 @@ import {
   SelectValue,
 } from "@repo/ui";
 import { MousePointer2 } from "lucide-react";
-import type { BlockData, BlockUnitData, UnitStatus } from "../floor-plan.types";
+import type {
+  BlockData,
+  BlockUnitData,
+  UnitBookingMode,
+  UnitStatus,
+} from "../floor-plan.types";
 import { FloorPlanUnitTypeCombobox } from "./FloorPlanUnitTypeCombobox";
 import { cn } from "@property-management/lib/cn";
 
@@ -45,7 +51,9 @@ export function FloorPlanSelectedUnitForm({
           <MousePointer2 className="size-5 text-stone-400" />
         </div>
         <div>
-          <p className="text-sm font-medium text-stone-700">No block selected</p>
+          <p className="text-sm font-medium text-stone-700">
+            No block selected
+          </p>
           <p className="mt-1 text-xs text-stone-400">
             Click a block to edit, or drag blocks to move them. Use{" "}
             <kbd className="rounded border border-stone-200 bg-stone-50 px-1 py-0.5 font-mono text-[10px]">
@@ -112,8 +120,8 @@ export function FloorPlanSelectedUnitForm({
           />
           {lockTypeAndStatus ? (
             <p className="text-[11px] text-stone-500">
-              Same code on multiple blocks shares one unit — type and status can only be changed
-              when a single block uses this code.
+              Same code on multiple blocks shares one unit — type and status can
+              only be changed when a single block uses this code.
             </p>
           ) : null}
         </div>
@@ -207,35 +215,34 @@ export function FloorPlanSelectedUnitForm({
         <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
           Options
         </p>
-        <div className="flex flex-col gap-2.5">
-          <label className="flex items-center gap-2.5 text-sm text-stone-700">
-            <Checkbox
-              checked={form.is_reservable}
-              onCheckedChange={(v) =>
-                updateGroupUnitData({ is_reservable: v === true })
-              }
-            />
-            Reservable
-          </label>
-          <label className="flex items-center gap-2.5 text-sm text-stone-700">
-            <Checkbox
-              checked={form.is_bookable}
-              onCheckedChange={(v) =>
-                updateGroupUnitData({ is_bookable: v === true })
-              }
-            />
-            Bookable
-          </label>
-          <label className="flex items-center gap-2.5 text-sm text-stone-700">
-            <Checkbox
-              checked={form.need_approval}
-              onCheckedChange={(v) =>
-                updateGroupUnitData({ need_approval: v === true })
-              }
-            />
-            Needs approval
-          </label>
-        </div>
+        <RadioGroup
+          value={form.booking_mode}
+          onValueChange={(value) =>
+            updateGroupUnitData({
+              booking_mode: value as UnitBookingMode,
+            })
+          }
+          className="flex flex-col gap-2.5"
+        >
+          <div className="flex items-center gap-2.5">
+            <RadioGroupItem value="bookable" id="fp-booking-bookable" />
+            <Label
+              htmlFor="fp-booking-bookable"
+              className="cursor-pointer font-normal text-sm text-stone-700"
+            >
+              Bookable
+            </Label>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <RadioGroupItem value="rentable" id="fp-booking-rentable" />
+            <Label
+              htmlFor="fp-booking-rentable"
+              className="cursor-pointer font-normal text-sm text-stone-700"
+            >
+              Rentable
+            </Label>
+          </div>
+        </RadioGroup>
         <div className="space-y-1">
           <Label className="text-xs">Status</Label>
           <Select
@@ -265,6 +272,37 @@ export function FloorPlanSelectedUnitForm({
               ))}
             </SelectContent>
           </Select>
+        </div>
+        <div className="space-y-2 pt-1">
+          <Label className="text-sm font-normal text-stone-700">
+            Is this unit a facility area?
+          </Label>
+          <RadioGroup
+            value={form.is_facility ? "yes" : "no"}
+            onValueChange={(value) =>
+              updateGroupUnitData({ is_facility: value === "yes" })
+            }
+            className="flex flex-row flex-wrap gap-4"
+          >
+            <div className="flex items-center gap-2">
+              <RadioGroupItem value="yes" id="fp-facility-yes" />
+              <Label
+                htmlFor="fp-facility-yes"
+                className="cursor-pointer font-normal text-sm text-stone-700"
+              >
+                Yes
+              </Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <RadioGroupItem value="no" id="fp-facility-no" />
+              <Label
+                htmlFor="fp-facility-no"
+                className="cursor-pointer font-normal text-sm text-stone-700"
+              >
+                No
+              </Label>
+            </div>
+          </RadioGroup>
         </div>
       </div>
 

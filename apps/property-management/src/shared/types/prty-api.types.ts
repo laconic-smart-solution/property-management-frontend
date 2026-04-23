@@ -127,6 +127,10 @@ export type PrtyUnitDto = {
   reservable?: boolean;
   bookable?: boolean;
   needApproval?: boolean;
+  /** Mutually exclusive with {@link bookable} in normal use; persisted by API. */
+  rentable?: boolean;
+  /** When true, this unit represents a facility area (vs standard bookable/rentable space). */
+  facility?: boolean;
   status?: UnitStatusDto;
 };
 
@@ -160,6 +164,48 @@ export type PrtyUnitTypePageRequest = {
   sortBy?: string;
   sortOrder?: PrtySortOrderDto;
   filter?: PrtyUnitTypeFilter;
+};
+
+/** Code-value category used for configurable unit types (`/api/v1/code-value-types`). */
+export const PRTY_CODE_VALUE_CATEGORY_UNIT_TYPE = "UNIT_TYPE" as const;
+
+export type CodeValueTypeDto = {
+  id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  organizationId?: number;
+  category?: string;
+  type?: string;
+  color?: string;
+};
+
+export type CodeValueTypeFilter = {
+  organizationId?: number;
+  category?: string;
+  type?: string;
+  color?: string;
+};
+
+export type CodeValueTypePageRequest = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: PrtySortOrderDto;
+  filter?: CodeValueTypeFilter;
+};
+
+export type CodeValueTypeCreateRequest = {
+  organizationId?: number;
+  category: string;
+  type: string;
+  color?: string;
+};
+
+export type CodeValueTypeUpdateRequest = {
+  organizationId?: number;
+  category: string;
+  type: string;
+  color?: string;
 };
 
 export type PrtyFacilityDto = {
@@ -280,7 +326,9 @@ export type PrtyUnitCreateRequest = {
   availableToTime?: string;
   reservable: boolean;
   bookable: boolean;
+  rentable: boolean;
   needApproval: boolean;
+  facility: boolean;
   status: UnitStatusDto;
 };
 
@@ -298,7 +346,9 @@ export type PrtyUnitUpdateRequest = {
   availableToTime?: string;
   reservable: boolean;
   bookable: boolean;
+  rentable: boolean;
   needApproval: boolean;
+  facility: boolean;
   status: UnitStatusDto;
 };
 

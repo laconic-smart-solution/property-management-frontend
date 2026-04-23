@@ -17,6 +17,7 @@ export {
 } from "./components/ui/confirm-alert-modal";
 export { Button, buttonVariants, type ButtonProps } from "./components/ui/button";
 export { Checkbox } from "./components/ui/checkbox";
+export { RadioGroup, RadioGroupItem } from "./components/ui/radio-group";
 export {
   Command,
   CommandEmpty,

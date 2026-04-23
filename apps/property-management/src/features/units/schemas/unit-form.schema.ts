@@ -20,9 +20,9 @@ export const unitFormSchema = z.object({
   minimumReservationTimeHours: optionalNumberField,
   availableFromTime: z.string().trim().optional(),
   availableToTime: z.string().trim().optional(),
-  reservable: z.boolean(),
-  bookable: z.boolean(),
-  needApproval: z.boolean(),
+  /** Mutually exclusive booking mode; mapped to API `bookable` / `rentable`. */
+  usageMode: z.enum(["bookable", "rentable"]),
+  facility: z.boolean(),
   status: z.enum(["AVAILABLE", "MAINTENANCE", "DISABLED"]),
 });
 

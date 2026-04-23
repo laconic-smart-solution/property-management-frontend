@@ -167,8 +167,10 @@ export function createDocumentApis(options: {
   const fileOrigin = options.fileApiOrigin.replace(/\/$/, "");
   const docuOrigin = options.docuApiOrigin.replace(/\/$/, "");
   const fileBase = `${fileOrigin}/api/v1/image`;
-  const docuBase = `${docuOrigin}/api/docu/v1/documents`;
-  const folderBase = `${docuOrigin}/api/docu/v1/folders`;
+
+  const docuBase = `${docuOrigin}/v1/api/docu/documents`;
+  const folderBase = `${docuOrigin}/v1/api/docu/folders`;
+
 
   return {
     async uploadFile(file, onProgress) {

@@ -20,7 +20,7 @@ export type ExploreSpace = {
   projectName: string;
   buildingName: string;
   floorLabel: string;
-  /** Display label for unit type (from /unit-types or legacy enum) */
+  /** Display label for unit type (from code-value-types with category UNIT_TYPE, or legacy enum) */
   type: string;
   unitTypeId?: number;
   /** Color from unit type API (e.g. hex) */

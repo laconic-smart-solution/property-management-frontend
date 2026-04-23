@@ -27,7 +27,7 @@ function rejectAsEnvelopeError(response: AxiosResponse): Promise<never> {
 }
 
 export const tnntClient: AxiosInstance = axios.create({
-  baseURL: `${baseURL}/api/tnnt/v1`,
+  baseURL: `${baseURL}/api/v1/tnnt`,
   headers: { "Content-Type": "application/json" },
 });
 
@@ -52,7 +52,8 @@ tnntClient.interceptors.request.use((config) => {
   const token = tnntAuthToken ?? getAccessToken();
   if (token) {
     config.headers = config.headers ?? {};
-    (config.headers as Record<string, string>).Authorization = `Bearer ${token}`;
+    (config.headers as Record<string, string>).Authorization =
+      `Bearer ${token}`;
   }
   return config;
 });

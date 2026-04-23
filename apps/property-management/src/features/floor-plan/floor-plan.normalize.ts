@@ -1,5 +1,10 @@
 import { UNIT_TYPE_COLORS } from "./floor-plan.constants";
-import type { BlockData, BlockUnitData, LegacyUnitType } from "./floor-plan.types";
+import type {
+  BlockData,
+  BlockUnitData,
+  LegacyUnitType,
+  UnitBookingMode,
+} from "./floor-plan.types";
 
 function toTimeInputValue(v: unknown): string | undefined {
   if (typeof v !== "string") return undefined;
@@ -12,9 +17,24 @@ function coerceBool(v: unknown, fallback: boolean): boolean {
   return typeof v === "boolean" ? v : fallback;
 }
 
+function coerceBookingMode(o: Record<string, unknown>): UnitBookingMode {
+  const bm = o.booking_mode;
+  if (bm === "bookable" || bm === "rentable") return bm;
+  const rentableApi = coerceBool(o.rentable, false);
+  if (rentableApi) return "rentable";
+  if (coerceBool(o.is_bookable, false)) return "bookable";
+  return "rentable";
+}
+
 function coerceStatus(v: unknown): BlockUnitData["status"] {
   if (v === "AVAILABLE" || v === "MAINTENANCE" || v === "DISABLED") return v;
   return "AVAILABLE";
+}
+
+function coerceFacility(o: Record<string, unknown>): boolean {
+  if (typeof o.is_facility === "boolean") return o.is_facility;
+  if (typeof o.facility === "boolean") return o.facility;
+  return false;
 }
 
 /**
@@ -36,9 +56,9 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
       : Math.max(0, Number(o.minimum_reservation_time_hours) || 0);
   const available_from_time = toTimeInputValue(o.available_from_time);
   const available_to_time = toTimeInputValue(o.available_to_time);
-  const is_reservable = coerceBool(o.is_reservable, false);
-  const is_bookable = coerceBool(o.is_bookable, false);
-  const need_approval = coerceBool(o.need_approval, false);
+  const booking_mode = coerceBookingMode(o);
+  const need_approval = coerceBool(o.need_approval, true);
+  const is_facility = coerceFacility(o);
   const status = coerceStatus(o.status);
 
   const unitTypeIdRaw = o.unitTypeId;
@@ -71,8 +91,8 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
       minimum_reservation_time_hours,
       available_from_time,
       available_to_time,
-      is_reservable,
-      is_bookable,
+      booking_mode,
+      is_facility,
       need_approval,
       status,
     };
@@ -91,8 +111,8 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
     capacity,
     price_per_minute,
     minimum_reservation_time_hours,
-    is_reservable,
-    is_bookable,
+    booking_mode,
+    is_facility,
     need_approval,
     status,
   };
@@ -108,9 +128,9 @@ function emptyNormalizedUnitData(): BlockUnitData {
     minimum_reservation_time_hours: undefined,
     available_from_time: "",
     available_to_time: "",
-    is_reservable: false,
-    is_bookable: false,
-    need_approval: false,
+    booking_mode: "bookable",
+    is_facility: false,
+    need_approval: true,
     status: "AVAILABLE",
   };
 }

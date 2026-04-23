@@ -92,9 +92,14 @@ export function FloorPlanTab({ floor, buildingId, units = [] }: FloorPlanTabProp
               base?.minimum_reservation_time_hours,
             available_from_time: fromTime || base?.available_from_time || "",
             available_to_time: toTime || base?.available_to_time || "",
-            is_reservable: unit.reservable ?? base?.is_reservable ?? false,
-            is_bookable: unit.bookable ?? base?.is_bookable ?? false,
-            need_approval: unit.needApproval ?? base?.need_approval ?? false,
+            booking_mode:
+              unit.rentable === true
+                ? "rentable"
+                : unit.bookable === true
+                  ? "bookable"
+                  : base?.booking_mode ?? "bookable",
+            is_facility: unit.facility ?? base?.is_facility ?? false,
+            need_approval: true,
             status: (unit.status ?? base?.status ?? "AVAILABLE") as
               | "AVAILABLE"
               | "MAINTENANCE"

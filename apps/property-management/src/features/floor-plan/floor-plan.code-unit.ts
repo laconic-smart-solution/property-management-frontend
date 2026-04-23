@@ -33,9 +33,9 @@ function emptyUnitData(): BlockUnitData {
     price_per_minute: 0,
     available_from_time: "",
     available_to_time: "",
-    is_reservable: false,
-    is_bookable: false,
-    need_approval: false,
+    booking_mode: "bookable",
+    is_facility: false,
+    need_approval: true,
     status: "AVAILABLE",
   };
 }
