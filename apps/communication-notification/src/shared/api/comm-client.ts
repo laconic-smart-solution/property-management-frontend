@@ -1,5 +1,8 @@
 import { getAccessToken } from "@repo/auth-shared";
-import { attach401RefreshInterceptor } from "@repo/auth-ui";
+import {
+  attach401RefreshInterceptor,
+  attachOrganizationIdInterceptor,
+} from "@repo/auth-ui";
 import { appEnv } from "@repo/config/public-env";
 import axios, {
   AxiosError,
@@ -57,6 +60,8 @@ commClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+attachOrganizationIdInterceptor(commClient);
 
 attach401RefreshInterceptor(commClient, {
   onAccessTokenUpdated: (accessToken) => {

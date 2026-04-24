@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getAccessToken } from "@repo/auth-shared";
+import { attachOrganizationIdInterceptor } from "@repo/auth-ui";
 import { appEnv } from "@repo/config/public-env";
 import type {
   CustomerAssistantEnvelope,
@@ -20,6 +21,8 @@ bookingAssistantClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+attachOrganizationIdInterceptor(bookingAssistantClient);
 
 export const customerAssistantService = {
   askBookingAssistant: async (

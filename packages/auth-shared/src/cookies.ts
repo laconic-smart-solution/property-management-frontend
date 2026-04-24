@@ -1,6 +1,7 @@
 import Cookies from "js-cookie";
 import {
   AUTH_COOKIE_ACCESS,
+  AUTH_COOKIE_ORGANIZATION_ID,
   AUTH_COOKIE_REFRESH,
   AUTH_COOKIE_USER,
 } from "./constants";
@@ -57,10 +58,27 @@ export function writeAuthSession(
   }
 }
 
+export function readOrganizationIdFromCookie(): string | undefined {
+  return Cookies.get(AUTH_COOKIE_ORGANIZATION_ID);
+}
+
+export function writeOrganizationIdToCookie(
+  id: string,
+  options: CookieAttributeOptions = {},
+): void {
+  const opts = { ...defaultCookieOptions, ...options };
+  Cookies.set(AUTH_COOKIE_ORGANIZATION_ID, id, opts);
+}
+
+export function clearOrganizationIdCookie(path = "/"): void {
+  Cookies.remove(AUTH_COOKIE_ORGANIZATION_ID, { path });
+}
+
 export function clearAuthCookies(path = "/"): void {
   Cookies.remove(AUTH_COOKIE_ACCESS, { path });
   Cookies.remove(AUTH_COOKIE_REFRESH, { path });
   Cookies.remove(AUTH_COOKIE_USER, { path });
+  Cookies.remove(AUTH_COOKIE_ORGANIZATION_ID, { path });
 }
 
 export function isAuthenticatedFromCookies(): boolean {

@@ -16,11 +16,13 @@
     "@repo/auth-ui": "workspace:*",
     "@repo/booking-reservation": "workspace:*",
     "@repo/communication-notification": "workspace:*",
+    "@repo/config": "workspace:*",
     "@repo/document-manager": "workspace:*",
     "@repo/maintenance-service": "workspace:*",
     "@repo/property-management": "workspace:*",
     "@repo/tenant-management": "workspace:*",
     "@repo/ui": "workspace:*",
+    "axios": "^1.14.0",
     "lucide-react": "^0.487.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -28,7 +30,6 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@repo/config": "workspace:*",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.4.1",

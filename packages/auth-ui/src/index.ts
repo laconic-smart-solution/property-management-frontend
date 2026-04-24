@@ -1,3 +1,4 @@
+export { attachOrganizationIdInterceptor } from "./api/attach-organization-id";
 export {
   attach401RefreshInterceptor,
   type Attach401RefreshOptions,

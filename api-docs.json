@@ -104,10 +104,103 @@
         }
       }
     },
+    "/api/v1/user-profiles/{id}": {
+      "get": {
+        "tags": ["user-profile-controller"],
+        "operationId": "getById_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLilyUserProfileDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["user-profile-controller"],
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LilyUserProfileUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLilyUserProfileDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["user-profile-controller"],
+        "operationId": "delete_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/prty/units/{id}": {
       "get": {
         "tags": ["prty-unit-controller"],
-        "operationId": "getById_1",
+        "operationId": "getById_2",
         "parameters": [
           {
             "name": "id",
@@ -134,7 +227,7 @@
       },
       "put": {
         "tags": ["prty-unit-controller"],
-        "operationId": "update_1",
+        "operationId": "update_2",
         "parameters": [
           {
             "name": "id",
@@ -171,7 +264,7 @@
       },
       "delete": {
         "tags": ["prty-unit-controller"],
-        "operationId": "delete_1",
+        "operationId": "delete_2",
         "parameters": [
           {
             "name": "id",
@@ -200,7 +293,7 @@
     "/api/v1/prty/unit-images/{id}": {
       "get": {
         "tags": ["prty-unit-image-controller"],
-        "operationId": "getById_2",
+        "operationId": "getById_3",
         "parameters": [
           {
             "name": "id",
@@ -227,7 +320,7 @@
       },
       "put": {
         "tags": ["prty-unit-image-controller"],
-        "operationId": "update_2",
+        "operationId": "update_3",
         "parameters": [
           {
             "name": "id",
@@ -264,7 +357,7 @@
       },
       "delete": {
         "tags": ["prty-unit-image-controller"],
-        "operationId": "delete_2",
+        "operationId": "delete_3",
         "parameters": [
           {
             "name": "id",
@@ -293,7 +386,7 @@
     "/api/v1/prty/projects/{id}": {
       "get": {
         "tags": ["prty-project-controller"],
-        "operationId": "getById_3",
+        "operationId": "getById_4",
         "parameters": [
           {
             "name": "id",
@@ -320,7 +413,7 @@
       },
       "put": {
         "tags": ["prty-project-controller"],
-        "operationId": "update_3",
+        "operationId": "update_4",
         "parameters": [
           {
             "name": "id",
@@ -357,7 +450,7 @@
       },
       "delete": {
         "tags": ["prty-project-controller"],
-        "operationId": "delete_3",
+        "operationId": "delete_4",
         "parameters": [
           {
             "name": "id",
@@ -386,7 +479,7 @@
     "/api/v1/prty/floors/{id}": {
       "get": {
         "tags": ["prty-floor-controller"],
-        "operationId": "getById_4",
+        "operationId": "getById_5",
         "parameters": [
           {
             "name": "id",
@@ -413,7 +506,7 @@
       },
       "put": {
         "tags": ["prty-floor-controller"],
-        "operationId": "update_4",
+        "operationId": "update_5",
         "parameters": [
           {
             "name": "id",
@@ -450,7 +543,7 @@
       },
       "delete": {
         "tags": ["prty-floor-controller"],
-        "operationId": "delete_4",
+        "operationId": "delete_5",
         "parameters": [
           {
             "name": "id",
@@ -479,7 +572,7 @@
     "/api/v1/prty/countries/{id}": {
       "get": {
         "tags": ["prty-country-controller"],
-        "operationId": "getById_5",
+        "operationId": "getById_6",
         "parameters": [
           {
             "name": "id",
@@ -506,7 +599,7 @@
       },
       "put": {
         "tags": ["prty-country-controller"],
-        "operationId": "update_5",
+        "operationId": "update_6",
         "parameters": [
           {
             "name": "id",
@@ -543,7 +636,7 @@
       },
       "delete": {
         "tags": ["prty-country-controller"],
-        "operationId": "delete_5",
+        "operationId": "delete_6",
         "parameters": [
           {
             "name": "id",
@@ -572,7 +665,7 @@
     "/api/v1/prty/cities/{id}": {
       "get": {
         "tags": ["prty-city-controller"],
-        "operationId": "getById_6",
+        "operationId": "getById_7",
         "parameters": [
           {
             "name": "id",
@@ -599,7 +692,7 @@
       },
       "put": {
         "tags": ["prty-city-controller"],
-        "operationId": "update_6",
+        "operationId": "update_7",
         "parameters": [
           {
             "name": "id",
@@ -636,7 +729,7 @@
       },
       "delete": {
         "tags": ["prty-city-controller"],
-        "operationId": "delete_6",
+        "operationId": "delete_7",
         "parameters": [
           {
             "name": "id",
@@ -665,7 +758,7 @@
     "/api/v1/prty/buildings/{id}": {
       "get": {
         "tags": ["prty-building-controller"],
-        "operationId": "getById_7",
+        "operationId": "getById_8",
         "parameters": [
           {
             "name": "id",
@@ -692,7 +785,7 @@
       },
       "put": {
         "tags": ["prty-building-controller"],
-        "operationId": "update_7",
+        "operationId": "update_8",
         "parameters": [
           {
             "name": "id",
@@ -729,99 +822,6 @@
       },
       "delete": {
         "tags": ["prty-building-controller"],
-        "operationId": "delete_7",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/code-value-types/{id}": {
-      "get": {
-        "tags": ["code-value-type-controller"],
-        "operationId": "getById_8",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseCodeValueTypeDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": ["code-value-type-controller"],
-        "operationId": "update_8",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CodeValueTypeUpdateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseCodeValueTypeDto"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": ["code-value-type-controller"],
         "operationId": "delete_8",
         "parameters": [
           {
@@ -848,10 +848,103 @@
         }
       }
     },
-    "/api/docu/v1/folders/{id}": {
+    "/api/v1/organizations/{id}": {
+      "get": {
+        "tags": ["organization-controller"],
+        "operationId": "getById_9",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOrganizationDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["organization-controller"],
+        "operationId": "update_9",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOrganizationDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["organization-controller"],
+        "operationId": "delete_9",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/docu/folders/{id}": {
       "get": {
         "tags": ["docu-folder-controller"],
-        "operationId": "getById_9",
+        "operationId": "getById_10",
         "parameters": [
           {
             "name": "id",
@@ -878,7 +971,7 @@
       },
       "put": {
         "tags": ["docu-folder-controller"],
-        "operationId": "update_9",
+        "operationId": "update_10",
         "parameters": [
           {
             "name": "id",
@@ -915,7 +1008,7 @@
       },
       "delete": {
         "tags": ["docu-folder-controller"],
-        "operationId": "delete_9",
+        "operationId": "delete_10",
         "parameters": [
           {
             "name": "id",
@@ -941,10 +1034,10 @@
         }
       }
     },
-    "/api/docu/v1/documents/{id}": {
+    "/api/v1/docu/documents/{id}": {
       "get": {
         "tags": ["Documents"],
-        "operationId": "getById_10",
+        "operationId": "getById_11",
         "parameters": [
           {
             "name": "id",
@@ -971,7 +1064,7 @@
       },
       "put": {
         "tags": ["Documents"],
-        "operationId": "update_10",
+        "operationId": "update_11",
         "parameters": [
           {
             "name": "id",
@@ -1008,7 +1101,100 @@
       },
       "delete": {
         "tags": ["Documents"],
-        "operationId": "delete_10",
+        "operationId": "delete_11",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/code-value-types/{id}": {
+      "get": {
+        "tags": ["code-value-type-controller"],
+        "operationId": "getById_12",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCodeValueTypeDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["code-value-type-controller"],
+        "operationId": "update_12",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeValueTypeUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCodeValueTypeDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["code-value-type-controller"],
+        "operationId": "delete_12",
         "parameters": [
           {
             "name": "id",
@@ -1078,10 +1264,54 @@
         }
       }
     },
+    "/api/v1/user-profiles": {
+      "get": {
+        "tags": ["user-profile-controller"],
+        "operationId": "getAll_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListLilyUserProfileDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["user-profile-controller"],
+        "operationId": "create_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LilyUserProfileCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLilyUserProfileDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/prty/units": {
       "get": {
         "tags": ["prty-unit-controller"],
-        "operationId": "getAll_1",
+        "operationId": "getAll_2",
         "responses": {
           "200": {
             "description": "OK",
@@ -1097,7 +1327,7 @@
       },
       "post": {
         "tags": ["prty-unit-controller"],
-        "operationId": "create_1",
+        "operationId": "create_2",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1153,7 +1383,7 @@
     "/api/v1/prty/unit-images": {
       "get": {
         "tags": ["prty-unit-image-controller"],
-        "operationId": "getAll_2",
+        "operationId": "getAll_3",
         "responses": {
           "200": {
             "description": "OK",
@@ -1169,7 +1399,7 @@
       },
       "post": {
         "tags": ["prty-unit-image-controller"],
-        "operationId": "create_2",
+        "operationId": "create_3",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1225,7 +1455,7 @@
     "/api/v1/prty/projects": {
       "get": {
         "tags": ["prty-project-controller"],
-        "operationId": "getAll_3",
+        "operationId": "getAll_4",
         "responses": {
           "200": {
             "description": "OK",
@@ -1241,7 +1471,7 @@
       },
       "post": {
         "tags": ["prty-project-controller"],
-        "operationId": "create_3",
+        "operationId": "create_4",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1325,7 +1555,7 @@
     "/api/v1/prty/floors": {
       "get": {
         "tags": ["prty-floor-controller"],
-        "operationId": "getAll_4",
+        "operationId": "getAll_5",
         "responses": {
           "200": {
             "description": "OK",
@@ -1341,7 +1571,7 @@
       },
       "post": {
         "tags": ["prty-floor-controller"],
-        "operationId": "create_4",
+        "operationId": "create_5",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1397,7 +1627,7 @@
     "/api/v1/prty/countries": {
       "get": {
         "tags": ["prty-country-controller"],
-        "operationId": "getAll_5",
+        "operationId": "getAll_6",
         "responses": {
           "200": {
             "description": "OK",
@@ -1413,7 +1643,7 @@
       },
       "post": {
         "tags": ["prty-country-controller"],
-        "operationId": "create_5",
+        "operationId": "create_6",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1469,7 +1699,7 @@
     "/api/v1/prty/cities": {
       "get": {
         "tags": ["prty-city-controller"],
-        "operationId": "getAll_6",
+        "operationId": "getAll_7",
         "responses": {
           "200": {
             "description": "OK",
@@ -1485,7 +1715,7 @@
       },
       "post": {
         "tags": ["prty-city-controller"],
-        "operationId": "create_6",
+        "operationId": "create_7",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1541,7 +1771,7 @@
     "/api/v1/prty/buildings": {
       "get": {
         "tags": ["prty-building-controller"],
-        "operationId": "getAll_7",
+        "operationId": "getAll_8",
         "responses": {
           "200": {
             "description": "OK",
@@ -1557,7 +1787,7 @@
       },
       "post": {
         "tags": ["prty-building-controller"],
-        "operationId": "create_7",
+        "operationId": "create_8",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1610,17 +1840,17 @@
         }
       }
     },
-    "/api/v1/code-value-types": {
+    "/api/v1/organizations": {
       "get": {
-        "tags": ["code-value-type-controller"],
-        "operationId": "getAll_8",
+        "tags": ["organization-controller"],
+        "operationId": "getAll_9",
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListCodeValueTypeDto"
+                  "$ref": "#/components/schemas/ApiResponseListOrganizationDto"
                 }
               }
             }
@@ -1628,13 +1858,13 @@
         }
       },
       "post": {
-        "tags": ["code-value-type-controller"],
-        "operationId": "create_8",
+        "tags": ["organization-controller"],
+        "operationId": "create_9",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CodeValueTypeCreateRequest"
+                "$ref": "#/components/schemas/OrganizationCreateRequest"
               }
             }
           },
@@ -1646,7 +1876,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseCodeValueTypeDto"
+                  "$ref": "#/components/schemas/ApiResponseOrganizationDto"
                 }
               }
             }
@@ -1654,15 +1884,15 @@
         }
       }
     },
-    "/api/v1/code-value-types/pageable": {
+    "/api/v1/organizations/pageable": {
       "post": {
-        "tags": ["code-value-type-controller"],
+        "tags": ["organization-controller"],
         "operationId": "pageable_7",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CodeValueTypePageRequest"
+                "$ref": "#/components/schemas/OrganizationPageRequest"
               }
             }
           },
@@ -1674,7 +1904,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseListCodeValueTypeDto"
+                  "$ref": "#/components/schemas/ApiResponseListOrganizationDto"
                 }
               }
             }
@@ -1682,10 +1912,86 @@
         }
       }
     },
-    "/api/docu/v1/folders": {
+    "/api/v1/image/file": {
+      "get": {
+        "tags": ["Image files"],
+        "summary": "Download by stored relative path",
+        "description": "Query param `image` is the file-service `relativePath` from upload (e.g. UUID filename or `folder/uuid.ext`), not an arbitrary label.",
+        "operationId": "download",
+        "parameters": [
+          {
+            "name": "image",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Image files"],
+        "summary": "Upload image/binary to file-service (same pipeline as document upload; no DB row)",
+        "operationId": "upload",
+        "parameters": [
+          {
+            "name": "folderPath",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": ["file"]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseImageFileUploadResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/docu/folders": {
       "get": {
         "tags": ["docu-folder-controller"],
-        "operationId": "getAll_9",
+        "operationId": "getAll_10",
         "parameters": [
           {
             "name": "entityId",
@@ -1720,7 +2026,7 @@
       },
       "post": {
         "tags": ["docu-folder-controller"],
-        "operationId": "create_9",
+        "operationId": "create_10",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1745,7 +2051,7 @@
         }
       }
     },
-    "/api/docu/v1/folders/pageable": {
+    "/api/v1/docu/folders/pageable": {
       "post": {
         "tags": ["docu-folder-controller"],
         "operationId": "pageable_8",
@@ -1773,10 +2079,10 @@
         }
       }
     },
-    "/api/docu/v1/documents": {
+    "/api/v1/docu/documents": {
       "get": {
         "tags": ["Documents"],
-        "operationId": "getAll_10",
+        "operationId": "getAll_11",
         "parameters": [
           {
             "name": "entityId",
@@ -1811,7 +2117,7 @@
       },
       "post": {
         "tags": ["Documents"],
-        "operationId": "create_10",
+        "operationId": "create_11",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1836,7 +2142,7 @@
         }
       }
     },
-    "/api/docu/v1/documents/upload": {
+    "/api/v1/docu/documents/upload": {
       "post": {
         "tags": ["Documents"],
         "summary": "Upload file to file-service (REST), then save document metadata",
@@ -1926,7 +2232,7 @@
         }
       }
     },
-    "/api/docu/v1/documents/pageable": {
+    "/api/v1/docu/documents/pageable": {
       "post": {
         "tags": ["Documents"],
         "operationId": "pageable_9",
@@ -1954,7 +2260,264 @@
         }
       }
     },
-    "/api/docu/v1/documents/{id}/move-folder": {
+    "/api/v1/comm/notifications/{id}/read": {
+      "post": {
+        "tags": ["Communication Notifications"],
+        "summary": "Mark one notification as read",
+        "operationId": "markRead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommNotificationReadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCommNotificationDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comm/notifications/read-all": {
+      "post": {
+        "tags": ["Communication Notifications"],
+        "summary": "Mark all notifications as read",
+        "operationId": "markAllRead",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommNotificationReadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCommNotificationReadAllResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comm/notifications/pageable": {
+      "post": {
+        "tags": ["Communication Notifications"],
+        "summary": "List communication notifications (paginated)",
+        "operationId": "page",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommNotificationPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommNotificationDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/code-value-types": {
+      "get": {
+        "tags": ["code-value-type-controller"],
+        "operationId": "getAll_12",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCodeValueTypeDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["code-value-type-controller"],
+        "operationId": "create_12",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeValueTypeCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCodeValueTypeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/code-value-types/pageable": {
+      "post": {
+        "tags": ["code-value-type-controller"],
+        "operationId": "pageable_10",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeValueTypePageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCodeValueTypeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings": {
+      "post": {
+        "tags": ["Bookings — customer"],
+        "summary": "Submit customer booking (floor-plan slots)",
+        "operationId": "submit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerBookingSubmitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerBookingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/customer-bookings/pageable": {
+      "post": {
+        "tags": ["Bookings — customer admin"],
+        "summary": "List customer bookings for admin (paginated)",
+        "operationId": "page_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerBookingAdminPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCustomerBookingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/ai/customer-assistant": {
+      "post": {
+        "tags": ["Bookings — AI assistant"],
+        "summary": "Ask AI assistant about my booking information",
+        "operationId": "askBookingAssistant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerBookingAiAssistantAskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerBookingAiAssistantAnswerResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/docu/documents/{id}/move-folder": {
       "patch": {
         "tags": ["Documents"],
         "operationId": "moveFolder",
@@ -1993,6 +2556,152 @@
         }
       }
     },
+    "/api/v1/bookings/my/{id}": {
+      "get": {
+        "tags": ["Bookings — customer"],
+        "summary": "Get one of my customer bookings by id",
+        "operationId": "myBookingById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerBookingDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["Bookings — customer"],
+        "summary": "Edit my booking date and slots by id",
+        "operationId": "editMyBookingById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "PMS-Time-Zone",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerBookingEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerBookingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/my/{id}/cancel": {
+      "patch": {
+        "tags": ["Bookings — customer"],
+        "summary": "Cancel my booking by id",
+        "operationId": "cancelMyBookingById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerBookingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/customer-bookings/{id}/status": {
+      "patch": {
+        "tags": ["Bookings — customer admin"],
+        "summary": "Admin approves or rejects a customer booking",
+        "operationId": "updateStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerBookingStatusUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerBookingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/auth/{authServerUserId}": {
       "get": {
         "tags": ["user-controller"],
@@ -2014,6 +2723,54 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseLilyUserDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/user-profiles/by-user/{userId}": {
+      "get": {
+        "tags": ["user-profile-controller"],
+        "operationId": "getByUserId",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLilyUserProfileDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/my": {
+      "get": {
+        "tags": ["Bookings — customer"],
+        "summary": "List my customer bookings",
+        "operationId": "myBookings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCustomerBookingDto"
                 }
               }
             }
@@ -2151,6 +2908,127 @@
           }
         }
       },
+      "LilyUserProfileUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "departmentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "passportNo": {
+            "type": "string"
+          },
+          "nationality": {
+            "type": "string"
+          },
+          "maintenanceWorkingHour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tenantCompanyName": {
+            "type": "string"
+          },
+          "tenantCompanyRegisNo": {
+            "type": "string"
+          },
+          "tenantTaxId": {
+            "type": "string"
+          },
+          "tenantCompanyContactPersonName": {
+            "type": "string"
+          },
+          "tenantCompanyContactPhNo": {
+            "type": "string"
+          },
+          "tenantBillingAddress": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseLilyUserProfileDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LilyUserProfileDto"
+          },
+          "meta": {}
+        }
+      },
+      "LilyUserProfileDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "departmentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "passportNo": {
+            "type": "string"
+          },
+          "nationality": {
+            "type": "string"
+          },
+          "maintenanceWorkingHour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tenantCompanyName": {
+            "type": "string"
+          },
+          "tenantCompanyRegisNo": {
+            "type": "string"
+          },
+          "tenantTaxId": {
+            "type": "string"
+          },
+          "tenantCompanyContactPersonName": {
+            "type": "string"
+          },
+          "tenantCompanyContactPhNo": {
+            "type": "string"
+          },
+          "tenantBillingAddress": {
+            "type": "string"
+          }
+        }
+      },
       "PrtyUnitUpdateRequest": {
         "type": "object",
         "properties": {
@@ -2175,16 +3053,20 @@
           },
           "capacity": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "minimum": 0
           },
           "totalAreaSqm": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0
           },
           "pricePerMinute": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0
           },
           "minimumReservationTimeHours": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0
           },
           "availableFromTime": {
             "type": "string"
@@ -2192,13 +3074,16 @@
           "availableToTime": {
             "type": "string"
           },
-          "reservable": {
+          "rentable": {
             "type": "boolean"
           },
           "bookable": {
             "type": "boolean"
           },
           "needApproval": {
+            "type": "boolean"
+          },
+          "facility": {
             "type": "boolean"
           },
           "status": {
@@ -2209,10 +3094,11 @@
         "required": [
           "bookable",
           "code",
+          "facility",
           "floorId",
           "name",
           "needApproval",
-          "reservable",
+          "rentable",
           "status",
           "unitTypeId"
         ]
@@ -2290,13 +3176,16 @@
           "availableToTime": {
             "type": "string"
           },
-          "reservable": {
+          "rentable": {
             "type": "boolean"
           },
           "bookable": {
             "type": "boolean"
           },
           "needApproval": {
+            "type": "boolean"
+          },
+          "facility": {
             "type": "boolean"
           },
           "status": {
@@ -2820,28 +3709,20 @@
           }
         }
       },
-      "CodeValueTypeUpdateRequest": {
+      "OrganizationUpdateRequest": {
         "type": "object",
         "properties": {
-          "organizationId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "category": {
+          "name": {
             "type": "string",
             "minLength": 1
           },
-          "type": {
-            "type": "string",
-            "minLength": 1
-          },
-          "color": {
+          "code": {
             "type": "string"
           }
         },
-        "required": ["category", "type"]
+        "required": ["name"]
       },
-      "ApiResponseCodeValueTypeDto": {
+      "ApiResponseOrganizationDto": {
         "type": "object",
         "properties": {
           "success": {
@@ -2855,12 +3736,12 @@
             "type": "string"
           },
           "data": {
-            "$ref": "#/components/schemas/CodeValueTypeDto"
+            "$ref": "#/components/schemas/OrganizationDto"
           },
           "meta": {}
         }
       },
-      "CodeValueTypeDto": {
+      "OrganizationDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -2875,17 +3756,10 @@
             "type": "string",
             "format": "date-time"
           },
-          "organizationId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "category": {
+          "name": {
             "type": "string"
           },
-          "type": {
-            "type": "string"
-          },
-          "color": {
+          "code": {
             "type": "string"
           }
         }
@@ -3107,6 +3981,76 @@
           }
         }
       },
+      "CodeValueTypeUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "color": {
+            "type": "string"
+          }
+        },
+        "required": ["category", "type"]
+      },
+      "ApiResponseCodeValueTypeDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CodeValueTypeDto"
+          },
+          "meta": {}
+        }
+      },
+      "CodeValueTypeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "category": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          }
+        }
+      },
       "LilyUserCreateRequest": {
         "type": "object",
         "properties": {
@@ -3144,6 +4088,54 @@
         },
         "required": ["email", "roleId"]
       },
+      "LilyUserProfileCreateRequest": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "departmentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "passportNo": {
+            "type": "string"
+          },
+          "nationality": {
+            "type": "string"
+          },
+          "maintenanceWorkingHour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tenantCompanyName": {
+            "type": "string"
+          },
+          "tenantCompanyRegisNo": {
+            "type": "string"
+          },
+          "tenantTaxId": {
+            "type": "string"
+          },
+          "tenantCompanyContactPersonName": {
+            "type": "string"
+          },
+          "tenantCompanyContactPhNo": {
+            "type": "string"
+          },
+          "tenantBillingAddress": {
+            "type": "string"
+          }
+        },
+        "required": ["userId"]
+      },
       "PrtyUnitCreateRequest": {
         "type": "object",
         "properties": {
@@ -3168,16 +4160,20 @@
           },
           "capacity": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "minimum": 0
           },
           "totalAreaSqm": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0
           },
           "pricePerMinute": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0
           },
           "minimumReservationTimeHours": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0
           },
           "availableFromTime": {
             "type": "string"
@@ -3185,13 +4181,16 @@
           "availableToTime": {
             "type": "string"
           },
-          "reservable": {
+          "rentable": {
             "type": "boolean"
           },
           "bookable": {
             "type": "boolean"
           },
           "needApproval": {
+            "type": "boolean"
+          },
+          "facility": {
             "type": "boolean"
           },
           "status": {
@@ -3202,10 +4201,11 @@
         "required": [
           "bookable",
           "code",
+          "facility",
           "floorId",
           "name",
           "needApproval",
-          "reservable",
+          "rentable",
           "status",
           "unitTypeId"
         ]
@@ -3241,10 +4241,13 @@
             "type": "integer",
             "format": "int32"
           },
-          "reservable": {
+          "rentable": {
             "type": "boolean"
           },
           "bookable": {
+            "type": "boolean"
+          },
+          "facility": {
             "type": "boolean"
           },
           "projectId": {
@@ -3984,47 +4987,33 @@
           "meta": {}
         }
       },
-      "CodeValueTypeCreateRequest": {
+      "OrganizationCreateRequest": {
         "type": "object",
         "properties": {
-          "organizationId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "category": {
+          "name": {
             "type": "string",
             "minLength": 1
           },
-          "type": {
-            "type": "string",
-            "minLength": 1
-          },
-          "color": {
+          "code": {
             "type": "string"
           }
         },
-        "required": ["category", "type"]
+        "required": ["name"]
       },
-      "CodeValueTypeFilter": {
+      "OrganizationFilter": {
         "type": "object",
         "properties": {
-          "organizationId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "category": {
+          "name": {
             "type": "string"
           },
-          "type": {
-            "type": "string"
-          },
-          "color": {
+          "code": {
             "type": "string"
           }
         }
       },
-      "CodeValueTypePageRequest": {
+      "OrganizationPageRequest": {
         "type": "object",
+        "description": "Pagination + filter body (POST /pageable)",
         "properties": {
           "pageNumber": {
             "type": "integer",
@@ -4045,11 +5034,11 @@
             "enum": ["ASC", "DESC"]
           },
           "filter": {
-            "$ref": "#/components/schemas/CodeValueTypeFilter"
+            "$ref": "#/components/schemas/OrganizationFilter"
           }
         }
       },
-      "ApiResponseListCodeValueTypeDto": {
+      "ApiResponseListOrganizationDto": {
         "type": "object",
         "properties": {
           "success": {
@@ -4065,10 +5054,46 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CodeValueTypeDto"
+              "$ref": "#/components/schemas/OrganizationDto"
             }
           },
           "meta": {}
+        }
+      },
+      "ApiResponseImageFileUploadResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ImageFileUploadResponse"
+          },
+          "meta": {}
+        }
+      },
+      "ImageFileUploadResponse": {
+        "type": "object",
+        "properties": {
+          "originalFileName": {
+            "type": "string"
+          },
+          "storedFileName": {
+            "type": "string"
+          },
+          "relativePath": {
+            "type": "string"
+          },
+          "fileUrl": {
+            "type": "string"
+          }
         }
       },
       "DocuFolderCreateRequest": {
@@ -4292,6 +5317,570 @@
           "meta": {}
         }
       },
+      "CommNotificationReadRequest": {
+        "type": "object",
+        "properties": {
+          "recipientAuthServerUserId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["recipientAuthServerUserId"]
+      },
+      "ApiResponseCommNotificationDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CommNotificationDto"
+          },
+          "meta": {}
+        }
+      },
+      "CommNotificationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recipientAuthServerUserId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "INFO",
+              "WARNING",
+              "ERROR",
+              "SUCCESS",
+              "SYSTEM",
+              "ANNOUNCEMENT",
+              "BOOKING",
+              "INVOICE",
+              "MAINTENANCE",
+              "SUPPORT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING", "SENT", "DELIVERED", "READ", "FAILED"]
+          },
+          "sourceService": {
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "referenceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "relatedEntityType": {
+            "type": "string"
+          },
+          "relatedEntityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "payloadJson": {
+            "type": "string"
+          },
+          "websocketPushed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ApiResponseCommNotificationReadAllResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CommNotificationReadAllResponse"
+          },
+          "meta": {}
+        }
+      },
+      "CommNotificationReadAllResponse": {
+        "type": "object",
+        "properties": {
+          "updatedCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CommNotificationFilter": {
+        "type": "object",
+        "properties": {
+          "recipientAuthServerUserId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "INFO",
+              "WARNING",
+              "ERROR",
+              "SUCCESS",
+              "SYSTEM",
+              "ANNOUNCEMENT",
+              "BOOKING",
+              "INVOICE",
+              "MAINTENANCE",
+              "SUPPORT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING", "SENT", "DELIVERED", "READ", "FAILED"]
+          },
+          "sourceService": {
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "referenceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "relatedEntityType": {
+            "type": "string"
+          },
+          "relatedEntityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "websocketPushed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CommNotificationPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/CommNotificationFilter"
+          }
+        }
+      },
+      "ApiResponseListCommNotificationDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommNotificationDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "CodeValueTypeCreateRequest": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "color": {
+            "type": "string"
+          }
+        },
+        "required": ["category", "type"]
+      },
+      "CodeValueTypeFilter": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "category": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          }
+        }
+      },
+      "CodeValueTypePageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/CodeValueTypeFilter"
+          }
+        }
+      },
+      "ApiResponseListCodeValueTypeDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeValueTypeDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "CustomerBookingSubmitRequest": {
+        "type": "object",
+        "properties": {
+          "unitId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "totalPrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "needApproval": {
+            "type": "boolean"
+          },
+          "currencyCode": {
+            "type": "string"
+          }
+        },
+        "required": ["date", "slots", "totalPrice", "unitId"]
+      },
+      "ApiResponseCustomerBookingDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CustomerBookingDto"
+          },
+          "meta": {}
+        }
+      },
+      "CustomerBookingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bookingReference": {
+            "type": "string"
+          },
+          "unitId": {
+            "type": "string"
+          },
+          "prtyUnitId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totalPrice": {
+            "type": "number"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_APPROVAL",
+              "APPROVED",
+              "REJECTED",
+              "CONFIRMED",
+              "CANCELLED",
+              "COMPLETED"
+            ]
+          },
+          "needApproval": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CustomerBookingAdminFilter": {
+        "type": "object",
+        "properties": {
+          "authServerUserId": {
+            "type": "string"
+          },
+          "bookingReference": {
+            "type": "string"
+          },
+          "unitId": {
+            "type": "string"
+          },
+          "prtyUnitId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_APPROVAL",
+              "APPROVED",
+              "REJECTED",
+              "CONFIRMED",
+              "CANCELLED",
+              "COMPLETED"
+            ]
+          },
+          "needApproval": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CustomerBookingAdminPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/CustomerBookingAdminFilter"
+          }
+        }
+      },
+      "ApiResponseListCustomerBookingDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerBookingDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "CustomerBookingAiAssistantAskRequest": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "Customer question about their bookings",
+            "minLength": 1
+          },
+          "bookingId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Optional booking id to focus context on"
+          },
+          "includeRecentLimit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Max recent bookings to include in context (default 8, max 15)"
+          }
+        },
+        "required": ["question"]
+      },
+      "ApiResponseCustomerBookingAiAssistantAnswerResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CustomerBookingAiAssistantAnswerResponse"
+          },
+          "meta": {}
+        }
+      },
+      "CustomerBookingAiAssistantAnswerResponse": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "intent": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "relatedBookingReferences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "DocuDocumentMoveFolderRequest": {
         "type": "object",
         "properties": {
@@ -4300,6 +5889,41 @@
             "format": "int64"
           }
         }
+      },
+      "CustomerBookingEditRequest": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        },
+        "required": ["date", "slots"]
+      },
+      "CustomerBookingStatusUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_APPROVAL",
+              "APPROVED",
+              "REJECTED",
+              "CONFIRMED",
+              "CANCELLED",
+              "COMPLETED"
+            ]
+          }
+        },
+        "required": ["status"]
       },
       "ApiResponseListLilyUserDto": {
         "type": "object",
@@ -4318,6 +5942,28 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/LilyUserDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "ApiResponseListLilyUserProfileDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LilyUserProfileDto"
             }
           },
           "meta": {}

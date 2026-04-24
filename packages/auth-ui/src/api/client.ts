@@ -1,6 +1,7 @@
 import axios from "axios";
 import { baseURL } from "@repo/config/public-env";
 import { getAccessToken, getRefreshToken } from "@repo/auth-shared";
+import { attachOrganizationIdInterceptor } from "./attach-organization-id";
 
 function normalizedApiBase(): string {
   const raw = import.meta.env.VITE_BASE_URL;
@@ -36,6 +37,8 @@ apiClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+attachOrganizationIdInterceptor(apiClient);
 
 export function currentRefreshToken(): string | undefined {
   return getRefreshToken();
