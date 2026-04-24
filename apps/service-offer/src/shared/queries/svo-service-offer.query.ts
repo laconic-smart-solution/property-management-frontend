@@ -1,12 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { showToast } from "@repo/ui";
-import {
-  svoServiceOfferService,
-  svoBuildPersistedFiles,
-} from "@service-offer/shared/services/svo-service-offer.service";
-import type { SvoPersistedFile, SvoServiceOffer } from "@service-offer/shared/types/svo-api.types";
+import { svoServiceOfferService } from "@service-offer/shared/services/svo-service-offer.service";
+import type { SvoFormScalarPayload } from "@service-offer/shared/services/svo-service-offer-payload";
 import { svoQueryKeys } from "./svo-query-keys";
-import { readFileAsPersisted, newSvoFileId } from "@service-offer/shared/lib/svo-file-encode";
 import { isAllowedAgreementMime } from "@service-offer/shared/lib/svo-file-encode";
 
 export function useSvoServiceOffers() {
@@ -19,7 +15,13 @@ export function useSvoServiceOffers() {
 export function useSvoServiceOffer(id: string | undefined) {
   return useQuery({
     queryKey: svoQueryKeys.detail(id ?? ""),
-    queryFn: () => svoServiceOfferService.getById(id!),
+    queryFn: async () => {
+      const row = await svoServiceOfferService.getById(id!);
+      if (row == null) {
+        throw new Error("Service not found");
+      }
+      return row;
+    },
     enabled: Boolean(id),
   });
 }
@@ -27,11 +29,7 @@ export function useSvoServiceOffer(id: string | undefined) {
 export function useSvoCreateServiceOffer() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (args: {
-      values: Omit<SvoServiceOffer, "id" | "createdAt" | "updatedAt" | "agreementTemplate" | "linkedDocuments">;
-      agreement: File;
-      linked: File[];
-    }) => {
+    mutationFn: async (args: { values: SvoFormScalarPayload; agreement: File; linked: File[] }) => {
       if (!isAllowedAgreementMime(args.agreement.type, args.agreement.name)) {
         throw new Error("Service agreement must be a PDF or DOCX file.");
       }
@@ -40,14 +38,10 @@ export function useSvoCreateServiceOffer() {
           throw new Error(`Linked file “${f.name}” must be a PDF or DOCX.`);
         }
       }
-      const { agreementTemplate, linkedDocuments } = await svoBuildPersistedFiles({
-        agreement: args.agreement,
-        linked: args.linked,
-      });
       return svoServiceOfferService.create({
         ...args.values,
-        agreementTemplate,
-        linkedDocuments,
+        agreement: args.agreement,
+        linked: args.linked,
       });
     },
     onSuccess: () => {
@@ -68,9 +62,8 @@ export function useSvoUpdateServiceOffer() {
   return useMutation({
     mutationFn: async (args: {
       id: string;
-      values: Partial<Omit<SvoServiceOffer, "id" | "createdAt" | "updatedAt" | "agreementTemplate" | "linkedDocuments">>;
+      values: import("@service-offer/shared/services/svo-service-offer-payload").SvoFormScalarPayload;
       agreementFile: File | null;
-      /** Full list of existing linked docs to keep (after user removals). */
       keepLinkedIds: string[];
       newLinkedFiles: File[];
     }) => {
@@ -83,24 +76,19 @@ export function useSvoUpdateServiceOffer() {
         }
       }
 
-      let agreementTemplate = existing.agreementTemplate;
       if (args.agreementFile) {
         if (!isAllowedAgreementMime(args.agreementFile.type, args.agreementFile.name)) {
           throw new Error("Service agreement must be a PDF or DOCX file.");
         }
-        agreementTemplate = await readFileAsPersisted(args.agreementFile, newSvoFileId());
       }
 
-      const keptLinked = (existing.linkedDocuments ?? []).filter((d) => args.keepLinkedIds.includes(d.id));
-      const newLinked: SvoPersistedFile[] = [];
-      for (const f of args.newLinkedFiles) {
-        newLinked.push(await readFileAsPersisted(f, newSvoFileId()));
-      }
-
-      return svoServiceOfferService.update(args.id, {
-        ...args.values,
-        agreementTemplate,
-        linkedDocuments: [...keptLinked, ...newLinked],
+      return svoServiceOfferService.update({
+        id: args.id,
+        values: args.values,
+        agreementFile: args.agreementFile,
+        keepLinkedIds: args.keepLinkedIds,
+        newLinkedFiles: args.newLinkedFiles,
+        existing,
       });
     },
     onSuccess: (_data, variables) => {

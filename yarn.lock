@@ -2622,6 +2622,7 @@ __metadata:
   resolution: "@repo/service-offer@workspace:apps/service-offer"
   dependencies:
     "@hookform/resolvers": "npm:^5.2.2"
+    "@repo/auth-shared": "workspace:*"
     "@repo/config": "workspace:*"
     "@repo/hooks": "workspace:*"
     "@repo/ui": "workspace:*"

@@ -1,12 +1,44 @@
 import { showToast } from "@repo/ui";
+import { svoFetchAgreementBlob, svoFetchLinkedBlob } from "@service-offer/shared/api/svo-lily-api";
 import type { SvoPersistedFile } from "@service-offer/shared/types/svo-api.types";
 
-export function downloadSvoPersistedFile(f: SvoPersistedFile): void {
+function triggerDownload(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Download a persisted file. Uses Lily when {@link SvoPersistedFile.apiDownload} is set, otherwise
+ * decodes `dataBase64` (local legacy).
+ */
+export async function downloadSvoPersistedFile(f: SvoPersistedFile): Promise<void> {
+  const direct = f.fileUrl?.trim();
+  if (direct) {
+    window.open(direct, "_blank", "noopener,noreferrer");
+    return;
+  }
+  if (f.apiDownload) {
+    try {
+      const { serviceOfferId, linkedId } = f.apiDownload;
+      const blob =
+        linkedId != null
+          ? await svoFetchLinkedBlob(serviceOfferId, linkedId)
+          : await svoFetchAgreementBlob(serviceOfferId);
+      triggerDownload(blob, f.name);
+    } catch {
+      showToast.error({ title: "Could not download file" });
+    }
+    return;
+  }
   if (!f.dataBase64) {
     showToast.info({
       title: "Download unavailable in browser",
       description:
-        "This attachment was not fully stored. Upload a new file to replace it once the API is connected, or add a smaller file (under 1.5MB) for local preview.",
+        "This attachment was not fully stored. Upload a new file, or use a copy under 1.5MB for local preview.",
     });
     return;
   }
@@ -15,12 +47,7 @@ export function downloadSvoPersistedFile(f: SvoPersistedFile): void {
     const u8 = new Uint8Array(bstr.length);
     for (let i = 0; i < bstr.length; i++) u8[i] = bstr.charCodeAt(i);
     const blob = new Blob([u8], { type: f.mimeType || "application/octet-stream" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = f.name;
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerDownload(blob, f.name);
   } catch {
     showToast.error({ title: "Could not download file" });
   }

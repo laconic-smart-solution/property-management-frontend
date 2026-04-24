@@ -21,6 +21,7 @@ import {
   svoServiceOfferFormSchema,
   type SvoServiceOfferFormValues,
 } from "@service-offer/features/service-offer/schemas/service-offer-form.schema";
+import type { SvoFormScalarPayload } from "@service-offer/shared/services/svo-service-offer-payload";
 import { X } from "lucide-react";
 
 const BILLING_OPTIONS = [
@@ -150,9 +151,7 @@ export function ServiceOfferForm({
     e.target.value = "";
   };
 
-  function buildValuePayload(
-    v: SvoServiceOfferFormValues,
-  ): Omit<SvoServiceOffer, "id" | "createdAt" | "updatedAt" | "agreementTemplate" | "linkedDocuments"> {
+  function buildValuePayload(v: SvoServiceOfferFormValues): SvoFormScalarPayload {
     return {
       serviceName: v.serviceName.trim(),
       serviceCode: v.serviceCode.trim(),
@@ -293,7 +292,7 @@ export function ServiceOfferForm({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={() => downloadSvoPersistedFile(service.agreementTemplate!)}
+                    onClick={() => void downloadSvoPersistedFile(service.agreementTemplate!)}
                   >
                     Download
                   </Button>
@@ -330,7 +329,7 @@ export function ServiceOfferForm({
                           size="sm"
                           variant="ghost"
                           className="h-7 px-2"
-                          onClick={() => downloadSvoPersistedFile(d)}
+                          onClick={() => void downloadSvoPersistedFile(d)}
                         >
                           Get
                         </Button>

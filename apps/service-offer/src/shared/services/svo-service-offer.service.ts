@@ -1,69 +1,139 @@
-import { readFileAsPersisted, newSvoFileId } from "@service-offer/shared/lib/svo-file-encode";
 import {
-  readServiceOffers,
-  writeServiceOffers,
-} from "@service-offer/shared/lib/svo-service-offer-storage";
-import type { SvoPersistedFile, SvoServiceOffer } from "@service-offer/shared/types/svo-api.types";
+  lilyUploadToImageApi,
+  svoCreateJson,
+  svoDelete,
+  svoGetById,
+  svoPageable,
+  svoUpdateMultipart,
+  type LilySvoServiceOfferDetail,
+  type LilySvoServiceOfferListItem,
+} from "@service-offer/shared/api/svo-lily-api";
+import type { SvoServiceOffer } from "@service-offer/shared/types/svo-api.types";
+import { toSvoCreateByUrlBody, buildSvoUpdateFormData, type SvoFormScalarPayload } from "./svo-service-offer-payload";
+
+function mapListItemToOffer(row: LilySvoServiceOfferListItem): SvoServiceOffer {
+  return {
+    id: String(row.id),
+    serviceName: row.serviceName,
+    serviceCode: row.serviceCode,
+    standardPriceThb: Number(row.standardPriceThb),
+    billingCycle: row.billingCycle,
+    paymentStructure: row.paymentStructure,
+    customSplitNotes: "",
+    unitOfMeasurement: row.unitOfMeasurement,
+    description: row.description,
+    agreementTemplate: null,
+    linkedDocuments: [],
+    minimumContractPeriod: "",
+    internalNotes: "",
+    status: row.status,
+    createdAt: row.updatedAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function mapDetailToOffer(d: LilySvoServiceOfferDetail): SvoServiceOffer {
+  const sid = d.id;
+  const ag = d.agreement;
+  return {
+    id: String(sid),
+    serviceName: d.serviceName,
+    serviceCode: d.serviceCode,
+    standardPriceThb: Number(d.standardPriceThb),
+    billingCycle: d.billingCycle,
+    paymentStructure: d.paymentStructure,
+    customSplitNotes: d.customSplitNotes ?? "",
+    unitOfMeasurement: d.unitOfMeasurement,
+    description: d.description,
+    minimumContractPeriod: d.minimumContractPeriod ?? "",
+    internalNotes: d.internalNotes ?? "",
+    status: d.status,
+    createdAt: d.createdAt,
+    updatedAt: d.updatedAt,
+    agreementTemplate: {
+      id: `agreement-${sid}`,
+      name: ag.fileName,
+      mimeType: ag.mimeType,
+      size: ag.size,
+      fileUrl: ag.fileUrl?.trim() || undefined,
+      apiDownload: ag.fileUrl?.trim() ? undefined : { serviceOfferId: sid },
+    },
+    linkedDocuments: d.linkedDocuments.map((ld) => ({
+      id: String(ld.id),
+      name: ld.fileName,
+      mimeType: ld.mimeType,
+      size: ld.size,
+      fileUrl: ld.fileUrl?.trim() || undefined,
+      apiDownload: ld.fileUrl?.trim() ? undefined : { serviceOfferId: sid, linkedId: ld.id },
+    })),
+  };
+}
 
 export const svoServiceOfferService = {
   list: async (): Promise<SvoServiceOffer[]> => {
-    return [...readServiceOffers()].sort(
-      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-    );
+    const { items } = await svoPageable({
+      pageNumber: 1,
+      pageSize: 500,
+      sortBy: "updatedAt",
+      sortOrder: "DESC",
+    });
+    return items.map(mapListItemToOffer);
   },
 
   getById: async (id: string): Promise<SvoServiceOffer | null> => {
-    return readServiceOffers().find((s) => s.id === id) ?? null;
+    const n = Number(id);
+    if (!Number.isFinite(n) || n < 1) {
+      return null;
+    }
+    try {
+      const d = await svoGetById(n);
+      return mapDetailToOffer(d);
+    } catch {
+      return null;
+    }
   },
 
-  create: async (input: Omit<SvoServiceOffer, "id" | "createdAt" | "updatedAt">): Promise<SvoServiceOffer> => {
-    const now = new Date().toISOString();
-    const id = `svo-${Date.now()}`;
-    const row: SvoServiceOffer = {
-      ...input,
-      id,
-      createdAt: now,
-      updatedAt: now,
-    };
-    const next = [row, ...readServiceOffers()];
-    writeServiceOffers(next);
-    return row;
+  create: async (input: SvoFormScalarPayload & { agreement: File; linked: File[] }): Promise<SvoServiceOffer> => {
+    const agreementUrl = await lilyUploadToImageApi(input.agreement, "svo/service-offers");
+    const linkedUrls: string[] = [];
+    for (const f of input.linked) {
+      linkedUrls.push(await lilyUploadToImageApi(f, "svo/service-offers/linked"));
+    }
+    const body = toSvoCreateByUrlBody(input, agreementUrl, linkedUrls);
+    const d = await svoCreateJson(body);
+    return mapDetailToOffer(d);
   },
 
-  update: async (id: string, patch: Partial<SvoServiceOffer>): Promise<SvoServiceOffer> => {
-    const now = new Date().toISOString();
-    const existing = readServiceOffers();
-    const idx = existing.findIndex((s) => s.id === id);
-    if (idx < 0) throw new Error("Service not found");
-    const merged: SvoServiceOffer = { ...existing[idx]!, ...patch, id, updatedAt: now };
-    const next = [...existing];
-    next[idx] = merged;
-    writeServiceOffers(next);
-    return merged;
+  update: async (args: {
+    id: string;
+    values: SvoFormScalarPayload;
+    agreementFile: File | null;
+    keepLinkedIds: string[];
+    newLinkedFiles: File[];
+    existing: SvoServiceOffer;
+  }): Promise<SvoServiceOffer> => {
+    const n = Number(args.id);
+    if (!Number.isFinite(n) || n < 1) {
+      throw new Error("Invalid id");
+    }
+    const form = buildSvoUpdateFormData(
+      args.values,
+      args.agreementFile,
+      args.keepLinkedIds,
+      args.newLinkedFiles,
+      args.existing.linkedDocuments,
+    );
+    const d = await svoUpdateMultipart(n, form);
+    return mapDetailToOffer(d);
   },
 
   remove: async (id: string): Promise<void> => {
-    const next = readServiceOffers().filter((s) => s.id !== id);
-    writeServiceOffers(next);
+    const n = Number(id);
+    if (!Number.isFinite(n) || n < 1) {
+      throw new Error("Invalid id");
+    }
+    await svoDelete(n);
   },
 };
 
-export type AgreementAndLinkedInput = {
-  agreement: File;
-  linked: File[];
-};
-
-/**
- * Build persisted file payloads for create/update flows.
- */
-export async function svoBuildPersistedFiles(
-  input: AgreementAndLinkedInput,
-): Promise<{ agreementTemplate: SvoPersistedFile; linkedDocuments: SvoPersistedFile[] }> {
-  const agId = newSvoFileId();
-  const agreementTemplate = await readFileAsPersisted(input.agreement, agId);
-  const linkedDocuments: SvoPersistedFile[] = [];
-  for (const f of input.linked) {
-    linkedDocuments.push(await readFileAsPersisted(f, newSvoFileId()));
-  }
-  return { agreementTemplate, linkedDocuments };
-}
+export type { SvoFormScalarPayload };
