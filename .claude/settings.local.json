@@ -2,7 +2,9 @@
   "permissions": {
     "allow": [
       "Bash(yarn install:*)",
-      "Bash(yarn workspace:*)"
+      "Bash(yarn workspace:*)",
+      "Bash(./mvnw compile *)",
+      "Bash(D:/Laconic/dev/property/lily-backend/mvnw.cmd -f D:/Laconic/dev/property/lily-backend/pom.xml compile -q)"
     ]
   }
 }

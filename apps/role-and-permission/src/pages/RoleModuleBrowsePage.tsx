@@ -1,43 +1,213 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button, Checkbox, cn, showToast } from "@repo/ui";
 import { RbacPageHeader } from "@role-and-permission/components/RbacPageHeader";
-import { useMockRoles } from "@role-and-permission/features/roles/MockRolesContext";
 import { rbacPath } from "@role-and-permission/lib/routes.paths";
-import { getMockGrantedCountForModule } from "@role-and-permission/shared/services/rbac-mock-permission-grants.service";
-import { PERMISSION_DOMAINS } from "@role-and-permission/shared/data/permission-domains.data";
+import {
+  getRoleDetail,
+  postModulesPageable,
+  postPermissionsPageable,
+  putRolePermissions,
+} from "@role-and-permission/shared/api/lily-rbac-api";
+import type {
+  RbacModuleDto,
+  RbacPermissionDto,
+  RoleDetailDto,
+} from "@role-and-permission/shared/types/rp-api.types";
 
 export function RoleModuleBrowsePage() {
-  const { roleId = "" } = useParams();
-  const {
-    getRole,
-    isPermissionGranted,
-    setPermissionGranted,
-    permissionEpoch,
-  } = useMockRoles();
-  const role = getRole(roleId);
+  const { roleId: roleIdParam = "" } = useParams();
+  const roleId = Number(roleIdParam);
 
-  const [activeDomainId, setActiveDomainId] = useState<string>(
-    PERMISSION_DOMAINS[0]?.id ?? "",
+  const [detail, setDetail] = useState<RoleDetailDto | null>(null);
+  const [modules, setModules] = useState<RbacModuleDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [activeModuleId, setActiveModuleId] = useState<number | null>(null);
+  /** Permissions per module (loaded in parallel for sidebar counts). */
+  const [permissionsByModuleId, setPermissionsByModuleId] = useState<
+    Record<number, RbacPermissionDto[]>
+  >({});
+  const [modulesPermsLoading, setModulesPermsLoading] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [saving, setSaving] = useState(false);
+
+  const loadDetail = useCallback(async () => {
+    if (!Number.isFinite(roleId)) {
+      setDetail(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const d = await getRoleDetail(roleId, 1, 100);
+      setDetail(d);
+      setSelected(new Set(d.permissionIds ?? []));
+      let mods = d.modules ?? [];
+      if (mods.length === 0) {
+        const { data } = await postModulesPageable({
+          pageNumber: 1,
+          pageSize: 200,
+        });
+        mods = data;
+      }
+      setModules(mods);
+      setActiveModuleId((cur) => {
+        if (cur != null && mods.some((m) => m.id === cur)) return cur;
+        return mods[0]?.id ?? null;
+      });
+    } catch (e) {
+      showToast.error({
+        title: "Could not load role",
+        description: e instanceof Error ? e.message : "Unknown error",
+      });
+      setDetail(null);
+      setModules([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [roleId]);
+
+  useEffect(() => {
+    void loadDetail();
+  }, [loadDetail]);
+
+  const moduleIdsKey = useMemo(
+    () =>
+      modules
+        .map((m) => m.id)
+        .sort((a, b) => a - b)
+        .join(","),
+    [modules],
   );
 
-  const activeDomain = useMemo(
-    () => PERMISSION_DOMAINS.find((d) => d.id === activeDomainId),
-    [activeDomainId],
+  useEffect(() => {
+    if (!Number.isFinite(roleId) || !moduleIdsKey) {
+      setPermissionsByModuleId({});
+      return;
+    }
+    const moduleIds = moduleIdsKey
+      .split(",")
+      .map((s) => Number(s))
+      .filter((n) => Number.isFinite(n));
+    if (moduleIds.length === 0) {
+      setPermissionsByModuleId({});
+      return;
+    }
+    let cancelled = false;
+    setPermissionsByModuleId({});
+    setModulesPermsLoading(true);
+    void Promise.all(
+      moduleIds.map((moduleId) =>
+        postPermissionsPageable({
+          pageNumber: 1,
+          pageSize: 500,
+          sortBy: "name",
+          sortOrder: "ASC",
+          roleId,
+          filter: { moduleId },
+        }).then((r) => ({ moduleId, data: r.data })),
+      ),
+    )
+      .then((rows) => {
+        if (cancelled) return;
+        const next: Record<number, RbacPermissionDto[]> = {};
+        for (const row of rows) {
+          next[row.moduleId] = row.data;
+        }
+        setPermissionsByModuleId(next);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) {
+          showToast.error({
+            title: "Could not load permissions",
+            description: e instanceof Error ? e.message : "Unknown error",
+          });
+          setPermissionsByModuleId({});
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setModulesPermsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [roleId, moduleIdsKey]);
+
+  const activeModule = useMemo(
+    () => modules.find((m) => m.id === activeModuleId) ?? null,
+    [modules, activeModuleId],
   );
 
-  const grantedInModule = useMemo(() => {
-    if (!activeDomain) return 0;
-    void permissionEpoch;
-    return getMockGrantedCountForModule(roleId, activeDomain.id);
-  }, [activeDomain, permissionEpoch, roleId]);
+  const permissions = useMemo(() => {
+    if (activeModuleId == null) return [];
+    return permissionsByModuleId[activeModuleId] ?? [];
+  }, [activeModuleId, permissionsByModuleId]);
 
-  if (!role) {
+  const moduleRowSummary = useCallback(
+    (moduleId: number) => {
+      if (modulesPermsLoading && permissionsByModuleId[moduleId] === undefined) {
+        return { label: "Loading…" as const };
+      }
+      const list = permissionsByModuleId[moduleId];
+      const total = list?.length ?? 0;
+      const granted = list
+        ? list.filter((p) => selected.has(p.id)).length
+        : 0;
+      return { granted, total, label: `${granted}/${total} selected` as const };
+    },
+    [modulesPermsLoading, permissionsByModuleId, selected],
+  );
+
+  const allInViewSelected = useMemo(
+    () =>
+      permissions.length > 0 &&
+      permissions.every((p) => selected.has(p.id)),
+    [permissions, selected],
+  );
+
+  const onSelectAllInModule = useCallback(() => {
+    setSelected((prev) => {
+      const n = new Set(prev);
+      for (const p of permissions) {
+        n.add(p.id);
+      }
+      return n;
+    });
+  }, [permissions]);
+
+  const onDeselectAllInModule = useCallback(() => {
+    setSelected((prev) => {
+      const n = new Set(prev);
+      for (const p of permissions) {
+        n.delete(p.id);
+      }
+      return n;
+    });
+  }, [permissions]);
+
+  const onSave = async () => {
+    if (!Number.isFinite(roleId)) return;
+    setSaving(true);
+    try {
+      await putRolePermissions(roleId, [...selected]);
+      showToast.success({ title: "Permissions saved" });
+      await loadDetail();
+    } catch (e) {
+      showToast.error({
+        title: "Save failed",
+        description: e instanceof Error ? e.message : "Unknown error",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!Number.isFinite(roleId)) {
     return (
       <div className="space-y-4">
         <RbacPageHeader
-          title="Role not found"
-          description="This role id is not in the mock list."
+          title="Invalid role"
+          description="Role id in the URL is not a number."
         />
         <Link
           to={rbacPath.roleList()}
@@ -49,32 +219,59 @@ export function RoleModuleBrowsePage() {
     );
   }
 
-  if (!activeDomain) {
-    return null;
+  if (!loading && !detail) {
+    return (
+      <div className="space-y-4">
+        <RbacPageHeader
+          title="Role not found"
+          description="This role could not be loaded from the API."
+        />
+        <Link
+          to={rbacPath.roleList()}
+          className="text-sm font-medium text-amber-800 hover:underline"
+        >
+          Back to roles
+        </Link>
+      </div>
+    );
   }
 
-  const onSave = () => {
-    showToast.success({
-      title: "Permissions saved (mock)",
-      description: "Assignments are kept in memory until you reload the app.",
-    });
-  };
+  if (loading || !detail) {
+    return (
+      <div className="space-y-4">
+        <RbacPageHeader title="Loading…" description="Fetching role from Lily." />
+      </div>
+    );
+  }
+
+  if (!activeModule) {
+    return (
+      <div className="space-y-4">
+        <RbacPageHeader
+          title="No modules"
+          description="Create modules and permissions in Lily, then reload this page."
+        />
+        <Link
+          to={rbacPath.roleList()}
+          className="text-sm font-medium text-amber-800 hover:underline"
+        >
+          Back to roles
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
       <RbacPageHeader
         breadcrumbs={[
           { label: "Roles", to: rbacPath.roleList() },
-          { label: role.name },
+          { label: detail.name },
         ]}
         title="Module & permissions"
-        description="Use the left sidebar to choose a product module. Permissions for that module (from permission-list.md) appear in the panel on the right. Save is mock only until the API is ready."
+        description="Pick a module, toggle permissions, then save to Lily."
       />
 
-      {/*
-        Master–detail: vertical module list (sidebar) + scrollable content.
-        No horizontal module strip: nav is always flex-col; sm+ is sidebar|content row.
-      */}
       <div
         className={cn(
           "flex min-h-0 w-full overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm",
@@ -95,25 +292,25 @@ export function RoleModuleBrowsePage() {
             className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-y-contain p-2 sm:max-h-none"
             aria-label="Product modules"
           >
-            {PERMISSION_DOMAINS.map((d) => {
-              const n = d.permissions.length;
-              void permissionEpoch;
-              const selectedCount = getMockGrantedCountForModule(roleId, d.id);
+            {modules.map((d) => {
+              const summary = moduleRowSummary(d.id);
               return (
                 <button
                   type="button"
                   key={d.id}
-                  onClick={() => setActiveDomainId(d.id)}
+                  onClick={() => setActiveModuleId(d.id)}
                   className={cn(
                     "w-full rounded-lg border px-3 py-2.5 text-left text-sm transition",
-                    d.id === activeDomainId
+                    d.id === activeModuleId
                       ? "border-amber-500/80 bg-amber-50 text-amber-950 shadow-sm ring-1 ring-amber-300/50"
                       : "border-stone-200/80 bg-white text-stone-800 shadow-xs hover:border-stone-300 hover:bg-stone-50",
                   )}
                 >
                   <div className="font-medium leading-snug">{d.name}</div>
                   <div className="mt-0.5 text-xs text-stone-500">
-                    {selectedCount}/{n} selected
+                    {summary.label === "Loading…"
+                      ? summary.label
+                      : `${summary.label} in view`}
                   </div>
                 </button>
               );
@@ -121,67 +318,86 @@ export function RoleModuleBrowsePage() {
           </nav>
         </aside>
 
-        <div className="flex min-h-0 max-h-screen overflow-y-auto overscroll-y-contain min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex min-h-0 max-h-screen min-w-0 flex-1 flex-col overflow-hidden overflow-y-auto overscroll-y-contain">
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-3">
             <div className="min-w-0">
               <h2 className="text-base font-semibold text-stone-900">
-                {activeDomain.name}
+                {activeModule.name}
               </h2>
               <p className="text-xs text-stone-500">
-                {grantedInModule} of {activeDomain.permissions.length}{" "}
-                permissions selected
+                {activeModule.description?.trim() || "—"}
               </p>
             </div>
-            <Button type="button" className="shrink-0" onClick={onSave}>
-              Save
-            </Button>
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0"
+                onClick={
+                  allInViewSelected
+                    ? onDeselectAllInModule
+                    : onSelectAllInModule
+                }
+                disabled={
+                  saving || modulesPermsLoading || permissions.length === 0
+                }
+                title={
+                  allInViewSelected
+                    ? "Remove every permission in this module from this role (not saved until you click Save)"
+                    : "Grant every permission in this module to this role (not saved until you click Save)"
+                }
+              >
+                {allInViewSelected ? "Deselect all" : "Select all"}
+              </Button>
+              <Button
+                type="button"
+                className="shrink-0"
+                onClick={() => void onSave()}
+                disabled={saving}
+              >
+                Save
+              </Button>
+            </div>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4">
-            <div className="grid auto-rows-min grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {activeDomain.permissions.map((p) => {
-                const id = `perm-${p.code}`;
-                const checked = isPermissionGranted(
-                  roleId,
-                  activeDomain.id,
-                  p.code,
-                );
-                return (
-                  <div
-                    key={p.code}
-                    className="flex items-start gap-3 rounded-lg border border-stone-200 bg-stone-50/50 p-3 shadow-xs"
-                  >
-                    <Checkbox
-                      id={id}
-                      className="mt-0.5"
-                      checked={checked}
-                      onCheckedChange={(v) =>
-                        setPermissionGranted(
-                          roleId,
-                          activeDomain.id,
-                          p.code,
-                          v === true,
-                        )
-                      }
-                    />
-                    <label
-                      htmlFor={id}
-                      className="min-w-0 flex-1 cursor-pointer select-none"
+            {modulesPermsLoading && permissions.length === 0 ? (
+              <p className="text-sm text-stone-500">Loading permissions…</p>
+            ) : (
+              <div className="grid auto-rows-min grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {permissions.map((p) => {
+                  const id = `perm-${p.id}`;
+                  const checked = selected.has(p.id);
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex gap-3 rounded-lg border border-stone-200 bg-stone-50/60 p-3"
                     >
-                      <div className="text-sm font-medium line-clamp-2 text-stone-900">
-                        {p.name}
-                      </div>
-                      <div className="mt-0.5 line-clamp-3 break-words text-xs leading-snug text-stone-600">
-                        {p.description}
-                      </div>
-                      {/* <div className="mt-0.5 line-clamp-2 break-words font-mono text-xs text-stone-500">
-                        {p.key}
-                      </div> */}
-                    </label>
-                  </div>
-                );
-              })}
-            </div>
+                      <Checkbox
+                        id={id}
+                        checked={checked}
+                        onCheckedChange={(v) => {
+                          setSelected((prev) => {
+                            const n = new Set(prev);
+                            if (v === true) n.add(p.id);
+                            else n.delete(p.id);
+                            return n;
+                          });
+                        }}
+                      />
+                      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
+                        <div className="text-sm font-medium text-stone-900">
+                          {p.name}
+                        </div>
+                        <div className="mt-0.5 text-xs text-stone-600">
+                          {p.description?.trim() || "—"}
+                        </div>
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>

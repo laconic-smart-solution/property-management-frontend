@@ -7,7 +7,7 @@ interface ImportMetaEnv {
   /** Customer app origin (wrong-role redirect), e.g. http://localhost:5175 */
   readonly VITE_CUSTOMER_APP_URL?: string;
   /** Lily backend (tax invoice prefill, etc.), e.g. http://localhost:8080 */
-  readonly VITE_LILY_API_ORIGIN?: string;
+  readonly VITE_BASE_URL?: string;
 }
 
 interface ImportMeta {

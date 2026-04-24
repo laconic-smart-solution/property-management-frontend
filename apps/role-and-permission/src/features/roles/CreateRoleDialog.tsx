@@ -12,40 +12,64 @@ import {
   Label,
   showToast,
 } from "@repo/ui";
-import { useMockRoles } from "@role-and-permission/features/roles/MockRolesContext";
 import { rbacPath } from "@role-and-permission/lib/routes.paths";
+import { createRole } from "@role-and-permission/shared/api/lily-rbac-api";
 
 export function CreateRoleDialog({
   open,
   onOpenChange,
+  organizationId,
+  onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  organizationId: number | null;
+  onCreated?: () => void;
 }) {
-  const { addRole } = useMockRoles();
   const navigate = useNavigate();
   const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+  const [systemRole, setSystemRole] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const reset = () => {
     setName("");
-    setDescription("");
+    setSystemRole(false);
   };
 
-  const onSubmit = () => {
+  const onSubmit = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
       showToast.warning({ title: "Name is required" });
       return;
     }
+    if (organizationId == null) {
+      showToast.warning({
+        title: "Organization required",
+        description: "Select an organization in the shell header first.",
+      });
+      return;
+    }
     setSaving(true);
-    const role = addRole({ name: trimmed, description: description.trim() });
-    setSaving(false);
-    onOpenChange(false);
-    reset();
-    showToast.success({ title: "Role created (mock)" });
-    navigate(rbacPath.roleDetail(role.id));
+    try {
+      const row = await createRole({
+        organizationId,
+        name: trimmed,
+        systemRole,
+        permissionIds: [],
+      });
+      onCreated?.();
+      onOpenChange(false);
+      reset();
+      showToast.success({ title: "Role created" });
+      navigate(rbacPath.roleDetail(String(row.id)));
+    } catch (e) {
+      showToast.error({
+        title: "Create failed",
+        description: e instanceof Error ? e.message : "Unknown error",
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -60,8 +84,8 @@ export function CreateRoleDialog({
         <DialogHeader>
           <DialogTitle>Create role</DialogTitle>
           <DialogDescription>
-            Define a role that will be assigned to users. Permissions are
-            selected per module; API wiring is not available yet.
+            Creates a role in Lily for the selected organization. Assign
+            permissions on the next screen.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 py-1">
@@ -74,15 +98,15 @@ export function CreateRoleDialog({
               placeholder="e.g. Leasing manager"
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="rp-role-desc">Description (optional)</Label>
-            <Input
-              id="rp-role-desc"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="What this role is for"
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-800">
+            <input
+              type="checkbox"
+              className="size-4 rounded border-stone-300"
+              checked={systemRole}
+              onChange={(e) => setSystemRole(e.target.checked)}
             />
-          </div>
+            System role
+          </label>
         </div>
         <DialogFooter>
           <Button
@@ -92,7 +116,7 @@ export function CreateRoleDialog({
           >
             Cancel
           </Button>
-          <Button type="button" onClick={onSubmit} disabled={saving}>
+          <Button type="button" onClick={() => void onSubmit()} disabled={saving}>
             Create
           </Button>
         </DialogFooter>
