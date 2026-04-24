@@ -4,6 +4,12 @@ import { saveTaxInvoiceDraft, submitTaxInvoice } from "./tax-invoice-draft-api";
 import {
   Button,
   cn,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Form,
   FormDmyDateInput,
   FormMoneyInput,
@@ -27,6 +33,7 @@ import {
 } from "@repo/ui";
 import { Building2, Check, FileText, UserRound, X } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { InvoicePreview } from "@/features/billing/component/Invoice";
 import { getTaxInvoiceFormDefaults } from "./tax-invoice-form.defaults";
 import { INVOICE_UNIT_OPTIONS, taxInvoiceFormSchema, type TaxInvoiceFormValues } from "./tax-invoice-form.schema";
 import {
@@ -56,6 +63,11 @@ export function TaxInvoiceFormPage() {
   const [prefillPayload, setPrefillPayload] = useState<TaxInvoicePrefillPayload | null>(null);
   const [savedDraftId, setSavedDraftId] = useState<number | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewValues, setPreviewValues] = useState<TaxInvoiceFormValues | null>(null);
+  /** Draft id returned from the save that immediately preceded opening the preview (used for submit). */
+  const [issueDraftId, setIssueDraftId] = useState<number | null>(null);
+  const [issuing, setIssuing] = useState(false);
 
   const draftIdFromUrl = useMemo(() => {
     const raw = searchParams.get("draftId")?.trim();
@@ -234,18 +246,27 @@ export function TaxInvoiceFormPage() {
     setActiveStep((s) => Math.min(STEPS, s + 1));
   }, [activeStep, trigger]);
 
-  const onCompleteDraft = handleSubmit(
+  const onSubmitForPreview = handleSubmit(
     async (values) => {
       try {
-        const data = await submitTaxInvoice(values, savedDraftId);
-        showToast.success({
-          title: "Tax invoice submitted",
-          description: `Lily saved tax invoice id ${data.id} with status ISSUED.`,
-        });
+        const data = await saveTaxInvoiceDraft(values, savedDraftId);
+        setSavedDraftId(data.id);
+        setIssueDraftId(data.id);
+        setSearchParams(
+          (prev) => {
+            const p = new URLSearchParams(prev);
+            p.set("draftId", String(data.id));
+            return p;
+          },
+          { replace: true },
+        );
+        setPreviewValues(values);
+        setPreviewOpen(true);
       } catch (e) {
         const conflict = e as Error & { existingTaxInvoiceId?: number };
         if (typeof conflict.existingTaxInvoiceId === "number" && conflict.existingTaxInvoiceId > 0) {
           setSavedDraftId(conflict.existingTaxInvoiceId);
+          setIssueDraftId(conflict.existingTaxInvoiceId);
           setSearchParams(
             (prev) => {
               const next = new URLSearchParams(prev);
@@ -256,11 +277,11 @@ export function TaxInvoiceFormPage() {
           );
           showToast.error({
             title: "One invoice per booking",
-            description: `${conflict.message} Draft id ${conflict.existingTaxInvoiceId} is selected — adjust the form and try Submit again.`,
+            description: `${conflict.message} Draft id ${conflict.existingTaxInvoiceId} is selected — adjust the form and try again.`,
           });
         } else {
           showToast.error({
-            title: "Submit failed",
+            title: "Could not save draft for preview",
             description: e instanceof Error ? e.message : "Unknown error",
           });
         }
@@ -273,6 +294,49 @@ export function TaxInvoiceFormPage() {
       });
     },
   );
+
+  const onConfirmIssue = useCallback(async () => {
+    if (!previewValues) {
+      return;
+    }
+    const draftId = issueDraftId ?? savedDraftId;
+    setIssuing(true);
+    try {
+      const data = await submitTaxInvoice(previewValues, draftId);
+      setPreviewOpen(false);
+      setPreviewValues(null);
+      setIssueDraftId(null);
+      showToast.success({
+        title: "Tax invoice issued",
+        description: `Lily tax invoice id ${data.id} with status ISSUED.`,
+      });
+    } catch (e) {
+      const conflict = e as Error & { existingTaxInvoiceId?: number };
+      if (typeof conflict.existingTaxInvoiceId === "number" && conflict.existingTaxInvoiceId > 0) {
+        setSavedDraftId(conflict.existingTaxInvoiceId);
+        setIssueDraftId(conflict.existingTaxInvoiceId);
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.set("draftId", String(conflict.existingTaxInvoiceId));
+            return next;
+          },
+          { replace: true },
+        );
+        showToast.error({
+          title: "One invoice per booking",
+          description: `${conflict.message} Draft id ${conflict.existingTaxInvoiceId} — adjust and try Confirm again.`,
+        });
+      } else {
+        showToast.error({
+          title: "Issue failed",
+          description: e instanceof Error ? e.message : "Unknown error",
+        });
+      }
+    } finally {
+      setIssuing(false);
+    }
+  }, [issueDraftId, previewValues, savedDraftId, setSearchParams]);
 
   const onSaveDraft = useCallback(async () => {
     setSavingDraft(true);
@@ -319,7 +383,13 @@ export function TaxInvoiceFormPage() {
     }
   }, [getValues, savedDraftId, setSearchParams]);
 
-  const submitDisabled = formState.isSubmitting || savingDraft;
+  const submitDisabled = formState.isSubmitting || savingDraft || issuing;
+
+  const closePreview = useCallback(() => {
+    setPreviewOpen(false);
+    setPreviewValues(null);
+    setIssueDraftId(null);
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -409,7 +479,7 @@ export function TaxInvoiceFormPage() {
           </StepperNav>
           <StepperPanel>
             <Form {...form}>
-              <form className="space-y-6" onSubmit={onCompleteDraft} noValidate>
+              <form className="space-y-6" onSubmit={onSubmitForPreview} noValidate>
                 <p className="text-sm text-stone-500">
                   {TAX_INVOICE_STEP_META[activeStep - 1]?.description}
                 </p>
@@ -813,7 +883,7 @@ export function TaxInvoiceFormPage() {
                         disabled={submitDisabled}
                         className="bg-[#D49A42] text-white hover:bg-[#b8822f]"
                       >
-                        {formState.isSubmitting ? "Submitting…" : "Submit"}
+                        {formState.isSubmitting ? "Saving draft…" : "Review & issue"}
                       </Button>
                     )}
                   </div>
@@ -823,6 +893,46 @@ export function TaxInvoiceFormPage() {
           </StepperPanel>
         </Stepper>
       </div>
+
+      <Dialog
+        open={previewOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            closePreview();
+          }
+        }}
+      >
+        <DialogContent className="flex max-h-[min(92vh,900px)] w-full max-w-[min(960px,calc(100vw-1.5rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(960px,calc(100vw-2rem))]">
+          <DialogHeader className="shrink-0 space-y-1 border-b border-stone-200 px-4 py-3 text-left sm:px-6">
+            <DialogTitle>Review tax invoice</DialogTitle>
+            <DialogDescription>
+              {savedDraftId != null ? (
+                <span className="font-mono text-stone-800">Lily draft #{savedDraftId}</span>
+              ) : null}
+              {savedDraftId != null ? " · " : null}
+              Check the layout below, then confirm to issue the tax invoice.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto bg-stone-100 px-3 py-4 sm:px-6">
+            {previewValues ? (
+              <InvoicePreview data={previewValues} className="shadow-lg" minLineRows={2} />
+            ) : null}
+          </div>
+          <DialogFooter className="shrink-0 gap-2 border-t border-stone-200 bg-stone-50 px-4 py-3 sm:px-6">
+            <Button type="button" variant="outline" disabled={issuing} onClick={closePreview}>
+              Back to edit
+            </Button>
+            <Button
+              type="button"
+              className="bg-[#D49A42] text-white hover:bg-[#b8822f]"
+              disabled={issuing || !previewValues}
+              onClick={() => void onConfirmIssue()}
+            >
+              {issuing ? "Issuing…" : "Confirm & issue invoice"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,5 +1,6 @@
-import { getAccessToken } from "@repo/auth-shared";
-import { appEnv } from "@repo/config/public-env";
+import { isAxiosError } from "axios";
+import { lilyBillingClient } from "@/shared/api/lily-billing-client";
+import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
 import { suggestTaxInvoiceNumber } from "./tax-invoice-number";
 import { lineAmount } from "./tax-invoice-form.totals";
@@ -106,26 +107,31 @@ export async function fetchTaxInvoicePrefill(params: {
   bookingId: number;
   bookingReference?: string;
 }): Promise<TaxInvoicePrefillPayload> {
-  const q = new URLSearchParams({ bookingId: String(params.bookingId) });
-  if (params.bookingReference?.trim()) {
-    q.set("bookingReference", params.bookingReference.trim());
+  try {
+    const { data: body } =
+      await lilyBillingClient.get<TaxInvoicePrefillApiEnvelope<TaxInvoicePrefillPayload>>(
+        "/tax-invoices/prefill",
+        {
+          params: {
+            bookingId: params.bookingId,
+            ...(params.bookingReference?.trim()
+              ? { bookingReference: params.bookingReference.trim() }
+              : {}),
+          },
+        },
+      );
+    if (!body.success || !body.data) {
+      throw new Error(body.message || "Prefill response invalid");
+    }
+    return body.data;
+  } catch (e) {
+    if (isAxiosError(e)) {
+      throw new Error(
+        axiosErrorMessage(e, `Prefill failed (${e.response?.status ?? "error"})`),
+      );
+    }
+    throw e;
   }
-  const token = getAccessToken();
-  const res = await fetch(`${appEnv.lilyApiOrigin}/api/v1/billing/tax-invoices/prefill?${q}`, {
-    headers: {
-      Accept: "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(text || `Prefill failed (${res.status})`);
-  }
-  const body = (await res.json()) as TaxInvoicePrefillApiEnvelope<TaxInvoicePrefillPayload>;
-  if (!body.success || !body.data) {
-    throw new Error(body.message || "Prefill response invalid");
-  }
-  return body.data;
 }
 
 export function mergeTaxInvoicePrefill(
