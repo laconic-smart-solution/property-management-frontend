@@ -1,5 +1,8 @@
 import { getAccessToken } from "@repo/auth-shared";
-import { attach401RefreshInterceptor } from "@repo/auth-ui";
+import {
+  attach401RefreshInterceptor,
+  attachOrganizationIdInterceptor,
+} from "@repo/auth-ui";
 import { appEnv } from "@repo/config/public-env";
 import axios from "axios";
 
@@ -19,6 +22,8 @@ customerInvoiceClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+attachOrganizationIdInterceptor(customerInvoiceClient);
 
 attach401RefreshInterceptor(customerInvoiceClient, {
   onAccessTokenUpdated: (accessToken) => {

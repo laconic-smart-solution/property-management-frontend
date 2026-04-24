@@ -1,4 +1,7 @@
-import { attach401RefreshInterceptor } from "@repo/auth-ui";
+import {
+  attach401RefreshInterceptor,
+  attachOrganizationIdInterceptor,
+} from "@repo/auth-ui";
 import axios, { AxiosError, type AxiosResponse } from "axios";
 import { appEnv } from "@repo/config/public-env";
 import { PRTY_CODE_VALUE_CATEGORY_DOCUMENT_TYPE } from "./document-type-category";
@@ -73,6 +76,7 @@ export async function fetchDocumentTypesPageable(
     }
     return config;
   });
+  attachOrganizationIdInterceptor(client);
   client.interceptors.response.use(
     (response) => {
       if (isFailureEnvelope(response.data)) {

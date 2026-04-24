@@ -1,4 +1,4 @@
-import { attach401RefreshInterceptor } from "@repo/auth-ui";
+import { attach401RefreshInterceptor, attachOrganizationIdInterceptor } from "@repo/auth-ui";
 import axios, { AxiosError, type AxiosResponse } from "axios";
 import type {
   CreateDocuFolderRequest,
@@ -206,6 +206,7 @@ export function createDocumentApis(options: {
       }
       return config;
     });
+    attachOrganizationIdInterceptor(c);
 
     c.interceptors.response.use(
       (response) => {

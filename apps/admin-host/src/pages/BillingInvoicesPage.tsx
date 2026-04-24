@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { getAccessToken } from "@repo/auth-shared";
+import { buildAuthorizedJsonHeaders } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
 import {
   Button,
@@ -75,13 +75,9 @@ export function BillingInvoicesPage() {
       setLoading(true);
     }
     setError(null);
-    const token = getAccessToken();
     const res = await fetch(`${appEnv.baseURL}/api/invoices/v1/invoices/pageable`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: buildAuthorizedJsonHeaders(),
       body: JSON.stringify({
         pageNumber: page,
         pageSize,
@@ -132,13 +128,9 @@ export function BillingInvoicesPage() {
     }
     setSavingId(row.id);
     try {
-      const token = getAccessToken();
       const res = await fetch(`${appEnv.baseURL}/api/invoices/v1/invoices/${row.id}/status`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: buildAuthorizedJsonHeaders(),
         body: JSON.stringify({ status: nextStatus }),
       });
       if (!res.ok) {

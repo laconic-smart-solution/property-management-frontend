@@ -8,6 +8,7 @@ import {
   useModuleAuthorization,
 } from "@/modules";
 import { signOutAndRedirect } from "@/lib/auth-actions";
+import { OrganizationSidebarSection } from "@/components/shell/OrganizationSidebarSection";
 
 function initialsFromName(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -104,6 +105,8 @@ export function Sidebar({
           )}
         </button>
       </div>
+
+      <OrganizationSidebarSection collapsed={collapsed} />
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-3">
         {mainNav.map((item) => (

@@ -1,5 +1,8 @@
 import { getAccessToken } from "@repo/auth-shared";
-import { attach401RefreshInterceptor } from "@repo/auth-ui";
+import {
+  attach401RefreshInterceptor,
+  attachOrganizationIdInterceptor,
+} from "@repo/auth-ui";
 import { baseURL } from "@repo/config/public-env";
 import axios, {
   AxiosError,
@@ -57,6 +60,8 @@ tnntClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+attachOrganizationIdInterceptor(tnntClient);
 
 attach401RefreshInterceptor(tnntClient, {
   onAccessTokenUpdated: (accessToken) => {
