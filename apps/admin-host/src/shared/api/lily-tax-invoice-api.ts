@@ -1,0 +1,183 @@
+import { lilyBillingClient } from "@/shared/api/lily-billing-client";
+
+/** Lily `ApiResponse<T>` envelope. */
+export type LilyBillingApiResponse<T> = {
+  success: boolean;
+  code?: number;
+  message?: string;
+  data: T | null;
+  meta?: LilyBillingPageMeta | null;
+};
+
+export type LilyBillingPageMeta = {
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+};
+
+/** Matches `TaxInvoiceListItemDto` + `PATCH /{id}/status` body/response. */
+export type TaxInvoiceListItem = {
+  id: number;
+  taxInvoiceNumber: string | null;
+  documentDate: string | null;
+  customerName: string | null;
+  status: string | null;
+  grandTotal: string | number | null;
+  linkedBookingReference: string | null;
+  linkedBookingId: string | null;
+  bookingId: number | null;
+  organizationId: number | null;
+};
+
+export type TaxInvoiceListPageableBody = {
+  pageNumber?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortOrder?: "ASC" | "DESC";
+  filter?: {
+    organizationId?: number;
+    bookingId?: number;
+    status?: string;
+    taxInvoiceNumber?: string;
+    customerName?: string;
+  };
+};
+
+export type TaxInvoiceStatusResponse = {
+  id: number;
+  status: string;
+  paidAt: string | null;
+};
+
+/** `GET /tax-invoices/{id}` — mirrors Lily `TaxInvoiceDetailDto`. */
+export type TaxInvoiceDetail = {
+  id: number;
+  status: string | null;
+  organizationId: number | null;
+  bookingId: number | null;
+  seller: {
+    logoUrl?: string | null;
+    companyName?: string | null;
+    address?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    taxId?: string | null;
+    stampImageUrl?: string | null;
+    signatoryName?: string | null;
+    signatoryNameEn?: string | null;
+  };
+  customer: {
+    name?: string | null;
+    taxId?: string | null;
+    address?: string | null;
+    phone?: string | null;
+    customerUserId?: number | null;
+  };
+  document: {
+    documentTitleTh?: string | null;
+    documentTitleEn?: string | null;
+    documentDate?: string | null;
+    taxInvoiceNumber?: string | null;
+    documentLabel?: string | null;
+    linkedBookingReference?: string | null;
+    linkedBookingId?: string | null;
+  };
+  items: Array<{
+    no?: number | null;
+    description?: string | null;
+    descriptionDetails?: string | null;
+    note?: string | null;
+    referenceInvoice?: string | null;
+    quantity?: number | null;
+    unit?: string | null;
+    unitPrice?: number | string | null;
+    amount?: number | string | null;
+  }>;
+  discount: number | string | null;
+  vatPercent: number | string | null;
+  subtotal: number | string | null;
+  beforeVat: number | string | null;
+  vatAmount: number | string | null;
+  grandTotal: number | string | null;
+  remarks: {
+    withholdingTaxNoteTh?: string | null;
+    withholdingTaxNoteEn?: string | null;
+    paymentInstructionTh?: string | null;
+    bankAccountDetails?: string | null;
+  };
+  templateRevision?: string | null;
+  paymentProvider?: string | null;
+  payniTransactionId?: string | null;
+  payniRedirectUrl?: string | null;
+  paidAt?: string | null;
+};
+
+export const TAX_INVOICE_STATUS_OPTIONS = [
+  "DRAFT",
+  "PENDING",
+  "ISSUED",
+  "PAID",
+  "OVERDUE",
+  "CANCELLED",
+  "REFUNDED",
+  "FAILED",
+] as const;
+
+export type TaxInvoiceStatusValue = (typeof TAX_INVOICE_STATUS_OPTIONS)[number];
+
+/**
+ * `POST /api/v1/billing/tax-invoices/pageable` (Lily).
+ */
+export async function postTaxInvoicesPageable(
+  body: TaxInvoiceListPageableBody,
+): Promise<{
+  data: TaxInvoiceListItem[];
+  meta: LilyBillingPageMeta | null;
+}> {
+  const res = await lilyBillingClient.post<
+    LilyBillingApiResponse<TaxInvoiceListItem[]>
+  >("/tax-invoices/pageable", {
+    pageNumber: body.pageNumber ?? 1,
+    pageSize: body.pageSize ?? 30,
+    sortBy: body.sortBy ?? "documentDate",
+    sortOrder: body.sortOrder ?? "DESC",
+    filter: body.filter ?? {},
+  });
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to load tax invoices");
+  }
+  return { data: payload.data, meta: (payload.meta as LilyBillingPageMeta) ?? null };
+}
+
+/**
+ * `PATCH /api/v1/billing/tax-invoices/{id}/status` (Lily).
+ */
+export async function patchTaxInvoiceStatus(
+  id: number,
+  status: TaxInvoiceStatusValue,
+): Promise<TaxInvoiceStatusResponse> {
+  const res = await lilyBillingClient.patch<
+    LilyBillingApiResponse<TaxInvoiceStatusResponse>
+  >(`/tax-invoices/${id}/status`, { status });
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to update status");
+  }
+  return payload.data;
+}
+
+/**
+ * `GET /api/v1/billing/tax-invoices/{id}` (Lily) — full document for read-only view.
+ */
+export async function getTaxInvoiceById(id: number): Promise<TaxInvoiceDetail> {
+  const res = await lilyBillingClient.get<LilyBillingApiResponse<TaxInvoiceDetail>>(
+    `/tax-invoices/${id}`,
+  );
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to load tax invoice");
+  }
+  return payload.data;
+}

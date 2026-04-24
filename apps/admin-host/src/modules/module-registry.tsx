@@ -22,6 +22,7 @@ import { roleAndPermissionRoutes } from "@repo/role-and-permission";
 import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
 import { BillingLayout } from "@/pages/billing/BillingLayout";
+import { TaxInvoiceDetailPage } from "@/pages/billing/TaxInvoiceDetailPage";
 import { TaxInvoiceFormPage } from "@/pages/billing/TaxInvoiceFormPage";
 import { BillingInvoicesPage } from "@/pages/BillingInvoicesPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
@@ -168,6 +169,7 @@ export function createAdminRouteObjects(
       children: [
         { index: true, element: <BillingInvoicesPage /> },
         { path: "tax-invoice/new", element: <TaxInvoiceFormPage /> },
+        { path: "tax-invoice/:invoiceId", element: <TaxInvoiceDetailPage /> },
       ],
     });
   }
