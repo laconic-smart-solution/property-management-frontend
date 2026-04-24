@@ -2318,6 +2318,7 @@ __metadata:
     "@repo/document-manager": "workspace:*"
     "@repo/maintenance-service": "workspace:*"
     "@repo/property-management": "workspace:*"
+    "@repo/role-and-permission": "workspace:*"
     "@repo/tenant-management": "workspace:*"
     "@repo/ui": "workspace:*"
     "@types/react": "npm:^19.0.0"
@@ -2592,6 +2593,24 @@ __metadata:
     vaul: "npm:^1.1.2"
     vite: "npm:^6.2.5"
     zod: "npm:^4.3.6"
+  languageName: unknown
+  linkType: soft
+
+"@repo/role-and-permission@workspace:*, @repo/role-and-permission@workspace:apps/role-and-permission":
+  version: 0.0.0-use.local
+  resolution: "@repo/role-and-permission@workspace:apps/role-and-permission"
+  dependencies:
+    "@repo/config": "workspace:*"
+    "@repo/ui": "workspace:*"
+    "@types/react": "npm:^19.0.0"
+    "@types/react-dom": "npm:^19.0.0"
+    "@vitejs/plugin-react": "npm:^4.4.1"
+    lucide-react: "npm:^0.487.0"
+    react: "npm:^19.0.0"
+    react-dom: "npm:^19.0.0"
+    react-router-dom: "npm:^6.30.1"
+    typescript: "npm:^5.7.3"
+    vite: "npm:^6.2.5"
   languageName: unknown
   linkType: soft
 

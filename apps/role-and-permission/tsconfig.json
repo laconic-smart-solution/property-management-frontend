@@ -1,0 +1,10 @@
+{
+  "extends": "../../packages/config/typescript/base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@role-and-permission/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*"]
+}
