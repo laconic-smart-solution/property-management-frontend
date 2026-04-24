@@ -3,7 +3,9 @@ import { Link, useParams } from "react-router-dom";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
   type TaxInvoiceDetail,
+  type TaxInvoiceImageNote,
   getTaxInvoiceById,
+  getTaxInvoiceImageNotes,
 } from "@/shared/api/lily-tax-invoice-api";
 import { mapTaxInvoiceDetailToFormValues } from "@/pages/billing/tax-invoice-detail-mapper";
 import { InvoicePreview } from "@/features/billing/component/Invoice";
@@ -66,6 +68,7 @@ export function TaxInvoiceDetailPage() {
 
   const [detail, setDetail] = useState<TaxInvoiceDetail | null>(null);
   const [previewValues, setPreviewValues] = useState<TaxInvoiceFormValues | null>(null);
+  const [imageNotes, setImageNotes] = useState<TaxInvoiceImageNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,27 +83,38 @@ export function TaxInvoiceDetailPage() {
       setError(null);
       setDetail(null);
       setPreviewValues(null);
+      setImageNotes([]);
       return;
     }
     let cancelled = false;
     setLoading(true);
     setError(null);
-    void getTaxInvoiceById(invoiceId)
-      .then((d) => {
+    void (async () => {
+      try {
+        const d = await getTaxInvoiceById(invoiceId);
         if (cancelled) return;
         setDetail(d);
         setPreviewValues(mapTaxInvoiceDetailToFormValues(d));
-      })
-      .catch((e: unknown) => {
+        let notes: TaxInvoiceImageNote[] = [];
+        try {
+          notes = await getTaxInvoiceImageNotes(invoiceId);
+        } catch {
+          notes = [];
+        }
+        if (!cancelled) {
+          setImageNotes(notes);
+        }
+      } catch (e: unknown) {
         if (!cancelled) {
           setError(axiosErrorMessage(e, "Failed to load tax invoice"));
           setDetail(null);
           setPreviewValues(null);
+          setImageNotes([]);
         }
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -224,6 +238,46 @@ export function TaxInvoiceDetailPage() {
               />
             ) : null}
           </div>
+          {imageNotes.length > 0 ? (
+            <div className="space-y-2 border-t border-stone-100 pt-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                Manual payment proof
+              </div>
+              <ul className="space-y-3">
+                {imageNotes.map((row) => (
+                  <li
+                    key={row.id}
+                    className="overflow-hidden rounded-lg border border-stone-200 bg-stone-50/80"
+                  >
+                    {row.imageUrl?.trim() ? (
+                      <a
+                        href={row.imageUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block border-b border-stone-200 bg-white"
+                      >
+                        <img
+                          src={row.imageUrl}
+                          alt=""
+                          className="max-h-40 w-full object-contain"
+                        />
+                      </a>
+                    ) : null}
+                    {row.note?.trim() ? (
+                      <p className="p-2 text-xs text-stone-800 whitespace-pre-wrap">
+                        {row.note}
+                      </p>
+                    ) : null}
+                    {row.createdAt ? (
+                      <p className="px-2 pb-2 text-[10px] text-stone-500">
+                        {formatIsoInstant(row.createdAt)}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </aside>
 
         <div className="min-w-0 overflow-auto rounded-xl border border-stone-200 bg-stone-50/80 p-3 shadow-inner sm:p-4">

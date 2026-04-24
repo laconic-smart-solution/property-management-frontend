@@ -7,7 +7,8 @@
       "@property-management/*": ["../property-management/src/*"],
       "@tenant-management/*": ["../tenant-management/src/*"],
       "@communication-notification/*": ["../communication-notification/src/*"],
-      "@role-and-permission/*": ["../role-and-permission/src/*"]
+      "@role-and-permission/*": ["../role-and-permission/src/*"],
+      "@service-offer/*": ["../service-offer/src/*"]
     }
   },
   "include": ["src/**/*"]

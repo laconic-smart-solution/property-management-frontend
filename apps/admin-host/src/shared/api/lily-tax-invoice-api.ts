@@ -126,6 +126,31 @@ export const TAX_INVOICE_STATUS_OPTIONS = [
 
 export type TaxInvoiceStatusValue = (typeof TAX_INVOICE_STATUS_OPTIONS)[number];
 
+export type TaxInvoiceImageNote = {
+  id: number;
+  taxInvoiceId: number;
+  imageUrl?: string | null;
+  note?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+};
+
+/**
+ * `GET /api/v1/billing/tax-invoices/{taxInvoiceId}/image-notes` (Lily).
+ */
+export async function getTaxInvoiceImageNotes(
+  taxInvoiceId: number,
+): Promise<TaxInvoiceImageNote[]> {
+  const res = await lilyBillingClient.get<
+    LilyBillingApiResponse<TaxInvoiceImageNote[]>
+  >(`/tax-invoices/${taxInvoiceId}/image-notes`);
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    return [];
+  }
+  return payload.data;
+}
+
 /**
  * `POST /api/v1/billing/tax-invoices/pageable` (Lily).
  */

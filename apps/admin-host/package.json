@@ -21,6 +21,7 @@
     "@repo/maintenance-service": "workspace:*",
     "@repo/property-management": "workspace:*",
     "@repo/role-and-permission": "workspace:*",
+    "@repo/service-offer": "workspace:*",
     "@repo/tenant-management": "workspace:*",
     "@repo/ui": "workspace:*",
     "axios": "^1.14.0",
