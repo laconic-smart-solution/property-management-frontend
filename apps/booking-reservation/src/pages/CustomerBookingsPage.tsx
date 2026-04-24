@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { usePagination } from "@repo/hooks";
 import {
+  Button,
   ConfirmAlertModal,
   Drawer,
   DrawerContent,
@@ -8,7 +10,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@repo/ui";
-import { Search } from "lucide-react";
+import { FileText, Search } from "lucide-react";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { bookingService } from "../shared/services/booking.service";
@@ -235,7 +237,18 @@ export function CustomerBookingsPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button variant="outline" size="sm" asChild>
+                        <Link
+                          to={`/billing/tax-invoice/new?${new URLSearchParams({
+                            bookingReference: r.booking_reference || r.id,
+                            bookingId: r.id,
+                          }).toString()}`}
+                        >
+                          <FileText className="size-3.5" />
+                          Tax invoice
+                        </Link>
+                      </Button>
                       {r.status === "PENDING_APPROVAL" ? (
                         <>
                           <button

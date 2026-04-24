@@ -1,0 +1,96 @@
+import { z } from "zod";
+
+const thaiTaxIdRequired = z
+  .string()
+  .regex(/^\d{13}$/, { message: "Thai tax ID must be exactly 13 digits" });
+
+const dmy = z
+  .string()
+  .regex(/^\d{2}\/\d{2}\/\d{4}$/, { message: "Use DD/MM/YYYY" });
+
+export const INVOICE_UNIT_OPTIONS = [
+  { value: "Pack", label: "Pack" },
+  { value: "Hour", label: "Hour" },
+  { value: "Day", label: "Day" },
+  { value: "Month", label: "Month" },
+  { value: "Piece", label: "Piece" },
+  { value: "Sq.m.", label: "Sq.m." },
+  { value: "Unit", label: "Unit" },
+  { value: "Service", label: "Service" },
+  { value: "Trip", label: "Trip" },
+] as const;
+
+const lineItemSchema = z.object({
+  no: z.coerce.number().int().min(1),
+  description: z.string().min(1, "Description is required"),
+  descriptionDetails: z.string().optional(),
+  note: z.string().optional(),
+  referenceInvoice: z.string().optional(),
+  quantity: z.coerce.number().min(0.01, "Quantity must be greater than 0"),
+  unit: z.string().min(1, "Select a unit"),
+  unitPrice: z.coerce.number().min(0, "Unit price must be 0 or more"),
+  amount: z.coerce.number().min(0),
+});
+
+const sellerSchema = z.object({
+  logoUrl: z.string().optional(),
+  companyName: z.string().min(1, "Company name is required"),
+  address: z.string().min(1, "Address is required"),
+  phone: z.string().optional(),
+  email: z.union([z.literal(""), z.string().email("Invalid email")]),
+  taxId: thaiTaxIdRequired,
+  stampImageUrl: z.string().optional(),
+  signatoryName: z.string().min(1, "Signatory (TH) is required"),
+  signatoryNameEn: z.string().optional(),
+});
+
+const customerSchema = z.object({
+  name: z.string().min(1, "Customer name is required"),
+  taxId: thaiTaxIdRequired,
+  address: z.string().min(1, "Address is required"),
+  phone: z.string().optional(),
+});
+
+const documentSchema = z.object({
+  documentTitleTh: z.string().min(1, "Thai document title is required"),
+  documentTitleEn: z.string().min(1, "English document title is required"),
+  documentDate: dmy,
+  taxInvoiceNumber: z.string().min(1, "Tax invoice number is required"),
+  documentLabel: z.string().optional(),
+  linkedBookingReference: z.string().optional(),
+  linkedBookingId: z.string().optional(),
+});
+
+const remarksSchema = z.object({
+  withholdingTaxNoteTh: z.string().optional(),
+  withholdingTaxNoteEn: z.string().optional(),
+  paymentInstructionTh: z.string().optional(),
+  bankAccountDetails: z.string().optional(),
+});
+
+const signaturesSchema = z.object({
+  customerDate: z.string().optional(),
+  receivedByDate: z.string().optional(),
+  accountantDate: z.string().optional(),
+  approvedByDate: z.string().optional(),
+  approvedBySignatureUrl: z.string().optional(),
+});
+
+export const taxInvoiceFormSchema = z.object({
+  seller: sellerSchema,
+  customer: customerSchema,
+  document: documentSchema,
+  items: z.array(lineItemSchema).min(1, "Add at least one line item"),
+  discount: z.coerce.number().min(0),
+  vatPercent: z.coerce.number().min(0).max(100),
+  /** Derived display; kept in form for the review step. */
+  subtotal: z.coerce.number().min(0),
+  beforeVat: z.coerce.number().min(0),
+  vatAmount: z.coerce.number().min(0),
+  grandTotal: z.coerce.number().min(0),
+  remarks: remarksSchema,
+  signatures: signaturesSchema,
+  templateRevision: z.string().optional(),
+});
+
+export type TaxInvoiceFormValues = z.infer<typeof taxInvoiceFormSchema>;

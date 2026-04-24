@@ -37,6 +37,7 @@ import {
   signOutAndRedirect,
 } from "@customer-app/shared/lib/auth-actions";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
+import { CustomerThemeMenu } from "@customer-app/features/shell/components/CustomerThemeMenu";
 import { NotificationPopover } from "@customer-app/features/notifications/components/NotificationPopover";
 
 type SiteHeaderProps = {
@@ -381,6 +382,8 @@ export function SiteHeader({ variant }: SiteHeaderProps) {
               </Button>
             </div>
           )}
+
+          <CustomerThemeMenu />
 
           <MobileDrawer variant={variant} />
         </div>

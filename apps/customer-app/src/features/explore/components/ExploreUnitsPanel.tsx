@@ -13,6 +13,7 @@ import {
 } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import type { PrtyUnitTypeDto } from "@property-management/shared/types/prty-api.types";
+import { ExploreUnitImageFromStoredKey } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
 import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
 import type {
   CustomerExploreListingMode,
@@ -20,7 +21,6 @@ import type {
 } from "@customer-app/features/explore/lib/customer-explore-unit-filter";
 import { exploreLocationOptionsFromCities } from "@customer-app/features/explore/lib/explore-filters";
 import {
-  contrastForegroundForBg,
   exploreAccentPillStyle,
   parseHexColor,
 } from "@customer-app/features/explore/lib/explore-pill-colors";
@@ -152,168 +152,254 @@ export function ExploreUnitsPanel({
   const loading =
     catalog.isPending || (unitsQ.isPending && spaces.length === 0);
 
+  const filterSummaryParts: string[] = [];
+  if (countryId !== "all") {
+    const n = countries.find((c) => c.id === countryId)?.name;
+    if (n) filterSummaryParts.push(n);
+  }
+  if (cityId !== "all") {
+    const n = cities.find((c) => c.id === cityId)?.name;
+    if (n) filterSummaryParts.push(n);
+  }
+  if (unitTypeId != null) {
+    const t = sortedUnitTypes.find((x) => x.id === unitTypeId)?.type;
+    if (t) filterSummaryParts.push(t);
+  }
+  if (debouncedSearch) filterSummaryParts.push(`“${debouncedSearch}”`);
+
   return (
-    <div className="space-y-4 min-h-screen">
-      <div
-        className="flex rounded-2xl border border-border bg-muted/30 p-1 shadow-sm"
-        role="tablist"
-        aria-label="How you want to use a space"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={listingMode === "book"}
-          onClick={() => setListingMode("book")}
-          className={cn(
-            "flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors",
-            listingMode === "book"
-              ? "bg-card text-foreground shadow-sm ring-1 ring-border"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          Book
-          <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
-            Reserve by the hour
-          </span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={listingMode === "rent"}
-          onClick={() => setListingMode("rent")}
-          className={cn(
-            "flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors",
-            listingMode === "rent"
-              ? "bg-card text-foreground shadow-sm ring-1 ring-border"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          Rent
-          <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
-            Lease-style spaces
-          </span>
-        </button>
-      </div>
+    <div className="lg:grid lg:grid-cols-[minmax(0,17.5rem)_1fr] lg:items-start lg:gap-10">
+      {/* ── Filters (sidebar on large screens) ───────────────── */}
+      <aside className="mb-8 space-y-4 lg:mb-0 lg:sticky lg:top-20 lg:z-1 lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:pr-1">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+          <div className="flex items-start justify-between gap-3 border-b border-border/60 pb-4">
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">Find a space</h2>
+              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                Set how you plan to use it, then narrow the list.
+              </p>
+            </div>
+          </div>
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="search"
-          placeholder="Search units, buildings, cities…"
-          value={searchDraft}
-          onChange={(e) => setSearchDraft(e.target.value)}
-          className="h-12 w-full rounded-2xl border border-border bg-card pl-10 pr-4 text-sm shadow-sm outline-none ring-primary/30 placeholder:text-muted-foreground focus:ring-2"
-        />
-      </div>
+          <div className="mt-4 space-y-5">
+            <div>
+              <Label className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                Mode
+              </Label>
+              <div
+                className="mt-2 flex rounded-xl bg-muted/60 p-1"
+                role="tablist"
+                aria-label="How you want to use a space"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={listingMode === "book"}
+                  onClick={() => setListingMode("book")}
+                  className={cn(
+                    "flex-1 rounded-lg px-2.5 py-2 text-left transition-all",
+                    listingMode === "book"
+                      ? "bg-card text-foreground shadow-sm ring-1 ring-border/80"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span className="block text-xs font-semibold">Book</span>
+                  <span className="mt-0.5 block text-[10px] font-normal leading-tight text-muted-foreground">
+                    By the hour
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={listingMode === "rent"}
+                  onClick={() => setListingMode("rent")}
+                  className={cn(
+                    "flex-1 rounded-lg px-2.5 py-2 text-left transition-all",
+                    listingMode === "rent"
+                      ? "bg-card text-foreground shadow-sm ring-1 ring-border/80"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <span className="block text-xs font-semibold">Rent</span>
+                  <span className="mt-0.5 block text-[10px] font-normal leading-tight text-muted-foreground">
+                    Lease-style
+                  </span>
+                </button>
+              </div>
+            </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Country</Label>
-          <Select
-            value={countryId === "all" ? "all" : String(countryId)}
-            onValueChange={(v) => {
-              setCountryId(v === "all" ? "all" : Number(v));
-              setCityId("all");
-            }}
-            disabled={catalog.isPending}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="All countries" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All countries</SelectItem>
-              {countries.map((c) => (
-                <SelectItem key={c.id} value={String(c.id)}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <div className="space-y-1.5">
+              <Label htmlFor="explore-unit-search" className="text-xs text-muted-foreground">
+                Search
+              </Label>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  id="explore-unit-search"
+                  type="search"
+                  placeholder="Name, building, city…"
+                  value={searchDraft}
+                  onChange={(e) => setSearchDraft(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm outline-none ring-primary/25 placeholder:text-muted-foreground focus:ring-2"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Country</Label>
+                <Select
+                  value={countryId === "all" ? "all" : String(countryId)}
+                  onValueChange={(v) => {
+                    setCountryId(v === "all" ? "all" : Number(v));
+                    setCityId("all");
+                  }}
+                  disabled={catalog.isPending}
+                >
+                  <SelectTrigger className="h-10 w-full rounded-xl">
+                    <SelectValue placeholder="All countries" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All countries</SelectItem>
+                    {countries.map((c) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">City</Label>
+                <Select
+                  value={cityId === "all" ? "all" : String(cityId)}
+                  onValueChange={(v) => setCityId(v === "all" ? "all" : Number(v))}
+                  disabled={catalog.isPending || citiesForCountry.length === 0}
+                >
+                  <SelectTrigger className="h-10 w-full rounded-xl">
+                    <SelectValue placeholder="All cities" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All cities</SelectItem>
+                    {citiesForCountry.map((c) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-xs text-muted-foreground">Unit type</Label>
+              <div
+                className="mt-2 flex flex-wrap gap-1.5"
+                role="tablist"
+                aria-label="Unit type"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={unitTypeId == null}
+                  onClick={() => setUnitTypeId(undefined)}
+                  className={cn(
+                    "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                    unitTypeId == null
+                      ? "border-primary bg-primary/12 text-primary shadow-sm"
+                      : "border-transparent bg-muted/50 text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  All
+                </button>
+                {sortedUnitTypes.map((ut) => {
+                  const id = ut.id!;
+                  const active = unitTypeId === id;
+                  const style = unitTypePillStyle(ut, active);
+                  const hasAccent = Boolean(parseHexColor(ut.color?.trim()));
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setUnitTypeId(id)}
+                      className={cn(
+                        "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                        !hasAccent &&
+                          (active
+                            ? "border-primary bg-primary/12 text-primary shadow-sm"
+                            : "border-transparent bg-muted/50 text-muted-foreground hover:bg-muted"),
+                        hasAccent && active && "shadow-sm",
+                        hasAccent && !active && "text-foreground",
+                      )}
+                      style={hasAccent ? style : undefined}
+                    >
+                      {ut.type?.trim() || `Type ${id}`}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         </div>
-        <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">City</Label>
-          <Select
-            value={cityId === "all" ? "all" : String(cityId)}
-            onValueChange={(v) => setCityId(v === "all" ? "all" : Number(v))}
-            disabled={catalog.isPending || citiesForCountry.length === 0}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="All cities" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All cities</SelectItem>
-              {citiesForCountry.map((c) => (
-                <SelectItem key={c.id} value={String(c.id)}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+
+        {message ? (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+            {message}
+          </div>
+        ) : null}
+      </aside>
+
+      {/* ── Results ───────────────────────────────────────────── */}
+      <div className="min-w-0 space-y-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+              {listingMode === "book" ? "Bookable spaces" : "Rentable spaces"}
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {loading
+                ? "Fetching the latest list…"
+                : spaces.length === 0
+                  ? "Try widening your search or switching mode."
+                  : `${spaces.length} shown${unitsQ.hasNextPage ? " · more below" : ""}`}
+              {!loading && filterSummaryParts.length > 0 ? (
+                <span className="mt-1 block text-[11px] text-muted-foreground/90">
+                  Filters: {filterSummaryParts.join(" · ")}
+                </span>
+              ) : null}
+            </p>
+          </div>
         </div>
-      </div>
 
-      <div
-        className="-mx-1 flex gap-2 overflow-x-auto pb-1"
-        role="tablist"
-        aria-label="Unit type"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={unitTypeId == null}
-          onClick={() => setUnitTypeId(undefined)}
-          className={cn(
-            "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-            unitTypeId == null
-              ? "border-primary bg-primary/15 text-primary shadow-sm"
-              : "border-border/90 bg-muted/40 text-muted-foreground hover:bg-muted/60",
-          )}
-        >
-          All
-        </button>
-        {sortedUnitTypes.map((ut) => {
-          const id = ut.id!;
-          const active = unitTypeId === id;
-          const style = unitTypePillStyle(ut, active);
-          const hasAccent = Boolean(parseHexColor(ut.color?.trim()));
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setUnitTypeId(id)}
-              className={cn(
-                "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                !hasAccent &&
-                  (active
-                    ? "border-primary bg-primary/15 text-primary shadow-sm"
-                    : "border-border/90 bg-muted/40 text-muted-foreground hover:bg-muted/60"),
-                hasAccent && active && "shadow-sm",
-                hasAccent && !active && "text-foreground",
-              )}
-              style={hasAccent ? style : undefined}
-            >
-              {ut.type?.trim() || `Type ${id}`}
-            </button>
-          );
-        })}
-      </div>
-
-      {loading ? (
-        <p className="text-sm text-muted-foreground">Loading units…</p>
-      ) : message ? (
-        <p className="text-sm text-destructive">{message}</p>
-      ) : null}
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
-        {spaces.map((u) => {
+        {loading ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+              >
+                <div className="aspect-4/3 w-full animate-pulse bg-muted" />
+                <div className="space-y-2.5 p-4">
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+                  <div className="h-3 w-full animate-pulse rounded bg-muted/60" />
+                  <div className="h-3 w-1/2 animate-pulse rounded bg-muted/40" />
+                  <div className="flex items-center justify-between border-t border-border/60 pt-3">
+                    <div className="h-4 w-16 animate-pulse rounded bg-muted" />
+                    <div className="h-9 w-24 animate-pulse rounded-lg bg-muted" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {spaces.map((u) => {
           const av = availabilityDot(u.availability);
-          const thumb = thumbsQ.data?.[u.id];
+          const thumbKey = thumbsQ.data?.[u.id];
           const badgeHex = parseHexColor(u.unitTypeColor);
-          const badgeFg = badgeHex
-            ? contrastForegroundForBg(badgeHex)
-            : undefined;
           const isUnavailable = u.availability === "unavailable";
 
           return (
@@ -327,13 +413,13 @@ export function ExploreUnitsPanel({
               )}
             >
               {/* ── Image area ───────────────────────────────── */}
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
-                {thumb ? (
-                  <img
-                    src={thumb}
+              <div className="relative aspect-4/3 w-full overflow-hidden bg-muted">
+                {thumbKey ? (
+                  <ExploreUnitImageFromStoredKey
+                    storedKey={thumbKey}
                     alt={u.name}
-                    loading="lazy"
-                    className={cn(
+                    className="size-full"
+                    imgClassName={cn(
                       "size-full object-cover transition-transform duration-300",
                       !isUnavailable && "group-hover:scale-105",
                     )}
@@ -393,7 +479,7 @@ export function ExploreUnitsPanel({
               </div>
 
               {/* ── Content area ─────────────────────────────── */}
-              <div className="flex flex-1 flex-col p-3.5">
+              <div className="flex flex-1 flex-col p-4">
                 {/* Title */}
                 <h3 className="text-sm font-semibold leading-snug text-foreground line-clamp-1">
                   {u.name}
@@ -428,10 +514,13 @@ export function ExploreUnitsPanel({
                 </div>
 
                 {/* Bottom action row */}
-                <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-3 mt-3">
-                  {/* Price hint (if available from the API later) */}
+                <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-3">
                   <div className="min-w-0">
-                    {u.pricePerMinute ? (
+                    {listingMode === "rent" || u.usageKind === "rent" ? (
+                      <p className="text-xs font-medium text-muted-foreground">
+                        Lease · see details for terms
+                      </p>
+                    ) : u.pricePerMinute ? (
                       <p className="text-sm font-semibold text-foreground">
                         ฿{(u.pricePerMinute * 60).toLocaleString()}
                         <span className="text-[10px] font-normal text-muted-foreground">
@@ -440,9 +529,7 @@ export function ExploreUnitsPanel({
                         </span>
                       </p>
                     ) : (
-                      <p className="text-xs text-muted-foreground">
-                        View pricing
-                      </p>
+                      <p className="text-xs text-muted-foreground">View pricing</p>
                     )}
                   </div>
 
@@ -467,60 +554,38 @@ export function ExploreUnitsPanel({
             </article>
           );
         })}
-      </div>
+            </div>
 
-      {loading ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div
-              key={i}
-              className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card"
-            >
-              <div className="aspect-[4/3] w-full animate-pulse bg-muted" />
-              <div className="space-y-2.5 p-3.5">
-                <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
-                <div className="h-3 w-full animate-pulse rounded bg-muted/60" />
-                <div className="h-3 w-1/2 animate-pulse rounded bg-muted/40" />
-                <div className="flex items-center justify-between border-t border-border/60 pt-3">
-                  <div className="h-4 w-16 animate-pulse rounded bg-muted" />
-                  <div className="h-8 w-16 animate-pulse rounded-lg bg-muted" />
+            {!loading && !message && spaces.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/20 py-16 text-center">
+                <div className="flex size-12 items-center justify-center rounded-xl bg-muted">
+                  <Search className="size-5 text-muted-foreground" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-foreground">No spaces found</p>
+                  <p className="mt-1 max-w-sm px-4 text-xs text-muted-foreground">
+                    {resolvedEmptyHint}
+                  </p>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
-      ) : null}
+            ) : null}
 
-      {!loading && !message && spaces.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border py-16 text-center">
-          <div className="flex size-12 items-center justify-center rounded-xl bg-muted">
-            <Search className="size-5 text-muted-foreground" />
-          </div>
-          <div>
-            <p className="text-sm font-medium text-foreground">
-              No spaces found
-            </p>
-            <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-              {resolvedEmptyHint}
-            </p>
-          </div>
-        </div>
-      ) : null}
-
-      {unitsQ.hasNextPage ? (
-        <div className="flex justify-center pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="min-w-40"
-            disabled={unitsQ.isFetchingNextPage}
-            onClick={() => void unitsQ.fetchNextPage()}
-          >
-            {unitsQ.isFetchingNextPage ? "Loading…" : "Load more"}
-          </Button>
-        </div>
-      ) : null}
-
+            {!loading && unitsQ.hasNextPage ? (
+              <div className="flex justify-center pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-w-44 rounded-xl"
+                  disabled={unitsQ.isFetchingNextPage}
+                  onClick={() => void unitsQ.fetchNextPage()}
+                >
+                  {unitsQ.isFetchingNextPage ? "Loading…" : "Load more spaces"}
+                </Button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
     </div>
   );
 }

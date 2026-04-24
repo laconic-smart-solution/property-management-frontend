@@ -146,12 +146,14 @@ export function FloorPlanEditor({
 
   const syncHorizontalScrollFromViewport = useCallback((scrollLeft: number) => {
     const r = rulerHScrollRef.current;
-    if (r && Math.abs(r.scrollLeft - scrollLeft) > 0.5) r.scrollLeft = scrollLeft;
+    if (r && Math.abs(r.scrollLeft - scrollLeft) > 0.5)
+      r.scrollLeft = scrollLeft;
   }, []);
 
   const syncViewportScrollFromRuler = useCallback((scrollLeft: number) => {
     const v = stageViewportRef.current;
-    if (v && Math.abs(v.scrollLeft - scrollLeft) > 0.5) v.scrollLeft = scrollLeft;
+    if (v && Math.abs(v.scrollLeft - scrollLeft) > 0.5)
+      v.scrollLeft = scrollLeft;
   }, []);
   /** Shrinks the canvas to fit the viewport (no scroll). */
   const [fitScale, setFitScale] = useState(1);
@@ -310,9 +312,7 @@ export function FloorPlanEditor({
   function handleStageWheel(e: Konva.KonvaEventObject<WheelEvent>) {
     e.evt.preventDefault();
     const dy = e.evt.deltaY;
-    setUserZoom((z) =>
-      clampUserZoom(dy > 0 ? z / ZOOM_STEP : z * ZOOM_STEP),
-    );
+    setUserZoom((z) => clampUserZoom(dy > 0 ? z / ZOOM_STEP : z * ZOOM_STEP));
   }
 
   function handleStageMouseMove() {
@@ -803,9 +803,7 @@ export function FloorPlanEditor({
         <Line
           key={`v-${m}`}
           points={[x, 0, x, stageH]}
-          stroke={
-            bold ? "rgba(68,64,60,0.42)" : "rgba(120,113,108,0.28)"
-          }
+          stroke={bold ? "rgba(68,64,60,0.42)" : "rgba(120,113,108,0.28)"}
           strokeWidth={bold ? 1.35 : 0.85}
           listening={false}
         />,
@@ -818,9 +816,7 @@ export function FloorPlanEditor({
         <Line
           key={`h-${m}`}
           points={[0, y, stageW, y]}
-          stroke={
-            bold ? "rgba(68,64,60,0.42)" : "rgba(120,113,108,0.28)"
-          }
+          stroke={bold ? "rgba(68,64,60,0.42)" : "rgba(120,113,108,0.28)"}
           strokeWidth={bold ? 1.35 : 0.85}
           listening={false}
         />,
@@ -862,12 +858,8 @@ export function FloorPlanEditor({
         onRotationChange={applyGroupRotation}
         onDuplicate={() => duplicateSelected()}
         zoomPercent={Math.round(userZoom * 100)}
-        onZoomIn={() =>
-          setUserZoom((z) => clampUserZoom(z * ZOOM_STEP))
-        }
-        onZoomOut={() =>
-          setUserZoom((z) => clampUserZoom(z / ZOOM_STEP))
-        }
+        onZoomIn={() => setUserZoom((z) => clampUserZoom(z * ZOOM_STEP))}
+        onZoomOut={() => setUserZoom((z) => clampUserZoom(z / ZOOM_STEP))}
         onZoomReset={() => setUserZoom(1)}
       />
       {/* 

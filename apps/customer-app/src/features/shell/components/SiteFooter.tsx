@@ -34,7 +34,7 @@ function FooterLink({ to, children }: { to: string; children: ReactNode }) {
     <li>
       <Link
         to={to}
-        className="text-sm text-stone-600 transition-colors hover:text-stone-900"
+        className="text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         {children}
       </Link>
@@ -48,21 +48,19 @@ function BrandLogo() {
       <div className="flex size-8 items-center justify-center rounded-lg bg-[#E7AE59]">
         <span className="text-sm font-bold text-white">P</span>
       </div>
-      <span className="text-base font-semibold text-stone-900">
-        PropManager
-      </span>
+      <span className="text-base font-semibold text-foreground">PropManager</span>
     </Link>
   );
 }
 
 function MarketingFooterDesktop() {
   return (
-    <footer className="hidden border-t border-stone-200 bg-stone-50 lg:block">
+    <footer className="hidden border-t border-border bg-muted/30 lg:block">
       <div className="mx-auto max-w-7xl px-6 py-12 lg:px-8 lg:py-16">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-5">
             <BrandLogo />
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-stone-500">
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
               Your workspace, beautifully managed. Book, manage, and pay for
               co-working spaces, meeting rooms, and private offices with ease.
             </p>
@@ -71,7 +69,7 @@ function MarketingFooterDesktop() {
           <div className="grid grid-cols-2 gap-8 sm:max-w-md lg:col-span-7 lg:max-w-none lg:justify-end">
             {MARKETING_SECTIONS.map((section) => (
               <div key={section.title}>
-                <h3 className="text-[11px] font-semibold uppercase tracking-widest text-stone-400">
+                <h3 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
                   {section.title}
                 </h3>
                 <ul className="mt-4 space-y-2.5">
@@ -86,9 +84,9 @@ function MarketingFooterDesktop() {
           </div>
         </div>
 
-        <div className="mt-10 border-t border-stone-200 pt-8">
+        <div className="mt-10 border-t border-border pt-8">
           <div className="w-full max-w-sm">
-            <h3 className="text-[11px] font-semibold uppercase tracking-widest text-stone-400">
+            <h3 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
               Get updates
             </h3>
             <form className="mt-3 flex gap-2">
@@ -96,7 +94,7 @@ function MarketingFooterDesktop() {
                 type="email"
                 aria-label="Email for updates"
                 placeholder="your@email.com"
-                className="flex-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm placeholder-stone-400 focus:border-[#E7AE59] focus:outline-none focus:ring-2 focus:ring-[#E7AE59]/20"
+                className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
               <button
                 type="submit"
@@ -108,8 +106,8 @@ function MarketingFooterDesktop() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-stone-200 pt-6 sm:flex-row sm:items-center">
-          <p className="text-xs text-stone-500">
+        <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-border pt-6 sm:flex-row sm:items-center">
+          <p className="text-xs text-muted-foreground">
             © {new Date().getFullYear()} PropManager Co., Ltd. All rights
             reserved.
           </p>
@@ -122,7 +120,7 @@ function MarketingFooterDesktop() {
               <span>English</span>
               <ChevronDown className="size-3 text-stone-400" />
             </button> */}
-            <div className="flex items-center gap-1 text-xs text-stone-400">
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <MapPin className="size-3" />
               <span>Made in Bangkok</span>
             </div>
@@ -135,32 +133,30 @@ function MarketingFooterDesktop() {
 
 function MarketingFooterMobile() {
   return (
-    <footer className="border-t border-stone-200 bg-stone-50 lg:hidden">
+    <footer className="border-t border-border bg-muted/30 lg:hidden">
       <div className="px-6 py-8">
         <Link to="/" className="flex items-center gap-2">
           <div className="flex size-7 items-center justify-center rounded-lg bg-[#E7AE59]">
             <span className="text-xs font-bold text-white">P</span>
           </div>
-          <span className="text-sm font-semibold text-stone-900">
-            PropManager
-          </span>
+          <span className="text-sm font-semibold text-foreground">PropManager</span>
         </Link>
 
-        <div className="mt-6 divide-y divide-stone-200">
+        <div className="mt-6 divide-y divide-border">
           {MARKETING_SECTIONS.map((section) => (
             <details key={section.title} className="group py-3">
               <summary className="flex cursor-pointer items-center justify-between list-none">
-                <span className="text-xs font-semibold uppercase tracking-widest text-stone-500">
+                <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                   {section.title}
                 </span>
-                <ChevronDown className="size-4 text-stone-400 transition-transform group-open:rotate-180" />
+                <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
               </summary>
               <ul className="mt-3 space-y-2 pb-1">
                 {section.links.map((link) => (
                   <li key={link.label}>
                     <Link
                       to={link.to}
-                      className="text-sm text-stone-600 hover:text-stone-900"
+                      className="text-sm text-muted-foreground hover:text-foreground"
                     >
                       {link.label}
                     </Link>
@@ -171,7 +167,7 @@ function MarketingFooterMobile() {
           ))}
         </div>
 
-        <p className="mt-6 text-[11px] text-stone-400">
+        <p className="mt-6 text-[11px] text-muted-foreground">
           © {new Date().getFullYear()} PropManager Co., Ltd.
         </p>
       </div>
@@ -181,36 +177,36 @@ function MarketingFooterMobile() {
 
 function AppFooter() {
   return (
-    <footer className="hidden border-t border-stone-100 bg-white lg:block">
+    <footer className="hidden border-t border-border bg-background lg:block">
       <div className="mx-auto max-w-7xl px-6 py-4 lg:px-8">
         <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-400">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>© {new Date().getFullYear()} PropManager</span>
-            <span className="hidden text-stone-200 sm:inline">·</span>
+            <span className="hidden text-border sm:inline">·</span>
             <Link
               to="/terms"
-              className="transition-colors hover:text-stone-600"
+              className="transition-colors hover:text-foreground"
             >
               Terms
             </Link>
             <Link
               to="/privacy"
-              className="transition-colors hover:text-stone-600"
+              className="transition-colors hover:text-foreground"
             >
               Privacy
             </Link>
             <Link
               to="/cookies"
-              className="transition-colors hover:text-stone-600"
+              className="transition-colors hover:text-foreground"
             >
               Cookies
             </Link>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs text-stone-400">Need help?</span>
+            <span className="text-xs text-muted-foreground">Need help?</span>
             <Link
               to="/contact"
-              className="flex items-center gap-1 text-xs font-medium text-[#E7AE59] transition-colors hover:text-[#D49A42]"
+              className="flex items-center gap-1 text-xs font-medium text-primary transition-colors hover:text-primary/90"
             >
               Contact us
               <ChevronRight className="size-3" />

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Skeleton } from "@repo/ui";
+import { Button } from "@repo/ui";
+import { Search } from "lucide-react";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import { prtyCityService } from "@property-management/shared/services/prty-city.service";
 import { prtyProjectService } from "@property-management/shared/services/prty-project.service";
@@ -94,90 +95,173 @@ export function ExploreProjectsListPage() {
     null;
   const errorMessage = err ? extractApiErrorMessage(err) : null;
 
+  const filterSummaryParts: string[] = [];
+  if (countryId !== "all") {
+    const n = countries.find((c) => c.id === countryId)?.name;
+    if (n) filterSummaryParts.push(n);
+  }
+  if (cityId !== "all") {
+    const n = cities.find((c) => c.id === cityId)?.name;
+    if (n) filterSummaryParts.push(n);
+  }
+  if (search.trim()) filterSummaryParts.push(`“${search.trim()}”`);
+  if (status) filterSummaryParts.push(status);
+
+  const resultsSubtitle = loading
+    ? "Fetching the latest list…"
+    : filtered.length === 0
+      ? "Try widening your search or status filter."
+      : `${filtered.length} shown`;
+
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-8 sm:px-6 min-h-screen">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-          Projects
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Pick a project to see all units inside it.
-        </p>
-      </div>
-      <ExploreHubNav />
-
-      <ExploreListToolbar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search projects, cities…"
-        countries={countries}
-        cities={cities}
-        countryId={countryId}
-        cityId={cityId}
-        onCountryChange={setCountryId}
-        onCityChange={setCityId}
-      />
-
-      <ExplorePillTabs
-        tabs={PROJECT_STATUS_TABS}
-        value={status}
-        onChange={(v) => setStatus(v as "" | ProjectStatusDto)}
-        ariaLabel="Project status"
-      />
-
-      {errorMessage && !loading ? (
-        <p className="text-sm text-destructive">{errorMessage}</p>
-      ) : null}
-
-      {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-32 rounded-2xl" />
-          ))}
+    <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
+      <header className="flex flex-col gap-5 border-b border-border/70 pb-8 pt-1 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
+        <div className="min-w-0 space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+            Explore
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            Projects
+          </h1>
+          <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+            Pick a project to see all units inside it.
+          </p>
         </div>
-      ) : filtered.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No projects match your filters.
-        </p>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((p) => {
-            const id = p.id;
-            const city = p.cityId != null ? cityById.get(p.cityId) : undefined;
-            const loc = [city?.name, city?.countryName]
-              .filter(Boolean)
-              .join(", ");
-            const canOpen = typeof id === "number" && Number.isFinite(id);
-            return (
-              <article
-                key={id ?? p.name}
-                className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
-              >
-                <p className="text-sm font-semibold text-foreground">
-                  {p.name?.trim() || `Project ${id}`}
+        <div className="shrink-0 sm:pb-0.5">
+          <ExploreHubNav className="sm:justify-end" />
+        </div>
+      </header>
+
+      <div className="mt-8 lg:grid lg:grid-cols-[minmax(0,17.5rem)_1fr] lg:items-start lg:gap-10">
+        <aside className="mb-8 space-y-4 lg:mb-0 lg:sticky lg:top-20 lg:z-1 lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:pr-1">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+            <div className="border-b border-border/60 pb-4">
+              <h2 className="text-sm font-semibold text-foreground">Find a project</h2>
+              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                Search by name or location, then refine with filters.
+              </p>
+            </div>
+            <div className="mt-4">
+              <ExploreListToolbar
+                compact
+                search={search}
+                onSearchChange={setSearch}
+                searchPlaceholder="Search projects, cities…"
+                countries={countries}
+                cities={cities}
+                countryId={countryId}
+                cityId={cityId}
+                onCountryChange={setCountryId}
+                onCityChange={setCityId}
+              />
+            </div>
+          </div>
+          {errorMessage && !loading ? (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">
+              {errorMessage}
+            </div>
+          ) : null}
+        </aside>
+
+        <div className="min-w-0 space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+              Project directory
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">{resultsSubtitle}</p>
+            {!loading && filterSummaryParts.length > 0 ? (
+              <span className="mt-1 block text-[11px] text-muted-foreground/90">
+                Filters: {filterSummaryParts.join(" · ")}
+              </span>
+            ) : null}
+          </div>
+
+          <div>
+            <p className="mb-2 text-xs text-muted-foreground">Status</p>
+            <ExplorePillTabs
+              variant="chip"
+              tabs={PROJECT_STATUS_TABS}
+              value={status}
+              onChange={(v) => setStatus(v as "" | ProjectStatusDto)}
+              ariaLabel="Project status"
+            />
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
+                >
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+                  <div className="mt-2 h-3 w-1/2 animate-pulse rounded bg-muted/60" />
+                  <div className="mt-4 h-3 w-16 animate-pulse rounded bg-muted/40" />
+                  <div className="mt-auto pt-4">
+                    <div className="h-9 w-full animate-pulse rounded-lg bg-muted" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/20 py-16 text-center">
+              <div className="flex size-12 items-center justify-center rounded-xl bg-muted">
+                <Search className="size-5 text-muted-foreground" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-foreground">No projects found</p>
+                <p className="mt-1 max-w-sm px-4 text-xs text-muted-foreground">
+                  No projects match your filters.
                 </p>
-                {loc ? (
-                  <p className="mt-1 text-xs text-muted-foreground">{loc}</p>
-                ) : null}
-                {p.status ? (
-                  <p className="mt-2 text-[10px] uppercase tracking-wide text-muted-foreground">
-                    {p.status}
-                  </p>
-                ) : null}
-                {canOpen ? (
-                  <Button asChild size="sm" className="mt-3 w-full">
-                    <Link to={`/explore/projects/${id}/units`}>View units</Link>
-                  </Button>
-                ) : (
-                  <Button size="sm" className="mt-3 w-full" disabled>
-                    Unavailable
-                  </Button>
-                )}
-              </article>
-            );
-          })}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {filtered.map((p) => {
+                const id = p.id;
+                const city = p.cityId != null ? cityById.get(p.cityId) : undefined;
+                const loc = [city?.name, city?.countryName]
+                  .filter(Boolean)
+                  .join(", ");
+                const canOpen = typeof id === "number" && Number.isFinite(id);
+                return (
+                  <article
+                    key={id ?? p.name}
+                    className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm transition-all hover:border-border/80 hover:shadow-md"
+                  >
+                    <p className="text-base font-semibold text-foreground">
+                      {p.name?.trim() || `Project ${id}`}
+                    </p>
+                    {loc ? (
+                      <p className="mt-1 text-sm text-muted-foreground">{loc}</p>
+                    ) : null}
+                    {p.status ? (
+                      <p className="mt-3 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                        {p.status}
+                      </p>
+                    ) : null}
+                    <div className="mt-auto pt-5">
+                      {canOpen ? (
+                        <Button
+                          asChild
+                          size="sm"
+                          className="w-full gap-1 bg-[#E7AE59] text-white hover:bg-[#D49A42]"
+                        >
+                          <Link to={`/explore/projects/${id}/units`}>View units</Link>
+                        </Button>
+                      ) : (
+                        <Button size="sm" className="w-full" disabled>
+                          Unavailable
+                        </Button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

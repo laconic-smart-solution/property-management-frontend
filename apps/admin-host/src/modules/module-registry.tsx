@@ -19,6 +19,8 @@ import { maintenanceServiceRoutes } from "@repo/maintenance-service";
 import { propertyManagementRoutes } from "@repo/property-management";
 import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
+import { BillingLayout } from "@/pages/billing/BillingLayout";
+import { TaxInvoiceFormPage } from "@/pages/billing/TaxInvoiceFormPage";
 import { BillingInvoicesPage } from "@/pages/BillingInvoicesPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
@@ -154,7 +156,11 @@ export function createAdminRouteObjects(
   if (isAllowed(allowed, ModuleId.Billing)) {
     children.push({
       path: "billing",
-      element: <BillingInvoicesPage />,
+      element: <BillingLayout />,
+      children: [
+        { index: true, element: <BillingInvoicesPage /> },
+        { path: "tax-invoice/new", element: <TaxInvoiceFormPage /> },
+      ],
     });
   }
   if (isAllowed(allowed, ModuleId.Communications)) {

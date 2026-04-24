@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, MapPin } from "lucide-react";
 import { Button, Skeleton } from "@repo/ui";
+import { ExploreUnitImageFromStoredKey } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
 import {
   useExploreUnitThumbnailMap,
   useLandingUnitsPreview,
@@ -43,7 +44,7 @@ export function LandingUnitsShowcase() {
   return (
     <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {spaces.map((s) => {
-        const img = thumbs[s.id];
+        const thumbKey = thumbs[s.id];
         return (
           <Link
             key={s.id}
@@ -51,11 +52,12 @@ export function LandingUnitsShowcase() {
             className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
           >
             <div className="relative aspect-[4/3] bg-muted">
-              {img ? (
-                <img
-                  src={img}
+              {thumbKey ? (
+                <ExploreUnitImageFromStoredKey
+                  storedKey={thumbKey}
                   alt=""
-                  className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                  className="size-full"
+                  imgClassName="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                 />
               ) : (
                 <div className="flex size-full items-center justify-center text-xs text-muted-foreground">
