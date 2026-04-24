@@ -1,7 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { adminInvoicesClient } from "@/shared/api/admin-invoices-client";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
+import {
+  type TaxInvoiceListItem,
+  type TaxInvoiceStatusValue,
+  TAX_INVOICE_STATUS_OPTIONS,
+  patchTaxInvoiceStatus,
+  postTaxInvoicesPageable,
+} from "@/shared/api/lily-tax-invoice-api";
 import {
   Button,
   Dialog,
@@ -17,88 +23,81 @@ import {
   Skeleton,
   showToast,
 } from "@repo/ui";
-import { FileText, MoreVertical, RefreshCw } from "lucide-react";
+import { Eye, MoreVertical, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
 
-type AdminInvoice = {
-  id: number;
-  createdAt?: string;
-  invoiceNumber?: string;
-  bookingId?: number;
-  bookingReference?: string;
-  authServerUserId?: string;
-  amount?: number;
-  currencyCode?: string;
-  status?: "PENDING" | "PAID" | "CANCELLED";
-  invoicePdfUrl?: string;
-};
-
-type ApiEnvelope<T> = {
-  success: boolean;
-  message?: string;
-  data: T;
-  meta?: {
-    pageNumber?: number;
-    pageSize?: number;
-    totalElements?: number;
-    totalPages?: number;
-  };
-};
-
-const STATUS_OPTIONS = ["PENDING", "PAID", "CANCELLED"] as const;
-
-function statusBadgeClass(status: AdminInvoice["status"]) {
-  if (status === "PAID") {
+function statusBadgeClass(status: string | null | undefined) {
+  const s = status ?? "";
+  if (s === "PAID" || s === "ISSUED") {
     return "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200";
   }
-  if (status === "CANCELLED") {
+  if (s === "CANCELLED" || s === "FAILED" || s === "REFUNDED") {
     return "bg-rose-50 text-rose-700 ring-1 ring-rose-200";
+  }
+  if (s === "DRAFT" || s === "PENDING") {
+    return "bg-slate-50 text-slate-700 ring-1 ring-slate-200";
+  }
+  if (s === "OVERDUE") {
+    return "bg-orange-50 text-orange-800 ring-1 ring-orange-200";
   }
   return "bg-amber-50 text-amber-700 ring-1 ring-amber-200";
 }
 
+function formatMoneyThb(value: string | number | null | undefined): string {
+  if (value == null) return "—";
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return new Intl.NumberFormat("th-TH", {
+    style: "currency",
+    currency: "THB",
+    maximumFractionDigits: 2,
+  }).format(n);
+}
+
+function formatDocumentDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
 export function BillingInvoicesPage() {
-  const [rows, setRows] = useState<AdminInvoice[]>([]);
+  const [rows, setRows] = useState<TaxInvoiceListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(10);
+  const [pageSize] = useState(20);
   const [totalPages, setTotalPages] = useState(1);
-  const [draftStatusById, setDraftStatusById] = useState<Record<number, AdminInvoice["status"]>>({});
   const [savingId, setSavingId] = useState<number | null>(null);
-  const [statusModalInvoice, setStatusModalInvoice] = useState<AdminInvoice | null>(null);
-  const [statusModalValue, setStatusModalValue] = useState<AdminInvoice["status"]>("PENDING");
+  const [statusModalRow, setStatusModalRow] = useState<TaxInvoiceListItem | null>(null);
+  const [statusModalValue, setStatusModalValue] = useState<TaxInvoiceStatusValue>("PENDING");
 
-  const loadInvoices = async (opts: { silent?: boolean } = {}) => {
-    const { silent = false } = opts;
-    if (!silent) {
-      setLoading(true);
-    }
-    setError(null);
-    const { data: payload } = await adminInvoicesClient.post<ApiEnvelope<AdminInvoice[]>>(
-      "/invoices/pageable",
-      {
+  const loadInvoices = useCallback(
+    async (opts: { silent?: boolean } = {}) => {
+      const { silent = false } = opts;
+      if (!silent) {
+        setLoading(true);
+      }
+      setError(null);
+      const { data, meta } = await postTaxInvoicesPageable({
         pageNumber: page,
         pageSize,
-        sortBy: "createdAt",
+        sortBy: "documentDate",
         sortOrder: "DESC",
         filter: {},
-      },
-    );
-    const nextRows = Array.isArray(payload.data) ? payload.data : [];
-    setRows(nextRows);
-    setTotalPages(Math.max(1, Number(payload.meta?.totalPages ?? 1)));
-    setDraftStatusById((prev) => {
-      const next: Record<number, AdminInvoice["status"]> = {};
-      for (const row of nextRows) {
-        next[row.id] = prev[row.id] ?? row.status ?? "PENDING";
+      });
+      setRows(data);
+      setTotalPages(Math.max(1, Number(meta?.totalPages ?? 1)));
+      if (!silent) {
+        setLoading(false);
       }
-      return next;
-    });
-    if (!silent) {
-      setLoading(false);
-    }
-  };
+    },
+    [page, pageSize],
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -107,7 +106,7 @@ export function BillingInvoicesPage() {
         await loadInvoices();
       } catch (e: unknown) {
         if (!mounted) return;
-        setError(axiosErrorMessage(e, "Failed to load invoices"));
+        setError(axiosErrorMessage(e, "Failed to load tax invoices"));
         setLoading(false);
       }
     };
@@ -115,27 +114,23 @@ export function BillingInvoicesPage() {
     return () => {
       mounted = false;
     };
-  }, [page, pageSize]);
+  }, [loadInvoices]);
 
-  async function saveStatus(row: AdminInvoice, nextStatus: AdminInvoice["status"] | undefined) {
-    if (!nextStatus || nextStatus === row.status) {
+  async function saveStatus(row: TaxInvoiceListItem, nextStatus: TaxInvoiceStatusValue) {
+    if (nextStatus === (row.status ?? "")) {
       return;
     }
     setSavingId(row.id);
     try {
-      await adminInvoicesClient.patch(`/invoices/${row.id}/status`, { status: nextStatus });
+      await patchTaxInvoiceStatus(row.id, nextStatus);
       await loadInvoices({ silent: true });
-      setDraftStatusById((prev) => ({
-        ...prev,
-        [row.id]: nextStatus,
-      }));
       showToast.success({
-        title: "Invoice status updated",
-        description: `${row.invoiceNumber ?? `Invoice #${row.id}`} -> ${nextStatus}`,
+        title: "Status updated",
+        description: `${row.taxInvoiceNumber ?? `#${row.id}`} → ${nextStatus}`,
       });
     } catch (e: unknown) {
       showToast.error({
-        title: "Could not update invoice status",
+        title: "Could not update status",
         description: axiosErrorMessage(e, "Unknown error"),
       });
     } finally {
@@ -144,16 +139,18 @@ export function BillingInvoicesPage() {
   }
 
   async function submitStatusFromModal() {
-    if (!statusModalInvoice) {
+    if (!statusModalRow) {
       return;
     }
-    await saveStatus(statusModalInvoice, statusModalValue);
-    setStatusModalInvoice(null);
+    await saveStatus(statusModalRow, statusModalValue);
+    setStatusModalRow(null);
   }
 
-  function openStatusModal(row: AdminInvoice) {
-    setStatusModalInvoice(row);
-    setStatusModalValue(draftStatusById[row.id] ?? row.status ?? "PENDING");
+  function openStatusModal(row: TaxInvoiceListItem) {
+    const current = (row.status ?? "DRAFT") as TaxInvoiceStatusValue;
+    const safe = TAX_INVOICE_STATUS_OPTIONS.includes(current) ? current : "DRAFT";
+    setStatusModalRow(row);
+    setStatusModalValue(safe);
   }
 
   const hasPrev = page > 1;
@@ -173,17 +170,18 @@ export function BillingInvoicesPage() {
       return <p className="text-sm text-destructive">{error}</p>;
     }
     if (rows.length === 0) {
-      return <p className="text-sm text-muted-foreground">No invoices found.</p>;
+      return <p className="text-sm text-muted-foreground">No tax invoices found.</p>;
     }
     return (
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b text-left text-muted-foreground">
-              <th className="px-3 py-2">Invoice</th>
-              <th className="px-3 py-2">Booking</th>
+              <th className="px-3 py-2">Invoice #</th>
+              <th className="px-3 py-2">Date</th>
               <th className="px-3 py-2">Customer</th>
               <th className="px-3 py-2">Amount</th>
+              <th className="px-3 py-2">Booking</th>
               <th className="px-3 py-2">Status</th>
               <th className="px-3 py-2 text-right">Actions</th>
             </tr>
@@ -191,15 +189,25 @@ export function BillingInvoicesPage() {
           <tbody>
             {rows.map((row) => (
               <tr key={row.id} className="border-b">
-                <td className="px-3 py-2 font-medium">{row.invoiceNumber || "-"}</td>
-                <td className="px-3 py-2">{row.bookingReference || row.bookingId || "-"}</td>
-                <td className="px-3 py-2">{row.authServerUserId || "-"}</td>
-                <td className="px-3 py-2">
-                  {(row.currencyCode || "THB") + " " + String(row.amount ?? 0)}
+                <td className="px-3 py-2 font-medium">
+                  {row.taxInvoiceNumber?.trim() || "—"}
+                </td>
+                <td className="px-3 py-2">{formatDocumentDate(row.documentDate)}</td>
+                <td className="max-w-[200px] truncate px-3 py-2" title={row.customerName ?? ""}>
+                  {row.customerName?.trim() || "—"}
+                </td>
+                <td className="px-3 py-2 tabular-nums">{formatMoneyThb(row.grandTotal)}</td>
+                <td className="max-w-[160px] truncate px-3 py-2 text-muted-foreground" title={row.linkedBookingReference ?? ""}>
+                  {row.linkedBookingReference?.trim() ||
+                    (row.bookingId != null ? `Booking #${row.bookingId}` : "—")}
                 </td>
                 <td className="px-3 py-2">
-                  <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${statusBadgeClass(row.status)}`}>
-                    {row.status || "-"}
+                  <span
+                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${statusBadgeClass(
+                      row.status,
+                    )}`}
+                  >
+                    {row.status || "—"}
                   </span>
                 </td>
                 <td className="px-3 py-2 text-right">
@@ -215,20 +223,16 @@ export function BillingInvoicesPage() {
                         <MoreVertical className="size-4" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="min-w-[180px]">
+                    <DropdownMenuContent align="end" className="min-w-[200px]">
+                      <DropdownMenuItem asChild>
+                        <Link to={`/billing/tax-invoice/${row.id}`}>
+                          <Eye className="size-4" />
+                          View detail
+                        </Link>
+                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => openStatusModal(row)}>
                         <RefreshCw className="size-4" />
                         Change status
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        disabled={!row.invoicePdfUrl}
-                        onSelect={() => {
-                          if (!row.invoicePdfUrl) return;
-                          window.open(row.invoicePdfUrl, "_blank", "noopener,noreferrer");
-                        }}
-                      >
-                        <FileText className="size-4" />
-                        Open PDF
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -239,15 +243,15 @@ export function BillingInvoicesPage() {
         </table>
       </div>
     );
-  }, [error, loading, rows, savingId, draftStatusById]);
+  }, [error, loading, rows, savingId]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <PageHeader
           breadcrumbs={[{ label: "Billing & Payment" }]}
-          title="Invoices"
-          description="Track booking invoices and payment status."
+          title="Tax invoices"
+          description="Lily e‑tax invoice records: issue date, customer, amount, and status."
         />
         <Button asChild className="shrink-0">
           <Link to="/billing/tax-invoice/new">Create tax invoice</Link>
@@ -267,42 +271,45 @@ export function BillingInvoicesPage() {
           </Button>
         </div>
       </div>
-      <Dialog open={statusModalInvoice != null} onOpenChange={(open) => !open && setStatusModalInvoice(null)}>
+      <Dialog open={statusModalRow != null} onOpenChange={(open) => !open && setStatusModalRow(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Change invoice status</DialogTitle>
+            <DialogTitle>Change tax invoice status</DialogTitle>
             <DialogDescription>
-              {statusModalInvoice?.invoiceNumber ?? `Invoice #${statusModalInvoice?.id ?? ""}`}
+              {statusModalRow?.taxInvoiceNumber?.trim() || `Invoice #${statusModalRow?.id ?? ""}`}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <label className="text-sm font-medium text-stone-700">New status</label>
+            <label className="text-sm font-medium text-stone-700" htmlFor="tax-inv-status">
+              New status
+            </label>
             <select
+              id="tax-inv-status"
               className="h-10 w-full rounded-md border border-stone-200 bg-white px-3 text-sm"
               value={statusModalValue}
-              onChange={(e) => setStatusModalValue(e.target.value as AdminInvoice["status"])}
-              disabled={statusModalInvoice == null || (savingId != null && savingId === statusModalInvoice.id)}
+              onChange={(e) => setStatusModalValue(e.target.value as TaxInvoiceStatusValue)}
+              disabled={statusModalRow == null || (savingId != null && savingId === statusModalRow.id)}
             >
-              {STATUS_OPTIONS.map((status) => (
-                <option key={status} value={status}>
-                  {status}
+              {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
                 </option>
               ))}
             </select>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setStatusModalInvoice(null)}>
+            <Button variant="outline" onClick={() => setStatusModalRow(null)}>
               Cancel
             </Button>
             <Button
               onClick={() => void submitStatusFromModal()}
               disabled={
-                statusModalInvoice == null ||
-                statusModalValue === (statusModalInvoice.status ?? "PENDING") ||
-                (savingId != null && savingId === statusModalInvoice.id)
+                statusModalRow == null ||
+                statusModalValue === (statusModalRow.status ?? "") ||
+                (savingId != null && savingId === statusModalRow.id)
               }
             >
-              {statusModalInvoice && savingId === statusModalInvoice.id ? "Saving..." : "Save status"}
+              {statusModalRow && savingId === statusModalRow.id ? "Saving…" : "Save status"}
             </Button>
           </DialogFooter>
         </DialogContent>

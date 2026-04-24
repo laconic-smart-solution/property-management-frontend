@@ -1,5 +1,4 @@
 import {
-  Check,
   Download,
   ExternalLink,
   FileText,
@@ -50,6 +49,17 @@ function invoiceStatusLabel(status: CustomerInvoice["status"]): string {
   }
 }
 
+function formatInvoiceDate(iso: string | undefined): string {
+  if (!iso?.trim()) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export type BookingInvoiceSectionProps = {
   bookingReferenceDisplay: string;
   bookingId?: string;
@@ -77,37 +87,214 @@ export function BookingInvoiceSection({
   const invoiceStatus = invoice?.status ?? "PENDING";
   const canPay = invoiceStatus === "PENDING" && typeof invoice?.id === "number";
 
-  const body = (
-    <>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Receipt className="size-4" />
-          </span>
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">
-              {invoice?.status === "PAID" ? "Payment completed" : "Invoice"}
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              {invoice?.status === "PAID"
-                ? "Thank you. Your payment was successful."
-                : "Billing for this booking"}
-            </p>
-          </div>
-        </div>
-        {invoice && invoice.status !== "PAID" ? (
+  /** Compact summary for popover: number, date, ref., status, paid on. */
+  const popoverSummaryDl = !invoice ? null : (
+    <dl className="space-y-1.5 text-sm">
+      <div className="flex justify-between gap-3">
+        <dt className="text-muted-foreground">Invoice no.</dt>
+        <dd className="text-right font-mono text-xs font-medium text-foreground">
+          {invoice.invoiceNumber || "—"}
+        </dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt className="text-muted-foreground">Date</dt>
+        <dd className="text-xs font-medium text-foreground">
+          {formatInvoiceDate(invoice.bookingDate || invoice.createdAt)}
+        </dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt className="text-muted-foreground">Booking ref.</dt>
+        <dd className="text-right font-mono text-xs font-medium text-foreground">
+          {invoice.bookingReference || bookingReferenceDisplay}
+        </dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt className="text-muted-foreground">Status</dt>
+        <dd>
           <span
             className={cn(
-              "inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1",
+              "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1",
               invoiceStatusBadgeClass(invoice.status),
             )}
           >
             {invoiceStatusLabel(invoice.status)}
           </span>
-        ) : null}
+        </dd>
       </div>
+      {invoice.status === "PAID" && invoice.paidAt ? (
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">Paid on</dt>
+          <dd className="text-xs font-medium text-foreground">
+            {formatInvoiceDate(invoice.paidAt)}
+          </dd>
+        </div>
+      ) : null}
+    </dl>
+  );
 
-      <div className={variant === "popover" ? "mt-3" : "mt-4"}>
+  const buttonClass =
+    variant === "popover" ? "w-full gap-2 min-h-9 sm:min-h-9" : "w-full gap-2 sm:min-h-11";
+  const buttonClassFlex =
+    variant === "popover"
+      ? "w-full gap-2 min-h-9 sm:min-h-9 sm:flex-1"
+      : "w-full gap-2 sm:min-h-11 sm:flex-1";
+  const markPaidSize =
+    variant === "popover" ? "w-full min-h-9 text-sm sm:min-h-9" : "w-full sm:min-h-11";
+
+  const actionBlock = !invoice ? null : (
+    <div
+      className={cn("space-y-2 border-t border-border", variant === "popover" ? "pt-3" : "pt-4")}
+    >
+      {invoice.status === "PAID" ? (
+        <div
+          className={cn("flex flex-col gap-2", variant === "popover" ? "" : "sm:flex-row sm:flex-wrap")}
+        >
+          {bookingId?.trim() ? (
+            <Button asChild variant="outline" className={buttonClassFlex}>
+              <Link to={`/bookings/${bookingId}/receipt`}>
+                <FileText className="size-4" />
+                View receipt
+              </Link>
+            </Button>
+          ) : null}
+          {invoice.invoicePdfUrl?.trim() ? (
+            <Button asChild variant="outline" className={buttonClassFlex}>
+              <a href={invoice.invoicePdfUrl} target="_blank" rel="noreferrer">
+                <Download className="size-4" />
+                Invoice PDF
+              </a>
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        <div
+          className={cn("grid grid-cols-1 gap-2", variant === "popover" ? "" : "sm:grid-cols-2 sm:gap-3")}
+        >
+          {canPay ? (
+            <Button
+              type="button"
+              className={buttonClass}
+              disabled={
+                checkoutInvoiceMutation.isPending ||
+                Boolean(markInvoicePaidMutation?.isPending)
+              }
+              onClick={async () => {
+                if (!invoice?.id) return;
+                try {
+                  const checkout = await checkoutInvoiceMutation.mutateAsync({
+                    invoiceId: invoice.id,
+                  });
+                  if (checkout.redirectUrl?.trim()) {
+                    window.open(checkout.redirectUrl, "_blank");
+                    showToast.success({
+                      title: "Redirecting to payment",
+                    });
+                  }
+                } catch (err: unknown) {
+                  showToast.error({
+                    title: "Could not start payment",
+                    description: extractApiErrorMessage(err),
+                  });
+                }
+              }}
+            >
+              {checkoutInvoiceMutation.isPending ? (
+                <>
+                  <RefreshCw className="size-4 animate-spin" />
+                  Processing…
+                </>
+              ) : (
+                <>
+                  <ExternalLink className="size-4" />
+                  Pay ฿{formatBaht(invoice.amount ?? 0)}
+                </>
+              )}
+            </Button>
+          ) : null}
+
+          {invoice.invoicePdfUrl?.trim() ? (
+            <Button asChild variant="outline" className={buttonClass}>
+              <a href={invoice.invoicePdfUrl} target="_blank" rel="noreferrer">
+                <Download className="size-4" />
+                Invoice PDF
+              </a>
+            </Button>
+          ) : null}
+        </div>
+      )}
+
+      {canPay && markInvoicePaidMutation ? (
+        <Button
+          type="button"
+          variant="secondary"
+          className={markPaidSize}
+          disabled={
+            checkoutInvoiceMutation.isPending || markInvoicePaidMutation.isPending
+          }
+          title="Confirm payment received (manual, until online pay is enabled)"
+          onClick={async () => {
+            if (!invoice?.id) return;
+            try {
+              await markInvoicePaidMutation.mutateAsync({
+                invoiceId: invoice.id,
+              });
+              showToast.success({
+                title: "Invoice marked as paid",
+              });
+            } catch (err: unknown) {
+              showToast.error({
+                title: "Could not update invoice",
+                description: extractApiErrorMessage(err),
+              });
+            }
+          }}
+        >
+          {markInvoicePaidMutation.isPending ? (
+            <>
+              <RefreshCw className="size-4 animate-spin" />
+              Updating…
+            </>
+          ) : (
+            "Done"
+          )}
+        </Button>
+      ) : null}
+    </div>
+  );
+
+  const body = (
+    <>
+      {variant === "section" ? (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Receipt className="size-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">
+                {invoice?.status === "PAID" ? "Payment completed" : "Invoice"}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                {invoice?.status === "PAID"
+                  ? "Thank you. Your payment was successful."
+                  : "Billing for this booking"}
+              </p>
+            </div>
+          </div>
+          {invoice && invoice.status !== "PAID" ? (
+            <span
+              className={cn(
+                "inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1",
+                invoiceStatusBadgeClass(invoice.status),
+              )}
+            >
+              {invoiceStatusLabel(invoice.status)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className={cn(variant === "section" ? "mt-4" : "mt-0", variant === "popover" && "pt-0")}>
         {invoiceLoading ? (
           <div className="space-y-3">
             <Skeleton className="h-8 w-40" />
@@ -122,6 +309,27 @@ export function BookingInvoiceSection({
             <p className="mt-1 text-xs text-muted-foreground">
               You will be notified when it is ready for payment.
             </p>
+          </div>
+        ) : variant === "popover" ? (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Receipt className="size-3.5" />
+              </span>
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  {invoice.status === "PAID" ? "Amount paid" : "Amount due"}
+                </p>
+                <p className="text-lg font-semibold tabular-nums text-foreground">
+                  ฿{formatBaht(invoice.amount ?? 0)}
+                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                    {invoice.currencyCode || "THB"}
+                  </span>
+                </p>
+              </div>
+            </div>
+            {popoverSummaryDl}
+            {actionBlock}
           </div>
         ) : (
           <div className="space-y-4">
@@ -162,152 +370,13 @@ export function BookingInvoiceSection({
                 <div className="flex justify-between gap-3">
                   <dt className="text-muted-foreground">Paid on</dt>
                   <dd className="text-xs font-medium text-foreground">
-                    {new Date(invoice.paidAt).toLocaleDateString("en-GB", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
+                    {formatInvoiceDate(invoice.paidAt)}
                   </dd>
                 </div>
               ) : null}
             </dl>
 
-            <div className="space-y-2 border-t border-border pt-4">
-              {invoice.status === "PAID" ? (
-                <>
-                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                    {bookingId?.trim() ? (
-                      <Button
-                        asChild
-                        variant="outline"
-                        className="w-full gap-2 sm:min-h-11 sm:flex-1"
-                      >
-                        <Link to={`/bookings/${bookingId}/receipt`}>
-                          <FileText className="size-4" />
-                          View receipt
-                        </Link>
-                      </Button>
-                    ) : null}
-                    {invoice.invoicePdfUrl?.trim() ? (
-                      <Button
-                        asChild
-                        variant="outline"
-                        className="w-full gap-2 sm:min-h-11 sm:flex-1"
-                      >
-                        <a
-                          href={invoice.invoicePdfUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <Download className="size-4" />
-                          Invoice PDF
-                        </a>
-                      </Button>
-                    ) : null}
-                  </div>
-                </>
-              ) : (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
-                  {canPay ? (
-                    <Button
-                      type="button"
-                      className="w-full gap-2 sm:min-h-11"
-                      disabled={
-                        checkoutInvoiceMutation.isPending ||
-                        Boolean(markInvoicePaidMutation?.isPending)
-                      }
-                      onClick={async () => {
-                        if (!invoice?.id) return;
-                        try {
-                          const checkout =
-                            await checkoutInvoiceMutation.mutateAsync({
-                              invoiceId: invoice.id,
-                            });
-                          if (checkout.redirectUrl?.trim()) {
-                            window.open(checkout.redirectUrl, "_blank");
-                            showToast.success({
-                              title: "Redirecting to payment",
-                            });
-                          }
-                        } catch (err: unknown) {
-                          showToast.error({
-                            title: "Could not start payment",
-                            description: extractApiErrorMessage(err),
-                          });
-                        }
-                      }}
-                    >
-                      {checkoutInvoiceMutation.isPending ? (
-                        <>
-                          <RefreshCw className="size-4 animate-spin" />
-                          Processing…
-                        </>
-                      ) : (
-                        <>
-                          <ExternalLink className="size-4" />
-                          Pay ฿{formatBaht(invoice.amount ?? 0)}
-                        </>
-                      )}
-                    </Button>
-                  ) : null}
-
-                  {invoice.invoicePdfUrl?.trim() ? (
-                    <Button
-                      asChild
-                      variant="outline"
-                      className="w-full gap-2 sm:min-h-11"
-                    >
-                      <a
-                        href={invoice.invoicePdfUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <Download className="size-4" />
-                        Invoice PDF
-                      </a>
-                    </Button>
-                  ) : null}
-                </div>
-              )}
-
-              {canPay && markInvoicePaidMutation ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="w-full sm:min-h-11"
-                  disabled={
-                    checkoutInvoiceMutation.isPending ||
-                    markInvoicePaidMutation.isPending
-                  }
-                  title="Confirm payment received (manual, until online pay is enabled)"
-                  onClick={async () => {
-                    if (!invoice?.id) return;
-                    try {
-                      await markInvoicePaidMutation.mutateAsync({
-                        invoiceId: invoice.id,
-                      });
-                      showToast.success({
-                        title: "Invoice marked as paid",
-                      });
-                    } catch (err: unknown) {
-                      showToast.error({
-                        title: "Could not update invoice",
-                        description: extractApiErrorMessage(err),
-                      });
-                    }
-                  }}
-                >
-                  {markInvoicePaidMutation.isPending ? (
-                    <>
-                      <RefreshCw className="size-4 animate-spin" />
-                      Updating…
-                    </>
-                  ) : (
-                    "Done"
-                  )}
-                </Button>
-              ) : null}
-            </div>
+            {actionBlock}
           </div>
         )}
       </div>
