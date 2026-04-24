@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { getAccessToken } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
 import {
@@ -262,11 +263,16 @@ export function BillingInvoicesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        breadcrumbs={[{ label: "Billing & Payment" }]}
-        title="Invoices"
-        description="Track booking invoices and payment status."
-      />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <PageHeader
+          breadcrumbs={[{ label: "Billing & Payment" }]}
+          title="Invoices"
+          description="Track booking invoices and payment status."
+        />
+        <Button asChild className="shrink-0">
+          <Link to="/billing/tax-invoice/new">Create tax invoice</Link>
+        </Button>
+      </div>
       <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
         {content}
         <div className="mt-4 flex items-center justify-end gap-2">
