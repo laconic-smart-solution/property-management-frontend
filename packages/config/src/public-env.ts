@@ -17,6 +17,8 @@ declare global {
     readonly VITE_FILE_API_ORIGIN?: string;
     /** Document metadata service origin for `/api/docu/v1/*`. Falls back to {@link baseURL}. */
     readonly VITE_DOCU_API_ORIGIN?: string;
+    /** Lily backend origin for `/api/v1/billing/*`, etc. Falls back to {@link baseURL}. */
+    readonly VITE_LILY_API_ORIGIN?: string;
   }
 }
 
@@ -67,6 +69,13 @@ export const docuApiOrigin = rawDocu.trim()
   ? normalizeBaseUrl(rawDocu)
   : baseURL;
 
+const rawLily = import.meta.env.VITE_LILY_API_ORIGIN ?? "";
+
+/** Lily Spring Boot API (e.g. `http://localhost:8080`). Falls back to {@link baseURL}. */
+export const lilyApiOrigin = rawLily.trim()
+  ? normalizeBaseUrl(rawLily)
+  : baseURL;
+
 const rawAuth =
   import.meta.env.VITE_AUTH_SERVER_URL ||
   import.meta.env.VITE_AUTH_API_URL ||
@@ -86,6 +95,7 @@ export const appEnv = {
   bookingsApiOrigin,
   fileApiOrigin,
   docuApiOrigin,
+  lilyApiOrigin,
   authServerURL,
   websocketServerURL,
   dev: import.meta.env.DEV,

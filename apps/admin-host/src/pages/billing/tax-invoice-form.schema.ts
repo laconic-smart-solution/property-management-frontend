@@ -44,11 +44,14 @@ const sellerSchema = z.object({
   signatoryNameEn: z.string().optional(),
 });
 
+/** Matches Lily {@code POST /tax-invoices/submit} validation (draft save still posts partial JSON without client checks). */
 const customerSchema = z.object({
-  name: z.string().min(1, "Customer name is required"),
+  name: z.string().min(1, "Customer / legal name is required"),
   taxId: thaiTaxIdRequired,
   address: z.string().min(1, "Address is required"),
   phone: z.string().optional(),
+  /** Lily `user.id` when the customer is a linked app user. */
+  customerUserId: z.coerce.number().int().positive().optional(),
 });
 
 const documentSchema = z.object({

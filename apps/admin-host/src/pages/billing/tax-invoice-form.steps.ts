@@ -1,5 +1,6 @@
 import type { FieldPath } from "react-hook-form";
-import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
+
+import { taxInvoiceFormSchema, type TaxInvoiceFormValues } from "./tax-invoice-form.schema";
 
 export const TAX_INVOICE_STEP_META: { title: string; description: string }[] = [
   {
@@ -59,3 +60,31 @@ export const TAX_INVOICE_STEP_FIELD_PATHS: readonly FieldPath<TaxInvoiceFormValu
     "templateRevision",
   ],
 ] as const;
+
+/** 1-based step numbers that currently fail full-form Zod validation (for stepper badges). */
+export function getTaxInvoiceStepsWithValidationErrors(values: TaxInvoiceFormValues): Set<number> {
+  const parsed = taxInvoiceFormSchema.safeParse(values);
+  if (parsed.success) {
+    return new Set();
+  }
+  const bad = new Set<number>();
+  for (const issue of parsed.error.issues) {
+    const pathStr = issue.path.length ? issue.path.join(".") : "";
+    if (!pathStr) {
+      continue;
+    }
+    for (let i = 0; i < TAX_INVOICE_STEP_FIELD_PATHS.length; i++) {
+      if (pathBelongsToTaxInvoiceStep(pathStr, i)) {
+        bad.add(i + 1);
+        break;
+      }
+    }
+  }
+  return bad;
+}
+
+function pathBelongsToTaxInvoiceStep(pathStr: string, stepIndex: number): boolean {
+  const stepPaths = TAX_INVOICE_STEP_FIELD_PATHS[stepIndex] as string[];
+  const roots = [...new Set(stepPaths.map((p) => p.split(".")[0]))];
+  return roots.some((root) => pathStr === root || pathStr.startsWith(`${root}.`));
+}

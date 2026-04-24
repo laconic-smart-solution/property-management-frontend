@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { saveTaxInvoiceDraft, submitTaxInvoice } from "./tax-invoice-draft-api";
 import {
   Button,
+  cn,
   Form,
   FormDmyDateInput,
   FormMoneyInput,
@@ -16,17 +18,27 @@ import {
   StepperNav,
   StepperPanel,
   StepperSeparator,
+  StepperTrigger,
   useFieldArray,
   useForm,
   useWatch,
   zodResolver,
   type Resolver,
 } from "@repo/ui";
-import { Building2, Check, FileText, UserRound } from "lucide-react";
+import { Building2, Check, FileText, UserRound, X } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { getTaxInvoiceFormDefaults } from "./tax-invoice-form.defaults";
 import { INVOICE_UNIT_OPTIONS, taxInvoiceFormSchema, type TaxInvoiceFormValues } from "./tax-invoice-form.schema";
-import { TAX_INVOICE_STEP_FIELD_PATHS, TAX_INVOICE_STEP_META } from "./tax-invoice-form.steps";
+import {
+  fetchTaxInvoicePrefill,
+  mergeTaxInvoicePrefill,
+  type TaxInvoicePrefillPayload,
+} from "./tax-invoice-prefill";
+import {
+  getTaxInvoiceStepsWithValidationErrors,
+  TAX_INVOICE_STEP_FIELD_PATHS,
+  TAX_INVOICE_STEP_META,
+} from "./tax-invoice-form.steps";
 import { computeTaxInvoiceTotals, lineAmount, roundMoney } from "./tax-invoice-form.totals";
 
 const STEPS = 6;
@@ -39,17 +51,92 @@ function formatThb(n: number): string {
 }
 
 export function TaxInvoiceFormPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [activeStep, setActiveStep] = useState(1);
+  const [prefillPayload, setPrefillPayload] = useState<TaxInvoicePrefillPayload | null>(null);
+  const [savedDraftId, setSavedDraftId] = useState<number | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
 
-  const defaultValues = useMemo(
+  const draftIdFromUrl = useMemo(() => {
+    const raw = searchParams.get("draftId")?.trim();
+    if (!raw || !/^\d+$/.test(raw)) {
+      return null;
+    }
+    const n = Number(raw);
+    return n > 0 ? n : null;
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (draftIdFromUrl != null) {
+      setSavedDraftId(draftIdFromUrl);
+    }
+  }, [draftIdFromUrl]);
+
+  useEffect(() => {
+    const id = prefillPayload?.existingTaxInvoiceDraftId;
+    if (id == null || !Number.isFinite(id) || id <= 0) {
+      return;
+    }
+    setSavedDraftId(id);
+    const cur = searchParams.get("draftId");
+    if (cur === String(id)) {
+      return;
+    }
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("draftId", String(id));
+        return next;
+      },
+      { replace: true },
+    );
+  }, [prefillPayload?.existingTaxInvoiceDraftId, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    const idStr = searchParams.get("bookingId")?.trim();
+    if (!idStr) {
+      setPrefillPayload(null);
+      return;
+    }
+    const bookingId = Number(idStr);
+    if (!Number.isFinite(bookingId) || bookingId <= 0) {
+      setPrefillPayload(null);
+      return;
+    }
+    const bookingReference = searchParams.get("bookingReference")?.trim() ?? undefined;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await fetchTaxInvoicePrefill({ bookingId, bookingReference });
+        if (!cancelled) setPrefillPayload(data);
+      } catch (e) {
+        if (!cancelled) {
+          setPrefillPayload(null);
+          showToast.error({
+            title: "Prefill failed",
+            description: e instanceof Error ? e.message : "Could not load booking from Lily.",
+          });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
+
+  const bookingQueryKey = useMemo(
     () =>
-      getTaxInvoiceFormDefaults({
-        linkedBookingReference: searchParams.get("bookingReference"),
-        linkedBookingId: searchParams.get("bookingId"),
-      }),
+      `${searchParams.get("bookingId")?.trim() ?? ""}|${searchParams.get("bookingReference")?.trim() ?? ""}`,
     [searchParams],
   );
+
+  const defaultValues = useMemo(() => {
+    const base = getTaxInvoiceFormDefaults({
+      linkedBookingReference: searchParams.get("bookingReference"),
+      linkedBookingId: searchParams.get("bookingId"),
+    });
+    return prefillPayload ? mergeTaxInvoicePrefill(base, prefillPayload) : base;
+  }, [bookingQueryKey, searchParams, prefillPayload]);
 
   const form = useForm<TaxInvoiceFormValues>({
     defaultValues,
@@ -62,6 +149,20 @@ export function TaxInvoiceFormPage() {
   const { control, setValue, getValues, handleSubmit, reset, trigger, formState } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
 
+  const formSnapshot = useWatch({ control }) as TaxInvoiceFormValues;
+  const hasAnyFieldError = Object.keys(formState.errors).length > 0;
+  const revealStepIssueBadges =
+    formState.isDirty ||
+    formState.submitCount > 0 ||
+    activeStep > 1 ||
+    hasAnyFieldError;
+  const stepsWithErrors = useMemo(() => {
+    if (!revealStepIssueBadges) {
+      return new Set<number>();
+    }
+    return getTaxInvoiceStepsWithValidationErrors(formSnapshot);
+  }, [formSnapshot, revealStepIssueBadges]);
+
   const itemsWatch = useWatch({ control, name: "items" });
   const discountWatch = useWatch({ control, name: "discount" });
   const vatWatch = useWatch({ control, name: "vatPercent" });
@@ -71,7 +172,7 @@ export function TaxInvoiceFormPage() {
   const grandTotalW = useWatch({ control, name: "grandTotal" });
 
   useEffect(() => {
-    reset(defaultValues);
+    reset(defaultValues, { keepDirtyValues: false, keepErrors: false });
   }, [defaultValues, reset]);
 
   // Keep line amounts, row numbers, and summary totals in sync (template auto-calculations).
@@ -134,11 +235,36 @@ export function TaxInvoiceFormPage() {
   }, [activeStep, trigger]);
 
   const onCompleteDraft = handleSubmit(
-    () => {
-      showToast.success({
-        title: "Tax invoice draft ready",
-        description: "Saving and PDF generation will be available when the API is connected.",
-      });
+    async (values) => {
+      try {
+        const data = await submitTaxInvoice(values, savedDraftId);
+        showToast.success({
+          title: "Tax invoice submitted",
+          description: `Lily saved tax invoice id ${data.id} with status ISSUED.`,
+        });
+      } catch (e) {
+        const conflict = e as Error & { existingTaxInvoiceId?: number };
+        if (typeof conflict.existingTaxInvoiceId === "number" && conflict.existingTaxInvoiceId > 0) {
+          setSavedDraftId(conflict.existingTaxInvoiceId);
+          setSearchParams(
+            (prev) => {
+              const next = new URLSearchParams(prev);
+              next.set("draftId", String(conflict.existingTaxInvoiceId));
+              return next;
+            },
+            { replace: true },
+          );
+          showToast.error({
+            title: "One invoice per booking",
+            description: `${conflict.message} Draft id ${conflict.existingTaxInvoiceId} is selected — adjust the form and try Submit again.`,
+          });
+        } else {
+          showToast.error({
+            title: "Submit failed",
+            description: e instanceof Error ? e.message : "Unknown error",
+          });
+        }
+      }
     },
     () => {
       showToast.error({
@@ -147,6 +273,53 @@ export function TaxInvoiceFormPage() {
       });
     },
   );
+
+  const onSaveDraft = useCallback(async () => {
+    setSavingDraft(true);
+    try {
+      const wasUpdate = savedDraftId != null;
+      const data = await saveTaxInvoiceDraft(getValues(), savedDraftId);
+      setSavedDraftId(data.id);
+      setSearchParams(
+        (prev) => {
+          const p = new URLSearchParams(prev);
+          p.set("draftId", String(data.id));
+          return p;
+        },
+        { replace: true },
+      );
+      showToast.success({
+        title: wasUpdate ? "Draft updated" : "Draft saved",
+        description: `Lily tax invoice id ${data.id}. This page link now includes draftId for later edits.`,
+      });
+    } catch (e) {
+      const conflict = e as Error & { existingTaxInvoiceId?: number };
+      if (typeof conflict.existingTaxInvoiceId === "number" && conflict.existingTaxInvoiceId > 0) {
+        setSavedDraftId(conflict.existingTaxInvoiceId);
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.set("draftId", String(conflict.existingTaxInvoiceId));
+            return next;
+          },
+          { replace: true },
+        );
+        showToast.error({
+          title: "One invoice per booking",
+          description: `${conflict.message} Draft id ${conflict.existingTaxInvoiceId} is now selected — press “Update draft” to save.`,
+        });
+      } else {
+        showToast.error({
+          title: "Could not save draft",
+          description: e instanceof Error ? e.message : "Unknown error",
+        });
+      }
+    } finally {
+      setSavingDraft(false);
+    }
+  }, [getValues, savedDraftId, setSearchParams]);
+
+  const submitDisabled = formState.isSubmitting || savingDraft;
 
   return (
     <div className="space-y-6">
@@ -157,7 +330,7 @@ export function TaxInvoiceFormPage() {
             { label: "Create tax invoice" },
           ]}
           title="Original tax invoice / receipt"
-          description="Thai B2B/B2C template: seller, customer, line items, VAT, remarks, and signature blocks. Changes stay on this page until an API is available."
+          description="Thai B2B/B2C template: seller, customer, line items, VAT, remarks, and signature blocks. Save anytime as a Lily draft (no need to finish every step)."
         />
         <Button variant="outline" asChild className="shrink-0">
           <Link to="/billing">Back to invoices</Link>
@@ -174,30 +347,62 @@ export function TaxInvoiceFormPage() {
           <StepperNav className="w-full max-w-4xl gap-0">
             {TAX_INVOICE_STEP_META.map((meta, i) => {
               const n = i + 1;
+              const hasErr = stepsWithErrors.has(n);
+              const isPast = n < activeStep;
+              const isActive = n === activeStep;
+              const stepTitle = hasErr
+                ? `${meta.title} — fix required fields in this section`
+                : `Go to ${meta.title}`;
               return (
-                <StepperItem key={meta.title} step={n} disabled>
-                  <div
-                    className="flex max-w-[140px] flex-col items-center gap-1 text-center"
-                    aria-hidden
+                <StepperItem key={meta.title} step={n}>
+                  <StepperTrigger
+                    type="button"
+                    title={stepTitle}
+                    aria-invalid={hasErr}
+                    className="flex max-w-[140px] min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-center transition-colors hover:bg-stone-50 focus-visible:bg-stone-50"
                   >
                     <span className="inline-flex size-8 items-center justify-center">
-                      {n < activeStep ? (
-                        <span className="flex size-7 items-center justify-center rounded-full bg-emerald-600 text-white">
-                          <Check className="size-3.5" />
+                      {hasErr ? (
+                        <span
+                          className={cn(
+                            "flex size-7 items-center justify-center rounded-full bg-rose-600 text-white shadow-sm ring-2 ring-rose-600/25",
+                            isActive && "ring-amber-400/80 ring-offset-2 ring-offset-white",
+                          )}
+                          aria-hidden
+                        >
+                          <X className="size-3.5" strokeWidth={2.5} aria-hidden />
                         </span>
-                      ) : n === activeStep ? (
-                        <span className="flex size-7 items-center justify-center rounded-full bg-[#D49A42] text-white text-xs font-semibold">
+                      ) : isPast ? (
+                        <span className="flex size-7 items-center justify-center rounded-full bg-emerald-600 text-white">
+                          <Check className="size-3.5" aria-hidden />
+                        </span>
+                      ) : isActive ? (
+                        <span className="flex size-7 items-center justify-center rounded-full bg-[#D49A42] text-white text-xs font-semibold shadow-sm">
                           {n}
                         </span>
                       ) : (
-                        <span className="flex size-7 items-center justify-center rounded-full border border-stone-200 bg-stone-50 text-stone-500 text-xs">
+                        <span className="flex size-7 items-center justify-center rounded-full border border-stone-200 bg-stone-50 text-stone-500 text-xs font-medium">
                           {n}
                         </span>
                       )}
                     </span>
-                    <span className="line-clamp-2 text-xs font-medium text-stone-800">{meta.title}</span>
-                  </div>
-                  {i < TAX_INVOICE_STEP_META.length - 1 ? <StepperSeparator className="mx-1 flex-1 bg-stone-200" /> : null}
+                    <span
+                      className={cn(
+                        "line-clamp-2 text-xs font-medium",
+                        hasErr ? "text-rose-800" : "text-stone-800",
+                      )}
+                    >
+                      {meta.title}
+                    </span>
+                  </StepperTrigger>
+                  {i < TAX_INVOICE_STEP_META.length - 1 ? (
+                    <StepperSeparator
+                      className={cn(
+                        "mx-1 flex-1",
+                        hasErr || stepsWithErrors.has(n + 1) ? "bg-rose-200" : "bg-stone-200",
+                      )}
+                    />
+                  ) : null}
                 </StepperItem>
               );
             })}
@@ -325,7 +530,7 @@ export function TaxInvoiceFormPage() {
                         required
                       />
                       <p className="text-xs text-stone-500">
-                        Format YYYYMM-NNN (e.g. 202604-007) — to be auto-generated in production.
+                        Format YYYYMM-NNN (e.g. 202604-019). Prefilled from document month + booking id; edit if needed.
                       </p>
                     </div>
                     <FormTextInput
@@ -573,7 +778,7 @@ export function TaxInvoiceFormPage() {
                 </StepperContent>
 
                 <div className="flex flex-col-reverse gap-2 border-t border-stone-100 pt-6 sm:flex-row sm:justify-between">
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {activeStep > 1 ? (
                       <Button type="button" variant="outline" onClick={goBack}>
                         Back
@@ -583,6 +788,19 @@ export function TaxInvoiceFormPage() {
                         <Link to="/billing">Cancel</Link>
                       </Button>
                     )}
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={savingDraft}
+                      onClick={() => void onSaveDraft()}
+                    >
+                      {savingDraft ? "Saving…" : savedDraftId ? "Update draft" : "Save draft"}
+                    </Button>
+                    {savedDraftId ? (
+                      <span className="text-xs text-stone-500">
+                        Lily draft <span className="font-mono text-stone-700">#{savedDraftId}</span>
+                      </span>
+                    ) : null}
                   </div>
                   <div className="flex flex-wrap gap-2 sm:justify-end">
                     {activeStep < STEPS ? (
@@ -592,10 +810,10 @@ export function TaxInvoiceFormPage() {
                     ) : (
                       <Button
                         type="submit"
-                        disabled={formState.isSubmitting}
+                        disabled={submitDisabled}
                         className="bg-[#D49A42] text-white hover:bg-[#b8822f]"
                       >
-                        Complete draft
+                        {formState.isSubmitting ? "Submitting…" : "Submit"}
                       </Button>
                     )}
                   </div>
