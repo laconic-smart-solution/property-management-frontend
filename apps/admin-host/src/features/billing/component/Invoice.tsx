@@ -1,0 +1,394 @@
+import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
+import { cn } from "@repo/ui";
+
+function formatThb(n: number): string {
+  return new Intl.NumberFormat("en-TH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(n);
+}
+
+function formatThaiTaxIdDisplay(raw: string): string {
+  const d = raw.replace(/\D/g, "");
+  if (d.length !== 13) return raw;
+  return `${d.slice(0, 1)}-${d.slice(1, 5)}-${d.slice(5, 10)}-${d.slice(10, 12)}-${d.slice(12, 13)}`;
+}
+
+function splitHeaderTitle(name: string): { a: string; b: string } {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length < 2) {
+    return { a: name, b: "" };
+  }
+  return { a: parts[0] ?? name, b: parts.slice(1).join(" ") };
+}
+
+export type InvoicePreviewProps = {
+  data: TaxInvoiceFormValues;
+  className?: string;
+  /** Extra blank rows in the line table (print-style spacing). */
+  minLineRows?: number;
+};
+
+/**
+ * B2B tax invoice layout — binds to {@link TaxInvoiceFormValues} for print / preview.
+ */
+export function InvoicePreview({
+  data,
+  className,
+  minLineRows = 3,
+}: InvoicePreviewProps) {
+  const {
+    seller,
+    customer,
+    document: doc,
+    items,
+    discount,
+    vatPercent,
+    subtotal,
+    beforeVat,
+    vatAmount,
+    grandTotal,
+    remarks,
+    signatures,
+    templateRevision,
+  } = data;
+  const lines = items ?? [];
+  const padRows = Math.max(0, minLineRows - lines.length);
+  const docTitle =
+    doc.documentTitleEn?.trim() || doc.documentTitleTh?.trim() || "TAX INVOICE";
+
+  const contactBits = [
+    seller.phone?.trim() ? `Tel: ${seller.phone.trim()}` : null,
+    seller.email?.trim() ? seller.email.trim() : null,
+    seller.taxId ? `Tax ID: ${formatThaiTaxIdDisplay(seller.taxId)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+
+  return (
+    <div
+      className={cn(
+        "bg-white text-[12px] min-h-screen py-5 leading-tight text-black shadow-md border border-black",
+        "w-full max-w-[800px] mx-auto",
+        className,
+      )}
+    >
+      {/* Header */}
+      <div className="text-center py-4 border-b border-black px-2">
+        {seller.logoUrl?.trim() ? (
+          <div className="mb-2 flex justify-center">
+            <img
+              src={seller.logoUrl.trim()}
+              alt=""
+              className="h-10 max-w-[200px] object-contain"
+            />
+          </div>
+        ) : (
+          (() => {
+            const { a, b } = splitHeaderTitle(seller.companyName);
+            return (
+              <h1 className="text-2xl sm:text-3xl font-light tracking-wide">
+                <span className="text-blue-500">{a}</span>
+                {b ? <span className="text-orange-400"> {b}</span> : null}
+              </h1>
+            );
+          })()
+        )}
+        <p className="font-semibold mt-1">{seller.companyName}</p>
+        {seller.address?.trim() ? (
+          <p className="text-[11px] sm:text-xs">{seller.address}</p>
+        ) : null}
+        {contactBits ? (
+          <p className="text-[11px] sm:text-xs mt-0.5">{contactBits}</p>
+        ) : null}
+      </div>
+
+      {/* Customer + Invoice info */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:justify-between px-4 py-3  sm:gap-4">
+        <div className="min-w-0 text-right text-[11px] sm:text-xs">
+          <p className="flex items-center gap-2">
+            <b className="w-30">CUSTOMER NAME:</b> <span>{customer.name}</span>
+          </p>
+          <p className="flex items-center gap-2">
+            <b className="w-30">TAX ID:</b>{" "}
+            <span>{formatThaiTaxIdDisplay(customer.taxId)}</span>
+          </p>
+
+          <p className="flex items-center gap-2">
+            <b className="w-30">PHONE:</b> <span>{customer.phone?.trim()}</span>
+          </p>
+          <p className="flex items-center gap-2">
+            <b className="w-30">ADDRESS:</b> <span>{customer.address}</span>
+          </p>
+        </div>
+        <div className="shrink-0 text-right text-[11px] sm:text-xs">
+          <p className="font-bold uppercase">{docTitle}</p>
+          <p className="flex items-center gap-2">
+            <b className="w-30">DATE:</b> <span>{doc.documentDate}</span>
+          </p>
+          <p className="flex items-center gap-2">
+            <b className="w-30">INVOICE NO:</b>{" "}
+            <span>{doc.taxInvoiceNumber}</span>
+          </p>
+          {doc.documentLabel?.trim() ? (
+            <p className="mt-0.5 text-[10px] opacity-90">
+              {doc.documentLabel.trim()}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="px-4">
+        <table className="w-full h-[70vh]">
+          <thead>
+            <tr className="bg-orange-300 border-black text-center text-[10px] sm:text-xs">
+              <th className="border border-black p-1.5 w-[32px] sm:w-10">
+                No.
+              </th>
+              <th className="border border-black p-1.5">Details</th>
+              <th className="border border-black p-1.5 w-[56px] sm:w-20">
+                Qty
+              </th>
+              <th className="border border-black p-1.5 w-[56px] sm:w-20">
+                Unit
+              </th>
+              <th className="border border-black p-1.5 w-[72px] sm:w-24">
+                Unit Price
+              </th>
+              <th className="border border-black p-1.5 w-[72px] sm:w-24">
+                Amount
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((row) => (
+              <tr key={row.no} className="align-top text-[10px] sm:text-xs">
+                <td className="border border-black p-1.5 text-center">
+                  {row.no}
+                </td>
+                <td className="border border-black p-1.5 wrap-break-word">
+                  <p className="font-semibold">{row.description}</p>
+                  {row.descriptionDetails?.trim() ? (
+                    <p className="mt-0.5">
+                      Date &amp; time: {row.descriptionDetails}
+                    </p>
+                  ) : null}
+                  {row.referenceInvoice?.trim() ? (
+                    <p className="mt-0.5 text-[10px] text-gray-600">
+                      Ref: {row.referenceInvoice}
+                    </p>
+                  ) : null}
+                  {row.note?.trim() ? (
+                    <p className="mt-1.5 text-[10px] text-gray-700 whitespace-pre-wrap">
+                      {row.note}
+                    </p>
+                  ) : null}
+                </td>
+                <td className="border border-black p-1.5 text-center">
+                  {formatThb(row.quantity)}
+                </td>
+                <td className="border border-black p-1.5 text-center wrap-break-word">
+                  {row.unit}
+                </td>
+                <td className="border border-black p-1.5 text-right font-mono">
+                  {formatThb(row.unitPrice)}
+                </td>
+                <td className="border border-black p-1.5 text-right font-mono">
+                  {formatThb(row.amount)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <table className="text-[10px] w-full sm:text-xs border-collapse border-x shrink-0">
+          <tbody>
+            <tr>
+              <td className="border-black border-x border-b"></td>
+              <td className="  border-black px-2 sm:px-3 py-1 text-right w-[min(256px,45vw)]">
+                ยอดรวม / Subtotal (THB)
+              </td>
+              <td className="border-x border-black px-2 sm:px-3 py-1 text-right w-[100px] sm:w-24 bg-orange-300 font-mono">
+                {formatThb(subtotal)}
+              </td>
+            </tr>
+            <tr>
+              <td className="border-black border-l"></td>
+              <td className=" border-black px-2 sm:px-3 py-1 text-right">
+                ส่วนลด / Discount
+              </td>
+              <td className="border border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
+                {formatThb(discount)}
+              </td>
+            </tr>
+            <tr>
+              <td className="border-black border-l"></td>
+              <td className=" border-black px-2 sm:px-3 py-1 text-right">
+                ก่อนภาษีมูลค่าเพิ่ม / Before VAT (THB)
+              </td>
+              <td className="border border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
+                {formatThb(beforeVat)}
+              </td>
+            </tr>
+            <tr>
+              <td className="border-black border-l"></td>
+              <td className=" border-black px-2 sm:px-3 py-1 text-right">
+                ภาษีมูลค่าเพิ่ม / VAT {vatPercent}%
+              </td>
+              <td className="border border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
+                {formatThb(vatAmount)}
+              </td>
+            </tr>
+            <tr>
+              <td className="border-black border-b border-l"></td>
+              <td className="border-b border-black px-2 sm:px-3 py-1 text-right font-bold">
+                ยอดรวมสุทธิ / Grand Total (THB)
+              </td>
+              <td className="border border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono font-bold">
+                {formatThb(grandTotal)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        {/* Remarks, booking, template & signature block — same width as summary, 3 implied columns via colSpan */}
+        <table className="w-full text-[10px] sm:text-xs border-collapse border border-black border-t-0">
+          <tbody className="relative">
+            {remarks.withholdingTaxNoteTh?.trim() ||
+            remarks.withholdingTaxNoteEn?.trim() ? (
+              <tr>
+                <td
+                  colSpan={3}
+                  className=" border-black px-2 py-1.5 sm:px-3 text-left align-top"
+                >
+                  <span className="font-semibold">Remark: </span>
+                  {remarks.withholdingTaxNoteTh?.trim()}
+                  {remarks.withholdingTaxNoteTh?.trim() &&
+                  remarks.withholdingTaxNoteEn?.trim()
+                    ? " — "
+                    : null}
+                  {remarks.withholdingTaxNoteEn?.trim()}
+                </td>
+              </tr>
+            ) : null}
+            {remarks.paymentInstructionTh?.trim() ? (
+              <tr>
+                <td
+                  colSpan={3}
+                  className=" border-black px-2 py-1.5 sm:px-3 text-left text-gray-800 align-top whitespace-pre-wrap"
+                >
+                  {remarks.paymentInstructionTh}
+                </td>
+              </tr>
+            ) : null}
+            {remarks.bankAccountDetails?.trim() ? (
+              <tr>
+                <td
+                  colSpan={3}
+                  className=" border-black px-2 py-1.5 sm:px-3 text-left text-gray-800 align-top whitespace-pre-wrap"
+                >
+                  {remarks.bankAccountDetails}
+                </td>
+              </tr>
+            ) : null}
+            {doc.linkedBookingReference?.trim() ||
+            doc.linkedBookingId?.trim() ? (
+              <tr>
+                <td
+                  colSpan={3}
+                  className=" border-black px-2 py-1.5 sm:px-3 text-left text-gray-600"
+                >
+                  {doc.linkedBookingReference?.trim() ? (
+                    <>Booking ref: {doc.linkedBookingReference}</>
+                  ) : null}
+                  {doc.linkedBookingId?.trim() ? (
+                    <>
+                      {doc.linkedBookingReference?.trim() ? " · " : null}Booking
+                      id: {doc.linkedBookingId}
+                    </>
+                  ) : null}
+                </td>
+              </tr>
+            ) : null}
+            {templateRevision?.trim() ? (
+              <tr>
+                <td
+                  colSpan={3}
+                  className=" border-black px-2 py-1 sm:px-3 text-left text-gray-500"
+                >
+                  Template {templateRevision.trim()}
+                </td>
+              </tr>
+            ) : null}
+            <div className="absolute top-0 right-3">
+              {seller.stampImageUrl?.trim() ? (
+                <div className="mb-1 flex justify-end">
+                  <img
+                    src={seller.stampImageUrl.trim()}
+                    alt=""
+                    className="h-15 object-contain"
+                  />
+                </div>
+              ) : null}
+              <div className="inline-block  px-4 sm:px-6   font-bold max-w-full wrap-break-word text-right">
+                {seller.companyName}
+              </div>
+              <p className="mt-1 text-center text-[10px] sm:text-xs  ml-auto text-gray-800">
+                Authorized signature
+              </p>
+              {seller.signatoryName ? (
+                <p className="text-[10px] text-gray-600 mt-0.5 ml-auto whitespace-pre-line">
+                  {seller.signatoryName}
+                </p>
+              ) : null}
+              {seller.signatoryNameEn ? (
+                <p className="text-[10px] text-gray-600 ml-auto">
+                  ({seller.signatoryNameEn})
+                </p>
+              ) : null}
+            </div>
+            {signatures.customerDate ||
+            signatures.receivedByDate ||
+            signatures.accountantDate ||
+            signatures.approvedByDate ? (
+              <tr>
+                <td
+                  colSpan={3}
+                  className="border-l border-r border-b border-t border-dashed border-gray-300 border-x-black border-b-black px-2 py-2 sm:px-3 text-left align-top"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[10px] text-gray-600">
+                    {signatures.customerDate?.trim() ? (
+                      <p>Customer: {signatures.customerDate}</p>
+                    ) : null}
+                    {signatures.receivedByDate?.trim() ? (
+                      <p>Received: {signatures.receivedByDate}</p>
+                    ) : null}
+                    {signatures.accountantDate?.trim() ? (
+                      <p>Accountant: {signatures.accountantDate}</p>
+                    ) : null}
+                    {signatures.approvedByDate?.trim() ? (
+                      <p>Approved: {signatures.approvedByDate}</p>
+                    ) : null}
+                  </div>
+                </td>
+              </tr>
+            ) : null}
+            {signatures.approvedBySignatureUrl?.trim() ? (
+              <tr>
+                <td
+                  colSpan={3}
+                  className="border border-t-0 border-b border-black px-2 py-1.5 sm:px-3 text-right"
+                >
+                  <img
+                    src={signatures.approvedBySignatureUrl.trim()}
+                    alt="Approved"
+                    className="h-10 object-contain inline-block"
+                  />
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
-import { getAccessToken } from "@repo/auth-shared";
-import { appEnv } from "@repo/config/public-env";
+import { isAxiosError } from "axios";
+import { lilyBillingClient } from "@/shared/api/lily-billing-client";
+import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
 
 export type TaxInvoiceDraftApiEnvelope<T> = {
@@ -23,66 +24,58 @@ export function buildTaxInvoiceDraftPayload(
   };
 }
 
-function parseApiErrorMessage(text: string, fallback: string): string {
-  try {
-    const errBody = JSON.parse(text) as { message?: string };
-    if (errBody.message && String(errBody.message).trim()) {
-      return String(errBody.message).trim();
-    }
-  } catch {
-    // ignore
+function existingIdFromConflictBody(data: unknown): number | null {
+  if (!data || typeof data !== "object") {
+    return null;
   }
-  return fallback;
+  const meta = (data as { meta?: { existingTaxInvoiceId?: unknown } }).meta;
+  const raw = meta?.existingTaxInvoiceId;
+  const n = typeof raw === "number" ? raw : Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function throwConflictOrEnvelope(
+  err: unknown,
+  conflictFallback: string,
+): never {
+  if (isAxiosError(err) && err.response?.status === 409) {
+    const id = existingIdFromConflictBody(err.response.data);
+    if (id != null) {
+      const msg =
+        (err.response.data &&
+        typeof err.response.data === "object" &&
+        "message" in err.response.data &&
+        typeof (err.response.data as { message?: string }).message === "string"
+          ? (err.response.data as { message: string }).message
+          : null) || conflictFallback;
+      const ex = new Error(msg) as Error & { existingTaxInvoiceId: number };
+      ex.existingTaxInvoiceId = id;
+      throw ex;
+    }
+  }
+  throw new Error(axiosErrorMessage(err, "Request failed"));
 }
 
 export async function saveTaxInvoiceDraft(
   values: TaxInvoiceFormValues,
   draftId: number | null,
 ): Promise<TaxInvoiceDraftSaveResponse> {
-  const body = buildTaxInvoiceDraftPayload(values, draftId);
-  const token = getAccessToken();
-  const res = await fetch(`${appEnv.lilyApiOrigin}/api/v1/billing/tax-invoices/draft`, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(body),
-  });
-  const text = await res.text().catch(() => "");
-  if (!res.ok) {
-    if (res.status === 409 && text) {
-      try {
-        const errBody = JSON.parse(text) as TaxInvoiceDraftApiEnvelope<unknown> & { meta?: { existingTaxInvoiceId?: number } };
-        const id = errBody.meta && typeof errBody.meta === "object" && "existingTaxInvoiceId" in errBody.meta
-          ? Number((errBody.meta as { existingTaxInvoiceId: number }).existingTaxInvoiceId)
-          : NaN;
-        if (Number.isFinite(id) && id > 0) {
-          const ex = new Error(errBody.message || "A draft already exists for this booking.") as Error & {
-            existingTaxInvoiceId: number;
-          };
-          ex.existingTaxInvoiceId = id;
-          throw ex;
-        }
-      } catch (e) {
-        if (e instanceof Error && "existingTaxInvoiceId" in e) {
-          throw e;
-        }
-      }
-    }
-    throw new Error(parseApiErrorMessage(text, text || `Save draft failed (${res.status})`));
-  }
-  let parsed: TaxInvoiceDraftApiEnvelope<TaxInvoiceDraftSaveResponse>;
   try {
-    parsed = JSON.parse(text) as TaxInvoiceDraftApiEnvelope<TaxInvoiceDraftSaveResponse>;
-  } catch {
-    throw new Error("Invalid response from server");
+    const { data: envelope } =
+      await lilyBillingClient.post<TaxInvoiceDraftApiEnvelope<TaxInvoiceDraftSaveResponse>>(
+        "/tax-invoices/draft",
+        buildTaxInvoiceDraftPayload(values, draftId),
+      );
+    if (!envelope.success || envelope.data?.id == null) {
+      throw new Error(envelope.message || "Save draft response invalid");
+    }
+    return envelope.data;
+  } catch (e) {
+    throwConflictOrEnvelope(
+      e,
+      "A draft already exists for this booking.",
+    );
   }
-  if (!parsed.success || parsed.data?.id == null) {
-    throw new Error(parsed.message || "Save draft response invalid");
-  }
-  return parsed.data;
 }
 
 /** Final submit: validates on Lily, sets status ISSUED. Same JSON shape as draft save (include `draftId` when updating). */
@@ -90,48 +83,20 @@ export async function submitTaxInvoice(
   values: TaxInvoiceFormValues,
   draftId: number | null,
 ): Promise<TaxInvoiceDraftSaveResponse> {
-  const body = buildTaxInvoiceDraftPayload(values, draftId);
-  const token = getAccessToken();
-  const res = await fetch(`${appEnv.lilyApiOrigin}/api/v1/billing/tax-invoices/submit`, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(body),
-  });
-  const text = await res.text().catch(() => "");
-  if (!res.ok) {
-    if (res.status === 409 && text) {
-      try {
-        const errBody = JSON.parse(text) as TaxInvoiceDraftApiEnvelope<unknown> & { meta?: { existingTaxInvoiceId?: number } };
-        const id = errBody.meta && typeof errBody.meta === "object" && "existingTaxInvoiceId" in errBody.meta
-          ? Number((errBody.meta as { existingTaxInvoiceId: number }).existingTaxInvoiceId)
-          : NaN;
-        if (Number.isFinite(id) && id > 0) {
-          const ex = new Error(errBody.message || "A tax invoice already exists for this booking.") as Error & {
-            existingTaxInvoiceId: number;
-          };
-          ex.existingTaxInvoiceId = id;
-          throw ex;
-        }
-      } catch (e) {
-        if (e instanceof Error && "existingTaxInvoiceId" in e) {
-          throw e;
-        }
-      }
-    }
-    throw new Error(parseApiErrorMessage(text, text || `Submit failed (${res.status})`));
-  }
-  let parsed: TaxInvoiceDraftApiEnvelope<TaxInvoiceDraftSaveResponse>;
   try {
-    parsed = JSON.parse(text) as TaxInvoiceDraftApiEnvelope<TaxInvoiceDraftSaveResponse>;
-  } catch {
-    throw new Error("Invalid response from server");
+    const { data: envelope } =
+      await lilyBillingClient.post<TaxInvoiceDraftApiEnvelope<TaxInvoiceDraftSaveResponse>>(
+        "/tax-invoices/submit",
+        buildTaxInvoiceDraftPayload(values, draftId),
+      );
+    if (!envelope.success || envelope.data?.id == null) {
+      throw new Error(envelope.message || "Submit response invalid");
+    }
+    return envelope.data;
+  } catch (e) {
+    throwConflictOrEnvelope(
+      e,
+      "A tax invoice already exists for this booking.",
+    );
   }
-  if (!parsed.success || parsed.data?.id == null) {
-    throw new Error(parsed.message || "Submit response invalid");
-  }
-  return parsed.data;
 }

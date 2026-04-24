@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { buildAuthorizedJsonHeaders } from "@repo/auth-shared";
-import { appEnv } from "@repo/config/public-env";
+import { adminInvoicesClient } from "@/shared/api/admin-invoices-client";
+import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
   Button,
   Dialog,
@@ -75,21 +75,16 @@ export function BillingInvoicesPage() {
       setLoading(true);
     }
     setError(null);
-    const res = await fetch(`${appEnv.baseURL}/api/invoices/v1/invoices/pageable`, {
-      method: "POST",
-      headers: buildAuthorizedJsonHeaders(),
-      body: JSON.stringify({
+    const { data: payload } = await adminInvoicesClient.post<ApiEnvelope<AdminInvoice[]>>(
+      "/invoices/pageable",
+      {
         pageNumber: page,
         pageSize,
         sortBy: "createdAt",
         sortOrder: "DESC",
         filter: {},
-      }),
-    });
-    if (!res.ok) {
-      throw new Error(`Request failed (${res.status})`);
-    }
-    const payload = (await res.json()) as ApiEnvelope<AdminInvoice[]>;
+      },
+    );
     const nextRows = Array.isArray(payload.data) ? payload.data : [];
     setRows(nextRows);
     setTotalPages(Math.max(1, Number(payload.meta?.totalPages ?? 1)));
@@ -112,7 +107,7 @@ export function BillingInvoicesPage() {
         await loadInvoices();
       } catch (e: unknown) {
         if (!mounted) return;
-        setError(e instanceof Error ? e.message : "Failed to load invoices");
+        setError(axiosErrorMessage(e, "Failed to load invoices"));
         setLoading(false);
       }
     };
@@ -128,14 +123,7 @@ export function BillingInvoicesPage() {
     }
     setSavingId(row.id);
     try {
-      const res = await fetch(`${appEnv.baseURL}/api/invoices/v1/invoices/${row.id}/status`, {
-        method: "PATCH",
-        headers: buildAuthorizedJsonHeaders(),
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      if (!res.ok) {
-        throw new Error(`Request failed (${res.status})`);
-      }
+      await adminInvoicesClient.patch(`/invoices/${row.id}/status`, { status: nextStatus });
       await loadInvoices({ silent: true });
       setDraftStatusById((prev) => ({
         ...prev,
@@ -148,7 +136,7 @@ export function BillingInvoicesPage() {
     } catch (e: unknown) {
       showToast.error({
         title: "Could not update invoice status",
-        description: e instanceof Error ? e.message : "Unknown error",
+        description: axiosErrorMessage(e, "Unknown error"),
       });
     } finally {
       setSavingId(null);
