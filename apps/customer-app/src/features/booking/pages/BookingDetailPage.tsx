@@ -41,11 +41,7 @@ import {
   useMyCustomerBooking,
 } from "@customer-app/shared/queries/customer-booking.query";
 import { BookingInvoiceSection } from "@customer-app/features/booking/components/BookingInvoiceSection";
-import {
-  useCheckoutMyInvoice,
-  useMarkInvoicePaid,
-  useMyBookingInvoice,
-} from "@customer-app/shared/queries/customer-invoice.query";
+import { useMyBookingInvoice } from "@customer-app/shared/queries/customer-invoice.query";
 
 function statusBadgeClass(status: CustomerBooking["status"]): string {
   switch (status) {
@@ -105,8 +101,6 @@ export function BookingDetailPage() {
       ? bookingNumericId
       : undefined;
   const invoiceQuery = useMyBookingInvoice(resolvedBookingId);
-  const checkoutInvoiceMutation = useCheckoutMyInvoice();
-  const markInvoicePaidMutation = useMarkInvoicePaid(resolvedBookingId);
 
   if (loading) {
     return (
@@ -248,8 +242,6 @@ export function BookingDetailPage() {
                   bookingId={b.id}
                   invoice={invoice}
                   invoiceLoading={invoiceQuery.isPending}
-                  checkoutInvoiceMutation={checkoutInvoiceMutation}
-                  markInvoicePaidMutation={markInvoicePaidMutation}
                   variant="popover"
                 />
               </PopoverContent>

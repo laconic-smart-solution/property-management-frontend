@@ -6,6 +6,7 @@ import {
   CreditCard,
   FileText,
   MessageSquare,
+  Package,
   Shield,
   Users,
   Wrench,
@@ -19,6 +20,7 @@ import { communicationNotificationRoutes } from "@repo/communication-notificatio
 import { maintenanceServiceRoutes } from "@repo/maintenance-service";
 import { propertyManagementRoutes } from "@repo/property-management";
 import { roleAndPermissionRoutes } from "@repo/role-and-permission";
+import { serviceOfferRoutes } from "@repo/service-offer";
 import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
 import { BillingLayout } from "@/pages/billing/BillingLayout";
@@ -79,6 +81,13 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
     to: "/tenants",
     label: "Tenant & Customer",
     icon: Users,
+    section: "main",
+  },
+  {
+    moduleId: ModuleId.ServiceOffer,
+    to: "/service-offer",
+    label: "Service Offer",
+    icon: Package,
     section: "main",
   },
   {
@@ -161,6 +170,9 @@ export function createAdminRouteObjects(
   }
   if (isAllowed(allowed, ModuleId.Tenants)) {
     children.push(tenantManagementRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.ServiceOffer)) {
+    children.push(serviceOfferRoutes);
   }
   if (isAllowed(allowed, ModuleId.Billing)) {
     children.push({

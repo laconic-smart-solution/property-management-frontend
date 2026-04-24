@@ -9,7 +9,7 @@ import axios from "axios";
 let customerInvoiceAuthToken: string | null = null;
 
 export const customerInvoiceClient = axios.create({
-  baseURL: `${appEnv.baseURL}/api/v1/invoices`,
+  baseURL: `${appEnv.baseURL}/api/v1`,
   headers: { "Content-Type": "application/json" },
 });
 

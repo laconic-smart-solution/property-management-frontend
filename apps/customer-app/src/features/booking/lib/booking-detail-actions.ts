@@ -1,5 +1,8 @@
 import type { CustomerBooking } from "@repo/booking-reservation";
-import type { CustomerInvoice } from "@customer-app/shared/types/customer-invoice.types";
+import {
+  type CustomerInvoice,
+  isCustomerTaxInvoiceUnpaidForModifyCancel,
+} from "@customer-app/shared/types/customer-invoice.types";
 
 /** Local calendar YYYY-MM-DD (user's timezone). */
 export function localTodayIso(): string {
@@ -24,7 +27,7 @@ function confirmedInvoiceAllowsModifyCancel(
 ): boolean {
   if (invoicePending) return false;
   if (invoiceError) return false;
-  return invoice?.status === "PENDING";
+  return isCustomerTaxInvoiceUnpaidForModifyCancel(invoice?.status);
 }
 
 export function canCustomerModifyOrCancelBooking(params: {
@@ -80,7 +83,7 @@ export function customerModifyCancelBlockedReason(params: {
     if (!invoice) {
       return "Modify and cancel are available once you have an unpaid invoice for this booking.";
     }
-    if (invoice.status !== "PENDING") {
+    if (!isCustomerTaxInvoiceUnpaidForModifyCancel(invoice.status)) {
       return "Modify and cancel are only available while your invoice is unpaid.";
     }
   }

@@ -36,6 +36,7 @@ export default defineConfig({
         __dirname,
         "../role-and-permission/src",
       ),
+      "@service-offer": path.resolve(__dirname, "../service-offer/src"),
     },
     dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   },

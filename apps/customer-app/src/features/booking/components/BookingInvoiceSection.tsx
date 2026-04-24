@@ -1,24 +1,8 @@
-import {
-  Download,
-  ExternalLink,
-  FileText,
-  Receipt,
-  RefreshCw,
-} from "lucide-react";
+import { Download, FileText, Receipt } from "lucide-react";
 import { Link } from "react-router-dom";
-import type { UseMutationResult } from "@tanstack/react-query";
-import { Button, cn, showToast, Skeleton } from "@repo/ui";
-import { extractApiErrorMessage } from "@repo/booking-reservation";
-import type {
-  CustomerInvoice,
-  CustomerInvoiceCheckoutResponse,
-} from "@customer-app/shared/types/customer-invoice.types";
-
-type MarkPaidMutation = UseMutationResult<
-  CustomerInvoice,
-  Error,
-  { invoiceId: number }
->;
+import { Button, cn, Skeleton } from "@repo/ui";
+import type { CustomerInvoice } from "@customer-app/shared/types/customer-invoice.types";
+import { isCustomerTaxInvoicePaid } from "@customer-app/shared/types/customer-invoice.types";
 
 function formatBaht(amount: number): string {
   return amount.toLocaleString(undefined, {
@@ -31,8 +15,15 @@ function invoiceStatusBadgeClass(status: CustomerInvoice["status"]): string {
   switch (status) {
     case "PAID":
       return "bg-emerald-50 text-emerald-900 ring-emerald-200/80";
+    case "PENDING":
+      return "bg-sky-50 text-sky-900 ring-sky-200/80";
     case "CANCELLED":
+    case "FAILED":
       return "bg-muted text-muted-foreground ring-border";
+    case "REFUNDED":
+      return "bg-slate-50 text-slate-800 ring-slate-200/80";
+    case "OVERDUE":
+      return "bg-red-50 text-red-900 ring-red-200/80";
     default:
       return "bg-amber-50 text-amber-900 ring-amber-200/80";
   }
@@ -42,10 +33,20 @@ function invoiceStatusLabel(status: CustomerInvoice["status"]): string {
   switch (status) {
     case "PAID":
       return "Paid";
+    case "PENDING":
+      return "Pending review";
     case "CANCELLED":
       return "Cancelled";
-    default:
+    case "REFUNDED":
+      return "Refunded";
+    case "OVERDUE":
+      return "Overdue";
+    case "ISSUED":
       return "Unpaid";
+    case "FAILED":
+      return "Failed";
+    default:
+      return status;
   }
 }
 
@@ -62,15 +63,10 @@ function formatInvoiceDate(iso: string | undefined): string {
 
 export type BookingInvoiceSectionProps = {
   bookingReferenceDisplay: string;
+  /** Route param, e.g. public booking id string */
   bookingId?: string;
   invoice: CustomerInvoice | null | undefined;
   invoiceLoading: boolean;
-  checkoutInvoiceMutation: UseMutationResult<
-    CustomerInvoiceCheckoutResponse,
-    Error,
-    { invoiceId: number }
-  >;
-  markInvoicePaidMutation?: MarkPaidMutation;
   /** `section` — full card on the page. `popover` — compact body for PopoverContent (no outer card). */
   variant?: "section" | "popover";
 };
@@ -80,14 +76,12 @@ export function BookingInvoiceSection({
   bookingId,
   invoice,
   invoiceLoading,
-  checkoutInvoiceMutation,
-  markInvoicePaidMutation,
   variant = "section",
 }: BookingInvoiceSectionProps) {
-  const invoiceStatus = invoice?.status ?? "PENDING";
-  const canPay = invoiceStatus === "PENDING" && typeof invoice?.id === "number";
+  const invoiceTo = bookingId?.trim()
+    ? `/bookings/${encodeURIComponent(bookingId.trim())}/invoice`
+    : null;
 
-  /** Compact summary for popover: number, date, ref., status, paid on. */
   const popoverSummaryDl = !invoice ? null : (
     <dl className="space-y-1.5 text-sm">
       <div className="flex justify-between gap-3">
@@ -121,7 +115,7 @@ export function BookingInvoiceSection({
           </span>
         </dd>
       </div>
-      {invoice.status === "PAID" && invoice.paidAt ? (
+      {isCustomerTaxInvoicePaid(invoice.status) && invoice.paidAt ? (
         <div className="flex justify-between gap-3">
           <dt className="text-muted-foreground">Paid on</dt>
           <dd className="text-xs font-medium text-foreground">
@@ -138,125 +132,43 @@ export function BookingInvoiceSection({
     variant === "popover"
       ? "w-full gap-2 min-h-9 sm:min-h-9 sm:flex-1"
       : "w-full gap-2 sm:min-h-11 sm:flex-1";
-  const markPaidSize =
-    variant === "popover" ? "w-full min-h-9 text-sm sm:min-h-9" : "w-full sm:min-h-11";
 
   const actionBlock = !invoice ? null : (
     <div
-      className={cn("space-y-2 border-t border-border", variant === "popover" ? "pt-3" : "pt-4")}
-    >
-      {invoice.status === "PAID" ? (
-        <div
-          className={cn("flex flex-col gap-2", variant === "popover" ? "" : "sm:flex-row sm:flex-wrap")}
-        >
-          {bookingId?.trim() ? (
-            <Button asChild variant="outline" className={buttonClassFlex}>
-              <Link to={`/bookings/${bookingId}/receipt`}>
-                <FileText className="size-4" />
-                View receipt
-              </Link>
-            </Button>
-          ) : null}
-          {invoice.invoicePdfUrl?.trim() ? (
-            <Button asChild variant="outline" className={buttonClassFlex}>
-              <a href={invoice.invoicePdfUrl} target="_blank" rel="noreferrer">
-                <Download className="size-4" />
-                Invoice PDF
-              </a>
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <div
-          className={cn("grid grid-cols-1 gap-2", variant === "popover" ? "" : "sm:grid-cols-2 sm:gap-3")}
-        >
-          {canPay ? (
-            <Button
-              type="button"
-              className={buttonClass}
-              disabled={
-                checkoutInvoiceMutation.isPending ||
-                Boolean(markInvoicePaidMutation?.isPending)
-              }
-              onClick={async () => {
-                if (!invoice?.id) return;
-                try {
-                  const checkout = await checkoutInvoiceMutation.mutateAsync({
-                    invoiceId: invoice.id,
-                  });
-                  if (checkout.redirectUrl?.trim()) {
-                    window.open(checkout.redirectUrl, "_blank");
-                    showToast.success({
-                      title: "Redirecting to payment",
-                    });
-                  }
-                } catch (err: unknown) {
-                  showToast.error({
-                    title: "Could not start payment",
-                    description: extractApiErrorMessage(err),
-                  });
-                }
-              }}
-            >
-              {checkoutInvoiceMutation.isPending ? (
-                <>
-                  <RefreshCw className="size-4 animate-spin" />
-                  Processing…
-                </>
-              ) : (
-                <>
-                  <ExternalLink className="size-4" />
-                  Pay ฿{formatBaht(invoice.amount ?? 0)}
-                </>
-              )}
-            </Button>
-          ) : null}
-
-          {invoice.invoicePdfUrl?.trim() ? (
-            <Button asChild variant="outline" className={buttonClass}>
-              <a href={invoice.invoicePdfUrl} target="_blank" rel="noreferrer">
-                <Download className="size-4" />
-                Invoice PDF
-              </a>
-            </Button>
-          ) : null}
-        </div>
+      className={cn(
+        "space-y-2 border-t border-border",
+        variant === "popover" ? "pt-3" : "pt-4",
       )}
-
-      {canPay && markInvoicePaidMutation ? (
-        <Button
-          type="button"
-          variant="secondary"
-          className={markPaidSize}
-          disabled={
-            checkoutInvoiceMutation.isPending || markInvoicePaidMutation.isPending
-          }
-          title="Confirm payment received (manual, until online pay is enabled)"
-          onClick={async () => {
-            if (!invoice?.id) return;
-            try {
-              await markInvoicePaidMutation.mutateAsync({
-                invoiceId: invoice.id,
-              });
-              showToast.success({
-                title: "Invoice marked as paid",
-              });
-            } catch (err: unknown) {
-              showToast.error({
-                title: "Could not update invoice",
-                description: extractApiErrorMessage(err),
-              });
-            }
-          }}
-        >
-          {markInvoicePaidMutation.isPending ? (
-            <>
-              <RefreshCw className="size-4 animate-spin" />
-              Updating…
-            </>
-          ) : (
-            "Done"
+    >
+      {invoiceTo ? (
+        <Button asChild className={buttonClass} variant="default">
+          <Link to={invoiceTo}>
+            <Receipt className="size-4" />
+            View invoice
+          </Link>
+        </Button>
+      ) : null}
+      {isCustomerTaxInvoicePaid(invoice.status) && bookingId?.trim() ? (
+        <div
+          className={cn(
+            "flex flex-col gap-2",
+            variant === "popover" ? "" : "sm:flex-row sm:flex-wrap",
           )}
+        >
+          <Button asChild variant="outline" className={buttonClassFlex}>
+            <Link to={`/bookings/${bookingId}/receipt`}>
+              <FileText className="size-4" />
+              View receipt
+            </Link>
+          </Button>
+        </div>
+      ) : null}
+      {invoice.invoicePdfUrl?.trim() ? (
+        <Button asChild variant="outline" className={buttonClass}>
+          <a href={invoice.invoicePdfUrl} target="_blank" rel="noreferrer">
+            <Download className="size-4" />
+            Invoice PDF
+          </a>
         </Button>
       ) : null}
     </div>
@@ -272,16 +184,18 @@ export function BookingInvoiceSection({
             </span>
             <div>
               <h2 className="text-sm font-semibold text-foreground">
-                {invoice?.status === "PAID" ? "Payment completed" : "Invoice"}
+                {isCustomerTaxInvoicePaid(invoice?.status)
+                  ? "Payment completed"
+                  : "Tax invoice"}
               </h2>
               <p className="text-xs text-muted-foreground">
-                {invoice?.status === "PAID"
+                {isCustomerTaxInvoicePaid(invoice?.status)
                   ? "Thank you. Your payment was successful."
-                  : "Billing for this booking"}
+                  : "Open the invoice page to pay or upload proof of payment."}
               </p>
             </div>
           </div>
-          {invoice && invoice.status !== "PAID" ? (
+          {invoice && !isCustomerTaxInvoicePaid(invoice.status) ? (
             <span
               className={cn(
                 "inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1",
@@ -294,7 +208,12 @@ export function BookingInvoiceSection({
         </div>
       ) : null}
 
-      <div className={cn(variant === "section" ? "mt-4" : "mt-0", variant === "popover" && "pt-0")}>
+      <div
+        className={cn(
+          variant === "section" ? "mt-4" : "mt-0",
+          variant === "popover" && "pt-0",
+        )}
+      >
         {invoiceLoading ? (
           <div className="space-y-3">
             <Skeleton className="h-8 w-40" />
@@ -304,10 +223,10 @@ export function BookingInvoiceSection({
         ) : !invoice ? (
           <div className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-5 text-center">
             <p className="text-sm font-medium text-foreground">
-              Invoice is being prepared
+              Tax invoice not issued yet
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              You will be notified when it is ready for payment.
+              You will see it here once it has been issued for this booking.
             </p>
           </div>
         ) : variant === "popover" ? (
@@ -318,7 +237,9 @@ export function BookingInvoiceSection({
               </span>
               <div>
                 <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  {invoice.status === "PAID" ? "Amount paid" : "Amount due"}
+                  {isCustomerTaxInvoicePaid(invoice.status)
+                    ? "Amount paid"
+                    : "Amount due"}
                 </p>
                 <p className="text-lg font-semibold tabular-nums text-foreground">
                   ฿{formatBaht(invoice.amount ?? 0)}
@@ -335,7 +256,9 @@ export function BookingInvoiceSection({
           <div className="space-y-4">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                {invoice.status === "PAID" ? "Amount paid" : "Amount due"}
+                {isCustomerTaxInvoicePaid(invoice.status)
+                  ? "Amount paid"
+                  : "Amount due"}
               </p>
               <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
                 ฿{formatBaht(invoice.amount ?? 0)}
@@ -358,7 +281,7 @@ export function BookingInvoiceSection({
                   {invoice.bookingReference || bookingReferenceDisplay}
                 </dd>
               </div>
-              {invoice.status === "PAID" && invoice.paymentProvider ? (
+              {isCustomerTaxInvoicePaid(invoice.status) && invoice.paymentProvider ? (
                 <div className="flex justify-between gap-3">
                   <dt className="text-muted-foreground">Paid via</dt>
                   <dd className="text-right text-xs font-medium text-foreground">
@@ -366,7 +289,7 @@ export function BookingInvoiceSection({
                   </dd>
                 </div>
               ) : null}
-              {invoice.status === "PAID" && invoice.paidAt ? (
+              {isCustomerTaxInvoicePaid(invoice.status) && invoice.paidAt ? (
                 <div className="flex justify-between gap-3">
                   <dt className="text-muted-foreground">Paid on</dt>
                   <dd className="text-xs font-medium text-foreground">

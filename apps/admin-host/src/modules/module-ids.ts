@@ -14,6 +14,7 @@ export const ModuleId = {
   Users: "users",
   Integrations: "integrations",
   Documents: "documents",
+  ServiceOffer: "service-offer",
 } as const;
 
 export type ModuleId = (typeof ModuleId)[keyof typeof ModuleId];
@@ -29,6 +30,7 @@ export const ALL_GATED_MODULE_IDS: ModuleId[] = [
   ModuleId.Users,
   ModuleId.Integrations,
   ModuleId.Documents,
+  ModuleId.ServiceOffer,
 ];
 
 /**

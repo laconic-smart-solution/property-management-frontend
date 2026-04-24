@@ -197,6 +197,112 @@
         }
       }
     },
+    "/api/v1/user-profiles/by-user/{userId}": {
+      "get": {
+        "tags": ["user-profile-controller"],
+        "operationId": "getByUserId",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLilyUserProfileDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["user-profile-controller"],
+        "operationId": "updateByUserId",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LilyUserProfileUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseLilyUserProfileDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roles/{id}/permissions": {
+      "put": {
+        "tags": ["RBAC — roles"],
+        "summary": "Replace all permissions for a role",
+        "operationId": "replacePermissions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRolePermissionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/prty/units/{id}": {
       "get": {
         "tags": ["prty-unit-controller"],
@@ -848,10 +954,103 @@
         }
       }
     },
+    "/api/v1/permissions/{id}": {
+      "get": {
+        "tags": ["RBAC — permissions"],
+        "operationId": "getById_9",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseRbacPermissionDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["RBAC — permissions"],
+        "operationId": "update_9",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermissionUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseRbacPermissionDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["RBAC — permissions"],
+        "operationId": "delete_9",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations/{id}": {
       "get": {
         "tags": ["organization-controller"],
-        "operationId": "getById_9",
+        "operationId": "getById_10",
         "parameters": [
           {
             "name": "id",
@@ -878,7 +1077,7 @@
       },
       "put": {
         "tags": ["organization-controller"],
-        "operationId": "update_9",
+        "operationId": "update_10",
         "parameters": [
           {
             "name": "id",
@@ -915,7 +1114,7 @@
       },
       "delete": {
         "tags": ["organization-controller"],
-        "operationId": "delete_9",
+        "operationId": "delete_10",
         "parameters": [
           {
             "name": "id",
@@ -944,7 +1143,7 @@
     "/api/v1/docu/folders/{id}": {
       "get": {
         "tags": ["docu-folder-controller"],
-        "operationId": "getById_10",
+        "operationId": "getById_11",
         "parameters": [
           {
             "name": "id",
@@ -971,7 +1170,7 @@
       },
       "put": {
         "tags": ["docu-folder-controller"],
-        "operationId": "update_10",
+        "operationId": "update_11",
         "parameters": [
           {
             "name": "id",
@@ -1008,7 +1207,7 @@
       },
       "delete": {
         "tags": ["docu-folder-controller"],
-        "operationId": "delete_10",
+        "operationId": "delete_11",
         "parameters": [
           {
             "name": "id",
@@ -1037,7 +1236,7 @@
     "/api/v1/docu/documents/{id}": {
       "get": {
         "tags": ["Documents"],
-        "operationId": "getById_11",
+        "operationId": "getById_12",
         "parameters": [
           {
             "name": "id",
@@ -1064,7 +1263,7 @@
       },
       "put": {
         "tags": ["Documents"],
-        "operationId": "update_11",
+        "operationId": "update_12",
         "parameters": [
           {
             "name": "id",
@@ -1101,7 +1300,7 @@
       },
       "delete": {
         "tags": ["Documents"],
-        "operationId": "delete_11",
+        "operationId": "delete_12",
         "parameters": [
           {
             "name": "id",
@@ -1130,7 +1329,7 @@
     "/api/v1/code-value-types/{id}": {
       "get": {
         "tags": ["code-value-type-controller"],
-        "operationId": "getById_12",
+        "operationId": "getById_13",
         "parameters": [
           {
             "name": "id",
@@ -1157,7 +1356,7 @@
       },
       "put": {
         "tags": ["code-value-type-controller"],
-        "operationId": "update_12",
+        "operationId": "update_13",
         "parameters": [
           {
             "name": "id",
@@ -1194,7 +1393,7 @@
       },
       "delete": {
         "tags": ["code-value-type-controller"],
-        "operationId": "delete_12",
+        "operationId": "delete_13",
         "parameters": [
           {
             "name": "id",
@@ -1211,6 +1410,129 @@
             "description": "OK",
             "content": {
               "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/tax-invoices/{taxInvoiceId}/image-notes/{id}": {
+      "get": {
+        "tags": ["Billing — tax invoice image & note"],
+        "summary": "Get one image-note row by id (scoped to tax invoice)",
+        "operationId": "getById_14",
+        "parameters": [
+          {
+            "name": "taxInvoiceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaxInvoiceImageNote"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Billing — tax invoice image & note"],
+        "summary": "Update row (cannot clear both imageUrl and note)",
+        "operationId": "update_14",
+        "parameters": [
+          {
+            "name": "taxInvoiceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTaxInvoiceImageNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaxInvoiceImageNote"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Billing — tax invoice image & note"],
+        "summary": "Soft-delete row",
+        "operationId": "delete_14",
+        "parameters": [
+          {
+            "name": "taxInvoiceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseVoid"
                 }
@@ -1308,6 +1630,64 @@
         }
       }
     },
+    "/api/v1/roles": {
+      "post": {
+        "tags": ["RBAC — roles"],
+        "summary": "Create role and optional permission links",
+        "operationId": "create_2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseRoleSummaryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roles/pageable": {
+      "post": {
+        "tags": ["RBAC — roles"],
+        "summary": "Page roles by organization, name, systemRole",
+        "operationId": "pageable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolePageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListRoleSummaryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/prty/units": {
       "get": {
         "tags": ["prty-unit-controller"],
@@ -1327,7 +1707,7 @@
       },
       "post": {
         "tags": ["prty-unit-controller"],
-        "operationId": "create_2",
+        "operationId": "create_3",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1355,7 +1735,7 @@
     "/api/v1/prty/units/pageable": {
       "post": {
         "tags": ["prty-unit-controller"],
-        "operationId": "pageable",
+        "operationId": "pageable_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1399,7 +1779,7 @@
       },
       "post": {
         "tags": ["prty-unit-image-controller"],
-        "operationId": "create_3",
+        "operationId": "create_4",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1427,7 +1807,7 @@
     "/api/v1/prty/unit-images/pageable": {
       "post": {
         "tags": ["prty-unit-image-controller"],
-        "operationId": "pageable_1",
+        "operationId": "pageable_2",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1471,7 +1851,7 @@
       },
       "post": {
         "tags": ["prty-project-controller"],
-        "operationId": "create_4",
+        "operationId": "create_5",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1499,7 +1879,7 @@
     "/api/v1/prty/projects/pageable": {
       "post": {
         "tags": ["prty-project-controller"],
-        "operationId": "pageable_2",
+        "operationId": "pageable_3",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1571,7 +1951,7 @@
       },
       "post": {
         "tags": ["prty-floor-controller"],
-        "operationId": "create_5",
+        "operationId": "create_6",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1599,7 +1979,7 @@
     "/api/v1/prty/floors/pageable": {
       "post": {
         "tags": ["prty-floor-controller"],
-        "operationId": "pageable_3",
+        "operationId": "pageable_4",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1643,7 +2023,7 @@
       },
       "post": {
         "tags": ["prty-country-controller"],
-        "operationId": "create_6",
+        "operationId": "create_7",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1671,7 +2051,7 @@
     "/api/v1/prty/countries/pageable": {
       "post": {
         "tags": ["prty-country-controller"],
-        "operationId": "pageable_4",
+        "operationId": "pageable_5",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1715,7 +2095,7 @@
       },
       "post": {
         "tags": ["prty-city-controller"],
-        "operationId": "create_7",
+        "operationId": "create_8",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1743,7 +2123,7 @@
     "/api/v1/prty/cities/pageable": {
       "post": {
         "tags": ["prty-city-controller"],
-        "operationId": "pageable_5",
+        "operationId": "pageable_6",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1787,7 +2167,7 @@
       },
       "post": {
         "tags": ["prty-building-controller"],
-        "operationId": "create_8",
+        "operationId": "create_9",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1815,7 +2195,7 @@
     "/api/v1/prty/buildings/pageable": {
       "post": {
         "tags": ["prty-building-controller"],
-        "operationId": "pageable_6",
+        "operationId": "pageable_7",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1840,10 +2220,83 @@
         }
       }
     },
+    "/api/v1/permissions": {
+      "get": {
+        "tags": ["RBAC — permissions"],
+        "operationId": "getAll_9",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListRbacPermissionDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["RBAC — permissions"],
+        "operationId": "create_10",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermissionCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseRbacPermissionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/permissions/pageable": {
+      "post": {
+        "tags": ["RBAC — permissions"],
+        "summary": "Page permissions by name, module, role membership",
+        "operationId": "pageable_8",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermissionPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListRbacPermissionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations": {
       "get": {
         "tags": ["organization-controller"],
-        "operationId": "getAll_9",
+        "operationId": "getAll_10",
         "responses": {
           "200": {
             "description": "OK",
@@ -1859,7 +2312,7 @@
       },
       "post": {
         "tags": ["organization-controller"],
-        "operationId": "create_9",
+        "operationId": "create_11",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1887,7 +2340,7 @@
     "/api/v1/organizations/pageable": {
       "post": {
         "tags": ["organization-controller"],
-        "operationId": "pageable_7",
+        "operationId": "pageable_9",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1905,6 +2358,35 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseListOrganizationDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/module/pageable": {
+      "post": {
+        "tags": ["RBAC — modules"],
+        "summary": "Page modules by name",
+        "operationId": "pageable_10",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModulePageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListRbacModuleDto"
                 }
               }
             }
@@ -1991,7 +2473,7 @@
     "/api/v1/docu/folders": {
       "get": {
         "tags": ["docu-folder-controller"],
-        "operationId": "getAll_10",
+        "operationId": "getAll_11",
         "parameters": [
           {
             "name": "entityId",
@@ -2026,7 +2508,7 @@
       },
       "post": {
         "tags": ["docu-folder-controller"],
-        "operationId": "create_10",
+        "operationId": "create_12",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2054,7 +2536,7 @@
     "/api/v1/docu/folders/pageable": {
       "post": {
         "tags": ["docu-folder-controller"],
-        "operationId": "pageable_8",
+        "operationId": "pageable_11",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2082,7 +2564,7 @@
     "/api/v1/docu/documents": {
       "get": {
         "tags": ["Documents"],
-        "operationId": "getAll_11",
+        "operationId": "getAll_12",
         "parameters": [
           {
             "name": "entityId",
@@ -2117,7 +2599,7 @@
       },
       "post": {
         "tags": ["Documents"],
-        "operationId": "create_11",
+        "operationId": "create_13",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2235,7 +2717,7 @@
     "/api/v1/docu/documents/pageable": {
       "post": {
         "tags": ["Documents"],
-        "operationId": "pageable_9",
+        "operationId": "pageable_12",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2361,7 +2843,7 @@
     "/api/v1/code-value-types": {
       "get": {
         "tags": ["code-value-type-controller"],
-        "operationId": "getAll_12",
+        "operationId": "getAll_13",
         "responses": {
           "200": {
             "description": "OK",
@@ -2377,7 +2859,7 @@
       },
       "post": {
         "tags": ["code-value-type-controller"],
-        "operationId": "create_12",
+        "operationId": "create_14",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2405,7 +2887,7 @@
     "/api/v1/code-value-types/pageable": {
       "post": {
         "tags": ["code-value-type-controller"],
-        "operationId": "pageable_10",
+        "operationId": "pageable_13",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2510,6 +2992,162 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseCustomerBookingAiAssistantAnswerResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/tax-invoices/{taxInvoiceId}/image-notes": {
+      "get": {
+        "tags": ["Billing — tax invoice image & note"],
+        "summary": "List image + note rows for a tax invoice",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "taxInvoiceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListTaxInvoiceImageNote"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Billing — tax invoice image & note"],
+        "summary": "Create row (requires at least one of imageUrl or note)",
+        "operationId": "create_15",
+        "parameters": [
+          {
+            "name": "taxInvoiceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTaxInvoiceImageNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaxInvoiceImageNote"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/tax-invoices/submit": {
+      "post": {
+        "tags": ["Billing — tax invoice"],
+        "summary": "Submit tax invoice (validates required fields, persists, status ISSUED)",
+        "operationId": "submit_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxInvoiceDraftSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaxInvoiceDraftSaveResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/tax-invoices/pageable": {
+      "post": {
+        "tags": ["Billing — tax invoice list"],
+        "summary": "Page tax invoices for listing (number, date, customer, status, amount; no lines).",
+        "description": "Default sort: documentDate DESC. String filters (tax invoice number, customer name) are case-insensitive contains.",
+        "operationId": "pageable_14",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxInvoiceListPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListTaxInvoiceListItemDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/tax-invoices/draft": {
+      "post": {
+        "tags": ["Billing — tax invoice"],
+        "summary": "Save tax invoice as draft (create or update by draftId)",
+        "operationId": "saveDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxInvoiceDraftSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaxInvoiceDraftSaveResponseDto"
                 }
               }
             }
@@ -2702,6 +3340,47 @@
         }
       }
     },
+    "/api/v1/billing/tax-invoices/{id}/status": {
+      "patch": {
+        "tags": ["Billing — tax invoice"],
+        "summary": "Update tax invoice status (e.g. PAID, CANCELLED). For PAID, sets paidAt to request body or now.",
+        "description": "When moving away from PAID, paidAt is cleared.",
+        "operationId": "updateStatus_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTaxInvoiceStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaxInvoiceStatusResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/auth/{authServerUserId}": {
       "get": {
         "tags": ["user-controller"],
@@ -2730,18 +3409,42 @@
         }
       }
     },
-    "/api/v1/user-profiles/by-user/{userId}": {
+    "/api/v1/roles/{id}": {
       "get": {
-        "tags": ["user-profile-controller"],
-        "operationId": "getByUserId",
+        "tags": ["RBAC — roles"],
+        "summary": "Get role with permission ids and paginated modules linked via permissions",
+        "operationId": "getById_15",
         "parameters": [
           {
-            "name": "userId",
+            "name": "id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "name": "modulesPageNumber",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "modulesPageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10,
+              "maximum": 500,
+              "minimum": 1
             }
           }
         ],
@@ -2749,9 +3452,28 @@
           "200": {
             "description": "OK",
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponseLilyUserProfileDto"
+                  "$ref": "#/components/schemas/ApiResponseRoleDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rbac/health": {
+      "get": {
+        "tags": ["RBAC — diagnostics"],
+        "summary": "RBAC module present (use after deploy to confirm correct Lily build)",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMapStringString"
                 }
               }
             }
@@ -2771,6 +3493,74 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseListCustomerBookingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/tax-invoices/{id}": {
+      "get": {
+        "tags": ["Billing — tax invoice"],
+        "summary": "Get tax invoice by id (header, lines, totals, status)",
+        "operationId": "getById_16",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaxInvoiceDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/tax-invoices/prefill": {
+      "get": {
+        "tags": ["Billing — tax invoice"],
+        "summary": "Prefill tax invoice customer + document fields from a customer booking",
+        "operationId": "prefill",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "bookingReference",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseTaxInvoicePrefillDto"
                 }
               }
             }
@@ -3027,6 +3817,35 @@
           "tenantBillingAddress": {
             "type": "string"
           }
+        }
+      },
+      "UpdateRolePermissionsRequest": {
+        "type": "object",
+        "properties": {
+          "permissionIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "ApiResponseVoid": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {},
+          "meta": {}
         }
       },
       "PrtyUnitUpdateRequest": {
@@ -3709,6 +4528,66 @@
           }
         }
       },
+      "PermissionUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "moduleId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": ["name"]
+      },
+      "ApiResponseRbacPermissionDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RbacPermissionDto"
+          },
+          "meta": {}
+        }
+      },
+      "RbacPermissionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "assignedToRole": {
+            "type": "boolean"
+          }
+        }
+      },
       "OrganizationUpdateRequest": {
         "type": "object",
         "properties": {
@@ -4051,6 +4930,70 @@
           }
         }
       },
+      "UpdateTaxInvoiceImageNoteRequest": {
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": "string",
+            "description": "Omit to leave unchanged; set null in JSON to clear (if supported) — prefer empty string to clear string fields."
+          },
+          "note": {
+            "type": "string",
+            "description": "Omit to leave unchanged."
+          }
+        }
+      },
+      "ApiResponseTaxInvoiceImageNote": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaxInvoiceImageNote"
+          },
+          "meta": {}
+        }
+      },
+      "TaxInvoiceImageNote": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Row id (not the tax invoice id)."
+          },
+          "taxInvoiceId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Parent tax invoice id.",
+            "example": 1
+          },
+          "imageUrl": {
+            "type": "string",
+            "description": "URL of an image (e.g. scan or photo)."
+          },
+          "note": {
+            "type": "string",
+            "description": "Free-form note for this entry."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "LilyUserCreateRequest": {
         "type": "object",
         "properties": {
@@ -4135,6 +5078,131 @@
           }
         },
         "required": ["userId"]
+      },
+      "CreateRoleRequest": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "systemRole": {
+            "type": "boolean"
+          },
+          "permissionIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        },
+        "required": ["name"]
+      },
+      "ApiResponseRoleSummaryDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RoleSummaryDto"
+          },
+          "meta": {}
+        }
+      },
+      "RoleSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "systemRole": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RolePageFilter": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "systemRole": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RolePageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/RolePageFilter"
+          }
+        }
+      },
+      "ApiResponseListRoleSummaryDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleSummaryDto"
+            }
+          },
+          "meta": {}
+        }
       },
       "PrtyUnitCreateRequest": {
         "type": "object",
@@ -4987,6 +6055,91 @@
           "meta": {}
         }
       },
+      "PermissionCreateRequest": {
+        "type": "object",
+        "properties": {
+          "moduleId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": ["moduleId", "name"]
+      },
+      "PermissionPageFilter": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "moduleId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PermissionPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "roleId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Optional role id: populates PermissionDto.assignedToRole for each row; not part of filter criteria."
+          },
+          "filter": {
+            "$ref": "#/components/schemas/PermissionPageFilter"
+          }
+        }
+      },
+      "ApiResponseListRbacPermissionDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RbacPermissionDto"
+            }
+          },
+          "meta": {}
+        }
+      },
       "OrganizationCreateRequest": {
         "type": "object",
         "properties": {
@@ -5058,6 +6211,77 @@
             }
           },
           "meta": {}
+        }
+      },
+      "ModulePageFilter": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ModulePageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/ModulePageFilter"
+          }
+        }
+      },
+      "ApiResponseListRbacModuleDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RbacModuleDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "RbacModuleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
         }
       },
       "ApiResponseImageFileUploadResponse": {
@@ -5725,6 +6949,10 @@
           },
           "needApproval": {
             "type": "boolean"
+          },
+          "isIssuedInvoiceExists": {
+            "type": "boolean",
+            "description": "True if a tax invoice exists for this booking in an issued / post‑draft state (status ISSUED, PAID, OVERDUE, or REFUNDED)."
           }
         }
       },
@@ -5881,6 +7109,353 @@
           }
         }
       },
+      "CreateTaxInvoiceImageNoteRequest": {
+        "type": "object",
+        "properties": {
+          "imageUrl": {
+            "type": "string",
+            "description": "Image URL; may be combined with note."
+          },
+          "note": {
+            "type": "string",
+            "description": "Note text; may be combined with imageUrl."
+          }
+        }
+      },
+      "Customer": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "taxId": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "customerUserId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Document": {
+        "type": "object",
+        "properties": {
+          "documentTitleTh": {
+            "type": "string"
+          },
+          "documentTitleEn": {
+            "type": "string"
+          },
+          "documentDate": {
+            "type": "string"
+          },
+          "taxInvoiceNumber": {
+            "type": "string"
+          },
+          "documentLabel": {
+            "type": "string"
+          },
+          "linkedBookingReference": {
+            "type": "string"
+          },
+          "linkedBookingId": {
+            "type": "string"
+          }
+        }
+      },
+      "LineItem": {
+        "type": "object",
+        "properties": {
+          "no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": "string"
+          },
+          "descriptionDetails": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "referenceInvoice": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          }
+        }
+      },
+      "Remarks": {
+        "type": "object",
+        "properties": {
+          "withholdingTaxNoteTh": {
+            "type": "string"
+          },
+          "withholdingTaxNoteEn": {
+            "type": "string"
+          },
+          "paymentInstructionTh": {
+            "type": "string"
+          },
+          "bankAccountDetails": {
+            "type": "string"
+          }
+        }
+      },
+      "Seller": {
+        "type": "object",
+        "properties": {
+          "logoUrl": {
+            "type": "string"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "taxId": {
+            "type": "string"
+          },
+          "stampImageUrl": {
+            "type": "string"
+          },
+          "signatoryName": {
+            "type": "string"
+          },
+          "signatoryNameEn": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxInvoiceDraftSaveRequest": {
+        "type": "object",
+        "properties": {
+          "draftId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seller": {
+            "$ref": "#/components/schemas/Seller"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "document": {
+            "$ref": "#/components/schemas/Document"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineItem"
+            }
+          },
+          "discount": {
+            "type": "number"
+          },
+          "vatPercent": {
+            "type": "number"
+          },
+          "subtotal": {
+            "type": "number"
+          },
+          "beforeVat": {
+            "type": "number"
+          },
+          "vatAmount": {
+            "type": "number"
+          },
+          "grandTotal": {
+            "type": "number"
+          },
+          "remarks": {
+            "$ref": "#/components/schemas/Remarks"
+          },
+          "templateRevision": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseTaxInvoiceDraftSaveResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaxInvoiceDraftSaveResponseDto"
+          },
+          "meta": {}
+        }
+      },
+      "TaxInvoiceDraftSaveResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TaxInvoiceListPageFilter": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Filter by organization id (tenant scoping)."
+          },
+          "bookingId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Filter by related booking id."
+          },
+          "status": {
+            "type": "string",
+            "description": "Same enum as InvcTaxInvoice / InvcInvoice (e.g. DRAFT, PENDING, PAID).",
+            "enum": [
+              "DRAFT",
+              "PENDING",
+              "ISSUED",
+              "PAID",
+              "OVERDUE",
+              "CANCELLED",
+              "REFUNDED",
+              "FAILED"
+            ]
+          },
+          "taxInvoiceNumber": {
+            "type": "string",
+            "description": "Case-insensitive partial match on tax invoice number."
+          },
+          "customerName": {
+            "type": "string",
+            "description": "Case-insensitive partial match on customer name."
+          }
+        }
+      },
+      "TaxInvoiceListPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/TaxInvoiceListPageFilter"
+          }
+        }
+      },
+      "ApiResponseListTaxInvoiceListItemDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxInvoiceListItemDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "TaxInvoiceListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "taxInvoiceNumber": {
+            "type": "string"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "Status enum name, e.g. DRAFT, PENDING, PAID"
+          },
+          "grandTotal": {
+            "type": "number"
+          },
+          "linkedBookingReference": {
+            "type": "string",
+            "description": "Reference string shown on the document, if any"
+          },
+          "linkedBookingId": {
+            "type": "string",
+            "description": "Linked booking id string from the form, if any"
+          },
+          "bookingId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "BookCustomerBooking id when linked"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Organization id when set"
+          }
+        }
+      },
       "DocuDocumentMoveFolderRequest": {
         "type": "object",
         "properties": {
@@ -5924,6 +7499,69 @@
           }
         },
         "required": ["status"]
+      },
+      "UpdateTaxInvoiceStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Target status (e.g. ISSUED, PAID, OVERDUE, CANCELLED, REFUNDED).",
+            "enum": [
+              "DRAFT",
+              "PENDING",
+              "ISSUED",
+              "PAID",
+              "OVERDUE",
+              "CANCELLED",
+              "REFUNDED",
+              "FAILED"
+            ],
+            "example": "PAID"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When status is PAID, optional payment time; defaults to now if omitted."
+          }
+        },
+        "required": ["status"]
+      },
+      "ApiResponseTaxInvoiceStatusResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaxInvoiceStatusResponseDto"
+          },
+          "meta": {}
+        }
+      },
+      "TaxInvoiceStatusResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "description": "Status enum name"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Set when status is PAID (or was PAID and retained)"
+          }
+        }
       },
       "ApiResponseListLilyUserDto": {
         "type": "object",
@@ -5969,7 +7607,7 @@
           "meta": {}
         }
       },
-      "ApiResponseVoid": {
+      "ApiResponseRoleDetailDto": {
         "type": "object",
         "properties": {
           "success": {
@@ -5982,8 +7620,410 @@
           "message": {
             "type": "string"
           },
-          "data": {},
+          "data": {
+            "$ref": "#/components/schemas/RoleDetailDto"
+          },
           "meta": {}
+        }
+      },
+      "PageMeta": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RoleDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "systemRole": {
+            "type": "boolean"
+          },
+          "permissionIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RbacModuleDto"
+            }
+          },
+          "modulesPage": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        }
+      },
+      "ApiResponseMapStringString": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "ApiResponseListTaxInvoiceImageNote": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxInvoiceImageNote"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "ApiResponseTaxInvoiceDetailDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaxInvoiceDetailDto"
+          },
+          "meta": {}
+        }
+      },
+      "TaxInvoiceDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bookingId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seller": {
+            "$ref": "#/components/schemas/Seller"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "document": {
+            "$ref": "#/components/schemas/Document"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineItem"
+            }
+          },
+          "discount": {
+            "type": "number"
+          },
+          "vatPercent": {
+            "type": "number"
+          },
+          "subtotal": {
+            "type": "number"
+          },
+          "beforeVat": {
+            "type": "number"
+          },
+          "vatAmount": {
+            "type": "number"
+          },
+          "grandTotal": {
+            "type": "number"
+          },
+          "remarks": {
+            "$ref": "#/components/schemas/Remarks"
+          },
+          "templateRevision": {
+            "type": "string"
+          },
+          "paymentProvider": {
+            "type": "string"
+          },
+          "payniTransactionId": {
+            "type": "string"
+          },
+          "payniRedirectUrl": {
+            "type": "string"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ApiResponseTaxInvoicePrefillDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaxInvoicePrefillDto"
+          },
+          "meta": {}
+        }
+      },
+      "TaxInvoicePrefillCustomerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "taxId": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "customerUserId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TaxInvoicePrefillDocumentDto": {
+        "type": "object",
+        "properties": {
+          "documentTitleTh": {
+            "type": "string"
+          },
+          "documentTitleEn": {
+            "type": "string"
+          },
+          "linkedBookingReference": {
+            "type": "string"
+          },
+          "linkedBookingId": {
+            "type": "string"
+          },
+          "documentDate": {
+            "type": "string"
+          },
+          "taxInvoiceNumber": {
+            "type": "string"
+          },
+          "documentLabel": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxInvoicePrefillDto": {
+        "type": "object",
+        "properties": {
+          "seller": {
+            "$ref": "#/components/schemas/TaxInvoicePrefillSellerDto"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/TaxInvoicePrefillCustomerDto"
+          },
+          "document": {
+            "$ref": "#/components/schemas/TaxInvoicePrefillDocumentDto"
+          },
+          "firstLine": {
+            "$ref": "#/components/schemas/TaxInvoicePrefillFirstLineDto"
+          },
+          "existingTaxInvoiceDraftId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxInvoicePrefillLineDto"
+            }
+          },
+          "discount": {
+            "type": "number"
+          },
+          "vatPercent": {
+            "type": "number"
+          },
+          "subtotal": {
+            "type": "number"
+          },
+          "beforeVat": {
+            "type": "number"
+          },
+          "vatAmount": {
+            "type": "number"
+          },
+          "grandTotal": {
+            "type": "number"
+          },
+          "remarks": {
+            "$ref": "#/components/schemas/TaxInvoicePrefillRemarksDto"
+          },
+          "templateRevision": {
+            "type": "string"
+          },
+          "bookingCurrencyCode": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxInvoicePrefillFirstLineDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number"
+          }
+        }
+      },
+      "TaxInvoicePrefillLineDto": {
+        "type": "object",
+        "properties": {
+          "no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": "string"
+          },
+          "descriptionDetails": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "referenceInvoice": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          }
+        }
+      },
+      "TaxInvoicePrefillRemarksDto": {
+        "type": "object",
+        "properties": {
+          "withholdingTaxNoteTh": {
+            "type": "string"
+          },
+          "withholdingTaxNoteEn": {
+            "type": "string"
+          },
+          "paymentInstructionTh": {
+            "type": "string"
+          },
+          "bankAccountDetails": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxInvoicePrefillSellerDto": {
+        "type": "object",
+        "properties": {
+          "logoUrl": {
+            "type": "string"
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "taxId": {
+            "type": "string"
+          },
+          "stampImageUrl": {
+            "type": "string"
+          },
+          "signatoryName": {
+            "type": "string"
+          },
+          "signatoryNameEn": {
+            "type": "string"
+          }
         }
       }
     }

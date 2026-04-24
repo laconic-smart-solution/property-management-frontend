@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { authShellRoutes } from "@repo/auth-ui";
 import { BookingConfirmationPage } from "@customer-app/features/booking/pages/BookingConfirmationPage";
 import { BookingDetailPage } from "@customer-app/features/booking/pages/BookingDetailPage";
+import { BookingInvoicePage } from "@customer-app/features/booking/pages/BookingInvoicePage";
 import { PaymentReceiptPage } from "@customer-app/features/booking/pages/PaymentReceiptPage";
 import { BookingsPage } from "@customer-app/features/booking/pages/BookingsPage";
 import { ModifyBookingPage } from "@customer-app/features/booking/pages/ModifyBookingPage";
@@ -81,6 +82,7 @@ export const customerRoutes: RouteObject[] = [
       },
       { path: "bookings/:bookingId/modify", element: <ModifyBookingPage /> },
       { path: "bookings/:bookingId/receipt", element: <PaymentReceiptPage /> },
+      { path: "bookings/:bookingId/invoice", element: <BookingInvoicePage /> },
       { path: "bookings/:bookingId", element: <BookingDetailPage /> },
       { path: "bookings", element: <BookingsPage /> },
       { path: "leases", element: <LeaseListPage /> },
