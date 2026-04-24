@@ -6,7 +6,8 @@
       "@/*": ["./src/*"],
       "@property-management/*": ["../property-management/src/*"],
       "@tenant-management/*": ["../tenant-management/src/*"],
-      "@communication-notification/*": ["../communication-notification/src/*"]
+      "@communication-notification/*": ["../communication-notification/src/*"],
+      "@role-and-permission/*": ["../role-and-permission/src/*"]
     }
   },
   "include": ["src/**/*"]

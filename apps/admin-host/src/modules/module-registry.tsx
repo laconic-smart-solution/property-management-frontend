@@ -6,6 +6,7 @@ import {
   CreditCard,
   FileText,
   MessageSquare,
+  Shield,
   Users,
   Wrench,
 } from "lucide-react";
@@ -17,6 +18,7 @@ import { bookingReservationRoutes } from "@repo/booking-reservation";
 import { communicationNotificationRoutes } from "@repo/communication-notification";
 import { maintenanceServiceRoutes } from "@repo/maintenance-service";
 import { propertyManagementRoutes } from "@repo/property-management";
+import { roleAndPermissionRoutes } from "@repo/role-and-permission";
 import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
 import { BillingLayout } from "@/pages/billing/BillingLayout";
@@ -41,7 +43,6 @@ const PLACEHOLDER_ROUTES: Array<{
   path: string;
   title: string;
 }> = [
-  { moduleId: ModuleId.Users, path: "users", title: "User & Access Control" },
   {
     moduleId: ModuleId.Integrations,
     path: "integrations",
@@ -105,6 +106,13 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
     to: "/documents",
     label: "Document Management",
     icon: FileText,
+    section: "lower",
+  },
+  {
+    moduleId: ModuleId.Users,
+    to: "/users/roles",
+    label: "User & access control",
+    icon: Shield,
     section: "lower",
   },
 ];
@@ -171,6 +179,9 @@ export function createAdminRouteObjects(
   }
   if (isAllowed(allowed, ModuleId.Maintenance)) {
     children.push(maintenanceServiceRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.Users)) {
+    children.push(roleAndPermissionRoutes);
   }
   if (isAllowed(allowed, ModuleId.Documents)) {
     children.push({

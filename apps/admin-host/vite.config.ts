@@ -32,6 +32,10 @@ export default defineConfig({
         __dirname,
         "../maintenance-service/src",
       ),
+      "@role-and-permission": path.resolve(
+        __dirname,
+        "../role-and-permission/src",
+      ),
     },
     dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   },

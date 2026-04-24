@@ -153,7 +153,7 @@
   },
   {
     "id": "users-access",
-    "path": "/users",
+    "path": "/users/roles",
     "title": "User & access control",
     "subtitle": "Roles, permissions, and accounts",
     "keywords": ["users", "access", "roles", "permissions", "security", "admin"],
