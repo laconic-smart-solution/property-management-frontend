@@ -36,7 +36,7 @@ export function ServiceOfferListPage() {
     <div className="mx-auto max-w-6xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
       <PageHeader
         title="Service offers"
-        description="Create and maintain sellable services, pricing, and agreement templates. Data is stored in this browser until the API is connected."
+        description="Create and maintain sellable services, pricing, and agreement templates. Data is stored in the Lily service-offer API."
         actions={
           <Button
             type="button"
@@ -102,7 +102,7 @@ export function ServiceOfferListPage() {
         title="Delete this service?"
         description={
           deleting
-            ? `“${deleting.serviceName}” will be removed from the catalog. This action uses local storage only.`
+            ? `“${deleting.serviceName}” will be soft-deleted in the system.`
             : undefined
         }
         destructive

@@ -1,6 +1,5 @@
 /**
- * Service offer DTOs. Aligned to a future API; list/create/update currently use
- * local persistence in the browser until the backend is available.
+ * Service offer DTOs — aligned to Lily `GET/POST/PUT /api/v1/svo/service-offers`.
  */
 export type SvoBillingCycle = "ONE_TIME" | "MONTHLY" | "ANNUAL";
 
@@ -13,8 +12,15 @@ export type SvoPersistedFile = {
   name: string;
   mimeType: string;
   size: number;
-  /** Set when the file was small enough to persist; otherwise name/size only. */
+  /** Legacy local-only payload (browser storage). */
   dataBase64?: string;
+  /**
+   * When set, the file is loaded from Lily (`GET .../agreement` or `.../linked/{id}/file`)
+   * instead of {@link dataBase64}.
+   */
+  apiDownload?: { serviceOfferId: number; linkedId?: number };
+  /** Direct URL from file-service (JSON create). Takes precedence over {@link apiDownload} for opening. */
+  fileUrl?: string;
 };
 
 export type SvoServiceOffer = {
@@ -24,7 +30,6 @@ export type SvoServiceOffer = {
   standardPriceThb: number;
   billingCycle: SvoBillingCycle;
   paymentStructure: SvoPaymentStructure;
-  /** When payment is Custom Split, admin-defined wording (e.g. 40-30-30). */
   customSplitNotes: string;
   unitOfMeasurement: string;
   description: string;
