@@ -48,6 +48,29 @@ export type FrmFormUpsertBody = {
   inputs: FrmFormInputUpsert[];
 };
 
+/** Filter for `POST /frm/forms/pageable` (case-insensitive partial match on `name`). */
+export type FrmFormFilter = {
+  organizationId?: number;
+  name?: string;
+};
+
+/** Body for `POST /frm/forms/pageable`. */
+export type FrmFormPageRequest = {
+  pageNumber?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortOrder?: "ASC" | "DESC";
+  filter?: FrmFormFilter;
+};
+
+/** Pagination meta returned on Lily pageable responses (`meta` on envelope). */
+export type LilyFrmPageMeta = {
+  page?: number;
+  size?: number;
+  totalElements?: number;
+  totalPages?: number;
+};
+
 export type ServiceContractEntityType = "CUSTOMER_BOOKING" | "SERVICE_OFFER";
 
 export type ServiceContractBillingCycle =
@@ -60,6 +83,8 @@ export type ServiceContractBillingCycle =
 /** `GET /service-contracts/{id}` row. */
 export type ServiceContractDto = {
   id: number;
+  createdAt?: string;
+  updatedAt?: string;
   customerUserId: number;
   entityType: ServiceContractEntityType | string;
   entityId: number;
@@ -72,7 +97,27 @@ export type ServiceContractDto = {
   organizationId?: number | null;
 };
 
+/** Filter for `POST /service-contracts/pageable`. */
+export type ServiceContractFilter = {
+  organizationId?: number;
+  /** Case-insensitive partial match on entity_type (OpenAPI). */
+  entityType?: string;
+  entityId?: number;
+  customerUserId?: number;
+};
+
+/** Body for `POST /service-contracts/pageable`. */
+export type ServiceContractPageRequest = {
+  pageNumber?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortOrder?: "ASC" | "DESC";
+  filter?: ServiceContractFilter;
+};
+
+/** Matches OpenAPI `ServiceContractCreateRequest` (`POST /service-contracts`). */
 export type ServiceContractCreateBody = {
+  organizationId?: number;
   customerUserId: number;
   entityType: ServiceContractEntityType | string;
   entityId: number;

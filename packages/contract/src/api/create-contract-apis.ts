@@ -7,10 +7,13 @@ import { appEnv } from "@repo/config/public-env";
 import axios, { type AxiosInstance } from "axios";
 import type {
   FrmFormDto,
+  FrmFormPageRequest,
   FrmFormUpsertBody,
   LilyFrmEnvelope,
+  LilyFrmPageMeta,
   ServiceContractCreateBody,
   ServiceContractDto,
+  ServiceContractPageRequest,
   ServiceContractUpdateBody,
 } from "../types";
 import { unwrapLilyFrmData } from "../lib/unwrap-envelope";
@@ -20,6 +23,16 @@ export type CreateContractApisOptions = {
   apiOrigin?: string;
   getAccessToken?: () => string | null | undefined;
 };
+
+function unwrapLilyFrmPageable<T>(
+  payload: LilyFrmEnvelope<T[]>,
+): { items: T[]; meta: LilyFrmPageMeta | null } {
+  if (!payload.success || payload.data == null) {
+    throw new Error(payload.message || "Request failed");
+  }
+  const meta = payload.meta as LilyFrmPageMeta | null | undefined;
+  return { items: payload.data, meta: meta ?? null };
+}
 
 /**
  * Lily `/api/v1/frm/*` + `/api/v1/service-contracts/*` (see `DYNAMIC_FORM_API.md`).
@@ -55,9 +68,20 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
   });
 
   return {
-    async listForms(): Promise<FrmFormDto[]> {
-      const res = await client.get<LilyFrmEnvelope<FrmFormDto[]>>("/frm/forms");
-      return unwrapLilyFrmData(res.data);
+    /**
+     * `POST /api/v1/frm/forms/pageable` — paginated form templates for the current org.
+     */
+    async listFormsPageable(
+      body: FrmFormPageRequest,
+    ): Promise<{ items: FrmFormDto[]; meta: LilyFrmPageMeta | null }> {
+      const res = await client.post<LilyFrmEnvelope<FrmFormDto[]>>("/frm/forms/pageable", {
+        pageNumber: body.pageNumber ?? 1,
+        pageSize: body.pageSize ?? 20,
+        sortBy: body.sortBy ?? "name",
+        sortOrder: body.sortOrder ?? "ASC",
+        filter: body.filter ?? {},
+      });
+      return unwrapLilyFrmPageable(res.data);
     },
 
     async getForm(id: number): Promise<FrmFormDto> {
@@ -79,10 +103,23 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
       await client.delete<LilyFrmEnvelope<unknown>>(`/frm/forms/${id}`);
     },
 
-    async listContracts(): Promise<ServiceContractDto[]> {
-      const res =
-        await client.get<LilyFrmEnvelope<ServiceContractDto[]>>("/service-contracts");
-      return unwrapLilyFrmData(res.data);
+    /**
+     * `POST /api/v1/service-contracts/pageable` — list contracts (paginated); use instead of legacy GET `/service-contracts`.
+     */
+    async listContractsPageable(
+      body: ServiceContractPageRequest,
+    ): Promise<{ items: ServiceContractDto[]; meta: LilyFrmPageMeta | null }> {
+      const res = await client.post<LilyFrmEnvelope<ServiceContractDto[]>>(
+        "/service-contracts/pageable",
+        {
+          pageNumber: body.pageNumber ?? 1,
+          pageSize: body.pageSize ?? 10,
+          sortBy: body.sortBy ?? "updatedAt",
+          sortOrder: body.sortOrder ?? "DESC",
+          filter: body.filter ?? {},
+        },
+      );
+      return unwrapLilyFrmPageable(res.data);
     },
 
     async getContract(id: number): Promise<ServiceContractDto> {

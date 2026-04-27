@@ -1,0 +1,34 @@
+import { AxiosError } from "axios";
+import { lilyApiClient } from "@service-offer/shared/api/lily-svo-http-client";
+import type { LilySvoApiResponse, LilySvoPageMeta } from "@service-offer/shared/api/svo-lily-api";
+import type { LilyUserDto, LilyUserPageRequest } from "@service-offer/shared/types/lily-user.types";
+
+function axiosErrorMessage(e: unknown): string {
+  if (e instanceof AxiosError) {
+    return e.message || "Request failed";
+  }
+  if (e instanceof Error) return e.message;
+  return "Unknown error";
+}
+
+/** `POST /api/v1/users/pageable` — paginated Lily users for combobox search. */
+export async function postLilyUsersPageable(
+  body: LilyUserPageRequest,
+): Promise<{ items: LilyUserDto[]; meta: LilySvoPageMeta | null }> {
+  try {
+    const res = await lilyApiClient.post<LilySvoApiResponse<LilyUserDto[]>>("/users/pageable", {
+      pageNumber: body.pageNumber ?? 1,
+      pageSize: body.pageSize ?? 20,
+      sortBy: body.sortBy ?? "username",
+      sortOrder: body.sortOrder ?? "ASC",
+      filter: body.filter ?? {},
+    });
+    const envelope = res.data;
+    if (!envelope.success || envelope.data == null) {
+      throw new Error(envelope.message ?? "Request failed");
+    }
+    return { items: envelope.data, meta: envelope.meta ?? null };
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
+  }
+}

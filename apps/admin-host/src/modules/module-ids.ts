@@ -14,6 +14,7 @@ export const ModuleId = {
   Users: "users",
   Integrations: "integrations",
   Documents: "documents",
+  AdditionalForms: "additional-forms",
   ServiceOffer: "service-offer",
 } as const;
 
@@ -30,6 +31,7 @@ export const ALL_GATED_MODULE_IDS: ModuleId[] = [
   ModuleId.Users,
   ModuleId.Integrations,
   ModuleId.Documents,
+  ModuleId.AdditionalForms,
   ModuleId.ServiceOffer,
 ];
 

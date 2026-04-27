@@ -1,7 +1,6 @@
-import { getAccessToken } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
-
-const base = () => `${appEnv.lilyApiOrigin}/api/v1/svo/service-offers`;
+import { AxiosError } from "axios";
+import { lilyApiClient } from "@service-offer/shared/api/lily-svo-http-client";
 
 /**
  * file-service / Lily sometimes returns a host-less `fileUrl` like
@@ -29,37 +28,6 @@ function normalizeFileServiceFileUrl(fileUrl: string): string {
     return `${(appEnv.fileApiOrigin || appEnv.lilyApiOrigin).replace(/\/$/, "")}${t}`;
   }
   return t;
-}
-
-const imageFileUrl = (folderPath?: string) => {
-  const u = new URL(`${appEnv.lilyApiOrigin}/api/v1/image/file`);
-  if (folderPath?.trim()) {
-    u.searchParams.set("folderPath", folderPath.trim());
-  }
-  return u.toString();
-};
-
-/** Upload one file to Lily; returns `fileUrl` for use in `ServiceOfferCreateByUrlRequest`. */
-export async function lilyUploadToImageApi(file: File, folderPath?: string): Promise<string> {
-  const form = new FormData();
-  form.append("file", file);
-  const res = await fetch(imageFileUrl(folderPath), {
-    method: "POST",
-    headers: await authHeaders(false),
-    body: form,
-  });
-  if (!res.ok) {
-    throw new Error(await readErrorMessage(res));
-  }
-  const envelope = (await res.json()) as LilySvoApiResponse<LilyImageFileUpload>;
-  if (!envelope.success || !envelope.data) {
-    throw new Error(envelope.message ?? "Upload failed");
-  }
-  const url = envelope.data.fileUrl?.trim();
-  if (!url) {
-    throw new Error("Upload did not return fileUrl");
-  }
-  return normalizeFileServiceFileUrl(url);
 }
 
 export type LilySvoApiResponse<T> = {
@@ -137,11 +105,13 @@ export type LilySvoServiceOfferListItem = {
   updatedAt: string;
 };
 
+/** Matches Lily `ServiceOfferListPageRequest` / `POST .../service-offers/pageable`. */
 export type LilySvoListPageableBody = {
   pageNumber?: number;
   pageSize?: number;
   sortBy?: string;
   sortOrder?: "ASC" | "DESC";
+  /** Matches `ServiceOfferListPageFilter` — contains filters on name/code, optional status. */
   filter?: {
     serviceName?: string;
     serviceCode?: string;
@@ -149,58 +119,77 @@ export type LilySvoListPageableBody = {
   };
 };
 
-async function authHeaders(json: boolean): Promise<HeadersInit> {
-  const h: Record<string, string> = { Accept: "application/json" };
-  if (json) {
-    h["Content-Type"] = "application/json";
+function axiosErrorMessage(e: unknown): string {
+  if (e instanceof AxiosError) {
+    return e.message || "Request failed";
   }
-  const t = getAccessToken();
-  if (t) {
-    h.Authorization = `Bearer ${t}`;
-  }
-  return h;
+  if (e instanceof Error) return e.message;
+  return "Unknown error";
 }
 
-async function readErrorMessage(res: Response): Promise<string> {
+/** Upload one file to Lily; returns `fileUrl` for use in `ServiceOfferCreateByUrlRequest`. */
+export async function lilyUploadToImageApi(file: File, folderPath?: string): Promise<string> {
+  const form = new FormData();
+  form.append("file", file);
   try {
-    const j = (await res.json()) as { message?: string };
-    return j.message ?? res.statusText;
-  } catch {
-    return res.statusText;
+    const res = await lilyApiClient.post<LilySvoApiResponse<LilyImageFileUpload>>(
+      "/image/file",
+      form,
+      {
+        params: folderPath?.trim() ? { folderPath: folderPath.trim() } : undefined,
+      },
+    );
+    const envelope = res.data;
+    if (!envelope.success || !envelope.data) {
+      throw new Error(envelope.message ?? "Upload failed");
+    }
+    const url = envelope.data.fileUrl?.trim();
+    if (!url) {
+      throw new Error("Upload did not return fileUrl");
+    }
+    return normalizeFileServiceFileUrl(url);
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
   }
 }
 
 export async function svoPageable(
   body: LilySvoListPageableBody,
 ): Promise<{ items: LilySvoServiceOfferListItem[]; meta: LilySvoPageMeta | null }> {
-  const res = await fetch(`${base()}/pageable`, {
-    method: "POST",
-    headers: await authHeaders(true),
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    throw new Error(await readErrorMessage(res));
+  try {
+    const res = await lilyApiClient.post<LilySvoApiResponse<LilySvoServiceOfferListItem[]>>(
+      "/svo/service-offers/pageable",
+      {
+        pageNumber: body.pageNumber ?? 1,
+        pageSize: body.pageSize ?? 20,
+        sortBy: body.sortBy ?? "updatedAt",
+        sortOrder: body.sortOrder ?? "DESC",
+        filter: body.filter ?? {},
+      },
+    );
+    const envelope = res.data;
+    if (!envelope.success || envelope.data == null) {
+      throw new Error(envelope.message ?? "Request failed");
+    }
+    return { items: envelope.data, meta: envelope.meta ?? null };
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
   }
-  const envelope = (await res.json()) as LilySvoApiResponse<LilySvoServiceOfferListItem[]>;
-  if (!envelope.success || envelope.data == null) {
-    throw new Error(envelope.message ?? "Request failed");
-  }
-  return { items: envelope.data, meta: envelope.meta ?? null };
 }
 
 export async function svoGetById(id: number): Promise<LilySvoServiceOfferDetail> {
-  const res = await fetch(`${base()}/${id}`, {
-    method: "GET",
-    headers: await authHeaders(false),
-  });
-  if (!res.ok) {
-    throw new Error(await readErrorMessage(res));
+  try {
+    const res = await lilyApiClient.get<LilySvoApiResponse<LilySvoServiceOfferDetail>>(
+      `/svo/service-offers/${id}`,
+    );
+    const envelope = res.data;
+    if (!envelope.success || envelope.data == null) {
+      throw new Error(envelope.message ?? "Request failed");
+    }
+    return envelope.data;
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
   }
-  const envelope = (await res.json()) as LilySvoApiResponse<LilySvoServiceOfferDetail>;
-  if (!envelope.success || envelope.data == null) {
-    throw new Error(envelope.message ?? "Request failed");
-  }
-  return envelope.data;
 }
 
 export type SvoCreateByUrlBody = {
@@ -221,68 +210,65 @@ export type SvoCreateByUrlBody = {
 
 /** Primary create: JSON body (agreement = URL from {@link lilyUploadToImageApi}). */
 export async function svoCreateJson(body: SvoCreateByUrlBody): Promise<LilySvoServiceOfferDetail> {
-  const res = await fetch(base(), {
-    method: "POST",
-    headers: await authHeaders(true),
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    throw new Error(await readErrorMessage(res));
+  try {
+    const res = await lilyApiClient.post<LilySvoApiResponse<LilySvoServiceOfferDetail>>(
+      "/svo/service-offers",
+      body,
+    );
+    const envelope = res.data;
+    if (!envelope.success || envelope.data == null) {
+      throw new Error(envelope.message ?? "Request failed");
+    }
+    return envelope.data;
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
   }
-  const envelope = (await res.json()) as LilySvoApiResponse<LilySvoServiceOfferDetail>;
-  if (!envelope.success || envelope.data == null) {
-    throw new Error(envelope.message ?? "Request failed");
-  }
-  return envelope.data;
 }
 
 export async function svoUpdateMultipart(id: number, form: FormData): Promise<LilySvoServiceOfferDetail> {
-  const res = await fetch(`${base()}/${id}`, {
-    method: "PUT",
-    headers: await authHeaders(false),
-    body: form,
-  });
-  if (!res.ok) {
-    throw new Error(await readErrorMessage(res));
+  try {
+    const res = await lilyApiClient.put<LilySvoApiResponse<LilySvoServiceOfferDetail>>(
+      `/svo/service-offers/${id}`,
+      form,
+    );
+    const envelope = res.data;
+    if (!envelope.success || envelope.data == null) {
+      throw new Error(envelope.message ?? "Request failed");
+    }
+    return envelope.data;
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
   }
-  const envelope = (await res.json()) as LilySvoApiResponse<LilySvoServiceOfferDetail>;
-  if (!envelope.success || envelope.data == null) {
-    throw new Error(envelope.message ?? "Request failed");
-  }
-  return envelope.data;
 }
 
 export async function svoDelete(id: number): Promise<void> {
-  const res = await fetch(`${base()}/${id}`, {
-    method: "DELETE",
-    headers: await authHeaders(false),
-  });
-  if (!res.ok) {
-    throw new Error(await readErrorMessage(res));
+  try {
+    await lilyApiClient.delete(`/svo/service-offers/${id}`);
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
   }
 }
 
-/** GET agreement bytes (uses same auth as API). */
+/** GET agreement bytes (uses same auth + refresh as API). */
 export async function svoFetchAgreementBlob(serviceOfferId: number): Promise<Blob> {
-  const headers = await authHeaders(false);
-  const res = await fetch(`${base()}/${serviceOfferId}/agreement`, {
-    method: "GET",
-    headers,
-  });
-  if (!res.ok) {
-    throw new Error(await readErrorMessage(res));
+  try {
+    const res = await lilyApiClient.get(`/svo/service-offers/${serviceOfferId}/agreement`, {
+      responseType: "blob",
+    });
+    return res.data as Blob;
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
   }
-  return res.blob();
 }
 
 export async function svoFetchLinkedBlob(serviceOfferId: number, linkedId: number): Promise<Blob> {
-  const headers = await authHeaders(false);
-  const res = await fetch(`${base()}/${serviceOfferId}/linked/${linkedId}/file`, {
-    method: "GET",
-    headers,
-  });
-  if (!res.ok) {
-    throw new Error(await readErrorMessage(res));
+  try {
+    const res = await lilyApiClient.get(
+      `/svo/service-offers/${serviceOfferId}/linked/${linkedId}/file`,
+      { responseType: "blob" },
+    );
+    return res.data as Blob;
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
   }
-  return res.blob();
 }

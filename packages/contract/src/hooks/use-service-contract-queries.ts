@@ -1,12 +1,24 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { ContractApis } from "../api/create-contract-apis";
 import { contractQueryKeys } from "../lib/contract-query-keys";
-import type { ServiceContractCreateBody, ServiceContractUpdateBody } from "../types";
+import type {
+  ServiceContractCreateBody,
+  ServiceContractPageRequest,
+  ServiceContractUpdateBody,
+} from "../types";
 
-export function useServiceContractsQuery(apis: ContractApis) {
+export function useServiceContractsPageableQuery(
+  apis: ContractApis,
+  body: ServiceContractPageRequest,
+) {
   return useQuery({
-    queryKey: contractQueryKeys.serviceContracts(),
-    queryFn: () => apis.listContracts(),
+    queryKey: contractQueryKeys.serviceContractsPage(body),
+    queryFn: () => apis.listContractsPageable(body),
   });
 }
 
@@ -18,12 +30,18 @@ export function useServiceContractQuery(apis: ContractApis, id: number | null | 
   });
 }
 
+function invalidateAllServiceContractLists(qc: QueryClient) {
+  void qc.invalidateQueries({
+    queryKey: [...contractQueryKeys.root, "service-contracts-page"],
+  });
+}
+
 export function useCreateServiceContractMutation(apis: ContractApis) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: ServiceContractCreateBody) => apis.createContract(body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: contractQueryKeys.serviceContracts() });
+      invalidateAllServiceContractLists(qc);
     },
   });
 }
@@ -34,7 +52,7 @@ export function useUpdateServiceContractMutation(apis: ContractApis) {
     mutationFn: (args: { id: number; body: ServiceContractUpdateBody }) =>
       apis.updateContract(args.id, args.body),
     onSuccess: (_data, variables) => {
-      void qc.invalidateQueries({ queryKey: contractQueryKeys.serviceContracts() });
+      invalidateAllServiceContractLists(qc);
       void qc.invalidateQueries({ queryKey: contractQueryKeys.serviceContract(variables.id) });
     },
   });
@@ -45,7 +63,7 @@ export function useDeleteServiceContractMutation(apis: ContractApis) {
   return useMutation({
     mutationFn: (id: number) => apis.deleteContract(id),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: contractQueryKeys.serviceContracts() });
+      invalidateAllServiceContractLists(qc);
     },
   });
 }

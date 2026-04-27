@@ -152,6 +152,22 @@
     "moduleId": "documents"
   },
   {
+    "id": "additional-form-templates",
+    "path": "/additional-forms",
+    "title": "Additional form templates",
+    "subtitle": "Contract and service additional forms (FRM)",
+    "keywords": ["frm", "form", "template", "contract", "dynamic", "additional"],
+    "moduleId": "additional-forms"
+  },
+  {
+    "id": "additional-form-templates-new",
+    "path": "/additional-forms/new",
+    "title": "New additional form template",
+    "subtitle": "Create an FRM template with live preview",
+    "keywords": ["frm", "new", "template", "form", "create"],
+    "moduleId": "additional-forms"
+  },
+  {
     "id": "users-access",
     "path": "/users/roles",
     "title": "User & access control",

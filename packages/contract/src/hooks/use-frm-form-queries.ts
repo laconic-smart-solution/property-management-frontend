@@ -1,12 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ContractApis } from "../api/create-contract-apis";
 import { contractQueryKeys } from "../lib/contract-query-keys";
-import type { FrmFormUpsertBody } from "../types";
+import type { FrmFormPageRequest, FrmFormUpsertBody } from "../types";
 
+/** First page, large size — for dropdowns (e.g. contract additional form). */
 export function useFrmFormsQuery(apis: ContractApis) {
   return useQuery({
     queryKey: contractQueryKeys.frmForms(),
-    queryFn: () => apis.listForms(),
+    queryFn: async () => {
+      const { items } = await apis.listFormsPageable({
+        pageNumber: 1,
+        pageSize: 500,
+        sortBy: "name",
+        sortOrder: "ASC",
+        filter: {},
+      });
+      return items;
+    },
+  });
+}
+
+export function useFrmFormsPageableQuery(apis: ContractApis, body: FrmFormPageRequest) {
+  return useQuery({
+    queryKey: contractQueryKeys.frmFormsPage(body),
+    queryFn: () => apis.listFormsPageable(body),
   });
 }
 
@@ -24,6 +41,9 @@ export function useCreateFrmFormMutation(apis: ContractApis) {
     mutationFn: (body: FrmFormUpsertBody) => apis.createForm(body),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: contractQueryKeys.frmForms() });
+      void qc.invalidateQueries({
+        queryKey: [...contractQueryKeys.root, "frm-forms-page"],
+      });
     },
   });
 }
@@ -35,6 +55,9 @@ export function useUpdateFrmFormMutation(apis: ContractApis) {
       apis.updateForm(args.id, args.body),
     onSuccess: (_data, variables) => {
       void qc.invalidateQueries({ queryKey: contractQueryKeys.frmForms() });
+      void qc.invalidateQueries({
+        queryKey: [...contractQueryKeys.root, "frm-forms-page"],
+      });
       void qc.invalidateQueries({ queryKey: contractQueryKeys.frmForm(variables.id) });
     },
   });
@@ -46,6 +69,9 @@ export function useDeleteFrmFormMutation(apis: ContractApis) {
     mutationFn: (id: number) => apis.deleteForm(id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: contractQueryKeys.frmForms() });
+      void qc.invalidateQueries({
+        queryKey: [...contractQueryKeys.root, "frm-forms-page"],
+      });
     },
   });
 }

@@ -16,7 +16,10 @@ export const SERVICE_CONTRACT_BILLING_CYCLES = [
  */
 export const serviceContractBaseSchema = z
   .object({
-    customerUserId: z.coerce.number().int().positive(),
+    customerUserId: z.coerce
+      .number()
+      .int()
+      .refine((n) => n > 0, { message: "Select a customer user" }),
     entityType: z.enum(SERVICE_CONTRACT_ENTITY_TYPES),
     entityId: z.coerce.number().int().positive(),
     contractStartDate: z.string().min(1, "Start date is required"),

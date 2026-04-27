@@ -1,5 +1,6 @@
 import type { RouteObject } from "react-router-dom";
 import { ServiceOfferModuleLayout } from "@service-offer/layouts/ServiceOfferModuleLayout";
+import { ServiceOfferContractCreatePage } from "@service-offer/pages/ServiceOfferContractCreatePage";
 import { ServiceOfferCreatePage } from "@service-offer/pages/ServiceOfferCreatePage";
 import { ServiceOfferDetailPage } from "@service-offer/pages/ServiceOfferDetailPage";
 import { ServiceOfferEditPage } from "@service-offer/pages/ServiceOfferEditPage";
@@ -11,6 +12,7 @@ export const serviceOfferRoutes: RouteObject = {
   children: [
     { index: true, element: <ServiceOfferListPage /> },
     { path: "new", element: <ServiceOfferCreatePage /> },
+    { path: ":serviceId/contracts/new", element: <ServiceOfferContractCreatePage /> },
     { path: ":serviceId/edit", element: <ServiceOfferEditPage /> },
     { path: ":serviceId", element: <ServiceOfferDetailPage /> },
   ],

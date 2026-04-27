@@ -5,6 +5,8 @@ import {
   svoGetById,
   svoPageable,
   svoUpdateMultipart,
+  type LilySvoListPageableBody,
+  type LilySvoPageMeta,
   type LilySvoServiceOfferDetail,
   type LilySvoServiceOfferListItem,
 } from "@service-offer/shared/api/svo-lily-api";
@@ -78,6 +80,19 @@ export const svoServiceOfferService = {
       sortOrder: "DESC",
     });
     return items.map(mapListItemToOffer);
+  },
+
+  listPage: async (
+    body: LilySvoListPageableBody,
+  ): Promise<{ items: SvoServiceOffer[]; meta: LilySvoPageMeta | null }> => {
+    const out = await svoPageable({
+      pageNumber: body.pageNumber ?? 1,
+      pageSize: body.pageSize ?? 10,
+      sortBy: body.sortBy ?? "updatedAt",
+      sortOrder: body.sortOrder ?? "DESC",
+      filter: body.filter,
+    });
+    return { items: out.items.map(mapListItemToOffer), meta: out.meta };
   },
 
   getById: async (id: string): Promise<SvoServiceOffer | null> => {
