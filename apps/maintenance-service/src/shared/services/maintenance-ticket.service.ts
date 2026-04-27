@@ -1,5 +1,9 @@
 import { maintenanceClient } from "../api/maintenance-client";
-import type { MaintenanceTicket, MaintenanceTicketStatus } from "../maintenance.types";
+import type {
+  MaintenanceTicket,
+  MaintenanceTicketEntityType,
+  MaintenanceTicketStatus,
+} from "../maintenance.types";
 
 type ApiEnvelope<T> = {
   success: boolean;
@@ -11,27 +15,31 @@ type ApiEnvelope<T> = {
 
 type TicketRow = {
   id?: number;
+  organizationId?: number;
+  contractId?: number;
+  entityType?: MaintenanceTicketEntityType;
+  entityId?: number;
+  createdByFullName?: string;
   ticketNumber?: string;
-  leaseContractId?: number;
-  leaseLabel?: string;
-  customerName?: string;
   title?: string;
   description?: string;
   status?: MaintenanceTicketStatus;
-  submittedAt?: string;
   updatedAt?: string;
   createdAt?: string;
 };
 
 function toTicket(row: TicketRow): MaintenanceTicket {
-  const id = String(row.id ?? "");
-  const submittedAt = row.submittedAt ?? row.createdAt ?? new Date().toISOString();
+  const submittedAt = row.createdAt ?? new Date().toISOString();
+  const entityType = row.entityType ?? "UNIT";
+  const entityId = String(row.entityId ?? "");
   return {
-    id,
+    id: String(row.id ?? ""),
+    contractId: row.contractId != null ? String(row.contractId) : undefined,
+    entityType,
+    entityId,
+    entityLabel: entityId ? `${entityType} #${entityId}` : entityType,
+    createdByFullName: row.createdByFullName?.trim() || undefined,
     ticketNumber: row.ticketNumber ?? "-",
-    leaseId: String(row.leaseContractId ?? ""),
-    leaseLabel: row.leaseLabel ?? "-",
-    customerName: row.customerName ?? "-",
     title: row.title ?? "-",
     description: row.description ?? "",
     status: row.status ?? "PENDING",
@@ -43,11 +51,11 @@ function toTicket(row: TicketRow): MaintenanceTicket {
 export const maintenanceTicketService = {
   pageAdmin: async (): Promise<MaintenanceTicket[]> => {
     const res = await maintenanceClient.post<ApiEnvelope<TicketRow[]>>(
-      "/maintenance/tickets/pageable",
+      "/maintenance-tickets/pageable",
       {
         pageNumber: 1,
         pageSize: 200,
-        sortBy: "createdAt",
+        sortBy: "updatedAt",
         sortOrder: "DESC",
       },
     );
@@ -57,7 +65,26 @@ export const maintenanceTicketService = {
 
   getByIdAdmin: async (id: string): Promise<MaintenanceTicket> => {
     const res = await maintenanceClient.get<ApiEnvelope<TicketRow>>(
-      `/maintenance/tickets/${id}`,
+      `/maintenance-tickets/${id}`,
+    );
+    return toTicket(res.data.data ?? {});
+  },
+
+  createAdmin: async (body: {
+    contractId?: number;
+    entityType: MaintenanceTicketEntityType;
+    entityId: number;
+    title: string;
+    description: string;
+    status?: MaintenanceTicketStatus;
+    ticketNumber?: string;
+  }): Promise<MaintenanceTicket> => {
+    const res = await maintenanceClient.post<ApiEnvelope<TicketRow>>(
+      "/maintenance-tickets",
+      {
+        ...body,
+        status: body.status ?? "PENDING",
+      },
     );
     return toTicket(res.data.data ?? {});
   },
@@ -66,9 +93,18 @@ export const maintenanceTicketService = {
     id: string,
     status: MaintenanceTicketStatus,
   ): Promise<MaintenanceTicket> => {
-    const res = await maintenanceClient.patch<ApiEnvelope<TicketRow>>(
-      `/maintenance/tickets/${id}/status`,
-      { status },
+    const current = await maintenanceTicketService.getByIdAdmin(id);
+    const res = await maintenanceClient.put<ApiEnvelope<TicketRow>>(
+      `/maintenance-tickets/${id}`,
+      {
+        contractId: current.contractId ? Number(current.contractId) : null,
+        entityType: current.entityType,
+        entityId: Number(current.entityId),
+        ticketNumber: current.ticketNumber === "-" ? null : current.ticketNumber,
+        title: current.title,
+        description: current.description,
+        status,
+      },
     );
     return toTicket(res.data.data ?? {});
   },

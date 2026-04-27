@@ -1,11 +1,14 @@
-export type MaintenanceTicketStatus = "PENDING" | "IN_PROGRESS" | "RESOLVED";
+export type MaintenanceTicketStatus = "PENDING" | "INPROGRESS" | "RESOLVED";
+export type MaintenanceTicketEntityType = "PROJECT" | "BUILDING" | "FLOOR" | "UNIT";
 
 export type MaintenanceTicket = {
   id: string;
   ticketNumber: string;
-  leaseId: string;
-  leaseLabel: string;
-  customerName: string;
+  contractId?: string;
+  entityType: MaintenanceTicketEntityType;
+  entityId: string;
+  entityLabel: string;
+  createdByFullName?: string;
   title: string;
   description: string;
   status: MaintenanceTicketStatus;

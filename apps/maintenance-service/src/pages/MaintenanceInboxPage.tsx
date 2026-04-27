@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Button } from "@repo/ui";
 import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
 import { maintenanceStatusBadgeClass, maintenanceStatusLabel } from "../lib/maintenance-display";
 
@@ -18,6 +19,11 @@ export function MaintenanceInboxPage() {
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button asChild>
+          <Link to="/maintenance/new">New request</Link>
+        </Button>
+      </div>
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading requests…</p>
       ) : null}
@@ -35,8 +41,12 @@ export function MaintenanceInboxPage() {
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="font-mono text-xs text-muted-foreground">{t.ticketNumber}</p>
                   <p className="font-semibold">{t.title}</p>
-                  <p className="text-sm text-muted-foreground">{t.leaseLabel}</p>
-                  <p className="text-xs text-muted-foreground">{t.customerName}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {t.entityType} #{t.entityId}
+                  </p>
+                  {t.createdByFullName ? (
+                    <p className="text-xs text-muted-foreground">Created by {t.createdByFullName}</p>
+                  ) : null}
                 </div>
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${maintenanceStatusBadgeClass(t.status)}`}
