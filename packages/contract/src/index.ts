@@ -25,8 +25,10 @@ export { unwrapLilyFrmData } from "./lib/unwrap-envelope";
 export {
   SERVICE_CONTRACT_BILLING_CYCLES,
   SERVICE_CONTRACT_ENTITY_TYPES,
+  SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES,
   serviceContractBaseSchema,
   type ServiceContractBaseFormValues,
+  type ServiceContractPropertyEntityType,
 } from "./schema/service-contract-base.schema";
 export type {
   FrmFormDto,

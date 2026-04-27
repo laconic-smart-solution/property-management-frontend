@@ -4,11 +4,13 @@ import {
   DynamicAdditionalFormSection,
   serviceContractBaseSchema,
   SERVICE_CONTRACT_BILLING_CYCLES,
+  SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES,
   useCreateServiceContractMutation,
   useFrmFormQuery,
   useFrmFormsQuery,
   type ServiceContractBaseFormValues,
   type ServiceContractCreateBody,
+  type ServiceContractPropertyEntityType,
 } from "@repo/contract";
 import {
   Button,
@@ -32,13 +34,33 @@ import { useEffect, useMemo, useRef } from "react";
 import { useWatch } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
+import { ContractEntityCombobox } from "@service-offer/features/contracts/ContractEntityCombobox";
 import { LilyUserCombobox } from "@service-offer/features/contracts/LilyUserCombobox";
 
 function billingCycleLabel(c: string): string {
-  return c.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (x) => x.toUpperCase());
+  return c
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (x) => x.toUpperCase());
 }
 
-function toCreateContractBody(v: ServiceContractBaseFormValues): ServiceContractCreateBody {
+const PROPERTY_ENTITY_LABEL: Record<ServiceContractPropertyEntityType, string> =
+  {
+    PROJECT: "Project",
+    BUILDING: "Building",
+    FLOOR: "Floor",
+    UNIT: "Unit",
+  };
+
+function isPropertyEntityType(
+  s: unknown,
+): s is ServiceContractPropertyEntityType {
+  return s === "PROJECT" || s === "BUILDING" || s === "FLOOR" || s === "UNIT";
+}
+
+function toCreateContractBody(
+  v: ServiceContractBaseFormValues,
+): ServiceContractCreateBody {
   return {
     customerUserId: v.customerUserId,
     entityType: v.entityType,
@@ -87,20 +109,19 @@ export function ServiceOfferContractCreatePage() {
   );
 
   const buildDefaults = useMemo(
-    () =>
-      (): ServiceContractBaseFormValues => ({
-        customerUserId: 0,
-        entityType: "SERVICE_OFFER",
-        entityId: serviceOfferId ?? 0,
-        contractStartDate: "",
-        contractEndDate: "",
-        renew: true,
-        billingCycle: "MONTHLY",
-        cancellationNoticePeriod: 30,
-        additionalFormId: null,
-        ...additionalFormDefaultValues(null),
-      }),
-    [serviceOfferId],
+    () => (): ServiceContractBaseFormValues => ({
+      customerUserId: 0,
+      entityType: "PROJECT",
+      entityId: 0,
+      contractStartDate: "",
+      contractEndDate: "",
+      renew: true,
+      billingCycle: "MONTHLY",
+      cancellationNoticePeriod: 30,
+      additionalFormId: null,
+      ...additionalFormDefaultValues(null),
+    }),
+    [],
   );
 
   const form = useForm<ServiceContractBaseFormValues>({
@@ -111,13 +132,38 @@ export function ServiceOfferContractCreatePage() {
     mode: "onBlur",
   });
 
-  const { control, handleSubmit, reset } = form;
+  const { control, handleSubmit, reset, setValue } = form;
   const additionalFormId = useWatch({ control, name: "additionalFormId" });
+  const entityTypeWatch = useWatch({ control, name: "entityType" });
+  const prevEntityTypeRef = useRef(entityTypeWatch);
+
+  useEffect(() => {
+    if (prevEntityTypeRef.current !== entityTypeWatch) {
+      setValue("entityId", 0, { shouldValidate: true, shouldDirty: true });
+      prevEntityTypeRef.current = entityTypeWatch;
+    }
+  }, [entityTypeWatch, setValue]);
+
+  const propertyEntityKind: ServiceContractPropertyEntityType =
+    isPropertyEntityType(entityTypeWatch) ? entityTypeWatch : "PROJECT";
+
+  const entityTypeSelectOptions = useMemo(
+    () =>
+      SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES.map((v) => ({
+        value: v,
+        label: PROPERTY_ENTITY_LABEL[v],
+      })),
+    [],
+  );
   const additionalFormIdNum =
-    typeof additionalFormId === "number" && additionalFormId > 0 ? additionalFormId : null;
+    typeof additionalFormId === "number" && additionalFormId > 0
+      ? additionalFormId
+      : null;
   const frmQ = useFrmFormQuery(apis, additionalFormIdNum);
   const frmTemplate =
-    additionalFormIdNum != null && frmQ.data?.id === additionalFormIdNum ? frmQ.data : null;
+    additionalFormIdNum != null && frmQ.data?.id === additionalFormIdNum
+      ? frmQ.data
+      : null;
 
   const lastMergedFrmId = useRef<number | null>(null);
   useEffect(() => {
@@ -138,12 +184,6 @@ export function ServiceOfferContractCreatePage() {
       { keepDirtyValues: false },
     );
   }, [frmTemplate, form, reset]);
-
-  useEffect(() => {
-    if (serviceOfferId != null) {
-      form.setValue("entityId", serviceOfferId);
-    }
-  }, [serviceOfferId, form]);
 
   const onCreate = handleSubmit(
     async (values) => {
@@ -196,10 +236,11 @@ export function ServiceOfferContractCreatePage() {
         title="New contract"
         description={
           <>
-            Creates a Lily service contract for{" "}
-            <strong className="font-medium">SERVICE_OFFER</strong>{" "}
-            <span className="font-mono">#{serviceOfferId}</span>. Dynamic fields are stored in the
-            form for future API support; submit sends base contract fields only.
+            Creates a Lily service contract linked to a{" "}
+            <strong className="font-medium">property entity</strong> (project,
+            building, floor, or unit) via paginated search. Service context:{" "}
+            <span className="font-mono">#{serviceOfferId}</span>. Additional
+            form answers stay local until the API accepts them.
           </>
         }
       />
@@ -217,7 +258,11 @@ export function ServiceOfferContractCreatePage() {
                   </FormLabel>
                   <FormControl>
                     <LilyUserCombobox
-                      value={typeof field.value === "number" && field.value > 0 ? field.value : null}
+                      value={
+                        typeof field.value === "number" && field.value > 0
+                          ? field.value
+                          : null
+                      }
                       onChange={(id) => field.onChange(id)}
                       invalid={Boolean(form.formState.errors.customerUserId)}
                     />
@@ -233,6 +278,39 @@ export function ServiceOfferContractCreatePage() {
               options={billingOptions}
               required
             />
+            <FormSelect
+              form={form}
+              name="entityType"
+              label="Contract entity type"
+              options={entityTypeSelectOptions}
+              required
+            />
+            <FormField
+              control={form.control}
+              name="entityId"
+              render={({ field }) => (
+                <FormItem className="">
+                  <FormLabel className="text-foreground">
+                    {PROPERTY_ENTITY_LABEL[propertyEntityKind]}{" "}
+                    <span className="text-destructive">*</span>
+                  </FormLabel>
+                  <FormControl>
+                    <ContractEntityCombobox
+                      entityKind={propertyEntityKind}
+                      value={
+                        typeof field.value === "number" && field.value > 0
+                          ? field.value
+                          : null
+                      }
+                      onChange={(id) => field.onChange(id)}
+                      invalid={Boolean(form.formState.errors.entityId)}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
+            />
+
             <FormTextInput
               form={form}
               name="contractStartDate"

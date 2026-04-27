@@ -18,8 +18,15 @@ export function buildTaxInvoiceDraftPayload(
   values: TaxInvoiceFormValues,
   draftId: number | null,
 ): Record<string, unknown> {
+  const seller = {
+    ...values.seller,
+    // File uploads are handled on selection in the UI, before save/submit.
+    logoFile: undefined,
+    stampFile: undefined,
+  };
   return {
     ...values,
+    seller,
     ...(draftId != null && draftId > 0 ? { draftId } : {}),
   };
 }

@@ -13,7 +13,7 @@ export const TAX_INVOICE_STEP_META: { title: string; description: string }[] = [
   },
   {
     title: "Document",
-    description: "Entity link, titles, document date, and tax invoice number",
+    description: "Titles, document date, tax invoice number, and footer",
   },
   {
     title: "Line items",

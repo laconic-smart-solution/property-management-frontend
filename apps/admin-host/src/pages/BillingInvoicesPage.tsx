@@ -4,6 +4,7 @@ import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
   type TaxInvoiceListItem,
   type TaxInvoiceStatusValue,
+  TAX_INVOICE_STATUS_DESCRIPTIONS,
   TAX_INVOICE_STATUS_OPTIONS,
   patchTaxInvoiceStatus,
   postTaxInvoicesPageable,
@@ -27,8 +28,12 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
   Skeleton,
   showToast,
+  cn,
 } from "@repo/ui";
 import { Eye, MoreVertical, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -80,9 +85,13 @@ export function BillingInvoicesPage() {
   const [pageSize] = useState(20);
   const [totalPages, setTotalPages] = useState(1);
   const [savingId, setSavingId] = useState<number | null>(null);
-  const [statusModalRow, setStatusModalRow] = useState<TaxInvoiceListItem | null>(null);
-  const [statusModalValue, setStatusModalValue] = useState<TaxInvoiceStatusValue>("PENDING");
-  const [sourceFilter, setSourceFilter] = useState<"all" | TaxInvoiceEntityType>("all");
+  const [statusModalRow, setStatusModalRow] =
+    useState<TaxInvoiceListItem | null>(null);
+  const [statusModalValue, setStatusModalValue] =
+    useState<TaxInvoiceStatusValue>("PENDING");
+  const [sourceFilter, setSourceFilter] = useState<
+    "all" | TaxInvoiceEntityType
+  >("all");
 
   const loadInvoices = useCallback(
     async (opts: { silent?: boolean } = {}) => {
@@ -130,7 +139,10 @@ export function BillingInvoicesPage() {
     setPage(1);
   }, [sourceFilter]);
 
-  async function saveStatus(row: TaxInvoiceListItem, nextStatus: TaxInvoiceStatusValue) {
+  async function saveStatus(
+    row: TaxInvoiceListItem,
+    nextStatus: TaxInvoiceStatusValue,
+  ) {
     if (nextStatus === (row.status ?? "")) {
       return;
     }
@@ -162,7 +174,9 @@ export function BillingInvoicesPage() {
 
   function openStatusModal(row: TaxInvoiceListItem) {
     const current = (row.status ?? "DRAFT") as TaxInvoiceStatusValue;
-    const safe = TAX_INVOICE_STATUS_OPTIONS.includes(current) ? current : "DRAFT";
+    const safe = TAX_INVOICE_STATUS_OPTIONS.includes(current)
+      ? current
+      : "DRAFT";
     setStatusModalRow(row);
     setStatusModalValue(safe);
   }
@@ -184,7 +198,9 @@ export function BillingInvoicesPage() {
       return <p className="text-sm text-destructive">{error}</p>;
     }
     if (rows.length === 0) {
-      return <p className="text-sm text-muted-foreground">No tax invoices found.</p>;
+      return (
+        <p className="text-sm text-muted-foreground">No tax invoices found.</p>
+      );
     }
     return (
       <div className="overflow-x-auto">
@@ -207,13 +223,21 @@ export function BillingInvoicesPage() {
                 <td className="px-3 py-2 font-medium">
                   {row.taxInvoiceNumber?.trim() || "—"}
                 </td>
-                <td className="px-3 py-2">{formatDocumentDate(row.documentDate)}</td>
-                <td className="max-w-[200px] truncate px-3 py-2" title={row.customerName ?? ""}>
+                <td className="px-3 py-2">
+                  {formatDocumentDate(row.documentDate)}
+                </td>
+                <td
+                  className="max-w-[200px] truncate px-3 py-2"
+                  title={row.customerName ?? ""}
+                >
                   {row.customerName?.trim() || "—"}
                 </td>
-                <td className="px-3 py-2 tabular-nums">{formatMoneyThb(row.grandTotal)}</td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatMoneyThb(row.grandTotal)}
+                </td>
                 <td className="px-3 py-2">
-                  {row.entityType != null && isTaxInvoiceEntityType(row.entityType) ? (
+                  {row.entityType != null &&
+                  isTaxInvoiceEntityType(row.entityType) ? (
                     <span
                       className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${taxInvoiceEntityBadgeClass(
                         row.entityType,
@@ -235,15 +259,23 @@ export function BillingInvoicesPage() {
                 </td>
                 <td
                   className="max-w-[200px] truncate px-3 py-2 text-muted-foreground"
-                  title={formatTaxInvoiceEntitySummary(row.entityType, row.entityId ?? null, {
-                    bookingId: row.bookingId,
-                    linkedBookingReference: row.linkedBookingReference,
-                  })}
+                  title={formatTaxInvoiceEntitySummary(
+                    row.entityType,
+                    row.entityId ?? null,
+                    {
+                      bookingId: row.bookingId,
+                      linkedBookingReference: row.linkedBookingReference,
+                    },
+                  )}
                 >
-                  {formatTaxInvoiceEntitySummary(row.entityType, row.entityId ?? null, {
-                    bookingId: row.bookingId,
-                    linkedBookingReference: row.linkedBookingReference,
-                  })}
+                  {formatTaxInvoiceEntitySummary(
+                    row.entityType,
+                    row.entityId ?? null,
+                    {
+                      bookingId: row.bookingId,
+                      linkedBookingReference: row.linkedBookingReference,
+                    },
+                  )}
                 </td>
                 <td className="px-3 py-2">
                   <span
@@ -306,7 +338,9 @@ export function BillingInvoicesPage() {
         <select
           className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
           value={sourceFilter}
-          onChange={(e) => setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType)}
+          onChange={(e) =>
+            setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType)
+          }
           aria-label="Filter by invoice source"
         >
           <option value="all">All sources</option>
@@ -317,42 +351,85 @@ export function BillingInvoicesPage() {
       <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
         {content}
         <div className="mt-4 flex items-center justify-end gap-2">
-          <Button variant="outline" size="sm" disabled={!hasPrev} onClick={() => setPage((p) => p - 1)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!hasPrev}
+            onClick={() => setPage((p) => p - 1)}
+          >
             Previous
           </Button>
           <span className="text-xs text-muted-foreground">
             Page {page} / {totalPages}
           </span>
-          <Button variant="outline" size="sm" disabled={!hasNext} onClick={() => setPage((p) => p + 1)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!hasNext}
+            onClick={() => setPage((p) => p + 1)}
+          >
             Next
           </Button>
         </div>
       </div>
-      <Dialog open={statusModalRow != null} onOpenChange={(open) => !open && setStatusModalRow(null)}>
+      <Dialog
+        open={statusModalRow != null}
+        onOpenChange={(open) => !open && setStatusModalRow(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Change tax invoice status</DialogTitle>
             <DialogDescription>
-              {statusModalRow?.taxInvoiceNumber?.trim() || `Invoice #${statusModalRow?.id ?? ""}`}
+              {statusModalRow?.taxInvoiceNumber?.trim() ||
+                `Invoice #${statusModalRow?.id ?? ""}`}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-stone-700" htmlFor="tax-inv-status">
-              New status
-            </label>
-            <select
-              id="tax-inv-status"
-              className="h-10 w-full rounded-md border border-stone-200 bg-white px-3 text-sm"
+          <div className="space-y-3 max-h-[50vh] overflow-y-auto">
+            <p className="text-sm font-medium text-stone-700">New status</p>
+            <RadioGroup
               value={statusModalValue}
-              onChange={(e) => setStatusModalValue(e.target.value as TaxInvoiceStatusValue)}
-              disabled={statusModalRow == null || (savingId != null && savingId === statusModalRow.id)}
+              onValueChange={(v) =>
+                setStatusModalValue(v as TaxInvoiceStatusValue)
+              }
+              disabled={
+                statusModalRow == null ||
+                (savingId != null && savingId === statusModalRow.id)
+              }
+              className="grid gap-2"
             >
-              {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
+              {TAX_INVOICE_STATUS_OPTIONS.map((s) => {
+                const sid = `tax-inv-status-${s}`;
+                const selected = statusModalValue === s;
+                return (
+                  <div
+                    key={s}
+                    className={cn(
+                      "flex gap-3 rounded-lg border bg-white p-3 transition-colors",
+                      selected
+                        ? "border-stone-400 bg-stone-50 ring-1 ring-stone-300/80"
+                        : "border-stone-200 hover:border-stone-300",
+                    )}
+                  >
+                    <RadioGroupItem
+                      value={s}
+                      id={sid}
+                      className="mt-0.5 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <Label
+                        htmlFor={sid}
+                        className="cursor-pointer text-sm font-semibold text-stone-900"
+                      >
+                        {s}
+                      </Label>
+                      <p className="mt-0.5 text-xs leading-snug text-stone-600">
+                        {TAX_INVOICE_STATUS_DESCRIPTIONS[s]}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </RadioGroup>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setStatusModalRow(null)}>
@@ -366,7 +443,9 @@ export function BillingInvoicesPage() {
                 (savingId != null && savingId === statusModalRow.id)
               }
             >
-              {statusModalRow && savingId === statusModalRow.id ? "Saving…" : "Save status"}
+              {statusModalRow && savingId === statusModalRow.id
+                ? "Saving…"
+                : "Save status"}
             </Button>
           </DialogFooter>
         </DialogContent>
