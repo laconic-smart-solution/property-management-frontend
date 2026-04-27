@@ -5,7 +5,7 @@ import {
   type ServiceContractPageRequest,
 } from "@repo/contract";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
-import { Eye, FileText, Loader2, MoreHorizontal, Plus, RefreshCw } from "lucide-react";
+import { Eye, FileText, Loader2, MoreHorizontal, Pencil, Plus, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { taxInvoiceNewSearchParams } from "@service-offer/features/contracts/tax-invoice-contract-link";
@@ -23,8 +23,7 @@ export function ServiceOfferContractTab({ serviceOfferId }: { serviceOfferId: nu
       sortBy: "updatedAt",
       sortOrder: "DESC",
       filter: {
-        entityType: "SERVICE_OFFER",
-        entityId: serviceOfferId,
+        serviceId: serviceOfferId,
       },
     }),
     [pageNumber, pageSize, serviceOfferId],
@@ -124,6 +123,7 @@ function ContractRowActionsPopover({
 }) {
   const [open, setOpen] = useState(false);
   const detailTo = `/service-offer/${serviceOfferId}/contracts/${c.id}`;
+  const editTo = `/service-offer/${serviceOfferId}/contracts/${c.id}/edit`;
   const taxInvoiceTo = `/billing/tax-invoice/new?${taxInvoiceNewSearchParams(c, serviceOfferId)}`;
 
   return (
@@ -146,6 +146,12 @@ function ContractRowActionsPopover({
             <Link to={detailTo} onClick={() => setOpen(false)}>
               <Eye className="size-3.5 shrink-0 opacity-70" aria-hidden />
               View detail
+            </Link>
+          </Button>
+          <Button variant="ghost" size="sm" className="h-9 justify-start gap-2 px-2 font-normal" asChild>
+            <Link to={editTo} onClick={() => setOpen(false)}>
+              <Pencil className="size-3.5 shrink-0 opacity-70" aria-hidden />
+              Edit
             </Link>
           </Button>
           <Button variant="ghost" size="sm" className="h-9 justify-start gap-2 px-2 font-normal" asChild>

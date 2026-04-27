@@ -93,6 +93,7 @@ export type ServiceContractDto = {
   createdAt?: string;
   updatedAt?: string;
   customerUserId: number;
+  serviceId?: number | null;
   entityType: ServiceContractEntityType | string;
   entityId: number;
   contractStartDate: string;
@@ -101,12 +102,21 @@ export type ServiceContractDto = {
   billingCycle: ServiceContractBillingCycle | string;
   cancellationNoticePeriod: number;
   additionalFormId: number | null;
+  additionalFormValues?: ServiceContractAdditionalFormValueDto[];
   organizationId?: number | null;
+};
+
+export type ServiceContractAdditionalFormValueDto = {
+  id?: number;
+  inputId?: number;
+  fieldName?: string;
+  valueText?: string | null;
 };
 
 /** Filter for `POST /service-contracts/pageable`. */
 export type ServiceContractFilter = {
   organizationId?: number;
+  serviceId?: number;
   /** Case-insensitive partial match on entity_type (OpenAPI). */
   entityType?: string;
   entityId?: number;
@@ -126,6 +136,7 @@ export type ServiceContractPageRequest = {
 export type ServiceContractCreateBody = {
   organizationId?: number;
   customerUserId: number;
+  serviceId?: number | null;
   entityType: ServiceContractEntityType | string;
   entityId: number;
   contractStartDate: string;
@@ -134,6 +145,11 @@ export type ServiceContractCreateBody = {
   billingCycle: ServiceContractBillingCycle | string;
   cancellationNoticePeriod: number;
   additionalFormId?: number | null;
+  submittedByUserId?: number;
+  additionalFormValues?: Array<{
+    inputId: number;
+    value?: string | null;
+  }>;
 };
 
 export type ServiceContractUpdateBody = Partial<ServiceContractCreateBody>;
