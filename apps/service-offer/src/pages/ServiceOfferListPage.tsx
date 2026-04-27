@@ -1,39 +1,56 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useDebounce, usePagination, useUrlQueryParam } from "@repo/hooks";
 import { Button, ConfirmAlertModal, EmptyState, Input } from "@repo/ui";
-import { Plus, Search } from "lucide-react";
+import { Plus, RefreshCw, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
-import { ServiceOfferCard } from "@service-offer/features/service-offer/components/ServiceOfferCard";
-import { useDebounce } from "@repo/hooks";
-import { useSvoDeleteServiceOffer, useSvoServiceOffers } from "@service-offer/shared/queries/svo-service-offer.query";
+import { ServiceOffersPagedTable } from "@service-offer/features/service-offer/components/ServiceOffersPagedTable";
+import { buildServiceOfferListFilter } from "@service-offer/shared/lib/svo-offer-list-filter";
+import {
+  useSvoDeleteServiceOffer,
+  useSvoServiceOffersPage,
+} from "@service-offer/shared/queries/svo-service-offer.query";
 import type { SvoServiceOffer } from "@service-offer/shared/types/svo-api.types";
-
-function matchesQuery(s: SvoServiceOffer, q: string): boolean {
-  if (!q.trim()) return true;
-  const t = q.trim().toLowerCase();
-  return (
-    s.serviceName.toLowerCase().includes(t) ||
-    s.serviceCode.toLowerCase().includes(t) ||
-    s.description.toLowerCase().includes(t) ||
-    s.unitOfMeasurement.toLowerCase().includes(t)
-  );
-}
+import type { LilySvoStatus } from "@service-offer/shared/api/svo-lily-api";
 
 export function ServiceOfferListPage() {
   const navigate = useNavigate();
-  const { data: services, isLoading, isError, refetch } = useSvoServiceOffers();
+  const { page, pageSize, setPage, setPageSize } = usePagination({
+    defaultPage: 1,
+    defaultPageSize: 10,
+    maxPageSize: 500,
+  });
+
+  const [searchQ, setSearchQ] = useUrlQueryParam("q", "", { resetParamsOnChange: ["page"] });
+  const debouncedSearch = useDebounce(searchQ, 400);
+  const [statusFilter, setStatusFilter] = useState<"all" | LilySvoStatus>("all");
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, statusFilter, setPage]);
+
+  const pageRequest = useMemo(
+    () => ({
+      pageNumber: page,
+      pageSize,
+      sortBy: "updatedAt",
+      sortOrder: "DESC" as const,
+      filter: buildServiceOfferListFilter(debouncedSearch, statusFilter),
+    }),
+    [page, pageSize, debouncedSearch, statusFilter],
+  );
+
+  const listQ = useSvoServiceOffersPage(pageRequest);
   const deleteMut = useSvoDeleteServiceOffer();
-  const [search, setSearch] = useState("");
-  const debounced = useDebounce(search, 300);
   const [deleting, setDeleting] = useState<SvoServiceOffer | null>(null);
 
-  const filtered = useMemo(() => {
-    const list = services ?? [];
-    return list.filter((s) => matchesQuery(s, debounced));
-  }, [services, debounced]);
+  const rows = listQ.data?.items ?? [];
+  const meta = listQ.data?.meta;
+  const totalPages = Math.max(1, Number(meta?.totalPages ?? 1));
+  const totalCount = Number(meta?.totalElements ?? rows.length);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
       <PageHeader
         title="Service offers"
         description="Create and maintain sellable services, pricing, and agreement templates. Data is stored in the Lily service-offer API."
@@ -49,49 +66,79 @@ export function ServiceOfferListPage() {
         }
       />
 
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name, code, or description"
-          className="pl-9"
-          aria-label="Filter services"
-        />
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="relative max-w-md flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={searchQ}
+            onChange={(e) => setSearchQ(e.target.value)}
+            placeholder="Search by name or code"
+            className="pl-9"
+            aria-label="Filter services"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="svo-status-filter" className="text-sm text-muted-foreground">
+            Status
+          </label>
+          <select
+            id="svo-status-filter"
+            className="h-10 rounded-md border border-stone-200 bg-white px-3 text-sm shadow-sm"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as "all" | LilySvoStatus)}
+          >
+            <option value="all">All</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            disabled={listQ.isFetching}
+            onClick={() => void listQ.refetch()}
+            aria-label="Reload service offers from API"
+          >
+            <RefreshCw className={`size-3.5 ${listQ.isFetching ? "animate-spin" : ""}`} aria-hidden />
+            Refresh
+          </Button>
+        </div>
       </div>
 
-      {isError ? (
+      {listQ.isError ? (
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">
           <p className="font-medium text-destructive">Could not load services.</p>
-          <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => void refetch()}>
+          <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => void listQ.refetch()}>
             Try again
           </Button>
         </div>
-      ) : null}
-
-      {isLoading ? (
+      ) : listQ.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading services…</p>
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          title={debounced.trim() ? "No matching services" : "No services yet"}
-          description={
-            debounced.trim()
-              ? "Try a different search or clear the filter."
-              : "Add a service to see it in the catalog."
-          }
-        />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((s) => (
-            <li key={s.id}>
-              <ServiceOfferCard
-                service={s}
-                onEdit={() => navigate(`${s.id}/edit`, { relative: "path" })}
-                onDelete={() => setDeleting(s)}
-              />
-            </li>
-          ))}
-        </ul>
+        <ServiceOffersPagedTable
+          rows={rows}
+          pageNumber={page}
+          pageSize={pageSize}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          isLoading={listQ.isFetching}
+          empty={
+            <EmptyState
+              title={debouncedSearch.trim() || statusFilter !== "all" ? "No matching services" : "No services yet"}
+              description={
+                debouncedSearch.trim() || statusFilter !== "all"
+                  ? "Try different search text or status—or clear filters."
+                  : "Add a service to see it in the catalog."
+              }
+            />
+          }
+          onView={(s) => navigate(s.id, { relative: "path" })}
+          onEdit={(s) => navigate(`${s.id}/edit`, { relative: "path" })}
+          onDelete={(s) => setDeleting(s)}
+        />
       )}
 
       <ConfirmAlertModal
@@ -101,9 +148,7 @@ export function ServiceOfferListPage() {
         }}
         title="Delete this service?"
         description={
-          deleting
-            ? `“${deleting.serviceName}” will be soft-deleted in the system.`
-            : undefined
+          deleting ? `“${deleting.serviceName}” will be soft-deleted in the system.` : undefined
         }
         destructive
         confirmLabel="Delete"

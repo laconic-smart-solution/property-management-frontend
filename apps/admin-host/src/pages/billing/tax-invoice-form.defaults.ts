@@ -1,16 +1,25 @@
 import { todayDmyString } from "@repo/ui";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
 import { suggestTaxInvoiceNumber } from "./tax-invoice-number";
+import type { TaxInvoiceEntityType } from "./tax-invoice-entity";
 
 export function getTaxInvoiceFormDefaults(overrides?: {
   linkedBookingReference?: string | null;
   linkedBookingId?: string | null;
+  entityType?: TaxInvoiceEntityType;
+  /** Omit or ≤0 when the user must choose an entity in the form. */
+  entityId?: number;
 }): TaxInvoiceFormValues {
   const linkedBookingReference = overrides?.linkedBookingReference?.trim() || "";
   const linkedBookingId = overrides?.linkedBookingId?.trim() || "";
   const documentDate = todayDmyString();
+  const entityType = overrides?.entityType ?? "CUSTOMER_BOOKING";
+  const entityId =
+    overrides?.entityId != null && overrides.entityId > 0 ? overrides.entityId : 0;
 
   return {
+    entityType,
+    entityId,
     seller: {
       logoUrl: "",
       companyName: "",

@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarCheck,
   CreditCard,
+  ClipboardList,
   FileText,
   MessageSquare,
   Package,
@@ -27,6 +28,9 @@ import { BillingLayout } from "@/pages/billing/BillingLayout";
 import { TaxInvoiceDetailPage } from "@/pages/billing/TaxInvoiceDetailPage";
 import { TaxInvoiceFormPage } from "@/pages/billing/TaxInvoiceFormPage";
 import { BillingInvoicesPage } from "@/pages/BillingInvoicesPage";
+import { AdditionalFormsLayout } from "@/pages/additional-forms/AdditionalFormsLayout";
+import { AdditionalFormTemplateEditorPage } from "@/pages/AdditionalFormTemplateEditorPage";
+import { AdditionalFormTemplatesPage } from "@/pages/AdditionalFormTemplatesPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
@@ -119,6 +123,13 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
     section: "lower",
   },
   {
+    moduleId: ModuleId.AdditionalForms,
+    to: "/additional-forms",
+    label: "Additional form templates",
+    icon: ClipboardList,
+    section: "lower",
+  },
+  {
     moduleId: ModuleId.Users,
     to: "/users/roles",
     label: "User & access control",
@@ -201,6 +212,17 @@ export function createAdminRouteObjects(
     children.push({
       path: "documents",
       element: <DocumentsPage />,
+    });
+  }
+  if (isAllowed(allowed, ModuleId.AdditionalForms)) {
+    children.push({
+      path: "additional-forms",
+      element: <AdditionalFormsLayout />,
+      children: [
+        { index: true, element: <AdditionalFormTemplatesPage /> },
+        { path: "new", element: <AdditionalFormTemplateEditorPage /> },
+        { path: ":templateId/edit", element: <AdditionalFormTemplateEditorPage /> },
+      ],
     });
   }
 

@@ -80,6 +80,9 @@ const signaturesSchema = z.object({
 });
 
 export const taxInvoiceFormSchema = z.object({
+  /** Polymorphic link sent on draft/submit (`TaxInvoiceDraftSaveRequest`). */
+  entityType: z.enum(["CUSTOMER_BOOKING", "SERVICE_OFFER"]),
+  entityId: z.coerce.number().int().positive({ message: "Entity id must be a positive number" }),
   seller: sellerSchema,
   customer: customerSchema,
   document: documentSchema,

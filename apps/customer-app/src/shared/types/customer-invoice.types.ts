@@ -44,31 +44,6 @@ export function isCustomerTaxInvoicePaid(
   return status === "PAID";
 }
 
-/** Customer submitted manual proof; waiting for staff to confirm. */
-export function isCustomerTaxInvoicePendingReview(
-  status: string | undefined,
-): boolean {
-  return status === "PENDING";
-}
-
-/** Online (Payni) payment is available. */
-export function canCustomerPayInvoiceOnline(
-  status: string | undefined,
-  payniRedirectUrl: string | undefined,
-): boolean {
-  return (
-    isCustomerTaxInvoiceUnpaidForModifyCancel(status) &&
-    Boolean(payniRedirectUrl?.trim())
-  );
-}
-
-/** Manual proof (image + note) can still be submitted. */
-export function canCustomerSubmitManualPaymentProof(
-  status: string | undefined,
-): boolean {
-  return isCustomerTaxInvoiceUnpaidForModifyCancel(status);
-}
-
 export type CustomerInvoice = {
   id: number;
   createdAt: string;
@@ -112,38 +87,6 @@ export type CustomerPaymentReceipt = {
 export type CustomerInvoiceCheckoutResponse = {
   transactionId: string;
   redirectUrl: string;
-};
-
-/** Tax-invoice image + note row (manual payment proof). */
-export type TaxInvoiceImageNote = {
-  id: number;
-  taxInvoiceId: number;
-  imageUrl: string;
-  note: string;
-  createdAt?: string;
-  updatedAt?: string;
-};
-
-/**
- * Data safe to show the customer (no line-item breakdown, internal seller tax IDs, etc.).
- */
-export type CustomerInvoicePageData = {
-  id: number;
-  status: CustomerInvoiceStatus;
-  invoiceNumber: string;
-  documentDate: string;
-  bookingReference: string;
-  amount: number;
-  currencyCode: string;
-  paidAt: string | null;
-  paymentProvider: string;
-  payniRedirectUrl: string;
-  /** PDF link when available; often empty for tax-invoice DTO. */
-  invoicePdfUrl: string;
-  /** Display name only (e.g. counterparty on the document). */
-  sellerDisplayName: string;
-  /** Combined bank / transfer instructions for manual payment. */
-  paymentBlurb: string;
 };
 
 export type InvoiceApiEnvelope<T> = {

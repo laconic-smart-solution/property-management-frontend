@@ -1,0 +1,124 @@
+import type {
+  FrmFormDto,
+  FrmFormInputUpsert,
+  FrmFormUpsertBody,
+  FrmInputDto,
+} from "@repo/contract";
+
+export function emptyFrmTemplateDraft(): FrmFormUpsertBody {
+  return {
+    name: "",
+    inputs: [],
+  };
+}
+
+export function frmFormDtoToUpsert(dto: FrmFormDto): FrmFormUpsertBody {
+  const inputs = [...dto.inputs].sort((a, b) => a.displayOrder - b.displayOrder);
+  return {
+    name: dto.name,
+    inputs: inputs.map((inp) => ({
+      inputType: inp.inputType,
+      fieldName: inp.fieldName,
+      label: inp.label,
+      displayOrder: inp.displayOrder,
+      required: inp.required,
+      placeholder: inp.placeholder,
+      options: [...(inp.options ?? [])]
+        .sort((a, b) => a.displayOrder - b.displayOrder)
+        .map((o) => ({
+          label: o.label,
+          value: o.value,
+          displayOrder: o.displayOrder,
+        })),
+    })),
+  };
+}
+
+export function upsertBodyToPreviewDto(body: FrmFormUpsertBody): FrmFormDto {
+  const inputs = [...body.inputs].sort((a, b) => a.displayOrder - b.displayOrder);
+  return {
+    id: 0,
+    name: body.name.trim() || "Preview",
+    inputs: inputs.map((inp, idx): FrmInputDto => ({
+      inputType: inp.inputType,
+      fieldName: inp.fieldName.trim() || `field_${idx + 1}`,
+      label: inp.label.trim() || `Field ${idx + 1}`,
+      displayOrder: idx,
+      required: inp.required,
+      placeholder: inp.placeholder,
+      options: [...inp.options]
+        .sort((a, b) => a.displayOrder - b.displayOrder)
+        .map((o, oi) => ({
+          label: o.label,
+          value: o.value,
+          displayOrder: oi,
+        })),
+    })),
+  };
+}
+
+export function inputNeedsOptions(inputType: string): boolean {
+  return inputType === "select" || inputType === "radio";
+}
+
+export function defaultInputRow(index: number): FrmFormInputUpsert {
+  return {
+    inputType: "text",
+    fieldName: `field_${index + 1}`,
+    label: "",
+    displayOrder: index,
+    required: false,
+    placeholder: null,
+    options: [],
+  };
+}
+
+export function normalizeUpsertBody(body: FrmFormUpsertBody): FrmFormUpsertBody {
+  const sorted = [...body.inputs].sort((a, b) => a.displayOrder - b.displayOrder);
+  return {
+    name: body.name.trim(),
+    inputs: sorted.map((inp, i) => {
+      const needOpts = inputNeedsOptions(inp.inputType);
+      const opts = needOpts
+        ? [...inp.options].sort((a, b) => a.displayOrder - b.displayOrder)
+        : [];
+      return {
+        ...inp,
+        fieldName: inp.fieldName.trim(),
+        label: inp.label.trim(),
+        displayOrder: i,
+        placeholder: inp.placeholder?.trim() ? inp.placeholder.trim() : null,
+        options: opts.map((o, j) => ({
+          label: o.label.trim(),
+          value: o.value.trim(),
+          displayOrder: j,
+        })),
+      };
+    }),
+  };
+}
+
+export function optionsLinesToUpsert(
+  lines: string,
+): Array<{ label: string; value: string; displayOrder: number }> {
+  return lines
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((line, i) => {
+      const pipe = line.indexOf("|");
+      if (pipe === -1) {
+        const v = line;
+        return { label: v, value: v, displayOrder: i };
+      }
+      const label = line.slice(0, pipe).trim();
+      const value = line.slice(pipe + 1).trim() || label;
+      return { label, value, displayOrder: i };
+    });
+}
+
+export function upsertOptionsToLines(
+  options: FrmFormInputUpsert["options"],
+): string {
+  return options.map((o) => `${o.label} | ${o.value}`).join("\n");
+}

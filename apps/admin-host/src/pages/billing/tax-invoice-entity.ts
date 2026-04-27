@@ -1,0 +1,79 @@
+/** Lily tax invoice polymorphic source — matches `TaxInvoiceListPageFilter.entityType`. */
+export const TAX_INVOICE_ENTITY_TYPES = ["CUSTOMER_BOOKING", "SERVICE_OFFER"] as const;
+
+export type TaxInvoiceEntityType = (typeof TAX_INVOICE_ENTITY_TYPES)[number];
+
+export function isTaxInvoiceEntityType(s: string | null | undefined): s is TaxInvoiceEntityType {
+  return s === "CUSTOMER_BOOKING" || s === "SERVICE_OFFER";
+}
+
+export const TAX_INVOICE_ENTITY_TYPE_LABEL: Record<TaxInvoiceEntityType, string> = {
+  CUSTOMER_BOOKING: "Customer booking",
+  SERVICE_OFFER: "Service offer",
+};
+
+export const TAX_INVOICE_ENTITY_FORM_OPTIONS: { value: TaxInvoiceEntityType; label: string }[] =
+  TAX_INVOICE_ENTITY_TYPES.map((value) => ({
+    value,
+    label: TAX_INVOICE_ENTITY_TYPE_LABEL[value],
+  }));
+
+/**
+ * Short label for tables and detail sidebar (list row may include booking reference for bookings).
+ */
+export function formatTaxInvoiceEntitySummary(
+  entityType: string | null | undefined,
+  entityId: number | null | undefined,
+  opts?: {
+    linkedBookingReference?: string | null;
+    bookingId?: number | null;
+  },
+): string {
+  if (!entityType || !isTaxInvoiceEntityType(entityType)) {
+    if (opts?.bookingId != null && opts.bookingId > 0) {
+      return opts.linkedBookingReference?.trim() || `Booking #${opts.bookingId}`;
+    }
+    return "—";
+  }
+  if (entityId == null || !Number.isFinite(entityId) || entityId <= 0) {
+    return "—";
+  }
+  if (entityType === "CUSTOMER_BOOKING") {
+    return opts?.linkedBookingReference?.trim() || `Booking #${entityId}`;
+  }
+  return `Service #${entityId}`;
+}
+
+/**
+ * Reads `entityType`+`entityId` or legacy `bookingId` (→ CUSTOMER_BOOKING) from the create-invoice URL.
+ */
+export function parseTaxInvoiceSourceFromSearchParams(searchParams: URLSearchParams): {
+  entityType: TaxInvoiceEntityType;
+  entityId: number;
+} | null {
+  const etRaw = searchParams.get("entityType")?.trim();
+  const eidRaw = searchParams.get("entityId")?.trim();
+  const bidRaw = searchParams.get("bookingId")?.trim();
+
+  if (isTaxInvoiceEntityType(etRaw) && eidRaw && /^\d+$/.test(eidRaw)) {
+    const entityId = Number(eidRaw);
+    if (entityId > 0) return { entityType: etRaw, entityId };
+  }
+
+  if (bidRaw && /^\d+$/.test(bidRaw)) {
+    const entityId = Number(bidRaw);
+    if (entityId > 0) return { entityType: "CUSTOMER_BOOKING", entityId };
+  }
+
+  return null;
+}
+
+export function taxInvoiceEntityBadgeClass(entityType: string | null | undefined): string {
+  if (entityType === "SERVICE_OFFER") {
+    return "bg-violet-50 text-violet-800 ring-1 ring-violet-200";
+  }
+  if (entityType === "CUSTOMER_BOOKING") {
+    return "bg-sky-50 text-sky-800 ring-1 ring-sky-200";
+  }
+  return "bg-stone-100 text-stone-700 ring-1 ring-stone-200";
+}

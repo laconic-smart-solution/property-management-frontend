@@ -1,0 +1,303 @@
+import {
+  additionalFormDefaultValues,
+  createContractApis,
+  DynamicAdditionalFormSection,
+  serviceContractBaseSchema,
+  SERVICE_CONTRACT_BILLING_CYCLES,
+  useCreateServiceContractMutation,
+  useFrmFormQuery,
+  useFrmFormsQuery,
+  type ServiceContractBaseFormValues,
+  type ServiceContractCreateBody,
+} from "@repo/contract";
+import {
+  Button,
+  ErrorState,
+  Form,
+  FormCheckbox,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  FormSelect,
+  FormTextInput,
+  showToast,
+  useForm,
+  zodResolver,
+  type Resolver,
+} from "@repo/ui";
+import { Loader2 } from "lucide-react";
+import { useEffect, useMemo, useRef } from "react";
+import { useWatch } from "react-hook-form";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { PageHeader } from "@service-offer/components/PageHeader";
+import { LilyUserCombobox } from "@service-offer/features/contracts/LilyUserCombobox";
+
+function billingCycleLabel(c: string): string {
+  return c.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (x) => x.toUpperCase());
+}
+
+function toCreateContractBody(v: ServiceContractBaseFormValues): ServiceContractCreateBody {
+  return {
+    customerUserId: v.customerUserId,
+    entityType: v.entityType,
+    entityId: v.entityId,
+    contractStartDate: v.contractStartDate,
+    contractEndDate: v.contractEndDate,
+    renew: v.renew,
+    billingCycle: v.billingCycle,
+    cancellationNoticePeriod: v.cancellationNoticePeriod,
+    additionalFormId: v.additionalFormId ?? null,
+  };
+}
+
+function parseServiceOfferId(param: string | undefined): number | undefined {
+  if (param == null || param === "") return undefined;
+  const n = Number(param);
+  if (!Number.isFinite(n) || n < 1) return undefined;
+  return n;
+}
+
+export function ServiceOfferContractCreatePage() {
+  const navigate = useNavigate();
+  const { serviceId: serviceIdParam } = useParams<{ serviceId: string }>();
+  const serviceOfferId = parseServiceOfferId(serviceIdParam);
+
+  const apis = useMemo(() => createContractApis(), []);
+  const formsQ = useFrmFormsQuery(apis);
+  const createMut = useCreateServiceContractMutation(apis);
+
+  const formOptions = useMemo(
+    () =>
+      (formsQ.data ?? []).map((f) => ({
+        value: String(f.id),
+        label: f.name,
+      })),
+    [formsQ.data],
+  );
+
+  const billingOptions = useMemo(
+    () =>
+      SERVICE_CONTRACT_BILLING_CYCLES.map((v) => ({
+        value: v,
+        label: billingCycleLabel(v),
+      })),
+    [],
+  );
+
+  const buildDefaults = useMemo(
+    () =>
+      (): ServiceContractBaseFormValues => ({
+        customerUserId: 0,
+        entityType: "SERVICE_OFFER",
+        entityId: serviceOfferId ?? 0,
+        contractStartDate: "",
+        contractEndDate: "",
+        renew: true,
+        billingCycle: "MONTHLY",
+        cancellationNoticePeriod: 30,
+        additionalFormId: null,
+        ...additionalFormDefaultValues(null),
+      }),
+    [serviceOfferId],
+  );
+
+  const form = useForm<ServiceContractBaseFormValues>({
+    defaultValues: buildDefaults(),
+    resolver: zodResolver(
+      serviceContractBaseSchema,
+    ) as unknown as Resolver<ServiceContractBaseFormValues>,
+    mode: "onBlur",
+  });
+
+  const { control, handleSubmit, reset } = form;
+  const additionalFormId = useWatch({ control, name: "additionalFormId" });
+  const additionalFormIdNum =
+    typeof additionalFormId === "number" && additionalFormId > 0 ? additionalFormId : null;
+  const frmQ = useFrmFormQuery(apis, additionalFormIdNum);
+  const frmTemplate =
+    additionalFormIdNum != null && frmQ.data?.id === additionalFormIdNum ? frmQ.data : null;
+
+  const lastMergedFrmId = useRef<number | null>(null);
+  useEffect(() => {
+    if (!frmTemplate?.id) {
+      lastMergedFrmId.current = null;
+      return;
+    }
+    const fid = frmTemplate.id;
+    if (lastMergedFrmId.current === fid) return;
+    lastMergedFrmId.current = fid;
+    const dyn = additionalFormDefaultValues(frmTemplate);
+    const cur = form.getValues();
+    reset(
+      {
+        ...cur,
+        ...dyn,
+      },
+      { keepDirtyValues: false },
+    );
+  }, [frmTemplate, form, reset]);
+
+  useEffect(() => {
+    if (serviceOfferId != null) {
+      form.setValue("entityId", serviceOfferId);
+    }
+  }, [serviceOfferId, form]);
+
+  const onCreate = handleSubmit(
+    async (values) => {
+      try {
+        await createMut.mutateAsync(toCreateContractBody(values));
+        showToast.success({ title: "Contract created" });
+        navigate(`/service-offer/${serviceOfferId}`, { replace: true });
+      } catch (e) {
+        showToast.error({
+          title: "Could not create contract",
+          description: e instanceof Error ? e.message : "Unknown error",
+        });
+      }
+    },
+    () => {
+      showToast.error({
+        title: "Check the form",
+        description: "Select a customer user and ensure dates are filled.",
+      });
+    },
+  );
+
+  if (serviceOfferId === undefined) {
+    return (
+      <div className="mx-auto max-w-6xl p-4 sm:p-6">
+        <ErrorState
+          variant="muted"
+          title="Invalid service id"
+          description="Check the URL or return to the service list."
+        >
+          <Link
+            to="/service-offer"
+            className="text-sm font-medium text-primary hover:underline"
+          >
+            Back to service offers
+          </Link>
+        </ErrorState>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+      <PageHeader
+        breadcrumbs={[
+          { label: "Service offers", to: "/service-offer" },
+          { label: "Service", to: `/service-offer/${serviceOfferId}` },
+          { label: "New contract" },
+        ]}
+        title="New contract"
+        description={
+          <>
+            Creates a Lily service contract for{" "}
+            <strong className="font-medium">SERVICE_OFFER</strong>{" "}
+            <span className="font-mono">#{serviceOfferId}</span>. Dynamic fields are stored in the
+            form for future API support; submit sends base contract fields only.
+          </>
+        }
+      />
+
+      <Form {...form}>
+        <form className="space-y-4" onSubmit={(e) => void onCreate(e)}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              control={form.control}
+              name="customerUserId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-foreground">
+                    Customer user <span className="text-destructive">*</span>
+                  </FormLabel>
+                  <FormControl>
+                    <LilyUserCombobox
+                      value={typeof field.value === "number" && field.value > 0 ? field.value : null}
+                      onChange={(id) => field.onChange(id)}
+                      invalid={Boolean(form.formState.errors.customerUserId)}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
+            />
+            <FormSelect
+              form={form}
+              name="billingCycle"
+              label="Billing cycle"
+              options={billingOptions}
+              required
+            />
+            <FormTextInput
+              form={form}
+              name="contractStartDate"
+              label="Start date"
+              type="date"
+              required
+            />
+            <FormTextInput
+              form={form}
+              name="contractEndDate"
+              label="End date"
+              type="date"
+              required
+            />
+            <FormTextInput
+              form={form}
+              name="cancellationNoticePeriod"
+              label="Cancellation notice (days)"
+              type="number"
+              inputMode="numeric"
+              required
+              min={0}
+            />
+            <FormSelect
+              form={form}
+              name="additionalFormId"
+              label="Additional form template (optional)"
+              options={formOptions}
+              placeholder="No additional form"
+              valueType="number"
+              disabled={formsQ.isLoading}
+            />
+          </div>
+          <FormCheckbox form={form} name="renew" label="Renewable contract" />
+
+          {formsQ.isError ? (
+            <p className="text-xs text-destructive">
+              Could not load form templates. Additional form list may be empty.
+            </p>
+          ) : null}
+
+          <DynamicAdditionalFormSection
+            form={form}
+            frmForm={frmTemplate}
+            title="Additional form (preview)"
+            description="Answers are collected locally; only contract metadata is submitted to the API today."
+          />
+
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={createMut.isPending}>
+              {createMut.isPending ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                  Creating…
+                </>
+              ) : (
+                "Create contract"
+              )}
+            </Button>
+            <Button type="button" variant="outline" asChild>
+              <Link to={`/service-offer/${serviceOfferId}`}>Cancel</Link>
+            </Button>
+          </div>
+        </form>
+      </Form>
+    </div>
+  );
+}

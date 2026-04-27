@@ -1,0 +1,268 @@
+import { ImageIcon, Upload, X } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type ReactNode,
+} from "react";
+import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
+import { cn } from "../../lib/utils";
+import { Button } from "../ui/button";
+import {
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "../ui/form";
+
+type FileValue = File | null;
+
+function useObjectUrl(file: File | null | undefined): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file || !file.type.startsWith("image/")) {
+      setUrl(null);
+      return;
+    }
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => {
+      URL.revokeObjectURL(u);
+    };
+  }, [file]);
+  return url;
+}
+
+type ImageDropzoneBodyProps = {
+  id: string;
+  file: FileValue;
+  onFileChange: (f: FileValue) => void;
+  accept: string;
+  maxFileSizeBytes: number;
+  disabled?: boolean;
+  dropzoneClassName?: string;
+  onValidationError: (message: string | null) => void;
+};
+
+function ImageDropzoneBody({
+  id,
+  file,
+  onFileChange,
+  accept,
+  maxFileSizeBytes,
+  disabled,
+  dropzoneClassName,
+  onValidationError,
+}: ImageDropzoneBodyProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const previewUrl = useObjectUrl(file);
+
+  const pickFile = useCallback(
+    (next: File | null) => {
+      onValidationError(null);
+      if (!next) {
+        onFileChange(null);
+        return;
+      }
+      if (next.size > maxFileSizeBytes) {
+        onValidationError(
+          `File is too large (max ${Math.round(maxFileSizeBytes / (1024 * 1024))} MB).`,
+        );
+        return;
+      }
+      onFileChange(next);
+    },
+    [maxFileSizeBytes, onFileChange, onValidationError],
+  );
+
+  const onInputChange = useCallback(
+    (e: ChangeEvent<HTMLInputElement>) => {
+      const f = e.target.files?.[0] ?? null;
+      pickFile(f);
+      e.target.value = "";
+    },
+    [pickFile],
+  );
+
+  const onDragOver = useCallback((e: DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  }, []);
+
+  const onDragEnter = useCallback((e: DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  }, []);
+
+  const onDragLeave = useCallback((e: DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  }, []);
+
+  const onDrop = useCallback(
+    (e: DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsDragging(false);
+      if (disabled) return;
+      const f = e.dataTransfer.files?.[0] ?? null;
+      pickFile(f);
+    },
+    [disabled, pickFile],
+  );
+
+  return (
+    <div className="space-y-2">
+      <input
+        ref={inputRef}
+        id={id}
+        type="file"
+        accept={accept}
+        className="sr-only"
+        disabled={disabled}
+        onChange={onInputChange}
+      />
+      <div
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
+        onClick={() => !disabled && inputRef.current?.click()}
+        onDragOver={onDragOver}
+        onDragEnter={onDragEnter}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+        className={cn(
+          "relative flex min-h-[140px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-input bg-muted/30 px-4 py-6 text-center transition-colors",
+          isDragging && "border-primary bg-primary/5",
+          disabled && "cursor-not-allowed opacity-60",
+          dropzoneClassName,
+        )}
+      >
+        {previewUrl ? (
+          <div className="relative w-full max-w-full">
+            <img
+              src={previewUrl}
+              alt=""
+              className="mx-auto max-h-40 w-auto max-w-full rounded-md object-contain"
+            />
+            {!disabled ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="secondary"
+                className="absolute right-1 top-1 size-8"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  pickFile(null);
+                }}
+                aria-label="Remove image"
+              >
+                <X className="size-4" />
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            <div className="flex size-10 items-center justify-center rounded-full bg-muted">
+              {isDragging ? (
+                <Upload className="size-5 text-primary" />
+              ) : (
+                <ImageIcon className="size-5 text-muted-foreground" />
+              )}
+            </div>
+            <div className="text-sm text-foreground">
+              <span className="font-medium">Drag and drop</span>
+              <span className="text-muted-foreground"> or click to choose</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Images only{accept !== "image/*" ? ` (${accept})` : ""}
+            </p>
+          </>
+        )}
+      </div>
+      {file ? (
+        <p className="truncate text-center text-xs text-muted-foreground">
+          {file.name}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export type FormImageInputProps<T extends FieldValues> = {
+  form: UseFormReturn<T>;
+  name: Path<T>;
+  label: ReactNode;
+  accept?: string;
+  /** Default 10 MiB */
+  maxFileSizeBytes?: number;
+  wrapperClassName?: string;
+  labelClassName?: string;
+  dropzoneClassName?: string;
+  disabled?: boolean;
+  required?: boolean;
+};
+
+export function FormImageInput<T extends FieldValues>({
+  form,
+  name,
+  label,
+  accept = "image/*",
+  maxFileSizeBytes = 10 * 1024 * 1024,
+  wrapperClassName,
+  labelClassName,
+  dropzoneClassName,
+  disabled,
+  required,
+}: FormImageInputProps<T>) {
+  const id = useId();
+
+  return (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => (
+        <FormItem className={cn(wrapperClassName)}>
+          <FormLabel className={cn("text-foreground", labelClassName)}>
+            {label}
+            {required ? <span className="text-destructive"> *</span> : null}
+          </FormLabel>
+          <FormControl>
+            <ImageDropzoneBody
+              id={id}
+              file={(field.value as FileValue) ?? null}
+              onFileChange={(f) => {
+                field.onChange(f);
+              }}
+              accept={accept}
+              maxFileSizeBytes={maxFileSizeBytes}
+              disabled={disabled}
+              dropzoneClassName={dropzoneClassName}
+              onValidationError={(msg) => {
+                if (msg) {
+                  form.setError(name, { type: "validate", message: msg });
+                } else {
+                  form.clearErrors(name);
+                }
+              }}
+            />
+          </FormControl>
+          <FormMessage className="text-xs" />
+        </FormItem>
+      )}
+    />
+  );
+}

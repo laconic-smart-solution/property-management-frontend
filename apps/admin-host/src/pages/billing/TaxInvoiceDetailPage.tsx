@@ -1,18 +1,42 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
   type TaxInvoiceDetail,
   type TaxInvoiceImageNote,
   getTaxInvoiceById,
   getTaxInvoiceImageNotes,
+  patchTaxInvoiceStatus,
+  postTaxInvoiceImageNote,
 } from "@/shared/api/lily-tax-invoice-api";
+import { uploadLilyImageFile } from "@/shared/api/lily-image-client";
+import { PaymentProofImage } from "@/pages/billing/PaymentProofImage";
 import { mapTaxInvoiceDetailToFormValues } from "@/pages/billing/tax-invoice-detail-mapper";
+import {
+  formatTaxInvoiceEntitySummary,
+  isTaxInvoiceEntityType,
+  TAX_INVOICE_ENTITY_TYPE_LABEL,
+} from "@/pages/billing/tax-invoice-entity";
 import { InvoicePreview } from "@/features/billing/component/Invoice";
 import { PageHeader } from "@/components/shell/PageHeader";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
-import { Button, cn, Skeleton } from "@repo/ui";
-import { ArrowLeft } from "lucide-react";
+import {
+  Button,
+  cn,
+  Form,
+  FormImageInput,
+  FormTextarea,
+  showToast,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  useForm,
+} from "@repo/ui";
+import { ArrowLeft, Loader2 } from "lucide-react";
 
 function statusBadgeClass(status: string | null | undefined) {
   const s = status ?? "";
@@ -62,6 +86,134 @@ function MetaBlock({
   );
 }
 
+const manualPaymentFormSchema = z
+  .object({
+    file: z.instanceof(File).nullable(),
+    note: z.string().optional(),
+  })
+  .refine(
+    (d) => d.file != null || Boolean(d.note?.trim()),
+    { message: "Add an image or a note (or both).", path: ["file"] },
+  );
+
+type ManualPaymentFormValues = z.infer<typeof manualPaymentFormSchema>;
+
+function canRecordManualPayment(status: string | null | undefined): boolean {
+  const s = status ?? "";
+  return s === "ISSUED" || s === "OVERDUE" || s === "PENDING";
+}
+
+function ManualPaymentProofList({ rows }: { rows: TaxInvoiceImageNote[] }) {
+  if (rows.length === 0) {
+    return (
+      <p className="rounded-lg border border-dashed border-stone-200 bg-stone-50/50 px-3 py-4 text-center text-sm text-stone-500">
+        No payment proof recorded yet. Use the &quot;Record payment&quot; tab to add a
+        transfer slip or note.
+      </p>
+    );
+  }
+  return (
+    <ul className="space-y-3">
+      {rows.map((row) => (
+        <li
+          key={row.id}
+          className="overflow-hidden rounded-lg border border-stone-200 bg-stone-50/80"
+        >
+          {row.imageUrl?.trim() ? (
+            <PaymentProofImage
+              imageUrl={row.imageUrl}
+              className="block border-b border-stone-200 bg-white"
+            />
+          ) : null}
+          {row.note?.trim() ? (
+            <p className="p-2 text-xs text-stone-800 whitespace-pre-wrap">
+              {row.note}
+            </p>
+          ) : null}
+          {row.createdAt ? (
+            <p className="px-2 pb-2 text-[10px] text-stone-500">
+              {formatIsoInstant(row.createdAt)}
+            </p>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TaxInvoiceManualPaymentForm({
+  taxInvoiceId,
+  onDone,
+}: {
+  taxInvoiceId: number;
+  onDone: () => Promise<void>;
+}) {
+  const form = useForm<ManualPaymentFormValues>({
+    resolver: zodResolver(manualPaymentFormSchema),
+    defaultValues: { file: null, note: "" },
+  });
+  const [pending, setPending] = useState(false);
+
+  return (
+    <Form {...form}>
+      <form
+        className="space-y-3"
+        onSubmit={form.handleSubmit(async (data) => {
+          setPending(true);
+          try {
+            let imageUrl: string | undefined;
+            if (data.file) {
+              imageUrl = await uploadLilyImageFile(
+                data.file,
+                "tax-invoice-payments",
+              );
+            }
+            const note = data.note?.trim() || undefined;
+            await postTaxInvoiceImageNote(taxInvoiceId, { imageUrl, note });
+            await patchTaxInvoiceStatus(taxInvoiceId, "PENDING");
+            showToast.success({
+              title: "Manual payment recorded",
+              description: "Invoice status is now PENDING for review.",
+            });
+            form.reset({ file: null, note: "" });
+            await onDone();
+          } catch (e: unknown) {
+            showToast.error({
+              title: "Could not save",
+              description: axiosErrorMessage(e, "Request failed"),
+            });
+          } finally {
+            setPending(false);
+          }
+        })}
+      >
+        <FormImageInput
+          form={form}
+          name="file"
+          label="Transfer slip (image)"
+          disabled={pending}
+        />
+        <FormTextarea
+          form={form}
+          name="note"
+          label="Note (optional if an image is added)"
+          disabled={pending}
+        />
+        <Button type="submit" className="w-full" disabled={pending}>
+          {pending ? (
+            <>
+              <Loader2 className="size-4 animate-spin" />
+              Saving…
+            </>
+          ) : (
+            "Record manual payment"
+          )}
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
 export function TaxInvoiceDetailPage() {
   const { invoiceId: invoiceIdParam } = useParams<{ invoiceId: string }>();
   const invoiceId = Number(invoiceIdParam);
@@ -76,6 +228,18 @@ export function TaxInvoiceDetailPage() {
     () => Number.isFinite(invoiceId) && invoiceId > 0,
     [invoiceId],
   );
+
+  const refreshAfterManual = useCallback(async () => {
+    if (!Number.isFinite(invoiceId) || invoiceId <= 0) return;
+    const d = await getTaxInvoiceById(invoiceId);
+    setDetail(d);
+    setPreviewValues(mapTaxInvoiceDetailToFormValues(d));
+    try {
+      setImageNotes(await getTaxInvoiceImageNotes(invoiceId));
+    } catch {
+      setImageNotes([]);
+    }
+  }, [invoiceId]);
 
   useEffect(() => {
     if (!validId) {
@@ -218,15 +382,26 @@ export function TaxInvoiceDetailPage() {
               value={formatIsoInstant(detail.paidAt ?? undefined)}
             />
             <MetaBlock
-              label="Booking"
+              label="Source"
               value={
-                detail.bookingId != null
-                  ? `Booking #${detail.bookingId}`
-                  : detail.document?.linkedBookingReference?.trim() ||
-                    detail.document?.linkedBookingId?.trim() ||
-                    "—"
+                detail.entityType != null && isTaxInvoiceEntityType(detail.entityType)
+                  ? `${TAX_INVOICE_ENTITY_TYPE_LABEL[detail.entityType]} · id ${detail.entityId ?? "—"}`
+                  : formatTaxInvoiceEntitySummary(detail.entityType, detail.entityId ?? null, {
+                      bookingId: detail.bookingId,
+                      linkedBookingReference: detail.document?.linkedBookingReference,
+                    })
               }
             />
+            {detail.entityType === "SERVICE_OFFER" &&
+            detail.entityId != null &&
+            detail.entityId > 0 ? (
+              <Link
+                to={`/service-offer/${detail.entityId}`}
+                className="inline-block text-sm font-medium text-primary hover:underline"
+              >
+                Open service offer
+              </Link>
+            ) : null}
             {detail.paymentProvider ? (
               <MetaBlock label="Payment provider" value={detail.paymentProvider} />
             ) : null}
@@ -238,44 +413,43 @@ export function TaxInvoiceDetailPage() {
               />
             ) : null}
           </div>
-          {imageNotes.length > 0 ? (
+          {canRecordManualPayment(detail.status) ? (
+            <div className="border-t border-stone-100 pt-3">
+              <Tabs defaultValue="record" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="record" className="text-xs sm:text-sm">
+                    Record payment
+                  </TabsTrigger>
+                  <TabsTrigger value="proof" className="text-xs sm:text-sm">
+                    Payment proof
+                    {imageNotes.length > 0 ? (
+                      <span className="ml-1.5 rounded-full bg-stone-200 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700">
+                        {imageNotes.length}
+                      </span>
+                    ) : null}
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="record" className="mt-3 space-y-2">
+                  <p className="text-xs text-stone-500">
+                    Upload a transfer slip (drag-and-drop or click) and/or a note.
+                    Status becomes PENDING for review.
+                  </p>
+                  <TaxInvoiceManualPaymentForm
+                    taxInvoiceId={detail.id}
+                    onDone={refreshAfterManual}
+                  />
+                </TabsContent>
+                <TabsContent value="proof" className="mt-3">
+                  <ManualPaymentProofList rows={imageNotes} />
+                </TabsContent>
+              </Tabs>
+            </div>
+          ) : imageNotes.length > 0 ? (
             <div className="space-y-2 border-t border-stone-100 pt-3">
               <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">
                 Manual payment proof
               </div>
-              <ul className="space-y-3">
-                {imageNotes.map((row) => (
-                  <li
-                    key={row.id}
-                    className="overflow-hidden rounded-lg border border-stone-200 bg-stone-50/80"
-                  >
-                    {row.imageUrl?.trim() ? (
-                      <a
-                        href={row.imageUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="block border-b border-stone-200 bg-white"
-                      >
-                        <img
-                          src={row.imageUrl}
-                          alt=""
-                          className="max-h-40 w-full object-contain"
-                        />
-                      </a>
-                    ) : null}
-                    {row.note?.trim() ? (
-                      <p className="p-2 text-xs text-stone-800 whitespace-pre-wrap">
-                        {row.note}
-                      </p>
-                    ) : null}
-                    {row.createdAt ? (
-                      <p className="px-2 pb-2 text-[10px] text-stone-500">
-                        {formatIsoInstant(row.createdAt)}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+              <ManualPaymentProofList rows={imageNotes} />
             </div>
           ) : null}
         </aside>

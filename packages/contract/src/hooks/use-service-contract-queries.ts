@@ -1,0 +1,69 @@
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import type { ContractApis } from "../api/create-contract-apis";
+import { contractQueryKeys } from "../lib/contract-query-keys";
+import type {
+  ServiceContractCreateBody,
+  ServiceContractPageRequest,
+  ServiceContractUpdateBody,
+} from "../types";
+
+export function useServiceContractsPageableQuery(
+  apis: ContractApis,
+  body: ServiceContractPageRequest,
+) {
+  return useQuery({
+    queryKey: contractQueryKeys.serviceContractsPage(body),
+    queryFn: () => apis.listContractsPageable(body),
+  });
+}
+
+export function useServiceContractQuery(apis: ContractApis, id: number | null | undefined) {
+  return useQuery({
+    queryKey: contractQueryKeys.serviceContract(id),
+    queryFn: () => apis.getContract(id!),
+    enabled: id != null && id > 0,
+  });
+}
+
+function invalidateAllServiceContractLists(qc: QueryClient) {
+  void qc.invalidateQueries({
+    queryKey: [...contractQueryKeys.root, "service-contracts-page"],
+  });
+}
+
+export function useCreateServiceContractMutation(apis: ContractApis) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ServiceContractCreateBody) => apis.createContract(body),
+    onSuccess: () => {
+      invalidateAllServiceContractLists(qc);
+    },
+  });
+}
+
+export function useUpdateServiceContractMutation(apis: ContractApis) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { id: number; body: ServiceContractUpdateBody }) =>
+      apis.updateContract(args.id, args.body),
+    onSuccess: (_data, variables) => {
+      invalidateAllServiceContractLists(qc);
+      void qc.invalidateQueries({ queryKey: contractQueryKeys.serviceContract(variables.id) });
+    },
+  });
+}
+
+export function useDeleteServiceContractMutation(apis: ContractApis) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => apis.deleteContract(id),
+    onSuccess: () => {
+      invalidateAllServiceContractLists(qc);
+    },
+  });
+}

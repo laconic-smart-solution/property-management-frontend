@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { showToast } from "@repo/ui";
+import type { LilySvoListPageableBody } from "@service-offer/shared/api/svo-lily-api";
 import { svoServiceOfferService } from "@service-offer/shared/services/svo-service-offer.service";
 import type { SvoFormScalarPayload } from "@service-offer/shared/services/svo-service-offer-payload";
 import { svoQueryKeys } from "./svo-query-keys";
@@ -9,6 +10,16 @@ export function useSvoServiceOffers() {
   return useQuery({
     queryKey: svoQueryKeys.list(),
     queryFn: () => svoServiceOfferService.list(),
+  });
+}
+
+/** Server-paged list (`POST .../service-offers/pageable`). */
+export function useSvoServiceOffersPage(body: LilySvoListPageableBody) {
+  return useQuery({
+    queryKey: svoQueryKeys.listPage(body),
+    queryFn: () => svoServiceOfferService.listPage(body),
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 }
 
@@ -46,6 +57,7 @@ export function useSvoCreateServiceOffer() {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: svoQueryKeys.list() });
+      void qc.invalidateQueries({ queryKey: [...svoQueryKeys.all, "list-page"] });
       showToast.success({ title: "Service created" });
     },
     onError: (e) => {
@@ -93,6 +105,7 @@ export function useSvoUpdateServiceOffer() {
     },
     onSuccess: (_data, variables) => {
       void qc.invalidateQueries({ queryKey: svoQueryKeys.list() });
+      void qc.invalidateQueries({ queryKey: [...svoQueryKeys.all, "list-page"] });
       void qc.invalidateQueries({ queryKey: svoQueryKeys.detail(variables.id) });
       showToast.success({ title: "Service updated" });
     },
@@ -111,6 +124,7 @@ export function useSvoDeleteServiceOffer() {
     mutationFn: (id: string) => svoServiceOfferService.remove(id),
     onSuccess: (_d, id) => {
       void qc.invalidateQueries({ queryKey: svoQueryKeys.list() });
+      void qc.invalidateQueries({ queryKey: [...svoQueryKeys.all, "list-page"] });
       void qc.invalidateQueries({ queryKey: svoQueryKeys.detail(id) });
       showToast.success({ title: "Service deleted" });
     },

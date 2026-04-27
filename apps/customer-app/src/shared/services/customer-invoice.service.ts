@@ -3,11 +3,9 @@ import { customerInvoiceClient } from "@customer-app/shared/api/customer-invoice
 import {
   type CustomerInvoice,
   type CustomerInvoiceCheckoutResponse,
-  type CustomerInvoicePageData,
   type CustomerInvoiceStatus,
   type CustomerPaymentReceipt,
   type InvoiceApiEnvelope,
-  type TaxInvoiceImageNote,
   isPostIssueTaxInvoiceStatus,
 } from "@customer-app/shared/types/customer-invoice.types";
 
@@ -27,18 +25,11 @@ type TaxInvoiceDetailDto = {
   status?: string;
   organizationId?: number;
   bookingId?: number;
-  seller?: {
-    companyName?: string;
-  };
   document?: {
     documentDate?: string;
     taxInvoiceNumber?: string;
     linkedBookingReference?: string;
     linkedBookingId?: string;
-  };
-  remarks?: {
-    paymentInstructionTh?: string;
-    bankAccountDetails?: string;
   };
   subtotal?: number;
   beforeVat?: number;
@@ -50,40 +41,28 @@ type TaxInvoiceDetailDto = {
   paidAt?: string;
 };
 
-type ImageFileUploadResponse = {
-  originalFileName?: string;
-  storedFileName?: string;
-  relativePath?: string;
-  fileUrl?: string;
+/** `InvcInvoiceCheckoutResponse` in api-docs (Payni session). */
+type InvoiceCheckoutResponseDto = {
+  transactionId?: string;
+  redirectUrl?: string;
 };
+
+/** Lily JSON may use camelCase or snake_case for Payni fields (see `TaxInvoiceDetailDto` in api-docs). */
+function pickPayniString(
+  d: TaxInvoiceDetailDto,
+  camel: "payniTransactionId" | "payniRedirectUrl",
+  snake: "payni_transaction_id" | "payni_redirect_url",
+): string {
+  const raw = d as Record<string, unknown>;
+  const a = d[camel];
+  const b = raw[snake];
+  if (typeof a === "string" && a.trim()) return a.trim();
+  if (typeof b === "string" && b.trim()) return b.trim();
+  return "";
+}
 
 const DEFAULT_CURRENCY = "THB";
 const nowIso = () => new Date().toISOString();
-
-function paymentBlurbFromDetail(d: TaxInvoiceDetailDto): string {
-  const a = d.remarks?.paymentInstructionTh?.trim() ?? "";
-  const b = d.remarks?.bankAccountDetails?.trim() ?? "";
-  return [a, b].filter(Boolean).join("\n\n");
-}
-
-function mapDetailToPageData(d: TaxInvoiceDetailDto): CustomerInvoicePageData {
-  const inv = mapDetailToCustomerInvoice(d);
-  return {
-    id: inv.id,
-    status: inv.status,
-    invoiceNumber: inv.invoiceNumber,
-    documentDate: inv.bookingDate,
-    bookingReference: inv.bookingReference,
-    amount: inv.amount,
-    currencyCode: inv.currencyCode,
-    paidAt: inv.paidAt,
-    paymentProvider: inv.paymentProvider,
-    payniRedirectUrl: inv.payniRedirectUrl,
-    invoicePdfUrl: inv.invoicePdfUrl,
-    sellerDisplayName: d.seller?.companyName?.trim() || "—",
-    paymentBlurb: paymentBlurbFromDetail(d),
-  };
-}
 
 function mapDetailToCustomerInvoice(d: TaxInvoiceDetailDto): CustomerInvoice {
   const documentDate = d.document?.documentDate?.trim() ?? "";
@@ -105,8 +84,8 @@ function mapDetailToCustomerInvoice(d: TaxInvoiceDetailDto): CustomerInvoice {
     currencyCode: DEFAULT_CURRENCY,
     status: (d.status as CustomerInvoiceStatus) ?? "ISSUED",
     paymentProvider: d.paymentProvider?.trim() ?? "",
-    payniTransactionId: d.payniTransactionId?.trim() ?? "",
-    payniRedirectUrl: d.payniRedirectUrl?.trim() ?? "",
+    payniTransactionId: pickPayniString(d, "payniTransactionId", "payni_transaction_id"),
+    payniRedirectUrl: pickPayniString(d, "payniRedirectUrl", "payni_redirect_url"),
     paidAt: d.paidAt?.trim() ? d.paidAt : null,
     invoicePdfUrl: "",
   };
@@ -129,62 +108,61 @@ async function getTaxInvoiceDetail(id: number): Promise<TaxInvoiceDetailDto> {
   return res.data.data;
 }
 
-async function listTaxInvoiceImageNotes(
-  taxInvoiceId: number,
-): Promise<TaxInvoiceImageNote[]> {
-  const res = await customerInvoiceClient.get<
-    InvoiceApiEnvelope<TaxInvoiceImageNote[]>
-  >(`/billing/tax-invoices/${taxInvoiceId}/image-notes`);
-  const rows = res.data.data ?? [];
-  return rows.map((r) => ({
-    id: r.id,
-    taxInvoiceId: r.taxInvoiceId,
-    imageUrl: r.imageUrl?.trim() ?? "",
-    note: r.note?.trim() ?? "",
-    createdAt: r.createdAt,
-    updatedAt: r.updatedAt,
-  }));
-}
-
-async function uploadImageFile(
-  file: File,
-  folderPath?: string,
-): Promise<string> {
-  const form = new FormData();
-  form.append("file", file);
-  const res = await customerInvoiceClient.post<
-    InvoiceApiEnvelope<ImageFileUploadResponse>
-  >(`/image/file${folderPath?.trim() ? `?folderPath=${encodeURIComponent(folderPath)}` : ""}`, form, {
-    headers: { "Content-Type": "multipart/form-data" },
-  });
-  const url = res.data.data?.fileUrl?.trim();
-  if (!url) {
-    throw new Error(res.data.message || "Image upload did not return a URL");
+function mapCheckoutApiData(
+  data: unknown,
+): CustomerInvoiceCheckoutResponse {
+  if (data == null || typeof data !== "object") {
+    return { transactionId: "", redirectUrl: "" };
   }
-  return url;
-}
-
-async function createTaxInvoiceImageNote(
-  taxInvoiceId: number,
-  body: { imageUrl: string; note: string },
-): Promise<TaxInvoiceImageNote> {
-  const res = await customerInvoiceClient.post<
-    InvoiceApiEnvelope<TaxInvoiceImageNote>
-  >(`/billing/tax-invoices/${taxInvoiceId}/image-notes`, {
-    ...(body.imageUrl.trim() ? { imageUrl: body.imageUrl.trim() } : {}),
-    ...(body.note.trim() ? { note: body.note.trim() } : {}),
-  });
-  const row = res.data.data;
-  if (!row) {
-    throw new Error(res.data.message || "Failed to save payment note");
+  const o = data as Record<string, unknown>;
+  if (
+    o.transactionId != null ||
+    o.redirectUrl != null ||
+    o.transaction_id != null ||
+    o.redirect_url != null
+  ) {
+    const d = data as InvoiceCheckoutResponseDto & Record<string, unknown>;
+    const tx =
+      (typeof d.transactionId === "string" && d.transactionId) ||
+      (typeof o.transaction_id === "string" && o.transaction_id) ||
+      "";
+    const url =
+      (typeof d.redirectUrl === "string" && d.redirectUrl) ||
+      (typeof o.redirect_url === "string" && o.redirect_url) ||
+      "";
+    if (tx.trim() || url.trim()) {
+      return { transactionId: tx.trim(), redirectUrl: url.trim() };
+    }
   }
+  if ("id" in data && typeof (data as TaxInvoiceDetailDto).id === "number") {
+    const d = data as TaxInvoiceDetailDto;
+    return {
+      transactionId: pickPayniString(
+        d,
+        "payniTransactionId",
+        "payni_transaction_id",
+      ),
+      redirectUrl: pickPayniString(
+        d,
+        "payniRedirectUrl",
+        "payni_redirect_url",
+      ),
+    };
+  }
+  const raw = data as Record<string, unknown>;
+  const tx = [
+    raw.payniTransactionId,
+    raw.payni_transaction_id,
+    raw.transactionId,
+  ].find((v) => typeof v === "string" && v.trim().length > 0);
+  const url = [
+    raw.payniRedirectUrl,
+    raw.payni_redirect_url,
+    raw.redirectUrl,
+  ].find((v) => typeof v === "string" && v.trim().length > 0);
   return {
-    id: row.id,
-    taxInvoiceId: row.taxInvoiceId,
-    imageUrl: row.imageUrl?.trim() ?? "",
-    note: row.note?.trim() ?? "",
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
+    transactionId: typeof tx === "string" ? tx.trim() : "",
+    redirectUrl: typeof url === "string" ? url.trim() : "",
   };
 }
 
@@ -236,58 +214,6 @@ export const customerInvoiceService = {
     }
   },
 
-  getPageDataByBookingId: async (
-    bookingId: number,
-  ): Promise<CustomerInvoicePageData | undefined> => {
-    try {
-      const listId = await findPostIssueListItemId(bookingId);
-      if (listId == null) return undefined;
-      const detail = await getTaxInvoiceDetail(listId);
-      if (!isPostIssueTaxInvoiceStatus(detail.status)) return undefined;
-      return mapDetailToPageData(detail);
-    } catch (error: unknown) {
-      if (axios.isAxiosError(error) && error.response?.status === 404) {
-        return undefined;
-      }
-      throw error;
-    }
-  },
-
-  listImageNotes: listTaxInvoiceImageNotes,
-
-  uploadImageFile,
-
-  createTaxInvoiceImageNote,
-
-  /**
-   * Upload proof image (optional if note-only), create image-note row, set invoice to PENDING.
-   */
-  submitManualPaymentProof: async (params: {
-    taxInvoiceId: number;
-    file: File | null;
-    note: string;
-  }): Promise<{ invoice: CustomerInvoice; imageNote: TaxInvoiceImageNote }> => {
-    const { taxInvoiceId, file, note } = params;
-    const trimmed = note.trim();
-    if (!file && !trimmed) {
-      throw new Error("Add a transfer slip image or a note (or both).");
-    }
-    let imageUrl = "";
-    if (file) {
-      imageUrl = await uploadImageFile(file, "tax-invoice-payments");
-    }
-    const imageNote = await createTaxInvoiceImageNote(taxInvoiceId, {
-      imageUrl,
-      note: trimmed,
-    });
-    await customerInvoiceClient.patch<InvoiceApiEnvelope<unknown>>(
-      `/billing/tax-invoices/${taxInvoiceId}/status`,
-      { status: "PENDING" },
-    );
-    const detail = await getTaxInvoiceDetail(taxInvoiceId);
-    return { invoice: mapDetailToCustomerInvoice(detail), imageNote };
-  },
-
   getMyReceiptByBookingId: async (
     bookingId: number,
   ): Promise<CustomerPaymentReceipt | undefined> => {
@@ -305,24 +231,27 @@ export const customerInvoiceService = {
     }
   },
 
-  /** Returns Payni redirect from current tax-invoice detail (no separate checkout route in API). */
+  /**
+   * Payni checkout: `PATCH /api/v1/billing/tax-invoices/{taxInvoiceId}/checkout`
+   * (see `InvcInvoiceCheckoutResponse` in api-docs: `transactionId`, `redirectUrl`).
+   */
   checkoutMine: async (
     invoiceId: number,
   ): Promise<CustomerInvoiceCheckoutResponse> => {
-    const detail = await getTaxInvoiceDetail(invoiceId);
-    return {
-      transactionId: detail.payniTransactionId?.trim() ?? "",
-      redirectUrl: detail.payniRedirectUrl?.trim() ?? "",
-    };
+    const res = await customerInvoiceClient.patch<
+      InvoiceApiEnvelope<InvoiceCheckoutResponseDto>
+    >(`/billing/tax-invoices/${invoiceId}/checkout`, {});
+    return mapCheckoutApiData(res.data.data);
   },
 
-  updateInvoiceStatus: async (
-    invoiceId: number,
-    status: CustomerInvoiceStatus,
-  ): Promise<CustomerInvoice> => {
+  /**
+   * `PATCH /api/v1/billing/tax-invoices/{id}/status` with `UpdateTaxInvoiceStatusRequest`
+   * (`status: "PAID"`). Temporary path until online payment (Payni) is integrated end-to-end.
+   */
+  setMineToPaid: async (invoiceId: number): Promise<CustomerInvoice> => {
     await customerInvoiceClient.patch<InvoiceApiEnvelope<unknown>>(
       `/billing/tax-invoices/${invoiceId}/status`,
-      { status },
+      { status: "PAID" },
     );
     const detail = await getTaxInvoiceDetail(invoiceId);
     return mapDetailToCustomerInvoice(detail);

@@ -32,10 +32,12 @@ function formatThb(n: number): string {
 
 export function ServiceOfferCard({
   service,
+  onView,
   onEdit,
   onDelete,
 }: {
   service: SvoServiceOffer;
+  onView: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -64,7 +66,8 @@ export function ServiceOfferCard({
               <MoreVertical className="size-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40">
+          <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuItem onSelect={onView}>View details</DropdownMenuItem>
             <DropdownMenuItem onSelect={onEdit}>Edit</DropdownMenuItem>
             <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={onDelete}>
               Delete

@@ -9,6 +9,13 @@ import {
   postTaxInvoicesPageable,
 } from "@/shared/api/lily-tax-invoice-api";
 import {
+  formatTaxInvoiceEntitySummary,
+  isTaxInvoiceEntityType,
+  TAX_INVOICE_ENTITY_TYPE_LABEL,
+  taxInvoiceEntityBadgeClass,
+  type TaxInvoiceEntityType,
+} from "@/pages/billing/tax-invoice-entity";
+import {
   Button,
   Dialog,
   DialogContent,
@@ -75,6 +82,7 @@ export function BillingInvoicesPage() {
   const [savingId, setSavingId] = useState<number | null>(null);
   const [statusModalRow, setStatusModalRow] = useState<TaxInvoiceListItem | null>(null);
   const [statusModalValue, setStatusModalValue] = useState<TaxInvoiceStatusValue>("PENDING");
+  const [sourceFilter, setSourceFilter] = useState<"all" | TaxInvoiceEntityType>("all");
 
   const loadInvoices = useCallback(
     async (opts: { silent?: boolean } = {}) => {
@@ -88,7 +96,9 @@ export function BillingInvoicesPage() {
         pageSize,
         sortBy: "documentDate",
         sortOrder: "DESC",
-        filter: {},
+        filter: {
+          ...(sourceFilter !== "all" ? { entityType: sourceFilter } : {}),
+        },
       });
       setRows(data);
       setTotalPages(Math.max(1, Number(meta?.totalPages ?? 1)));
@@ -96,7 +106,7 @@ export function BillingInvoicesPage() {
         setLoading(false);
       }
     },
-    [page, pageSize],
+    [page, pageSize, sourceFilter],
   );
 
   useEffect(() => {
@@ -115,6 +125,10 @@ export function BillingInvoicesPage() {
       mounted = false;
     };
   }, [loadInvoices]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [sourceFilter]);
 
   async function saveStatus(row: TaxInvoiceListItem, nextStatus: TaxInvoiceStatusValue) {
     if (nextStatus === (row.status ?? "")) {
@@ -181,7 +195,8 @@ export function BillingInvoicesPage() {
               <th className="px-3 py-2">Date</th>
               <th className="px-3 py-2">Customer</th>
               <th className="px-3 py-2">Amount</th>
-              <th className="px-3 py-2">Booking</th>
+              <th className="px-3 py-2">Source</th>
+              <th className="px-3 py-2">Linked entity</th>
               <th className="px-3 py-2">Status</th>
               <th className="px-3 py-2 text-right">Actions</th>
             </tr>
@@ -197,9 +212,38 @@ export function BillingInvoicesPage() {
                   {row.customerName?.trim() || "—"}
                 </td>
                 <td className="px-3 py-2 tabular-nums">{formatMoneyThb(row.grandTotal)}</td>
-                <td className="max-w-[160px] truncate px-3 py-2 text-muted-foreground" title={row.linkedBookingReference ?? ""}>
-                  {row.linkedBookingReference?.trim() ||
-                    (row.bookingId != null ? `Booking #${row.bookingId}` : "—")}
+                <td className="px-3 py-2">
+                  {row.entityType != null && isTaxInvoiceEntityType(row.entityType) ? (
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${taxInvoiceEntityBadgeClass(
+                        row.entityType,
+                      )}`}
+                    >
+                      {TAX_INVOICE_ENTITY_TYPE_LABEL[row.entityType]}
+                    </span>
+                  ) : row.bookingId != null ? (
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${taxInvoiceEntityBadgeClass(
+                        "CUSTOMER_BOOKING",
+                      )}`}
+                    >
+                      {TAX_INVOICE_ENTITY_TYPE_LABEL.CUSTOMER_BOOKING}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </td>
+                <td
+                  className="max-w-[200px] truncate px-3 py-2 text-muted-foreground"
+                  title={formatTaxInvoiceEntitySummary(row.entityType, row.entityId ?? null, {
+                    bookingId: row.bookingId,
+                    linkedBookingReference: row.linkedBookingReference,
+                  })}
+                >
+                  {formatTaxInvoiceEntitySummary(row.entityType, row.entityId ?? null, {
+                    bookingId: row.bookingId,
+                    linkedBookingReference: row.linkedBookingReference,
+                  })}
                 </td>
                 <td className="px-3 py-2">
                   <span
@@ -251,11 +295,24 @@ export function BillingInvoicesPage() {
         <PageHeader
           breadcrumbs={[{ label: "Billing & Payment" }]}
           title="Tax invoices"
-          description="Lily e‑tax invoice records: issue date, customer, amount, and status."
+          description="Lily e‑tax invoices linked to a customer booking or a service offer (entityType + entityId)."
         />
         <Button asChild className="shrink-0">
           <Link to="/billing/tax-invoice/new">Create tax invoice</Link>
         </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-muted-foreground">Source:</span>
+        <select
+          className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
+          value={sourceFilter}
+          onChange={(e) => setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType)}
+          aria-label="Filter by invoice source"
+        >
+          <option value="all">All sources</option>
+          <option value="CUSTOMER_BOOKING">Customer booking</option>
+          <option value="SERVICE_OFFER">Service offer</option>
+        </select>
       </div>
       <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
         {content}

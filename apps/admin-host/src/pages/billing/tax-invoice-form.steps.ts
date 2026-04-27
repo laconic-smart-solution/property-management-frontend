@@ -13,7 +13,7 @@ export const TAX_INVOICE_STEP_META: { title: string; description: string }[] = [
   },
   {
     title: "Document",
-    description: "Titles, document date, and tax invoice number",
+    description: "Entity link, titles, document date, and tax invoice number",
   },
   {
     title: "Line items",
@@ -44,6 +44,8 @@ export const TAX_INVOICE_STEP_FIELD_PATHS: readonly FieldPath<TaxInvoiceFormValu
   ],
   ["customer.name", "customer.taxId", "customer.address", "customer.phone"],
   [
+    "entityType",
+    "entityId",
     "document.documentTitleTh",
     "document.documentTitleEn",
     "document.documentDate",

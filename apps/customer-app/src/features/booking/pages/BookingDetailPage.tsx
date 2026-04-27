@@ -41,7 +41,11 @@ import {
   useMyCustomerBooking,
 } from "@customer-app/shared/queries/customer-booking.query";
 import { BookingInvoiceSection } from "@customer-app/features/booking/components/BookingInvoiceSection";
-import { useMyBookingInvoice } from "@customer-app/shared/queries/customer-invoice.query";
+import {
+  useCheckoutMyInvoice,
+  useConfirmMyInvoicePaid,
+  useMyBookingInvoice,
+} from "@customer-app/shared/queries/customer-invoice.query";
 
 function statusBadgeClass(status: CustomerBooking["status"]): string {
   switch (status) {
@@ -101,6 +105,8 @@ export function BookingDetailPage() {
       ? bookingNumericId
       : undefined;
   const invoiceQuery = useMyBookingInvoice(resolvedBookingId);
+  const checkoutInvoiceMutation = useCheckoutMyInvoice();
+  const confirmInvoicePaidMutation = useConfirmMyInvoicePaid();
 
   if (loading) {
     return (
@@ -150,28 +156,16 @@ export function BookingDetailPage() {
 
   const b = booking;
   const statusLabel = customerStatusLabel(b.status).toUpperCase();
-  const statusAllowsManageUI =
-    b.status === "PENDING_APPROVAL" ||
-    b.status === "APPROVED" ||
-    b.status === "CONFIRMED";
+  const statusAllowsManageUI = b.status === "PENDING_APPROVAL";
   const refDisplay = b.booking_reference || b.id;
   const invoice = invoiceQuery.data;
-  const invoicePendingForGate =
-    b.status === "CONFIRMED" && invoiceQuery.isPending;
-  const invoiceErrorForGate = b.status === "CONFIRMED" && invoiceQuery.isError;
   const canRequestChanges = canCustomerModifyOrCancelBooking({
     status: b.status,
     bookingDate: b.booking_date,
-    invoice,
-    invoicePending: invoicePendingForGate,
-    invoiceError: invoiceErrorForGate,
   });
   const manageBlockReason = customerModifyCancelBlockedReason({
     status: b.status,
     bookingDate: b.booking_date,
-    invoice,
-    invoicePending: invoicePendingForGate,
-    invoiceError: invoiceErrorForGate,
   });
 
   const space = spaceQuery.data;
@@ -242,6 +236,8 @@ export function BookingDetailPage() {
                   bookingId={b.id}
                   invoice={invoice}
                   invoiceLoading={invoiceQuery.isPending}
+                  checkoutInvoiceMutation={checkoutInvoiceMutation}
+                  confirmInvoicePaidMutation={confirmInvoicePaidMutation}
                   variant="popover"
                 />
               </PopoverContent>
