@@ -4,10 +4,11 @@ import {
   type ServiceContractDto,
   type ServiceContractPageRequest,
 } from "@repo/contract";
-import { Button } from "@repo/ui";
-import { FileText, Loader2, Plus, RefreshCw } from "lucide-react";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
+import { Eye, FileText, Loader2, MoreHorizontal, Plus, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { taxInvoiceNewSearchParams } from "@service-offer/features/contracts/tax-invoice-contract-link";
 import { SvoPaginationBar } from "@service-offer/features/service-offer/components/SvoPaginationBar";
 
 export function ServiceOfferContractTab({ serviceOfferId }: { serviceOfferId: number }) {
@@ -95,7 +96,7 @@ export function ServiceOfferContractTab({ serviceOfferId }: { serviceOfferId: nu
         </p>
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-background shadow-sm">
-          <ContractRows items={items} />
+          <ContractRows items={items} serviceOfferId={serviceOfferId} />
           <SvoPaginationBar
             pageNumber={pageNumber}
             pageSize={pageSize}
@@ -114,7 +115,58 @@ export function ServiceOfferContractTab({ serviceOfferId }: { serviceOfferId: nu
   );
 }
 
-function ContractRows({ items }: { items: ServiceContractDto[] }) {
+function ContractRowActionsPopover({
+  c,
+  serviceOfferId,
+}: {
+  c: ServiceContractDto;
+  serviceOfferId: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const detailTo = `/service-offer/${serviceOfferId}/contracts/${c.id}`;
+  const taxInvoiceTo = `/billing/tax-invoice/new?${taxInvoiceNewSearchParams(c, serviceOfferId)}`;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
+          aria-label={`Actions for contract #${c.id}`}
+        >
+          <MoreHorizontal className="size-4" aria-hidden />
+          <span className="sr-only">Open actions</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-52 p-1" align="end">
+        <div className="flex flex-col gap-0.5">
+          <Button variant="ghost" size="sm" className="h-9 justify-start gap-2 px-2 font-normal" asChild>
+            <Link to={detailTo} onClick={() => setOpen(false)}>
+              <Eye className="size-3.5 shrink-0 opacity-70" aria-hidden />
+              View detail
+            </Link>
+          </Button>
+          <Button variant="ghost" size="sm" className="h-9 justify-start gap-2 px-2 font-normal" asChild>
+            <Link to={taxInvoiceTo} onClick={() => setOpen(false)}>
+              <FileText className="size-3.5 shrink-0 opacity-70" aria-hidden />
+              Tax invoice
+            </Link>
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function ContractRows({
+  items,
+  serviceOfferId,
+}: {
+  items: ServiceContractDto[];
+  serviceOfferId: number;
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="min-w-full text-sm">
@@ -160,17 +212,9 @@ function ContractRows({ items }: { items: ServiceContractDto[] }) {
                 )}
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-right">
-                <Button variant="outline" size="sm" asChild>
-                  <Link
-                    to={`/billing/tax-invoice/new?${new URLSearchParams({
-                      entityType: "SERVICE_OFFER",
-                      entityId: String(c.entityId),
-                    }).toString()}`}
-                  >
-                    <FileText className="size-3.5" />
-                    Tax invoice
-                  </Link>
-                </Button>
+                <div className="flex justify-end">
+                  <ContractRowActionsPopover c={c} serviceOfferId={serviceOfferId} />
+                </div>
               </td>
             </tr>
           ))}

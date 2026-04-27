@@ -1,6 +1,21 @@
 import { z } from "zod";
 
-export const SERVICE_CONTRACT_ENTITY_TYPES = ["CUSTOMER_BOOKING", "SERVICE_OFFER"] as const;
+/** Property scope for service contracts (Lily `POST /prty/.../pageable` + contract `entityType`). */
+export const SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES = [
+  "PROJECT",
+  "BUILDING",
+  "FLOOR",
+  "UNIT",
+] as const;
+
+export type ServiceContractPropertyEntityType =
+  (typeof SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES)[number];
+
+export const SERVICE_CONTRACT_ENTITY_TYPES = [
+  ...SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES,
+  "CUSTOMER_BOOKING",
+  "SERVICE_OFFER",
+] as const;
 
 export const SERVICE_CONTRACT_BILLING_CYCLES = [
   "MONTHLY",

@@ -1,4 +1,5 @@
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
+import { LilyAuthenticatedFileImage } from "@/pages/billing/LilyAuthenticatedFileImage";
 import { cn } from "@repo/ui";
 
 function formatThb(n: number): string {
@@ -77,10 +78,12 @@ export function InvoicePreview({
       <div className="text-center py-4 border-b border-black px-2">
         {seller.logoUrl?.trim() ? (
           <div className="mb-2 flex justify-center">
-            <img
-              src={seller.logoUrl.trim()}
+            <LilyAuthenticatedFileImage
+              source={seller.logoUrl.trim()}
               alt=""
-              className="h-10 max-w-[200px] object-contain"
+              className="flex justify-center"
+              imgClassName="h-10 max-w-[200px] object-contain"
+              minHeightClass="min-h-10"
             />
           </div>
         ) : (
@@ -378,10 +381,12 @@ export function InvoicePreview({
                   colSpan={3}
                   className="border border-t-0 border-b border-black px-2 py-1.5 sm:px-3 text-right"
                 >
-                  <img
-                    src={signatures.approvedBySignatureUrl.trim()}
+                  <LilyAuthenticatedFileImage
+                    source={signatures.approvedBySignatureUrl.trim()}
                     alt="Approved"
-                    className="h-10 object-contain inline-block"
+                    className="inline-block text-right"
+                    imgClassName="h-10 object-contain inline-block"
+                    minHeightClass="min-h-10"
                   />
                 </td>
               </tr>

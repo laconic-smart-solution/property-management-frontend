@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { saveTaxInvoiceDraft, submitTaxInvoice } from "./tax-invoice-draft-api";
 import {
@@ -12,6 +18,7 @@ import {
   DialogTitle,
   Form,
   FormDmyDateInput,
+  FormImageInput,
   FormMoneyInput,
   FormTextInput,
   FormTextarea,
@@ -31,11 +38,28 @@ import {
   zodResolver,
   type Resolver,
 } from "@repo/ui";
-import { Building2, Check, FileText, UserRound, X } from "lucide-react";
+import {
+  Building2,
+  Calculator,
+  Check,
+  FileText,
+  ListOrdered,
+  PenLine,
+  UserRound,
+  X,
+} from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { InvoicePreview } from "@/features/billing/component/Invoice";
+import {
+  normalizeLilyImageFileUrl,
+  uploadLilyImageFile,
+} from "@/shared/api/lily-image-client";
 import { getTaxInvoiceFormDefaults } from "./tax-invoice-form.defaults";
-import { INVOICE_UNIT_OPTIONS, taxInvoiceFormSchema, type TaxInvoiceFormValues } from "./tax-invoice-form.schema";
+import {
+  INVOICE_UNIT_OPTIONS,
+  taxInvoiceFormSchema,
+  type TaxInvoiceFormValues,
+} from "./tax-invoice-form.schema";
 import {
   fetchTaxInvoicePrefill,
   mergeTaxInvoicePrefill,
@@ -46,10 +70,14 @@ import {
   TAX_INVOICE_STEP_FIELD_PATHS,
   TAX_INVOICE_STEP_META,
 } from "./tax-invoice-form.steps";
-import { computeTaxInvoiceTotals, lineAmount, roundMoney } from "./tax-invoice-form.totals";
 import {
+  computeTaxInvoiceTotals,
+  lineAmount,
+  roundMoney,
+} from "./tax-invoice-form.totals";
+import {
+  isTaxInvoiceEntityType,
   parseTaxInvoiceSourceFromSearchParams,
-  TAX_INVOICE_ENTITY_FORM_OPTIONS,
   TAX_INVOICE_ENTITY_TYPE_LABEL,
 } from "./tax-invoice-entity";
 
@@ -65,11 +93,13 @@ function formatThb(n: number): string {
 export function TaxInvoiceFormPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeStep, setActiveStep] = useState(1);
-  const [prefillPayload, setPrefillPayload] = useState<TaxInvoicePrefillPayload | null>(null);
+  const [prefillPayload, setPrefillPayload] =
+    useState<TaxInvoicePrefillPayload | null>(null);
   const [savedDraftId, setSavedDraftId] = useState<number | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewValues, setPreviewValues] = useState<TaxInvoiceFormValues | null>(null);
+  const [previewValues, setPreviewValues] =
+    useState<TaxInvoiceFormValues | null>(null);
   /** Draft id returned from the save that immediately preceded opening the preview (used for submit). */
   const [issueDraftId, setIssueDraftId] = useState<number | null>(null);
   const [issuing, setIssuing] = useState(false);
@@ -107,7 +137,11 @@ export function TaxInvoiceFormPage() {
       },
       { replace: true },
     );
-  }, [prefillPayload?.existingTaxInvoiceDraftId, searchParams, setSearchParams]);
+  }, [
+    prefillPayload?.existingTaxInvoiceDraftId,
+    searchParams,
+    setSearchParams,
+  ]);
 
   const resolvedSource = useMemo(
     () => parseTaxInvoiceSourceFromSearchParams(searchParams),
@@ -120,18 +154,25 @@ export function TaxInvoiceFormPage() {
       return;
     }
     const bookingId = resolvedSource.entityId;
-    const bookingReference = searchParams.get("bookingReference")?.trim() ?? undefined;
+    const bookingReference =
+      searchParams.get("bookingReference")?.trim() ?? undefined;
     let cancelled = false;
     void (async () => {
       try {
-        const data = await fetchTaxInvoicePrefill({ bookingId, bookingReference });
+        const data = await fetchTaxInvoicePrefill({
+          bookingId,
+          bookingReference,
+        });
         if (!cancelled) setPrefillPayload(data);
       } catch (e) {
         if (!cancelled) {
           setPrefillPayload(null);
           showToast.error({
             title: "Prefill failed",
-            description: e instanceof Error ? e.message : "Could not load booking from Lily.",
+            description:
+              e instanceof Error
+                ? e.message
+                : "Could not load booking from Lily.",
           });
         }
       }
@@ -170,7 +211,15 @@ export function TaxInvoiceFormPage() {
     mode: "onBlur",
   });
 
-  const { control, setValue, getValues, handleSubmit, reset, trigger, formState } = form;
+  const {
+    control,
+    setValue,
+    getValues,
+    handleSubmit,
+    reset,
+    trigger,
+    formState,
+  } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
 
   const formSnapshot = useWatch({ control }) as TaxInvoiceFormValues;
@@ -189,17 +238,117 @@ export function TaxInvoiceFormPage() {
 
   const entityTypeWatch = useWatch({ control, name: "entityType" });
   const entityIdWatch = useWatch({ control, name: "entityId" });
+  const entitySourceSummary = useMemo(() => {
+    const type = entityTypeWatch;
+    const id =
+      typeof entityIdWatch === "number"
+        ? entityIdWatch
+        : entityIdWatch != null && entityIdWatch !== ""
+          ? Number(entityIdWatch)
+          : NaN;
+    if (!isTaxInvoiceEntityType(type) || !Number.isFinite(id) || id < 1) {
+      return null;
+    }
+    return { label: TAX_INVOICE_ENTITY_TYPE_LABEL[type], id };
+  }, [entityTypeWatch, entityIdWatch]);
   const itemsWatch = useWatch({ control, name: "items" });
   const discountWatch = useWatch({ control, name: "discount" });
   const vatWatch = useWatch({ control, name: "vatPercent" });
+  const sellerLogoFile = useWatch({ control, name: "seller.logoFile" });
+  const sellerStampFile = useWatch({ control, name: "seller.stampFile" });
+  const sellerLogoUrl = useWatch({ control, name: "seller.logoUrl" });
+  const sellerStampImageUrl = useWatch({
+    control,
+    name: "seller.stampImageUrl",
+  });
   const subtotalW = useWatch({ control, name: "subtotal" });
   const beforeVatW = useWatch({ control, name: "beforeVat" });
   const vatAmountW = useWatch({ control, name: "vatAmount" });
   const grandTotalW = useWatch({ control, name: "grandTotal" });
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingStamp, setUploadingStamp] = useState(false);
 
   useEffect(() => {
     reset(defaultValues, { keepDirtyValues: false, keepErrors: false });
   }, [defaultValues, reset]);
+
+  useEffect(() => {
+    if (!(sellerLogoFile instanceof File)) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        setUploadingLogo(true);
+        const fileUrl = await uploadLilyImageFile(
+          sellerLogoFile,
+          "tax-invoice-assets/logo",
+        );
+        if (cancelled) return;
+        setValue("seller.logoUrl", normalizeLilyImageFileUrl(fileUrl), {
+          shouldDirty: true,
+          shouldValidate: false,
+        });
+        setValue("seller.logoFile", null, {
+          shouldDirty: true,
+          shouldValidate: false,
+        });
+        showToast.success({
+          title: "Company logo uploaded",
+        });
+      } catch (e) {
+        if (cancelled) return;
+        showToast.error({
+          title: "Could not upload logo",
+          description: e instanceof Error ? e.message : "Unknown error",
+        });
+      } finally {
+        if (!cancelled) setUploadingLogo(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sellerLogoFile, setValue]);
+
+  useEffect(() => {
+    if (!(sellerStampFile instanceof File)) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        setUploadingStamp(true);
+        const fileUrl = await uploadLilyImageFile(
+          sellerStampFile,
+          "tax-invoice-assets/stamp",
+        );
+        if (cancelled) return;
+        setValue("seller.stampImageUrl", normalizeLilyImageFileUrl(fileUrl), {
+          shouldDirty: true,
+          shouldValidate: false,
+        });
+        setValue("seller.stampFile", null, {
+          shouldDirty: true,
+          shouldValidate: false,
+        });
+        showToast.success({
+          title: "Company stamp uploaded",
+        });
+      } catch (e) {
+        if (cancelled) return;
+        showToast.error({
+          title: "Could not upload stamp",
+          description: e instanceof Error ? e.message : "Unknown error",
+        });
+      } finally {
+        if (!cancelled) setUploadingStamp(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sellerStampFile, setValue]);
 
   useEffect(() => {
     if (entityTypeWatch === "CUSTOMER_BOOKING") {
@@ -220,8 +369,14 @@ export function TaxInvoiceFormPage() {
       const ref = getValues("document.linkedBookingReference")?.trim() ?? "";
       const lid = getValues("document.linkedBookingId")?.trim() ?? "";
       if (ref !== "" || lid !== "") {
-        setValue("document.linkedBookingReference", "", { shouldValidate: false, shouldDirty: true });
-        setValue("document.linkedBookingId", "", { shouldValidate: false, shouldDirty: true });
+        setValue("document.linkedBookingReference", "", {
+          shouldValidate: false,
+          shouldDirty: true,
+        });
+        setValue("document.linkedBookingId", "", {
+          shouldValidate: false,
+          shouldDirty: true,
+        });
       }
     }
   }, [entityTypeWatch, entityIdWatch, getValues, setValue]);
@@ -241,30 +396,43 @@ export function TaxInvoiceFormPage() {
       const amount = lineAmount(q, p);
       const no = i + 1;
       if (getValues(`items.${i}.amount`) !== amount) {
-        setValue(`items.${i}.amount`, amount, { shouldDirty: true, shouldValidate: false });
+        setValue(`items.${i}.amount`, amount, {
+          shouldDirty: true,
+          shouldValidate: false,
+        });
       }
       if (getValues(`items.${i}.no`) !== no) {
-        setValue(`items.${i}.no`, no, { shouldDirty: true, shouldValidate: false });
+        setValue(`items.${i}.no`, no, {
+          shouldDirty: true,
+          shouldValidate: false,
+        });
       }
     });
 
-    const rowsForTotal = (itemsWatch as TaxInvoiceFormValues["items"]).map((row, i) => ({
-      ...row,
-      no: i + 1,
-      quantity: Number(row?.quantity) || 0,
-      unitPrice: Number(row?.unitPrice) || 0,
-      amount: lineAmount(Number(row?.quantity) || 0, Number(row?.unitPrice) || 0),
-    }));
+    const rowsForTotal = (itemsWatch as TaxInvoiceFormValues["items"]).map(
+      (row, i) => ({
+        ...row,
+        no: i + 1,
+        quantity: Number(row?.quantity) || 0,
+        unitPrice: Number(row?.unitPrice) || 0,
+        amount: lineAmount(
+          Number(row?.quantity) || 0,
+          Number(row?.unitPrice) || 0,
+        ),
+      }),
+    );
     const totals = computeTaxInvoiceTotals({
       items: rowsForTotal,
       discount,
       vatPercent: safeVat,
     });
-    (["subtotal", "beforeVat", "vatAmount", "grandTotal"] as const).forEach((k) => {
-      if (getValues(k) !== totals[k]) {
-        setValue(k, totals[k], { shouldValidate: false, shouldDirty: true });
-      }
-    });
+    (["subtotal", "beforeVat", "vatAmount", "grandTotal"] as const).forEach(
+      (k) => {
+        if (getValues(k) !== totals[k]) {
+          setValue(k, totals[k], { shouldValidate: false, shouldDirty: true });
+        }
+      },
+    );
   }, [discountWatch, getValues, itemsWatch, setValue, vatWatch]);
 
   const goBack = useCallback(() => {
@@ -274,6 +442,71 @@ export function TaxInvoiceFormPage() {
     setActiveStep((s) => s - 1);
   }, [activeStep]);
 
+  const persistTaxInvoiceDraft = useCallback(
+    async (successToast: "manual" | "progress") => {
+      const wasUpdate = savedDraftId != null;
+      const data = await saveTaxInvoiceDraft(getValues(), savedDraftId);
+      setSavedDraftId(data.id);
+      setSearchParams(
+        (prev) => {
+          const p = new URLSearchParams(prev);
+          p.set("draftId", String(data.id));
+          return p;
+        },
+        { replace: true },
+      );
+      if (successToast === "manual") {
+        showToast.success({
+          title: wasUpdate ? "Draft updated" : "Draft saved",
+          description: `Lily tax invoice id ${data.id}. This page link now includes draftId for later edits.`,
+        });
+      } else {
+        showToast.success({
+          title: "Progress saved",
+          description: `Draft #${data.id}`,
+        });
+      }
+      return data.id;
+    },
+    [getValues, savedDraftId, setSearchParams],
+  );
+
+  const handlePersistDraftFailure = useCallback(
+    (e: unknown, context: "manual" | "nav") => {
+      const conflict = e as Error & { existingTaxInvoiceId?: number };
+      if (
+        typeof conflict.existingTaxInvoiceId === "number" &&
+        conflict.existingTaxInvoiceId > 0
+      ) {
+        setSavedDraftId(conflict.existingTaxInvoiceId);
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.set("draftId", String(conflict.existingTaxInvoiceId));
+            return next;
+          },
+          { replace: true },
+        );
+        showToast.error({
+          title: "Invoice already exists for this source",
+          description:
+            context === "manual"
+              ? `${conflict.message} Draft id ${conflict.existingTaxInvoiceId} is now selected — press “Update draft” to save.`
+              : `${conflict.message} Draft id ${conflict.existingTaxInvoiceId} is selected — adjust the form or use Save draft.`,
+        });
+        return;
+      }
+      showToast.error({
+        title:
+          context === "manual"
+            ? "Could not save draft"
+            : "Could not save progress",
+        description: e instanceof Error ? e.message : "Unknown error",
+      });
+    },
+    [setSearchParams],
+  );
+
   const goNext = useCallback(async () => {
     const paths = TAX_INVOICE_STEP_FIELD_PATHS[activeStep - 1];
     if (paths) {
@@ -282,8 +515,16 @@ export function TaxInvoiceFormPage() {
         return;
       }
     }
-    setActiveStep((s) => Math.min(STEPS, s + 1));
-  }, [activeStep, trigger]);
+    setSavingDraft(true);
+    try {
+      await persistTaxInvoiceDraft("progress");
+      setActiveStep((s) => Math.min(STEPS, s + 1));
+    } catch (e) {
+      handlePersistDraftFailure(e, "nav");
+    } finally {
+      setSavingDraft(false);
+    }
+  }, [activeStep, handlePersistDraftFailure, persistTaxInvoiceDraft, trigger]);
 
   const onSubmitForPreview = handleSubmit(
     async (values) => {
@@ -303,7 +544,10 @@ export function TaxInvoiceFormPage() {
         setPreviewOpen(true);
       } catch (e) {
         const conflict = e as Error & { existingTaxInvoiceId?: number };
-        if (typeof conflict.existingTaxInvoiceId === "number" && conflict.existingTaxInvoiceId > 0) {
+        if (
+          typeof conflict.existingTaxInvoiceId === "number" &&
+          conflict.existingTaxInvoiceId > 0
+        ) {
           setSavedDraftId(conflict.existingTaxInvoiceId);
           setIssueDraftId(conflict.existingTaxInvoiceId);
           setSearchParams(
@@ -329,7 +573,8 @@ export function TaxInvoiceFormPage() {
     () => {
       showToast.error({
         title: "Check required fields",
-        description: "Fix validation errors on earlier steps, then return here.",
+        description:
+          "Fix validation errors on earlier steps, then return here.",
       });
     },
   );
@@ -351,7 +596,10 @@ export function TaxInvoiceFormPage() {
       });
     } catch (e) {
       const conflict = e as Error & { existingTaxInvoiceId?: number };
-      if (typeof conflict.existingTaxInvoiceId === "number" && conflict.existingTaxInvoiceId > 0) {
+      if (
+        typeof conflict.existingTaxInvoiceId === "number" &&
+        conflict.existingTaxInvoiceId > 0
+      ) {
         setSavedDraftId(conflict.existingTaxInvoiceId);
         setIssueDraftId(conflict.existingTaxInvoiceId);
         setSearchParams(
@@ -380,49 +628,26 @@ export function TaxInvoiceFormPage() {
   const onSaveDraft = useCallback(async () => {
     setSavingDraft(true);
     try {
-      const wasUpdate = savedDraftId != null;
-      const data = await saveTaxInvoiceDraft(getValues(), savedDraftId);
-      setSavedDraftId(data.id);
-      setSearchParams(
-        (prev) => {
-          const p = new URLSearchParams(prev);
-          p.set("draftId", String(data.id));
-          return p;
-        },
-        { replace: true },
-      );
-      showToast.success({
-        title: wasUpdate ? "Draft updated" : "Draft saved",
-        description: `Lily tax invoice id ${data.id}. This page link now includes draftId for later edits.`,
-      });
+      await persistTaxInvoiceDraft("manual");
     } catch (e) {
-      const conflict = e as Error & { existingTaxInvoiceId?: number };
-      if (typeof conflict.existingTaxInvoiceId === "number" && conflict.existingTaxInvoiceId > 0) {
-        setSavedDraftId(conflict.existingTaxInvoiceId);
-        setSearchParams(
-          (prev) => {
-            const next = new URLSearchParams(prev);
-            next.set("draftId", String(conflict.existingTaxInvoiceId));
-            return next;
-          },
-          { replace: true },
-        );
-        showToast.error({
-          title: "Invoice already exists for this source",
-          description: `${conflict.message} Draft id ${conflict.existingTaxInvoiceId} is now selected — press “Update draft” to save.`,
-        });
-      } else {
-        showToast.error({
-          title: "Could not save draft",
-          description: e instanceof Error ? e.message : "Unknown error",
-        });
-      }
+      handlePersistDraftFailure(e, "manual");
     } finally {
       setSavingDraft(false);
     }
-  }, [getValues, savedDraftId, setSearchParams]);
+  }, [handlePersistDraftFailure, persistTaxInvoiceDraft]);
 
   const submitDisabled = formState.isSubmitting || savingDraft || issuing;
+
+  const handleFormSubmit = useCallback(
+    (e: FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      if (activeStep !== STEPS) {
+        return;
+      }
+      void onSubmitForPreview(e);
+    },
+    [activeStep, onSubmitForPreview],
+  );
 
   const closePreview = useCallback(() => {
     setPreviewOpen(false);
@@ -459,20 +684,24 @@ export function TaxInvoiceFormPage() {
           ) : (
             <span className="text-amber-900/90">
               {" "}
-              — fill seller, customer, and line items manually (no booking prefill).
+              — fill seller, customer, and line items manually (no booking
+              prefill).
             </span>
           )}
         </div>
       ) : (
         <div className="rounded-lg border border-stone-200 bg-stone-50/90 px-4 py-3 text-sm text-stone-700">
           Choose the <strong className="font-medium">entity type</strong> and{" "}
-          <strong className="font-medium">entity id</strong> in the Document step, or open this page with{" "}
+          <strong className="font-medium">entity id</strong> in the Document
+          step, or open this page with{" "}
           <code className="rounded bg-white px-1 py-0.5 font-mono text-xs">
             ?entityType=SERVICE_OFFER&amp;entityId=…
           </code>{" "}
           or legacy{" "}
-          <code className="rounded bg-white px-1 py-0.5 font-mono text-xs">?bookingId=…</code> for a customer
-          booking.
+          <code className="rounded bg-white px-1 py-0.5 font-mono text-xs">
+            ?bookingId=…
+          </code>{" "}
+          for a customer booking.
         </div>
       )}
 
@@ -505,11 +734,16 @@ export function TaxInvoiceFormPage() {
                         <span
                           className={cn(
                             "flex size-7 items-center justify-center rounded-full bg-rose-600 text-white shadow-sm ring-2 ring-rose-600/25",
-                            isActive && "ring-amber-400/80 ring-offset-2 ring-offset-white",
+                            isActive &&
+                              "ring-amber-400/80 ring-offset-2 ring-offset-white",
                           )}
                           aria-hidden
                         >
-                          <X className="size-3.5" strokeWidth={2.5} aria-hidden />
+                          <X
+                            className="size-3.5"
+                            strokeWidth={2.5}
+                            aria-hidden
+                          />
                         </span>
                       ) : isPast ? (
                         <span className="flex size-7 items-center justify-center rounded-full bg-emerald-600 text-white">
@@ -538,7 +772,9 @@ export function TaxInvoiceFormPage() {
                     <StepperSeparator
                       className={cn(
                         "mx-1 flex-1",
-                        hasErr || stepsWithErrors.has(n + 1) ? "bg-rose-200" : "bg-stone-200",
+                        hasErr || stepsWithErrors.has(n + 1)
+                          ? "bg-rose-200"
+                          : "bg-stone-200",
                       )}
                     />
                   ) : null}
@@ -548,393 +784,761 @@ export function TaxInvoiceFormPage() {
           </StepperNav>
           <StepperPanel>
             <Form {...form}>
-              <form className="space-y-6" onSubmit={onSubmitForPreview} noValidate>
+              <form
+                className="space-y-6"
+                onSubmit={handleFormSubmit}
+                noValidate
+              >
                 <p className="text-sm text-stone-500">
                   {TAX_INVOICE_STEP_META[activeStep - 1]?.description}
                 </p>
 
-                <StepperContent value={1} className="space-y-4">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-                    <Building2 className="size-4 text-[#D49A42]" />
-                    Company (seller)
-                  </h3>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <FormTextInput
-                      form={form}
-                      name="seller.logoUrl"
-                      label="Company logo URL"
-                      placeholder="https://"
-                      className="sm:col-span-2"
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="seller.companyName"
-                      label="Company name"
-                      required
-                    />
-                    <FormThaiTaxIdInput
-                      form={form}
-                      name="seller.taxId"
-                      label="Company tax ID"
-                      description="13 digits, Thai Revenue Department format."
-                      required
-                    />
+                <StepperContent value={1} className="space-y-8">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                      <Building2 className="size-5 text-[#D49A42]" />
+                      Company (seller)
+                    </h3>
+                    <p className="mt-1 max-w-2xl text-sm text-stone-600">
+                      Logo and stamp appear on the printed invoice. Legal name,
+                      tax ID, and address must match your Revenue Department
+                      registration.
+                    </p>
+                  </div>
+
+                  <section
+                    className="rounded-xl border border-stone-200 bg-stone-50/60 p-4 sm:p-5"
+                    aria-labelledby="seller-step-branding-heading"
+                  >
+                    <h4
+                      id="seller-step-branding-heading"
+                      className="mb-4 text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Branding
+                    </h4>
+                    <div className="grid gap-6 sm:grid-cols-2 sm:gap-8">
+                      <FormImageInput
+                        form={form}
+                        name="seller.logoFile"
+                        label="Company logo"
+                        disabled={uploadingLogo}
+                        remoteUrl={sellerLogoUrl?.trim() ? sellerLogoUrl : null}
+                        onClearRemote={() =>
+                          setValue("seller.logoUrl", "", {
+                            shouldDirty: true,
+                            shouldValidate: false,
+                          })
+                        }
+                        dropzoneClassName="min-h-[160px] bg-white/90"
+                      />
+                      <FormImageInput
+                        form={form}
+                        name="seller.stampFile"
+                        label="Company stamp / seal"
+                        disabled={uploadingStamp}
+                        remoteUrl={
+                          sellerStampImageUrl?.trim()
+                            ? sellerStampImageUrl
+                            : null
+                        }
+                        onClearRemote={() =>
+                          setValue("seller.stampImageUrl", "", {
+                            shouldDirty: true,
+                            shouldValidate: false,
+                          })
+                        }
+                        dropzoneClassName="min-h-[160px] bg-white/90"
+                      />
+                    </div>
+                  </section>
+
+                  <section
+                    className="space-y-4"
+                    aria-labelledby="seller-step-registration-heading"
+                  >
+                    <h4
+                      id="seller-step-registration-heading"
+                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Registration
+                    </h4>
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <FormTextInput
+                        form={form}
+                        name="seller.companyName"
+                        label="Company name"
+                        placeholder="Laconic Property Management Co., Ltd."
+                        required
+                      />
+                      <FormThaiTaxIdInput
+                        form={form}
+                        name="seller.taxId"
+                        label="Company tax ID"
+                        // description="13 digits, Thai Revenue Department format."
+                        placeholder="0105567015789"
+                        required
+                      />
+                    </div>
                     <FormTextarea
                       form={form}
                       name="seller.address"
                       label="Registered address"
-                      className="sm:col-span-2"
-                      rows={3}
+                      placeholder="123 Sukhumvit Road, Khlong Toei, Bangkok 10110"
+                      rows={4}
                       required
                     />
-                    <FormTextInput form={form} name="seller.phone" label="Phone" />
-                    <FormTextInput form={form} name="seller.email" label="Email" type="email" />
-                    <FormTextInput
-                      form={form}
-                      name="seller.stampImageUrl"
-                      label="Company stamp / seal (image URL)"
-                      className="sm:col-span-2"
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="seller.signatoryName"
-                      label="Signatory name (Thai)"
-                      required
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="seller.signatoryNameEn"
-                      label="Signatory name (English)"
-                    />
-                  </div>
+                  </section>
+
+                  <section
+                    className="space-y-4"
+                    aria-labelledby="seller-step-contact-heading"
+                  >
+                    <h4
+                      id="seller-step-contact-heading"
+                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Contact
+                    </h4>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <FormTextInput
+                        form={form}
+                        name="seller.phone"
+                        label="Phone"
+                        placeholder="02-123-4567"
+                      />
+                      <FormTextInput
+                        form={form}
+                        name="seller.email"
+                        label="Email"
+                        type="email"
+                        placeholder="billing@laconic.co.th"
+                      />
+                    </div>
+                  </section>
+
+                  <section
+                    className="space-y-4"
+                    aria-labelledby="seller-step-signatory-heading"
+                  >
+                    <h4
+                      id="seller-step-signatory-heading"
+                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Authorized signatory
+                    </h4>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <FormTextInput
+                        form={form}
+                        name="seller.signatoryName"
+                        label="Signatory name (Thai)"
+                        placeholder="นายสมชาย ใจดี"
+                        required
+                      />
+                      <FormTextInput
+                        form={form}
+                        name="seller.signatoryNameEn"
+                        label="Signatory name (English)"
+                        placeholder="Somchai Jaidee"
+                      />
+                    </div>
+                  </section>
                 </StepperContent>
 
-                <StepperContent value={2} className="space-y-4">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-                    <UserRound className="size-4 text-[#D49A42]" />
-                    Customer (buyer)
-                  </h3>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                <StepperContent value={2} className="space-y-8">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                      <UserRound className="size-5 text-[#D49A42]" />
+                      Customer (buyer)
+                    </h3>
+                    <p className="mt-1 max-w-2xl text-sm text-stone-600">
+                      Legal name, tax ID, and address should match the buyer’s
+                      tax invoice / receipt registration. Use the same details
+                      as on their company affidavit or ID card.
+                    </p>
+                  </div>
+
+                  <section
+                    className="space-y-4"
+                    aria-labelledby="customer-step-identity-heading"
+                  >
+                    <h4
+                      id="customer-step-identity-heading"
+                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Customer identity
+                    </h4>
                     <FormTextInput
                       form={form}
                       name="customer.name"
                       label="Customer / legal name"
-                      className="sm:col-span-2"
+                      placeholder="บริษัท ตัวอย่าง จำกัด / Example Customer Co., Ltd."
                       required
                     />
-                    <FormThaiTaxIdInput form={form} name="customer.taxId" label="Customer tax ID" required />
-                    <FormTextInput form={form} name="customer.phone" label="Phone" />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <FormThaiTaxIdInput
+                        form={form}
+                        name="customer.taxId"
+                        label="Customer tax ID"
+                        // description="13 digits, Thai Revenue Department format."
+                        placeholder="0105567015789"
+                        required
+                      />
+                      <FormTextInput
+                        form={form}
+                        name="customer.phone"
+                        label="Phone"
+                        placeholder="081-234-5678"
+                      />
+                    </div>
+                  </section>
+
+                  <section
+                    className="space-y-4"
+                    aria-labelledby="customer-step-address-heading"
+                  >
+                    <h4
+                      id="customer-step-address-heading"
+                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Billing address
+                    </h4>
                     <FormTextarea
                       form={form}
                       name="customer.address"
                       label="Address"
-                      className="sm:col-span-2"
-                      rows={3}
+                      placeholder="เลขที่ / อาคาร / ถนน / แขวง / เขต / จังหวัด / รหัสไปรษณีย์"
+                      rows={4}
                       required
                     />
-                  </div>
+                  </section>
                 </StepperContent>
 
-                <StepperContent value={3} className="space-y-4">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-                    <FileText className="size-4 text-[#D49A42]" />
-                    Document
-                  </h3>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <FormSelect
-                      form={form}
-                      name="entityType"
-                      label="Entity type (Lily)"
-                      options={[...TAX_INVOICE_ENTITY_FORM_OPTIONS]}
-                      required
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="entityId"
-                      label="Entity id"
-                      inputMode="numeric"
-                      placeholder="e.g. booking id or service-offer id"
-                      required
-                    />
-                    <p className="text-xs text-stone-500 sm:col-span-2">
-                      <strong>CUSTOMER_BOOKING</strong> uses the customer-booking row id (legacy URLs{" "}
-                      <code className="font-mono">?bookingId=</code> map here). <strong>SERVICE_OFFER</strong> uses
-                      the service-offer id. These are stored on the tax invoice and must match the Lily record you are
-                      billing.
+                <StepperContent value={3} className="space-y-8">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                      <FileText className="size-5 text-[#D49A42]" />
+                      Document
+                    </h3>
+                    <p className="mt-1 max-w-2xl text-sm text-stone-600">
+                      Titles, issue date, tax invoice number, and footer. The
+                      Lily source for this invoice comes from the link you used
+                      to open this page and cannot be changed here.
                     </p>
-                    <FormTextInput
-                      form={form}
-                      name="document.documentTitleTh"
-                      label="Document title (Thai)"
-                      className="sm:col-span-2"
-                      required
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="document.documentTitleEn"
-                      label="Document title (English)"
-                      className="sm:col-span-2"
-                      required
-                    />
-                    <FormDmyDateInput
-                      form={form}
-                      name="document.documentDate"
-                      label="Document date"
-                      required
-                    />
-                    <div className="space-y-1 sm:col-span-2">
+                  </div>
+
+                  {/* <section
+                    className="space-y-4"
+                    aria-labelledby="document-step-source-heading"
+                  >
+                    <h4
+                      id="document-step-source-heading"
+                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Invoice source
+                    </h4>
+                    {entitySourceSummary ? (
+                      <div className="rounded-lg border border-stone-200 bg-stone-50/80 px-4 py-3 text-sm text-stone-800">
+                        <span className="font-medium">
+                          {entitySourceSummary.label}
+                        </span>
+                        <span className="mx-2 text-stone-400">·</span>
+                        <span className="tabular-nums text-stone-600">
+                          ID {entitySourceSummary.id}
+                        </span>
+                      </div>
+                    ) : (
+                      <div
+                        className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+                        role="status"
+                      >
+                        <p className="font-medium">No valid Lily source</p>
+                        <p className="mt-1 text-amber-900/90">
+                          Open this page from a booking or service-offer flow
+                          with{" "}
+                          <code className="rounded bg-amber-100/80 px-1 font-mono text-xs">
+                            ?entityType=…&entityId=…
+                          </code>{" "}
+                          or legacy{" "}
+                          <code className="rounded bg-amber-100/80 px-1 font-mono text-xs">
+                            ?bookingId=…
+                          </code>
+                          .
+                        </p>
+                      </div>
+                    )}
+                  </section> */}
+
+                  <section
+                    className="space-y-4"
+                    aria-labelledby="document-step-titles-heading"
+                  >
+                    <h4
+                      id="document-step-titles-heading"
+                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Document titles
+                    </h4>
+                    <div className="grid gap-4 sm:grid-cols-2">
                       <FormTextInput
                         form={form}
-                        name="document.taxInvoiceNumber"
-                        label="Tax invoice number"
+                        name="document.documentTitleTh"
+                        label="Document title (Thai)"
+                        className="sm:col-span-2"
+                        placeholder="ใบกำกับภาษี / Tax invoice"
                         required
                       />
-                      <p className="text-xs text-stone-500">
-                        Format YYYYMM-NNN (e.g. 202604-019). Prefilled from document month + booking id; edit if needed.
+                      <FormTextInput
+                        form={form}
+                        name="document.documentTitleEn"
+                        label="Document title (English)"
+                        className="sm:col-span-2"
+                        placeholder="Tax invoice"
+                        required
+                      />
+                    </div>
+                  </section>
+
+                  <section
+                    className="space-y-4"
+                    aria-labelledby="document-step-date-number-heading"
+                  >
+                    <h4
+                      id="document-step-date-number-heading"
+                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Issue date & number
+                    </h4>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <FormDmyDateInput
+                        form={form}
+                        name="document.documentDate"
+                        label="Document date"
+                        required
+                      />
+                      <div className="space-y-1 sm:col-span-2">
+                        <FormTextInput
+                          form={form}
+                          name="document.taxInvoiceNumber"
+                          label="Tax invoice number"
+                          placeholder="YYYYMM-NNN (e.g. 202604-019)"
+                          required
+                        />
+                        <p className="text-xs text-stone-500">
+                          Prefilled from document month + booking id; edit if
+                          needed.
+                        </p>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section
+                    className="space-y-4"
+                    aria-labelledby="document-step-footer-heading"
+                  >
+                    <h4
+                      id="document-step-footer-heading"
+                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Footer & references
+                    </h4>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <FormTextInput
+                        form={form}
+                        name="document.documentLabel"
+                        label="Footer document label (optional)"
+                        className="sm:col-span-2"
+                      />
+                      <FormTextInput
+                        form={form}
+                        name="document.linkedBookingReference"
+                        label="Linked booking reference (optional)"
+                        className="sm:col-span-2"
+                        readOnly
+                      />
+                      <FormTextInput
+                        form={form}
+                        name="document.linkedBookingId"
+                        label="Linked booking id (optional)"
+                        className="sm:col-span-2"
+                        readOnly
+                      />
+                    </div>
+                  </section>
+                </StepperContent>
+
+                <StepperContent value={4} className="space-y-8">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                      <ListOrdered className="size-5 text-[#D49A42]" />
+                      Line items
+                    </h3>
+                    <p className="mt-1 max-w-2xl text-sm text-stone-600">
+                      Each line is quantity × unit price in THB. Add a reference
+                      invoice or document id when you need an audit trail (e.g.
+                      booking invoice).
+                    </p>
+                  </div>
+
+                  <section
+                    className="space-y-4"
+                    aria-labelledby="lines-step-lines-heading"
+                  >
+                    <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                      <h4
+                        id="lines-step-lines-heading"
+                        className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                      >
+                        Invoice lines
+                      </h4>
+                      <p className="text-xs text-stone-500 sm:text-right">
+                        {fields.length} line{fields.length === 1 ? "" : "s"}
                       </p>
                     </div>
-                    <FormTextInput
-                      form={form}
-                      name="document.documentLabel"
-                      label="Footer document label (optional)"
-                      className="sm:col-span-2"
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="document.linkedBookingReference"
-                      label="Linked booking reference (optional)"
-                      className="sm:col-span-2"
-                      readOnly
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="document.linkedBookingId"
-                      label="Linked booking id (optional)"
-                      className="sm:col-span-2"
-                      readOnly
-                    />
-                  </div>
-                </StepperContent>
-
-                <StepperContent value={4} className="space-y-4">
-                  <h3 className="text-sm font-semibold text-stone-900">Line items</h3>
-                  <p className="text-xs text-stone-500">
-                    Amounts update from quantity × unit price. Add reference invoice for audit (e.g. booking
-                    invoice).
-                  </p>
-                  <div className="space-y-4">
-                    {fields.map((field, i) => (
-                      <div
-                        key={field.id}
-                        className="rounded-lg border border-stone-200 bg-stone-50/50 p-4"
-                      >
-                        <div className="mb-3 flex items-center justify-between">
-                          <span className="text-sm font-medium text-stone-800">Line {i + 1}</span>
-                          {fields.length > 1 ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="text-rose-600"
-                              onClick={() => remove(i)}
-                            >
-                              Remove
-                            </Button>
-                          ) : null}
-                        </div>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <FormTextInput
-                            form={form}
-                            name={`items.${i}.description`}
-                            label="Description (Details)"
-                            className="sm:col-span-2"
-                            required
-                          />
-                          <FormTextarea
-                            form={form}
-                            name={`items.${i}.descriptionDetails`}
-                            label="Sub-detail (date & time)"
-                            className="sm:col-span-2"
-                            rows={2}
-                          />
-                          <FormTextarea
-                            form={form}
-                            name={`items.${i}.note`}
-                            label="Note / terms"
-                            className="sm:col-span-2"
-                            rows={2}
-                          />
-                          <FormTextInput
-                            form={form}
-                            name={`items.${i}.referenceInvoice`}
-                            label="Reference invoice"
-                            className="sm:col-span-2"
-                          />
-                          <FormMoneyInput
-                            form={form}
-                            name={`items.${i}.quantity`}
-                            label="Quantity"
-                            currencyHint="qty"
-                            allowEmpty={false}
-                          />
-                          <FormSelect
-                            form={form}
-                            name={`items.${i}.unit`}
-                            label="Unit"
-                            options={INVOICE_UNIT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-                            placeholder="Select unit"
-                            required
-                          />
-                          <FormMoneyInput
-                            form={form}
-                            name={`items.${i}.unitPrice`}
-                            label="Unit price"
-                            required
-                            min={0}
-                          />
-                          <div>
-                            <p className="text-sm font-medium text-stone-800">Amount (THB)</p>
-                            <p className="mt-2 rounded-md border border-stone-200 bg-white px-3 py-2 font-mono text-sm text-stone-900">
-                              {formatThb(
-                                lineAmount(
-                                  Number(itemsWatch?.[i]?.quantity) || 0,
-                                  Number(itemsWatch?.[i]?.unitPrice) || 0,
-                                ),
-                              )}
-                            </p>
+                    <div className="space-y-4">
+                      {fields.map((field, i) => (
+                        <div
+                          key={field.id}
+                          className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm ring-1 ring-stone-950/5"
+                        >
+                          <div className="flex items-center justify-between gap-3 border-b border-stone-100 bg-stone-50/80 px-4 py-3 sm:px-5">
+                            <span className="text-sm font-semibold text-stone-900">
+                              Line {i + 1}
+                            </span>
+                            {fields.length > 1 ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="shrink-0 text-rose-600"
+                                onClick={() => remove(i)}
+                              >
+                                Remove
+                              </Button>
+                            ) : null}
+                          </div>
+                          <div className="space-y-6 p-4 sm:p-5">
+                            <div className="grid gap-4">
+                              <FormTextInput
+                                form={form}
+                                name={`items.${i}.description`}
+                                label="Description (Details)"
+                                placeholder="e.g. Monthly management fee, cleaning service"
+                                required
+                              />
+                              <div className="grid gap-4 lg:grid-cols-2">
+                                <FormTextarea
+                                  form={form}
+                                  name={`items.${i}.descriptionDetails`}
+                                  label="Sub-detail (date & time)"
+                                  placeholder="e.g. 15 Jan 2026, 10:00–12:00"
+                                  rows={2}
+                                />
+                                <FormTextarea
+                                  form={form}
+                                  name={`items.${i}.note`}
+                                  label="Note / terms"
+                                  placeholder="PO number, scope, or payment terms"
+                                  rows={2}
+                                />
+                              </div>
+                              <FormTextInput
+                                form={form}
+                                name={`items.${i}.referenceInvoice`}
+                                label="Reference invoice"
+                                placeholder="e.g. INV-2026-001234"
+                              />
+                            </div>
+                            <div className="border-t border-stone-100 pt-5">
+                              <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-stone-500">
+                                Quantity & price
+                              </p>
+                              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4 md:items-end">
+                                <FormMoneyInput
+                                  form={form}
+                                  name={`items.${i}.quantity`}
+                                  label="Quantity"
+                                  currencyHint="qty"
+                                  allowEmpty={false}
+                                  placeholder="1"
+                                />
+                                <FormSelect
+                                  form={form}
+                                  name={`items.${i}.unit`}
+                                  label="Unit"
+                                  options={INVOICE_UNIT_OPTIONS.map((o) => ({
+                                    value: o.value,
+                                    label: o.label,
+                                  }))}
+                                  placeholder="Select unit"
+                                  required
+                                />
+                                <FormMoneyInput
+                                  form={form}
+                                  name={`items.${i}.unitPrice`}
+                                  label="Unit price (THB)"
+                                  placeholder="0.00"
+                                  required
+                                  min={0}
+                                />
+                                <div className="md:pb-0.5">
+                                  <p className="text-sm font-medium text-stone-800">
+                                    Line amount (THB)
+                                  </p>
+                                  <p className="mt-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2.5 font-mono text-sm tabular-nums text-stone-900">
+                                    {formatThb(
+                                      lineAmount(
+                                        Number(itemsWatch?.[i]?.quantity) || 0,
+                                        Number(itemsWatch?.[i]?.unitPrice) || 0,
+                                      ),
+                                    )}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() =>
-                      append({
-                        no: fields.length + 1,
-                        description: "",
-                        descriptionDetails: "",
-                        note: "",
-                        referenceInvoice: "",
-                        quantity: 1,
-                        unit: "Pack",
-                        unitPrice: 0,
-                        amount: 0,
-                      })
-                    }
-                  >
-                    Add line
-                  </Button>
+                      ))}
+                    </div>
+                    <div className="flex flex-col gap-3 border-t border-stone-100 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-xs text-stone-500">
+                        Add another service or product line when the invoice
+                        spans multiple charges.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="shrink-0 sm:w-auto"
+                        onClick={() =>
+                          append({
+                            no: fields.length + 1,
+                            description: "",
+                            descriptionDetails: "",
+                            note: "",
+                            referenceInvoice: "",
+                            quantity: 1,
+                            unit: "Pack",
+                            unitPrice: 0,
+                            amount: 0,
+                          })
+                        }
+                      >
+                        Add line
+                      </Button>
+                    </div>
+                  </section>
                 </StepperContent>
 
-                <StepperContent value={5} className="space-y-4">
-                  <h3 className="text-sm font-semibold text-stone-900">Summary</h3>
-                  <p className="text-xs text-stone-500">Sub-total, VAT, and grand total are calculated from line items and discount.</p>
-                  <div className="grid gap-4 sm:max-w-md">
-                    <FormMoneyInput form={form} name="discount" label="Total discount" min={0} />
-                    <FormSelect
-                      form={form}
-                      name="vatPercent"
-                      label="VAT %"
-                      valueType="number"
-                      options={[
-                        { value: "0", label: "0%" },
-                        { value: "7", label: "7% (Thailand standard)" },
-                        { value: "10", label: "10%" },
-                      ]}
-                      placeholder="VAT %"
-                    />
-                    <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50 p-4 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-stone-600">Subtotal (THB)</span>
-                        <span className="font-mono font-medium">
-                          {formatThb(Number(subtotalW) || 0)}
-                        </span>
+                <StepperContent value={5} className="space-y-8">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                      <Calculator className="size-5 text-[#D49A42]" />
+                      Totals & VAT
+                    </h3>
+                    <p className="mt-1 max-w-2xl text-sm text-stone-600">
+                      Subtotal, VAT, and grand total follow from your line
+                      items. Apply a lump-sum discount before VAT when needed.
+                    </p>
+                  </div>
+
+                  <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
+                    <section
+                      className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm ring-1 ring-stone-950/5"
+                      aria-labelledby="summary-step-adjustments-heading"
+                    >
+                      <h4
+                        id="summary-step-adjustments-heading"
+                        className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                      >
+                        Discount & VAT rate
+                      </h4>
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                        <FormMoneyInput
+                          form={form}
+                          name="discount"
+                          label="Total discount"
+                          placeholder="0.00"
+                          min={0}
+                        />
+                        <FormSelect
+                          form={form}
+                          name="vatPercent"
+                          label="VAT %"
+                          valueType="number"
+                          options={[
+                            { value: "0", label: "0%" },
+                            { value: "7", label: "7% (Thailand standard)" },
+                            { value: "10", label: "10%" },
+                          ]}
+                          placeholder="Select VAT rate"
+                        />
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-stone-600">Before VAT (THB)</span>
-                        <span className="font-mono font-medium">
-                          {formatThb(Number(beforeVatW) || 0)}
-                        </span>
+                    </section>
+
+                    <section
+                      className="space-y-4 rounded-xl border border-stone-200 bg-stone-50 p-5 shadow-sm ring-1 ring-stone-950/5 lg:sticky lg:top-4"
+                      aria-labelledby="summary-step-totals-heading"
+                    >
+                      <h4
+                        id="summary-step-totals-heading"
+                        className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                      >
+                        Calculated totals (THB)
+                      </h4>
+                      <div className="space-y-2.5 rounded-lg border border-stone-200/80 bg-white p-4 text-sm shadow-sm">
+                        <div className="flex justify-between gap-4">
+                          <span className="text-stone-600">Subtotal</span>
+                          <span className="font-mono font-medium tabular-nums text-stone-900">
+                            {formatThb(Number(subtotalW) || 0)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <span className="text-stone-600">Before VAT</span>
+                          <span className="font-mono font-medium tabular-nums text-stone-900">
+                            {formatThb(Number(beforeVatW) || 0)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <span className="text-stone-600">
+                            VAT ({Number(vatWatch) || 0}%)
+                          </span>
+                          <span className="font-mono font-medium tabular-nums text-stone-900">
+                            {formatThb(Number(vatAmountW) || 0)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-4 border-t border-stone-200 pt-3 text-base font-semibold text-stone-900">
+                          <span>Grand total</span>
+                          <span className="font-mono tabular-nums">
+                            {formatThb(Number(grandTotalW) || 0)}
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-stone-600">VAT (THB)</span>
-                        <span className="font-mono font-medium">
-                          {formatThb(Number(vatAmountW) || 0)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between border-t border-stone-200 pt-2 text-base font-semibold text-stone-900">
-                        <span>Grand total (THB)</span>
-                        <span className="font-mono">{formatThb(Number(grandTotalW) || 0)}</span>
+                    </section>
+                  </div>
+                </StepperContent>
+
+                <StepperContent value={6} className="space-y-8">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                      <PenLine className="size-5 text-[#D49A42]" />
+                      Remarks & signatures
+                    </h3>
+                    <p className="mt-1 max-w-2xl text-sm text-stone-600">
+                      Optional notes for withholding tax, payment, and banking.
+                      Signature lines print on the issued document; leave blank
+                      if you will sign on paper.
+                    </p>
+                  </div>
+
+                  <section
+                    className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm ring-1 ring-stone-950/5"
+                    aria-labelledby="remarks-step-notes-heading"
+                  >
+                    <h4
+                      id="remarks-step-notes-heading"
+                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Notes & payment
+                    </h4>
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <FormTextarea
+                        form={form}
+                        name="remarks.withholdingTaxNoteTh"
+                        label="Withholding tax note (Thai)"
+                        placeholder="e.g. หักภาษี ณ ที่จ่าย 3% ตามมาตรา …"
+                        rows={3}
+                      />
+                      <FormTextarea
+                        form={form}
+                        name="remarks.withholdingTaxNoteEn"
+                        label="Withholding tax note (English)"
+                        placeholder="e.g. Withholding tax 3% per Section …"
+                        rows={3}
+                      />
+                      <FormTextarea
+                        form={form}
+                        name="remarks.paymentInstructionTh"
+                        label="Payment instruction (Thai)"
+                        wrapperClassName="lg:col-span-2"
+                        placeholder="e.g. ชำระภายใน 15 วันนับจากวันที่ใบกำกับภาษี"
+                        rows={2}
+                      />
+                      <FormTextarea
+                        form={form}
+                        name="remarks.bankAccountDetails"
+                        label="Bank account details"
+                        wrapperClassName="lg:col-span-2"
+                        placeholder="Bank name, branch, account name, account no., SWIFT (if any)"
+                        rows={3}
+                      />
+                    </div>
+                  </section>
+
+                  <section
+                    className="space-y-4"
+                    aria-labelledby="remarks-step-signatures-heading"
+                  >
+                    <h4
+                      id="remarks-step-signatures-heading"
+                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Signature lines
+                    </h4>
+                    <div className="rounded-xl border border-stone-200 bg-stone-50/80 p-4 shadow-sm ring-1 ring-stone-950/5 sm:p-5">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <FormTextInput
+                          form={form}
+                          name="signatures.customerDate"
+                          label="Customer date / name line"
+                          placeholder="e.g. … / สมชาย ใจดี"
+                        />
+                        <FormTextInput
+                          form={form}
+                          name="signatures.receivedByDate"
+                          label="Received by date / name"
+                          placeholder="e.g. … / ผู้รับสินค้า"
+                        />
+                        <FormTextInput
+                          form={form}
+                          name="signatures.accountantDate"
+                          label="Accountant date / name"
+                          placeholder="e.g. … / ผู้บันทึกบัญชี"
+                        />
+                        <FormTextInput
+                          form={form}
+                          name="signatures.approvedByDate"
+                          label="Approved by date / name"
+                          placeholder="e.g. … / กรรมการผู้จัดการ"
+                        />
+                        <FormTextInput
+                          form={form}
+                          name="signatures.approvedBySignatureUrl"
+                          label="Approved by signature (image URL)"
+                          wrapperClassName="sm:col-span-2"
+                          placeholder="https://…"
+                        />
                       </div>
                     </div>
-                  </div>
-                </StepperContent>
+                  </section>
 
-                <StepperContent value={6} className="space-y-4">
-                  <h3 className="text-sm font-semibold text-stone-900">Remarks & signature block</h3>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <FormTextarea
-                      form={form}
-                      name="remarks.withholdingTaxNoteTh"
-                      label="Withholding tax note (Thai)"
-                      className="sm:col-span-2"
-                      rows={2}
-                    />
-                    <FormTextarea
-                      form={form}
-                      name="remarks.withholdingTaxNoteEn"
-                      label="Withholding tax note (English)"
-                      className="sm:col-span-2"
-                      rows={2}
-                    />
-                    <FormTextarea
-                      form={form}
-                      name="remarks.paymentInstructionTh"
-                      label="Payment instruction (Thai)"
-                      className="sm:col-span-2"
-                      rows={2}
-                    />
-                    <FormTextarea
-                      form={form}
-                      name="remarks.bankAccountDetails"
-                      label="Bank account details"
-                      className="sm:col-span-2"
-                      rows={2}
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="signatures.customerDate"
-                      label="Customer date / name line"
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="signatures.receivedByDate"
-                      label="Received by date / name"
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="signatures.accountantDate"
-                      label="Accountant date / name"
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="signatures.approvedByDate"
-                      label="Approved by date / name"
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="signatures.approvedBySignatureUrl"
-                      label="Approved by signature (image URL)"
-                      className="sm:col-span-2"
-                    />
-                    <FormTextInput
-                      form={form}
-                      name="templateRevision"
-                      label="Template revision (e.g. 22-12-17)"
-                    />
-                  </div>
+                  <section
+                    className="space-y-4"
+                    aria-labelledby="remarks-step-template-heading"
+                  >
+                    <h4
+                      id="remarks-step-template-heading"
+                      className="text-xs font-semibold uppercase tracking-wide text-stone-500"
+                    >
+                      Template
+                    </h4>
+                    <div className="max-w-md rounded-xl border border-stone-200 bg-white p-5 shadow-sm ring-1 ring-stone-950/5">
+                      <FormTextInput
+                        form={form}
+                        name="templateRevision"
+                        label="Template revision"
+                        placeholder="e.g. 22-12-17"
+                      />
+                    </div>
+                  </section>
                 </StepperContent>
 
                 <div className="flex flex-col-reverse gap-2 border-t border-stone-100 pt-6 sm:flex-row sm:justify-between">
@@ -954,18 +1558,29 @@ export function TaxInvoiceFormPage() {
                       disabled={savingDraft}
                       onClick={() => void onSaveDraft()}
                     >
-                      {savingDraft ? "Saving…" : savedDraftId ? "Update draft" : "Save draft"}
+                      {savingDraft
+                        ? "Saving…"
+                        : savedDraftId
+                          ? "Update draft"
+                          : "Save draft"}
                     </Button>
                     {savedDraftId ? (
                       <span className="text-xs text-stone-500">
-                        Lily draft <span className="font-mono text-stone-700">#{savedDraftId}</span>
+                        Lily draft{" "}
+                        <span className="font-mono text-stone-700">
+                          #{savedDraftId}
+                        </span>
                       </span>
                     ) : null}
                   </div>
                   <div className="flex flex-wrap gap-2 sm:justify-end">
                     {activeStep < STEPS ? (
-                      <Button type="button" onClick={() => void goNext()}>
-                        Next
+                      <Button
+                        type="button"
+                        disabled={savingDraft}
+                        onClick={() => void goNext()}
+                      >
+                        {savingDraft ? "Saving…" : "Next"}
                       </Button>
                     ) : (
                       <Button
@@ -973,7 +1588,9 @@ export function TaxInvoiceFormPage() {
                         disabled={submitDisabled}
                         className="bg-[#D49A42] text-white hover:bg-[#b8822f]"
                       >
-                        {formState.isSubmitting ? "Saving draft…" : "Review & issue"}
+                        {formState.isSubmitting
+                          ? "Saving draft…"
+                          : "Review & issue"}
                       </Button>
                     )}
                   </div>
@@ -997,7 +1614,9 @@ export function TaxInvoiceFormPage() {
             <DialogTitle>Review tax invoice</DialogTitle>
             <DialogDescription>
               {savedDraftId != null ? (
-                <span className="font-mono text-stone-800">Lily draft #{savedDraftId}</span>
+                <span className="font-mono text-stone-800">
+                  Lily draft #{savedDraftId}
+                </span>
               ) : null}
               {savedDraftId != null ? " · " : null}
               Check the layout below, then confirm to issue the tax invoice.
@@ -1005,11 +1624,20 @@ export function TaxInvoiceFormPage() {
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto bg-stone-100 px-3 py-4 sm:px-6">
             {previewValues ? (
-              <InvoicePreview data={previewValues} className="shadow-lg" minLineRows={2} />
+              <InvoicePreview
+                data={previewValues}
+                className="shadow-lg"
+                minLineRows={2}
+              />
             ) : null}
           </div>
           <DialogFooter className="shrink-0 gap-2 border-t border-stone-200 bg-stone-50 px-4 py-3 sm:px-6">
-            <Button type="button" variant="outline" disabled={issuing} onClick={closePreview}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={issuing}
+              onClick={closePreview}
+            >
               Back to edit
             </Button>
             <Button

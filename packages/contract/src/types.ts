@@ -71,7 +71,14 @@ export type LilyFrmPageMeta = {
   totalPages?: number;
 };
 
-export type ServiceContractEntityType = "CUSTOMER_BOOKING" | "SERVICE_OFFER";
+export type ServiceContractEntityType =
+  | "PROJECT"
+  | "BUILDING"
+  | "FLOOR"
+  | "UNIT"
+  | "CUSTOMER_BOOKING"
+  | "SERVICE_OFFER"
+  | string;
 
 export type ServiceContractBillingCycle =
   | "MONTHLY"

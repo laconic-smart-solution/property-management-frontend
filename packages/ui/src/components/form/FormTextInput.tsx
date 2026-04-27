@@ -50,7 +50,7 @@ export function FormTextInput<T extends FieldValues>({
             {required ? <span className="text-destructive"> *</span> : null}
           </FormLabel>
           <FormControl>
-            <div className="relative">
+            <div className="relative mt-2">
               <Input
                 {...props}
                 {...field}
