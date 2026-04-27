@@ -1,0 +1,33 @@
+export type LilyUserDto = {
+  id: number;
+  createdAt?: string;
+  updatedAt?: string;
+  organizationId?: number;
+  roleId?: number;
+  roleName?: string;
+  email?: string;
+  username?: string;
+  firstName?: string;
+  lastName?: string;
+  authServerUserId?: string;
+  profilePhotoUrl?: string;
+};
+
+export type LilyUserFilter = {
+  organizationId?: number;
+  roleId?: number;
+  email?: string;
+  username?: string;
+  firstName?: string;
+  lastName?: string;
+  authServerUserId?: string;
+};
+
+export type LilyUserPageRequest = {
+  pageNumber?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortOrder?: "ASC" | "DESC";
+  filter?: LilyUserFilter;
+};
+

@@ -12,8 +12,10 @@ import {
   customerFormSchema,
   type CustomerFormValues,
 } from "@tenant-management/features/customer/schemas/customer-form.schema";
+import { LilyUserCombobox } from "@tenant-management/features/customer/components/LilyUserCombobox";
 import { useUpdateTnntCustomer } from "@tenant-management/shared/queries/tnnt-customer.query";
 import type { TnntCustomerDto } from "@tenant-management/shared/types/tnnt-api.types";
+import { useState } from "react";
 
 const CUSTOMER_TYPE_OPTIONS: FormSelectOption[] = [
   { value: "INDIVIDUAL", label: "Individual" },
@@ -41,6 +43,7 @@ type Props = {
 
 export function CustomerDrawer({ open, onOpenChange, customer }: Props) {
   const update = useUpdateTnntCustomer();
+  const [linkedUserId, setLinkedUserId] = useState<number | null>(null);
 
   const form = useForm<CustomerFormValues>({
     resolver: zodResolver(customerFormSchema),
@@ -58,6 +61,7 @@ export function CustomerDrawer({ open, onOpenChange, customer }: Props) {
 
   useEffect(() => {
     if (!open || !customer) return;
+    setLinkedUserId(customer.userId ?? customer.userAccountId ?? null);
     form.reset({
       companyName: customer.companyName ?? "",
       customerType: customer.customerType ?? "INDIVIDUAL",
@@ -74,6 +78,7 @@ export function CustomerDrawer({ open, onOpenChange, customer }: Props) {
     if (!customer?.id) return;
     const payload = {
       ...values,
+      userId: linkedUserId ?? undefined,
       nationality: values.nationality || undefined,
       address: values.address || undefined,
       taxId: values.taxId || undefined,
@@ -110,6 +115,29 @@ export function CustomerDrawer({ open, onOpenChange, customer }: Props) {
             required
             placeholder="Acme Co. or John Doe"
           />
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-foreground">Linked user account</p>
+            <LilyUserCombobox
+              value={linkedUserId}
+              onChange={(userId, user) => {
+                setLinkedUserId(userId);
+                if (!user) return;
+                const currentName = form.getValues("companyName").trim();
+                if (!currentName) {
+                  const fullName = [user.firstName?.trim(), user.lastName?.trim()]
+                    .filter(Boolean)
+                    .join(" ")
+                    .trim();
+                  if (fullName) {
+                    form.setValue("companyName", fullName, {
+                      shouldDirty: true,
+                    });
+                  }
+                }
+              }}
+              disabled={update.isPending}
+            />
+          </div>
           <FormSelect
             form={form}
             name="customerType"
