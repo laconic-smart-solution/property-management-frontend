@@ -47,7 +47,10 @@ export function FormTextarea<T extends FieldValues>({
               {...field}
               value={field.value ?? ""}
               required={required}
-              className={cn("min-h-[100px] rounded-lg border-input", className)}
+              className={cn(
+                "min-h-[100px] mt-2 rounded-lg border-input",
+                className,
+              )}
             />
           </FormControl>
           <FormMessage className="text-xs" />

@@ -26,7 +26,11 @@ import {
 } from "../ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 
-export type FormSelectOption = { value: string; label: string; disabled?: boolean };
+export type FormSelectOption = {
+  value: string;
+  label: string;
+  disabled?: boolean;
+};
 
 export type FormSelectProps<T extends FieldValues> = {
   form: UseFormReturn<T>;
@@ -125,7 +129,9 @@ function FormSelectInner<T extends FieldValues>({
   }, [open]);
 
   const selected = useMemo(() => {
-    return options.find((opt) => valuesEqual(field.value, opt.value, valueType));
+    return options.find((opt) =>
+      valuesEqual(field.value, opt.value, valueType),
+    );
   }, [field.value, options, valueType]);
 
   const displayLabel = selected?.label ?? placeholder ?? "Select…";
@@ -155,13 +161,16 @@ function FormSelectInner<T extends FieldValues>({
                 disabled={disabled}
                 ref={field.ref}
                 className={cn(
-                  "border-input bg-background h-9 w-full justify-between px-3 font-normal shadow-xs hover:bg-background",
+                  "border-input bg-background mt-2 h-9 w-full justify-between px-3 font-normal shadow-xs hover:bg-background",
                   !selected && "text-muted-foreground",
                   selectClassName,
                 )}
               >
                 <span className="truncate text-left">{displayLabel}</span>
-                <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" aria-hidden />
+                <ChevronsUpDown
+                  className="ml-2 size-4 shrink-0 opacity-50"
+                  aria-hidden
+                />
               </Button>
             </PopoverTrigger>
           </div>
@@ -192,7 +201,11 @@ function FormSelectInner<T extends FieldValues>({
                   </CommandItem>
                 ) : null}
                 {options.map((opt) => {
-                  const isSelected = valuesEqual(field.value, opt.value, valueType);
+                  const isSelected = valuesEqual(
+                    field.value,
+                    opt.value,
+                    valueType,
+                  );
                   return (
                     <CommandItem
                       key={opt.value}
@@ -201,13 +214,18 @@ function FormSelectInner<T extends FieldValues>({
                       disabled={opt.disabled}
                       onSelect={() => {
                         field.onChange(
-                          valueType === "number" ? Number(opt.value) : opt.value,
+                          valueType === "number"
+                            ? Number(opt.value)
+                            : opt.value,
                         );
                         setOpen(false);
                       }}
                     >
                       <Check
-                        className={cn("size-4 shrink-0", isSelected ? "opacity-100" : "opacity-0")}
+                        className={cn(
+                          "size-4 shrink-0",
+                          isSelected ? "opacity-100" : "opacity-0",
+                        )}
                         aria-hidden
                       />
                       <span className="truncate">{opt.label}</span>

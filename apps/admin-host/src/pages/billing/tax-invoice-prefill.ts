@@ -1,6 +1,7 @@
 import { isAxiosError } from "axios";
 import { lilyBillingClient } from "@/shared/api/lily-billing-client";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
+import { normalizeLilyImageFileUrl } from "@/shared/api/lily-image-client";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
 import { suggestTaxInvoiceNumber } from "./tax-invoice-number";
 import { lineAmount } from "./tax-invoice-form.totals";
@@ -85,6 +86,14 @@ function mergeNonEmpty(api: string | undefined | null, base: string | undefined)
   }
   const t = String(api).trim();
   return t !== "" ? t : b;
+}
+
+function mergeImageUrl(api: string | undefined | null, base: string | undefined): string {
+  const merged = mergeNonEmpty(api, base).trim();
+  if (!merged) {
+    return "";
+  }
+  return normalizeLilyImageFileUrl(merged);
 }
 
 function mapPrefillLine(row: TaxInvoicePrefillLinePayload, i: number): TaxInvoiceFormValues["items"][number] {
@@ -203,13 +212,15 @@ export function mergeTaxInvoicePrefill(
     entityType: base.entityType,
     entityId: base.entityId,
     seller: {
-      logoUrl: mergeNonEmpty(s.logoUrl, base.seller.logoUrl),
+      logoUrl: mergeImageUrl(s.logoUrl, base.seller.logoUrl),
+      logoFile: base.seller.logoFile ?? null,
       companyName: mergeNonEmpty(s.companyName, base.seller.companyName),
       address: mergeNonEmpty(s.address, base.seller.address),
       phone: mergeNonEmpty(s.phone, base.seller.phone),
       email: mergeNonEmpty(s.email, base.seller.email),
       taxId: mergeNonEmpty(s.taxId, base.seller.taxId),
-      stampImageUrl: mergeNonEmpty(s.stampImageUrl, base.seller.stampImageUrl),
+      stampImageUrl: mergeImageUrl(s.stampImageUrl, base.seller.stampImageUrl),
+      stampFile: base.seller.stampFile ?? null,
       signatoryName: mergeNonEmpty(s.signatoryName, base.seller.signatoryName),
       signatoryNameEn: mergeNonEmpty(s.signatoryNameEn, base.seller.signatoryNameEn),
     },

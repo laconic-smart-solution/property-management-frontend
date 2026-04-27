@@ -47,6 +47,9 @@ type ImageDropzoneBodyProps = {
   disabled?: boolean;
   dropzoneClassName?: string;
   onValidationError: (message: string | null) => void;
+  /** Shown when `file` is empty (e.g. after upload stored the URL elsewhere). */
+  remoteUrl?: string | null;
+  onClearRemote?: () => void;
 };
 
 function ImageDropzoneBody({
@@ -58,10 +61,14 @@ function ImageDropzoneBody({
   disabled,
   dropzoneClassName,
   onValidationError,
+  remoteUrl,
+  onClearRemote,
 }: ImageDropzoneBodyProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const previewUrl = useObjectUrl(file);
+  const remote = remoteUrl?.trim() ?? "";
+  const hasRemotePreview = !previewUrl && remote.length > 0;
 
   const pickFile = useCallback(
     (next: File | null) => {
@@ -174,6 +181,29 @@ function ImageDropzoneBody({
               </Button>
             ) : null}
           </div>
+        ) : hasRemotePreview ? (
+          <div className="relative w-full max-w-full">
+            <img
+              src={remote}
+              alt=""
+              className="mx-auto max-h-40 w-auto max-w-full rounded-md object-contain"
+            />
+            {!disabled && onClearRemote ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="secondary"
+                className="absolute right-1 top-1 size-8"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClearRemote();
+                }}
+                aria-label="Remove image"
+              >
+                <X className="size-4" />
+              </Button>
+            ) : null}
+          </div>
         ) : (
           <>
             <div className="flex size-10 items-center justify-center rounded-full bg-muted">
@@ -214,6 +244,13 @@ export type FormImageInputProps<T extends FieldValues> = {
   dropzoneClassName?: string;
   disabled?: boolean;
   required?: boolean;
+  /**
+   * When the field value is not a `File` (e.g. after upload), show this URL in the dropzone.
+   * Typical pattern: bind to `seller.logoUrl` while `name` is `seller.logoFile`.
+   */
+  remoteUrl?: string | null;
+  /** Clears `remoteUrl` in parent state when user removes the preview. */
+  onClearRemote?: () => void;
 };
 
 export function FormImageInput<T extends FieldValues>({
@@ -227,6 +264,8 @@ export function FormImageInput<T extends FieldValues>({
   dropzoneClassName,
   disabled,
   required,
+  remoteUrl,
+  onClearRemote,
 }: FormImageInputProps<T>) {
   const id = useId();
 
@@ -251,6 +290,8 @@ export function FormImageInput<T extends FieldValues>({
               maxFileSizeBytes={maxFileSizeBytes}
               disabled={disabled}
               dropzoneClassName={dropzoneClassName}
+              remoteUrl={remoteUrl}
+              onClearRemote={onClearRemote}
               onValidationError={(msg) => {
                 if (msg) {
                   form.setError(name, { type: "validate", message: msg });

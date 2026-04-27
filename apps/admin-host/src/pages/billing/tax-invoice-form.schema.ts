@@ -34,12 +34,14 @@ const lineItemSchema = z.object({
 
 const sellerSchema = z.object({
   logoUrl: z.string().optional(),
+  logoFile: z.instanceof(File).nullable().optional(),
   companyName: z.string().min(1, "Company name is required"),
   address: z.string().min(1, "Address is required"),
   phone: z.string().optional(),
   email: z.union([z.literal(""), z.string().email("Invalid email")]),
   taxId: thaiTaxIdRequired,
   stampImageUrl: z.string().optional(),
+  stampFile: z.instanceof(File).nullable().optional(),
   signatoryName: z.string().min(1, "Signatory (TH) is required"),
   signatoryNameEn: z.string().optional(),
 });

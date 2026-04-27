@@ -49,6 +49,7 @@ export function FormMoneyInput<T extends FieldValues>({
   description,
   min = 0,
   allowEmpty = false,
+  placeholder,
   ...props
 }: FormMoneyInputProps<T>) {
   return (
@@ -78,7 +79,7 @@ export function FormMoneyInput<T extends FieldValues>({
                   type="text"
                   inputMode="decimal"
                   autoComplete="off"
-                  placeholder="0.00"
+                  placeholder={placeholder ?? "0.00"}
                   className={cn("rounded-lg border-input pr-14", className)}
                   value={str}
                   onChange={(e) => {
