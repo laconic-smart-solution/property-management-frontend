@@ -12,6 +12,7 @@ import {
   type ServiceContractCreateBody,
   type ServiceContractPropertyEntityType,
 } from "@repo/contract";
+import { readSessionFromCookies } from "@repo/auth-shared";
 import {
   Button,
   ErrorState,
@@ -60,9 +61,13 @@ function isPropertyEntityType(
 
 function toCreateContractBody(
   v: ServiceContractBaseFormValues,
+  serviceOfferId: number,
+  submittedByUserId?: number,
+  additionalFormValues?: Array<{ inputId: number; value?: string | null }>,
 ): ServiceContractCreateBody {
   return {
     customerUserId: v.customerUserId,
+    serviceId: serviceOfferId,
     entityType: v.entityType,
     entityId: v.entityId,
     contractStartDate: v.contractStartDate,
@@ -71,7 +76,45 @@ function toCreateContractBody(
     billingCycle: v.billingCycle,
     cancellationNoticePeriod: v.cancellationNoticePeriod,
     additionalFormId: v.additionalFormId ?? null,
+    submittedByUserId,
+    additionalFormValues,
   };
+}
+
+function toSubmissionValue(raw: unknown): string | null {
+  if (raw == null) {
+    return null;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (typeof raw === "number" || typeof raw === "boolean") {
+    return String(raw);
+  }
+  if (Array.isArray(raw)) {
+    return raw.length > 0 ? raw.join(", ") : null;
+  }
+  return JSON.stringify(raw);
+}
+
+function collectAdditionalFormValues(
+  frmForm: { inputs?: Array<{ id?: number; fieldName: string }> } | null,
+  values: ServiceContractBaseFormValues,
+): Array<{ inputId: number; value?: string | null }> {
+  if (!frmForm?.inputs?.length) {
+    return [];
+  }
+  const rows: Array<{ inputId: number; value?: string | null }> = [];
+  for (const input of frmForm.inputs) {
+    if (input.id == null) {
+      continue;
+    }
+    const rawValue = (values as Record<string, unknown>)[input.fieldName];
+    const value = toSubmissionValue(rawValue);
+    rows.push({ inputId: input.id, value });
+  }
+  return rows;
 }
 
 function parseServiceOfferId(param: string | undefined): number | undefined {
@@ -111,6 +154,7 @@ export function ServiceOfferContractCreatePage() {
   const buildDefaults = useMemo(
     () => (): ServiceContractBaseFormValues => ({
       customerUserId: 0,
+      serviceId: serviceOfferId ?? 0,
       entityType: "PROJECT",
       entityId: 0,
       contractStartDate: "",
@@ -164,6 +208,10 @@ export function ServiceOfferContractCreatePage() {
     additionalFormIdNum != null && frmQ.data?.id === additionalFormIdNum
       ? frmQ.data
       : null;
+  const submittedByUserId = useMemo(() => {
+    const userId = readSessionFromCookies()?.user?.id;
+    return typeof userId === "number" && userId > 0 ? userId : undefined;
+  }, []);
 
   const lastMergedFrmId = useRef<number | null>(null);
   useEffect(() => {
@@ -187,8 +235,20 @@ export function ServiceOfferContractCreatePage() {
 
   const onCreate = handleSubmit(
     async (values) => {
+      if (serviceOfferId === undefined) {
+        showToast.error({ title: "Invalid service id" });
+        return;
+      }
       try {
-        await createMut.mutateAsync(toCreateContractBody(values));
+        const additionalFormValues = collectAdditionalFormValues(frmTemplate, values);
+        await createMut.mutateAsync(
+          toCreateContractBody(
+            values,
+            serviceOfferId,
+            submittedByUserId,
+            additionalFormValues,
+          ),
+        );
         showToast.success({ title: "Contract created" });
         navigate(`/service-offer/${serviceOfferId}`, { replace: true });
       } catch (e) {
@@ -248,6 +308,13 @@ export function ServiceOfferContractCreatePage() {
       <Form {...form}>
         <form className="space-y-4" onSubmit={(e) => void onCreate(e)}>
           <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              control={form.control}
+              name="serviceId"
+              render={({ field }) => (
+                <input type="hidden" value={field.value ?? serviceOfferId} readOnly />
+              )}
+            />
             <FormField
               control={form.control}
               name="customerUserId"

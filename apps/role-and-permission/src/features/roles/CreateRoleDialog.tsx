@@ -28,12 +28,10 @@ export function CreateRoleDialog({
 }) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
-  const [systemRole, setSystemRole] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const reset = () => {
     setName("");
-    setSystemRole(false);
   };
 
   const onSubmit = async () => {
@@ -54,7 +52,7 @@ export function CreateRoleDialog({
       const row = await createRole({
         organizationId,
         name: trimmed,
-        systemRole,
+        systemRole: false,
         permissionIds: [],
       });
       onCreated?.();
@@ -98,15 +96,6 @@ export function CreateRoleDialog({
               placeholder="e.g. Leasing manager"
             />
           </div>
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-800">
-            <input
-              type="checkbox"
-              className="size-4 rounded border-stone-300"
-              checked={systemRole}
-              onChange={(e) => setSystemRole(e.target.checked)}
-            />
-            System role
-          </label>
         </div>
         <DialogFooter>
           <Button

@@ -1,10 +1,12 @@
 import {
   createContractApis,
+  useFrmFormQuery,
   useServiceContractQuery,
+  type FrmInputDto,
   type ServiceContractDto,
 } from "@repo/contract";
 import { Button, ErrorState, Skeleton } from "@repo/ui";
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft, FileText, Pencil } from "lucide-react";
 import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
@@ -32,6 +34,7 @@ function contractSummaryLines(c: ServiceContractDto): { label: string; value: st
   const lines: { label: string; value: string }[] = [
     { label: "Contract id", value: `#${c.id}` },
     { label: "Customer user id", value: String(c.customerUserId) },
+    { label: "Service id", value: c.serviceId != null ? String(c.serviceId) : "—" },
     { label: "Entity type", value: c.entityType ?? "—" },
     { label: "Entity id", value: String(c.entityId) },
     { label: "Period", value: `${c.contractStartDate} → ${c.contractEndDate}` },
@@ -55,6 +58,22 @@ function contractSummaryLines(c: ServiceContractDto): { label: string; value: st
   return lines;
 }
 
+function displayAdditionalValue(input: FrmInputDto, rawValue: string | null | undefined): string {
+  const value = (rawValue ?? "").trim();
+  if (!value) {
+    return "—";
+  }
+  if (input.inputType === "checkbox") {
+    if (value === "true") return "Yes";
+    if (value === "false") return "No";
+  }
+  if (input.inputType === "select" || input.inputType === "radio") {
+    const hit = input.options?.find((o) => String(o.value) === value);
+    return hit?.label ?? value;
+  }
+  return value;
+}
+
 export function ServiceOfferContractDetailPage() {
   const { serviceId: serviceIdParam, contractId: contractIdParam } = useParams<{
     serviceId: string;
@@ -65,6 +84,8 @@ export function ServiceOfferContractDetailPage() {
 
   const apis = useMemo(() => createContractApis(), []);
   const contractQ = useServiceContractQuery(apis, contractId);
+  const additionalFormId = contractQ.data?.additionalFormId ?? null;
+  const frmQ = useFrmFormQuery(apis, additionalFormId);
 
   if (serviceOfferId === undefined || contractId === undefined) {
     return (
@@ -108,6 +129,12 @@ export function ServiceOfferContractDetailPage() {
             Back to service
           </Link>
         </Button>
+        <Button variant="outline" size="sm" className="gap-1.5" asChild>
+          <Link to={`/service-offer/${serviceOfferId}/contracts/${contractId}/edit`}>
+            <Pencil className="size-3.5" aria-hidden />
+            Edit
+          </Link>
+        </Button>
         {contractQ.data ? (
           <Button size="sm" className="gap-1.5" asChild>
             <Link to={`/billing/tax-invoice/new?${taxParams}`}>
@@ -135,11 +162,64 @@ export function ServiceOfferContractDetailPage() {
           </Button>
         </ErrorState>
       ) : contractQ.data ? (
-        <dl className="rounded-lg border border-border bg-background px-4 shadow-sm sm:px-6">
-          {contractSummaryLines(contractQ.data).map((row) => (
-            <MetaRow key={row.label} label={row.label} value={row.value} />
-          ))}
-        </dl>
+        <div className="space-y-4">
+          <dl className="rounded-lg border border-border bg-background px-4 shadow-sm sm:px-6">
+            {contractSummaryLines(contractQ.data).map((row) => (
+              <MetaRow key={row.label} label={row.label} value={row.value} />
+            ))}
+          </dl>
+
+          {additionalFormId != null ? (
+            <section className="rounded-lg border border-border bg-background p-4 shadow-sm sm:p-6">
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">Additional form responses</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Template #{additionalFormId}
+                    {frmQ.data?.name ? ` - ${frmQ.data.name}` : ""}
+                  </p>
+                </div>
+                {frmQ.isLoading ? (
+                  <span className="inline-flex rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
+                    Loading template
+                  </span>
+                ) : null}
+              </div>
+
+              {frmQ.isError ? (
+                <p className="text-sm text-destructive">
+                  Could not load form template metadata. Saved values are still shown when available.
+                </p>
+              ) : frmQ.data?.inputs?.length ? (
+                <div className="space-y-3">
+                  {[...frmQ.data.inputs]
+                    .sort((a, b) => a.displayOrder - b.displayOrder)
+                    .map((input) => {
+                      const answer =
+                        contractQ.data.additionalFormValues?.find(
+                          (v) => v.inputId === input.id || v.fieldName === input.fieldName,
+                        )?.valueText ?? null;
+                      return (
+                        <div
+                          key={input.id ?? input.fieldName}
+                          className="rounded-md border border-border/70 bg-muted/20 px-3 py-2"
+                        >
+                          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            {input.label || input.fieldName}
+                          </p>
+                          <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
+                            {displayAdditionalValue(input, answer)}
+                          </p>
+                        </div>
+                      );
+                    })}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">No fields found for this template.</p>
+              )}
+            </section>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

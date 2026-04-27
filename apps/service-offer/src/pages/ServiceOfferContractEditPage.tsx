@@ -1,0 +1,467 @@
+import {
+  additionalFormDefaultValues,
+  createContractApis,
+  DynamicAdditionalFormSection,
+  serviceContractBaseSchema,
+  SERVICE_CONTRACT_BILLING_CYCLES,
+  SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES,
+  useFrmFormQuery,
+  useFrmFormsQuery,
+  useServiceContractQuery,
+  useUpdateServiceContractMutation,
+  type ServiceContractBaseFormValues,
+  type ServiceContractPropertyEntityType,
+  type ServiceContractUpdateBody,
+} from "@repo/contract";
+import { readSessionFromCookies } from "@repo/auth-shared";
+import {
+  Button,
+  ErrorState,
+  Form,
+  FormCheckbox,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  FormSelect,
+  FormTextInput,
+  Skeleton,
+  showToast,
+  useForm,
+  zodResolver,
+  type Resolver,
+} from "@repo/ui";
+import { Loader2 } from "lucide-react";
+import { useEffect, useMemo, useRef } from "react";
+import { useWatch } from "react-hook-form";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { PageHeader } from "@service-offer/components/PageHeader";
+import { ContractEntityCombobox } from "@service-offer/features/contracts/ContractEntityCombobox";
+import { LilyUserCombobox } from "@service-offer/features/contracts/LilyUserCombobox";
+
+function billingCycleLabel(c: string): string {
+  return c
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (x) => x.toUpperCase());
+}
+
+const PROPERTY_ENTITY_LABEL: Record<ServiceContractPropertyEntityType, string> = {
+  PROJECT: "Project",
+  BUILDING: "Building",
+  FLOOR: "Floor",
+  UNIT: "Unit",
+};
+
+function isPropertyEntityType(s: unknown): s is ServiceContractPropertyEntityType {
+  return s === "PROJECT" || s === "BUILDING" || s === "FLOOR" || s === "UNIT";
+}
+
+function parseId(param: string | undefined): number | undefined {
+  if (param == null || param === "") return undefined;
+  const n = Number(param);
+  if (!Number.isFinite(n) || n < 1) return undefined;
+  return n;
+}
+
+function toSubmissionValue(raw: unknown): string | null {
+  if (raw == null) {
+    return null;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (typeof raw === "number" || typeof raw === "boolean") {
+    return String(raw);
+  }
+  if (Array.isArray(raw)) {
+    return raw.length > 0 ? raw.join(", ") : null;
+  }
+  return JSON.stringify(raw);
+}
+
+function collectAdditionalFormValues(
+  frmForm: { inputs?: Array<{ id?: number; fieldName: string }> } | null,
+  values: ServiceContractBaseFormValues,
+): Array<{ inputId: number; value?: string | null }> {
+  if (!frmForm?.inputs?.length) {
+    return [];
+  }
+  const rows: Array<{ inputId: number; value?: string | null }> = [];
+  for (const input of frmForm.inputs) {
+    if (input.id == null) {
+      continue;
+    }
+    const rawValue = (values as Record<string, unknown>)[input.fieldName];
+    rows.push({ inputId: input.id, value: toSubmissionValue(rawValue) });
+  }
+  return rows;
+}
+
+function toUpdateContractBody(
+  v: ServiceContractBaseFormValues,
+  serviceOfferId: number,
+  submittedByUserId?: number,
+  additionalFormValues?: Array<{ inputId: number; value?: string | null }>,
+): ServiceContractUpdateBody {
+  return {
+    customerUserId: v.customerUserId,
+    serviceId: serviceOfferId,
+    entityType: v.entityType,
+    entityId: v.entityId,
+    contractStartDate: v.contractStartDate,
+    contractEndDate: v.contractEndDate,
+    renew: v.renew,
+    billingCycle: v.billingCycle,
+    cancellationNoticePeriod: v.cancellationNoticePeriod,
+    additionalFormId: v.additionalFormId ?? null,
+    submittedByUserId,
+    additionalFormValues,
+  };
+}
+
+export function ServiceOfferContractEditPage() {
+  const navigate = useNavigate();
+  const { serviceId: serviceIdParam, contractId: contractIdParam } = useParams<{
+    serviceId: string;
+    contractId: string;
+  }>();
+  const serviceOfferId = parseId(serviceIdParam);
+  const contractId = parseId(contractIdParam);
+
+  const apis = useMemo(() => createContractApis(), []);
+  const formsQ = useFrmFormsQuery(apis);
+  const contractQ = useServiceContractQuery(apis, contractId);
+  const updateMut = useUpdateServiceContractMutation(apis);
+  const submittedByUserId = useMemo(() => {
+    const userId = readSessionFromCookies()?.user?.id;
+    return typeof userId === "number" && userId > 0 ? userId : undefined;
+  }, []);
+
+  const buildDefaults = useMemo(
+    () => (): ServiceContractBaseFormValues => ({
+      customerUserId: 0,
+      serviceId: serviceOfferId ?? 0,
+      entityType: "PROJECT",
+      entityId: 0,
+      contractStartDate: "",
+      contractEndDate: "",
+      renew: true,
+      billingCycle: "MONTHLY",
+      cancellationNoticePeriod: 30,
+      additionalFormId: null,
+      ...additionalFormDefaultValues(null),
+    }),
+    [serviceOfferId],
+  );
+
+  const form = useForm<ServiceContractBaseFormValues>({
+    defaultValues: buildDefaults(),
+    resolver: zodResolver(
+      serviceContractBaseSchema,
+    ) as unknown as Resolver<ServiceContractBaseFormValues>,
+    mode: "onBlur",
+  });
+
+  const { control, handleSubmit, reset, setValue } = form;
+  const additionalFormId = useWatch({ control, name: "additionalFormId" });
+  const entityTypeWatch = useWatch({ control, name: "entityType" });
+  const prevEntityTypeRef = useRef(entityTypeWatch);
+
+  useEffect(() => {
+    if (prevEntityTypeRef.current !== entityTypeWatch) {
+      setValue("entityId", 0, { shouldValidate: true, shouldDirty: true });
+      prevEntityTypeRef.current = entityTypeWatch;
+    }
+  }, [entityTypeWatch, setValue]);
+
+  const propertyEntityKind: ServiceContractPropertyEntityType =
+    isPropertyEntityType(entityTypeWatch) ? entityTypeWatch : "PROJECT";
+
+  const entityTypeSelectOptions = useMemo(
+    () =>
+      SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES.map((v) => ({
+        value: v,
+        label: PROPERTY_ENTITY_LABEL[v],
+      })),
+    [],
+  );
+
+  const formOptions = useMemo(
+    () =>
+      (formsQ.data ?? []).map((f) => ({
+        value: String(f.id),
+        label: f.name,
+      })),
+    [formsQ.data],
+  );
+
+  const billingOptions = useMemo(
+    () =>
+      SERVICE_CONTRACT_BILLING_CYCLES.map((v) => ({
+        value: v,
+        label: billingCycleLabel(v),
+      })),
+    [],
+  );
+
+  const additionalFormIdNum =
+    typeof additionalFormId === "number" && additionalFormId > 0 ? additionalFormId : null;
+  const frmQ = useFrmFormQuery(apis, additionalFormIdNum);
+  const frmTemplate =
+    additionalFormIdNum != null && frmQ.data?.id === additionalFormIdNum ? frmQ.data : null;
+
+  const hydratedContractIdRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!contractQ.data?.id || hydratedContractIdRef.current === contractQ.data.id) {
+      return;
+    }
+    hydratedContractIdRef.current = contractQ.data.id;
+    const normalizedEntityType: ServiceContractPropertyEntityType = isPropertyEntityType(
+      contractQ.data.entityType,
+    )
+      ? contractQ.data.entityType
+      : "PROJECT";
+    // Keep entity-type reset effect from wiping entityId during initial API hydration.
+    prevEntityTypeRef.current = normalizedEntityType;
+    const dynamicDefaults = additionalFormDefaultValues(null);
+    const dynamicFromSubmission = Object.fromEntries(
+      (contractQ.data.additionalFormValues ?? [])
+        .filter((row) => row.fieldName?.trim())
+        .map((row) => [row.fieldName as string, row.valueText ?? ""]),
+    );
+    reset({
+      ...buildDefaults(),
+      ...dynamicDefaults,
+      customerUserId: contractQ.data.customerUserId ?? 0,
+      serviceId: contractQ.data.serviceId ?? serviceOfferId ?? 0,
+      entityType: normalizedEntityType,
+      entityId: contractQ.data.entityId ?? 0,
+      contractStartDate: contractQ.data.contractStartDate ?? "",
+      contractEndDate: contractQ.data.contractEndDate ?? "",
+      renew: Boolean(contractQ.data.renew),
+      billingCycle: (contractQ.data.billingCycle as ServiceContractBaseFormValues["billingCycle"]) ?? "MONTHLY",
+      cancellationNoticePeriod: contractQ.data.cancellationNoticePeriod ?? 0,
+      additionalFormId: contractQ.data.additionalFormId ?? null,
+      ...dynamicFromSubmission,
+    });
+  }, [buildDefaults, contractQ.data, reset, serviceOfferId]);
+
+  const lastMergedFrmId = useRef<number | null>(null);
+  useEffect(() => {
+    if (!frmTemplate?.id) {
+      lastMergedFrmId.current = null;
+      return;
+    }
+    const fid = frmTemplate.id;
+    if (lastMergedFrmId.current === fid) return;
+    lastMergedFrmId.current = fid;
+    const dyn = additionalFormDefaultValues(frmTemplate);
+    const cur = form.getValues();
+    reset(
+      {
+        ...dyn,
+        ...cur,
+      },
+      { keepDirtyValues: true },
+    );
+  }, [frmTemplate, form, reset]);
+
+  const onUpdate = handleSubmit(
+    async (values) => {
+      if (serviceOfferId == null || contractId == null) {
+        showToast.error({ title: "Invalid route" });
+        return;
+      }
+      try {
+        const rows = collectAdditionalFormValues(frmTemplate, values);
+        await updateMut.mutateAsync({
+          id: contractId,
+          body: toUpdateContractBody(values, serviceOfferId, submittedByUserId, rows),
+        });
+        showToast.success({ title: "Contract updated" });
+        navigate(`/service-offer/${serviceOfferId}/contracts/${contractId}`, { replace: true });
+      } catch (e) {
+        showToast.error({
+          title: "Could not update contract",
+          description: e instanceof Error ? e.message : "Unknown error",
+        });
+      }
+    },
+    () => {
+      showToast.error({
+        title: "Check the form",
+        description: "Please complete required fields before updating.",
+      });
+    },
+  );
+
+  if (serviceOfferId == null || contractId == null) {
+    return (
+      <div className="mx-auto max-w-3xl p-4 sm:p-6">
+        <ErrorState
+          variant="muted"
+          title="Invalid contract link"
+          description="Missing service or contract id."
+        >
+          <Link to="/service-offer" className="text-sm font-medium text-primary hover:underline">
+            Back to service offers
+          </Link>
+        </ErrorState>
+      </div>
+    );
+  }
+
+  if (contractQ.isLoading) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-3 p-4 sm:p-6">
+        <Skeleton className="h-8 w-40" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+    );
+  }
+
+  if (contractQ.isError || !contractQ.data) {
+    return (
+      <div className="mx-auto max-w-3xl p-4 sm:p-6">
+        <ErrorState
+          variant="muted"
+          title="Could not load contract"
+          description={contractQ.error instanceof Error ? contractQ.error.message : "Unknown error."}
+        >
+          <Button variant="outline" size="sm" onClick={() => void contractQ.refetch()}>
+            Retry
+          </Button>
+        </ErrorState>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+      <PageHeader
+        breadcrumbs={[
+          { label: "Service offers", to: "/service-offer" },
+          { label: "Service", to: `/service-offer/${serviceOfferId}` },
+          { label: `Contract #${contractId}`, to: `/service-offer/${serviceOfferId}/contracts/${contractId}` },
+          { label: "Edit" },
+        ]}
+        title={`Edit contract #${contractId}`}
+        description="Update contract details and additional form answers."
+      />
+
+      <Form {...form}>
+        <form className="space-y-4" onSubmit={(e) => void onUpdate(e)}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              control={form.control}
+              name="serviceId"
+              render={({ field }) => <input type="hidden" value={field.value ?? serviceOfferId} readOnly />}
+            />
+            <FormField
+              control={form.control}
+              name="customerUserId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-foreground">
+                    Customer user <span className="text-destructive">*</span>
+                  </FormLabel>
+                  <FormControl>
+                    <LilyUserCombobox
+                      value={typeof field.value === "number" && field.value > 0 ? field.value : null}
+                      onChange={(id) => field.onChange(id)}
+                      invalid={Boolean(form.formState.errors.customerUserId)}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
+            />
+            <FormSelect
+              form={form}
+              name="billingCycle"
+              label="Billing cycle"
+              options={billingOptions}
+              required
+            />
+            <FormSelect
+              form={form}
+              name="entityType"
+              label="Contract entity type"
+              options={entityTypeSelectOptions}
+              required
+            />
+            <FormField
+              control={form.control}
+              name="entityId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-foreground">
+                    {PROPERTY_ENTITY_LABEL[propertyEntityKind]}{" "}
+                    <span className="text-destructive">*</span>
+                  </FormLabel>
+                  <FormControl>
+                    <ContractEntityCombobox
+                      entityKind={propertyEntityKind}
+                      value={typeof field.value === "number" && field.value > 0 ? field.value : null}
+                      onChange={(id) => field.onChange(id)}
+                      invalid={Boolean(form.formState.errors.entityId)}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
+            />
+            <FormTextInput form={form} name="contractStartDate" label="Start date" type="date" required />
+            <FormTextInput form={form} name="contractEndDate" label="End date" type="date" required />
+            <FormTextInput
+              form={form}
+              name="cancellationNoticePeriod"
+              label="Cancellation notice (days)"
+              type="number"
+              inputMode="numeric"
+              required
+              min={0}
+            />
+            <FormSelect
+              form={form}
+              name="additionalFormId"
+              label="Additional form template (optional)"
+              options={formOptions}
+              placeholder="No additional form"
+              valueType="number"
+              disabled={formsQ.isLoading}
+            />
+          </div>
+
+          <FormCheckbox form={form} name="renew" label="Renewable contract" />
+
+          <DynamicAdditionalFormSection
+            form={form}
+            frmForm={frmTemplate}
+            title="Additional form answers"
+            description="These answers are saved to form submission records on update."
+          />
+
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={updateMut.isPending}>
+              {updateMut.isPending ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                  Updating…
+                </>
+              ) : (
+                "Save changes"
+              )}
+            </Button>
+            <Button type="button" variant="outline" asChild>
+              <Link to={`/service-offer/${serviceOfferId}/contracts/${contractId}`}>Cancel</Link>
+            </Button>
+          </div>
+        </form>
+      </Form>
+    </div>
+  );
+}
