@@ -1,36 +1,24 @@
-import { downloadLeasePdf, parseLeaseFormJsonForPdf } from "@repo/lease-pdf";
-import { Button, showToast } from "@repo/ui";
-import { Download, Eye, Pencil, Users } from "lucide-react";
+import { Button } from "@repo/ui";
+import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { LeaseContractStatusAdminSelect } from "@tenant-management/components/LeaseContractStatusAdminSelect";
 import { PageHeader } from "@tenant-management/components/PageHeader";
-import { StatCard } from "@tenant-management/components/StatCard";
 import { StatusBadge } from "@tenant-management/components/StatusBadge";
 import { CustomerDrawer } from "@tenant-management/features/customer/components/CustomerDrawer";
 import { parseRouteId } from "@tenant-management/lib/parse-route-id";
-import { useTnntLeaseContractsPage } from "@tenant-management/shared/queries/tnnt-lease-contract.query";
 import { useTnntCustomer } from "@tenant-management/shared/queries/tnnt-customer.query";
-import type { TnntLeaseContractDto } from "@tenant-management/shared/types/tnnt-api.types";
+import { useLilyUser } from "@tenant-management/shared/queries/lily-user.query";
 
 export function CustomerDetailPage() {
   const { customerId: customerIdParam = "" } = useParams();
   const customerId = parseRouteId(customerIdParam);
 
   const customerQuery = useTnntCustomer(customerId);
-  const contractsQuery = useTnntLeaseContractsPage(
-    {
-      pageNumber: 1,
-      pageSize: 20,
-      sortBy: "createdAt",
-      sortOrder: "DESC",
-      filter: customerId != null ? { customerId } : undefined,
-    },
-    { enabled: customerId != null },
-  );
-
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
-  const [pdfBusyContractId, setPdfBusyContractId] = useState<number | null>(null);
+  const linkedUserId = customerQuery.data?.userId ?? customerQuery.data?.userAccountId;
+  const linkedUserQuery = useLilyUser(linkedUserId, {
+    enabled: linkedUserId != null,
+  });
 
   if (customerId === undefined) {
     return (
@@ -67,34 +55,6 @@ export function CustomerDetailPage() {
   const customer = customerQuery.data;
   const cid = customer.id!;
 
-  function leasePdfBasename(contract: TnntLeaseContractDto): string {
-    const id = contract.id;
-    const num = contract.contractNumber?.trim();
-    if (num) return num.replace(/[^\w.-]+/g, "_");
-    return id != null ? `lease-contract-${id}` : "lease-agreement";
-  }
-
-  async function handleDownloadLeasePdf(contract: TnntLeaseContractDto) {
-    const id = contract.id;
-    if (id == null) return;
-    const data = parseLeaseFormJsonForPdf(contract.formDataJson);
-    if (!data) {
-      showToast.error({
-        title: "No agreement form data",
-        description: "Save the lease with form details before generating a PDF.",
-      });
-      return;
-    }
-    setPdfBusyContractId(id);
-    try {
-      await downloadLeasePdf(data, `${leasePdfBasename(contract)}.pdf`);
-    } catch {
-      showToast.error({ title: "Could not download lease agreement PDF" });
-    } finally {
-      setPdfBusyContractId(null);
-    }
-  }
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -110,11 +70,6 @@ export function CustomerDetailPage() {
         }
         actions={
           <div className="flex items-center gap-2">
-            <Button asChild variant="outline">
-              <Link to={`/tenants/contracts/new?customerId=${cid}`}>
-                New Lease
-              </Link>
-            </Button>
             <Button
               type="button"
               variant="outline"
@@ -126,19 +81,6 @@ export function CustomerDetailPage() {
           </div>
         }
       />
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Customer Type"
-          value={customer.customerType ?? "—"}
-          icon={Users}
-        />
-        <StatCard
-          label="Preferred Language"
-          value={customer.preferredLanguage ?? "—"}
-        />
-      </div>
 
       {/* Profile card */}
       <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
@@ -173,104 +115,48 @@ export function CustomerDetailPage() {
       </div>
 
       <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-stone-900">Lease contracts</h3>
-          <Button asChild variant="outline" size="sm">
-            <Link to={`/tenants/contracts/new?customerId=${cid}`}>New Lease</Link>
-          </Button>
-        </div>
-        {contractsQuery.isPending ? (
-          <p className="text-sm text-stone-500">Loading leases...</p>
-        ) : contractsQuery.isError ? (
-          <p className="text-sm text-red-600">Could not load lease contracts.</p>
-        ) : (contractsQuery.data?.data ?? []).length === 0 ? (
-          <p className="text-sm text-stone-500">No lease contracts yet.</p>
+        <h3 className="text-sm font-semibold text-stone-900">Linked user account</h3>
+        {linkedUserId == null ? (
+          <p className="mt-2 text-sm text-stone-500">No linked user account.</p>
+        ) : linkedUserQuery.isPending ? (
+          <p className="mt-2 text-sm text-stone-500">Loading user account…</p>
+        ) : linkedUserQuery.isError || !linkedUserQuery.data ? (
+          <p className="mt-2 text-sm text-red-600">
+            Could not load linked user #{linkedUserId}.
+          </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px]">
-              <thead>
-                <tr className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
-                  <th className="py-2 pr-3">Contract</th>
-                  <th className="py-2 pr-3">Type</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 pr-3">Period</th>
-                  <th className="py-2 pr-3 text-right">Rent</th>
-                  <th className="py-2 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(contractsQuery.data?.data ?? []).map((c) => (
-                  <tr key={c.id} className="border-b border-stone-100 text-sm">
-                    <td className="py-2 pr-3 font-mono text-stone-800">
-                      {c.id != null ? (
-                        <Link
-                          to={`/tenants/contracts/${c.id}/edit`}
-                          className="text-primary underline underline-offset-2 transition-colors hover:text-primary/80"
-                          title="Edit lease contract"
-                        >
-                          {c.contractNumber ?? `#${c.id}`}
-                        </Link>
-                      ) : (
-                        c.contractNumber ?? "-"
-                      )}
-                    </td>
-                    <td className="py-2 pr-3 text-stone-700">
-                      {c.agreementType ?? "-"}
-                    </td>
-                    <td className="py-2 pr-3">
-                      {c.id != null ? (
-                        <LeaseContractStatusAdminSelect
-                          contractId={c.id}
-                          currentStatus={c.status}
-                          triggerClassName="h-8 w-[min(100%,11rem)] min-w-[9rem] text-xs"
-                        />
-                      ) : (
-                        <StatusBadge>{c.status}</StatusBadge>
-                      )}
-                    </td>
-                    <td className="py-2 pr-3 text-stone-700">
-                      {(c.leaseStartDate ?? "-") + " to " + (c.leaseEndDate ?? "-")}
-                    </td>
-                    <td className="py-2 pr-3 text-right text-stone-800">
-                      {c.monthlyRent != null
-                        ? `${c.currencyCode ?? "THB"} ${Number(c.monthlyRent).toLocaleString()}`
-                        : "-"}
-                    </td>
-                    <td className="py-2 text-right">
-                      {c.id != null ? (
-                        <div className="flex flex-wrap justify-end gap-1.5">
-                          <Button
-                            asChild
-                            variant="outline"
-                            size="sm"
-                            className="gap-1"
-                          >
-                            <Link to={`/tenants/contracts/${c.id}/preview`}>
-                              <Eye className="size-4" />
-                              Preview
-                            </Link>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="gap-1"
-                            disabled={pdfBusyContractId === c.id}
-                            onClick={() => void handleDownloadLeasePdf(c)}
-                          >
-                            <Download className="size-4" />
-                            PDF
-                          </Button>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-stone-400">-</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-stone-500">User ID</dt>
+              <dd className="mt-0.5 font-mono text-sm font-medium text-stone-900">
+                #{linkedUserQuery.data.id}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-stone-500">Name</dt>
+              <dd className="mt-0.5 text-sm font-medium text-stone-900">
+                {`${linkedUserQuery.data.firstName ?? ""} ${linkedUserQuery.data.lastName ?? ""}`.trim() || "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-stone-500">Username</dt>
+              <dd className="mt-0.5 text-sm font-medium text-stone-900">
+                {linkedUserQuery.data.username ?? "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-stone-500">Email</dt>
+              <dd className="mt-0.5 text-sm font-medium text-stone-900">
+                {linkedUserQuery.data.email ?? "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-stone-500">Role</dt>
+              <dd className="mt-0.5 text-sm font-medium text-stone-900">
+                {linkedUserQuery.data.roleName ?? "—"}
+              </dd>
+            </div>
+          </dl>
         )}
       </div>
 

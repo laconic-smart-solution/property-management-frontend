@@ -114,6 +114,7 @@ export type TnntCustomerPageRequest = {
 // ---- Request types ----
 
 export type TnntCustomerCreateRequest = {
+  userId?: number;
   companyName: string;
   customerType: CustomerTypeDto;
   nationality?: string;

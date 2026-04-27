@@ -20,4 +20,10 @@ export const tnntKeys = {
     detail: (id: number) => [...tnntKeys.contracts.all(), "detail", id] as const,
     page: (scope: string) => [...tnntKeys.contracts.all(), "page", scope] as const,
   },
+
+  lilyUsers: {
+    all: () => [...tnntKeys.all, "lily-users"] as const,
+    detail: (id: number) => [...tnntKeys.lilyUsers.all(), "detail", id] as const,
+    page: (scope: string) => [...tnntKeys.lilyUsers.all(), "page", scope] as const,
+  },
 };

@@ -12,11 +12,13 @@ import {
   customerFormSchema,
   type CustomerFormValues,
 } from "@tenant-management/features/customer/schemas/customer-form.schema";
+import { LilyUserCombobox } from "@tenant-management/features/customer/components/LilyUserCombobox";
 import {
   useCreateTnntCustomer,
   useUpdateTnntCustomer,
 } from "@tenant-management/shared/queries/tnnt-customer.query";
 import type { TnntCustomerDto } from "@tenant-management/shared/types/tnnt-api.types";
+import { useState } from "react";
 
 export const CUSTOMER_FORM_ID = "tnnt-customer-form";
 
@@ -45,6 +47,7 @@ type Props = {
 export function CustomerFormDialog({ open, onOpenChange, editing }: Props) {
   const create = useCreateTnntCustomer();
   const update = useUpdateTnntCustomer();
+  const [linkedUserId, setLinkedUserId] = useState<number | null>(null);
 
   const form = useForm<CustomerFormValues>({
     resolver: zodResolver(customerFormSchema),
@@ -63,6 +66,7 @@ export function CustomerFormDialog({ open, onOpenChange, editing }: Props) {
   useEffect(() => {
     if (!open) return;
     if (editing && editing.id != null) {
+      setLinkedUserId(editing.userId ?? editing.userAccountId ?? null);
       form.reset({
         companyName: editing.companyName ?? "",
         customerType: editing.customerType ?? "INDIVIDUAL",
@@ -75,6 +79,7 @@ export function CustomerFormDialog({ open, onOpenChange, editing }: Props) {
       });
       return;
     }
+    setLinkedUserId(null);
     form.reset({
       companyName: "",
       customerType: "INDIVIDUAL",
@@ -92,6 +97,7 @@ export function CustomerFormDialog({ open, onOpenChange, editing }: Props) {
   async function onSubmit(values: CustomerFormValues) {
     const payload = {
       ...values,
+      userId: linkedUserId ?? undefined,
       nationality: values.nationality || undefined,
       address: values.address || undefined,
       taxId: values.taxId || undefined,
@@ -132,6 +138,29 @@ export function CustomerFormDialog({ open, onOpenChange, editing }: Props) {
             required
             placeholder="Acme Co. or John Doe"
           />
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-foreground">Linked user account</p>
+            <LilyUserCombobox
+              value={linkedUserId}
+              onChange={(userId, user) => {
+                setLinkedUserId(userId);
+                if (!user) return;
+                const currentName = form.getValues("companyName").trim();
+                if (!currentName) {
+                  const fullName = [user.firstName?.trim(), user.lastName?.trim()]
+                    .filter(Boolean)
+                    .join(" ")
+                    .trim();
+                  if (fullName) {
+                    form.setValue("companyName", fullName, {
+                      shouldDirty: true,
+                    });
+                  }
+                }
+              }}
+              disabled={saving}
+            />
+          </div>
           <FormSelect
             form={form}
             name="customerType"
