@@ -116,48 +116,66 @@ export function ServiceOfferContractTab({ serviceOfferId }: { serviceOfferId: nu
 
 function ContractRows({ items }: { items: ServiceContractDto[] }) {
   return (
-    <ul className="divide-y divide-border">
-      {items.map((c) => (
-        <li key={c.id} className="bg-background px-4 py-3 text-sm shadow-sm">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="font-mono text-xs text-muted-foreground">#{c.id}</span>
-            <span className="text-xs text-muted-foreground">Customer user {c.customerUserId}</span>
-          </div>
-          <dl className="mt-2 grid gap-1 sm:grid-cols-2">
-            <div>
-              <dt className="text-xs uppercase tracking-wide text-muted-foreground">Period</dt>
-              <dd className="text-foreground">
+    <div className="overflow-x-auto">
+      <table className="min-w-full text-sm">
+        <thead>
+          <tr className="border-b text-left text-muted-foreground">
+            <th className="px-4 py-3 font-semibold">#</th>
+            <th className="px-4 py-3 font-semibold">Customer</th>
+            <th className="px-4 py-3 font-semibold">Period</th>
+            <th className="px-4 py-3 font-semibold">Billing</th>
+            <th className="px-4 py-3 font-semibold">Renew</th>
+            <th className="px-4 py-3 font-semibold">Notice (days)</th>
+            <th className="px-4 py-3 font-semibold">Additional form</th>
+            <th className="px-4 py-3 text-right font-semibold">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((c) => (
+            <tr key={c.id} className="border-b">
+              <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
+                #{c.id}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                Customer user {c.customerUserId}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-foreground">
                 {c.contractStartDate} → {c.contractEndDate}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-wide text-muted-foreground">Billing</dt>
-              <dd className="text-foreground">{c.billingCycle}</dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-wide text-muted-foreground">Renew</dt>
-              <dd className="text-foreground">{c.renew ? "Yes" : "No"}</dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-                Notice (days)
-              </dt>
-              <dd className="text-foreground">{c.cancellationNoticePeriod}</dd>
-            </div>
-            {c.additionalFormId != null ? (
-              <div className="sm:col-span-2">
-                <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Additional form template
-                </dt>
-                <dd className="flex items-center gap-1.5 font-medium text-foreground">
-                  <FileText className="size-3.5 text-muted-foreground" aria-hidden />
-                  Form #{c.additionalFormId}
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-        </li>
-      ))}
-    </ul>
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-foreground">{c.billingCycle}</td>
+              <td className="whitespace-nowrap px-4 py-3 text-foreground">
+                {c.renew ? "Yes" : "No"}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-foreground">
+                {c.cancellationNoticePeriod}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3">
+                {c.additionalFormId != null ? (
+                  <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                    <FileText className="size-3.5 text-muted-foreground" aria-hidden />
+                    Form #{c.additionalFormId}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-right">
+                <Button variant="outline" size="sm" asChild>
+                  <Link
+                    to={`/billing/tax-invoice/new?${new URLSearchParams({
+                      entityType: "SERVICE_OFFER",
+                      entityId: String(c.entityId),
+                    }).toString()}`}
+                  >
+                    <FileText className="size-3.5" />
+                    Tax invoice
+                  </Link>
+                </Button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
