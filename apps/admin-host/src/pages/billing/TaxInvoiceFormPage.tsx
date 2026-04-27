@@ -47,6 +47,11 @@ import {
   TAX_INVOICE_STEP_META,
 } from "./tax-invoice-form.steps";
 import { computeTaxInvoiceTotals, lineAmount, roundMoney } from "./tax-invoice-form.totals";
+import {
+  parseTaxInvoiceSourceFromSearchParams,
+  TAX_INVOICE_ENTITY_FORM_OPTIONS,
+  TAX_INVOICE_ENTITY_TYPE_LABEL,
+} from "./tax-invoice-entity";
 
 const STEPS = 6;
 
@@ -104,17 +109,17 @@ export function TaxInvoiceFormPage() {
     );
   }, [prefillPayload?.existingTaxInvoiceDraftId, searchParams, setSearchParams]);
 
+  const resolvedSource = useMemo(
+    () => parseTaxInvoiceSourceFromSearchParams(searchParams),
+    [searchParams],
+  );
+
   useEffect(() => {
-    const idStr = searchParams.get("bookingId")?.trim();
-    if (!idStr) {
+    if (resolvedSource?.entityType !== "CUSTOMER_BOOKING") {
       setPrefillPayload(null);
       return;
     }
-    const bookingId = Number(idStr);
-    if (!Number.isFinite(bookingId) || bookingId <= 0) {
-      setPrefillPayload(null);
-      return;
-    }
+    const bookingId = resolvedSource.entityId;
     const bookingReference = searchParams.get("bookingReference")?.trim() ?? undefined;
     let cancelled = false;
     void (async () => {
@@ -134,21 +139,28 @@ export function TaxInvoiceFormPage() {
     return () => {
       cancelled = true;
     };
-  }, [searchParams]);
+  }, [resolvedSource, searchParams]);
 
-  const bookingQueryKey = useMemo(
+  const entityContextKey = useMemo(
     () =>
-      `${searchParams.get("bookingId")?.trim() ?? ""}|${searchParams.get("bookingReference")?.trim() ?? ""}`,
-    [searchParams],
+      resolvedSource
+        ? `${resolvedSource.entityType}:${resolvedSource.entityId}|${searchParams.get("bookingReference")?.trim() ?? ""}`
+        : `manual|${searchParams.get("bookingReference")?.trim() ?? ""}`,
+    [resolvedSource, searchParams],
   );
 
   const defaultValues = useMemo(() => {
     const base = getTaxInvoiceFormDefaults({
       linkedBookingReference: searchParams.get("bookingReference"),
-      linkedBookingId: searchParams.get("bookingId"),
+      linkedBookingId:
+        resolvedSource?.entityType === "CUSTOMER_BOOKING"
+          ? String(resolvedSource.entityId)
+          : searchParams.get("bookingId"),
+      entityType: resolvedSource?.entityType ?? "CUSTOMER_BOOKING",
+      entityId: resolvedSource?.entityId,
     });
     return prefillPayload ? mergeTaxInvoicePrefill(base, prefillPayload) : base;
-  }, [bookingQueryKey, searchParams, prefillPayload]);
+  }, [entityContextKey, prefillPayload, resolvedSource, searchParams]);
 
   const form = useForm<TaxInvoiceFormValues>({
     defaultValues,
@@ -175,6 +187,8 @@ export function TaxInvoiceFormPage() {
     return getTaxInvoiceStepsWithValidationErrors(formSnapshot);
   }, [formSnapshot, revealStepIssueBadges]);
 
+  const entityTypeWatch = useWatch({ control, name: "entityType" });
+  const entityIdWatch = useWatch({ control, name: "entityId" });
   const itemsWatch = useWatch({ control, name: "items" });
   const discountWatch = useWatch({ control, name: "discount" });
   const vatWatch = useWatch({ control, name: "vatPercent" });
@@ -186,6 +200,31 @@ export function TaxInvoiceFormPage() {
   useEffect(() => {
     reset(defaultValues, { keepDirtyValues: false, keepErrors: false });
   }, [defaultValues, reset]);
+
+  useEffect(() => {
+    if (entityTypeWatch === "CUSTOMER_BOOKING") {
+      const id = Number(entityIdWatch);
+      if (!Number.isFinite(id) || id <= 0) {
+        return;
+      }
+      const cur = getValues("document.linkedBookingId")?.trim() ?? "";
+      if (cur !== String(id)) {
+        setValue("document.linkedBookingId", String(id), {
+          shouldValidate: false,
+          shouldDirty: true,
+        });
+      }
+      return;
+    }
+    if (entityTypeWatch === "SERVICE_OFFER") {
+      const ref = getValues("document.linkedBookingReference")?.trim() ?? "";
+      const lid = getValues("document.linkedBookingId")?.trim() ?? "";
+      if (ref !== "" || lid !== "") {
+        setValue("document.linkedBookingReference", "", { shouldValidate: false, shouldDirty: true });
+        setValue("document.linkedBookingId", "", { shouldValidate: false, shouldDirty: true });
+      }
+    }
+  }, [entityTypeWatch, entityIdWatch, getValues, setValue]);
 
   // Keep line amounts, row numbers, and summary totals in sync (template auto-calculations).
   useEffect(() => {
@@ -276,7 +315,7 @@ export function TaxInvoiceFormPage() {
             { replace: true },
           );
           showToast.error({
-            title: "One invoice per booking",
+            title: "Invoice already exists for this source",
             description: `${conflict.message} Draft id ${conflict.existingTaxInvoiceId} is selected — adjust the form and try again.`,
           });
         } else {
@@ -324,7 +363,7 @@ export function TaxInvoiceFormPage() {
           { replace: true },
         );
         showToast.error({
-          title: "One invoice per booking",
+          title: "Invoice already exists for this source",
           description: `${conflict.message} Draft id ${conflict.existingTaxInvoiceId} — adjust and try Confirm again.`,
         });
       } else {
@@ -369,7 +408,7 @@ export function TaxInvoiceFormPage() {
           { replace: true },
         );
         showToast.error({
-          title: "One invoice per booking",
+          title: "Invoice already exists for this source",
           description: `${conflict.message} Draft id ${conflict.existingTaxInvoiceId} is now selected — press “Update draft” to save.`,
         });
       } else {
@@ -406,6 +445,36 @@ export function TaxInvoiceFormPage() {
           <Link to="/billing">Back to invoices</Link>
         </Button>
       </div>
+
+      {resolvedSource ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
+          <span className="font-semibold">Invoice source: </span>
+          {TAX_INVOICE_ENTITY_TYPE_LABEL[resolvedSource.entityType]} · id{" "}
+          <span className="font-mono">{resolvedSource.entityId}</span>
+          {resolvedSource.entityType === "CUSTOMER_BOOKING" ? (
+            <span className="text-amber-900/90">
+              {" "}
+              — customer and lines can be pre-filled from Lily when available.
+            </span>
+          ) : (
+            <span className="text-amber-900/90">
+              {" "}
+              — fill seller, customer, and line items manually (no booking prefill).
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-lg border border-stone-200 bg-stone-50/90 px-4 py-3 text-sm text-stone-700">
+          Choose the <strong className="font-medium">entity type</strong> and{" "}
+          <strong className="font-medium">entity id</strong> in the Document step, or open this page with{" "}
+          <code className="rounded bg-white px-1 py-0.5 font-mono text-xs">
+            ?entityType=SERVICE_OFFER&amp;entityId=…
+          </code>{" "}
+          or legacy{" "}
+          <code className="rounded bg-white px-1 py-0.5 font-mono text-xs">?bookingId=…</code> for a customer
+          booking.
+        </div>
+      )}
 
       <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
         <Stepper
@@ -572,6 +641,27 @@ export function TaxInvoiceFormPage() {
                     Document
                   </h3>
                   <div className="grid gap-4 sm:grid-cols-2">
+                    <FormSelect
+                      form={form}
+                      name="entityType"
+                      label="Entity type (Lily)"
+                      options={[...TAX_INVOICE_ENTITY_FORM_OPTIONS]}
+                      required
+                    />
+                    <FormTextInput
+                      form={form}
+                      name="entityId"
+                      label="Entity id"
+                      inputMode="numeric"
+                      placeholder="e.g. booking id or service-offer id"
+                      required
+                    />
+                    <p className="text-xs text-stone-500 sm:col-span-2">
+                      <strong>CUSTOMER_BOOKING</strong> uses the customer-booking row id (legacy URLs{" "}
+                      <code className="font-mono">?bookingId=</code> map here). <strong>SERVICE_OFFER</strong> uses
+                      the service-offer id. These are stored on the tax invoice and must match the Lily record you are
+                      billing.
+                    </p>
                     <FormTextInput
                       form={form}
                       name="document.documentTitleTh"

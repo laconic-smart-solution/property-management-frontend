@@ -263,6 +263,119 @@
         }
       }
     },
+    "/api/v1/svo/service-offers/{id}": {
+      "get": {
+        "tags": ["SVO — service offer catalog"],
+        "summary": "Get one service offer with agreement + linked file metadata (no bytes).",
+        "operationId": "getById_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseServiceOfferDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["SVO — service offer catalog"],
+        "summary": "Update service offer",
+        "description": "JSON part `data` (any fields to change). Optional new `agreement` file, new `linked` files, and removeLinkedDocumentIds in JSON.",
+        "operationId": "update_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "$ref": "#/components/schemas/ServiceOfferUpdateRequest"
+                  },
+                  "agreement": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "linked": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                },
+                "required": ["data"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseServiceOfferDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["SVO — service offer catalog"],
+        "summary": "Soft-delete service offer and linked file rows",
+        "operationId": "delete_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roles/{id}/permissions": {
       "put": {
         "tags": ["RBAC — roles"],
@@ -306,7 +419,7 @@
     "/api/v1/prty/units/{id}": {
       "get": {
         "tags": ["prty-unit-controller"],
-        "operationId": "getById_2",
+        "operationId": "getById_3",
         "parameters": [
           {
             "name": "id",
@@ -333,7 +446,7 @@
       },
       "put": {
         "tags": ["prty-unit-controller"],
-        "operationId": "update_2",
+        "operationId": "update_3",
         "parameters": [
           {
             "name": "id",
@@ -370,7 +483,7 @@
       },
       "delete": {
         "tags": ["prty-unit-controller"],
-        "operationId": "delete_2",
+        "operationId": "delete_3",
         "parameters": [
           {
             "name": "id",
@@ -399,7 +512,7 @@
     "/api/v1/prty/unit-images/{id}": {
       "get": {
         "tags": ["prty-unit-image-controller"],
-        "operationId": "getById_3",
+        "operationId": "getById_4",
         "parameters": [
           {
             "name": "id",
@@ -426,7 +539,7 @@
       },
       "put": {
         "tags": ["prty-unit-image-controller"],
-        "operationId": "update_3",
+        "operationId": "update_4",
         "parameters": [
           {
             "name": "id",
@@ -463,7 +576,7 @@
       },
       "delete": {
         "tags": ["prty-unit-image-controller"],
-        "operationId": "delete_3",
+        "operationId": "delete_4",
         "parameters": [
           {
             "name": "id",
@@ -492,7 +605,7 @@
     "/api/v1/prty/projects/{id}": {
       "get": {
         "tags": ["prty-project-controller"],
-        "operationId": "getById_4",
+        "operationId": "getById_5",
         "parameters": [
           {
             "name": "id",
@@ -519,7 +632,7 @@
       },
       "put": {
         "tags": ["prty-project-controller"],
-        "operationId": "update_4",
+        "operationId": "update_5",
         "parameters": [
           {
             "name": "id",
@@ -556,7 +669,7 @@
       },
       "delete": {
         "tags": ["prty-project-controller"],
-        "operationId": "delete_4",
+        "operationId": "delete_5",
         "parameters": [
           {
             "name": "id",
@@ -585,7 +698,7 @@
     "/api/v1/prty/floors/{id}": {
       "get": {
         "tags": ["prty-floor-controller"],
-        "operationId": "getById_5",
+        "operationId": "getById_6",
         "parameters": [
           {
             "name": "id",
@@ -612,7 +725,7 @@
       },
       "put": {
         "tags": ["prty-floor-controller"],
-        "operationId": "update_5",
+        "operationId": "update_6",
         "parameters": [
           {
             "name": "id",
@@ -649,7 +762,7 @@
       },
       "delete": {
         "tags": ["prty-floor-controller"],
-        "operationId": "delete_5",
+        "operationId": "delete_6",
         "parameters": [
           {
             "name": "id",
@@ -678,7 +791,7 @@
     "/api/v1/prty/countries/{id}": {
       "get": {
         "tags": ["prty-country-controller"],
-        "operationId": "getById_6",
+        "operationId": "getById_7",
         "parameters": [
           {
             "name": "id",
@@ -705,7 +818,7 @@
       },
       "put": {
         "tags": ["prty-country-controller"],
-        "operationId": "update_6",
+        "operationId": "update_7",
         "parameters": [
           {
             "name": "id",
@@ -742,7 +855,7 @@
       },
       "delete": {
         "tags": ["prty-country-controller"],
-        "operationId": "delete_6",
+        "operationId": "delete_7",
         "parameters": [
           {
             "name": "id",
@@ -771,7 +884,7 @@
     "/api/v1/prty/cities/{id}": {
       "get": {
         "tags": ["prty-city-controller"],
-        "operationId": "getById_7",
+        "operationId": "getById_8",
         "parameters": [
           {
             "name": "id",
@@ -798,7 +911,7 @@
       },
       "put": {
         "tags": ["prty-city-controller"],
-        "operationId": "update_7",
+        "operationId": "update_8",
         "parameters": [
           {
             "name": "id",
@@ -835,7 +948,7 @@
       },
       "delete": {
         "tags": ["prty-city-controller"],
-        "operationId": "delete_7",
+        "operationId": "delete_8",
         "parameters": [
           {
             "name": "id",
@@ -864,7 +977,7 @@
     "/api/v1/prty/buildings/{id}": {
       "get": {
         "tags": ["prty-building-controller"],
-        "operationId": "getById_8",
+        "operationId": "getById_9",
         "parameters": [
           {
             "name": "id",
@@ -891,7 +1004,7 @@
       },
       "put": {
         "tags": ["prty-building-controller"],
-        "operationId": "update_8",
+        "operationId": "update_9",
         "parameters": [
           {
             "name": "id",
@@ -928,7 +1041,7 @@
       },
       "delete": {
         "tags": ["prty-building-controller"],
-        "operationId": "delete_8",
+        "operationId": "delete_9",
         "parameters": [
           {
             "name": "id",
@@ -957,7 +1070,7 @@
     "/api/v1/permissions/{id}": {
       "get": {
         "tags": ["RBAC — permissions"],
-        "operationId": "getById_9",
+        "operationId": "getById_10",
         "parameters": [
           {
             "name": "id",
@@ -984,7 +1097,7 @@
       },
       "put": {
         "tags": ["RBAC — permissions"],
-        "operationId": "update_9",
+        "operationId": "update_10",
         "parameters": [
           {
             "name": "id",
@@ -1021,7 +1134,7 @@
       },
       "delete": {
         "tags": ["RBAC — permissions"],
-        "operationId": "delete_9",
+        "operationId": "delete_10",
         "parameters": [
           {
             "name": "id",
@@ -1050,7 +1163,7 @@
     "/api/v1/organizations/{id}": {
       "get": {
         "tags": ["organization-controller"],
-        "operationId": "getById_10",
+        "operationId": "getById_11",
         "parameters": [
           {
             "name": "id",
@@ -1077,7 +1190,7 @@
       },
       "put": {
         "tags": ["organization-controller"],
-        "operationId": "update_10",
+        "operationId": "update_11",
         "parameters": [
           {
             "name": "id",
@@ -1114,7 +1227,7 @@
       },
       "delete": {
         "tags": ["organization-controller"],
-        "operationId": "delete_10",
+        "operationId": "delete_11",
         "parameters": [
           {
             "name": "id",
@@ -1143,7 +1256,7 @@
     "/api/v1/docu/folders/{id}": {
       "get": {
         "tags": ["docu-folder-controller"],
-        "operationId": "getById_11",
+        "operationId": "getById_12",
         "parameters": [
           {
             "name": "id",
@@ -1170,7 +1283,7 @@
       },
       "put": {
         "tags": ["docu-folder-controller"],
-        "operationId": "update_11",
+        "operationId": "update_12",
         "parameters": [
           {
             "name": "id",
@@ -1207,7 +1320,7 @@
       },
       "delete": {
         "tags": ["docu-folder-controller"],
-        "operationId": "delete_11",
+        "operationId": "delete_12",
         "parameters": [
           {
             "name": "id",
@@ -1236,7 +1349,7 @@
     "/api/v1/docu/documents/{id}": {
       "get": {
         "tags": ["Documents"],
-        "operationId": "getById_12",
+        "operationId": "getById_13",
         "parameters": [
           {
             "name": "id",
@@ -1263,7 +1376,7 @@
       },
       "put": {
         "tags": ["Documents"],
-        "operationId": "update_12",
+        "operationId": "update_13",
         "parameters": [
           {
             "name": "id",
@@ -1300,7 +1413,7 @@
       },
       "delete": {
         "tags": ["Documents"],
-        "operationId": "delete_12",
+        "operationId": "delete_13",
         "parameters": [
           {
             "name": "id",
@@ -1329,7 +1442,7 @@
     "/api/v1/code-value-types/{id}": {
       "get": {
         "tags": ["code-value-type-controller"],
-        "operationId": "getById_13",
+        "operationId": "getById_14",
         "parameters": [
           {
             "name": "id",
@@ -1356,7 +1469,7 @@
       },
       "put": {
         "tags": ["code-value-type-controller"],
-        "operationId": "update_13",
+        "operationId": "update_14",
         "parameters": [
           {
             "name": "id",
@@ -1393,7 +1506,7 @@
       },
       "delete": {
         "tags": ["code-value-type-controller"],
-        "operationId": "delete_13",
+        "operationId": "delete_14",
         "parameters": [
           {
             "name": "id",
@@ -1423,7 +1536,7 @@
       "get": {
         "tags": ["Billing — tax invoice image & note"],
         "summary": "Get one image-note row by id (scoped to tax invoice)",
-        "operationId": "getById_14",
+        "operationId": "getById_15",
         "parameters": [
           {
             "name": "taxInvoiceId",
@@ -1460,7 +1573,7 @@
       "put": {
         "tags": ["Billing — tax invoice image & note"],
         "summary": "Update row (cannot clear both imageUrl and note)",
-        "operationId": "update_14",
+        "operationId": "update_15",
         "parameters": [
           {
             "name": "taxInvoiceId",
@@ -1507,7 +1620,7 @@
       "delete": {
         "tags": ["Billing — tax invoice image & note"],
         "summary": "Soft-delete row",
-        "operationId": "delete_14",
+        "operationId": "delete_15",
         "parameters": [
           {
             "name": "taxInvoiceId",
@@ -1630,6 +1743,87 @@
         }
       }
     },
+    "/api/v1/svo/service-offers": {
+      "post": {
+        "tags": ["SVO — service offer catalog"],
+        "summary": "Create service offer (recommended)",
+        "description": "Upload agreement (and optional linked docs) via POST /api/v1/image/file, then pass each data.fileUrl here as agreementFileUrl (and linkedFileUrls). No multipart body.",
+        "operationId": "createMultipart",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "$ref": "#/components/schemas/ServiceOfferCreateRequest"
+                  },
+                  "agreement": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "linked": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                },
+                "required": ["agreement", "data"]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceOfferCreateByUrlRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseServiceOfferDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/svo/service-offers/pageable": {
+      "post": {
+        "tags": ["SVO — service offer catalog"],
+        "summary": "Page service offers for listing (no file bytes).",
+        "operationId": "pageable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceOfferListPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListServiceOfferListItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roles": {
       "post": {
         "tags": ["RBAC — roles"],
@@ -1663,7 +1857,7 @@
       "post": {
         "tags": ["RBAC — roles"],
         "summary": "Page roles by organization, name, systemRole",
-        "operationId": "pageable",
+        "operationId": "pageable_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1735,7 +1929,7 @@
     "/api/v1/prty/units/pageable": {
       "post": {
         "tags": ["prty-unit-controller"],
-        "operationId": "pageable_1",
+        "operationId": "pageable_2",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1807,7 +2001,7 @@
     "/api/v1/prty/unit-images/pageable": {
       "post": {
         "tags": ["prty-unit-image-controller"],
-        "operationId": "pageable_2",
+        "operationId": "pageable_3",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1879,7 +2073,7 @@
     "/api/v1/prty/projects/pageable": {
       "post": {
         "tags": ["prty-project-controller"],
-        "operationId": "pageable_3",
+        "operationId": "pageable_4",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1979,7 +2173,7 @@
     "/api/v1/prty/floors/pageable": {
       "post": {
         "tags": ["prty-floor-controller"],
-        "operationId": "pageable_4",
+        "operationId": "pageable_5",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2051,7 +2245,7 @@
     "/api/v1/prty/countries/pageable": {
       "post": {
         "tags": ["prty-country-controller"],
-        "operationId": "pageable_5",
+        "operationId": "pageable_6",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2123,7 +2317,7 @@
     "/api/v1/prty/cities/pageable": {
       "post": {
         "tags": ["prty-city-controller"],
-        "operationId": "pageable_6",
+        "operationId": "pageable_7",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2195,7 +2389,7 @@
     "/api/v1/prty/buildings/pageable": {
       "post": {
         "tags": ["prty-building-controller"],
-        "operationId": "pageable_7",
+        "operationId": "pageable_8",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2268,7 +2462,7 @@
       "post": {
         "tags": ["RBAC — permissions"],
         "summary": "Page permissions by name, module, role membership",
-        "operationId": "pageable_8",
+        "operationId": "pageable_9",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2340,7 +2534,7 @@
     "/api/v1/organizations/pageable": {
       "post": {
         "tags": ["organization-controller"],
-        "operationId": "pageable_9",
+        "operationId": "pageable_10",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2369,7 +2563,7 @@
       "post": {
         "tags": ["RBAC — modules"],
         "summary": "Page modules by name",
-        "operationId": "pageable_10",
+        "operationId": "pageable_11",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2536,7 +2730,7 @@
     "/api/v1/docu/folders/pageable": {
       "post": {
         "tags": ["docu-folder-controller"],
-        "operationId": "pageable_11",
+        "operationId": "pageable_12",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2717,7 +2911,7 @@
     "/api/v1/docu/documents/pageable": {
       "post": {
         "tags": ["Documents"],
-        "operationId": "pageable_12",
+        "operationId": "pageable_13",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2887,7 +3081,7 @@
     "/api/v1/code-value-types/pageable": {
       "post": {
         "tags": ["code-value-type-controller"],
-        "operationId": "pageable_13",
+        "operationId": "pageable_14",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3101,7 +3295,7 @@
         "tags": ["Billing — tax invoice list"],
         "summary": "Page tax invoices for listing (number, date, customer, status, amount; no lines).",
         "description": "Default sort: documentDate DESC. String filters (tax invoice number, customer name) are case-insensitive contains.",
-        "operationId": "pageable_14",
+        "operationId": "pageable_15",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3340,6 +3534,36 @@
         }
       }
     },
+    "/api/v1/billing/tax-invoices/{taxInvoiceId}/checkout": {
+      "patch": {
+        "tags": ["Billing — tax invoice (customer checkout)"],
+        "summary": "Create a new Payni payment session (redirect URL) for the caller’s payable tax invoice",
+        "operationId": "checkoutMine",
+        "parameters": [
+          {
+            "name": "taxInvoiceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseInvcInvoiceCheckoutResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/billing/tax-invoices/{id}/status": {
       "patch": {
         "tags": ["Billing — tax invoice"],
@@ -3409,11 +3633,82 @@
         }
       }
     },
+    "/api/v1/svo/service-offers/{id}/linked/{linkedId}/file": {
+      "get": {
+        "tags": ["SVO — service offer catalog"],
+        "summary": "Download one linked file body by linked row id",
+        "operationId": "downloadLinked",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "linkedId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/svo/service-offers/{id}/agreement": {
+      "get": {
+        "tags": ["SVO — service offer catalog"],
+        "summary": "Download agreement template file body",
+        "operationId": "downloadAgreement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roles/{id}": {
       "get": {
         "tags": ["RBAC — roles"],
         "summary": "Get role with permission ids and paginated modules linked via permissions",
-        "operationId": "getById_15",
+        "operationId": "getById_16",
         "parameters": [
           {
             "name": "id",
@@ -3504,7 +3799,7 @@
       "get": {
         "tags": ["Billing — tax invoice"],
         "summary": "Get tax invoice by id (header, lines, totals, status)",
-        "operationId": "getById_16",
+        "operationId": "getById_17",
         "parameters": [
           {
             "name": "id",
@@ -3816,6 +4111,195 @@
           },
           "tenantBillingAddress": {
             "type": "string"
+          }
+        }
+      },
+      "ServiceOfferUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "serviceName": {
+            "type": "string",
+            "description": "Omit to leave unchanged."
+          },
+          "serviceCode": {
+            "type": "string",
+            "description": "Omit to leave unchanged. Must stay unique if set."
+          },
+          "standardPriceThb": {
+            "type": "number",
+            "description": "Omit to leave unchanged. When set, must be greater than zero (THB).",
+            "minimum": 0
+          },
+          "billingCycle": {
+            "type": "string",
+            "description": "Omit to leave unchanged.",
+            "enum": ["ONE_TIME", "MONTHLY", "ANNUAL"]
+          },
+          "paymentStructure": {
+            "type": "string",
+            "description": "Omit to leave unchanged.",
+            "enum": ["FULL", "SPLIT_70_30", "SPLIT_50_50", "CUSTOM"]
+          },
+          "customSplitNotes": {
+            "type": "string",
+            "description": "Omit to leave unchanged."
+          },
+          "unitOfMeasurement": {
+            "type": "string",
+            "description": "Omit to leave unchanged."
+          },
+          "description": {
+            "type": "string",
+            "description": "Omit to leave unchanged."
+          },
+          "minimumContractPeriod": {
+            "type": "string",
+            "description": "Omit to leave unchanged."
+          },
+          "internalNotes": {
+            "type": "string",
+            "description": "Omit to leave unchanged."
+          },
+          "status": {
+            "type": "string",
+            "description": "Omit to leave unchanged.",
+            "enum": ["ACTIVE", "INACTIVE"]
+          },
+          "removeLinkedDocumentIds": {
+            "type": "array",
+            "description": "IDs of linked files to remove (soft-delete).",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "ApiResponseServiceOfferDetail": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ServiceOfferDetail"
+          },
+          "meta": {}
+        }
+      },
+      "ServiceOfferDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "serviceCode": {
+            "type": "string"
+          },
+          "standardPriceThb": {
+            "type": "number"
+          },
+          "billingCycle": {
+            "type": "string",
+            "enum": ["ONE_TIME", "MONTHLY", "ANNUAL"]
+          },
+          "paymentStructure": {
+            "type": "string",
+            "enum": ["FULL", "SPLIT_70_30", "SPLIT_50_50", "CUSTOM"]
+          },
+          "customSplitNotes": {
+            "type": "string"
+          },
+          "unitOfMeasurement": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "minimumContractPeriod": {
+            "type": "string"
+          },
+          "internalNotes": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "INACTIVE"]
+          },
+          "agreement": {
+            "$ref": "#/components/schemas/ServiceOfferFileMeta"
+          },
+          "linkedDocuments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceOfferLinkedFileMeta"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ServiceOfferFileMeta": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "description": "File name (e.g. agreement template).",
+            "example": "template.pdf"
+          },
+          "mimeType": {
+            "type": "string",
+            "description": "MIME type.",
+            "example": "application/pdf"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Size in bytes (0 when stored only as URL)."
+          },
+          "fileUrl": {
+            "type": "string",
+            "description": "When the file is stored in file-service only (not as BLOB)."
+          }
+        }
+      },
+      "ServiceOfferLinkedFileMeta": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fileUrl": {
+            "type": "string",
+            "description": "When linked file is URL-only in file-service."
           }
         }
       },
@@ -5078,6 +5562,246 @@
           }
         },
         "required": ["userId"]
+      },
+      "ServiceOfferCreateRequest": {
+        "type": "object",
+        "properties": {
+          "serviceName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "serviceCode": {
+            "type": "string",
+            "minLength": 1
+          },
+          "standardPriceThb": {
+            "type": "number",
+            "description": "Standard catalog price in THB; must be greater than zero.",
+            "minimum": 0
+          },
+          "billingCycle": {
+            "type": "string",
+            "enum": ["ONE_TIME", "MONTHLY", "ANNUAL"]
+          },
+          "paymentStructure": {
+            "type": "string",
+            "enum": ["FULL", "SPLIT_70_30", "SPLIT_50_50", "CUSTOM"]
+          },
+          "customSplitNotes": {
+            "type": "string",
+            "description": "When payment structure is CUSTOM."
+          },
+          "unitOfMeasurement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minimumContractPeriod": {
+            "type": "string"
+          },
+          "internalNotes": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "INACTIVE"]
+          }
+        },
+        "required": [
+          "billingCycle",
+          "description",
+          "paymentStructure",
+          "serviceCode",
+          "serviceName",
+          "standardPriceThb",
+          "status",
+          "unitOfMeasurement"
+        ]
+      },
+      "ServiceOfferCreateByUrlRequest": {
+        "type": "object",
+        "properties": {
+          "serviceName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "serviceCode": {
+            "type": "string",
+            "minLength": 1
+          },
+          "standardPriceThb": {
+            "type": "number",
+            "description": "Standard catalog price in THB; must be greater than zero.",
+            "minimum": 0
+          },
+          "billingCycle": {
+            "type": "string",
+            "enum": ["ONE_TIME", "MONTHLY", "ANNUAL"]
+          },
+          "paymentStructure": {
+            "type": "string",
+            "enum": ["FULL", "SPLIT_70_30", "SPLIT_50_50", "CUSTOM"]
+          },
+          "customSplitNotes": {
+            "type": "string",
+            "description": "When payment structure is CUSTOM."
+          },
+          "unitOfMeasurement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minimumContractPeriod": {
+            "type": "string"
+          },
+          "internalNotes": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "INACTIVE"]
+          },
+          "agreementFileUrl": {
+            "type": "string",
+            "description": "URL returned by POST /api/v1/image/file (field data.fileUrl). Must reference a .pdf or .docx resource.",
+            "example": "https://storage.example.com/svo/abc.pdf",
+            "minLength": 1
+          },
+          "linkedFileUrls": {
+            "type": "array",
+            "description": "Optional extra document URLs (same upload flow), each .pdf or .docx.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "agreementFileUrl",
+          "billingCycle",
+          "description",
+          "paymentStructure",
+          "serviceCode",
+          "serviceName",
+          "standardPriceThb",
+          "status",
+          "unitOfMeasurement"
+        ]
+      },
+      "ServiceOfferListPageFilter": {
+        "type": "object",
+        "properties": {
+          "serviceName": {
+            "type": "string",
+            "description": "Case-insensitive contains on service name."
+          },
+          "serviceCode": {
+            "type": "string",
+            "description": "Case-insensitive contains on service code."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "INACTIVE"]
+          }
+        }
+      },
+      "ServiceOfferListPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/ServiceOfferListPageFilter"
+          }
+        }
+      },
+      "ApiResponseListServiceOfferListItem": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceOfferListItem"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "ServiceOfferListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "serviceCode": {
+            "type": "string"
+          },
+          "standardPriceThb": {
+            "type": "number"
+          },
+          "billingCycle": {
+            "type": "string",
+            "enum": ["ONE_TIME", "MONTHLY", "ANNUAL"]
+          },
+          "paymentStructure": {
+            "type": "string",
+            "enum": ["FULL", "SPLIT_70_30", "SPLIT_50_50", "CUSTOM"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "INACTIVE"]
+          },
+          "agreementFileName": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "description": "For list cards and search."
+          },
+          "unitOfMeasurement": {
+            "type": "string",
+            "description": "Unit of measurement (e.g. per month)."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "CreateRoleRequest": {
         "type": "object",
@@ -7258,6 +7982,13 @@
             "type": "integer",
             "format": "int64"
           },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
           "seller": {
             "$ref": "#/components/schemas/Seller"
           },
@@ -7335,10 +8066,15 @@
             "format": "int64",
             "description": "Filter by organization id (tenant scoping)."
           },
-          "bookingId": {
+          "entityType": {
+            "type": "string",
+            "description": "Polymorphic source type (e.g. CUSTOMER_BOOKING, SERVICE_OFFER).",
+            "enum": ["CUSTOMER_BOOKING", "SERVICE_OFFER"]
+          },
+          "entityId": {
             "type": "integer",
             "format": "int64",
-            "description": "Filter by related booking id."
+            "description": "Id of the linked entity (e.g. BookCustomerBooking id when entityType is CUSTOMER_BOOKING)."
           },
           "status": {
             "type": "string",
@@ -7444,10 +8180,19 @@
             "type": "string",
             "description": "Linked booking id string from the form, if any"
           },
+          "entityType": {
+            "type": "string",
+            "description": "Polymorphic link type (e.g. CUSTOMER_BOOKING, SERVICE_OFFER)"
+          },
+          "entityId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Id of the linked business record"
+          },
           "bookingId": {
             "type": "integer",
             "format": "int64",
-            "description": "BookCustomerBooking id when linked"
+            "description": "When entityType is CUSTOMER_BOOKING, same as entityId; otherwise null"
           },
           "organizationId": {
             "type": "integer",
@@ -7499,6 +8244,37 @@
           }
         },
         "required": ["status"]
+      },
+      "ApiResponseInvcInvoiceCheckoutResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/InvcInvoiceCheckoutResponse"
+          },
+          "meta": {}
+        }
+      },
+      "InvcInvoiceCheckoutResponse": {
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "redirectUrl": {
+            "type": "string"
+          }
+        }
       },
       "UpdateTaxInvoiceStatusRequest": {
         "type": "object",
@@ -7752,6 +8528,13 @@
             "type": "string"
           },
           "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
             "type": "integer",
             "format": "int64"
           },

@@ -86,6 +86,7 @@ export function ServiceOfferListPage() {
             <li key={s.id}>
               <ServiceOfferCard
                 service={s}
+                onView={() => navigate(s.id, { relative: "path" })}
                 onEdit={() => navigate(`${s.id}/edit`, { relative: "path" })}
                 onDelete={() => setDeleting(s)}
               />

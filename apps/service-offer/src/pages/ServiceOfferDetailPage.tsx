@@ -1,0 +1,270 @@
+import { getAccessToken, readSessionFromCookies } from "@repo/auth-shared";
+import { appEnv } from "@repo/config/public-env";
+import { DocumentManager } from "@repo/document-manager";
+import { Button, ConfirmAlertModal, ErrorState, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
+import { Pencil, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { PageHeader } from "@service-offer/components/PageHeader";
+import { ServiceOfferContractTab } from "@service-offer/features/contracts/ServiceOfferContractTab";
+import { useSvoDeleteServiceOffer, useSvoServiceOffer } from "@service-offer/shared/queries/svo-service-offer.query";
+
+const BILLING_LABEL: Record<string, string> = {
+  ONE_TIME: "One-time",
+  MONTHLY: "Monthly",
+  ANNUAL: "Annual",
+};
+
+const PAYMENT_LABEL: Record<string, string> = {
+  FULL: "Full Payment",
+  SPLIT_70_30: "70-30",
+  SPLIT_50_50: "50-50",
+  CUSTOM: "Custom Split",
+};
+
+function formatThb(n: number): string {
+  try {
+    return new Intl.NumberFormat("th-TH", { maximumFractionDigits: 0 }).format(n);
+  } catch {
+    return String(n);
+  }
+}
+
+function parseServiceOfferId(param: string | undefined): number | undefined {
+  if (param == null || param === "") return undefined;
+  const n = Number(param);
+  if (!Number.isFinite(n) || n < 1) return undefined;
+  return n;
+}
+
+export function ServiceOfferDetailPage() {
+  const navigate = useNavigate();
+  const { serviceId: serviceIdParam } = useParams<{ serviceId: string }>();
+  const numericId = parseServiceOfferId(serviceIdParam);
+  const serviceId = numericId != null ? String(numericId) : undefined;
+
+  const { data: service, isLoading, isError, refetch } = useSvoServiceOffer(serviceId);
+  const deleteMut = useSvoDeleteServiceOffer();
+  const [pendingDelete, setPendingDelete] = useState(false);
+
+  const documentUploadedBy = useMemo(() => {
+    const u = readSessionFromCookies()?.user;
+    return u?.name?.trim() || u?.email?.trim() || "";
+  }, []);
+
+  if (numericId === undefined) {
+    return (
+      <div className="mx-auto max-w-6xl p-4 sm:p-6">
+        <ErrorState
+          variant="muted"
+          title="Invalid service id"
+          description="Check the URL or return to the service list."
+        >
+          <Link
+            to="/service-offer"
+            className="text-sm font-medium text-primary hover:underline"
+          >
+            Back to service offers
+          </Link>
+        </ErrorState>
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-6xl p-4 sm:p-6">
+        <p className="text-sm text-muted-foreground">Loading service…</p>
+      </div>
+    );
+  }
+
+  if (isError || !service) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
+        <ErrorState
+          title="Could not load service"
+          description="It may have been removed or the link is outdated."
+          onRetry={() => void refetch()}
+        >
+          <Link
+            to="/service-offer"
+            className="text-sm font-medium text-primary hover:underline"
+          >
+            Back to service offers
+          </Link>
+        </ErrorState>
+      </div>
+    );
+  }
+
+  const active = service.status === "ACTIVE";
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 p-4 pb-10 sm:p-6 lg:p-8">
+      <PageHeader
+        breadcrumbs={[
+          { label: "Service offers", to: "/service-offer" },
+          { label: service.serviceName },
+        ]}
+        title={
+          <span className="inline-flex flex-wrap items-center gap-3">
+            {service.serviceName}
+            <span
+              className={
+                active
+                  ? "inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-900"
+                  : "inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+              }
+            >
+              {service.status}
+            </span>
+          </span>
+        }
+        description={
+          <span className="font-mono text-xs text-muted-foreground">{service.serviceCode}</span>
+        }
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={() => navigate("edit", { relative: "path" })}
+            >
+              <Pencil className="size-4" />
+              Edit
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="gap-2"
+              onClick={() => setPendingDelete(true)}
+            >
+              <Trash2 className="size-4" />
+              Delete
+            </Button>
+          </>
+        }
+      />
+
+      <div className="space-y-6">
+        <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
+          <h3 className="text-sm font-semibold text-foreground">Service info</h3>
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted-foreground">Name</dt>
+              <dd className="text-sm font-medium text-foreground">{service.serviceName}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted-foreground">Code</dt>
+              <dd className="font-mono text-sm font-medium text-foreground">{service.serviceCode}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                Standard price (THB)
+              </dt>
+              <dd className="text-sm font-medium tabular-nums text-foreground">
+                ฿{formatThb(service.standardPriceThb)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted-foreground">Billing</dt>
+              <dd className="text-sm font-medium text-foreground">
+                {BILLING_LABEL[service.billingCycle] ?? service.billingCycle}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted-foreground">Payment</dt>
+              <dd className="text-sm font-medium text-foreground">
+                {PAYMENT_LABEL[service.paymentStructure] ?? service.paymentStructure}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted-foreground">Unit</dt>
+              <dd className="text-sm font-medium text-foreground">{service.unitOfMeasurement}</dd>
+            </div>
+            {service.paymentStructure === "CUSTOM" && service.customSplitNotes.trim() ? (
+              <div className="sm:col-span-2">
+                <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                  Custom split notes
+                </dt>
+                <dd className="text-sm text-foreground">{service.customSplitNotes}</dd>
+              </div>
+            ) : null}
+            {service.minimumContractPeriod.trim() ? (
+              <div className="sm:col-span-2">
+                <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                  Minimum contract period
+                </dt>
+                <dd className="text-sm text-foreground">{service.minimumContractPeriod}</dd>
+              </div>
+            ) : null}
+            <div className="sm:col-span-2">
+              <dt className="text-xs uppercase tracking-wide text-muted-foreground">Description</dt>
+              <dd className="text-sm text-foreground">{service.description}</dd>
+            </div>
+            {service.internalNotes.trim() ? (
+              <div className="sm:col-span-2">
+                <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                  Internal notes
+                </dt>
+                <dd className="text-sm text-muted-foreground">{service.internalNotes}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </div>
+
+        <Tabs defaultValue="documents" className="w-full">
+          <TabsList className="inline-flex h-auto w-full max-w-md justify-start gap-1 rounded-lg border border-border bg-muted/40 p-1 sm:w-auto">
+            <TabsTrigger
+              value="documents"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+            >
+              Documents
+            </TabsTrigger>
+            <TabsTrigger
+              value="contract"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+            >
+              Contract
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="documents" className="mt-4 focus-visible:ring-0">
+            <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
+              <DocumentManager
+                entityType="SERVICE_OFFER"
+                entityId={numericId}
+                title="Service documents"
+                uploadedBy={documentUploadedBy}
+                prtyApiOrigin={appEnv.prtyApiOrigin}
+                getAccessToken={() => getAccessToken() ?? undefined}
+                paginationPageParam="svoDocPage"
+                paginationPageSizeParam="svoDocPageSize"
+              />
+            </div>
+          </TabsContent>
+          <TabsContent value="contract" className="mt-4 focus-visible:ring-0">
+            <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
+              <ServiceOfferContractTab serviceOfferId={numericId} />
+            </div>
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      <ConfirmAlertModal
+        open={pendingDelete}
+        onOpenChange={setPendingDelete}
+        title="Delete this service?"
+        description={`“${service.serviceName}” will be soft-deleted in the system.`}
+        destructive
+        confirmLabel="Delete"
+        pending={deleteMut.isPending}
+        onConfirm={async () => {
+          await deleteMut.mutateAsync(service.id);
+          void navigate("/service-offer", { replace: true });
+        }}
+      />
+    </div>
+  );
+}

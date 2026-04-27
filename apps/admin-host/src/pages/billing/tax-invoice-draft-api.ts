@@ -71,10 +71,7 @@ export async function saveTaxInvoiceDraft(
     }
     return envelope.data;
   } catch (e) {
-    throwConflictOrEnvelope(
-      e,
-      "A draft already exists for this booking.",
-    );
+    throwConflictOrEnvelope(e, "A draft already exists for this entity.");
   }
 }
 
@@ -94,9 +91,6 @@ export async function submitTaxInvoice(
     }
     return envelope.data;
   } catch (e) {
-    throwConflictOrEnvelope(
-      e,
-      "A tax invoice already exists for this booking.",
-    );
+    throwConflictOrEnvelope(e, "A tax invoice already exists for this entity.");
   }
 }

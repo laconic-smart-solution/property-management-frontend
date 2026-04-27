@@ -1,6 +1,7 @@
 import type { TaxInvoiceDetail } from "@/shared/api/lily-tax-invoice-api";
 import { getTaxInvoiceFormDefaults } from "@/pages/billing/tax-invoice-form.defaults";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
+import { isTaxInvoiceEntityType, type TaxInvoiceEntityType } from "@/pages/billing/tax-invoice-entity";
 
 function str(v: unknown): string {
   if (v == null) return "";
@@ -40,7 +41,23 @@ function isDmy(raw: string): boolean {
  * Maps Lily `TaxInvoiceDetailDto` to {@link TaxInvoiceFormValues} for {@link InvoicePreview} (read-only).
  */
 export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxInvoiceFormValues {
-  const defaults = getTaxInvoiceFormDefaults();
+  const resolvedEntityType: TaxInvoiceEntityType =
+    detail.entityType != null && isTaxInvoiceEntityType(detail.entityType)
+      ? detail.entityType
+      : detail.bookingId != null && detail.bookingId > 0
+        ? "CUSTOMER_BOOKING"
+        : "CUSTOMER_BOOKING";
+  const resolvedEntityId =
+    detail.entityId != null && detail.entityId > 0
+      ? detail.entityId
+      : detail.bookingId != null && detail.bookingId > 0
+        ? detail.bookingId
+        : 0;
+
+  const defaults = getTaxInvoiceFormDefaults({
+    entityType: resolvedEntityType,
+    entityId: resolvedEntityId > 0 ? resolvedEntityId : undefined,
+  });
 
   const seller = {
     logoUrl: str(detail.seller?.logoUrl),
@@ -100,6 +117,8 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
   };
 
   return {
+    entityType: resolvedEntityType,
+    entityId: resolvedEntityId > 0 ? resolvedEntityId : defaults.entityId,
     seller,
     customer,
     document,

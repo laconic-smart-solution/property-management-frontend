@@ -200,6 +200,8 @@ export function mergeTaxInvoicePrefill(
 
   return {
     ...base,
+    entityType: base.entityType,
+    entityId: base.entityId,
     seller: {
       logoUrl: mergeNonEmpty(s.logoUrl, base.seller.logoUrl),
       companyName: mergeNonEmpty(s.companyName, base.seller.companyName),

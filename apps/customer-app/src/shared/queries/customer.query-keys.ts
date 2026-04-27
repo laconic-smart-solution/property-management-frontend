@@ -60,10 +60,6 @@ export const customerKeys = {
     all: () => [...customerKeys.all, "invoices"] as const,
     byBooking: (bookingId: number) =>
       [...customerKeys.invoices.all(), "booking", bookingId] as const,
-    pageDataByBooking: (bookingId: number) =>
-      [...customerKeys.invoices.all(), "page", "booking", bookingId] as const,
-    imageNotes: (taxInvoiceId: number) =>
-      [...customerKeys.invoices.all(), "imageNotes", taxInvoiceId] as const,
   },
 
   assistant: {

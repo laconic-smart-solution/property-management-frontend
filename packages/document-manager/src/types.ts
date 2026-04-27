@@ -7,6 +7,7 @@ export type EntityType =
   | "ASSET"
   | "TICKET"
   | "FLOOR"
+  | "SERVICE_OFFER"
   | "OTHER";
 
 export type DocumentType =

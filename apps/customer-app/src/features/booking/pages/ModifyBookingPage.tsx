@@ -38,7 +38,6 @@ import {
   useUpdateMyCustomerBooking,
 } from "@customer-app/shared/queries/customer-booking.query";
 import { useExploreSpace } from "@customer-app/shared/queries/customer-explore.query";
-import { useMyBookingInvoice } from "@customer-app/shared/queries/customer-invoice.query";
 
 /** Property unit id for explore APIs: prefer API `prtyUnitId`, else numeric `unitId` string. */
 function exploreUnitRouteId(booking: CustomerBooking | null): {
@@ -64,12 +63,6 @@ export function ModifyBookingPage() {
   const updateMutation = useUpdateMyCustomerBooking();
 
   const b = bookingQuery.data ?? null;
-  const bookingNumericId = b?.id ? Number(b.id) : undefined;
-  const resolvedBookingId =
-    typeof bookingNumericId === "number" && Number.isFinite(bookingNumericId)
-      ? bookingNumericId
-      : undefined;
-  const invoiceQuery = useMyBookingInvoice(resolvedBookingId);
   const { key: exploreUnitKey, enabled: exploreEnabled } =
     exploreUnitRouteId(b);
   const spaceQuery = useExploreSpace(exploreUnitKey, {
@@ -114,31 +107,17 @@ export function ModifyBookingPage() {
     ? extractApiErrorMessage(bookingQuery.error)
     : null;
 
-  const invoice = invoiceQuery.data;
-  const invoicePendingForGate =
-    b != null && b.status === "CONFIRMED" && invoiceQuery.isPending;
-  const invoiceErrorForGate =
-    b != null && b.status === "CONFIRMED" && invoiceQuery.isError;
   const canModify =
     b != null &&
     canCustomerModifyOrCancelBooking({
       status: b.status,
       bookingDate: b.booking_date,
-      invoice,
-      invoicePending: invoicePendingForGate,
-      invoiceError: invoiceErrorForGate,
     });
   const modifyBlockedReason =
-    b != null &&
-    (b.status === "PENDING_APPROVAL" ||
-      b.status === "APPROVED" ||
-      b.status === "CONFIRMED")
+    b != null
       ? customerModifyCancelBlockedReason({
           status: b.status,
           bookingDate: b.booking_date,
-          invoice,
-          invoicePending: invoicePendingForGate,
-          invoiceError: invoiceErrorForGate,
         })
       : null;
 
@@ -310,7 +289,9 @@ export function ModifyBookingPage() {
       {!canModify ? (
         <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
           {modifyBlockedReason ??
-            "This booking cannot be edited in its current status. Open the booking for details."}
+            (b.status === "PENDING_APPROVAL"
+              ? "This booking cannot be edited in its current status. Open the booking for details."
+              : "This booking is approved. Date, time, and cancellation are no longer available here. Contact us if you need help.")}
         </p>
       ) : null}
 

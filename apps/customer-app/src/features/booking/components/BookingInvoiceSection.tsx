@@ -1,8 +1,23 @@
-import { Download, FileText, Receipt } from "lucide-react";
+import {
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  FileText,
+  Receipt,
+  RefreshCw,
+} from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button, cn, Skeleton } from "@repo/ui";
-import type { CustomerInvoice } from "@customer-app/shared/types/customer-invoice.types";
-import { isCustomerTaxInvoicePaid } from "@customer-app/shared/types/customer-invoice.types";
+import type { UseMutationResult } from "@tanstack/react-query";
+import { Button, cn, showToast, Skeleton } from "@repo/ui";
+import { extractApiErrorMessage } from "@repo/booking-reservation";
+import type {
+  CustomerInvoice,
+  CustomerInvoiceCheckoutResponse,
+} from "@customer-app/shared/types/customer-invoice.types";
+import {
+  isCustomerTaxInvoicePaid,
+  isCustomerTaxInvoiceUnpaidForModifyCancel,
+} from "@customer-app/shared/types/customer-invoice.types";
 
 function formatBaht(amount: number): string {
   return amount.toLocaleString(undefined, {
@@ -63,10 +78,20 @@ function formatInvoiceDate(iso: string | undefined): string {
 
 export type BookingInvoiceSectionProps = {
   bookingReferenceDisplay: string;
-  /** Route param, e.g. public booking id string */
   bookingId?: string;
   invoice: CustomerInvoice | null | undefined;
   invoiceLoading: boolean;
+  checkoutInvoiceMutation: UseMutationResult<
+    CustomerInvoiceCheckoutResponse,
+    Error,
+    { invoiceId: number }
+  >;
+  /** Temporary: `PATCH` tax-invoice status to `PAID` while online payment is not integrated. */
+  confirmInvoicePaidMutation: UseMutationResult<
+    CustomerInvoice,
+    Error,
+    { invoiceId: number }
+  >;
   /** `section` — full card on the page. `popover` — compact body for PopoverContent (no outer card). */
   variant?: "section" | "popover";
 };
@@ -76,12 +101,17 @@ export function BookingInvoiceSection({
   bookingId,
   invoice,
   invoiceLoading,
+  checkoutInvoiceMutation,
+  confirmInvoicePaidMutation,
   variant = "section",
 }: BookingInvoiceSectionProps) {
-  const invoiceTo = bookingId?.trim()
-    ? `/bookings/${encodeURIComponent(bookingId.trim())}/invoice`
-    : null;
+  const invoiceStatus = invoice?.status ?? "ISSUED";
+  /** ISSUED/OVERDUE only — do not require `payniRedirectUrl` on the cached row: API often omits it until Payni session exists; checkout refetches detail. */
+  const canPay =
+    isCustomerTaxInvoiceUnpaidForModifyCancel(invoiceStatus) &&
+    typeof invoice?.id === "number";
 
+  /** Compact summary for popover: number, date, ref., status, paid on. */
   const popoverSummaryDl = !invoice ? null : (
     <dl className="space-y-1.5 text-sm">
       <div className="flex justify-between gap-3">
@@ -127,50 +157,153 @@ export function BookingInvoiceSection({
   );
 
   const buttonClass =
-    variant === "popover" ? "w-full gap-2 min-h-9 sm:min-h-9" : "w-full gap-2 sm:min-h-11";
+    variant === "popover"
+      ? "w-full gap-2 min-h-9 sm:min-h-9"
+      : "w-full gap-2 sm:min-h-11";
   const buttonClassFlex =
     variant === "popover"
       ? "w-full gap-2 min-h-9 sm:min-h-9 sm:flex-1"
       : "w-full gap-2 sm:min-h-11 sm:flex-1";
 
-  const actionBlock = !invoice ? null : (
+  const actionBlock = (
     <div
       className={cn(
         "space-y-2 border-t border-border",
         variant === "popover" ? "pt-3" : "pt-4",
       )}
     >
-      {invoiceTo ? (
-        <Button asChild className={buttonClass} variant="default">
-          <Link to={invoiceTo}>
-            <Receipt className="size-4" />
-            View invoice
-          </Link>
-        </Button>
-      ) : null}
-      {isCustomerTaxInvoicePaid(invoice.status) && bookingId?.trim() ? (
+      {isCustomerTaxInvoicePaid(invoice?.status) ? (
         <div
           className={cn(
             "flex flex-col gap-2",
             variant === "popover" ? "" : "sm:flex-row sm:flex-wrap",
           )}
         >
-          <Button asChild variant="outline" className={buttonClassFlex}>
-            <Link to={`/bookings/${bookingId}/receipt`}>
-              <FileText className="size-4" />
-              View receipt
-            </Link>
-          </Button>
+          {bookingId?.trim() ? (
+            <Button asChild variant="outline" className={buttonClassFlex}>
+              <Link to={`/bookings/${bookingId}/receipt`}>
+                <FileText className="size-4" />
+                View receipt
+              </Link>
+            </Button>
+          ) : null}
+          {invoice?.invoicePdfUrl?.trim() ? (
+            <Button asChild variant="outline" className={buttonClassFlex}>
+              <a href={invoice?.invoicePdfUrl} target="_blank" rel="noreferrer">
+                <Download className="size-4" />
+                Invoice PDF
+              </a>
+            </Button>
+          ) : null}
         </div>
-      ) : null}
-      {invoice.invoicePdfUrl?.trim() ? (
-        <Button asChild variant="outline" className={buttonClass}>
-          <a href={invoice.invoicePdfUrl} target="_blank" rel="noreferrer">
-            <Download className="size-4" />
-            Invoice PDF
-          </a>
-        </Button>
-      ) : null}
+      ) : (
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-2",
+            variant === "popover" ? "" : "sm:grid-cols-2 sm:gap-3",
+          )}
+        >
+          {canPay ? (
+            <div className="space-y-2">
+              <Button
+                type="button"
+                className={buttonClass}
+                disabled={
+                  checkoutInvoiceMutation.isPending ||
+                  confirmInvoicePaidMutation.isPending
+                }
+                onClick={async () => {
+                  if (!invoice?.id) return;
+                  try {
+                    const checkout = await checkoutInvoiceMutation.mutateAsync({
+                      invoiceId: invoice.id,
+                    });
+                    if (checkout.redirectUrl?.trim()) {
+                      window.open(checkout.redirectUrl, "_blank");
+                      showToast.success({
+                        title: "Redirecting to payment",
+                      });
+                    } else {
+                      showToast.error({
+                        title: "Payment link not ready",
+                        description:
+                          "We could not open the payment page. The link may not be available yet — try again shortly or contact support.",
+                      });
+                    }
+                  } catch (err: unknown) {
+                    showToast.error({
+                      title: "Could not start payment",
+                      description: extractApiErrorMessage(err),
+                    });
+                  }
+                }}
+              >
+                {checkoutInvoiceMutation.isPending ? (
+                  <>
+                    <RefreshCw className="size-4 animate-spin" />
+                    Processing…
+                  </>
+                ) : (
+                  <>
+                    <ExternalLink className="size-4" />
+                    Pay Now
+                  </>
+                )}
+              </Button>
+              <p className="text-center text-[10px] text-muted-foreground sm:text-left">
+                Until online payment is available, you can mark this invoice as
+                paid here (temporary).
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                className={buttonClass}
+                disabled={
+                  checkoutInvoiceMutation.isPending ||
+                  confirmInvoicePaidMutation.isPending
+                }
+                onClick={async () => {
+                  if (!invoice?.id) return;
+                  try {
+                    await confirmInvoicePaidMutation.mutateAsync({
+                      invoiceId: invoice.id,
+                    });
+                    showToast.success({
+                      title: "Invoice marked as paid",
+                    });
+                  } catch (err: unknown) {
+                    showToast.error({
+                      title: "Could not update invoice",
+                      description: extractApiErrorMessage(err),
+                    });
+                  }
+                }}
+              >
+                {confirmInvoicePaidMutation.isPending ? (
+                  <>
+                    <RefreshCw className="size-4 animate-spin" />
+                    Confirming…
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="size-4" />
+                    Confirm
+                  </>
+                )}
+              </Button>
+            </div>
+          ) : null}
+
+          {invoice?.invoicePdfUrl?.trim() ? (
+            <Button asChild variant="outline" className={buttonClass}>
+              <a href={invoice?.invoicePdfUrl} target="_blank" rel="noreferrer">
+                <Download className="size-4" />
+                Invoice PDF
+              </a>
+            </Button>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 
@@ -191,7 +324,7 @@ export function BookingInvoiceSection({
               <p className="text-xs text-muted-foreground">
                 {isCustomerTaxInvoicePaid(invoice?.status)
                   ? "Thank you. Your payment was successful."
-                  : "Open the invoice page to pay or upload proof of payment."}
+                  : "Billing for this booking"}
               </p>
             </div>
           </div>
@@ -281,7 +414,8 @@ export function BookingInvoiceSection({
                   {invoice.bookingReference || bookingReferenceDisplay}
                 </dd>
               </div>
-              {isCustomerTaxInvoicePaid(invoice.status) && invoice.paymentProvider ? (
+              {isCustomerTaxInvoicePaid(invoice.status) &&
+              invoice.paymentProvider ? (
                 <div className="flex justify-between gap-3">
                   <dt className="text-muted-foreground">Paid via</dt>
                   <dd className="text-right text-xs font-medium text-foreground">

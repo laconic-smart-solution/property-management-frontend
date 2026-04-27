@@ -26,8 +26,11 @@ export type TaxInvoiceListItem = {
   grandTotal: string | number | null;
   linkedBookingReference: string | null;
   linkedBookingId: string | null;
+  /** When `entityType` is `CUSTOMER_BOOKING`, same as `entityId`; otherwise often null. */
   bookingId: number | null;
   organizationId: number | null;
+  entityType?: string | null;
+  entityId?: number | null;
 };
 
 export type TaxInvoiceListPageableBody = {
@@ -37,7 +40,9 @@ export type TaxInvoiceListPageableBody = {
   sortOrder?: "ASC" | "DESC";
   filter?: {
     organizationId?: number;
-    bookingId?: number;
+    /** Polymorphic source filter — `CUSTOMER_BOOKING` or `SERVICE_OFFER`. */
+    entityType?: "CUSTOMER_BOOKING" | "SERVICE_OFFER";
+    entityId?: number;
     status?: string;
     taxInvoiceNumber?: string;
     customerName?: string;
@@ -55,6 +60,8 @@ export type TaxInvoiceDetail = {
   id: number;
   status: string | null;
   organizationId: number | null;
+  entityType?: string | null;
+  entityId?: number | null;
   bookingId: number | null;
   seller: {
     logoUrl?: string | null;
@@ -147,6 +154,23 @@ export async function getTaxInvoiceImageNotes(
   const payload = res.data;
   if (!payload.success || !payload.data) {
     return [];
+  }
+  return payload.data;
+}
+
+/**
+ * `POST /api/v1/billing/tax-invoices/{id}/image-notes` — at least one of `imageUrl` or `note`.
+ */
+export async function postTaxInvoiceImageNote(
+  taxInvoiceId: number,
+  body: { imageUrl?: string; note?: string },
+): Promise<TaxInvoiceImageNote> {
+  const res = await lilyBillingClient.post<
+    LilyBillingApiResponse<TaxInvoiceImageNote>
+  >(`/tax-invoices/${taxInvoiceId}/image-notes`, body);
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to save image / note");
   }
   return payload.data;
 }
