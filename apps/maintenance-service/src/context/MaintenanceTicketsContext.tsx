@@ -13,6 +13,12 @@ type MaintenanceTicketsContextValue = {
   tickets: MaintenanceTicket[];
   loading: boolean;
   refresh: () => Promise<void>;
+  createTicket: (args: {
+    entityType: "PROJECT" | "BUILDING" | "FLOOR" | "UNIT";
+    entityId: number;
+    title: string;
+    description: string;
+  }) => Promise<void>;
   setTicketStatus: (id: string, status: MaintenanceTicketStatus) => Promise<void>;
 };
 
@@ -34,14 +40,27 @@ export function MaintenanceTicketsProvider({ children }: { children: ReactNode }
     }
   }, []);
 
+  const createTicket = useCallback(
+    async (args: {
+      entityType: "PROJECT" | "BUILDING" | "FLOOR" | "UNIT";
+      entityId: number;
+      title: string;
+      description: string;
+    }) => {
+      const created = await maintenanceTicketService.createAdmin(args);
+      setTickets((prev) => [created, ...prev]);
+    },
+    [],
+  );
+
   const setTicketStatus = useCallback(async (id: string, status: MaintenanceTicketStatus) => {
     const updated = await maintenanceTicketService.changeStatus(id, status);
     setTickets((prev) => prev.map((ticket) => (ticket.id === id ? updated : ticket)));
   }, []);
 
   const value = useMemo(
-    () => ({ tickets, loading, refresh, setTicketStatus }),
-    [tickets, loading, refresh, setTicketStatus],
+    () => ({ tickets, loading, refresh, createTicket, setTicketStatus }),
+    [tickets, loading, refresh, createTicket, setTicketStatus],
   );
 
   return (

@@ -9,7 +9,7 @@ import axios from "axios";
 let maintenanceAuthToken: string | null = null;
 
 export const maintenanceClient = axios.create({
-  baseURL: `${baseURL}/api/v1/tnnt`,
+  baseURL: `${baseURL}/api/v1`,
   headers: { "Content-Type": "application/json" },
 });
 

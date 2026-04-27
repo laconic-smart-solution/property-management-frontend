@@ -84,13 +84,9 @@ export function MaintenanceTicketDetailPage() {
       </div>
 
       <section className="rounded-2xl border border-border bg-card p-4">
-        <h3 className="text-sm font-semibold">Lease</h3>
+        <h3 className="text-sm font-semibold">Target entity</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          {ticket.leaseLabel}
-        </p>
-        <p className="mt-2 text-sm">
-          <span className="text-muted-foreground">Customer:</span>{" "}
-          {ticket.customerName}
+          {ticket.entityType} #{ticket.entityId}
         </p>
       </section>
 

@@ -4,7 +4,7 @@ export function maintenanceStatusLabel(status: MaintenanceTicketStatus): string 
   switch (status) {
     case "PENDING":
       return "Pending";
-    case "IN_PROGRESS":
+    case "INPROGRESS":
       return "Doing";
     case "RESOLVED":
       return "Resolved";
@@ -17,7 +17,7 @@ export function maintenanceStatusBadgeClass(status: MaintenanceTicketStatus): st
   switch (status) {
     case "PENDING":
       return "bg-amber-50 text-amber-950 ring-1 ring-amber-200";
-    case "IN_PROGRESS":
+    case "INPROGRESS":
       return "bg-sky-50 text-sky-950 ring-1 ring-sky-200";
     case "RESOLVED":
       return "bg-emerald-50 text-emerald-950 ring-1 ring-emerald-200";
@@ -29,7 +29,7 @@ export function maintenanceStatusBadgeClass(status: MaintenanceTicketStatus): st
 export function nextAdminStatus(
   current: MaintenanceTicketStatus,
 ): MaintenanceTicketStatus | null {
-  if (current === "PENDING") return "IN_PROGRESS";
-  if (current === "IN_PROGRESS") return "RESOLVED";
+  if (current === "PENDING") return "INPROGRESS";
+  if (current === "INPROGRESS") return "RESOLVED";
   return null;
 }

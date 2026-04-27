@@ -47,7 +47,7 @@ export function updateMaintenanceTicketStatus(
 
 export type NewMaintenanceTicketInput = Pick<
   MaintenanceTicket,
-  "leaseId" | "leaseLabel" | "customerName" | "title" | "description"
+  "entityType" | "entityId" | "entityLabel" | "title" | "description"
 >;
 
 export function appendMaintenanceTicket(input: NewMaintenanceTicketInput): MaintenanceTicket {
@@ -59,6 +59,7 @@ export function appendMaintenanceTicket(input: NewMaintenanceTicketInput): Maint
     ...input,
     id,
     ticketNumber,
+    contractId: "",
     status: "PENDING",
     submittedAt: now,
     updatedAt: now,
