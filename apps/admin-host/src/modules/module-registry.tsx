@@ -25,6 +25,7 @@ import { serviceOfferRoutes } from "@repo/service-offer";
 import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
 import { BillingLayout } from "@/pages/billing/BillingLayout";
+import { BillingGeneratedReceiptDetailPage } from "@/pages/billing/BillingGeneratedReceiptDetailPage";
 import { TaxInvoiceDetailPage } from "@/pages/billing/TaxInvoiceDetailPage";
 import {
   TaxInvoiceFormPage,
@@ -197,6 +198,10 @@ export function createAdminRouteObjects(
         { path: "tax-invoice/new", element: <TaxInvoiceFormPage /> },
         { path: "receipt/new", element: <TaxReceiptFormPage /> },
         { path: "tax-invoice/:invoiceId", element: <TaxInvoiceDetailPage /> },
+        {
+          path: "generated-receipt/:receiptId",
+          element: <BillingGeneratedReceiptDetailPage />,
+        },
       ],
     });
   }

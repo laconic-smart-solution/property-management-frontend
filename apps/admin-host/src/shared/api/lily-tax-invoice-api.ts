@@ -115,12 +115,6 @@ export type TaxInvoiceDetail = {
     paymentInstructionTh?: string | null;
     bankAccountDetails?: string | null;
   };
-  signatures?: {
-    customerDate?: string | null;
-    receivedByDate?: string | null;
-    accountantDate?: string | null;
-    approvedByDate?: string | null;
-  } | null;
   templateRevision?: string | null;
   paymentProvider?: string | null;
   payniTransactionId?: string | null;

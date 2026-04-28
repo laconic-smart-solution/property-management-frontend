@@ -136,11 +136,7 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
       defaults.remarks.bankAccountDetails,
   };
 
-  const customerDate = str(detail.signatures?.customerDate);
-  const receivedByDate = str(detail.signatures?.receivedByDate);
-  const accountantDate = str(detail.signatures?.accountantDate);
-  const approvedByDate = str(detail.signatures?.approvedByDate);
-  const signatureFallback = document.documentDate;
+  const signatureDates = document.documentDate;
 
   return applyLockedDocumentTitles(
     {
@@ -158,19 +154,10 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
       grandTotal: num(detail.grandTotal, 0),
       remarks,
       signatures: {
-        customerDate: isDmy(customerDate) ? customerDate : signatureFallback,
-        receivedByDate:
-          docKind === "receipt"
-            ? isDmy(receivedByDate)
-              ? receivedByDate
-              : signatureFallback
-            : "",
-        accountantDate: isDmy(accountantDate)
-          ? accountantDate
-          : signatureFallback,
-        approvedByDate: isDmy(approvedByDate)
-          ? approvedByDate
-          : signatureFallback,
+        customerDate: signatureDates,
+        receivedByDate: docKind === "receipt" ? signatureDates : "",
+        accountantDate: signatureDates,
+        approvedByDate: signatureDates,
       },
       templateRevision:
         str(detail.templateRevision) || defaults.templateRevision,

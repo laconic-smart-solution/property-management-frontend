@@ -24,10 +24,7 @@ export default defineConfig({
         __dirname,
         "../communication-notification/src",
       ),
-      "@tenant-management": path.resolve(
-        __dirname,
-        "../tenant-management/src",
-      ),
+      "@tenant-management": path.resolve(__dirname, "../tenant-management/src"),
       "@maintenance-service": path.resolve(
         __dirname,
         "../maintenance-service/src",
@@ -38,8 +35,13 @@ export default defineConfig({
       ),
       "@service-offer": path.resolve(__dirname, "../service-offer/src"),
     },
-    dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
+    dedupe: [
+      "react",
+      "react-dom",
+      "react/jsx-runtime",
+      "react/jsx-dev-runtime",
+    ],
   },
   server: { host: "::", port: 7006 },
-  preview: { host: "0.0.0.0", port: 7006 }
+  preview: { host: "0.0.0.0", port: 7006 },
 });

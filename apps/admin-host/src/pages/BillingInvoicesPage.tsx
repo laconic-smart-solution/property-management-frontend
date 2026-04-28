@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { getSessionUserNumericId } from "@/shared/auth/session-user-id";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
+import {
+  getReceiptByInvoiceId,
+  postGenerateReceipt,
+  receiptDetailNumericId,
+  RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE,
+  RECEIPT_GENERATE_FIXED_FOOTER_LABEL,
+} from "@/shared/api/lily-receipt-api";
 import {
   type TaxInvoiceListItem,
   type TaxInvoiceStatusValue,
@@ -36,11 +44,13 @@ import {
   Label,
   RadioGroup,
   RadioGroupItem,
+  Input,
   Skeleton,
   showToast,
+  todayDmyString,
   cn,
 } from "@repo/ui";
-import { Eye, MoreVertical, Pencil, RefreshCw, Stamp } from "lucide-react";
+import { Eye, FilePlus2, FileText, MoreVertical, Pencil, RefreshCw, Stamp } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
 
 function statusBadgeClass(status: string | null | undefined) {
@@ -82,6 +92,30 @@ function formatDocumentDate(iso: string | null | undefined): string {
   });
 }
 
+const DMY_RE = /^\d{2}\/\d{2}\/\d{4}$/;
+
+/** Parse Lily / API `detail.documentDate` or ISO date into DD/MM/YYYY. */
+function normalizeDetailDateToDmy(raw: string | null | undefined): string | null {
+  if (!raw?.trim()) return null;
+  const t = raw.trim();
+  if (DMY_RE.test(t)) return t;
+  const isoM = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+  if (isoM) {
+    const [, y, mo, d] = isoM;
+    return `${d}/${mo}/${y}`;
+  }
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+}
+
+function taxInvoiceListDocumentDateToDmy(
+  iso: string | null | undefined,
+): string | null {
+  if (!iso?.trim()) return null;
+  return normalizeDetailDateToDmy(iso);
+}
+
 function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
   const entityType = row.entityType;
   const entityId = row.entityId ?? null;
@@ -116,6 +150,15 @@ export function BillingInvoicesPage() {
   const [sourceFilter, setSourceFilter] = useState<
     "all" | TaxInvoiceEntityType
   >("all");
+  /** Lily receipt id per tax invoice id (`null` = none). Filled after `/receipts/by-invoice/{id}` checks. */
+  const [receiptIdByInvoiceId, setReceiptIdByInvoiceId] = useState<
+    Record<number, number | null>
+  >({});
+  const [generateReceiptRow, setGenerateReceiptRow] =
+    useState<TaxInvoiceListItem | null>(null);
+  const [generateReceiptPrefillLoading, setGenerateReceiptPrefillLoading] =
+    useState(false);
+  const [generateReceiptDocumentDate, setGenerateReceiptDocumentDate] = useState("");
 
   const loadInvoices = useCallback(
     async (opts: { silent?: boolean } = {}) => {
@@ -162,6 +205,109 @@ export function BillingInvoicesPage() {
   useEffect(() => {
     setPage(1);
   }, [sourceFilter]);
+
+  useEffect(() => {
+    if (rows.length === 0) {
+      setReceiptIdByInvoiceId({});
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const settled = await Promise.allSettled(
+        rows.map(async (row) => {
+          const r = await getReceiptByInvoiceId(row.id);
+          const rid = r != null ? receiptDetailNumericId(r) : null;
+          return [row.id, rid] as const;
+        }),
+      );
+      if (cancelled) return;
+      const next: Record<number, number | null> = {};
+      for (const s of settled) {
+        if (s.status === "fulfilled") {
+          const [id, rid] = s.value;
+          next[id] = rid;
+        }
+      }
+      setReceiptIdByInvoiceId(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [rows]);
+
+  const openGenerateReceiptDialog = useCallback(async (row: TaxInvoiceListItem) => {
+    setGenerateReceiptRow(row);
+    setGenerateReceiptPrefillLoading(true);
+    try {
+      const existing = await getReceiptByInvoiceId(row.id);
+      const fromDetail = normalizeDetailDateToDmy(existing?.detail?.documentDate);
+      const fromList = taxInvoiceListDocumentDateToDmy(row.documentDate);
+      setGenerateReceiptDocumentDate(fromDetail ?? fromList ?? todayDmyString());
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not load receipt defaults",
+        description: axiosErrorMessage(e, "Using invoice date on the form."),
+      });
+      setGenerateReceiptDocumentDate(
+        taxInvoiceListDocumentDateToDmy(row.documentDate) ?? todayDmyString(),
+      );
+    } finally {
+      setGenerateReceiptPrefillLoading(false);
+    }
+  }, []);
+
+  const submitGenerateReceiptFromDialog = useCallback(async () => {
+    if (!generateReceiptRow) return;
+    const receiveByUserId = getSessionUserNumericId();
+    if (receiveByUserId == null) {
+      showToast.error({
+        title: "Missing user id",
+        description: "Sign in again so your Lily user id is available for “received by”.",
+      });
+      return;
+    }
+    const dmy = generateReceiptDocumentDate.trim();
+    if (!DMY_RE.test(dmy)) {
+      showToast.error({
+        title: "Invalid document date",
+        description: "Use DD/MM/YYYY.",
+      });
+      return;
+    }
+    setSavingId(generateReceiptRow.id);
+    try {
+      const created = await postGenerateReceipt({
+        invoiceId: generateReceiptRow.id,
+        approveByUserId: receiveByUserId,
+        approvedDate: new Date().toISOString(),
+        detail: {
+          documentTitle: RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE,
+          documentDate: dmy,
+          footerDocumentLabel: RECEIPT_GENERATE_FIXED_FOOTER_LABEL,
+        },
+      });
+      const rid = receiptDetailNumericId(created);
+      if (rid != null) {
+        setReceiptIdByInvoiceId((prev) => ({
+          ...prev,
+          [generateReceiptRow.id]: rid,
+        }));
+      }
+      showToast.success({
+        title: "Receipt generated",
+        description: `${generateReceiptRow.taxInvoiceNumber ?? `#${generateReceiptRow.id}`} — recorded as received by you.`,
+      });
+      setGenerateReceiptRow(null);
+      await loadInvoices({ silent: true });
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not generate receipt",
+        description: axiosErrorMessage(e, "Unknown error"),
+      });
+    } finally {
+      setSavingId(null);
+    }
+  }, [generateReceiptDocumentDate, generateReceiptRow, loadInvoices]);
 
   async function saveStatus(
     row: TaxInvoiceListItem,
@@ -369,6 +515,36 @@ export function BillingInvoicesPage() {
                           View detail
                         </Link>
                       </DropdownMenuItem>
+                      {(() => {
+                        const genRid = receiptIdByInvoiceId[row.id];
+                        if (genRid != null && genRid > 0) {
+                          return (
+                            <DropdownMenuItem asChild>
+                              <Link to={`/billing/generated-receipt/${genRid}`}>
+                                <FileText className="size-4" />
+                                View generated receipt
+                              </Link>
+                            </DropdownMenuItem>
+                          );
+                        }
+                        if (Object.hasOwn(receiptIdByInvoiceId, row.id)) {
+                          return (
+                            <DropdownMenuItem
+                              onSelect={() => void openGenerateReceiptDialog(row)}
+                              disabled={savingId === row.id}
+                            >
+                              <FilePlus2 className="size-4" />
+                              Generate receipt
+                            </DropdownMenuItem>
+                          );
+                        }
+                        return (
+                          <DropdownMenuItem disabled>
+                            <FilePlus2 className="size-4" />
+                            Generate receipt…
+                          </DropdownMenuItem>
+                        );
+                      })()}
                       {isTaxInvoiceEditableStatus(row.status) ? (
                         <DropdownMenuItem asChild>
                           <Link to={taxInvoiceDraftEditorPath(row)}>
@@ -400,7 +576,7 @@ export function BillingInvoicesPage() {
         </table>
       </div>
     );
-  }, [error, loading, rows, savingId]);
+  }, [error, loading, openGenerateReceiptDialog, receiptIdByInvoiceId, rows, savingId]);
 
   return (
     <div className="space-y-6">
@@ -532,6 +708,88 @@ export function BillingInvoicesPage() {
               {statusModalRow && savingId === statusModalRow.id
                 ? "Saving…"
                 : "Save status"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={generateReceiptRow != null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setGenerateReceiptRow(null);
+            setGenerateReceiptDocumentDate("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Generate receipt</DialogTitle>
+            <DialogDescription>
+              {generateReceiptRow?.taxInvoiceNumber?.trim() ||
+                (generateReceiptRow ? `Invoice #${generateReceiptRow.id}` : "")}
+              . Document title and footer are fixed; date is prefilled from{" "}
+              <span className="font-medium">GET /receipts/by-invoice</span> when available.
+            </DialogDescription>
+          </DialogHeader>
+          {generateReceiptPrefillLoading ? (
+            <div className="space-y-2 py-2">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </div>
+          ) : (
+            <div className="grid gap-4 py-1">
+              <div className="space-y-2">
+                <Label htmlFor="gen-receipt-doc-title">Document title</Label>
+                <Input
+                  id="gen-receipt-doc-title"
+                  readOnly
+                  className="bg-stone-50 text-stone-800"
+                  value={RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="gen-receipt-doc-date">Document date</Label>
+                <Input
+                  id="gen-receipt-doc-date"
+                  value={generateReceiptDocumentDate}
+                  onChange={(e) => setGenerateReceiptDocumentDate(e.target.value)}
+                  placeholder="DD/MM/YYYY"
+                  autoComplete="off"
+                />
+                <p className="text-xs text-stone-500">Editable — DD/MM/YYYY</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="gen-receipt-footer">Footer document label</Label>
+                <Input
+                  id="gen-receipt-footer"
+                  readOnly
+                  className="bg-stone-50 text-stone-800"
+                  value={RECEIPT_GENERATE_FIXED_FOOTER_LABEL}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setGenerateReceiptRow(null);
+                setGenerateReceiptDocumentDate("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => void submitGenerateReceiptFromDialog()}
+              disabled={
+                generateReceiptRow == null ||
+                generateReceiptPrefillLoading ||
+                (savingId != null && savingId === generateReceiptRow.id)
+              }
+            >
+              {generateReceiptRow && savingId === generateReceiptRow.id
+                ? "Generating…"
+                : "Generate receipt"}
             </Button>
           </DialogFooter>
         </DialogContent>

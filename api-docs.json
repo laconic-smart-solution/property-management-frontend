@@ -1346,10 +1346,103 @@
         }
       }
     },
+    "/api/v1/maintenance-tickets/{id}": {
+      "get": {
+        "tags": ["Maintenance tickets"],
+        "operationId": "getById_13",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMaintenanceTicketDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Maintenance tickets"],
+        "operationId": "update_13",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceTicketUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMaintenanceTicketDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Maintenance tickets"],
+        "operationId": "delete_13",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/frm/forms/{id}": {
       "get": {
         "tags": ["Forms — dynamic definitions"],
-        "operationId": "getById_13",
+        "operationId": "getById_14",
         "parameters": [
           {
             "name": "id",
@@ -1376,7 +1469,7 @@
       },
       "put": {
         "tags": ["Forms — dynamic definitions"],
-        "operationId": "update_13",
+        "operationId": "update_14",
         "parameters": [
           {
             "name": "id",
@@ -1413,7 +1506,7 @@
       },
       "delete": {
         "tags": ["Forms — dynamic definitions"],
-        "operationId": "delete_13",
+        "operationId": "delete_14",
         "parameters": [
           {
             "name": "id",
@@ -1442,7 +1535,7 @@
     "/api/v1/docu/folders/{id}": {
       "get": {
         "tags": ["docu-folder-controller"],
-        "operationId": "getById_14",
+        "operationId": "getById_15",
         "parameters": [
           {
             "name": "id",
@@ -1469,7 +1562,7 @@
       },
       "put": {
         "tags": ["docu-folder-controller"],
-        "operationId": "update_14",
+        "operationId": "update_15",
         "parameters": [
           {
             "name": "id",
@@ -1506,7 +1599,7 @@
       },
       "delete": {
         "tags": ["docu-folder-controller"],
-        "operationId": "delete_14",
+        "operationId": "delete_15",
         "parameters": [
           {
             "name": "id",
@@ -1535,7 +1628,7 @@
     "/api/v1/docu/documents/{id}": {
       "get": {
         "tags": ["Documents"],
-        "operationId": "getById_15",
+        "operationId": "getById_16",
         "parameters": [
           {
             "name": "id",
@@ -1562,7 +1655,7 @@
       },
       "put": {
         "tags": ["Documents"],
-        "operationId": "update_15",
+        "operationId": "update_16",
         "parameters": [
           {
             "name": "id",
@@ -1599,7 +1692,100 @@
       },
       "delete": {
         "tags": ["Documents"],
-        "operationId": "delete_15",
+        "operationId": "delete_16",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comm/announcements/{id}": {
+      "get": {
+        "tags": ["comm-announcement-controller"],
+        "operationId": "getById_17",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCommAnnouncementDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["comm-announcement-controller"],
+        "operationId": "update_17",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommAnnouncementUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCommAnnouncementDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["comm-announcement-controller"],
+        "operationId": "delete_17",
         "parameters": [
           {
             "name": "id",
@@ -1628,7 +1814,7 @@
     "/api/v1/code-value-types/{id}": {
       "get": {
         "tags": ["code-value-type-controller"],
-        "operationId": "getById_16",
+        "operationId": "getById_18",
         "parameters": [
           {
             "name": "id",
@@ -1655,7 +1841,7 @@
       },
       "put": {
         "tags": ["code-value-type-controller"],
-        "operationId": "update_16",
+        "operationId": "update_18",
         "parameters": [
           {
             "name": "id",
@@ -1692,7 +1878,7 @@
       },
       "delete": {
         "tags": ["code-value-type-controller"],
-        "operationId": "delete_16",
+        "operationId": "delete_18",
         "parameters": [
           {
             "name": "id",
@@ -1722,7 +1908,7 @@
       "get": {
         "tags": ["Billing — tax invoice image & note"],
         "summary": "Get one image-note row by id (scoped to tax invoice)",
-        "operationId": "getById_17",
+        "operationId": "getById_19",
         "parameters": [
           {
             "name": "taxInvoiceId",
@@ -1759,7 +1945,7 @@
       "put": {
         "tags": ["Billing — tax invoice image & note"],
         "summary": "Update row (cannot clear both imageUrl and note)",
-        "operationId": "update_17",
+        "operationId": "update_19",
         "parameters": [
           {
             "name": "taxInvoiceId",
@@ -1806,7 +1992,7 @@
       "delete": {
         "tags": ["Billing — tax invoice image & note"],
         "summary": "Soft-delete row",
-        "operationId": "delete_17",
+        "operationId": "delete_19",
         "parameters": [
           {
             "name": "taxInvoiceId",
@@ -1888,7 +2074,7 @@
     "/api/v1/users/pageable": {
       "post": {
         "tags": ["user-controller"],
-        "operationId": "pageUsers",
+        "operationId": "pageable",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2013,7 +2199,7 @@
       "post": {
         "tags": ["SVO — service offer catalog"],
         "summary": "Page service offers for listing (no file bytes).",
-        "operationId": "pageable",
+        "operationId": "pageable_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2085,7 +2271,7 @@
     "/api/v1/service-contracts/pageable": {
       "post": {
         "tags": ["Service contracts"],
-        "operationId": "pageable_1",
+        "operationId": "pageable_2",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2143,7 +2329,7 @@
       "post": {
         "tags": ["RBAC — roles"],
         "summary": "Page roles by organization, name, systemRole",
-        "operationId": "pageable_2",
+        "operationId": "pageable_3",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2215,7 +2401,7 @@
     "/api/v1/prty/units/pageable": {
       "post": {
         "tags": ["prty-unit-controller"],
-        "operationId": "pageable_3",
+        "operationId": "pageable_4",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2287,7 +2473,7 @@
     "/api/v1/prty/unit-images/pageable": {
       "post": {
         "tags": ["prty-unit-image-controller"],
-        "operationId": "pageable_4",
+        "operationId": "pageable_5",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2359,7 +2545,7 @@
     "/api/v1/prty/projects/pageable": {
       "post": {
         "tags": ["prty-project-controller"],
-        "operationId": "pageable_5",
+        "operationId": "pageable_6",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2459,7 +2645,7 @@
     "/api/v1/prty/floors/pageable": {
       "post": {
         "tags": ["prty-floor-controller"],
-        "operationId": "pageable_6",
+        "operationId": "pageable_7",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2531,7 +2717,7 @@
     "/api/v1/prty/countries/pageable": {
       "post": {
         "tags": ["prty-country-controller"],
-        "operationId": "pageable_7",
+        "operationId": "pageable_8",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2603,7 +2789,7 @@
     "/api/v1/prty/cities/pageable": {
       "post": {
         "tags": ["prty-city-controller"],
-        "operationId": "pageable_8",
+        "operationId": "pageable_9",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2675,7 +2861,7 @@
     "/api/v1/prty/buildings/pageable": {
       "post": {
         "tags": ["prty-building-controller"],
-        "operationId": "pageable_9",
+        "operationId": "pageable_10",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2748,7 +2934,7 @@
       "post": {
         "tags": ["RBAC — permissions"],
         "summary": "Page permissions by name, module, role membership",
-        "operationId": "pageable_10",
+        "operationId": "pageable_11",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2820,7 +3006,7 @@
     "/api/v1/organizations/pageable": {
       "post": {
         "tags": ["organization-controller"],
-        "operationId": "pageable_11",
+        "operationId": "pageable_12",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2849,7 +3035,7 @@
       "post": {
         "tags": ["RBAC — modules"],
         "summary": "Page modules by name",
-        "operationId": "pageable_12",
+        "operationId": "pageable_13",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2867,6 +3053,78 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseListRbacModuleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance-tickets": {
+      "get": {
+        "tags": ["Maintenance tickets"],
+        "operationId": "getAll_12",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListMaintenanceTicketDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Maintenance tickets"],
+        "operationId": "create_13",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceTicketCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMaintenanceTicketDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance-tickets/pageable": {
+      "post": {
+        "tags": ["Maintenance tickets"],
+        "operationId": "pageable_14",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceTicketPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListMaintenanceTicketDto"
                 }
               }
             }
@@ -2953,7 +3211,7 @@
     "/api/v1/frm/forms": {
       "get": {
         "tags": ["Forms — dynamic definitions"],
-        "operationId": "getAll_12",
+        "operationId": "getAll_13",
         "responses": {
           "200": {
             "description": "OK",
@@ -2969,7 +3227,7 @@
       },
       "post": {
         "tags": ["Forms — dynamic definitions"],
-        "operationId": "create_13",
+        "operationId": "create_14",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2997,7 +3255,7 @@
     "/api/v1/frm/forms/pageable": {
       "post": {
         "tags": ["Forms — dynamic definitions"],
-        "operationId": "pageable_13",
+        "operationId": "pageable_15",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3025,7 +3283,7 @@
     "/api/v1/docu/folders": {
       "get": {
         "tags": ["docu-folder-controller"],
-        "operationId": "getAll_13",
+        "operationId": "getAll_14",
         "parameters": [
           {
             "name": "entityId",
@@ -3060,7 +3318,7 @@
       },
       "post": {
         "tags": ["docu-folder-controller"],
-        "operationId": "create_14",
+        "operationId": "create_15",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3088,7 +3346,7 @@
     "/api/v1/docu/folders/pageable": {
       "post": {
         "tags": ["docu-folder-controller"],
-        "operationId": "pageable_14",
+        "operationId": "pageable_16",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3116,7 +3374,7 @@
     "/api/v1/docu/documents": {
       "get": {
         "tags": ["Documents"],
-        "operationId": "getAll_14",
+        "operationId": "getAll_15",
         "parameters": [
           {
             "name": "entityId",
@@ -3151,7 +3409,7 @@
       },
       "post": {
         "tags": ["Documents"],
-        "operationId": "create_15",
+        "operationId": "create_16",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3269,7 +3527,7 @@
     "/api/v1/docu/documents/pageable": {
       "post": {
         "tags": ["Documents"],
-        "operationId": "pageable_15",
+        "operationId": "pageable_17",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3294,11 +3552,166 @@
         }
       }
     },
+    "/api/v1/comm/support-chats/{roomId}/read": {
+      "post": {
+        "tags": ["Communication Support Chats"],
+        "summary": "Mark support chat conversation as read for role",
+        "operationId": "markRead",
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkReadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCommSupportConversationDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comm/support-chats/messages": {
+      "post": {
+        "tags": ["Communication Support Chats"],
+        "summary": "Persist support chat message",
+        "operationId": "sendMessage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCommSupportMessageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comm/support-chats/messages/pageable": {
+      "post": {
+        "tags": ["Communication Support Chats"],
+        "summary": "List support chat messages (paginated)",
+        "operationId": "pageMessages",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommSupportMessagePageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommSupportMessageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comm/support-chats/customer-room": {
+      "post": {
+        "tags": ["Communication Support Chats"],
+        "summary": "Resolve or create customer support room",
+        "operationId": "resolveCustomerRoom",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveCustomerRoomRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCommSupportConversationDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comm/support-chats/conversations/pageable": {
+      "post": {
+        "tags": ["Communication Support Chats"],
+        "summary": "List support chat conversations (paginated)",
+        "operationId": "pageConversations",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommSupportConversationPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommSupportConversationDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/comm/notifications/{id}/read": {
       "post": {
         "tags": ["Communication Notifications"],
         "summary": "Mark one notification as read",
-        "operationId": "markRead",
+        "operationId": "markRead_1",
         "parameters": [
           {
             "name": "id",
@@ -3392,10 +3805,82 @@
         }
       }
     },
+    "/api/v1/comm/announcements": {
+      "get": {
+        "tags": ["comm-announcement-controller"],
+        "operationId": "getAll_16",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommAnnouncementDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["comm-announcement-controller"],
+        "operationId": "create_17",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommAnnouncementCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCommAnnouncementDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comm/announcements/pageable": {
+      "post": {
+        "tags": ["comm-announcement-controller"],
+        "operationId": "pageable_18",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommAnnouncementPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCommAnnouncementDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/code-value-types": {
       "get": {
         "tags": ["code-value-type-controller"],
-        "operationId": "getAll_15",
+        "operationId": "getAll_17",
         "responses": {
           "200": {
             "description": "OK",
@@ -3411,7 +3896,7 @@
       },
       "post": {
         "tags": ["code-value-type-controller"],
-        "operationId": "create_16",
+        "operationId": "create_18",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3439,7 +3924,7 @@
     "/api/v1/code-value-types/pageable": {
       "post": {
         "tags": ["code-value-type-controller"],
-        "operationId": "pageable_16",
+        "operationId": "pageable_19",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3522,6 +4007,184 @@
         }
       }
     },
+    "/api/v1/bookings/analytics/reports/maintenance-summary/pdf": {
+      "post": {
+        "tags": ["Analytics & Reporting"],
+        "summary": "Export maintenance summary report (PDF)",
+        "operationId": "maintenanceSummaryPdf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsReportExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/analytics/reports/maintenance-summary/excel": {
+      "post": {
+        "tags": ["Analytics & Reporting"],
+        "summary": "Export maintenance summary report (Excel)",
+        "operationId": "maintenanceSummaryExcel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsReportExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/analytics/reports/booking-history/pdf": {
+      "post": {
+        "tags": ["Analytics & Reporting"],
+        "summary": "Export booking history report (PDF)",
+        "operationId": "bookingHistoryPdf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsReportExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/analytics/reports/booking-history/excel": {
+      "post": {
+        "tags": ["Analytics & Reporting"],
+        "summary": "Export booking history report (Excel)",
+        "operationId": "bookingHistoryExcel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsReportExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/analytics/overview": {
+      "post": {
+        "tags": ["Analytics & Reporting"],
+        "summary": "Analytics overview data for dashboard cards and charts",
+        "operationId": "overview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsOverviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAnalyticsOverviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings/analytics/dashboard": {
+      "post": {
+        "tags": ["Analytics & Reporting"],
+        "summary": "Analytics dashboard aggregate payload (overview + revenue + bookings + reports)",
+        "operationId": "dashboard",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsOverviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAnalyticsDashboardDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/ai/customer-assistant": {
       "post": {
         "tags": ["Bookings — AI assistant"],
@@ -3583,7 +4246,7 @@
       "post": {
         "tags": ["Billing — tax invoice image & note"],
         "summary": "Create row (requires at least one of imageUrl or note)",
-        "operationId": "create_17",
+        "operationId": "create_19",
         "parameters": [
           {
             "name": "taxInvoiceId",
@@ -3653,7 +4316,7 @@
         "tags": ["Billing — tax invoice list"],
         "summary": "Page tax invoices for listing (number, date, customer, status, amount; no lines).",
         "description": "Default sort: documentDate DESC. String filters (tax invoice number, customer name) are case-insensitive contains.",
-        "operationId": "pageable_17",
+        "operationId": "pageable_20",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3700,6 +4363,35 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseTaxInvoiceDraftSaveResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/receipts": {
+      "post": {
+        "tags": ["Billing — receipt"],
+        "summary": "Generate receipt from invoiceId, approveByUserId, approvedDate",
+        "operationId": "generate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateReceiptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseReceiptDetailDto"
                 }
               }
             }
@@ -4066,7 +4758,7 @@
       "get": {
         "tags": ["RBAC — roles"],
         "summary": "Get role with permission ids and paginated modules linked via permissions",
-        "operationId": "getById_18",
+        "operationId": "getById_20",
         "parameters": [
           {
             "name": "id",
@@ -4134,6 +4826,25 @@
         }
       }
     },
+    "/api/v1/bookings/reservations/summary": {
+      "get": {
+        "tags": ["Bookings — customer"],
+        "summary": "Booking dashboard summary",
+        "operationId": "reservationSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseReservationSummaryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/my": {
       "get": {
         "tags": ["Bookings — customer"],
@@ -4153,11 +4864,41 @@
         }
       }
     },
+    "/api/v1/bookings/customer-bookings/{id}": {
+      "get": {
+        "tags": ["Bookings — customer admin"],
+        "summary": "Get one customer booking detail for admin",
+        "operationId": "getById_21",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerBookingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/billing/tax-invoices/{id}": {
       "get": {
         "tags": ["Billing — tax invoice"],
         "summary": "Get tax invoice by id (header, lines, totals, status)",
-        "operationId": "getById_19",
+        "operationId": "getById_22",
         "parameters": [
           {
             "name": "id",
@@ -4214,6 +4955,66 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseTaxInvoicePrefillDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/receipts/{id}": {
+      "get": {
+        "tags": ["Billing — receipt"],
+        "summary": "Get receipt detail by receipt id",
+        "operationId": "getById_23",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseReceiptDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/receipts/by-invoice/{invoiceId}": {
+      "get": {
+        "tags": ["Billing — receipt"],
+        "summary": "Get receipt detail by invoice id",
+        "operationId": "getByInvoiceId",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseReceiptDetailDto"
                 }
               }
             }
@@ -4348,56 +5149,6 @@
           },
           "authToken": {
             "$ref": "#/components/schemas/AuthTokenDto"
-          }
-        }
-      },
-      "LilyUserFilter": {
-        "type": "object",
-        "properties": {
-          "organizationId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "email": {
-            "type": "string",
-            "description": "Case-insensitive partial match on email."
-          },
-          "username": {
-            "type": "string",
-            "description": "Case-insensitive partial match on username."
-          },
-          "firstName": {
-            "type": "string"
-          },
-          "lastName": {
-            "type": "string"
-          }
-        }
-      },
-      "LilyUserPageRequest": {
-        "type": "object",
-        "description": "Pagination + filter body (POST /users/pageable)",
-        "properties": {
-          "pageNumber": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32",
-            "maximum": 500,
-            "minimum": 1
-          },
-          "sortBy": {
-            "type": "string"
-          },
-          "sortOrder": {
-            "type": "string",
-            "enum": ["ASC", "DESC"]
-          },
-          "filter": {
-            "$ref": "#/components/schemas/LilyUserFilter"
           }
         }
       },
@@ -4735,6 +5486,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "serviceId": {
+            "type": "integer",
+            "format": "int64"
+          },
           "entityType": {
             "type": "string"
           },
@@ -4834,6 +5589,10 @@
             "format": "int64"
           },
           "customerUserId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serviceId": {
             "type": "integer",
             "format": "int64"
           },
@@ -5698,6 +6457,108 @@
           }
         }
       },
+      "MaintenanceTicketUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contractId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ticketNumber": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseMaintenanceTicketDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MaintenanceTicketDto"
+          },
+          "meta": {}
+        }
+      },
+      "MaintenanceTicketDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contractId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ticketNumber": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdByUserId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdByFullName": {
+            "type": "string"
+          }
+        }
+      },
       "FrmFormUpdateRequest": {
         "type": "object",
         "properties": {
@@ -6094,6 +6955,137 @@
           }
         }
       },
+      "CommAnnouncementUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1
+          },
+          "priority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "targetAudience": {
+            "type": "string",
+            "minLength": 1
+          },
+          "publishDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "publishTime": {
+            "type": "string"
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiryTime": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "body",
+          "createdBy",
+          "priority",
+          "projectId",
+          "publishDate",
+          "publishTime",
+          "status",
+          "targetAudience",
+          "title"
+        ]
+      },
+      "ApiResponseCommAnnouncementDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CommAnnouncementDto"
+          },
+          "meta": {}
+        }
+      },
+      "CommAnnouncementDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "targetAudience": {
+            "type": "string"
+          },
+          "publishDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "publishTime": {
+            "type": "string"
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiryTime": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
       "CodeValueTypeUpdateRequest": {
         "type": "object",
         "properties": {
@@ -6264,6 +7256,83 @@
           }
         },
         "required": ["email", "roleId"]
+      },
+      "LilyUserFilter": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "roleId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "email": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "authServerUserId": {
+            "type": "string"
+          }
+        }
+      },
+      "LilyUserPageRequest": {
+        "type": "object",
+        "description": "Pagination + filter body (POST /users/pageable)",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/LilyUserFilter"
+          }
+        }
+      },
+      "ApiResponseListLilyUserDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LilyUserDto"
+            }
+          },
+          "meta": {}
+        }
       },
       "LilyUserProfileCreateRequest": {
         "type": "object",
@@ -6564,6 +7633,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "serviceId": {
+            "type": "integer",
+            "format": "int64"
+          },
           "entityType": {
             "type": "string"
           },
@@ -6609,6 +7682,10 @@
         "type": "object",
         "properties": {
           "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serviceId": {
             "type": "integer",
             "format": "int64"
           },
@@ -7879,6 +8956,115 @@
           }
         }
       },
+      "MaintenanceTicketCreateRequest": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contractId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ticketNumber": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "MaintenanceTicketFilter": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contractId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ticketNumber": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "MaintenanceTicketPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/MaintenanceTicketFilter"
+          }
+        }
+      },
+      "ApiResponseListMaintenanceTicketDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaintenanceTicketDto"
+            }
+          },
+          "meta": {}
+        }
+      },
       "ApiResponseImageFileUploadResponse": {
         "type": "object",
         "properties": {
@@ -8214,6 +9400,352 @@
           "meta": {}
         }
       },
+      "MarkReadRequest": {
+        "type": "object",
+        "properties": {
+          "readerRole": {
+            "type": "string"
+          }
+        },
+        "required": ["readerRole"]
+      },
+      "ApiResponseCommSupportConversationDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CommSupportConversationDto"
+          },
+          "meta": {}
+        }
+      },
+      "CommSupportConversationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "customerAuthServerUserId": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "adminAuthServerUserId": {
+            "type": "string"
+          },
+          "adminName": {
+            "type": "string"
+          },
+          "lastMessagePreview": {
+            "type": "string"
+          },
+          "lastMessageAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "unreadForAdmin": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unreadForCustomer": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "SendMessageRequest": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "roomId": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 0
+          },
+          "senderAuthServerUserId": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 0
+          },
+          "senderName": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 0
+          },
+          "senderRole": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 0
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "senderAuthServerUserId",
+          "senderName",
+          "senderRole"
+        ]
+      },
+      "ApiResponseCommSupportMessageDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CommSupportMessageDto"
+          },
+          "meta": {}
+        }
+      },
+      "CommSupportMessageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "conversationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "senderAuthServerUserId": {
+            "type": "string"
+          },
+          "senderName": {
+            "type": "string"
+          },
+          "senderRole": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "readByAdmin": {
+            "type": "boolean"
+          },
+          "readByCustomer": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CommSupportMessageFilter": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "senderAuthServerUserId": {
+            "type": "string"
+          },
+          "senderRole": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "CommSupportMessagePageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/CommSupportMessageFilter"
+          }
+        }
+      },
+      "ApiResponseListCommSupportMessageDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommSupportMessageDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "ResolveCustomerRoomRequest": {
+        "type": "object",
+        "properties": {
+          "customerAuthServerUserId": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 0
+          },
+          "customerName": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 0
+          },
+          "propertyId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "propertyLabel": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 0
+          }
+        },
+        "required": ["customerAuthServerUserId"]
+      },
+      "CommSupportConversationFilter": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string"
+          },
+          "customerAuthServerUserId": {
+            "type": "string"
+          },
+          "adminAuthServerUserId": {
+            "type": "string"
+          },
+          "propertyId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "CommSupportConversationPageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/CommSupportConversationFilter"
+          }
+        }
+      },
+      "ApiResponseListCommSupportConversationDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommSupportConversationDto"
+            }
+          },
+          "meta": {}
+        }
+      },
       "CommNotificationReadRequest": {
         "type": "object",
         "properties": {
@@ -8434,6 +9966,152 @@
           "meta": {}
         }
       },
+      "CommAnnouncementCreateRequest": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1
+          },
+          "priority": {
+            "type": "string",
+            "minLength": 1
+          },
+          "targetAudience": {
+            "type": "string",
+            "minLength": 1
+          },
+          "publishDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "publishTime": {
+            "type": "string"
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiryTime": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "body",
+          "createdBy",
+          "priority",
+          "projectId",
+          "publishDate",
+          "publishTime",
+          "status",
+          "targetAudience",
+          "title"
+        ]
+      },
+      "CommAnnouncementFilter": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdBy": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "targetAudience": {
+            "type": "string"
+          },
+          "publishDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "publishTime": {
+            "type": "string"
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiryTime": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "CommAnnouncementPageRequest": {
+        "type": "object",
+        "description": "Pagination + filter body (POST /announcements/pageable)",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/CommAnnouncementFilter"
+          }
+        }
+      },
+      "ApiResponseListCommAnnouncementDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommAnnouncementDto"
+            }
+          },
+          "meta": {}
+        }
+      },
       "CodeValueTypeCreateRequest": {
         "type": "object",
         "properties": {
@@ -8593,6 +10271,19 @@
             "type": "integer",
             "format": "int64"
           },
+          "customerId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerEmail": {
+            "type": "string"
+          },
           "bookingDate": {
             "type": "string",
             "format": "date"
@@ -8712,6 +10403,424 @@
             "items": {
               "$ref": "#/components/schemas/CustomerBookingDto"
             }
+          },
+          "meta": {}
+        }
+      },
+      "AnalyticsReportExportRequest": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AnalyticsOverviewRequest": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "comparePrevious": {
+            "type": "boolean"
+          },
+          "timeZone": {
+            "type": "string"
+          }
+        }
+      },
+      "AnalyticsBookingSource": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "AnalyticsKpiMetric": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "format": "double"
+          },
+          "change": {
+            "type": "number",
+            "format": "double"
+          },
+          "sparkline": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        }
+      },
+      "AnalyticsOverviewDto": {
+        "type": "object",
+        "properties": {
+          "kpis": {
+            "$ref": "#/components/schemas/AnalyticsOverviewKpis"
+          },
+          "todayOps": {
+            "$ref": "#/components/schemas/AnalyticsTodayOps"
+          },
+          "revenueTrend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsTrendPoint"
+            }
+          },
+          "bookingSources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBookingSource"
+            }
+          },
+          "topUnits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsTopUnit"
+            }
+          }
+        }
+      },
+      "AnalyticsOverviewKpis": {
+        "type": "object",
+        "properties": {
+          "totalRevenue": {
+            "$ref": "#/components/schemas/AnalyticsKpiMetric"
+          },
+          "totalBookings": {
+            "$ref": "#/components/schemas/AnalyticsKpiMetric"
+          },
+          "activeTenants": {
+            "$ref": "#/components/schemas/AnalyticsKpiMetric"
+          }
+        }
+      },
+      "AnalyticsTodayOps": {
+        "type": "object",
+        "properties": {
+          "checkInsToday": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "checkOutsToday": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inHouseGuests": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pendingBookings": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "openTickets": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "overduePayments": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AnalyticsTopUnit": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string"
+          },
+          "revenue": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "AnalyticsTrendPoint": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "revenue": {
+            "type": "number",
+            "format": "double"
+          },
+          "previousRevenue": {
+            "type": "number",
+            "format": "double"
+          },
+          "bookings": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ApiResponseAnalyticsOverviewDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnalyticsOverviewDto"
+          },
+          "meta": {}
+        }
+      },
+      "AnalyticsActivityFeedItem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "AnalyticsBookingsDto": {
+        "type": "object",
+        "properties": {
+          "totalBookings": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalBookingsChange": {
+            "type": "number",
+            "format": "double"
+          },
+          "averageDurationDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "cancellationRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "repeatRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "bookingVolume": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsLabelValue"
+            }
+          },
+          "bookingSources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsBookingSource"
+            }
+          },
+          "topCustomers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsTopCustomer"
+            }
+          }
+        }
+      },
+      "AnalyticsDashboardDto": {
+        "type": "object",
+        "properties": {
+          "overview": {
+            "$ref": "#/components/schemas/AnalyticsOverviewDto"
+          },
+          "revenue": {
+            "$ref": "#/components/schemas/AnalyticsRevenueDto"
+          },
+          "bookings": {
+            "$ref": "#/components/schemas/AnalyticsBookingsDto"
+          },
+          "reports": {
+            "$ref": "#/components/schemas/AnalyticsReportsDto"
+          },
+          "activityFeed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsActivityFeedItem"
+            }
+          }
+        }
+      },
+      "AnalyticsLabelValue": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "AnalyticsRecentReport": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "generatedBy": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "AnalyticsReportTemplate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "AnalyticsReportsDto": {
+        "type": "object",
+        "properties": {
+          "templates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsReportTemplate"
+            }
+          },
+          "recentReports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsRecentReport"
+            }
+          }
+        }
+      },
+      "AnalyticsRevenueDto": {
+        "type": "object",
+        "properties": {
+          "totalRevenue": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalRevenueChange": {
+            "type": "number",
+            "format": "double"
+          },
+          "averagePerUnit": {
+            "type": "number",
+            "format": "double"
+          },
+          "outstanding": {
+            "type": "number",
+            "format": "double"
+          },
+          "ytdGrowth": {
+            "type": "number",
+            "format": "double"
+          },
+          "revenueByProject": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsLabelValue"
+            }
+          },
+          "revenueScatter": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsScatterPoint"
+            }
+          },
+          "outstandingBuckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsLabelValue"
+            }
+          }
+        }
+      },
+      "AnalyticsScatterPoint": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "AnalyticsTopCustomer": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "bookings": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "spent": {
+            "type": "number",
+            "format": "double"
+          },
+          "lastBooked": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseAnalyticsDashboardDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnalyticsDashboardDto"
           },
           "meta": {}
         }
@@ -8924,6 +11033,23 @@
           }
         }
       },
+      "Signatures": {
+        "type": "object",
+        "properties": {
+          "customerDate": {
+            "type": "string"
+          },
+          "receivedByDate": {
+            "type": "string"
+          },
+          "accountantDate": {
+            "type": "string"
+          },
+          "approvedByDate": {
+            "type": "string"
+          }
+        }
+      },
       "TaxInvoiceDraftSaveRequest": {
         "type": "object",
         "properties": {
@@ -8973,6 +11099,9 @@
           },
           "remarks": {
             "$ref": "#/components/schemas/Remarks"
+          },
+          "signatures": {
+            "$ref": "#/components/schemas/Signatures"
           },
           "templateRevision": {
             "type": "string"
@@ -9150,6 +11279,167 @@
           }
         }
       },
+      "Detail": {
+        "type": "object",
+        "properties": {
+          "documentTitle": {
+            "type": "string"
+          },
+          "documentDate": {
+            "type": "string"
+          },
+          "footerDocumentLabel": {
+            "type": "string"
+          }
+        }
+      },
+      "GenerateReceiptRequest": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "approveByUserId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "approvedDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/Detail"
+          }
+        },
+        "required": ["approveByUserId", "approvedDate", "invoiceId"]
+      },
+      "ApiResponseReceiptDetailDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ReceiptDetailDto"
+          },
+          "meta": {}
+        }
+      },
+      "ReceiptDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bookingId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seller": {
+            "$ref": "#/components/schemas/Seller"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "document": {
+            "$ref": "#/components/schemas/Document"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineItem"
+            }
+          },
+          "discount": {
+            "type": "number"
+          },
+          "vatPercent": {
+            "type": "number"
+          },
+          "subtotal": {
+            "type": "number"
+          },
+          "beforeVat": {
+            "type": "number"
+          },
+          "vatAmount": {
+            "type": "number"
+          },
+          "grandTotal": {
+            "type": "number"
+          },
+          "remarks": {
+            "$ref": "#/components/schemas/Remarks"
+          },
+          "signatures": {
+            "$ref": "#/components/schemas/Signatures"
+          },
+          "templateRevision": {
+            "type": "string"
+          },
+          "paymentProvider": {
+            "type": "string"
+          },
+          "payniTransactionId": {
+            "type": "string"
+          },
+          "payniRedirectUrl": {
+            "type": "string"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "receiptId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "approveByUserId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "approveByUserEmail": {
+            "type": "string"
+          },
+          "approveByUserName": {
+            "type": "string"
+          },
+          "approvedDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/Detail"
+          }
+        }
+      },
       "DocuDocumentMoveFolderRequest": {
         "type": "object",
         "properties": {
@@ -9288,28 +11578,6 @@
           }
         }
       },
-      "ApiResponseListLilyUserDto": {
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean"
-          },
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LilyUserDto"
-            }
-          },
-          "meta": {}
-        }
-      },
       "ApiResponseListLilyUserProfileDto": {
         "type": "object",
         "properties": {
@@ -9425,6 +11693,45 @@
           "meta": {}
         }
       },
+      "ApiResponseReservationSummaryDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ReservationSummaryDto"
+          },
+          "meta": {}
+        }
+      },
+      "ReservationSummaryDto": {
+        "type": "object",
+        "properties": {
+          "totalBookings": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "checkedIn": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "revenue": {
+            "type": "number"
+          }
+        }
+      },
       "ApiResponseListTaxInvoiceImageNote": {
         "type": "object",
         "properties": {
@@ -9526,6 +11833,9 @@
           },
           "remarks": {
             "$ref": "#/components/schemas/Remarks"
+          },
+          "signatures": {
+            "$ref": "#/components/schemas/Signatures"
           },
           "templateRevision": {
             "type": "string"

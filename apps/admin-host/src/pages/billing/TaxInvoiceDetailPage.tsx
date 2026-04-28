@@ -96,10 +96,10 @@ const manualPaymentFormSchema = z
     file: z.instanceof(File).nullable(),
     note: z.string().optional(),
   })
-  .refine(
-    (d) => d.file != null || Boolean(d.note?.trim()),
-    { message: "Add an image or a note (or both).", path: ["file"] },
-  );
+  .refine((d) => d.file != null || Boolean(d.note?.trim()), {
+    message: "Add an image or a note (or both).",
+    path: ["file"],
+  });
 
 type ManualPaymentFormValues = z.infer<typeof manualPaymentFormSchema>;
 
@@ -112,8 +112,8 @@ function ManualPaymentProofList({ rows }: { rows: TaxInvoiceImageNote[] }) {
   if (rows.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-stone-200 bg-stone-50/50 px-3 py-4 text-center text-sm text-stone-500">
-        No payment proof recorded yet. Use the &quot;Record payment&quot; tab to add a
-        transfer slip or note.
+        No payment proof recorded yet. Use the &quot;Record payment&quot; tab to
+        add a transfer slip or note.
       </p>
     );
   }
@@ -224,7 +224,8 @@ export function TaxInvoiceDetailPage() {
   const invoiceId = Number(invoiceIdParam);
 
   const [detail, setDetail] = useState<TaxInvoiceDetail | null>(null);
-  const [previewValues, setPreviewValues] = useState<TaxInvoiceFormValues | null>(null);
+  const [previewValues, setPreviewValues] =
+    useState<TaxInvoiceFormValues | null>(null);
   const [imageNotes, setImageNotes] = useState<TaxInvoiceImageNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -293,7 +294,10 @@ export function TaxInvoiceDetailPage() {
     return (
       <div className="space-y-4">
         <PageHeader
-          breadcrumbs={[{ label: "Billing & Payment" }, { label: "Invalid invoice" }]}
+          breadcrumbs={[
+            { label: "Billing & Payment" },
+            { label: "Invalid invoice" },
+          ]}
           title="Invalid link"
         />
         <Button asChild variant="outline" size="sm">
@@ -322,7 +326,10 @@ export function TaxInvoiceDetailPage() {
     return (
       <div className="space-y-4">
         <PageHeader
-          breadcrumbs={[{ label: "Billing & Payment" }, { label: "Tax invoice" }]}
+          breadcrumbs={[
+            { label: "Billing & Payment" },
+            { label: "Tax invoice" },
+          ]}
           title="Could not load invoice"
         />
         <p className="text-sm text-destructive">{error ?? "Unknown error."}</p>
@@ -338,7 +345,9 @@ export function TaxInvoiceDetailPage() {
 
   const titleNo =
     detail.document?.taxInvoiceNumber?.trim() || `Tax invoice #${detail.id}`;
-  const detailIsReceipt = isReceiptDocumentTitle(detail.document?.documentTitleEn);
+  const detailIsReceipt = isReceiptDocumentTitle(
+    detail.document?.documentTitleEn,
+  );
 
   return (
     <div className="space-y-6">
@@ -405,12 +414,18 @@ export function TaxInvoiceDetailPage() {
             <MetaBlock
               label="Source"
               value={
-                detail.entityType != null && isTaxInvoiceEntityType(detail.entityType)
+                detail.entityType != null &&
+                isTaxInvoiceEntityType(detail.entityType)
                   ? `${TAX_INVOICE_ENTITY_TYPE_LABEL[detail.entityType]} · id ${detail.entityId ?? "—"}`
-                  : formatTaxInvoiceEntitySummary(detail.entityType, detail.entityId ?? null, {
-                      bookingId: detail.bookingId,
-                      linkedBookingReference: detail.document?.linkedBookingReference,
-                    })
+                  : formatTaxInvoiceEntitySummary(
+                      detail.entityType,
+                      detail.entityId ?? null,
+                      {
+                        bookingId: detail.bookingId,
+                        linkedBookingReference:
+                          detail.document?.linkedBookingReference,
+                      },
+                    )
               }
             />
             {detail.entityType === "SERVICE_OFFER" &&
@@ -424,7 +439,10 @@ export function TaxInvoiceDetailPage() {
               </Link>
             ) : null}
             {detail.paymentProvider ? (
-              <MetaBlock label="Payment provider" value={detail.paymentProvider} />
+              <MetaBlock
+                label="Payment provider"
+                value={detail.paymentProvider}
+              />
             ) : null}
             {detail.organizationId != null ? (
               <MetaBlock
@@ -452,8 +470,8 @@ export function TaxInvoiceDetailPage() {
                 </TabsList>
                 <TabsContent value="record" className="mt-3 space-y-2">
                   <p className="text-xs text-stone-500">
-                    Upload a transfer slip (drag-and-drop or click) and/or a note.
-                    Status becomes PENDING for review.
+                    Upload a transfer slip (drag-and-drop or click) and/or a
+                    note. Status becomes PENDING for review.
                   </p>
                   <TaxInvoiceManualPaymentForm
                     taxInvoiceId={detail.id}
@@ -477,7 +495,11 @@ export function TaxInvoiceDetailPage() {
 
         <div className="min-w-0 overflow-auto rounded-xl border border-stone-200 bg-stone-50/80 p-3 shadow-inner sm:p-4">
           <div className="mx-auto w-full max-w-[880px] overflow-auto">
-            <InvoicePreview data={previewValues} minLineRows={2} className="shadow-lg" />
+            <InvoicePreview
+              data={previewValues}
+              minLineRows={2}
+              className="shadow-lg"
+            />
           </div>
         </div>
       </div>
