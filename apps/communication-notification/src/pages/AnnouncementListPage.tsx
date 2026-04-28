@@ -248,7 +248,6 @@ export function AnnouncementListPage() {
     if (!result) return;
     const values = form.getValues();
     const payload = {
-      projectId: editing?.projectId ?? ANNOUNCEMENT_PROJECTS[0].id,
       createdBy: editing?.createdBy ?? currentUserId(),
       title: values.title.trim(),
       body: values.body.trim(),
@@ -272,11 +271,16 @@ export function AnnouncementListPage() {
     await updateMutation.mutateAsync({
       id: a.id,
       body: {
-        ...a,
-        status: "PUBLISHED",
+        createdBy: a.createdBy,
+        title: a.title,
+        body: a.body,
+        priority: a.priority,
+        targetAudience: a.targetAudience,
+        publishDate: a.publishDate,
+        publishTime: a.publishTime,
         expiryDate: a.expiryDate ?? undefined,
         expiryTime: a.expiryTime ?? undefined,
-        createdBy: a.createdBy,
+        status: "PUBLISHED",
       },
     });
   };

@@ -21,7 +21,6 @@ export interface Announcement {
 }
 
 export interface CreateAnnouncementRequest {
-  projectId: number;
   createdBy: number;
   title: string;
   body: string;
