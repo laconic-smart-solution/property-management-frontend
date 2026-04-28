@@ -91,6 +91,11 @@ function parsePageMeta(metaRaw: unknown): {
 }
 
 function mapCustomerBooking(d: CustomerBookingDto): CustomerBooking {
+  const ext = d as CustomerBookingDto & {
+    unitName?: string;
+    customerName?: string;
+    customerEmail?: string;
+  };
   const status = CUSTOMER_STATUSES.includes(d.status as CustomerBookingStatus)
     ? (d.status as CustomerBookingStatus)
     : "PENDING_APPROVAL";
@@ -98,8 +103,13 @@ function mapCustomerBooking(d: CustomerBookingDto): CustomerBooking {
     id: String(d.id),
     booking_reference: d.bookingReference ?? "",
     unit_id: d.unitId ?? "",
+    unit_name: ext.unitName ?? undefined,
+    customer_id:
+      d.customerId != null && Number.isFinite(d.customerId) ? String(d.customerId) : undefined,
     prty_unit_id:
       d.prtyUnitId != null && Number.isFinite(d.prtyUnitId) ? d.prtyUnitId : undefined,
+    customer_name: ext.customerName ?? undefined,
+    customer_email: ext.customerEmail ?? undefined,
     booking_date: d.bookingDate ?? "",
     slots: d.slots ?? [],
     total_price: d.totalPrice ?? 0,
@@ -431,6 +441,18 @@ export const bookingService = {
       pageNumber: meta.pageNumber ?? req.pageNumber,
       pageSize: meta.pageSize ?? req.pageSize,
     };
+  },
+
+  /** Admin: one booking detail (`GET /customer-bookings/{id}`). */
+  async getCustomerBookingByIdAdmin(id: string): Promise<CustomerBooking | undefined> {
+    const numericId = parsePositiveInt(id);
+    if (numericId == null) return undefined;
+    const res = await bookingsClient.get<ApiEnvelope<CustomerBookingDto>>(
+      `/customer-bookings/${numericId}`,
+    );
+    const data = res.data.data;
+    if (data == null) return undefined;
+    return mapCustomerBooking(data);
   },
 
   /** PATCH `/customer-bookings/{id}/status` — admin approve/reject; customer cancel (`CANCELLED`). */

@@ -1,14 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePagination } from "@repo/hooks";
 import {
   Button,
   ConfirmAlertModal,
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
 } from "@repo/ui";
 import { FileText, Search } from "lucide-react";
 import { TablePagination } from "../components/TablePagination";
@@ -45,7 +40,6 @@ export function CustomerBookingsPage() {
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | CustomerBookingStatus>("ALL");
   const [totalCount, setTotalCount] = useState(0);
-  const [selected, setSelected] = useState<CustomerBooking | null>(null);
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
     defaultPageSize: 10,
@@ -106,14 +100,11 @@ export function CustomerBookingsPage() {
     setPage(1);
   }, [debouncedQuery, statusFilter, pageSize]);
 
-  const selectedSlots = useMemo(() => selected?.slots ?? [], [selected]);
-
   async function applyStatus(id: string, nextStatus: CustomerBookingAdminActionStatus) {
     try {
       const updated = await bookingService.updateCustomerBookingStatus(id, nextStatus);
       if (!updated) return;
       setRows((prev) => prev.map((r) => (r.id === id ? updated : r)));
-      setSelected((prev) => (prev && prev.id === id ? updated : prev));
     } catch (e: unknown) {
       setLoadError(extractApiErrorMessage(e));
     }
@@ -217,13 +208,13 @@ export function CustomerBookingsPage() {
               rows.map((r) => (
                 <tr key={r.id} className="transition-colors hover:bg-stone-50/50">
                   <td className="px-4 py-3">
-                    <button
-                      type="button"
+                    <Link
+                      to={`/bookings/customer-bookings/${r.id}`}
+                      state={{ booking: r }}
                       className="font-mono text-sm font-medium text-stone-900 hover:text-[#D49A42]"
-                      onClick={() => setSelected(r)}
                     >
                       {r.booking_reference || r.id}
-                    </button>
+                    </Link>
                   </td>
                   <td className="px-4 py-3 text-sm text-stone-700">{r.unit_id}</td>
                   <td className="px-4 py-3 text-sm text-stone-700">{r.booking_date}</td>
@@ -238,17 +229,24 @@ export function CustomerBookingsPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Button variant="outline" size="sm" asChild>
-                        <Link
-                          to={`/billing/tax-invoice/new?${new URLSearchParams({
-                            bookingReference: r.booking_reference || r.id,
-                            bookingId: r.id,
-                          }).toString()}`}
-                        >
+                      {r.status === "CANCELLED" ? (
+                        <Button variant="outline" size="sm" disabled>
                           <FileText className="size-3.5" />
                           Tax invoice
-                        </Link>
-                      </Button>
+                        </Button>
+                      ) : (
+                        <Button variant="outline" size="sm" asChild>
+                          <Link
+                            to={`/billing/tax-invoice/new?${new URLSearchParams({
+                              bookingReference: r.booking_reference || r.id,
+                              bookingId: r.id,
+                            }).toString()}`}
+                          >
+                            <FileText className="size-3.5" />
+                            Tax invoice
+                          </Link>
+                        </Button>
+                      )}
                       {r.status === "PENDING_APPROVAL" ? (
                         <>
                           <button
@@ -298,33 +296,6 @@ export function CustomerBookingsPage() {
         />
       </div>
 
-      <Drawer direction="right" open={selected != null} onOpenChange={(open) => !open && setSelected(null)}>
-        <DrawerContent>
-          <DrawerHeader>
-            <DrawerTitle>Customer booking detail</DrawerTitle>
-            <DrawerDescription>
-              {selected?.booking_reference || selected?.id || "-"}
-            </DrawerDescription>
-          </DrawerHeader>
-          {selected ? (
-            <div className="space-y-3 px-5 py-4 text-sm">
-              <Info label="Status" value={formatCustomerStatus(selected.status)} />
-              <Info label="Unit" value={selected.unit_id} />
-              <Info label="Booking date" value={selected.booking_date} />
-              <Info label="Need approval" value={selected.need_approval ? "Yes" : "No"} />
-              <Info label="Amount" value={`฿${selected.total_price.toLocaleString()} ${selected.currency_code}`} />
-              <Info label="Created at" value={selected.created_at || "-"} />
-              <div>
-                <p className="text-stone-500">Slots</p>
-                <p className="text-stone-900">
-                  {selectedSlots.length > 0 ? selectedSlots.join(", ") : "-"}
-                </p>
-              </div>
-            </div>
-          ) : null}
-        </DrawerContent>
-      </Drawer>
-
       <ConfirmAlertModal
         open={confirmAction != null}
         onOpenChange={(open) => {
@@ -340,14 +311,5 @@ export function CustomerBookingsPage() {
         }}
       />
     </div>
-  );
-}
-
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <p className="text-sm">
-      <span className="text-stone-500">{label}:</span>{" "}
-      <span className="text-stone-900">{value}</span>
-    </p>
   );
 }
