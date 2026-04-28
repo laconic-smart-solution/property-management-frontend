@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isReceiptDocumentTitle } from "./tax-invoice-document-kind";
 
 const thaiTaxIdRequired = z
   .string()
@@ -81,12 +82,13 @@ const remarksSchema = z.object({
 
 const signaturesSchema = z.object({
   customerDate: dmy,
-  receivedByDate: dmy,
+  /** Empty when document is invoice-only (no “Received by” on combined invoice & receipt). */
+  receivedByDate: z.union([z.literal(""), dmy]).optional(),
   accountantDate: dmy,
   approvedByDate: dmy,
 });
 
-export const taxInvoiceFormSchema = z.object({
+const taxInvoiceFormBaseSchema = z.object({
   /** Polymorphic link sent on draft/submit (`TaxInvoiceDraftSaveRequest`). */
   entityType: z.enum(["CUSTOMER_BOOKING", "SERVICE_OFFER"]),
   entityId: z.coerce
@@ -107,6 +109,20 @@ export const taxInvoiceFormSchema = z.object({
   remarks: remarksSchema,
   signatures: signaturesSchema,
   templateRevision: z.string().min(1, "Template revision is required"),
+});
+
+export const taxInvoiceFormSchema = taxInvoiceFormBaseSchema.superRefine((data, ctx) => {
+  if (!isReceiptDocumentTitle(data.document.documentTitleEn)) {
+    return;
+  }
+  const r = data.signatures.receivedByDate?.trim() ?? "";
+  if (!dmy.safeParse(r).success) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["signatures", "receivedByDate"],
+      message: "Received by date is required for invoice & receipt",
+    });
+  }
 });
 
 export type TaxInvoiceFormValues = z.infer<typeof taxInvoiceFormSchema>;

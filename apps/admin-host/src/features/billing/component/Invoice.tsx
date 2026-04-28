@@ -1,5 +1,6 @@
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { LilyAuthenticatedFileImage } from "@/pages/billing/LilyAuthenticatedFileImage";
+import { isReceiptDocumentTitle } from "@/pages/billing/tax-invoice-document-kind";
 import { cn } from "@repo/ui";
 
 function formatThb(n: number): string {
@@ -57,6 +58,7 @@ export function InvoicePreview({
   const padRows = Math.max(0, minLineRows - lines.length);
   const docTitle =
     doc.documentTitleEn?.trim() || doc.documentTitleTh?.trim() || "TAX INVOICE";
+  const isReceiptDoc = isReceiptDocumentTitle(doc.documentTitleEn);
 
   const contactBits = [
     seller.phone?.trim() ? `Tel: ${seller.phone.trim()}` : null,
@@ -350,7 +352,7 @@ export function InvoicePreview({
               ) : null}
             </div>
             {signatures.customerDate ||
-            signatures.receivedByDate ||
+            (isReceiptDoc && signatures.receivedByDate) ||
             signatures.accountantDate ||
             signatures.approvedByDate ? (
               <tr>
@@ -358,14 +360,21 @@ export function InvoicePreview({
                   colSpan={3}
                   className=" border-gray-300 border-x-black border-b-black px-2 py-2 sm:px-3 text-left align-top"
                 >
-                  <div className="grid pt-12 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1 text-[10px] text-gray-600">
+                  <div
+                    className={cn(
+                      "grid pt-12 grid-cols-1 gap-1 text-[10px] text-gray-600",
+                      isReceiptDoc
+                        ? "sm:grid-cols-2 lg:grid-cols-4"
+                        : "sm:grid-cols-2 lg:grid-cols-3",
+                    )}
+                  >
                     {signatures.customerDate?.trim() ? (
                       <p className="flex flex-col justify-center items-center">
                         <span>Customer</span>{" "}
                         <span>{signatures.customerDate}</span>
                       </p>
                     ) : null}
-                    {signatures.receivedByDate?.trim() ? (
+                    {isReceiptDoc && signatures.receivedByDate?.trim() ? (
                       <p className="flex flex-col justify-center items-center">
                         <span>Received By</span>{" "}
                         <span>{signatures.receivedByDate}</span>

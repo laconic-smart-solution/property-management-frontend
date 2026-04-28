@@ -18,6 +18,10 @@ import {
   type TaxInvoiceEntityType,
 } from "@/pages/billing/tax-invoice-entity";
 import {
+  isReceiptDocumentTitle,
+  taxInvoiceDraftEditorPath,
+} from "@/pages/billing/tax-invoice-document-kind";
+import {
   Button,
   Dialog,
   DialogContent,
@@ -36,7 +40,7 @@ import {
   showToast,
   cn,
 } from "@repo/ui";
-import { Eye, MoreVertical, Pencil, RefreshCw } from "lucide-react";
+import { Eye, MoreVertical, Pencil, RefreshCw, Stamp } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
 
 function statusBadgeClass(status: string | null | undefined) {
@@ -108,6 +112,7 @@ export function BillingInvoicesPage() {
     useState<TaxInvoiceListItem | null>(null);
   const [statusModalValue, setStatusModalValue] =
     useState<TaxInvoiceStatusValue>("PENDING");
+  const [approveRow, setApproveRow] = useState<TaxInvoiceListItem | null>(null);
   const [sourceFilter, setSourceFilter] = useState<
     "all" | TaxInvoiceEntityType
   >("all");
@@ -189,6 +194,29 @@ export function BillingInvoicesPage() {
     }
     await saveStatus(statusModalRow, statusModalValue);
     setStatusModalRow(null);
+  }
+
+  async function confirmApproveReceipt() {
+    if (!approveRow) {
+      return;
+    }
+    setSavingId(approveRow.id);
+    try {
+      await patchTaxInvoiceStatus(approveRow.id, "ISSUED");
+      await loadInvoices({ silent: true });
+      showToast.success({
+        title: "Receipt approved",
+        description: `${approveRow.taxInvoiceNumber ?? `#${approveRow.id}`} is now issued.`,
+      });
+      setApproveRow(null);
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not approve receipt",
+        description: axiosErrorMessage(e, "Unknown error"),
+      });
+    } finally {
+      setSavingId(null);
+    }
   }
 
   function openStatusModal(row: TaxInvoiceListItem) {
@@ -343,12 +371,20 @@ export function BillingInvoicesPage() {
                       </DropdownMenuItem>
                       {isTaxInvoiceEditableStatus(row.status) ? (
                         <DropdownMenuItem asChild>
-                          <Link
-                            to={`/billing/tax-invoice/new?${new URLSearchParams({ draftId: String(row.id) }).toString()}`}
-                          >
+                          <Link to={taxInvoiceDraftEditorPath(row)}>
                             <Pencil className="size-4" />
                             Edit
                           </Link>
+                        </DropdownMenuItem>
+                      ) : null}
+                      {isReceiptDocumentTitle(row.documentTitleEn) &&
+                      (row.status ?? "").toUpperCase() === "PENDING" ? (
+                        <DropdownMenuItem
+                          onSelect={() => setApproveRow(row)}
+                          disabled={savingId === row.id}
+                        >
+                          <Stamp className="size-4" />
+                          Approve receipt
                         </DropdownMenuItem>
                       ) : null}
                       <DropdownMenuItem onSelect={() => openStatusModal(row)}>
@@ -374,9 +410,14 @@ export function BillingInvoicesPage() {
           title="Tax invoices"
           description="Lily e‑tax invoices linked to a customer booking or a service offer (entityType + entityId)."
         />
-        {/* <Button asChild className="shrink-0">
-          <Link to="/billing/tax-invoice/new">Create tax invoice</Link>
-        </Button> */}
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/billing/tax-invoice/new">New tax invoice</Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link to="/billing/receipt/new">New invoice & receipt</Link>
+          </Button>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">Source:</span>
@@ -491,6 +532,40 @@ export function BillingInvoicesPage() {
               {statusModalRow && savingId === statusModalRow.id
                 ? "Saving…"
                 : "Save status"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={approveRow != null}
+        onOpenChange={(open) => !open && setApproveRow(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Approve receipt?</DialogTitle>
+            <DialogDescription>
+              This marks{" "}
+              <span className="font-medium text-stone-900">
+                {approveRow?.taxInvoiceNumber?.trim() ||
+                  (approveRow ? `Invoice #${approveRow.id}` : "")}
+              </span>{" "}
+              as <span className="font-medium">ISSUED</span>. Continue?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setApproveRow(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => void confirmApproveReceipt()}
+              disabled={
+                approveRow == null ||
+                (savingId != null && savingId === approveRow.id)
+              }
+            >
+              {approveRow && savingId === approveRow.id
+                ? "Approving…"
+                : "Approve receipt"}
             </Button>
           </DialogFooter>
         </DialogContent>

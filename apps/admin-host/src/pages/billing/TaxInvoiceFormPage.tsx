@@ -89,6 +89,11 @@ import {
   parseTaxInvoiceSourceFromSearchParams,
   TAX_INVOICE_ENTITY_TYPE_LABEL,
 } from "./tax-invoice-entity";
+import {
+  applyLockedDocumentTitles,
+  isReceiptDocumentTitle,
+  type TaxInvoiceDocumentKind,
+} from "./tax-invoice-document-kind";
 import { LilyAuthenticatedFileImage } from "./LilyAuthenticatedFileImage";
 
 const STEPS = 6;
@@ -113,7 +118,18 @@ function formatThb(n: number): string {
   }).format(n);
 }
 
-export function TaxInvoiceFormPage() {
+export type TaxInvoiceFormPageProps = {
+  /** `invoice` = ORIGINAL INVOICE; `receipt` = ORIGINAL INVOICE&RECEIPT (+ Received by). */
+  documentKind?: TaxInvoiceDocumentKind;
+};
+
+export function TaxReceiptFormPage() {
+  return <TaxInvoiceFormPage documentKind="receipt" />;
+}
+
+export function TaxInvoiceFormPage({
+  documentKind: documentKindProp = "invoice",
+}: TaxInvoiceFormPageProps = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeStep, setActiveStep] = useState(1);
   const [prefillPayload, setPrefillPayload] =
@@ -259,6 +275,15 @@ export function TaxInvoiceFormPage() {
     [editDetail, resolvedSource, searchParams],
   );
 
+  const resolvedDocumentKind = useMemo((): TaxInvoiceDocumentKind => {
+    if (editDetail != null) {
+      return isReceiptDocumentTitle(editDetail.document?.documentTitleEn)
+        ? "receipt"
+        : "invoice";
+    }
+    return documentKindProp;
+  }, [editDetail, documentKindProp]);
+
   const defaultValues = useMemo(() => {
     if (editDetail != null) {
       return mapTaxInvoiceDetailToFormValues(editDetail);
@@ -271,14 +296,19 @@ export function TaxInvoiceFormPage() {
           : searchParams.get("bookingId"),
       entityType: resolvedSource?.entityType ?? "CUSTOMER_BOOKING",
       entityId: resolvedSource?.entityId,
+      documentKind: documentKindProp,
     });
-    return prefillPayload ? mergeTaxInvoicePrefill(base, prefillPayload) : base;
+    const merged = prefillPayload
+      ? mergeTaxInvoicePrefill(base, prefillPayload)
+      : base;
+    return applyLockedDocumentTitles(merged, documentKindProp);
   }, [
     editDetail,
     entityContextKey,
     prefillPayload,
     resolvedSource,
     searchParams,
+    documentKindProp,
   ]);
 
   const form = useForm<TaxInvoiceFormValues>({
@@ -748,9 +778,9 @@ export function TaxInvoiceFormPage() {
         <PageHeader
           breadcrumbs={[
             { label: "Billing & Payment" },
-            { label: "Tax invoice" },
+            { label: "Billing document" },
           ]}
-          title="Cannot edit this invoice"
+          title="Cannot edit this document"
         />
         <p className="text-sm text-destructive">{editLoadError}</p>
         <Button variant="outline" asChild>
@@ -770,18 +800,26 @@ export function TaxInvoiceFormPage() {
             { label: "Billing & Payment" },
             {
               label: isEditingExisting
-                ? "Edit tax invoice"
-                : "Create tax invoice",
+                ? resolvedDocumentKind === "receipt"
+                  ? "Edit receipt"
+                  : "Edit tax invoice"
+                : resolvedDocumentKind === "receipt"
+                  ? "Create receipt"
+                  : "Create tax invoice",
             },
           ]}
           title={
             isEditingExisting
-              ? "Edit tax invoice"
-              : "Original tax invoice / receipt"
+              ? resolvedDocumentKind === "receipt"
+                ? "Edit invoice & receipt"
+                : "Edit tax invoice"
+              : resolvedDocumentKind === "receipt"
+                ? "New invoice & receipt"
+                : "New tax invoice"
           }
           description={
             isEditingExisting
-              ? `Updating Lily invoice #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
+              ? `Updating Lily document #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
               : "Thai B2B/B2C template: seller, customer, line items, VAT, remarks, and signature blocks. Save anytime as a Lily draft (no need to finish every step)."
           }
         />
@@ -792,7 +830,9 @@ export function TaxInvoiceFormPage() {
 
       {editDetail ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
-          <span className="font-semibold">Editing invoice </span>
+          <span className="font-semibold">
+            Editing {resolvedDocumentKind === "receipt" ? "receipt " : "invoice "}
+          </span>
           <span className="font-mono">#{editDetail.id}</span>
           {editDetail.document?.taxInvoiceNumber?.trim() ? (
             <>
@@ -1226,22 +1266,31 @@ export function TaxInvoiceFormPage() {
                     >
                       Document titles
                     </h4>
+                    <p className="text-xs text-stone-500">
+                      Set automatically from this flow (
+                      {resolvedDocumentKind === "receipt"
+                        ? "invoice & receipt"
+                        : "tax invoice only"}
+                      ).
+                    </p>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <FormTextInput
                         form={form}
                         name="document.documentTitleTh"
                         label="Document title (Thai)"
-                        className="sm:col-span-2"
+                        className="sm:col-span-2 bg-stone-50 text-stone-800"
                         placeholder="ใบกำกับภาษี / Tax invoice"
                         required
+                        readOnly
                       />
                       <FormTextInput
                         form={form}
                         name="document.documentTitleEn"
                         label="Document title (English)"
-                        className="sm:col-span-2"
+                        className="sm:col-span-2 bg-stone-50 text-stone-800"
                         placeholder="Tax invoice"
                         required
+                        readOnly
                       />
                     </div>
                   </section>
@@ -1644,13 +1693,15 @@ export function TaxInvoiceFormPage() {
                           placeholder="DD/MM/YYYY"
                           required
                         />
-                        <FormDmyDateInput
-                          form={form}
-                          name="signatures.receivedByDate"
-                          label="Received by date"
-                          placeholder="DD/MM/YYYY"
-                          required
-                        />
+                        {resolvedDocumentKind === "receipt" ? (
+                          <FormDmyDateInput
+                            form={form}
+                            name="signatures.receivedByDate"
+                            label="Received by date"
+                            placeholder="DD/MM/YYYY"
+                            required
+                          />
+                        ) : null}
                         <FormDmyDateInput
                           form={form}
                           name="signatures.accountantDate"

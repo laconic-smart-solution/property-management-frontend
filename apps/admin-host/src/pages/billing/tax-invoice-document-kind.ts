@@ -1,0 +1,66 @@
+/** Lily tax invoice vs combined invoice+receipt document (fixed titles per flow). */
+export type TaxInvoiceDocumentKind = "invoice" | "receipt";
+
+export const TAX_INVOICE_ONLY_TITLE_EN = "ORIGINAL INVOICE";
+
+export const TAX_INVOICE_RECEIPT_TITLE_EN = "ORIGINAL INVOICE&RECEIPT";
+
+export const TAX_INVOICE_ONLY_TITLE_TH = "ต้นฉบับใบกำกับภาษี";
+
+export const TAX_INVOICE_RECEIPT_TITLE_TH = "ต้นฉบับใบกำกับภาษี/ใบเสร็จรับเงิน";
+
+export function isReceiptDocumentTitle(
+  documentTitleEn: string | null | undefined,
+): boolean {
+  const t = (documentTitleEn ?? "").trim();
+  return t === TAX_INVOICE_RECEIPT_TITLE_EN;
+}
+
+export function taxInvoiceTitlesForKind(kind: TaxInvoiceDocumentKind): {
+  documentTitleTh: string;
+  documentTitleEn: string;
+} {
+  return kind === "receipt"
+    ? {
+        documentTitleTh: TAX_INVOICE_RECEIPT_TITLE_TH,
+        documentTitleEn: TAX_INVOICE_RECEIPT_TITLE_EN,
+      }
+    : {
+        documentTitleTh: TAX_INVOICE_ONLY_TITLE_TH,
+        documentTitleEn: TAX_INVOICE_ONLY_TITLE_EN,
+      };
+}
+
+/** Enforce canonical titles and clear “Received by” for invoice-only documents. */
+export function applyLockedDocumentTitles<
+  T extends {
+    document: { documentTitleTh: string; documentTitleEn: string };
+    signatures: { receivedByDate?: string; approvedByDate?: string };
+  },
+>(values: T, kind: TaxInvoiceDocumentKind): T {
+  const titles = taxInvoiceTitlesForKind(kind);
+  return {
+    ...values,
+    document: {
+      ...values.document,
+      documentTitleTh: titles.documentTitleTh,
+      documentTitleEn: titles.documentTitleEn,
+    },
+    signatures: {
+      ...values.signatures,
+      receivedByDate:
+        kind === "receipt" ? (values.signatures.receivedByDate ?? "") : "",
+    },
+  };
+}
+
+/** Wizard URL for an editable draft — receipt vs invoice editor. */
+export function taxInvoiceDraftEditorPath(row: {
+  id: number;
+  documentTitleEn?: string | null;
+}): string {
+  const q = new URLSearchParams({ draftId: String(row.id) }).toString();
+  return isReceiptDocumentTitle(row.documentTitleEn)
+    ? `/billing/receipt/new?${q}`
+    : `/billing/tax-invoice/new?${q}`;
+}
