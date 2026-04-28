@@ -36,7 +36,8 @@ export function applyAnnouncementFilter(
 ): Announcement[] {
   if (!filter) return rows;
   return rows.filter((r) => {
-    if (filter.projectId != null && r.projectId !== filter.projectId) return false;
+    if (filter.entityType && r.entityType !== filter.entityType) return false;
+    if (filter.entityId != null && r.entityId !== filter.entityId) return false;
     if (filter.createdBy != null && r.createdBy !== filter.createdBy) return false;
     if (filter.priority && r.priority !== filter.priority) return false;
     if (filter.targetAudience && r.targetAudience !== filter.targetAudience) return false;

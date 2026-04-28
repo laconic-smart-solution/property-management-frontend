@@ -154,6 +154,8 @@ export function BillingInvoicesPage() {
     "all" | TaxInvoiceEntityType
   >("all");
   const [statusFilter, setStatusFilter] = useState<"all" | TaxInvoiceStatusValue>("all");
+  const [taxInvoiceNumberQuery, setTaxInvoiceNumberQuery] = useState("");
+  const [debouncedTaxInvoiceNumberQuery, setDebouncedTaxInvoiceNumberQuery] = useState("");
   /** Lily receipt id per tax invoice id (`null` = none). Filled after `/receipts/by-invoice/{id}` checks. */
   const [receiptIdByInvoiceId, setReceiptIdByInvoiceId] = useState<
     Record<number, number | null>
@@ -163,6 +165,13 @@ export function BillingInvoicesPage() {
   const [generateReceiptPrefillLoading, setGenerateReceiptPrefillLoading] =
     useState(false);
   const [generateReceiptDocumentDate, setGenerateReceiptDocumentDate] = useState("");
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setDebouncedTaxInvoiceNumberQuery(taxInvoiceNumberQuery.trim());
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [taxInvoiceNumberQuery]);
 
   const loadInvoices = useCallback(
     async (opts: { silent?: boolean } = {}) => {
@@ -180,6 +189,9 @@ export function BillingInvoicesPage() {
           filter: {
             ...(sourceFilter !== "all" ? { entityType: sourceFilter } : {}),
             ...(statusFilter !== "all" ? { status: statusFilter } : {}),
+            ...(debouncedTaxInvoiceNumberQuery
+              ? { taxInvoiceNumber: debouncedTaxInvoiceNumberQuery }
+              : {}),
           },
         }),
         getTaxInvoiceSummary(),
@@ -191,7 +203,7 @@ export function BillingInvoicesPage() {
         setLoading(false);
       }
     },
-    [page, pageSize, sourceFilter, statusFilter],
+    [page, pageSize, sourceFilter, statusFilter, debouncedTaxInvoiceNumberQuery],
   );
 
   useEffect(() => {
@@ -213,7 +225,7 @@ export function BillingInvoicesPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [sourceFilter, statusFilter]);
+  }, [sourceFilter, statusFilter, debouncedTaxInvoiceNumberQuery]);
 
   useEffect(() => {
     if (rows.length === 0) {
@@ -626,36 +638,45 @@ export function BillingInvoicesPage() {
           </p>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-muted-foreground">Source:</span>
-        <select
-          className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
-          value={sourceFilter}
-          onChange={(e) =>
-            setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType)
-          }
-          aria-label="Filter by invoice source"
-        >
-          <option value="all">All sources</option>
-          <option value="CUSTOMER_BOOKING">Customer booking</option>
-          <option value="SERVICE_OFFER">Service offer</option>
-        </select>
-        <span className="ml-3 text-sm text-muted-foreground">Status:</span>
-        <select
-          className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
-          value={statusFilter}
-          onChange={(e) =>
-            setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue)
-          }
-          aria-label="Filter by invoice status"
-        >
-          <option value="all">All statuses</option>
-          {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Input
+          className="h-9 w-full max-w-[520px] min-w-[320px]"
+          placeholder="Search invoice #..."
+          value={taxInvoiceNumberQuery}
+          onChange={(e) => setTaxInvoiceNumberQuery(e.target.value)}
+          aria-label="Search by tax invoice number"
+        />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted-foreground">Source:</span>
+          <select
+            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
+            value={sourceFilter}
+            onChange={(e) =>
+              setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType)
+            }
+            aria-label="Filter by invoice source"
+          >
+            <option value="all">All sources</option>
+            <option value="CUSTOMER_BOOKING">Customer booking</option>
+            <option value="SERVICE_OFFER">Service offer</option>
+          </select>
+          <span className="ml-3 text-sm text-muted-foreground">Status:</span>
+          <select
+            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue)
+            }
+            aria-label="Filter by invoice status"
+          >
+            <option value="all">All statuses</option>
+            {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
         {content}

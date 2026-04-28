@@ -31,12 +31,12 @@ import {
 import { readSessionFromCookies } from "@repo/auth-shared";
 import {
   AlertTriangle,
-  Building2,
   CalendarCheck,
   CalendarX,
   ChevronLeft,
   ChevronRight,
   Copy,
+  ExternalLink,
   Megaphone,
   MoreVertical,
   Pencil,
@@ -47,16 +47,17 @@ import {
   User,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
+import { Link } from "react-router-dom";
 import { z } from "zod";
 import { cn } from "@communication-notification/lib/cn";
 import {
-  ANNOUNCEMENT_PROJECTS,
   AUDIENCE_STYLES,
   PRIORITY_STYLES,
   STATUS_STYLES,
 } from "@communication-notification/features/announcements/constants";
+import { AnnouncementEntityCombobox } from "@communication-notification/features/announcements/components/AnnouncementEntityCombobox";
 import { todayIsoDate, getEffectiveStatus } from "@communication-notification/shared/lib/announcement.utils";
 import {
   useCommAnnouncementsPage,
@@ -67,12 +68,16 @@ import {
 import type {
   Announcement,
   AnnouncementAudience,
+  AnnouncementEntityType,
   AnnouncementPriority,
   AnnouncementStatus,
 } from "@communication-notification/shared/types/comm-api.types";
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 
 const formSchema = z
   .object({
+    entityType: z.enum(["PROJECT", "BUILDING", "FLOOR", "UNIT"]),
+    entityId: z.number().int().positive(),
     title: z.string().trim().min(1).max(120),
     body: z.string().trim().min(1),
     priority: z.enum(["NORMAL", "IMPORTANT", "URGENT"]),
@@ -105,6 +110,17 @@ const formSchema = z
 
 type AnnouncementFormValues = z.infer<typeof formSchema>;
 type TabKey = "All" | "Published" | "Draft" | "Expired";
+const ANNOUNCEMENT_ENTITY_TYPES = ["PROJECT", "BUILDING", "FLOOR", "UNIT"] as const;
+const ENTITY_LABEL: Record<AnnouncementEntityType, string> = {
+  PROJECT: "Project",
+  BUILDING: "Building",
+  FLOOR: "Floor",
+  UNIT: "Unit",
+};
+
+function isAnnouncementEntityType(value: unknown): value is AnnouncementEntityType {
+  return value === "PROJECT" || value === "BUILDING" || value === "FLOOR" || value === "UNIT";
+}
 
 function formatDate(date: string | undefined): string {
   if (!date) return "—";
@@ -124,6 +140,21 @@ function formatTime(time: string | undefined): string {
 
 function formatDateTime(date: string): string {
   return new Date(date).toLocaleString();
+}
+
+function entityDetailPath(entityType: AnnouncementEntityType, entityId: number): string {
+  switch (entityType) {
+    case "PROJECT":
+      return `/properties/${entityId}`;
+    case "BUILDING":
+      return `/properties/buildings/${entityId}`;
+    case "FLOOR":
+      return `/properties/floors/${entityId}`;
+    case "UNIT":
+      return `/properties/units/${entityId}`;
+    default:
+      return "/properties";
+  }
 }
 
 function toLocalDateTime(date: string, time: string): Date {
@@ -146,13 +177,18 @@ export function AnnouncementListPage() {
   const [q, setQ] = useUrlQueryParam("q", "");
   const [priorityFilter, setPriorityFilter] = useUrlQueryParam("priority", "ALL");
   const [audienceFilter, setAudienceFilter] = useUrlQueryParam("audience", "ALL");
-  const [projectFilter, setProjectFilter] = useUrlQueryParam("projectId", "ALL");
+  const [entityTypeFilter, setEntityTypeFilter] = useUrlQueryParam("entityType", "ALL");
+  const [entityFilterId, setEntityFilterId] = useState<number | null>(null);
   const debouncedQ = useDebounce(q, 350);
   const [activeStatusTab, setActiveStatusTab] = useState<TabKey>("All");
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [viewing, setViewing] = useState<Announcement | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Announcement | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    setEntityFilterId(null);
+  }, [entityTypeFilter]);
 
   const statusFilter: AnnouncementStatus | undefined = useMemo(() => {
     if (activeStatusTab === "Published") return "PUBLISHED";
@@ -161,15 +197,20 @@ export function AnnouncementListPage() {
     return undefined;
   }, [activeStatusTab]);
 
+  const entityTypeFilterValue = isAnnouncementEntityType(entityTypeFilter)
+    ? entityTypeFilter
+    : undefined;
+
   const filter = useMemo(
     () => ({
       title: debouncedQ.trim() || undefined,
       priority: priorityFilter !== "ALL" ? (priorityFilter as AnnouncementPriority) : undefined,
       targetAudience: audienceFilter !== "ALL" ? (audienceFilter as AnnouncementAudience) : undefined,
-      projectId: projectFilter !== "ALL" ? Number(projectFilter) : undefined,
+      entityType: entityTypeFilterValue,
+      entityId: entityTypeFilterValue && entityFilterId != null ? entityFilterId : undefined,
       status: statusFilter,
     }),
-    [debouncedQ, priorityFilter, audienceFilter, projectFilter, statusFilter],
+    [debouncedQ, priorityFilter, audienceFilter, entityTypeFilterValue, entityFilterId, statusFilter],
   );
 
   const pageQuery = useCommAnnouncementsPage({
@@ -198,6 +239,8 @@ export function AnnouncementListPage() {
     resolver: zodResolver(formSchema),
     mode: "onBlur",
     defaultValues: {
+      entityType: "PROJECT",
+      entityId: 0,
       title: "",
       body: "",
       priority: "NORMAL",
@@ -212,6 +255,8 @@ export function AnnouncementListPage() {
   const openCreateModal = () => {
     setEditing(null);
     form.reset({
+      entityType: "PROJECT",
+      entityId: 0,
       title: "",
       body: "",
       priority: "NORMAL",
@@ -230,6 +275,8 @@ export function AnnouncementListPage() {
     window.setTimeout(() => {
       setEditing(a);
       form.reset({
+        entityType: a.entityType,
+        entityId: a.entityId,
         title: a.title,
         body: a.body,
         priority: a.priority,
@@ -248,6 +295,8 @@ export function AnnouncementListPage() {
     if (!result) return;
     const values = form.getValues();
     const payload = {
+      entityType: values.entityType,
+      entityId: values.entityId,
       createdBy: editing?.createdBy ?? currentUserId(),
       title: values.title.trim(),
       body: values.body.trim(),
@@ -271,6 +320,8 @@ export function AnnouncementListPage() {
     await updateMutation.mutateAsync({
       id: a.id,
       body: {
+        entityType: a.entityType,
+        entityId: a.entityId,
         createdBy: a.createdBy,
         title: a.title,
         body: a.body,
@@ -288,6 +339,8 @@ export function AnnouncementListPage() {
   const duplicateAnnouncement = (a: Announcement) => {
     setEditing(null);
     form.reset({
+      entityType: a.entityType,
+      entityId: a.entityId,
       title: `${a.title} (Copy)`,
       body: a.body,
       priority: a.priority,
@@ -374,15 +427,24 @@ export function AnnouncementListPage() {
             <SelectItem value="STAFF">Staff</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={projectFilter} onValueChange={setProjectFilter}>
-          <SelectTrigger className="w-[170px]"><SelectValue placeholder="All projects" /></SelectTrigger>
+        <Select value={entityTypeFilter} onValueChange={setEntityTypeFilter}>
+          <SelectTrigger className="w-[170px]"><SelectValue placeholder="All entities" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="ALL">All projects</SelectItem>
-            {ANNOUNCEMENT_PROJECTS.map((p) => (
-              <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
+            <SelectItem value="ALL">All entities</SelectItem>
+            {ANNOUNCEMENT_ENTITY_TYPES.map((type) => (
+              <SelectItem key={type} value={type}>{ENTITY_LABEL[type]}</SelectItem>
             ))}
           </SelectContent>
         </Select>
+        {entityTypeFilterValue ? (
+          <div className="w-[220px]">
+            <AnnouncementEntityCombobox
+              entityKind={entityTypeFilterValue}
+              value={entityFilterId}
+              onChange={setEntityFilterId}
+            />
+          </div>
+        ) : null}
       </div>
 
       {rows.length === 0 ? (
@@ -461,6 +523,38 @@ export function AnnouncementListPage() {
                 <textarea rows={7} {...form.register("body")} className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 placeholder-stone-400 focus:border-[#E7AE59] focus:outline-none focus:ring-2 focus:ring-[#E7AE59]/20" />
                 <p className="text-[10px] text-stone-400">Supports plain text. Line breaks will be preserved.</p>
                 <InlineError msg={form.formState.errors.body?.message} />
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Entity type <span className="text-red-500">*</span></Label>
+                  <Select
+                    value={form.watch("entityType")}
+                    onValueChange={(v) => {
+                      if (!isAnnouncementEntityType(v)) return;
+                      form.setValue("entityType", v, { shouldValidate: true, shouldDirty: true });
+                      form.setValue("entityId", 0, { shouldValidate: true, shouldDirty: true });
+                    }}
+                  >
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {ANNOUNCEMENT_ENTITY_TYPES.map((type) => (
+                        <SelectItem key={type} value={type}>{ENTITY_LABEL[type]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">
+                    {ENTITY_LABEL[form.watch("entityType")]} <span className="text-red-500">*</span>
+                  </Label>
+                  <AnnouncementEntityCombobox
+                    entityKind={form.watch("entityType")}
+                    value={form.watch("entityId") > 0 ? form.watch("entityId") : null}
+                    onChange={(id) => form.setValue("entityId", id, { shouldValidate: true, shouldDirty: true })}
+                    invalid={Boolean(form.formState.errors.entityId)}
+                  />
+                  <InlineError msg={form.formState.errors.entityId?.message} />
+                </div>
               </div>
             </div>
             <div className="space-y-4 border-t border-stone-200 bg-stone-50/50 p-4 lg:border-l lg:border-t-0 lg:p-5">
@@ -548,12 +642,35 @@ export function AnnouncementListPage() {
                   <h1 className="text-lg font-semibold text-stone-900">{viewing.title}</h1>
                   <div className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">{viewing.body}</div>
                   <div className="mt-6 space-y-3 rounded-lg border border-stone-200 bg-stone-50/50 p-4 text-xs">
-                    <MetaRow k="Project" v={ANNOUNCEMENT_PROJECTS.find((x) => x.id === viewing.projectId)?.name ?? `Project #${viewing.projectId}`} />
+                    <MetaRow k="Entity type" v={ENTITY_LABEL[viewing.entityType]} />
+                    <MetaRow
+                      k="Entity"
+                      v={
+                        <Link
+                          to={entityDetailPath(viewing.entityType, viewing.entityId)}
+                          className="inline-flex items-center gap-1 text-[#8B6520] hover:underline"
+                        >
+                          {ENTITY_LABEL[viewing.entityType]} #{viewing.entityId}
+                          <ExternalLink className="size-3" />
+                        </Link>
+                      }
+                    />
                     <MetaRow k="Publish date" v={formatDate(viewing.publishDate)} />
                     <MetaRow k="Publish time" v={formatTime(viewing.publishTime)} />
                     {viewing.expiryDate ? <MetaRow k="Expires" v={formatDate(viewing.expiryDate)} /> : null}
                     {viewing.expiryDate ? <MetaRow k="Expiry time" v={formatTime(viewing.expiryTime)} /> : null}
-                    <MetaRow k="Created by" v={`User #${viewing.createdBy}`} />
+                    <MetaRow
+                      k="Created by"
+                      v={
+                        <Link
+                          to={`/tenants/${viewing.createdBy}`}
+                          className="inline-flex items-center gap-1 text-[#8B6520] hover:underline"
+                        >
+                          User #{viewing.createdBy}
+                          <ExternalLink className="size-3" />
+                        </Link>
+                      }
+                    />
                     <MetaRow k="Created at" v={formatDateTime(viewing.createdAt)} />
                     {viewing.updatedAt !== viewing.createdAt ? <MetaRow k="Last updated" v={formatDateTime(viewing.updatedAt)} /> : null}
                   </div>
@@ -615,7 +732,7 @@ function SummaryCard({ label, value, className }: { label: string; value: number
   );
 }
 
-function MetaRow({ k, v }: { k: string; v: string }) {
+function MetaRow({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div className="flex items-center justify-between">
       <span className="text-stone-500">{k}</span>
@@ -701,10 +818,29 @@ function AnnouncementCard({
         <h3 className="mt-2 line-clamp-1 text-sm font-semibold text-stone-900">{announcement.title}</h3>
         <p className="mt-1 line-clamp-2 text-xs text-stone-500">{announcement.body}</p>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-stone-400">
-          <div className="flex items-center gap-1"><Building2 className="size-3" /> {ANNOUNCEMENT_PROJECTS.find((x) => x.id === announcement.projectId)?.name ?? `Project #${announcement.projectId}`}</div>
+          <div className="flex items-center gap-1">
+            <Link
+              to={entityDetailPath(announcement.entityType, announcement.entityId)}
+              className="inline-flex items-center gap-1 text-[#8B6520] hover:underline"
+              onClick={(e: ReactMouseEvent) => e.stopPropagation()}
+            >
+              {ENTITY_LABEL[announcement.entityType]} #{announcement.entityId}
+              <ExternalLink className="size-3" />
+            </Link>
+          </div>
           <div className="flex items-center gap-1"><CalendarCheck className="size-3" /> Published: {formatDate(announcement.publishDate)} {formatTime(announcement.publishTime)}</div>
           {announcement.expiryDate ? <div className="flex items-center gap-1"><CalendarX className="size-3" /> Expires: {formatDate(announcement.expiryDate)} {formatTime(announcement.expiryTime)}</div> : null}
-          <div className="flex items-center gap-1"><User className="size-3" /> By User #{announcement.createdBy}</div>
+          <div className="flex items-center gap-1">
+            <User className="size-3" />
+            <Link
+              to={`/tenants/${announcement.createdBy}`}
+              className="inline-flex items-center gap-1 text-[#8B6520] hover:underline"
+              onClick={(e: ReactMouseEvent) => e.stopPropagation()}
+            >
+              User #{announcement.createdBy}
+              <ExternalLink className="size-3" />
+            </Link>
+          </div>
         </div>
       </div>
     </div>
