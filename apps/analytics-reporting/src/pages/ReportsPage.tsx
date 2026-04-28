@@ -10,6 +10,7 @@ import {
   FileText,
 } from "lucide-react";
 import axios from "axios";
+import { useDebounce } from "@repo/hooks";
 import { useAnalyticsFilters } from "../components/AnalyticsShell";
 import { useBookAnalyticsDashboard } from "../shared/queries/use-book-analytics-dashboard";
 import type { AnalyticsReportTemplate } from "../shared/types/book-analytics-api.types";
@@ -97,21 +98,31 @@ export function ReportsPage() {
   const [projectLoading, setProjectLoading] = useState(false);
   const [projectError, setProjectError] = useState<string | null>(null);
   const [projectSelectOpen, setProjectSelectOpen] = useState(false);
+  const [projectSearch, setProjectSearch] = useState("");
   const [selectedProjectId, setSelectedProjectId] = useState<string>("ALL");
   const [reportStartDate, setReportStartDate] = useState(filters.startDate);
   const [reportEndDate, setReportEndDate] = useState(filters.endDate);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  const debouncedProjectSearch = useDebounce(projectSearch.trim(), 320);
 
   useEffect(() => {
-    if (!selectedTemplate || projectOptions.length > 0) return;
+    if (!selectedTemplate) return;
     let active = true;
     setProjectLoading(true);
     setProjectError(null);
     const token = getAccessToken();
+    const searchName = debouncedProjectSearch || undefined;
     void axios
-      .get<unknown>(
-        `${appEnv.prtyApiOrigin}/api/prty/v1/projects`,
+      .post<unknown>(
+        `${appEnv.prtyApiOrigin}/api/v1/prty/projects/pageable`,
+        {
+          pageNumber: 1,
+          pageSize: 30,
+          sortBy: "name",
+          sortOrder: "ASC",
+          filter: { name: searchName },
+        },
         {
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         },
@@ -132,6 +143,7 @@ export function ReportsPage() {
       .catch(() => {
         if (!active) return;
         setProjectError("Could not load projects");
+        setProjectOptions([]);
       })
       .finally(() => {
         if (!active) return;
@@ -140,7 +152,7 @@ export function ReportsPage() {
     return () => {
       active = false;
     };
-  }, [selectedTemplate, projectOptions.length]);
+  }, [selectedTemplate, debouncedProjectSearch]);
 
   useEffect(() => {
     if (!selectedTemplate) return;
@@ -149,10 +161,15 @@ export function ReportsPage() {
     setGenerateError(null);
   }, [selectedTemplate, filters.startDate, filters.endDate]);
 
+  useEffect(() => {
+    if (selectedTemplate) return;
+    setProjectSearch("");
+  }, [selectedTemplate]);
+
   const selectedProjectLabel = useMemo(() => {
     if (selectedProjectId === "ALL") return "All projects";
     const hit = projectOptions.find((p) => String(p.id) === selectedProjectId);
-    return hit?.name ?? "Select project";
+    return hit?.name ?? `Project #${selectedProjectId}`;
   }, [projectOptions, selectedProjectId]);
 
   async function handleGenerateReport() {
@@ -281,7 +298,11 @@ export function ReportsPage() {
                   </PopoverTrigger>
                   <PopoverContent align="start" className="w-[--radix-popover-trigger-width] p-0">
                     <Command>
-                      <CommandInput placeholder="Search..." />
+                      <CommandInput
+                        placeholder="Search by project name..."
+                        value={projectSearch}
+                        onValueChange={setProjectSearch}
+                      />
                       <CommandList>
                         <CommandEmpty>No project found.</CommandEmpty>
                         <CommandGroup>
