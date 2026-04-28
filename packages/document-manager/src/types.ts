@@ -8,6 +8,7 @@ export type EntityType =
   | "TICKET"
   | "FLOOR"
   | "SERVICE_OFFER"
+  | "CUSTOMER_BOOKING"
   | "OTHER";
 
 export type DocumentType =

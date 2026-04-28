@@ -57,6 +57,13 @@ export type TaxInvoiceStatusResponse = {
   paidAt: string | null;
 };
 
+export type TaxInvoiceSummary = {
+  totalInvoices: number;
+  pending: number;
+  paid: number;
+  revenue: number | string | null;
+};
+
 /** `GET /tax-invoices/{id}` — mirrors Lily `TaxInvoiceDetailDto`. */
 export type TaxInvoiceDetail = {
   id: number;
@@ -241,6 +248,20 @@ export async function getTaxInvoiceById(id: number): Promise<TaxInvoiceDetail> {
   const payload = res.data;
   if (!payload.success || !payload.data) {
     throw new Error(payload.message || "Failed to load tax invoice");
+  }
+  return payload.data;
+}
+
+/**
+ * `GET /api/v1/billing/tax-invoices/summary` (Lily).
+ */
+export async function getTaxInvoiceSummary(): Promise<TaxInvoiceSummary> {
+  const res = await lilyBillingClient.get<LilyBillingApiResponse<TaxInvoiceSummary>>(
+    "/tax-invoices/summary",
+  );
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to load invoice summary");
   }
   return payload.data;
 }

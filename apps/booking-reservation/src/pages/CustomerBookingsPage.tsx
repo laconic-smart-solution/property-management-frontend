@@ -5,7 +5,7 @@ import {
   Button,
   ConfirmAlertModal,
 } from "@repo/ui";
-import { FileText, Search } from "lucide-react";
+import { Eye, Search } from "lucide-react";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { bookingService } from "../shared/services/booking.service";
@@ -229,24 +229,15 @@ export function CustomerBookingsPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {r.status === "CANCELLED" ? (
-                        <Button variant="outline" size="sm" disabled>
-                          <FileText className="size-3.5" />
-                          Tax invoice
-                        </Button>
-                      ) : (
-                        <Button variant="outline" size="sm" asChild>
-                          <Link
-                            to={`/billing/tax-invoice/new?${new URLSearchParams({
-                              bookingReference: r.booking_reference || r.id,
-                              bookingId: r.id,
-                            }).toString()}`}
-                          >
-                            <FileText className="size-3.5" />
-                            Tax invoice
-                          </Link>
-                        </Button>
-                      )}
+                      <Button variant="outline" size="sm" asChild>
+                        <Link
+                          to={`/bookings/customer-bookings/${r.id}`}
+                          state={{ booking: r }}
+                        >
+                          <Eye className="size-3.5" />
+                          View detail
+                        </Link>
+                      </Button>
                       {r.status === "PENDING_APPROVAL" ? (
                         <>
                           <button
