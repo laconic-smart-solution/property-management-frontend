@@ -1,4 +1,10 @@
-export type CustomerNotificationStatus = "UNREAD" | "READ";
+export type CustomerNotificationStatus =
+  | "UNREAD"
+  | "READ"
+  | "SENT"
+  | "DELIVERED"
+  | "PENDING"
+  | "FAILED";
 export type CustomerNotificationType = "BOOKING_STATUS";
 export type CustomerNotificationSortOrder = "ASC" | "DESC";
 
