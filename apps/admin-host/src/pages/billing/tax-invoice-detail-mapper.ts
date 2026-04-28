@@ -110,11 +110,21 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
       : defaults.items;
 
   const remarks = {
-    withholdingTaxNoteTh: str(detail.remarks?.withholdingTaxNoteTh),
-    withholdingTaxNoteEn: str(detail.remarks?.withholdingTaxNoteEn),
-    paymentInstructionTh: str(detail.remarks?.paymentInstructionTh),
-    bankAccountDetails: str(detail.remarks?.bankAccountDetails),
+    withholdingTaxNoteTh:
+      str(detail.remarks?.withholdingTaxNoteTh) ||
+      defaults.remarks.withholdingTaxNoteTh,
+    withholdingTaxNoteEn:
+      str(detail.remarks?.withholdingTaxNoteEn) ||
+      defaults.remarks.withholdingTaxNoteEn,
+    paymentInstructionTh:
+      str(detail.remarks?.paymentInstructionTh) ||
+      defaults.remarks.paymentInstructionTh,
+    bankAccountDetails:
+      str(detail.remarks?.bankAccountDetails) ||
+      defaults.remarks.bankAccountDetails,
   };
+
+  const signatureDates = document.documentDate;
 
   return {
     entityType: resolvedEntityType,
@@ -130,7 +140,13 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
     vatAmount: num(detail.vatAmount, 0),
     grandTotal: num(detail.grandTotal, 0),
     remarks,
-    signatures: defaults.signatures,
-    templateRevision: str(detail.templateRevision),
+    signatures: {
+      customerDate: signatureDates,
+      receivedByDate: signatureDates,
+      accountantDate: signatureDates,
+      approvedByDate: signatureDates,
+    },
+    templateRevision:
+      str(detail.templateRevision) || defaults.templateRevision,
   };
 }

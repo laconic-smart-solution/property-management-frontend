@@ -25,6 +25,7 @@ import {
   FormThaiTaxIdInput,
   FormSelect,
   showToast,
+  Skeleton,
   Stepper,
   StepperContent,
   StepperItem,
@@ -50,6 +51,11 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { InvoicePreview } from "@/features/billing/component/Invoice";
+import { axiosErrorMessage } from "@/shared/api/axios-error-message";
+import {
+  getTaxInvoiceById,
+  type TaxInvoiceDetail,
+} from "@/shared/api/lily-tax-invoice-api";
 import {
   normalizeLilyImageFileUrl,
   uploadLilyImageFile,
@@ -60,6 +66,7 @@ import {
   taxInvoiceFormSchema,
   type TaxInvoiceFormValues,
 } from "./tax-invoice-form.schema";
+import { mapTaxInvoiceDetailToFormValues } from "./tax-invoice-detail-mapper";
 import {
   fetchTaxInvoicePrefill,
   mergeTaxInvoicePrefill,
@@ -76,12 +83,28 @@ import {
   roundMoney,
 } from "./tax-invoice-form.totals";
 import {
+  formatTaxInvoiceEntitySummary,
+  isTaxInvoiceEditableStatus,
   isTaxInvoiceEntityType,
   parseTaxInvoiceSourceFromSearchParams,
   TAX_INVOICE_ENTITY_TYPE_LABEL,
 } from "./tax-invoice-entity";
+import { LilyAuthenticatedFileImage } from "./LilyAuthenticatedFileImage";
 
 const STEPS = 6;
+
+/** Lily file URLs need authenticated blob load (same as unit gallery), not raw {@code img src}. */
+function taxInvoiceBrandingRemotePreview(url: string) {
+  return (
+    <LilyAuthenticatedFileImage
+      source={url}
+      alt=""
+      className="w-full"
+      imgClassName="mx-auto max-h-40 w-auto max-w-full rounded-md object-contain"
+      minHeightClass="min-h-[80px]"
+    />
+  );
+}
 
 function formatThb(n: number): string {
   return new Intl.NumberFormat("en-TH", {
@@ -103,6 +126,9 @@ export function TaxInvoiceFormPage() {
   /** Draft id returned from the save that immediately preceded opening the preview (used for submit). */
   const [issueDraftId, setIssueDraftId] = useState<number | null>(null);
   const [issuing, setIssuing] = useState(false);
+  const [editDetail, setEditDetail] = useState<TaxInvoiceDetail | null>(null);
+  const [editLoadError, setEditLoadError] = useState<string | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
 
   const draftIdFromUrl = useMemo(() => {
     const raw = searchParams.get("draftId")?.trim();
@@ -117,6 +143,43 @@ export function TaxInvoiceFormPage() {
     if (draftIdFromUrl != null) {
       setSavedDraftId(draftIdFromUrl);
     }
+  }, [draftIdFromUrl]);
+
+  useEffect(() => {
+    if (draftIdFromUrl == null) {
+      setEditDetail(null);
+      setEditLoadError(null);
+      setEditLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setEditLoading(true);
+    setEditLoadError(null);
+    setEditDetail(null);
+    void (async () => {
+      try {
+        const d = await getTaxInvoiceById(draftIdFromUrl);
+        if (cancelled) return;
+        if (!isTaxInvoiceEditableStatus(d.status)) {
+          setEditLoadError(
+            `This invoice cannot be edited here (status: ${d.status ?? "unknown"}). Only draft or pending invoices can be opened in the editor.`,
+          );
+          setEditDetail(null);
+        } else {
+          setEditDetail(d);
+        }
+      } catch (e: unknown) {
+        if (!cancelled) {
+          setEditLoadError(axiosErrorMessage(e, "Failed to load tax invoice"));
+          setEditDetail(null);
+        }
+      } finally {
+        if (!cancelled) setEditLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [draftIdFromUrl]);
 
   useEffect(() => {
@@ -149,6 +212,10 @@ export function TaxInvoiceFormPage() {
   );
 
   useEffect(() => {
+    if (draftIdFromUrl != null) {
+      setPrefillPayload(null);
+      return;
+    }
     if (resolvedSource?.entityType !== "CUSTOMER_BOOKING") {
       setPrefillPayload(null);
       return;
@@ -180,17 +247,22 @@ export function TaxInvoiceFormPage() {
     return () => {
       cancelled = true;
     };
-  }, [resolvedSource, searchParams]);
+  }, [draftIdFromUrl, resolvedSource, searchParams]);
 
   const entityContextKey = useMemo(
     () =>
-      resolvedSource
-        ? `${resolvedSource.entityType}:${resolvedSource.entityId}|${searchParams.get("bookingReference")?.trim() ?? ""}`
-        : `manual|${searchParams.get("bookingReference")?.trim() ?? ""}`,
-    [resolvedSource, searchParams],
+      editDetail != null
+        ? `edit:${editDetail.id}|${editDetail.templateRevision ?? ""}|${editDetail.status ?? ""}`
+        : resolvedSource
+          ? `${resolvedSource.entityType}:${resolvedSource.entityId}|${searchParams.get("bookingReference")?.trim() ?? ""}`
+          : `manual|${searchParams.get("bookingReference")?.trim() ?? ""}`,
+    [editDetail, resolvedSource, searchParams],
   );
 
   const defaultValues = useMemo(() => {
+    if (editDetail != null) {
+      return mapTaxInvoiceDetailToFormValues(editDetail);
+    }
     const base = getTaxInvoiceFormDefaults({
       linkedBookingReference: searchParams.get("bookingReference"),
       linkedBookingId:
@@ -201,7 +273,13 @@ export function TaxInvoiceFormPage() {
       entityId: resolvedSource?.entityId,
     });
     return prefillPayload ? mergeTaxInvoicePrefill(base, prefillPayload) : base;
-  }, [entityContextKey, prefillPayload, resolvedSource, searchParams]);
+  }, [
+    editDetail,
+    entityContextKey,
+    prefillPayload,
+    resolvedSource,
+    searchParams,
+  ]);
 
   const form = useForm<TaxInvoiceFormValues>({
     defaultValues,
@@ -655,23 +733,91 @@ export function TaxInvoiceFormPage() {
     setIssueDraftId(null);
   }, []);
 
+  if (draftIdFromUrl != null && editLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-2/3 max-w-md" />
+        <Skeleton className="h-96 rounded-xl" />
+      </div>
+    );
+  }
+
+  if (draftIdFromUrl != null && editLoadError) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          breadcrumbs={[
+            { label: "Billing & Payment" },
+            { label: "Tax invoice" },
+          ]}
+          title="Cannot edit this invoice"
+        />
+        <p className="text-sm text-destructive">{editLoadError}</p>
+        <Button variant="outline" asChild>
+          <Link to="/billing">Back to invoices</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const isEditingExisting = editDetail != null;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <PageHeader
           breadcrumbs={[
             { label: "Billing & Payment" },
-            { label: "Create tax invoice" },
+            {
+              label: isEditingExisting
+                ? "Edit tax invoice"
+                : "Create tax invoice",
+            },
           ]}
-          title="Original tax invoice / receipt"
-          description="Thai B2B/B2C template: seller, customer, line items, VAT, remarks, and signature blocks. Save anytime as a Lily draft (no need to finish every step)."
+          title={
+            isEditingExisting
+              ? "Edit tax invoice"
+              : "Original tax invoice / receipt"
+          }
+          description={
+            isEditingExisting
+              ? `Updating Lily invoice #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
+              : "Thai B2B/B2C template: seller, customer, line items, VAT, remarks, and signature blocks. Save anytime as a Lily draft (no need to finish every step)."
+          }
         />
         <Button variant="outline" asChild className="shrink-0">
           <Link to="/billing">Back to invoices</Link>
         </Button>
       </div>
 
-      {resolvedSource ? (
+      {editDetail ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
+          <span className="font-semibold">Editing invoice </span>
+          <span className="font-mono">#{editDetail.id}</span>
+          {editDetail.document?.taxInvoiceNumber?.trim() ? (
+            <>
+              {" "}
+              ·{" "}
+              <span className="font-medium">
+                {editDetail.document.taxInvoiceNumber.trim()}
+              </span>
+            </>
+          ) : null}
+          <span className="text-amber-900/90">
+            {" "}
+            —{" "}
+            {formatTaxInvoiceEntitySummary(
+              editDetail.entityType,
+              editDetail.entityId ?? null,
+              {
+                bookingId: editDetail.bookingId,
+                linkedBookingReference:
+                  editDetail.document?.linkedBookingReference,
+              },
+            )}
+          </span>
+        </div>
+      ) : resolvedSource ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
           <span className="font-semibold">Invoice source: </span>
           {TAX_INVOICE_ENTITY_TYPE_LABEL[resolvedSource.entityType]} · id{" "}
@@ -689,7 +835,7 @@ export function TaxInvoiceFormPage() {
             </span>
           )}
         </div>
-      ) : (
+      ) : !draftIdFromUrl ? (
         <div className="rounded-lg border border-stone-200 bg-stone-50/90 px-4 py-3 text-sm text-stone-700">
           Choose the <strong className="font-medium">entity type</strong> and{" "}
           <strong className="font-medium">entity id</strong> in the Document
@@ -703,7 +849,7 @@ export function TaxInvoiceFormPage() {
           </code>{" "}
           for a customer booking.
         </div>
-      )}
+      ) : null}
 
       <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
         <Stepper
@@ -823,6 +969,7 @@ export function TaxInvoiceFormPage() {
                         label="Company logo"
                         disabled={uploadingLogo}
                         remoteUrl={sellerLogoUrl?.trim() ? sellerLogoUrl : null}
+                        renderRemotePreview={taxInvoiceBrandingRemotePreview}
                         onClearRemote={() =>
                           setValue("seller.logoUrl", "", {
                             shouldDirty: true,
@@ -841,6 +988,7 @@ export function TaxInvoiceFormPage() {
                             ? sellerStampImageUrl
                             : null
                         }
+                        renderRemotePreview={taxInvoiceBrandingRemotePreview}
                         onClearRemote={() =>
                           setValue("seller.stampImageUrl", "", {
                             shouldDirty: true,
@@ -1423,9 +1571,9 @@ export function TaxInvoiceFormPage() {
                       Remarks & signatures
                     </h3>
                     <p className="mt-1 max-w-2xl text-sm text-stone-600">
-                      Optional notes for withholding tax, payment, and banking.
-                      Signature lines print on the issued document; leave blank
-                      if you will sign on paper.
+                      Withholding tax, payment, and bank details, signature
+                      dates, and template revision are required before you can
+                      review and issue.
                     </p>
                   </div>
 
@@ -1446,6 +1594,7 @@ export function TaxInvoiceFormPage() {
                         label="Withholding tax note (Thai)"
                         placeholder="e.g. หักภาษี ณ ที่จ่าย 3% ตามมาตรา …"
                         rows={3}
+                        required
                       />
                       <FormTextarea
                         form={form}
@@ -1453,6 +1602,7 @@ export function TaxInvoiceFormPage() {
                         label="Withholding tax note (English)"
                         placeholder="e.g. Withholding tax 3% per Section …"
                         rows={3}
+                        required
                       />
                       <FormTextarea
                         form={form}
@@ -1461,6 +1611,7 @@ export function TaxInvoiceFormPage() {
                         wrapperClassName="lg:col-span-2"
                         placeholder="e.g. ชำระภายใน 15 วันนับจากวันที่ใบกำกับภาษี"
                         rows={2}
+                        required
                       />
                       <FormTextarea
                         form={form}
@@ -1469,6 +1620,7 @@ export function TaxInvoiceFormPage() {
                         wrapperClassName="lg:col-span-2"
                         placeholder="Bank name, branch, account name, account no., SWIFT (if any)"
                         rows={3}
+                        required
                       />
                     </div>
                   </section>
@@ -1485,36 +1637,33 @@ export function TaxInvoiceFormPage() {
                     </h4>
                     <div className="rounded-xl border border-stone-200 bg-stone-50/80 p-4 shadow-sm ring-1 ring-stone-950/5 sm:p-5">
                       <div className="grid gap-4 sm:grid-cols-2">
-                        <FormTextInput
+                        <FormDmyDateInput
                           form={form}
                           name="signatures.customerDate"
-                          label="Customer date / name line"
-                          placeholder="e.g. … / สมชาย ใจดี"
+                          label="Customer date"
+                          placeholder="DD/MM/YYYY"
+                          required
                         />
-                        <FormTextInput
+                        <FormDmyDateInput
                           form={form}
                           name="signatures.receivedByDate"
-                          label="Received by date / name"
-                          placeholder="e.g. … / ผู้รับสินค้า"
+                          label="Received by date"
+                          placeholder="DD/MM/YYYY"
+                          required
                         />
-                        <FormTextInput
+                        <FormDmyDateInput
                           form={form}
                           name="signatures.accountantDate"
-                          label="Accountant date / name"
-                          placeholder="e.g. … / ผู้บันทึกบัญชี"
+                          label="Accountant date"
+                          placeholder="DD/MM/YYYY"
+                          required
                         />
-                        <FormTextInput
+                        <FormDmyDateInput
                           form={form}
                           name="signatures.approvedByDate"
-                          label="Approved by date / name"
-                          placeholder="e.g. … / กรรมการผู้จัดการ"
-                        />
-                        <FormTextInput
-                          form={form}
-                          name="signatures.approvedBySignatureUrl"
-                          label="Approved by signature (image URL)"
-                          wrapperClassName="sm:col-span-2"
-                          placeholder="https://…"
+                          label="Approved by date"
+                          placeholder="DD/MM/YYYY"
+                          required
                         />
                       </div>
                     </div>
@@ -1536,6 +1685,7 @@ export function TaxInvoiceFormPage() {
                         name="templateRevision"
                         label="Template revision"
                         placeholder="e.g. 22-12-17"
+                        required
                       />
                     </div>
                   </section>
@@ -1615,7 +1765,7 @@ export function TaxInvoiceFormPage() {
             <DialogDescription>
               {savedDraftId != null ? (
                 <span className="font-mono text-stone-800">
-                  Lily draft #{savedDraftId}
+                  draft #{savedDraftId}
                 </span>
               ) : null}
               {savedDraftId != null ? " · " : null}

@@ -10,12 +10,15 @@ export function getTaxInvoiceFormDefaults(overrides?: {
   /** Omit or ≤0 when the user must choose an entity in the form. */
   entityId?: number;
 }): TaxInvoiceFormValues {
-  const linkedBookingReference = overrides?.linkedBookingReference?.trim() || "";
+  const linkedBookingReference =
+    overrides?.linkedBookingReference?.trim() || "";
   const linkedBookingId = overrides?.linkedBookingId?.trim() || "";
   const documentDate = todayDmyString();
   const entityType = overrides?.entityType ?? "CUSTOMER_BOOKING";
   const entityId =
-    overrides?.entityId != null && overrides.entityId > 0 ? overrides.entityId : 0;
+    overrides?.entityId != null && overrides.entityId > 0
+      ? overrides.entityId
+      : 0;
 
   return {
     entityType,
@@ -42,7 +45,7 @@ export function getTaxInvoiceFormDefaults(overrides?: {
     },
     document: {
       documentTitleTh: "ต้นฉบับใบกำกับภาษี/ใบเสร็จรับเงิน",
-      documentTitleEn: "ORIGINAL TAX INVOICE/RECEIPT",
+      documentTitleEn: "ORIGINAL INVOICE",
       documentDate,
       taxInvoiceNumber: suggestTaxInvoiceNumber({
         documentDateDmy: documentDate,
@@ -74,18 +77,18 @@ export function getTaxInvoiceFormDefaults(overrides?: {
     vatAmount: 0,
     grandTotal: 0,
     remarks: {
-      withholdingTaxNoteTh: "",
-      withholdingTaxNoteEn: "",
-      paymentInstructionTh: "",
-      bankAccountDetails: "",
+      withholdingTaxNoteTh: "หักภาษี ณ ที่จ่าย 3% ตามมาตราที่เกี่ยวข้อง",
+      withholdingTaxNoteEn: "Withholding tax 3% per applicable Section.",
+      paymentInstructionTh: "ชำระภายใน 15 วันนับจากวันที่ใบกำกับภาษี",
+      bankAccountDetails:
+        "Bank name, branch, account name, account number (replace with your registered details).",
     },
     signatures: {
-      customerDate: "",
-      receivedByDate: "",
-      accountantDate: "",
-      approvedByDate: "",
-      approvedBySignatureUrl: "",
+      customerDate: documentDate,
+      receivedByDate: documentDate,
+      accountantDate: documentDate,
+      approvedByDate: documentDate,
     },
-    templateRevision: "",
+    templateRevision: "22-12-17",
   };
 }

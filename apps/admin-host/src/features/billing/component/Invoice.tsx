@@ -69,7 +69,7 @@ export function InvoicePreview({
   return (
     <div
       className={cn(
-        "bg-white text-[12px] min-h-screen py-5 leading-tight text-black shadow-md border border-black",
+        "bg-white text-[12px] min-h-screen py-5 leading-tight text-black shadow-md p-5 border-black",
         "w-full max-w-[800px] mx-auto",
         className,
       )}
@@ -107,7 +107,7 @@ export function InvoicePreview({
       </div>
 
       {/* Customer + Invoice info */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:justify-between px-4 py-3  sm:gap-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:justify-between py-3  sm:gap-4">
         <div className="min-w-0 text-right text-[11px] sm:text-xs">
           <p className="flex items-center gap-2">
             <b className="w-30">CUSTOMER NAME:</b> <span>{customer.name}</span>
@@ -141,7 +141,7 @@ export function InvoicePreview({
         </div>
       </div>
 
-      <div className="px-4">
+      <div className="">
         <table className="w-full h-[70vh]">
           <thead>
             <tr className="bg-orange-300 border-black text-center text-[10px] sm:text-xs">
@@ -356,38 +356,34 @@ export function InvoicePreview({
               <tr>
                 <td
                   colSpan={3}
-                  className="border-l border-r border-b border-t border-dashed border-gray-300 border-x-black border-b-black px-2 py-2 sm:px-3 text-left align-top"
+                  className=" border-gray-300 border-x-black border-b-black px-2 py-2 sm:px-3 text-left align-top"
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[10px] text-gray-600">
+                  <div className="grid pt-12 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1 text-[10px] text-gray-600">
                     {signatures.customerDate?.trim() ? (
-                      <p>Customer: {signatures.customerDate}</p>
+                      <p className="flex flex-col justify-center items-center">
+                        <span>Customer</span>{" "}
+                        <span>{signatures.customerDate}</span>
+                      </p>
                     ) : null}
                     {signatures.receivedByDate?.trim() ? (
-                      <p>Received: {signatures.receivedByDate}</p>
+                      <p className="flex flex-col justify-center items-center">
+                        <span>Received By</span>{" "}
+                        <span>{signatures.receivedByDate}</span>
+                      </p>
                     ) : null}
                     {signatures.accountantDate?.trim() ? (
-                      <p>Accountant: {signatures.accountantDate}</p>
+                      <p className="flex flex-col justify-center items-center">
+                        <span>Accountant</span>{" "}
+                        <span>{signatures.accountantDate}</span>
+                      </p>
                     ) : null}
                     {signatures.approvedByDate?.trim() ? (
-                      <p>Approved: {signatures.approvedByDate}</p>
+                      <p className="flex flex-col justify-center items-center">
+                        <span>Approved By</span>{" "}
+                        <span>{signatures.approvedByDate}</span>
+                      </p>
                     ) : null}
                   </div>
-                </td>
-              </tr>
-            ) : null}
-            {signatures.approvedBySignatureUrl?.trim() ? (
-              <tr>
-                <td
-                  colSpan={3}
-                  className="border border-t-0 border-b border-black px-2 py-1.5 sm:px-3 text-right"
-                >
-                  <LilyAuthenticatedFileImage
-                    source={signatures.approvedBySignatureUrl.trim()}
-                    alt="Approved"
-                    className="inline-block text-right"
-                    imgClassName="h-10 object-contain inline-block"
-                    minHeightClass="min-h-10"
-                  />
                 </td>
               </tr>
             ) : null}

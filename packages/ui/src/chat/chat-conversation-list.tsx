@@ -14,6 +14,17 @@ export function ChatConversationList({ items, activeId, onSelect, className }: C
     <ul className={cn("divide-y divide-border overflow-y-auto", className)}>
       {items.map((item) => {
         const active = activeId === item.id;
+        const title = (item.title ?? "").trim();
+        const initials =
+          title.length > 0
+            ? title
+                .split(/\s+/)
+                .filter(Boolean)
+                .map((w) => w[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase()
+            : "?";
         return (
           <li key={item.id}>
             <button
@@ -28,17 +39,12 @@ export function ChatConversationList({ items, activeId, onSelect, className }: C
                 {item.avatarUrl ? (
                   <img src={item.avatarUrl} alt="" className="size-full object-cover" />
                 ) : (
-                  item.title
-                    .split(/\s+/)
-                    .map((w) => w[0])
-                    .join("")
-                    .slice(0, 2)
-                    .toUpperCase()
+                  initials
                 )}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="truncate font-medium">{item.title}</p>
+                  <p className="truncate font-medium">{title || "—"}</p>
                   {item.unreadCount != null && item.unreadCount > 0 ? (
                     <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
                       {item.unreadCount > 9 ? "9+" : item.unreadCount}

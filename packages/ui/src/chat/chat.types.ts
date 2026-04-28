@@ -53,7 +53,8 @@ export type ChatMessageEditDeleteSendPayload =
 
 export type ChatConversationSummary = {
   id: string;
-  title: string;
+  /** Room / counterparty label; API may send null. */
+  title: string | null | undefined;
   subtitle?: string;
   avatarUrl?: string | null;
   lastMessagePreview?: string;

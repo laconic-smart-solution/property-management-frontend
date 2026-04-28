@@ -52,6 +52,8 @@ export const customerKeys = {
 
   supportChats: {
     all: () => [...customerKeys.all, "support-chats"] as const,
+    customerRoom: (userId: string, userName: string) =>
+      [...customerKeys.supportChats.all(), "customer-room", userId, userName] as const,
     messagesPage: (roomId: string, body: string) =>
       [...customerKeys.supportChats.all(), "messages", roomId, body] as const,
   },
