@@ -108,7 +108,11 @@ export type CustomerBookingDto = {
   createdAt?: string;
   bookingReference?: string;
   unitId?: string;
+  unitName?: string;
   prtyUnitId?: number;
+  customerId?: number;
+  customerName?: string;
+  customerEmail?: string;
   bookingDate?: string;
   slots?: string[];
   totalPrice?: number;

@@ -78,6 +78,24 @@ function formatDocumentDate(iso: string | null | undefined): string {
   });
 }
 
+function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
+  const entityType = row.entityType;
+  const entityId = row.entityId ?? null;
+  const bookingId = row.bookingId ?? null;
+
+  if (entityType === "CUSTOMER_BOOKING") {
+    const id = entityId ?? bookingId;
+    return id != null && id > 0 ? `/bookings/customer-bookings/${id}` : null;
+  }
+  if (entityType === "SERVICE_OFFER") {
+    return entityId != null && entityId > 0 ? `/service-offer/${entityId}` : null;
+  }
+  if (bookingId != null && bookingId > 0) {
+    return `/bookings/customer-bookings/${bookingId}`;
+  }
+  return null;
+}
+
 export function BillingInvoicesPage() {
   const [rows, setRows] = useState<TaxInvoiceListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -269,13 +287,29 @@ export function BillingInvoicesPage() {
                     },
                   )}
                 >
-                  {formatTaxInvoiceEntitySummary(
-                    row.entityType,
-                    row.entityId ?? null,
-                    {
-                      bookingId: row.bookingId,
-                      linkedBookingReference: row.linkedBookingReference,
-                    },
+                  {resolveLinkedEntityTo(row) ? (
+                    <Link
+                      to={resolveLinkedEntityTo(row)!}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      {formatTaxInvoiceEntitySummary(
+                        row.entityType,
+                        row.entityId ?? null,
+                        {
+                          bookingId: row.bookingId,
+                          linkedBookingReference: row.linkedBookingReference,
+                        },
+                      )}
+                    </Link>
+                  ) : (
+                    formatTaxInvoiceEntitySummary(
+                      row.entityType,
+                      row.entityId ?? null,
+                      {
+                        bookingId: row.bookingId,
+                        linkedBookingReference: row.linkedBookingReference,
+                      },
+                    )
                   )}
                 </td>
                 <td className="px-3 py-2">
