@@ -1,4 +1,5 @@
 import { customerCommClient } from "@customer-app/shared/api/customer-comm-client";
+import { isUnreadNotification } from "@customer-app/shared/lib/customer-notification.utils";
 import type {
   CommApiEnvelope,
   CustomerNotification,
@@ -34,13 +35,14 @@ export const customerNotificationService = {
     recipientAuthServerUserId: string,
     pageSize = 20,
   ): Promise<CustomerNotification[]> => {
-    return customerNotificationService.page({
+    const rows = await customerNotificationService.page({
       pageNumber: 1,
       pageSize,
       sortBy: "createdAt",
       sortOrder: "DESC",
-      filter: { recipientAuthServerUserId, status: "UNREAD" },
+      filter: { recipientAuthServerUserId },
     });
+    return rows.filter((row) => isUnreadNotification(row));
   },
 
   markRead: async (

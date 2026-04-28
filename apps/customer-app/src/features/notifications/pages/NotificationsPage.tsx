@@ -15,6 +15,7 @@ import {
 } from "@customer-app/shared/lib/customer-announcement.utils";
 import { resolveAuthServerUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
 import {
+  isUnreadNotification,
   relativeTimeFromDateTime,
   toNotificationTargetPath,
 } from "@customer-app/shared/lib/customer-notification.utils";
@@ -181,7 +182,7 @@ export function NotificationsPage() {
           ) : (
             <ul className="space-y-2">
               {activityRows.map((n) => {
-                const isUnread = n.status === "UNREAD";
+                const isUnread = isUnreadNotification(n);
                 return (
                   <li
                     key={n.id}

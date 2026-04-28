@@ -10,7 +10,7 @@ import {
 } from "@repo/ui";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { resolveAuthServerUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
-import { relativeTimeFromDateTime } from "@customer-app/shared/lib/customer-notification.utils";
+import { isUnreadNotification, relativeTimeFromDateTime } from "@customer-app/shared/lib/customer-notification.utils";
 import { toNotificationTargetPath } from "@customer-app/shared/lib/customer-notification.utils";
 import { useCustomerNotificationStore } from "@customer-app/shared/providers/customer-notification.store";
 import { customerNotificationService } from "@customer-app/shared/services/customer-notification.service";
@@ -80,7 +80,7 @@ export function NotificationPopover() {
           ) : (
             <ul className="space-y-1">
               {rows.map((n) => {
-                const isUnread = n.status === "UNREAD";
+                const isUnread = isUnreadNotification(n);
                 return (
                   <li key={n.id}>
                     <Link

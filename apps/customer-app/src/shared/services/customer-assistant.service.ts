@@ -9,7 +9,7 @@ import type {
 } from "@customer-app/shared/types/customer-assistant.types";
 
 const bookingAssistantClient = axios.create({
-  baseURL: `${appEnv.bookingsApiOrigin}/api/bookings/v1`,
+  baseURL: `${appEnv.bookingsApiOrigin}/api/v1/bookings`,
   headers: { "Content-Type": "application/json" },
 });
 

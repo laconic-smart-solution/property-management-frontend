@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { isUnreadNotification } from "@customer-app/shared/lib/customer-notification.utils";
 import type {
   CustomerNotification,
   CustomerNotificationStatus,
@@ -27,7 +28,7 @@ function sortByNewest(rows: CustomerNotification[]): CustomerNotification[] {
 }
 
 function countUnread(rows: CustomerNotification[]): number {
-  return rows.filter((r) => r.status === "UNREAD").length;
+  return rows.filter((r) => isUnreadNotification(r)).length;
 }
 
 export const useCustomerNotificationStore = create<CustomerNotificationState>(

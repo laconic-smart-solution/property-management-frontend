@@ -28,3 +28,9 @@ export function relativeTimeFromDateTime(dateTime: string | undefined): string {
   if (diffDays < 30) return `${diffDays}d ago`;
   return new Date(dateTime).toLocaleDateString();
 }
+
+export function isUnreadNotification(n: CustomerNotification): boolean {
+  const status = String(n.status ?? "").trim().toUpperCase();
+  if (!status) return true;
+  return status !== "READ";
+}
