@@ -1,3 +1,4 @@
+import "@customer-app/shared/api/register-customer-org-interceptors";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@customer-app/index.css";

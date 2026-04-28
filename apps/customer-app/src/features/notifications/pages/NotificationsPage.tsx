@@ -22,9 +22,11 @@ import {
 import { useCustomerPublishedAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
 import { useCustomerNotificationStore } from "@customer-app/shared/providers/customer-notification.store";
 import { customerNotificationService } from "@customer-app/shared/services/customer-notification.service";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
 export function NotificationsPage() {
+  const { orgHref } = useCustomerOrganization();
   const session = useAuthSession();
   const authServerUserId = resolveAuthServerUserId(session);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -211,7 +213,7 @@ export function NotificationsPage() {
                           {relativeTimeFromDateTime(n.createdAt)}
                         </p>
                         <Link
-                          to={toNotificationTargetPath(n)}
+                          to={orgHref(toNotificationTargetPath(n))}
                           className="mt-2 inline-block text-sm font-medium text-primary hover:underline"
                           onClick={() => onMarkOneRead(n.id, isUnread)}
                         >

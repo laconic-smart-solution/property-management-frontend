@@ -3,7 +3,8 @@ export const customerKeys = {
 
   bookings: {
     all: () => [...customerKeys.all, "bookings"] as const,
-    list: () => [...customerKeys.bookings.all(), "list"] as const,
+    list: (params?: { bookingReference?: string; authKey?: string }) =>
+      [...customerKeys.bookings.all(), "list", params ?? {}] as const,
     detail: (id: string) => [...customerKeys.bookings.all(), "detail", id] as const,
   },
 
@@ -71,7 +72,7 @@ export const customerKeys = {
 
   leases: {
     all: () => [...customerKeys.all, "leases"] as const,
-    list: (params: { pageNumber: number; pageSize: number; status: "ACTIVE" }) =>
+    list: (params: { pageNumber: number; pageSize: number; customerUserId?: number }) =>
       [...customerKeys.leases.all(), "list", params] as const,
     detail: (contractId: number) => [...customerKeys.leases.all(), "detail", contractId] as const,
   },

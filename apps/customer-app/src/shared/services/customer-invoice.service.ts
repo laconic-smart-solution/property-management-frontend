@@ -5,36 +5,61 @@ import {
   type CustomerInvoiceCheckoutResponse,
   type CustomerInvoiceStatus,
   type CustomerPaymentReceipt,
+  type CustomerReceiptLineItem,
+  type CustomerReceiptParty,
   type InvoiceApiEnvelope,
   isPostIssueTaxInvoiceStatus,
 } from "@customer-app/shared/types/customer-invoice.types";
-
-type TaxInvoiceListItemDto = {
-  id?: number;
-  status?: string;
-  taxInvoiceNumber?: string;
-  documentDate?: string;
-  grandTotal?: number;
-  linkedBookingReference?: string;
-  linkedBookingId?: string;
-  bookingId?: number;
-};
 
 type TaxInvoiceDetailDto = {
   id?: number;
   status?: string;
   organizationId?: number;
+  entityType?: string;
+  entityId?: number;
   bookingId?: number;
+  seller?: {
+    companyName?: string;
+    address?: string;
+    phone?: string;
+    email?: string;
+    taxId?: string;
+  };
+  customer?: {
+    name?: string;
+    address?: string;
+    phone?: string;
+    taxId?: string;
+  };
   document?: {
+    documentTitleTh?: string;
+    documentTitleEn?: string;
     documentDate?: string;
     taxInvoiceNumber?: string;
     linkedBookingReference?: string;
     linkedBookingId?: string;
   };
+  items?: {
+    no?: number;
+    description?: string;
+    descriptionDetails?: string;
+    quantity?: number;
+    unit?: string;
+    unitPrice?: number;
+    amount?: number;
+  }[];
+  discount?: number;
+  vatPercent?: number;
   subtotal?: number;
   beforeVat?: number;
   vatAmount?: number;
   grandTotal?: number;
+  remarks?: {
+    withholdingTaxNoteTh?: string;
+    withholdingTaxNoteEn?: string;
+    paymentInstructionTh?: string;
+    bankAccountDetails?: string;
+  };
   paymentProvider?: string;
   payniTransactionId?: string;
   payniRedirectUrl?: string;
@@ -91,13 +116,83 @@ function mapDetailToCustomerInvoice(d: TaxInvoiceDetailDto): CustomerInvoice {
   };
 }
 
+function mapPartySeller(s?: TaxInvoiceDetailDto["seller"]): CustomerReceiptParty | undefined {
+  if (!s) return undefined;
+  const name = s.companyName?.trim();
+  const address = s.address?.trim();
+  const phone = s.phone?.trim();
+  const email = s.email?.trim();
+  const taxId = s.taxId?.trim();
+  if (!name && !address && !phone && !email && !taxId) return undefined;
+  return { name, address, phone, email, taxId };
+}
+
+function mapPartyCustomer(
+  c?: TaxInvoiceDetailDto["customer"],
+): CustomerReceiptParty | undefined {
+  if (!c) return undefined;
+  const name = c.name?.trim();
+  const address = c.address?.trim();
+  const phone = c.phone?.trim();
+  const taxId = c.taxId?.trim();
+  if (!name && !address && !phone && !taxId) return undefined;
+  return { name, address, phone, taxId };
+}
+
+function mapLineItems(items: TaxInvoiceDetailDto["items"]): CustomerReceiptLineItem[] {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  return items.map((row) => ({
+    lineNo: row.no,
+    description: String(row.description ?? "").trim() || "—",
+    descriptionDetail: row.descriptionDetails?.trim(),
+    quantity: row.quantity,
+    unit: row.unit?.trim(),
+    unitPrice: row.unitPrice,
+    amount: row.amount,
+  }));
+}
+
+function collectRemarksLines(r: TaxInvoiceDetailDto["remarks"]): string[] {
+  if (r == null || typeof r !== "object") return [];
+  const o = r as Record<string, unknown>;
+  const keys = [
+    "paymentInstructionTh",
+    "bankAccountDetails",
+    "withholdingTaxNoteTh",
+    "withholdingTaxNoteEn",
+  ] as const;
+  const out: string[] = [];
+  for (const k of keys) {
+    const v = o[k];
+    if (typeof v === "string" && v.trim()) out.push(v.trim());
+  }
+  return out;
+}
+
 function mapDetailToCustomerReceipt(
   d: TaxInvoiceDetailDto,
 ): CustomerPaymentReceipt {
   const inv = mapDetailToCustomerInvoice(d);
+  const doc = d.document;
+  const title =
+    doc?.documentTitleEn?.trim() ||
+    doc?.documentTitleTh?.trim() ||
+    undefined;
   return {
     ...inv,
     receiptPdfUrl: "",
+    documentTitle: title,
+    seller: mapPartySeller(d.seller),
+    billTo: mapPartyCustomer(d.customer),
+    lineItems: mapLineItems(d.items),
+    subtotal: d.subtotal,
+    discount: d.discount,
+    beforeVat: d.beforeVat,
+    vatPercent: d.vatPercent,
+    vatAmount: d.vatAmount,
+    remarksLines: collectRemarksLines(d.remarks),
+    entityType: d.entityType?.trim(),
+    entityId: d.entityId,
   };
 }
 
@@ -105,6 +200,16 @@ async function getTaxInvoiceDetail(id: number): Promise<TaxInvoiceDetailDto> {
   const res = await customerInvoiceClient.get<
     InvoiceApiEnvelope<TaxInvoiceDetailDto>
   >(`/billing/tax-invoices/${id}`);
+  return res.data.data;
+}
+
+/** `GET /api/v1/billing/tax-invoices/latest/by-booking/{bookingId}` */
+async function getLatestTaxInvoiceDetailByBooking(
+  bookingId: number,
+): Promise<TaxInvoiceDetailDto> {
+  const res = await customerInvoiceClient.get<
+    InvoiceApiEnvelope<TaxInvoiceDetailDto>
+  >(`/billing/tax-invoices/latest/by-booking/${bookingId}`);
   return res.data.data;
 }
 
@@ -166,44 +271,17 @@ function mapCheckoutApiData(
   };
 }
 
-async function listTaxInvoicesForBooking(
-  bookingId: number,
-): Promise<TaxInvoiceListItemDto[]> {
-  const res = await customerInvoiceClient.post<
-    InvoiceApiEnvelope<TaxInvoiceListItemDto[]>
-  >(`/billing/tax-invoices/pageable`, {
-    pageNumber: 1,
-    pageSize: 50,
-    sortOrder: "DESC",
-    filter: { bookingId },
-  });
-  return res.data.data ?? [];
-}
-
-/**
- * Picks the latest post‑issue tax invoice for the booking (ISSUED, PAID, OVERDUE, REFUNDED).
- * Draft / pending rows are ignored so the customer only sees an issued document.
- */
-async function findPostIssueListItemId(
-  bookingId: number,
-): Promise<number | undefined> {
-  const items = await listTaxInvoicesForBooking(bookingId);
-  for (const row of items) {
-    if (row.id != null && isPostIssueTaxInvoiceStatus(row.status)) {
-      return row.id;
-    }
-  }
-  return undefined;
-}
-
 export const customerInvoiceService = {
+  /**
+   * Latest tax invoice for the booking (`GET .../tax-invoices/latest/by-booking/{bookingId}`).
+   * Draft rows are hidden: only post‑issue statuses surface in the customer UI.
+   */
   getMineByBookingId: async (
     bookingId: number,
   ): Promise<CustomerInvoice | undefined> => {
     try {
-      const listId = await findPostIssueListItemId(bookingId);
-      if (listId == null) return undefined;
-      const detail = await getTaxInvoiceDetail(listId);
+      const detail = await getLatestTaxInvoiceDetailByBooking(bookingId);
+      if (detail?.id == null) return undefined;
       if (!isPostIssueTaxInvoiceStatus(detail.status)) return undefined;
       return mapDetailToCustomerInvoice(detail);
     } catch (error: unknown) {
@@ -218,9 +296,8 @@ export const customerInvoiceService = {
     bookingId: number,
   ): Promise<CustomerPaymentReceipt | undefined> => {
     try {
-      const listId = await findPostIssueListItemId(bookingId);
-      if (listId == null) return undefined;
-      const detail = await getTaxInvoiceDetail(listId);
+      const detail = await getLatestTaxInvoiceDetailByBooking(bookingId);
+      if (detail?.id == null) return undefined;
       if (detail.status !== "PAID") return undefined;
       return mapDetailToCustomerReceipt(detail);
     } catch (error: unknown) {

@@ -36,8 +36,15 @@ export const serviceContractBaseSchema = z
       .int()
       .refine((n) => n > 0, { message: "Select a customer user" }),
     serviceId: z.coerce.number().int().positive(),
-    entityType: z.enum(SERVICE_CONTRACT_ENTITY_TYPES),
-    entityId: z.coerce.number().int().positive(),
+    entityType: z.preprocess(
+      (val) => (val === "" || val == null ? undefined : val),
+      z.enum(SERVICE_CONTRACT_ENTITY_TYPES).optional(),
+    ),
+    entityId: z.preprocess(
+      (val) =>
+        val === "" || val == null || val === 0 ? undefined : val,
+      z.coerce.number().int().positive().optional(),
+    ),
     contractStartDate: z.string().min(1, "Start date is required"),
     contractEndDate: z.string().min(1, "End date is required"),
     renew: z.boolean(),
@@ -45,6 +52,24 @@ export const serviceContractBaseSchema = z
     cancellationNoticePeriod: z.coerce.number().int().min(0),
     additionalFormId: z.coerce.number().int().positive().nullable().optional(),
   })
-  .passthrough();
+  .passthrough()
+  .superRefine((data, ctx) => {
+    const hasType = data.entityType != null;
+    const hasId = data.entityId != null && data.entityId > 0;
+    if (hasType && !hasId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Select a property entity",
+        path: ["entityId"],
+      });
+    }
+    if (!hasType && hasId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Select entity type first",
+        path: ["entityType"],
+      });
+    }
+  });
 
 export type ServiceContractBaseFormValues = z.infer<typeof serviceContractBaseSchema>;

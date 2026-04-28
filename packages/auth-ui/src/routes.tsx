@@ -25,7 +25,7 @@ export const authShellRoutes: RouteObject[] = [
  */
 export const authShellRoutesAdminHost: RouteObject[] = [
   { path: "login", element: <LoginPage /> },
-  { path: "sign-up", element: <Navigate to="/login" replace /> },
+  { path: "sign-up", element: <Navigate to="../login" replace relative="path" /> },
   { path: "forgot-password", element: <ForgotPasswordPage /> },
   { path: "verify-otp", element: <VerifyOtpPage /> },
   { path: "reset-password", element: <ResetPasswordPage /> },

@@ -29,6 +29,7 @@ import {
   buildCustomerReturnUrl,
   customerSignInUrl,
 } from "@customer-app/shared/lib/auth-actions";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
@@ -119,6 +120,7 @@ const AMENITY_LIST = [
 // ── Component ───────────────────────────────────────────────────────
 
 export function SpaceDetailPage() {
+  const { orgHref } = useCustomerOrganization();
   const navigate = useNavigate();
   const { unitId } = useParams();
   const session = useAuthSession();
@@ -205,8 +207,8 @@ export function SpaceDetailPage() {
     if (!session?.accessToken) {
       const returnPath =
         unitId != null && String(unitId).trim() !== ""
-          ? `/explore/${unitId}`
-          : "/explore/units";
+          ? orgHref(`explore/${unitId}`)
+          : orgHref("explore/units");
       navigate(customerSignInUrl(buildCustomerReturnUrl(returnPath)));
       return;
     }
@@ -241,7 +243,7 @@ export function SpaceDetailPage() {
         needApproval: current.needApproval,
         currencyCode: "THB",
       });
-      navigate(`/bookings/${created.id}/confirmation`, {
+      navigate(orgHref(`bookings/${created.id}/confirmation`), {
         state: { booking: created },
       });
     } catch {
@@ -280,7 +282,10 @@ export function SpaceDetailPage() {
         <p className="text-sm text-muted-foreground">
           {error ?? "This space may have been removed or the link is invalid."}
         </p>
-        <Button variant="outline" onClick={() => navigate("/explore/units")}>
+        <Button
+          variant="outline"
+          onClick={() => navigate(orgHref("explore/units"))}
+        >
           Back to explore
         </Button>
       </div>
@@ -453,7 +458,7 @@ export function SpaceDetailPage() {
             team to ask about availability, terms, and next steps.
           </p>
           <Button asChild className="mt-4 w-full gap-2 sm:w-auto">
-            <Link to="/messages">
+            <Link to={orgHref("messages")}>
               <MessageSquare className="size-4 shrink-0" />
               Open messages
             </Link>

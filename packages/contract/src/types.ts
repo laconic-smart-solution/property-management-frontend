@@ -94,8 +94,9 @@ export type ServiceContractDto = {
   updatedAt?: string;
   customerUserId: number;
   serviceId?: number | null;
-  entityType: ServiceContractEntityType | string;
-  entityId: number;
+  /** When set with {@link entityId}, ties the contract to a property entity (e.g. unit). */
+  entityType?: ServiceContractEntityType | string | null;
+  entityId?: number | null;
   contractStartDate: string;
   contractEndDate: string;
   renew: boolean;
@@ -137,8 +138,8 @@ export type ServiceContractCreateBody = {
   organizationId?: number;
   customerUserId: number;
   serviceId?: number | null;
-  entityType: ServiceContractEntityType | string;
-  entityId: number;
+  entityType?: ServiceContractEntityType | string | null;
+  entityId?: number | null;
   contractStartDate: string;
   contractEndDate: string;
   renew: boolean;

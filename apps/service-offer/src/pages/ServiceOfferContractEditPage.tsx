@@ -106,11 +106,12 @@ function toUpdateContractBody(
   submittedByUserId?: number,
   additionalFormValues?: Array<{ inputId: number; value?: string | null }>,
 ): ServiceContractUpdateBody {
+  const hasEntity =
+    v.entityType != null && v.entityId != null && v.entityId > 0;
   return {
     customerUserId: v.customerUserId,
     serviceId: serviceOfferId,
-    entityType: v.entityType,
-    entityId: v.entityId,
+    ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
     renew: v.renew,
@@ -144,8 +145,8 @@ export function ServiceOfferContractEditPage() {
     () => (): ServiceContractBaseFormValues => ({
       customerUserId: 0,
       serviceId: serviceOfferId ?? 0,
-      entityType: "PROJECT",
-      entityId: 0,
+      entityType: undefined,
+      entityId: undefined,
       contractStartDate: "",
       contractEndDate: "",
       renew: true,
@@ -181,11 +182,13 @@ export function ServiceOfferContractEditPage() {
     isPropertyEntityType(entityTypeWatch) ? entityTypeWatch : "PROJECT";
 
   const entityTypeSelectOptions = useMemo(
-    () =>
-      SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES.map((v) => ({
+    () => [
+      { value: "", label: "None (optional)" },
+      ...SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES.map((v) => ({
         value: v,
         label: PROPERTY_ENTITY_LABEL[v],
       })),
+    ],
     [],
   );
 
@@ -219,11 +222,20 @@ export function ServiceOfferContractEditPage() {
       return;
     }
     hydratedContractIdRef.current = contractQ.data.id;
-    const normalizedEntityType: ServiceContractPropertyEntityType = isPropertyEntityType(
-      contractQ.data.entityType,
-    )
-      ? contractQ.data.entityType
-      : "PROJECT";
+    const rawEt = contractQ.data.entityType?.trim();
+    const rawEid = contractQ.data.entityId;
+    const hasEntity =
+      Boolean(rawEt) &&
+      rawEid != null &&
+      typeof rawEid === "number" &&
+      Number.isFinite(rawEid) &&
+      rawEid > 0;
+    const normalizedEntityType: ServiceContractPropertyEntityType | undefined =
+      hasEntity
+        ? isPropertyEntityType(rawEt)
+          ? rawEt
+          : "PROJECT"
+        : undefined;
     // Keep entity-type reset effect from wiping entityId during initial API hydration.
     prevEntityTypeRef.current = normalizedEntityType;
     const dynamicDefaults = additionalFormDefaultValues(null);
@@ -238,7 +250,7 @@ export function ServiceOfferContractEditPage() {
       customerUserId: contractQ.data.customerUserId ?? 0,
       serviceId: contractQ.data.serviceId ?? serviceOfferId ?? 0,
       entityType: normalizedEntityType,
-      entityId: contractQ.data.entityId ?? 0,
+      entityId: hasEntity ? rawEid : undefined,
       contractStartDate: contractQ.data.contractStartDate ?? "",
       contractEndDate: contractQ.data.contractEndDate ?? "",
       renew: Boolean(contractQ.data.renew),
@@ -391,29 +403,39 @@ export function ServiceOfferContractEditPage() {
               name="entityType"
               label="Contract entity type"
               options={entityTypeSelectOptions}
-              required
             />
-            <FormField
-              control={form.control}
-              name="entityId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-foreground">
-                    {PROPERTY_ENTITY_LABEL[propertyEntityKind]}{" "}
-                    <span className="text-destructive">*</span>
-                  </FormLabel>
-                  <FormControl>
-                    <ContractEntityCombobox
-                      entityKind={propertyEntityKind}
-                      value={typeof field.value === "number" && field.value > 0 ? field.value : null}
-                      onChange={(id) => field.onChange(id)}
-                      invalid={Boolean(form.formState.errors.entityId)}
-                    />
-                  </FormControl>
-                  <FormMessage className="text-xs" />
-                </FormItem>
-              )}
-            />
+            {entityTypeWatch ? (
+              <FormField
+                control={form.control}
+                name="entityId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-foreground">
+                      {PROPERTY_ENTITY_LABEL[propertyEntityKind]}{" "}
+                      <span className="text-destructive">*</span>
+                    </FormLabel>
+                    <FormControl>
+                      <ContractEntityCombobox
+                        entityKind={propertyEntityKind}
+                        value={
+                          typeof field.value === "number" && field.value > 0
+                            ? field.value
+                            : null
+                        }
+                        onChange={(id) => field.onChange(id)}
+                        invalid={Boolean(form.formState.errors.entityId)}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs" />
+                  </FormItem>
+                )}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground sm:col-span-2">
+                Optionally link this contract to a project, building, floor, or
+                unit for bookings and maintenance scoped to that property.
+              </p>
+            )}
             <FormTextInput form={form} name="contractStartDate" label="Start date" type="date" required />
             <FormTextInput form={form} name="contractEndDate" label="End date" type="date" required />
             <FormTextInput

@@ -65,11 +65,12 @@ function toCreateContractBody(
   submittedByUserId?: number,
   additionalFormValues?: Array<{ inputId: number; value?: string | null }>,
 ): ServiceContractCreateBody {
+  const hasEntity =
+    v.entityType != null && v.entityId != null && v.entityId > 0;
   return {
     customerUserId: v.customerUserId,
     serviceId: serviceOfferId,
-    entityType: v.entityType,
-    entityId: v.entityId,
+    ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
     renew: v.renew,
@@ -155,8 +156,8 @@ export function ServiceOfferContractCreatePage() {
     () => (): ServiceContractBaseFormValues => ({
       customerUserId: 0,
       serviceId: serviceOfferId ?? 0,
-      entityType: "PROJECT",
-      entityId: 0,
+      entityType: undefined,
+      entityId: undefined,
       contractStartDate: "",
       contractEndDate: "",
       renew: true,
@@ -192,11 +193,13 @@ export function ServiceOfferContractCreatePage() {
     isPropertyEntityType(entityTypeWatch) ? entityTypeWatch : "PROJECT";
 
   const entityTypeSelectOptions = useMemo(
-    () =>
-      SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES.map((v) => ({
+    () => [
+      { value: "", label: "None (optional)" },
+      ...SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES.map((v) => ({
         value: v,
         label: PROPERTY_ENTITY_LABEL[v],
       })),
+    ],
     [],
   );
   const additionalFormIdNum =
@@ -350,33 +353,39 @@ export function ServiceOfferContractCreatePage() {
               name="entityType"
               label="Contract entity type"
               options={entityTypeSelectOptions}
-              required
             />
-            <FormField
-              control={form.control}
-              name="entityId"
-              render={({ field }) => (
-                <FormItem className="">
-                  <FormLabel className="text-foreground">
-                    {PROPERTY_ENTITY_LABEL[propertyEntityKind]}{" "}
-                    <span className="text-destructive">*</span>
-                  </FormLabel>
-                  <FormControl>
-                    <ContractEntityCombobox
-                      entityKind={propertyEntityKind}
-                      value={
-                        typeof field.value === "number" && field.value > 0
-                          ? field.value
-                          : null
-                      }
-                      onChange={(id) => field.onChange(id)}
-                      invalid={Boolean(form.formState.errors.entityId)}
-                    />
-                  </FormControl>
-                  <FormMessage className="text-xs" />
-                </FormItem>
-              )}
-            />
+            {entityTypeWatch ? (
+              <FormField
+                control={form.control}
+                name="entityId"
+                render={({ field }) => (
+                  <FormItem className="">
+                    <FormLabel className="text-foreground">
+                      {PROPERTY_ENTITY_LABEL[propertyEntityKind]}{" "}
+                      <span className="text-destructive">*</span>
+                    </FormLabel>
+                    <FormControl>
+                      <ContractEntityCombobox
+                        entityKind={propertyEntityKind}
+                        value={
+                          typeof field.value === "number" && field.value > 0
+                            ? field.value
+                            : null
+                        }
+                        onChange={(id) => field.onChange(id)}
+                        invalid={Boolean(form.formState.errors.entityId)}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs" />
+                  </FormItem>
+                )}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground sm:col-span-2">
+                Optionally link this contract to a project, building, floor, or
+                unit for bookings and maintenance scoped to that property.
+              </p>
+            )}
 
             <FormTextInput
               form={form}

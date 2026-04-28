@@ -16,8 +16,8 @@ type RetryConfig = InternalAxiosRequestConfig & {
 };
 
 export type Attach401RefreshOptions = {
-  /** Defaults to `/login`. */
-  loginPath?: string;
+  /** Defaults to `/login`. Use a getter when login is nested (e.g. `/:orgCode/login`). */
+  loginPath?: string | (() => string);
   /** Called whenever tokens rotate (in-memory Bearer on domain clients). */
   onAccessTokenUpdated?: (accessToken: string) => void;
   /** Return false to skip refresh+retry for this error. */
@@ -32,7 +32,11 @@ export function attach401RefreshInterceptor(
   client: AxiosInstance,
   options?: Attach401RefreshOptions,
 ): void {
-  const loginPath = options?.loginPath ?? "/login";
+  const loginPathResolved = options?.loginPath ?? "/login";
+  const resolveLoginPath = (): string =>
+    typeof loginPathResolved === "function"
+      ? loginPathResolved()
+      : loginPathResolved;
   if (options?.onAccessTokenUpdated) {
     onAccessTokenRefreshed(options.onAccessTokenUpdated);
   }
@@ -51,6 +55,10 @@ export function attach401RefreshInterceptor(
       }
 
       // Match existing flow: treat 400/401 as token issues; 451 as banned user.
+      if (status === 403) {
+        window.history.back();
+      }
+
       if (status === 451) {
         const bannedResponse = String(error.response?.data ?? "");
         const match = bannedResponse.match(/\d+/);
@@ -77,7 +85,7 @@ export function attach401RefreshInterceptor(
         url.includes("/auth/users/refresh");
 
       if (isRefreshEndpoint) {
-        forceLogoutAndRedirect(loginPath);
+        forceLogoutAndRedirect(resolveLoginPath());
         return Promise.reject(error);
       }
 
@@ -90,7 +98,7 @@ export function attach401RefreshInterceptor(
           `Bearer ${accessToken}`;
         return client.request(original);
       } catch {
-        forceLogoutAndRedirect(loginPath);
+        forceLogoutAndRedirect(resolveLoginPath());
         return Promise.reject(error);
       }
     },

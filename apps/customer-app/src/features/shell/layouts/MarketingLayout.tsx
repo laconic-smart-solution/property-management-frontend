@@ -5,7 +5,7 @@ import { SiteHeader } from "@customer-app/features/shell/components/SiteHeader";
 export function MarketingLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <SiteHeader variant="marketing" />
+      <SiteHeader />
       <main className="flex-1">
         <Outlet />
       </main>

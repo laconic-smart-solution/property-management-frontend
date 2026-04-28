@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   Bell,
@@ -12,11 +12,11 @@ import {
 } from "lucide-react";
 import {
   Button,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -34,15 +34,14 @@ import {
 import {
   buildCustomerReturnUrl,
   customerSignInUrl,
+  customerSignUpUrl,
   signOutAndRedirect,
 } from "@customer-app/shared/lib/auth-actions";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { CustomerThemeMenu } from "@customer-app/features/shell/components/CustomerThemeMenu";
 import { NotificationPopover } from "@customer-app/features/notifications/components/NotificationPopover";
-
-type SiteHeaderProps = {
-  variant: "marketing" | "app";
-};
+import { isCustomerAppShellPath } from "@customer-app/features/shell/lib/customer-app-shell-path";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 function Logo({ to }: { to: string }) {
   return (
@@ -87,7 +86,9 @@ function MegaLink({
   );
 }
 
-function AppNavMenus() {
+/** Signed-in navigation (Spaces · Service · Connect · Account). Hidden for anonymous users — only browse units, landing, and unit detail are public. */
+function PrimaryNavMenus() {
+  const { orgHref } = useCustomerOrganization();
   return (
     <NavigationMenu className="hidden max-w-none flex-1 justify-start lg:flex">
       <NavigationMenuList className="flex-wrap">
@@ -97,32 +98,18 @@ function AppNavMenus() {
             <ul className="grid gap-2 p-4 md:w-[520px] md:grid-cols-2">
               <li>
                 <MegaLink
-                  to="/explore/units"
+                  to={orgHref("explore/units")}
                   title="Browse spaces"
                   description="All units in one place, or drill in by project, building, or floor."
                 />
               </li>
-              {/* <li>
-                <MegaLink
-                  to="/explore/floors"
-                  title="Available units"
-                  description="Browse units by floor, see capacity, and start a reservation."
-                />
-              </li> */}
               <li>
                 <MegaLink
-                  to="/bookings"
+                  to={orgHref("bookings")}
                   title="My bookings"
                   description="Upcoming and past reservations, modify or cancel when allowed."
                 />
               </li>
-              {/* <li>
-                <MegaLink
-                  to="/bookings"
-                  title="Booking calendar"
-                  description="Calendar view of your reservations (coming soon)."
-                />
-              </li> */}
             </ul>
           </NavigationMenuContent>
         </NavigationMenuItem>
@@ -133,7 +120,7 @@ function AppNavMenus() {
             <ul className="grid gap-2 p-4 md:w-[480px] md:grid-cols-2">
               <li>
                 <MegaLink
-                  to="/leases"
+                  to={orgHref("leases")}
                   title="Leases & maintenance"
                   description="View your leases and submit maintenance requests tied to each lease."
                 />
@@ -148,14 +135,14 @@ function AppNavMenus() {
             <ul className="grid gap-2 p-4 md:w-[440px] md:grid-cols-2">
               <li>
                 <MegaLink
-                  to="/messages"
+                  to={orgHref("messages")}
                   title="Messages"
                   description="Chat with property managers and front desk."
                 />
               </li>
               <li>
                 <MegaLink
-                  to="/notifications"
+                  to={orgHref("notifications")}
                   title="Notifications"
                   description="Booking, payments, maintenance, and announcement alerts."
                 />
@@ -170,14 +157,14 @@ function AppNavMenus() {
             <ul className="grid gap-2 p-4 md:w-[480px] md:grid-cols-2">
               <li>
                 <MegaLink
-                  to="/profile"
+                  to={orgHref("profile")}
                   title="Profile & preferences"
                   description="Your profile, documents, payment methods, and notification settings."
                 />
               </li>
               <li>
                 <MegaLink
-                  to="/leases"
+                  to={orgHref("leases")}
                   title="Leases"
                   description="Active leases, terms, and maintenance requests per lease."
                 />
@@ -190,88 +177,49 @@ function AppNavMenus() {
   );
 }
 
-function MarketingNavMenus() {
-  return (
-    <NavigationMenu className="hidden max-w-none flex-1 justify-center xl:flex">
-      <NavigationMenuList>
-        <NavigationMenuItem>
-          <NavigationMenuLink asChild>
-            <Link
-              to="/explore/units"
-              className="inline-flex h-9 items-center rounded-md px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
-            >
-              Spaces
-            </Link>
-          </NavigationMenuLink>
-        </NavigationMenuItem>
-        <NavigationMenuItem>
-          <NavigationMenuTrigger>Platform</NavigationMenuTrigger>
-          <NavigationMenuContent>
-            <ul className="grid gap-2 p-4 md:w-[600px] md:grid-cols-2 lg:w-[720px]">
-              <li>
-                <MegaLink
-                  to="/bookings"
-                  title="Bookings & payments"
-                  description="Reservations, changes, payment status, checkout, and receipts"
-                />
-              </li>
-              <li>
-                <MegaLink
-                  to="/leases"
-                  title="Leases & maintenance"
-                  description="Lease details and maintenance requests with simple status tracking."
-                />
-              </li>
-              <li>
-                <MegaLink
-                  to="/messages"
-                  title="Communication"
-                  description="Messaging, notifications, and announcements"
-                />
-              </li>
-            </ul>
-          </NavigationMenuContent>
-        </NavigationMenuItem>
-        {/* <NavigationMenuItem>
-          <NavigationMenuLink asChild>
-            <Link
-              to="#features"
-              className="inline-flex h-9 items-center rounded-md px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
-            >
-              Features
-            </Link>
-          </NavigationMenuLink>
-        </NavigationMenuItem> */}
-      </NavigationMenuList>
-    </NavigationMenu>
-  );
-}
-
-function MobileDrawer({ variant }: { variant: SiteHeaderProps["variant"] }) {
+function MobileDrawer({
+  signedIn,
+  signInHref,
+  signUpHref,
+}: {
+  signedIn: boolean;
+  /** Same auth URLs as desktop (includes return path). */
+  signInHref: string;
+  signUpHref: string;
+}) {
   const [open, setOpen] = useState(false);
-  const signInHref = customerSignInUrl(buildCustomerReturnUrl("/dashboard"));
-  const links =
-    variant === "marketing"
-      ? [
-          { to: "/explore/units", label: "Spaces" },
-          { to: "/#spaces", label: "Featured" },
-          { to: "/#features", label: "Features" },
-          { to: signInHref, label: "Sign in" },
-          { to: "/dashboard", label: "Get started" },
-        ]
-      : [
-          { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-          { to: "/explore/units", label: "Spaces", icon: Search },
-          { to: "/bookings", label: "Bookings", icon: CalendarDays },
-          { to: "/leases", label: "Leases", icon: Wrench },
-          { to: "/messages", label: "Messages", icon: MessageSquare },
-          { to: "/notifications", label: "Notifications", icon: Bell },
-          { to: "/profile", label: "Account", icon: User },
-        ];
+  const { orgHref } = useCustomerOrganization();
+  const home = orgHref("");
+  /** Public marketing shell only — no app routes until signed in. */
+  const marketingLinks = [
+    { to: orgHref("explore/units"), label: "Browse spaces" },
+    { to: home, label: "Home" },
+    { to: `${home}#spaces`, label: "Featured" },
+    { to: `${home}#features`, label: "Features" },
+    { to: signInHref, label: "Sign in" },
+    { to: signUpHref, label: "Get started" },
+  ];
+  type MobileLink =
+    | { to: string; label: string }
+    | {
+        to: string;
+        label: string;
+        icon: ComponentType<{ className?: string }>;
+      };
+  const appLinks: MobileLink[] = [
+    { to: orgHref("dashboard"), label: "Dashboard", icon: LayoutDashboard },
+    { to: orgHref("explore/units"), label: "Spaces", icon: Search },
+    { to: orgHref("bookings"), label: "Bookings", icon: CalendarDays },
+    { to: orgHref("leases"), label: "Leases", icon: Wrench },
+    { to: orgHref("messages"), label: "Messages", icon: MessageSquare },
+    { to: orgHref("notifications"), label: "Notifications", icon: Bell },
+    { to: orgHref("profile"), label: "Account", icon: User },
+  ];
+  const links: MobileLink[] = signedIn ? appLinks : marketingLinks;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <Drawer open={open} onOpenChange={setOpen} direction="right">
+      <DrawerTrigger asChild>
         <Button
           variant="outline"
           size="icon"
@@ -280,12 +228,12 @@ function MobileDrawer({ variant }: { variant: SiteHeaderProps["variant"] }) {
         >
           <Menu className="size-5" />
         </Button>
-      </DialogTrigger>
-      <DialogContent className="left-0 top-0 flex h-full max-h-screen w-[min(100%,380px)] translate-x-0 translate-y-0 flex-col gap-0 overflow-y-auto rounded-none border-r p-0 sm:left-auto sm:top-auto sm:max-h-[90vh] sm:rounded-lg">
-        <DialogHeader className="border-b px-4 py-3 text-left">
-          <DialogTitle>Menu</DialogTitle>
-        </DialogHeader>
-        <nav className="flex flex-col p-2">
+      </DrawerTrigger>
+      <DrawerContent className="max-w-[min(100%,380px)] gap-0 border-l p-0 data-[vaul-drawer-direction=right]:h-full">
+        <DrawerHeader className="text-left">
+          <DrawerTitle>Menu</DrawerTitle>
+        </DrawerHeader>
+        <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2 pb-6">
           {links.map((item) => (
             <Link
               key={`${item.label}-${item.to}`}
@@ -293,13 +241,13 @@ function MobileDrawer({ variant }: { variant: SiteHeaderProps["variant"] }) {
               onClick={() => setOpen(false)}
               className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium hover:bg-accent"
             >
-              {"icon" in item && item.icon ? (
+              {"icon" in item ? (
                 <item.icon className="size-4 text-muted-foreground" />
               ) : null}
               {item.label}
             </Link>
           ))}
-          {variant === "app" ? (
+          {signedIn ? (
             <button
               type="button"
               onClick={() => {
@@ -312,28 +260,38 @@ function MobileDrawer({ variant }: { variant: SiteHeaderProps["variant"] }) {
             </button>
           ) : null}
         </nav>
-      </DialogContent>
-    </Dialog>
+      </DrawerContent>
+    </Drawer>
   );
 }
 
-export function SiteHeader({ variant }: SiteHeaderProps) {
+export function SiteHeader() {
+  const { orgHref } = useCustomerOrganization();
   const location = useLocation();
-  const onLanding = location.pathname === "/";
+  const pathname = location.pathname;
+  const isAppShell = isCustomerAppShellPath(pathname);
+  const onLanding = pathname.split("/").filter(Boolean).length === 1;
   const session = useAuthSession();
-  const signInHref = customerSignInUrl(
-    buildCustomerReturnUrl(`${location.pathname}${location.search}`),
+  const signedIn = Boolean(
+    session?.accessToken && session.user?.role === "customer",
   );
+  const returnAfterAuth = buildCustomerReturnUrl(`${pathname}${location.search}`);
+  const signInHref = customerSignInUrl(returnAfterAuth);
+  const signUpHref = customerSignUpUrl(
+    buildCustomerReturnUrl(orgHref("dashboard")),
+  );
+
+  const logoTo = isAppShell ? orgHref("dashboard") : orgHref("");
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/80 bg-background/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
-        <Logo to={variant === "marketing" ? "/" : "/dashboard"} />
+        <Logo to={logoTo} />
 
-        {variant === "marketing" ? <MarketingNavMenus /> : <AppNavMenus />}
+        {signedIn ? <PrimaryNavMenus /> : null}
 
         <div className="ml-auto flex items-center gap-2">
-          {variant === "app" ? (
+          {signedIn ? (
             <>
               <NotificationPopover />
               <DropdownMenu>
@@ -348,18 +306,22 @@ export function SiteHeader({ variant }: SiteHeaderProps) {
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
-                    <Link to="/profile">Profile</Link>
+                    <Link to={orgHref("profile")}>Profile</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link to="/leases">Leases</Link>
+                    <Link to={orgHref("leases")}>Leases</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link to="/profile/documents">Documents</Link>
+                    <Link to={orgHref("profile/documents")}>Documents</Link>
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link to="/">Marketing site</Link>
-                  </DropdownMenuItem>
+                  {isAppShell ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild>
+                        <Link to={orgHref("")}>Marketing site</Link>
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     variant="destructive"
@@ -372,27 +334,35 @@ export function SiteHeader({ variant }: SiteHeaderProps) {
             </>
           ) : (
             <div className="hidden items-center gap-2 sm:flex">
-              {!session ? (
-                <Button variant="outline" asChild>
-                  <Link to={signInHref}>Sign in</Link>
-                </Button>
-              ) : null}
+              <Button variant="outline" asChild>
+                <Link to={signInHref}>Sign in</Link>
+              </Button>
               <Button asChild>
-                <Link to="/dashboard">Get started</Link>
+                <Link to={signUpHref}>Get started</Link>
               </Button>
             </div>
           )}
 
           <CustomerThemeMenu />
 
-          <MobileDrawer variant={variant} />
+          <MobileDrawer
+            signedIn={signedIn}
+            signInHref={signInHref}
+            signUpHref={signUpHref}
+          />
         </div>
       </div>
-      {variant === "marketing" && onLanding ? (
+      {!isAppShell && onLanding ? (
         <div className="flex items-center justify-center gap-2 border-t border-border/60 px-4 py-2 sm:hidden">
-          <Button size="sm" asChild>
-            <Link to="/dashboard">Get started</Link>
-          </Button>
+          {signedIn ? (
+            <Button size="sm" asChild>
+              <Link to={orgHref("dashboard")}>Get started</Link>
+            </Button>
+          ) : (
+            <Button size="sm" asChild>
+              <Link to={signInHref}>Sign in</Link>
+            </Button>
+          )}
         </div>
       ) : null}
     </header>

@@ -6,6 +6,7 @@ import type {
   PrtyUnitDto,
   PrtyUnitTypeDto,
 } from "@property-management/shared/types/prty-api.types";
+import { loadCustomerExploreCatalogRelations } from "@customer-app/features/explore/lib/customer-explore-catalog-load";
 import { prtyBuildingService } from "@property-management/shared/services/prty-building.service";
 import { prtyCityService } from "@property-management/shared/services/prty-city.service";
 import { prtyFloorService } from "@property-management/shared/services/prty-floor.service";
@@ -154,13 +155,10 @@ function mapSpace(
 }
 
 export async function loadExploreSpaces(): Promise<ExploreSpace[]> {
-  const [units, floors, buildings, projects, cities, unitTypes] =
+  const [units, { floors, buildings, projects, cities }, unitTypes] =
     await Promise.all([
       prtyUnitService.getAll(),
-      prtyFloorService.getAll(),
-      prtyBuildingService.getAll(),
-      prtyProjectService.getAll(),
-      prtyCityService.getAll(),
+      loadCustomerExploreCatalogRelations(),
       prtyUnitTypeService.getAll(),
     ]);
   const floorById = new Map<number, PrtyFloorDto>();

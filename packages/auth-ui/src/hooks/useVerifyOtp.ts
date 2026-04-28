@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAuthJoinPath } from "./useAuthJoinPath";
 import { authService } from "../shared/services/auth.service";
 import {
   getAuthErrorMessage,
@@ -8,9 +9,12 @@ import {
 } from "../shared/queries/auth.query";
 import { resolvePostLoginRedirect } from "../lib/redirect";
 import { useAuthStore } from "../store/auth.store";
+import { useRouteOrganizationCode } from "./useRouteOrganizationCode";
 
 export function useVerifyOtp() {
   const navigate = useNavigate();
+  const join = useAuthJoinPath();
+  const routeOrgCode = useRouteOrganizationCode();
   const [searchParams] = useSearchParams();
   const login = useAuthStore((s) => s.login);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +34,7 @@ export function useVerifyOtp() {
 
       if (isForgotPasswordFlow) {
         navigate(
-          `/reset-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(accessToken)}`,
+          `${join("/reset-password")}?email=${encodeURIComponent(email)}&token=${encodeURIComponent(accessToken)}`,
         );
         return;
       }
@@ -61,7 +65,11 @@ export function useVerifyOtp() {
           profilePictureUrl: null,
         };
         login({ accessToken, refreshToken, user });
-        window.location.assign(resolvePostLoginRedirect(user, returnUrl));
+        window.location.assign(
+          resolvePostLoginRedirect(user, returnUrl, {
+            orgCode: routeOrgCode,
+          }),
+        );
       } catch {
         window.location.assign(
           resolvePostLoginRedirect(
@@ -72,6 +80,7 @@ export function useVerifyOtp() {
               role: "customer",
             },
             returnUrl,
+            { orgCode: routeOrgCode },
           ),
         );
       }

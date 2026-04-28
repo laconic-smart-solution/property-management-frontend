@@ -6,8 +6,10 @@ import {
   LandingUnitsShowcaseFooter,
 } from "@customer-app/features/landing/components/LandingUnitsShowcase";
 import { TENANT_CAPABILITY_GROUPS } from "@customer-app/features/landing/lib/landing-content";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 export function LandingPage() {
+  const { orgHref } = useCustomerOrganization();
   return (
     <div className="overflow-x-hidden">
       <section className="relative border-b border-border bg-gradient-to-b from-accent/40 to-background px-4 py-20 sm:px-6 sm:py-28">
@@ -25,12 +27,12 @@ export function LandingPage() {
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
             <Button size="lg" asChild>
-              <Link to="/dashboard">
+              <Link to={orgHref("dashboard")}>
                 Get started <ArrowRight className="ml-1 size-4" />
               </Link>
             </Button>
             <Button size="lg" variant="outline" asChild>
-              <Link to="/explore/units">Browse spaces</Link>
+              <Link to={orgHref("explore/units")}>Browse spaces</Link>
             </Button>
           </div>
         </div>
@@ -89,7 +91,7 @@ export function LandingPage() {
                   ))}
                 </ul>
                 <Button className="mt-6 w-full" variant="secondary" asChild>
-                  <Link to={g.href}>{g.cta}</Link>
+                  <Link to={orgHref(g.href)}>{g.cta}</Link>
                 </Button>
               </li>
             ))}
@@ -115,7 +117,7 @@ export function LandingPage() {
               your property team.
             </p>
             <Button className="mt-8" size="lg" asChild>
-              <Link to="/dashboard">Open the app</Link>
+              <Link to={orgHref("dashboard")}>Open the app</Link>
             </Button>
           </div>
         </div>

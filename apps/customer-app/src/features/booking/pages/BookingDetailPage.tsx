@@ -46,6 +46,7 @@ import {
   useConfirmMyInvoicePaid,
   useMyBookingInvoice,
 } from "@customer-app/shared/queries/customer-invoice.query";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 function statusBadgeClass(status: CustomerBooking["status"]): string {
   switch (status) {
@@ -80,6 +81,7 @@ function exploreUnitRouteId(booking: CustomerBooking | null): {
 }
 
 export function BookingDetailPage() {
+  const { orgHref } = useCustomerOrganization();
   const { bookingId } = useParams();
   const bookingQuery = useMyCustomerBooking(bookingId);
   const booking = bookingQuery.data ?? null;
@@ -148,7 +150,7 @@ export function BookingDetailPage() {
           </p>
         </div>
         <Button asChild variant="outline" className="w-full sm:w-auto">
-          <Link to="/bookings">Back to bookings</Link>
+          <Link to={orgHref("bookings")}>Back to bookings</Link>
         </Button>
       </div>
     );
@@ -181,7 +183,7 @@ export function BookingDetailPage() {
         size="sm"
         className="-ml-2 w-fit gap-1.5 text-muted-foreground hover:text-foreground"
       >
-        <Link to="/bookings">
+        <Link to={orgHref("bookings")}>
           <ArrowLeft className="size-4" />
           Bookings
         </Link>
@@ -271,7 +273,9 @@ export function BookingDetailPage() {
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {canRequestChanges ? (
               <Button asChild variant="outline" className="w-full sm:w-auto">
-                <Link to={`/bookings/${b.id}/modify`}>Modify booking</Link>
+                <Link to={orgHref(`bookings/${b.id}/modify`)}>
+                  Modify booking
+                </Link>
               </Button>
             ) : (
               <Button

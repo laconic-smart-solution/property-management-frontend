@@ -20,6 +20,7 @@ import {
   type ExplorePillTabDef,
 } from "@customer-app/features/explore/components/ExplorePillTabs";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 const FLOOR_STATUS_TABS: ExplorePillTabDef[] = [
   { value: "", label: "All" },
@@ -36,6 +37,7 @@ function floorTitle(displayName: string | undefined, floorNumber: number | undef
 }
 
 export function ExploreFloorsListPage() {
+  const { orgHref } = useCustomerOrganization();
   const [search, setSearch] = useState("");
   const [countryId, setCountryId] = useState<number | "all">("all");
   const [cityId, setCityId] = useState<number | "all">("all");
@@ -239,7 +241,9 @@ export function ExploreFloorsListPage() {
                 </p>
                 {canOpen ? (
                   <Button asChild size="sm" className="mt-3 w-full">
-                    <Link to={`/explore/floors/${id}`}>View units</Link>
+                    <Link to={orgHref(`explore/floors/${id}`)}>
+                      View units
+                    </Link>
                   </Button>
                 ) : (
                   <Button

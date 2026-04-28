@@ -1,4 +1,3 @@
-import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@repo/ui";
 import {
@@ -11,15 +10,10 @@ import {
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { toCustomerUserView } from "@customer-app/shared/lib/customer-user";
 import { useCustomerLeaseContractsPage } from "@customer-app/shared/queries/customer-lease-contract.query";
-
-const links = [
-  { to: "/profile/edit", label: "Edit profile" },
-  { to: "/profile/documents", label: "My documents" },
-  { to: "/profile/notifications", label: "Notification settings" },
-  { to: "/leases", label: "My leases" },
-] as const;
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 export function ProfilePage() {
+  const { orgHref } = useCustomerOrganization();
   const session = useAuthSession();
   const user = toCustomerUserView(session);
   const leasesQuery = useCustomerLeaseContractsPage(1, 8);
@@ -45,7 +39,7 @@ export function ProfilePage() {
       </div>
       <div className="rounded-2xl border border-border bg-card p-4">
         <p className="text-xs font-semibold uppercase text-muted-foreground">
-          Primary lease
+          Primary contract
         </p>
         {leasesQuery.isPending ? (
           <p className="mt-2 text-sm text-muted-foreground">Loading…</p>
@@ -64,12 +58,12 @@ export function ProfilePage() {
           </>
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">
-            No active lease contracts yet. Open{" "}
-            <span className="font-medium">My leases</span> for the full list.
+            No contracts yet. Open{" "}
+            <span className="font-medium">My contracts</span> for the full list.
           </p>
         )}
         <Button asChild variant="outline" size="sm" className="mt-3">
-          <Link to="/leases">View leases</Link>
+          <Link to={orgHref("leases")}>View contracts</Link>
         </Button>
       </div>
       {/* <ul className="overflow-hidden rounded-2xl border border-border bg-card">

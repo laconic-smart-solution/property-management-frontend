@@ -1,17 +1,18 @@
 import type { CustomerNotification } from "@customer-app/shared/types/customer-notification.types";
 
+/** Path segments after `/:organizationCode` for router `Link`s. */
 export function toNotificationTargetPath(n: CustomerNotification): string {
   const relatedType = (n.relatedEntityType ?? "").toUpperCase();
   if (relatedType.includes("BOOKING")) {
     const relatedId = n.relatedEntityId;
     if (typeof relatedId === "number" && Number.isFinite(relatedId)) {
-      return `/bookings/${relatedId}`;
+      return `bookings/${relatedId}`;
     }
     if (n.referenceId?.trim()) {
-      return `/bookings/${n.referenceId.trim()}`;
+      return `bookings/${n.referenceId.trim()}`;
     }
   }
-  return "/notifications";
+  return "notifications";
 }
 
 export function relativeTimeFromDateTime(dateTime: string | undefined): string {

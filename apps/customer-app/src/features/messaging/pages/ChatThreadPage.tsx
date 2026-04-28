@@ -12,6 +12,7 @@ import {
 } from "@repo/ui";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { useCustomerSupportChatMessages } from "@customer-app/shared/queries/customer-support-chat.query";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 function userIdToNumeric(userId: string | undefined): number {
   if (!userId) return 0;
@@ -25,6 +26,7 @@ function userIdToNumeric(userId: string | undefined): number {
 }
 
 export function ChatThreadPage() {
+  const { orgHref } = useCustomerOrganization();
   const { conversationId } = useParams();
   const roomId = conversationId?.trim() ?? "";
   const session = useAuthSession();
@@ -90,7 +92,7 @@ export function ChatThreadPage() {
     <div className="flex min-h-[70vh] min-w-0 flex-col rounded-2xl border border-border bg-card">
       <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
         <Button asChild variant="ghost" size="icon" className="shrink-0">
-          <Link to="/dashboard" aria-label="Back">
+          <Link to={orgHref("dashboard")} aria-label="Back">
             <ArrowLeft className="size-5" />
           </Link>
         </Button>

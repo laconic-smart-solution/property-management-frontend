@@ -4,16 +4,13 @@ import {
   buildExploreHydrationContext,
   exploreSpacesFromUnits,
 } from "@customer-app/features/explore/lib/explore-spaces";
+import { loadCustomerExploreCatalogRelations } from "@customer-app/features/explore/lib/customer-explore-catalog-load";
 import {
   buildCustomerExploreUnitFilter,
   customerExploreUnitsPageSize,
   type CustomerExploreUnitsFilters,
   type CustomerExploreUnitsScope,
 } from "@customer-app/features/explore/lib/customer-explore-unit-filter";
-import { prtyBuildingService } from "@property-management/shared/services/prty-building.service";
-import { prtyCityService } from "@property-management/shared/services/prty-city.service";
-import { prtyFloorService } from "@property-management/shared/services/prty-floor.service";
-import { prtyProjectService } from "@property-management/shared/services/prty-project.service";
 import { prtyUnitService } from "@property-management/shared/services/prty-unit.service";
 import { prtyUnitTypeService } from "@property-management/shared/services/prty-unit-type.service";
 import { customerExploreService } from "@customer-app/shared/services/customer-explore.service";
@@ -32,11 +29,8 @@ export function useExploreCatalogBundle() {
   return useQuery({
     queryKey: customerKeys.explore.catalogBundle(),
     queryFn: async () => {
-      const [floors, buildings, projects, cities, unitTypes] = await Promise.all([
-        prtyFloorService.getAll(),
-        prtyBuildingService.getAll(),
-        prtyProjectService.getAll(),
-        prtyCityService.getAll(),
+      const [{ floors, buildings, projects, cities }, unitTypes] = await Promise.all([
+        loadCustomerExploreCatalogRelations(),
         prtyUnitTypeService.getAll(),
       ]);
       return {
@@ -58,11 +52,8 @@ export function useLandingUnitsPreview() {
   return useQuery({
     queryKey: customerKeys.explore.landingPreview(LANDING_UNITS_PREVIEW),
     queryFn: async (): Promise<ExploreSpace[]> => {
-      const [floors, buildings, projects, cities, unitTypes] = await Promise.all([
-        prtyFloorService.getAll(),
-        prtyBuildingService.getAll(),
-        prtyProjectService.getAll(),
-        prtyCityService.getAll(),
+      const [{ floors, buildings, projects, cities }, unitTypes] = await Promise.all([
+        loadCustomerExploreCatalogRelations(),
         prtyUnitTypeService.getAll(),
       ]);
       const ctx = buildExploreHydrationContext(

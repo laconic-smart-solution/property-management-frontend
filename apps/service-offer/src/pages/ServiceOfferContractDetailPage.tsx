@@ -36,7 +36,10 @@ function contractSummaryLines(c: ServiceContractDto): { label: string; value: st
     { label: "Customer user id", value: String(c.customerUserId) },
     { label: "Service id", value: c.serviceId != null ? String(c.serviceId) : "—" },
     { label: "Entity type", value: c.entityType ?? "—" },
-    { label: "Entity id", value: String(c.entityId) },
+    {
+      label: "Entity id",
+      value: c.entityId != null ? String(c.entityId) : "—",
+    },
     { label: "Period", value: `${c.contractStartDate} → ${c.contractEndDate}` },
     { label: "Billing cycle", value: String(c.billingCycle) },
     { label: "Renewable", value: c.renew ? "Yes" : "No" },

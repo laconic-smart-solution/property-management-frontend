@@ -2,8 +2,10 @@ import { Link, useParams } from "react-router-dom";
 import { Button } from "@repo/ui";
 import { ExploreHubNav } from "@customer-app/features/explore/components/ExploreHubNav";
 import { ExploreUnitsPanel } from "@customer-app/features/explore/components/ExploreUnitsPanel";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 export function ExploreBuildingUnitsPage() {
+  const { orgHref } = useCustomerOrganization();
   const { buildingId } = useParams();
   const id = Number(buildingId);
 
@@ -28,7 +30,7 @@ export function ExploreBuildingUnitsPage() {
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link to="/explore/buildings">All buildings</Link>
+          <Link to={orgHref("explore/buildings")}>All buildings</Link>
         </Button>
       </div>
       <ExploreHubNav />

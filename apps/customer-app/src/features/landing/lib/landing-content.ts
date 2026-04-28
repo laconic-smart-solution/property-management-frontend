@@ -12,7 +12,7 @@ export const TENANT_CAPABILITY_GROUPS = [
       "Calendar scheduling & modifications",
       "Reservation history",
     ],
-    href: "/explore/units",
+    href: "explore/units",
     cta: "Explore spaces",
   },
   {
@@ -20,7 +20,7 @@ export const TENANT_CAPABILITY_GROUPS = [
     description:
       "See payment status, complete checkout, and download receipts from each booking — no separate billing area.",
     bullets: ["Invoice & pay from booking detail", "Payment status & receipts", "History via My bookings"],
-    href: "/bookings",
+    href: "bookings",
     cta: "My bookings",
   },
   {
@@ -28,7 +28,7 @@ export const TENANT_CAPABILITY_GROUPS = [
     description:
       "Submit requests from a lease, track status (pending, doing, resolved), and review history.",
     bullets: ["Lease-scoped requests", "Simple status tracking", "Request history per lease"],
-    href: "/leases",
+    href: "leases",
     cta: "My leases",
   },
   {
@@ -36,7 +36,7 @@ export const TENANT_CAPABILITY_GROUPS = [
     description:
       "Message property teams, receive booking and maintenance updates, and see announcements.",
     bullets: ["In-app messaging", "Email & booking alerts", "Announcements"],
-    href: "/messages",
+    href: "messages",
     cta: "Messages",
   },
   {
@@ -44,7 +44,7 @@ export const TENANT_CAPABILITY_GROUPS = [
     description:
       "Manage your profile, lease, documents, and notification preferences in one place.",
     bullets: ["Profile & lease", "Document storage", "Notification settings"],
-    href: "/profile",
+    href: "profile",
     cta: "Account",
   },
 ] as const;

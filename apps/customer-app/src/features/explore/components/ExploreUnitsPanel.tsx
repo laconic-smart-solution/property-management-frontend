@@ -30,6 +30,7 @@ import {
   useExploreUnitThumbnailMap,
   useExploreUnitsInfinite,
 } from "@customer-app/shared/queries/customer-explore.query";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 function availabilityDot(a: "available" | "limited" | "unavailable") {
   switch (a) {
@@ -64,6 +65,7 @@ export function ExploreUnitsPanel({
   scope,
   emptyHint,
 }: ExploreUnitsPanelProps) {
+  const { orgHref } = useCustomerOrganization();
   const [listingMode, setListingMode] =
     useState<CustomerExploreListingMode>("book");
   const [searchDraft, setSearchDraft] = useState("");
@@ -543,7 +545,7 @@ export function ExploreUnitsPanel({
                       size="sm"
                       className="gap-1 bg-[#E7AE59] text-white hover:bg-[#D49A42]"
                     >
-                      <Link to={`/explore/${u.id}`}>
+                      <Link to={orgHref(`explore/${u.id}`)}>
                         {listingMode === "rent" ? "View space" : "Book"}
                         <ArrowRight className="size-3" />
                       </Link>

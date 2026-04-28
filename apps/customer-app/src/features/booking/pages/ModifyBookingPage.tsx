@@ -38,6 +38,7 @@ import {
   useUpdateMyCustomerBooking,
 } from "@customer-app/shared/queries/customer-booking.query";
 import { useExploreSpace } from "@customer-app/shared/queries/customer-explore.query";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 /** Property unit id for explore APIs: prefer API `prtyUnitId`, else numeric `unitId` string. */
 function exploreUnitRouteId(booking: CustomerBooking | null): {
@@ -55,6 +56,7 @@ function exploreUnitRouteId(booking: CustomerBooking | null): {
 }
 
 export function ModifyBookingPage() {
+  const { orgHref } = useCustomerOrganization();
   const { bookingId } = useParams();
   const navigate = useNavigate();
   const bookingQuery = useMyCustomerBooking(bookingId, {
@@ -219,7 +221,7 @@ export function ModifyBookingPage() {
       });
       if (updated) {
         showToast.success({ title: "Booking updated" });
-        navigate(`/bookings/${updated.id}`);
+        navigate(orgHref(`bookings/${updated.id}`));
       }
     } catch (err: unknown) {
       showToast.error({
@@ -258,7 +260,7 @@ export function ModifyBookingPage() {
         size="sm"
         className="-ml-2 w-fit gap-1.5 text-muted-foreground hover:text-foreground"
       >
-        <Link to={`/bookings/${b.id}`}>
+        <Link to={orgHref(`bookings/${b.id}`)}>
           <ArrowLeft className="size-4" />
           Back to booking
         </Link>
@@ -504,7 +506,7 @@ export function ModifyBookingPage() {
             {updateMutation.isPending ? "Saving…" : "Save changes"}
           </Button>
           <Button asChild variant="outline" className="mt-2 w-full">
-            <Link to={`/bookings/${b.id}`}>Cancel</Link>
+            <Link to={orgHref(`bookings/${b.id}`)}>Cancel</Link>
           </Button>
         </div>
       </section>

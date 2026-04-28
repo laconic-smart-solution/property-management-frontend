@@ -1,6 +1,7 @@
 /**
- * Subset of tenant-management `tnnt-api.types` for `/api/tnnt/v1/contracts/*`.
- * Kept in customer-app so this app does not import the tenant module.
+ * Contract DTOs for customer app screens.
+ * Primary shape matches OpenAPI {@link ServiceContractDto} (`/api/v1/service-contracts/*`).
+ * Optional fields may appear from older payloads or server extensions.
  */
 
 export type TnntApiEnvelope<T> = {
@@ -21,10 +22,32 @@ export type LeaseContractStatusDto =
 
 export type TnntSortOrderDto = "ASC" | "DESC";
 
+/** OpenAPI `AdditionalFormValueDto` on service contracts. */
+export type ServiceContractAdditionalFormValueDto = {
+  id?: number;
+  inputId?: number;
+  fieldName?: string;
+  valueText?: string;
+};
+
+/** OpenAPI `ServiceContractDto` plus optional legacy / extended fields. */
 export type TnntLeaseContractDto = {
   id?: number;
   createdAt?: string;
   updatedAt?: string;
+  organizationId?: number;
+  customerUserId?: number;
+  serviceId?: number;
+  entityType?: string;
+  entityId?: number;
+  contractStartDate?: string;
+  contractEndDate?: string;
+  renew?: boolean;
+  billingCycle?: string;
+  cancellationNoticePeriod?: number;
+  additionalFormId?: number;
+  additionalFormValues?: ServiceContractAdditionalFormValueDto[];
+  /** Legacy or extended (not in base OpenAPI schema). */
   customerId?: number;
   unitId?: number;
   contractNumber?: string;
@@ -135,17 +158,17 @@ export type TnntPageResult<T> = {
   totalPages: number;
 };
 
+/** OpenAPI `ServiceContractFilter` for `POST /api/v1/service-contracts/pageable`. */
 export type TnntLeaseContractFilter = {
-  customerId?: number;
-  unitId?: number;
-  contractNumber?: string;
-  agreementType?: LeaseAgreementTypeDto;
-  status?: LeaseContractStatusDto;
-  agreementDate?: string;
-  leaseStartDate?: string;
-  leaseEndDate?: string;
+  organizationId?: number;
+  serviceId?: number;
+  /** Case-insensitive partial match on entity_type. */
+  entityType?: string;
+  entityId?: number;
+  customerUserId?: number;
 };
 
+/** OpenAPI `ServiceContractPageRequest`. */
 export type TnntLeaseContractPageRequest = {
   pageNumber: number;
   pageSize: number;

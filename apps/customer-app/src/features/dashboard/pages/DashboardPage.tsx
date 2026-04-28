@@ -16,6 +16,7 @@ import { toCustomerUserView } from "@customer-app/shared/lib/customer-user";
 import {
   leaseContractStatusLabel,
   leaseFormDataForContract,
+  leaseListSubtitle,
   leaseListTitle,
 } from "@customer-app/features/leases/lib/lease-contract-view";
 import { useMyCustomerBookings } from "@customer-app/shared/queries/customer-booking.query";
@@ -28,6 +29,7 @@ import {
   customerStatusLabel,
 } from "@customer-app/features/booking/lib/customer-booking-display";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -49,14 +51,14 @@ function customerStatusBadgeClass(status: CustomerBooking["status"]): string {
   }
 }
 
-const quickActions = [
-  { to: "/explore/units", label: "Book a space", icon: Plus },
-  { to: "/bookings", label: "My bookings", icon: Calendar },
-  { to: "/leases", label: "Leases & maintenance", icon: Wrench },
-  { to: "/messages", label: "Chat with support", icon: MessageSquare },
-] as const;
-
 export function DashboardPage() {
+  const { orgHref } = useCustomerOrganization();
+  const quickActions = [
+    { to: orgHref("explore/units"), label: "Book a space", icon: Plus },
+    { to: orgHref("bookings"), label: "My bookings", icon: Calendar },
+    { to: orgHref("leases"), label: "My contracts", icon: Wrench },
+    { to: orgHref("messages"), label: "Chat with support", icon: MessageSquare },
+  ] as const;
   const [detail, setDetail] = useState<CustomerAnnouncement | null>(null);
   const session = useAuthSession();
   const user = toCustomerUserView(session);
@@ -124,7 +126,9 @@ export function DashboardPage() {
             </p>
             <div className="mt-3 flex justify-end">
               <Button asChild size="sm" variant="default">
-                <Link to={`/bookings/${todayBooking.id}`}>View booking →</Link>
+                <Link to={orgHref(`bookings/${todayBooking.id}`)}>
+                  View booking →
+                </Link>
               </Button>
             </div>
           </div>
@@ -132,7 +136,7 @@ export function DashboardPage() {
           <p className="mt-4 text-sm text-muted-foreground">
             No booking today —{" "}
             <Link
-              to="/explore/floor-plan"
+              to={orgHref("explore/floor-plan")}
               className="font-medium text-primary underline-offset-4 hover:underline"
             >
               Book a space
@@ -169,7 +173,7 @@ export function DashboardPage() {
             Upcoming bookings
           </h2>
           <Link
-            to="/bookings"
+            to={orgHref("bookings")}
             className="text-xs font-medium text-primary hover:underline"
           >
             See all
@@ -214,7 +218,7 @@ export function DashboardPage() {
               Announcements
             </h2>
             <Link
-              to="/notifications?tab=announcements"
+              to={`${orgHref("notifications")}?tab=announcements`}
               className="text-xs font-medium text-[#E7AE59] hover:underline"
             >
               See all →
@@ -261,7 +265,7 @@ export function DashboardPage() {
           <p className="mt-1 text-2xl font-semibold">{bookings.length}</p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-xs text-muted-foreground">Lease</p>
+          <p className="text-xs text-muted-foreground">Contract</p>
           {leasesQuery.isPending ? (
             <p className="mt-1 text-sm text-muted-foreground">Loading…</p>
           ) : leasesQuery.data?.data?.[0] ? (
@@ -270,21 +274,21 @@ export function DashboardPage() {
                 {leaseListTitle(leasesQuery.data.data[0])}
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                {leaseContractStatusLabel(leasesQuery.data.data[0].status)}
-                {leasesQuery.data.data[0].unitId != null
-                  ? ` · Unit #${leasesQuery.data.data[0].unitId}`
-                  : ""}
                 {(() => {
-                  const fd = leaseFormDataForContract(leasesQuery.data.data[0]);
-                  return fd?.premises?.usePurpose
-                    ? ` · ${fd.premises.usePurpose === "COMMERCIAL" ? "Commercial" : "Residential"}`
-                    : "";
+                  const c = leasesQuery.data.data[0];
+                  const fd = leaseFormDataForContract(c);
+                  return [
+                    c.status ? leaseContractStatusLabel(c.status) : null,
+                    leaseListSubtitle(c, fd),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
                 })()}
               </p>
             </>
           ) : (
             <p className="mt-1 text-sm text-muted-foreground">
-              No lease on file
+              No contract on file
             </p>
           )}
         </div>

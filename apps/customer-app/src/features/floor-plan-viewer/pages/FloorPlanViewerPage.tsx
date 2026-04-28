@@ -7,8 +7,10 @@ import { clusterBlocksByUnit, clusterUnitId } from "../lib/group-units";
 import { usePrtyFloorCatalog } from "../hooks/use-prty-floor-catalog";
 import type { BookingRequest } from "../types";
 import { useSubmitCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 export function FloorPlanViewerPage() {
+  const { orgHref } = useCustomerOrganization();
   const { floorId } = useParams();
   const navigate = useNavigate();
   const { floors, facilities, loading, error, reload } = usePrtyFloorCatalog();
@@ -17,9 +19,9 @@ export function FloorPlanViewerPage() {
   useEffect(() => {
     if (!floorId || floors.length === 0) return;
     if (!floors.some((f) => f.id === floorId)) {
-      navigate("/explore/floors", { replace: true });
+      navigate(orgHref("explore/floors"), { replace: true });
     }
-  }, [floorId, floors, navigate]);
+  }, [floorId, floors, navigate, orgHref]);
 
   const floor = useMemo(() => floors.find((f) => f.id === floorId), [floors, floorId]);
 
@@ -108,12 +110,14 @@ export function FloorPlanViewerPage() {
           needApproval: b.need_approval,
           currencyCode: "THB",
         });
-        navigate(`/bookings/${result.id}/confirmation`, { state: { booking: result } });
+        navigate(orgHref(`bookings/${result.id}/confirmation`), {
+          state: { booking: result },
+        });
       } catch {
         /* Error toast: CustomerQueryProvider default mutation onError */
       }
     },
-    [navigate, submitBooking],
+    [navigate, orgHref, submitBooking],
   );
 
   if (loading && floors.length === 0) {
@@ -154,7 +158,7 @@ export function FloorPlanViewerPage() {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <Button asChild variant="outline" size="sm">
-          <Link to="/explore/floors">Back to floors</Link>
+          <Link to={orgHref("explore/floors")}>Back to floors</Link>
         </Button>
       </div>
 
@@ -229,7 +233,11 @@ export function FloorPlanViewerPage() {
                   <div className="mt-auto">
                     {unit.prtyUnitId != null ? (
                       <Button asChild size="sm" className="w-full sm:w-auto">
-                        <Link to={`/explore/${String(unit.prtyUnitId)}`}>Open booking</Link>
+                        <Link
+                          to={orgHref(`explore/${String(unit.prtyUnitId)}`)}
+                        >
+                          Open booking
+                        </Link>
                       </Button>
                     ) : (
                       <Button size="sm" variant="secondary" className="w-full sm:w-auto" disabled>

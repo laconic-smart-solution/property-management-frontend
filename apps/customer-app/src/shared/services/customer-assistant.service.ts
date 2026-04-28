@@ -1,12 +1,12 @@
 import axios from "axios";
 import { getAccessToken } from "@repo/auth-shared";
-import { attachOrganizationIdInterceptor } from "@repo/auth-ui";
 import { appEnv } from "@repo/config/public-env";
 import type {
   CustomerAssistantEnvelope,
   CustomerAssistantRequest,
   CustomerAssistantResponse,
 } from "@customer-app/shared/types/customer-assistant.types";
+import { attachCustomerOrganizationIdInterceptor } from "@customer-app/shared/lib/customer-org-header";
 
 const bookingAssistantClient = axios.create({
   baseURL: `${appEnv.bookingsApiOrigin}/api/v1/bookings`,
@@ -22,7 +22,7 @@ bookingAssistantClient.interceptors.request.use((config) => {
   return config;
 });
 
-attachOrganizationIdInterceptor(bookingAssistantClient);
+attachCustomerOrganizationIdInterceptor(bookingAssistantClient);
 
 export const customerAssistantService = {
   askBookingAssistant: async (

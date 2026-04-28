@@ -27,6 +27,8 @@ import {
 import { organizationService } from "@/shared/services/organization.service";
 import type { OrganizationDto } from "@/shared/types/organization.types";
 import { OrganizationManagementDialog } from "@/features/organizations/OrganizationManagementDialog";
+import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 
 function errMsg(e: unknown): string {
   if (e instanceof AxiosError) {
@@ -205,6 +207,8 @@ export function OrganizationSidebarSection({
     return readOrganizationIdFromCookie() ?? "";
   });
 
+  const navigate = useNavigate();
+
   const loadOrgs = useCallback(async () => {
     setLoading(true);
     try {
@@ -241,6 +245,7 @@ export function OrganizationSidebarSection({
   const onPick = (id: string) => {
     setSelected(id);
     if (id) writeOrganizationIdToCookie(id);
+    navigate(0);
   };
 
   const onRemoved = (id: number) => {

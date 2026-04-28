@@ -3,13 +3,17 @@ import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { Button, Form, FormTextInput } from "@repo/ui";
 import { Loader2 } from "lucide-react";
+import { useAuthJoinPath } from "../hooks/useAuthJoinPath";
 import { useSignUp } from "../hooks/useSignUp";
 import {
   signUpFormSchema,
   type SignUpFormValues,
 } from "../schemas/sign-up-form.schema";
+import { useRouteOrganizationCode } from "../hooks/useRouteOrganizationCode";
 
 export function SignUpPage() {
+  const join = useAuthJoinPath();
+  const routeOrgCode = useRouteOrganizationCode();
   const { mutate, isPending, error, clearError } = useSignUp();
   const form = useForm<SignUpFormValues>({
     resolver: zodResolver(signUpFormSchema),
@@ -122,7 +126,7 @@ export function SignUpPage() {
           Already have an account?{" "}
           <Link
             className="text-primary underline underline-offset-2"
-            to="/login"
+            to={join(`/${routeOrgCode}/login`)}
           >
             Sign in
           </Link>

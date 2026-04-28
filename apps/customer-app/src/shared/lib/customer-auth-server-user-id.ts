@@ -23,3 +23,17 @@ export function resolveAuthServerUserId(session: AuthSession | null): string {
   if (fromToken) return fromToken;
   return String(session?.user?.id ?? "").trim();
 }
+
+/**
+ * App user id (integer) for filters like `ServiceContractFilter.customerUserId`.
+ * Uses `session.user.id` from `/users/auth/...` — not JWT `sub` (often a Keycloak UUID).
+ */
+export function resolveCustomerNumericUserId(
+  session: AuthSession | null,
+): number | null {
+  const raw = String(session?.user?.id ?? "").trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) return null;
+  return n;
+}

@@ -9,8 +9,10 @@ import {
   formatSlotsRange,
 } from "@customer-app/features/booking/lib/customer-booking-display";
 import { useMyCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 export function BookingConfirmationPage() {
+  const { orgHref } = useCustomerOrganization();
   const { bookingId } = useParams();
   const bookingQuery = useMyCustomerBooking(bookingId);
   const booking = bookingQuery.data ?? null;
@@ -44,7 +46,7 @@ export function BookingConfirmationPage() {
           {error ?? "We couldn't load this booking."}
         </p>
         <Button asChild className="mt-6">
-          <Link to="/bookings">Go to my bookings</Link>
+          <Link to={orgHref("bookings")}>Go to my bookings</Link>
         </Button>
       </div>
     );
@@ -220,10 +222,10 @@ export function BookingConfirmationPage() {
           asChild
           className="h-11 w-full bg-[#E7AE59] text-white hover:bg-[#D49A42]"
         >
-          <Link to="/bookings">View my bookings</Link>
+          <Link to={orgHref("bookings")}>View my bookings</Link>
         </Button>
         <Button asChild variant="outline" className="h-11 w-full">
-          <Link to="/explore/floor-plan">Book another space</Link>
+          <Link to={orgHref("explore/floor-plan")}>Book another space</Link>
         </Button>
       </div>
 
