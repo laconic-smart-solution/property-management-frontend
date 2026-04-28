@@ -11,6 +11,7 @@ import {
 } from "@/shared/api/lily-tax-invoice-api";
 import {
   formatTaxInvoiceEntitySummary,
+  isTaxInvoiceEditableStatus,
   isTaxInvoiceEntityType,
   TAX_INVOICE_ENTITY_TYPE_LABEL,
   taxInvoiceEntityBadgeClass,
@@ -35,7 +36,7 @@ import {
   showToast,
   cn,
 } from "@repo/ui";
-import { Eye, MoreVertical, RefreshCw } from "lucide-react";
+import { Eye, MoreVertical, Pencil, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
 
 function statusBadgeClass(status: string | null | undefined) {
@@ -306,6 +307,16 @@ export function BillingInvoicesPage() {
                           View detail
                         </Link>
                       </DropdownMenuItem>
+                      {isTaxInvoiceEditableStatus(row.status) ? (
+                        <DropdownMenuItem asChild>
+                          <Link
+                            to={`/billing/tax-invoice/new?${new URLSearchParams({ draftId: String(row.id) }).toString()}`}
+                          >
+                            <Pencil className="size-4" />
+                            Edit
+                          </Link>
+                        </DropdownMenuItem>
+                      ) : null}
                       <DropdownMenuItem onSelect={() => openStatusModal(row)}>
                         <RefreshCw className="size-4" />
                         Change status
@@ -329,9 +340,9 @@ export function BillingInvoicesPage() {
           title="Tax invoices"
           description="Lily e‑tax invoices linked to a customer booking or a service offer (entityType + entityId)."
         />
-        <Button asChild className="shrink-0">
+        {/* <Button asChild className="shrink-0">
           <Link to="/billing/tax-invoice/new">Create tax invoice</Link>
-        </Button>
+        </Button> */}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">Source:</span>

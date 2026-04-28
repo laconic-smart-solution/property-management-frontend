@@ -16,6 +16,7 @@ import { PaymentProofImage } from "@/pages/billing/PaymentProofImage";
 import { mapTaxInvoiceDetailToFormValues } from "@/pages/billing/tax-invoice-detail-mapper";
 import {
   formatTaxInvoiceEntitySummary,
+  isTaxInvoiceEditableStatus,
   isTaxInvoiceEntityType,
   TAX_INVOICE_ENTITY_TYPE_LABEL,
 } from "@/pages/billing/tax-invoice-entity";
@@ -36,7 +37,7 @@ import {
   TabsTrigger,
   useForm,
 } from "@repo/ui";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Pencil } from "lucide-react";
 
 function statusBadgeClass(status: string | null | undefined) {
   const s = status ?? "";
@@ -342,12 +343,22 @@ export function TaxInvoiceDetailPage() {
           title="Tax invoice"
           description="Read-only view — same layout as the issued document preview in the wizard."
         />
-        <Button asChild variant="outline" className="shrink-0">
-          <Link to="/billing">
-            <ArrowLeft className="size-4" />
-            Back to list
-          </Link>
-        </Button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {isTaxInvoiceEditableStatus(detail.status) ? (
+            <Button asChild variant="default" className="shrink-0">
+              <Link to={`/billing/tax-invoice/new?draftId=${detail.id}`}>
+                <Pencil className="size-4" />
+                Edit
+              </Link>
+            </Button>
+          ) : null}
+          <Button asChild variant="outline" className="shrink-0">
+            <Link to="/billing">
+              <ArrowLeft className="size-4" />
+              Back to list
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">

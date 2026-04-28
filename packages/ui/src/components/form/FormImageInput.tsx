@@ -50,6 +50,10 @@ type ImageDropzoneBodyProps = {
   /** Shown when `file` is empty (e.g. after upload stored the URL elsewhere). */
   remoteUrl?: string | null;
   onClearRemote?: () => void;
+  /**
+   * When set, used instead of a raw {@code <img src>} for {@link remoteUrl} (e.g. JWT-protected file API URLs).
+   */
+  renderRemotePreview?: (remoteUrl: string) => ReactNode;
 };
 
 function ImageDropzoneBody({
@@ -63,6 +67,7 @@ function ImageDropzoneBody({
   onValidationError,
   remoteUrl,
   onClearRemote,
+  renderRemotePreview,
 }: ImageDropzoneBodyProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -183,11 +188,15 @@ function ImageDropzoneBody({
           </div>
         ) : hasRemotePreview ? (
           <div className="relative w-full max-w-full">
-            <img
-              src={remote}
-              alt=""
-              className="mx-auto max-h-40 w-auto max-w-full rounded-md object-contain"
-            />
+            {renderRemotePreview ? (
+              renderRemotePreview(remote)
+            ) : (
+              <img
+                src={remote}
+                alt=""
+                className="mx-auto max-h-40 w-auto max-w-full rounded-md object-contain"
+              />
+            )}
             {!disabled && onClearRemote ? (
               <Button
                 type="button"
@@ -251,6 +260,8 @@ export type FormImageInputProps<T extends FieldValues> = {
   remoteUrl?: string | null;
   /** Clears `remoteUrl` in parent state when user removes the preview. */
   onClearRemote?: () => void;
+  /** See {@link ImageDropzoneBodyProps.renderRemotePreview}. */
+  renderRemotePreview?: (remoteUrl: string) => ReactNode;
 };
 
 export function FormImageInput<T extends FieldValues>({
@@ -266,6 +277,7 @@ export function FormImageInput<T extends FieldValues>({
   required,
   remoteUrl,
   onClearRemote,
+  renderRemotePreview,
 }: FormImageInputProps<T>) {
   const id = useId();
 
@@ -292,6 +304,7 @@ export function FormImageInput<T extends FieldValues>({
               dropzoneClassName={dropzoneClassName}
               remoteUrl={remoteUrl}
               onClearRemote={onClearRemote}
+              renderRemotePreview={renderRemotePreview}
               onValidationError={(msg) => {
                 if (msg) {
                   form.setError(name, { type: "validate", message: msg });

@@ -25,7 +25,8 @@ export const TAX_INVOICE_STEP_META: { title: string; description: string }[] = [
   },
   {
     title: "Remarks & signatures",
-    description: "Withholding / bank notes, signature dates, footer",
+    description:
+      "Required: withholding / bank notes, all signature dates, template revision",
   },
 ];
 

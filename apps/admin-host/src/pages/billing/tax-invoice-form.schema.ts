@@ -67,24 +67,32 @@ const documentSchema = z.object({
 });
 
 const remarksSchema = z.object({
-  withholdingTaxNoteTh: z.string().optional(),
-  withholdingTaxNoteEn: z.string().optional(),
-  paymentInstructionTh: z.string().optional(),
-  bankAccountDetails: z.string().optional(),
+  withholdingTaxNoteTh: z
+    .string()
+    .min(1, "Withholding tax note (Thai) is required"),
+  withholdingTaxNoteEn: z
+    .string()
+    .min(1, "Withholding tax note (English) is required"),
+  paymentInstructionTh: z
+    .string()
+    .min(1, "Payment instruction (Thai) is required"),
+  bankAccountDetails: z.string().min(1, "Bank account details are required"),
 });
 
 const signaturesSchema = z.object({
-  customerDate: z.string().optional(),
-  receivedByDate: z.string().optional(),
-  accountantDate: z.string().optional(),
-  approvedByDate: z.string().optional(),
-  approvedBySignatureUrl: z.string().optional(),
+  customerDate: dmy,
+  receivedByDate: dmy,
+  accountantDate: dmy,
+  approvedByDate: dmy,
 });
 
 export const taxInvoiceFormSchema = z.object({
   /** Polymorphic link sent on draft/submit (`TaxInvoiceDraftSaveRequest`). */
   entityType: z.enum(["CUSTOMER_BOOKING", "SERVICE_OFFER"]),
-  entityId: z.coerce.number().int().positive({ message: "Entity id must be a positive number" }),
+  entityId: z.coerce
+    .number()
+    .int()
+    .positive({ message: "Entity id must be a positive number" }),
   seller: sellerSchema,
   customer: customerSchema,
   document: documentSchema,
@@ -98,7 +106,7 @@ export const taxInvoiceFormSchema = z.object({
   grandTotal: z.coerce.number().min(0),
   remarks: remarksSchema,
   signatures: signaturesSchema,
-  templateRevision: z.string().optional(),
+  templateRevision: z.string().min(1, "Template revision is required"),
 });
 
 export type TaxInvoiceFormValues = z.infer<typeof taxInvoiceFormSchema>;
