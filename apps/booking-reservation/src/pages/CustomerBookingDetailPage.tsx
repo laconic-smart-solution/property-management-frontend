@@ -1,8 +1,13 @@
+import { getAccessToken, readSessionFromCookies } from "@repo/auth-shared";
+import { appEnv } from "@repo/config/public-env";
+import { DocumentManager } from "@repo/document-manager";
 import { Button } from "@repo/ui";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
 import { Building2, FileText, UserRound } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import { getBookingTaxInvoices, type TaxInvoiceListItem } from "../shared/api/lily-tax-invoice-api";
 import { bookingService } from "../shared/services/booking.service";
 import type { CustomerBooking, CustomerBookingStatus } from "../shared/types/booking.types";
 
@@ -49,6 +54,13 @@ export function CustomerBookingDetailPage() {
   const [booking, setBooking] = useState<CustomerBooking | null>(stateBooking);
   const [loading, setLoading] = useState(stateBooking == null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [invoiceRows, setInvoiceRows] = useState<TaxInvoiceListItem[]>([]);
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const documentUploadedBy = useMemo(() => {
+    const u = readSessionFromCookies()?.user;
+    return u?.name?.trim() || u?.email?.trim() || "";
+  }, []);
 
   useEffect(() => {
     if (!bookingId) return;
@@ -67,6 +79,32 @@ export function CustomerBookingDetailPage() {
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bookingId]);
+
+  useEffect(() => {
+    const n = Number(bookingId);
+    if (!Number.isFinite(n) || n <= 0) {
+      setInvoiceRows([]);
+      return;
+    }
+    let cancelled = false;
+    setInvoiceLoading(true);
+    setInvoiceError(null);
+    void getBookingTaxInvoices(n)
+      .then((rows) => {
+        if (cancelled) return;
+        setInvoiceRows(rows);
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setInvoiceError(extractApiErrorMessage(e));
+      })
+      .finally(() => {
+        if (!cancelled) setInvoiceLoading(false);
       });
     return () => {
       cancelled = true;
@@ -201,6 +239,89 @@ export function CustomerBookingDetailPage() {
           </div>
         </section>
       </div>
+
+      <Tabs defaultValue="documents" className="w-full">
+        <TabsList className="inline-flex h-auto w-full max-w-md justify-start gap-1 rounded-lg border border-border bg-muted/40 p-1 sm:w-auto">
+          <TabsTrigger
+            value="documents"
+            className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+          >
+            Documents
+          </TabsTrigger>
+          <TabsTrigger
+            value="invoices"
+            className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+          >
+            Invoices
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="documents" className="mt-4 focus-visible:ring-0">
+          <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
+            <DocumentManager
+              entityType="CUSTOMER_BOOKING"
+              entityId={Number(booking.id)}
+              title="Booking documents"
+              uploadedBy={documentUploadedBy}
+              prtyApiOrigin={appEnv.prtyApiOrigin}
+              getAccessToken={() => getAccessToken() ?? undefined}
+              paginationPageParam="bookDocPage"
+              paginationPageSizeParam="bookDocPageSize"
+            />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="invoices" className="mt-4 focus-visible:ring-0">
+          <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
+            {invoiceLoading ? (
+              <p className="text-sm text-stone-500">Loading invoices...</p>
+            ) : invoiceError ? (
+              <p className="text-sm text-red-700">{invoiceError}</p>
+            ) : invoiceRows.length === 0 ? (
+              <p className="text-sm text-stone-500">No invoices for this booking.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-muted-foreground">
+                      <th className="px-3 py-2">Invoice #</th>
+                      <th className="px-3 py-2">Date</th>
+                      <th className="px-3 py-2">Customer</th>
+                      <th className="px-3 py-2">Amount</th>
+                      <th className="px-3 py-2">Status</th>
+                      <th className="px-3 py-2 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoiceRows.map((row) => (
+                      <tr key={row.id} className="border-b">
+                        <td className="px-3 py-2 font-medium">
+                          {row.taxInvoiceNumber?.trim() || `#${row.id}`}
+                        </td>
+                        <td className="px-3 py-2">{row.documentDate || "-"}</td>
+                        <td className="px-3 py-2">{row.customerName || "-"}</td>
+                        <td className="px-3 py-2">
+                          {typeof row.grandTotal === "number"
+                            ? `฿${row.grandTotal.toLocaleString()}`
+                            : row.grandTotal ?? "-"}
+                        </td>
+                        <td className="px-3 py-2">{row.status || "-"}</td>
+                        <td className="px-3 py-2 text-right">
+                          <Button variant="outline" size="sm" asChild>
+                            <Link to={`/billing/tax-invoice/${row.id}`}>
+                              View detail
+                            </Link>
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

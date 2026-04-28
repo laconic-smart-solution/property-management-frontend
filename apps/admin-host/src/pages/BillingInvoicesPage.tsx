@@ -10,7 +10,9 @@ import {
   RECEIPT_GENERATE_FIXED_FOOTER_LABEL,
 } from "@/shared/api/lily-receipt-api";
 import {
+  getTaxInvoiceSummary,
   type TaxInvoiceListItem,
+  type TaxInvoiceSummary,
   type TaxInvoiceStatusValue,
   TAX_INVOICE_STATUS_DESCRIPTIONS,
   TAX_INVOICE_STATUS_OPTIONS,
@@ -136,6 +138,7 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
 
 export function BillingInvoicesPage() {
   const [rows, setRows] = useState<TaxInvoiceListItem[]>([]);
+  const [summary, setSummary] = useState<TaxInvoiceSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -150,6 +153,7 @@ export function BillingInvoicesPage() {
   const [sourceFilter, setSourceFilter] = useState<
     "all" | TaxInvoiceEntityType
   >("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | TaxInvoiceStatusValue>("all");
   /** Lily receipt id per tax invoice id (`null` = none). Filled after `/receipts/by-invoice/{id}` checks. */
   const [receiptIdByInvoiceId, setReceiptIdByInvoiceId] = useState<
     Record<number, number | null>
@@ -167,22 +171,27 @@ export function BillingInvoicesPage() {
         setLoading(true);
       }
       setError(null);
-      const { data, meta } = await postTaxInvoicesPageable({
-        pageNumber: page,
-        pageSize,
-        sortBy: "documentDate",
-        sortOrder: "DESC",
-        filter: {
-          ...(sourceFilter !== "all" ? { entityType: sourceFilter } : {}),
-        },
-      });
+      const [{ data, meta }, summaryData] = await Promise.all([
+        postTaxInvoicesPageable({
+          pageNumber: page,
+          pageSize,
+          sortBy: "documentDate",
+          sortOrder: "DESC",
+          filter: {
+            ...(sourceFilter !== "all" ? { entityType: sourceFilter } : {}),
+            ...(statusFilter !== "all" ? { status: statusFilter } : {}),
+          },
+        }),
+        getTaxInvoiceSummary(),
+      ]);
       setRows(data);
+      setSummary(summaryData);
       setTotalPages(Math.max(1, Number(meta?.totalPages ?? 1)));
       if (!silent) {
         setLoading(false);
       }
     },
-    [page, pageSize, sourceFilter],
+    [page, pageSize, sourceFilter, statusFilter],
   );
 
   useEffect(() => {
@@ -204,7 +213,7 @@ export function BillingInvoicesPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [sourceFilter]);
+  }, [sourceFilter, statusFilter]);
 
   useEffect(() => {
     if (rows.length === 0) {
@@ -580,19 +589,41 @@ export function BillingInvoicesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeader
-          breadcrumbs={[{ label: "Billing & Payment" }]}
-          title="Tax invoices"
-          description="Lily e‑tax invoices linked to a customer booking or a service offer (entityType + entityId)."
-        />
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <Button asChild variant="outline" size="sm">
-            <Link to="/billing/tax-invoice/new">New tax invoice</Link>
-          </Button>
-          <Button asChild size="sm">
-            <Link to="/billing/receipt/new">New invoice & receipt</Link>
-          </Button>
+      <PageHeader
+        breadcrumbs={[{ label: "Billing & Payment" }]}
+        title="Tax invoices"
+        description="Lily e‑tax invoices linked to a customer booking or a service offer (entityType + entityId)."
+      />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-xl border border-stone-200 bg-white px-5 py-4">
+          <p className="text-xs font-medium text-stone-500">Total invoices</p>
+          <p className="mt-1 text-2xl font-semibold text-stone-900">
+            {summary?.totalInvoices ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-orange-200 bg-orange-50/50 px-5 py-4">
+          <div className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-orange-500" />
+            <p className="text-xs font-medium text-orange-700">Pending</p>
+          </div>
+          <p className="mt-1 text-2xl font-semibold text-orange-900">
+            {summary?.pending ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 px-5 py-4">
+          <div className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-emerald-500" />
+            <p className="text-xs font-medium text-emerald-700">Paid</p>
+          </div>
+          <p className="mt-1 text-2xl font-semibold text-emerald-900">
+            {summary?.paid ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4">
+          <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
+          <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
+            {formatMoneyThb(summary?.revenue)}
+          </p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -608,6 +639,22 @@ export function BillingInvoicesPage() {
           <option value="all">All sources</option>
           <option value="CUSTOMER_BOOKING">Customer booking</option>
           <option value="SERVICE_OFFER">Service offer</option>
+        </select>
+        <span className="ml-3 text-sm text-muted-foreground">Status:</span>
+        <select
+          className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
+          value={statusFilter}
+          onChange={(e) =>
+            setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue)
+          }
+          aria-label="Filter by invoice status"
+        >
+          <option value="all">All statuses</option>
+          {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
         </select>
       </div>
       <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
