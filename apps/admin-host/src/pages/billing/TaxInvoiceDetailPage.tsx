@@ -20,6 +20,10 @@ import {
   isTaxInvoiceEntityType,
   TAX_INVOICE_ENTITY_TYPE_LABEL,
 } from "@/pages/billing/tax-invoice-entity";
+import {
+  isReceiptDocumentTitle,
+  taxInvoiceDraftEditorPath,
+} from "@/pages/billing/tax-invoice-document-kind";
 import { InvoicePreview } from "@/features/billing/component/Invoice";
 import { PageHeader } from "@/components/shell/PageHeader";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
@@ -334,19 +338,25 @@ export function TaxInvoiceDetailPage() {
 
   const titleNo =
     detail.document?.taxInvoiceNumber?.trim() || `Tax invoice #${detail.id}`;
+  const detailIsReceipt = isReceiptDocumentTitle(detail.document?.documentTitleEn);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <PageHeader
           breadcrumbs={[{ label: "Billing & Payment" }, { label: titleNo }]}
-          title="Tax invoice"
+          title={detailIsReceipt ? "Invoice & receipt" : "Tax invoice"}
           description="Read-only view — same layout as the issued document preview in the wizard."
         />
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {isTaxInvoiceEditableStatus(detail.status) ? (
             <Button asChild variant="default" className="shrink-0">
-              <Link to={`/billing/tax-invoice/new?draftId=${detail.id}`}>
+              <Link
+                to={taxInvoiceDraftEditorPath({
+                  id: detail.id,
+                  documentTitleEn: detail.document?.documentTitleEn,
+                })}
+              >
                 <Pencil className="size-4" />
                 Edit
               </Link>

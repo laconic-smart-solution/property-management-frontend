@@ -2,6 +2,11 @@ import type { TaxInvoiceDetail } from "@/shared/api/lily-tax-invoice-api";
 import { getTaxInvoiceFormDefaults } from "@/pages/billing/tax-invoice-form.defaults";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { isTaxInvoiceEntityType, type TaxInvoiceEntityType } from "@/pages/billing/tax-invoice-entity";
+import {
+  applyLockedDocumentTitles,
+  isReceiptDocumentTitle,
+  type TaxInvoiceDocumentKind,
+} from "@/pages/billing/tax-invoice-document-kind";
 
 function str(v: unknown): string {
   if (v == null) return "";
@@ -54,9 +59,16 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
         ? detail.bookingId
         : 0;
 
+  const docKind: TaxInvoiceDocumentKind = isReceiptDocumentTitle(
+    str(detail.document?.documentTitleEn),
+  )
+    ? "receipt"
+    : "invoice";
+
   const defaults = getTaxInvoiceFormDefaults({
     entityType: resolvedEntityType,
     entityId: resolvedEntityId > 0 ? resolvedEntityId : undefined,
+    documentKind: docKind,
   });
 
   const seller = {
@@ -126,27 +138,30 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
 
   const signatureDates = document.documentDate;
 
-  return {
-    entityType: resolvedEntityType,
-    entityId: resolvedEntityId > 0 ? resolvedEntityId : defaults.entityId,
-    seller,
-    customer,
-    document,
-    items,
-    discount: num(detail.discount, 0),
-    vatPercent: num(detail.vatPercent, 0),
-    subtotal: num(detail.subtotal, 0),
-    beforeVat: num(detail.beforeVat, 0),
-    vatAmount: num(detail.vatAmount, 0),
-    grandTotal: num(detail.grandTotal, 0),
-    remarks,
-    signatures: {
-      customerDate: signatureDates,
-      receivedByDate: signatureDates,
-      accountantDate: signatureDates,
-      approvedByDate: signatureDates,
+  return applyLockedDocumentTitles(
+    {
+      entityType: resolvedEntityType,
+      entityId: resolvedEntityId > 0 ? resolvedEntityId : defaults.entityId,
+      seller,
+      customer,
+      document,
+      items,
+      discount: num(detail.discount, 0),
+      vatPercent: num(detail.vatPercent, 0),
+      subtotal: num(detail.subtotal, 0),
+      beforeVat: num(detail.beforeVat, 0),
+      vatAmount: num(detail.vatAmount, 0),
+      grandTotal: num(detail.grandTotal, 0),
+      remarks,
+      signatures: {
+        customerDate: signatureDates,
+        receivedByDate: docKind === "receipt" ? signatureDates : "",
+        accountantDate: signatureDates,
+        approvedByDate: signatureDates,
+      },
+      templateRevision:
+        str(detail.templateRevision) || defaults.templateRevision,
     },
-    templateRevision:
-      str(detail.templateRevision) || defaults.templateRevision,
-  };
+    docKind,
+  );
 }

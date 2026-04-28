@@ -2,6 +2,10 @@ import { todayDmyString } from "@repo/ui";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
 import { suggestTaxInvoiceNumber } from "./tax-invoice-number";
 import type { TaxInvoiceEntityType } from "./tax-invoice-entity";
+import {
+  type TaxInvoiceDocumentKind,
+  taxInvoiceTitlesForKind,
+} from "./tax-invoice-document-kind";
 
 export function getTaxInvoiceFormDefaults(overrides?: {
   linkedBookingReference?: string | null;
@@ -9,6 +13,8 @@ export function getTaxInvoiceFormDefaults(overrides?: {
   entityType?: TaxInvoiceEntityType;
   /** Omit or ≤0 when the user must choose an entity in the form. */
   entityId?: number;
+  /** Invoice-only vs combined invoice & receipt (sets fixed document titles). */
+  documentKind?: TaxInvoiceDocumentKind;
 }): TaxInvoiceFormValues {
   const linkedBookingReference =
     overrides?.linkedBookingReference?.trim() || "";
@@ -19,6 +25,8 @@ export function getTaxInvoiceFormDefaults(overrides?: {
     overrides?.entityId != null && overrides.entityId > 0
       ? overrides.entityId
       : 0;
+  const documentKind: TaxInvoiceDocumentKind = overrides?.documentKind ?? "invoice";
+  const docTitles = taxInvoiceTitlesForKind(documentKind);
 
   return {
     entityType,
@@ -44,8 +52,8 @@ export function getTaxInvoiceFormDefaults(overrides?: {
       customerUserId: undefined,
     },
     document: {
-      documentTitleTh: "ต้นฉบับใบกำกับภาษี/ใบเสร็จรับเงิน",
-      documentTitleEn: "ORIGINAL INVOICE",
+      documentTitleTh: docTitles.documentTitleTh,
+      documentTitleEn: docTitles.documentTitleEn,
       documentDate,
       taxInvoiceNumber: suggestTaxInvoiceNumber({
         documentDateDmy: documentDate,
@@ -85,7 +93,7 @@ export function getTaxInvoiceFormDefaults(overrides?: {
     },
     signatures: {
       customerDate: documentDate,
-      receivedByDate: documentDate,
+      receivedByDate: documentKind === "receipt" ? documentDate : "",
       accountantDate: documentDate,
       approvedByDate: documentDate,
     },

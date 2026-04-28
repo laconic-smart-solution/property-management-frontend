@@ -31,6 +31,8 @@ export type TaxInvoiceListItem = {
   organizationId: number | null;
   entityType?: string | null;
   entityId?: number | null;
+  /** English document title when returned by Lily (e.g. for receipt vs invoice in the list). */
+  documentTitleEn?: string | null;
 };
 
 export type TaxInvoiceListPageableBody = {
