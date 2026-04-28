@@ -16,6 +16,17 @@ function formatThaiTaxIdDisplay(raw: string): string {
   return `${d.slice(0, 1)}-${d.slice(1, 5)}-${d.slice(5, 10)}-${d.slice(10, 12)}-${d.slice(12, 13)}`;
 }
 
+function formatReceivedAtFromIso(iso: string | null | undefined): string {
+  if (!iso?.trim()) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.trim();
+  return d.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+}
+
 function splitHeaderTitle(name: string): { a: string; b: string } {
   const parts = name.trim().split(/\s+/);
   if (parts.length < 2) {
@@ -24,11 +35,24 @@ function splitHeaderTitle(name: string): { a: string; b: string } {
   return { a: parts[0] ?? name, b: parts.slice(1).join(" ") };
 }
 
+/** Lily receipt API: `approveByUser*` + `approvedDate` — shown as “Received by” on the document (not signature dates). */
+export type InvoicePreviewReceivedByFromApi = {
+  userId?: number | null;
+  userName?: string | null;
+  userEmail?: string | null;
+  atIso?: string | null;
+};
+
 export type InvoicePreviewProps = {
   data: TaxInvoiceFormValues;
   className?: string;
   /** Extra blank rows in the line table (print-style spacing). */
   minLineRows?: number;
+  /**
+   * When set, the “Received by” block uses API fields (Lily `approveByUser*`, `approvedDate`)
+   * instead of {@link TaxInvoiceFormValues.signatures.receivedByDate}.
+   */
+  receivedByFromApi?: InvoicePreviewReceivedByFromApi | null;
 };
 
 /**
@@ -38,6 +62,7 @@ export function InvoicePreview({
   data,
   className,
   minLineRows = 3,
+  receivedByFromApi = null,
 }: InvoicePreviewProps) {
   const {
     seller,
@@ -59,6 +84,19 @@ export function InvoicePreview({
   const docTitle =
     doc.documentTitleEn?.trim() || doc.documentTitleTh?.trim() || "TAX INVOICE";
   const isReceiptDoc = isReceiptDocumentTitle(doc.documentTitleEn);
+  const useApiReceivedBy = receivedByFromApi != null;
+  const hasApiReceivedByContent = useApiReceivedBy
+    ? Boolean(
+        (receivedByFromApi.userId != null && receivedByFromApi.userId > 0) ||
+        receivedByFromApi.userName?.trim() ||
+        receivedByFromApi.userEmail?.trim() ||
+        receivedByFromApi.atIso?.trim(),
+      )
+    : false;
+  const showSignatureReceivedByDate =
+    isReceiptDoc &&
+    Boolean(signatures.receivedByDate?.trim()) &&
+    !useApiReceivedBy;
 
   const contactBits = [
     seller.phone?.trim() ? `Tel: ${seller.phone.trim()}` : null,
@@ -352,7 +390,8 @@ export function InvoicePreview({
               ) : null}
             </div>
             {signatures.customerDate ||
-            (isReceiptDoc && signatures.receivedByDate) ||
+            hasApiReceivedByContent ||
+            showSignatureReceivedByDate ||
             signatures.accountantDate ||
             signatures.approvedByDate ? (
               <tr>
@@ -363,7 +402,9 @@ export function InvoicePreview({
                   <div
                     className={cn(
                       "grid pt-12 grid-cols-1 gap-1 text-[10px] text-gray-600",
-                      isReceiptDoc
+                      isReceiptDoc ||
+                        hasApiReceivedByContent ||
+                        showSignatureReceivedByDate
                         ? "sm:grid-cols-2 lg:grid-cols-4"
                         : "sm:grid-cols-2 lg:grid-cols-3",
                     )}
@@ -374,7 +415,30 @@ export function InvoicePreview({
                         <span>{signatures.customerDate}</span>
                       </p>
                     ) : null}
-                    {isReceiptDoc && signatures.receivedByDate?.trim() ? (
+                    {hasApiReceivedByContent && receivedByFromApi ? (
+                      <p className="flex flex-col justify-center items-center text-center wrap-break-word">
+                        <span>Received By</span>
+                        {/* {receivedByFromApi.userName?.trim() ? (
+                          <span className="font-medium">
+                            {receivedByFromApi.userName.trim()}
+                          </span>
+                        ) : receivedByFromApi.userId != null &&
+                          receivedByFromApi.userId > 0 ? (
+                          <span className="font-medium tabular-nums">
+                            User #{receivedByFromApi.userId}
+                          </span>
+                        ) : null}
+                        {receivedByFromApi.userEmail?.trim() ? (
+                          <span className="text-[9px] text-gray-700">
+                            {receivedByFromApi.userEmail.trim()}
+                          </span>
+                        ) : null} */}
+                        <span>
+                          {formatReceivedAtFromIso(receivedByFromApi.atIso)}
+                        </span>
+                      </p>
+                    ) : null}
+                    {showSignatureReceivedByDate ? (
                       <p className="flex flex-col justify-center items-center">
                         <span>Received By</span>{" "}
                         <span>{signatures.receivedByDate}</span>

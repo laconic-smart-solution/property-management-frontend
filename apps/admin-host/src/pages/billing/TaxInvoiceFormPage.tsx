@@ -831,7 +831,8 @@ export function TaxInvoiceFormPage({
       {editDetail ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
           <span className="font-semibold">
-            Editing {resolvedDocumentKind === "receipt" ? "receipt " : "invoice "}
+            Editing{" "}
+            {resolvedDocumentKind === "receipt" ? "receipt " : "invoice "}
           </span>
           <span className="font-mono">#{editDetail.id}</span>
           {editDetail.document?.taxInvoiceNumber?.trim() ? (
