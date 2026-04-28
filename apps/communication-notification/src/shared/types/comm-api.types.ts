@@ -1,13 +1,15 @@
 export type AnnouncementPriority = "NORMAL" | "IMPORTANT" | "URGENT";
 export type AnnouncementAudience = "ALL_TENANTS" | "OWNERS" | "STAFF";
 export type AnnouncementStatus = "DRAFT" | "PUBLISHED" | "EXPIRED";
+export type AnnouncementEntityType = "PROJECT" | "BUILDING" | "FLOOR" | "UNIT";
 export type SortOrder = "ASC" | "DESC";
 
 export interface Announcement {
   id: number;
   createdAt: string;
   updatedAt: string;
-  projectId: number;
+  entityType: AnnouncementEntityType;
+  entityId: number;
   createdBy: number;
   title: string;
   body: string;
@@ -21,6 +23,8 @@ export interface Announcement {
 }
 
 export interface CreateAnnouncementRequest {
+  entityType: AnnouncementEntityType;
+  entityId: number;
   createdBy: number;
   title: string;
   body: string;
@@ -36,7 +40,8 @@ export interface CreateAnnouncementRequest {
 export type UpdateAnnouncementRequest = CreateAnnouncementRequest;
 
 export interface AnnouncementFilter {
-  projectId?: number;
+  entityType?: AnnouncementEntityType;
+  entityId?: number;
   createdBy?: number;
   title?: string;
   priority?: AnnouncementPriority;
