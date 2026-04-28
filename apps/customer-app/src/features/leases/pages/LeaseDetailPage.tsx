@@ -1,20 +1,15 @@
 import type { ComponentType, ReactNode } from "react";
-import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { downloadLeasePdf, parseLeaseFormJsonForPdf } from "@repo/lease-pdf";
-import { Button, showToast } from "@repo/ui";
+import { Button } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import {
   ArrowLeft,
   Banknote,
-  Building2,
   CalendarDays,
   ClipboardList,
-  Download,
   Eye,
   FileText,
   RefreshCw,
-  Users,
   Wrench,
 } from "lucide-react";
 import { useCustomerLeaseContract } from "@customer-app/shared/queries/customer-lease-contract.query";
@@ -22,6 +17,7 @@ import { parseLeaseContractRouteId } from "../lib/parse-lease-route-id";
 import { isInactiveCustomerLeaseStatus } from "../lib/customer-lease-visibility";
 import {
   leaseAgreementTypeLabel,
+  leaseContractHasMaintenanceEntity,
   leaseContractPeriodLabel,
   leaseContractRentLabel,
   leaseContractStatusBadgeClass,
@@ -30,8 +26,8 @@ import {
   leaseFormDataForContract,
   leaseListSubtitle,
   leaseListTitle,
-  premisesLines,
 } from "../lib/lease-contract-view";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 function SectionTitle({
   icon: Icon,
@@ -51,7 +47,7 @@ function SectionTitle({
 function DetailRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3">
-      <span className="min-w-[7rem] text-xs font-medium text-muted-foreground">
+      <span className="min-w-28 text-xs font-medium text-muted-foreground">
         {label}
       </span>
       <span className="text-sm text-foreground">{value}</span>
@@ -60,20 +56,20 @@ function DetailRow({ label, value }: { label: string; value: ReactNode }) {
 }
 
 export function LeaseDetailPage() {
+  const { orgHref } = useCustomerOrganization();
   const { leaseId } = useParams();
   const contractId = parseLeaseContractRouteId(leaseId);
-  const [leasePdfBusy, setLeasePdfBusy] = useState(false);
   const q = useCustomerLeaseContract(contractId);
   const contract = q.data;
   const loading = q.isPending;
   const error = q.isError ? extractApiErrorMessage(q.error) : null;
 
   if (leaseId != null && contractId == null) {
-    return <Navigate to="/leases" replace />;
+    return <Navigate to={orgHref("leases")} replace />;
   }
 
   if (!loading && !error && contract == null && contractId != null) {
-    return <Navigate to="/leases" replace />;
+    return <Navigate to={orgHref("leases")} replace />;
   }
 
   if (
@@ -82,42 +78,16 @@ export function LeaseDetailPage() {
     contract != null &&
     isInactiveCustomerLeaseStatus(contract.status)
   ) {
-    return <Navigate to="/leases" replace />;
+    return <Navigate to={orgHref("leases")} replace />;
   }
 
   const form = contract ? leaseFormDataForContract(contract) : null;
-  const idStr = contractId != null ? String(contractId) : "";
   const period = contract ? leaseContractPeriodLabel(contract, form) : "";
   const rent = contract ? leaseContractRentLabel(contract, form) : "";
   const deposit = contract ? leaseDepositLabel(contract, form) : null;
   const agreementType = contract
     ? leaseAgreementTypeLabel(contract.agreementType)
     : "—";
-
-  const pdfData = contract
-    ? parseLeaseFormJsonForPdf(contract.formDataJson)
-    : null;
-  const pdfBasename =
-    contract?.contractNumber?.trim().replace(/[^\w.-]+/g, "_") ||
-    (contractId != null ? `lease-contract-${contractId}` : "lease-agreement");
-
-  async function handleLeasePdfDownload() {
-    if (!pdfData) {
-      showToast.error({
-        title: "No agreement form data",
-        description: "This lease does not have saved agreement details yet.",
-      });
-      return;
-    }
-    setLeasePdfBusy(true);
-    try {
-      await downloadLeasePdf(pdfData, `${pdfBasename}.pdf`);
-    } catch {
-      showToast.error({ title: "Could not download agreement PDF" });
-    } finally {
-      setLeasePdfBusy(false);
-    }
-  }
 
   return (
     <div className="mx-auto pb-10">
@@ -128,9 +98,9 @@ export function LeaseDetailPage() {
           size="sm"
           className="-ml-2 mb-4 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
         >
-          <Link to="/leases">
+          <Link to={orgHref("leases")}>
             <ArrowLeft className="size-4" />
-            All leases
+            All contracts
           </Link>
         </Button>
 
@@ -145,15 +115,19 @@ export function LeaseDetailPage() {
         ) : contract ? (
           <div className="space-y-4">
             {/* Hero */}
-            <header className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+            <header className="relative overflow-hidden rounded-2xl border border-dashed border-border/90 bg-card/90 p-6 sm:p-8">
               <div
-                className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/[0.07] via-transparent to-transparent"
+                className="pointer-events-none absolute inset-0 bg-linear-to-br from-muted/40 via-transparent to-transparent"
                 aria-hidden
               />
               <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-2">
-                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    Lease agreement
+                  <p className="flex flex-wrap items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    <span>Contract</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-muted/80 px-2 py-0.5 font-normal normal-case tracking-normal text-muted-foreground ring-1 ring-border">
+                      <Eye className="size-3" aria-hidden />
+                      View only
+                    </span>
                   </p>
                   <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                     {leaseListTitle(contract)}
@@ -168,44 +142,10 @@ export function LeaseDetailPage() {
                   {leaseContractStatusLabel(contract.status)}
                 </span>
               </div>
-              {form ? (
-                <div className="relative mt-5 flex flex-wrap gap-2 border-t border-border/70 pt-5">
-                  {pdfData ? (
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="sm"
-                      className="gap-1.5"
-                    >
-                      <Link to={`/leases/${idStr}/agreement-preview`}>
-                        <Eye className="size-4" aria-hidden />
-                        Preview agreement
-                      </Link>
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="gap-1.5"
-                      onClick={() =>
-                        showToast.error({
-                          title: "No agreement form data",
-                          description:
-                            "Saved agreement details are required to preview or download.",
-                        })
-                      }
-                    >
-                      <Eye className="size-4" aria-hidden />
-                      Preview agreement
-                    </Button>
-                  )}
-                </div>
-              ) : null}
             </header>
 
             {/* Key terms — single scannable card */}
-            <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+            <section className="rounded-2xl border border-border/90 bg-card/80 p-6">
               <SectionTitle icon={ClipboardList}>Key terms</SectionTitle>
               <div className="mt-5 space-y-5">
                 <div className="flex gap-4">
@@ -214,7 +154,7 @@ export function LeaseDetailPage() {
                     aria-hidden
                   />
                   <div className="min-w-0 flex-1">
-                    <DetailRow label="Lease period" value={period} />
+                    <DetailRow label="Contract period" value={period} />
                   </div>
                 </div>
                 <div className="border-t border-border pt-5">
@@ -225,7 +165,7 @@ export function LeaseDetailPage() {
                     />
                     <div className="min-w-0 flex-1 space-y-3">
                       <DetailRow
-                        label="Monthly rent"
+                        label="Billing"
                         value={
                           <span className="text-base font-semibold tabular-nums">
                             {rent}
@@ -236,126 +176,78 @@ export function LeaseDetailPage() {
                         <DetailRow label="Security deposit" value={deposit} />
                       ) : null}
                       <DetailRow label="Agreement type" value={agreementType} />
+                      <DetailRow
+                        label="Billing cycle"
+                        value={contract.billingCycle || "—"}
+                      />
                     </div>
                   </div>
                 </div>
               </div>
             </section>
 
-            {form ? (
-              <>
-                <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                  <SectionTitle icon={Users}>Parties</SectionTitle>
-                  <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-xl border border-border/80 bg-muted/25 p-4">
-                      <p className="text-xs font-medium text-muted-foreground">
-                        Landlord
-                      </p>
-                      <p className="mt-1.5 text-sm font-semibold text-foreground">
-                        {form.landlord.name || "—"}
-                      </p>
-                      {form.landlord.phone ? (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {form.landlord.phone}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="rounded-xl border border-border/80 bg-muted/25 p-4">
-                      <p className="text-xs font-medium text-muted-foreground">
-                        Tenant
-                      </p>
-                      <p className="mt-1.5 text-sm font-semibold text-foreground">
-                        {form.tenant.name || "—"}
-                      </p>
-                      {form.tenant.phone ? (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {form.tenant.phone}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                </section>
-
-                <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-                  <SectionTitle icon={Building2}>Premises</SectionTitle>
-                  <ul className="mt-4 space-y-2.5 border-l-2 border-primary/25 pl-4">
-                    {premisesLines(form).map((line) => (
-                      <li
-                        key={line}
-                        className="text-sm leading-relaxed text-muted-foreground"
-                      >
-                        <span className="text-foreground/90">{line}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-
-                <section className="rounded-2xl border border-border bg-muted/20 p-6">
-                  <SectionTitle icon={RefreshCw}>
-                    Notices &amp; renewal
-                  </SectionTitle>
-                  <div className="mt-4 space-y-3">
+            {contract.additionalFormValues != null &&
+            contract.additionalFormValues.length > 0 ? (
+              <section className="rounded-2xl border border-border/90 bg-card/80 p-6">
+                <SectionTitle icon={FileText}>Additional details</SectionTitle>
+                <div className="mt-4 space-y-3">
+                  {contract.additionalFormValues.map((row, i) => (
                     <DetailRow
-                      label="Notice period"
-                      value={`${form.noticePeriod.value} ${form.noticePeriod.unit.toLowerCase()}`}
+                      key={row.id ?? `${row.fieldName ?? "field"}-${i}`}
+                      label={row.fieldName?.trim() || "Field"}
+                      value={row.valueText?.trim() || "—"}
                     />
-                    <DetailRow
-                      label="Renewal"
-                      value={
-                        <>
-                          {form.renewal.type}
-                          {form.renewal.noticeMonths != null
-                            ? ` · ${form.renewal.noticeMonths} month notice`
-                            : null}
-                        </>
-                      }
-                    />
-                  </div>
-                </section>
-              </>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-border bg-muted/15 px-5 py-6">
-                <div className="flex gap-3">
-                  <FileText
-                    className="size-5 shrink-0 text-muted-foreground"
-                    aria-hidden
-                  />
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    Extended agreement details are not available for this record
-                    yet. If something looks wrong, contact your property
-                    manager.
-                  </p>
+                  ))}
                 </div>
-              </div>
-            )}
+              </section>
+            ) : null}
 
-            {/* Actions */}
-            <div className="rounded-2xl border border-border bg-gradient-to-b from-card to-muted/20 p-6 shadow-sm">
-              <p className="text-sm font-medium text-foreground">
-                Need something fixed?
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Submit a maintenance request tied to this lease. You can track
-                status from your requests list.
-              </p>
-              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <Button asChild className="gap-2 shadow-sm">
-                  <Link to={`/leases/${idStr}/maintenance/new`}>
-                    <Wrench className="size-4" />
-                    New maintenance request
-                  </Link>
-                </Button>
-                <Button
-                  asChild
-                  variant="outline"
-                  className="border-border bg-background"
-                >
-                  <Link to={`/leases/${idStr}/maintenance`}>
-                    View my requests
-                  </Link>
-                </Button>
+            <section className="rounded-2xl border border-dashed border-border/80 bg-muted/15 p-6">
+              <SectionTitle icon={RefreshCw}>Terms</SectionTitle>
+              <div className="mt-4 space-y-3">
+                <DetailRow
+                  label="Renewal"
+                  value={
+                    contract.renew == null ? "—" : contract.renew ? "Yes" : "No"
+                  }
+                />
+                <DetailRow
+                  label="Notice period"
+                  value={
+                    contract.cancellationNoticePeriod != null
+                      ? `${contract.cancellationNoticePeriod} days`
+                      : "—"
+                  }
+                />
               </div>
-            </div>
+            </section>
+
+            {contract.id != null &&
+            leaseContractHasMaintenanceEntity(contract) ? (
+              <section className="rounded-2xl border border-border/90 bg-card/80 p-6">
+                <SectionTitle icon={Wrench}>Maintenance</SectionTitle>
+                <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
+                  Something needs repair or inspection at this leased space?
+                  Track requests here or submit a new one for your contract.
+                </p>
+                <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                  <Button asChild className="gap-2 shadow-sm">
+                    <Link
+                      to={orgHref(`leases/${String(contract.id)}/maintenance`)}
+                    >
+                      View maintenance requests
+                    </Link>
+                  </Button>
+                  <Button variant="outline" asChild className="gap-2">
+                    <Link
+                      to={orgHref(`leases/${String(contract.id)}/maintenance/new`)}
+                    >
+                      New maintenance request
+                    </Link>
+                  </Button>
+                </div>
+              </section>
+            ) : null}
           </div>
         ) : null}
       </div>

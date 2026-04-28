@@ -3,13 +3,17 @@ import { Button } from "@repo/ui";
 import { ArrowLeft, ClipboardList, Clock, Wrench } from "lucide-react";
 import { isInactiveCustomerLeaseStatus } from "@customer-app/features/leases/lib/customer-lease-visibility";
 import { parseLeaseContractRouteId } from "@customer-app/features/leases/lib/parse-lease-route-id";
-import { leaseListTitle } from "@customer-app/features/leases/lib/lease-contract-view";
+import {
+  leaseContractHasMaintenanceEntity,
+  leaseListTitle,
+} from "@customer-app/features/leases/lib/lease-contract-view";
 import { useCustomerLeaseContract } from "@customer-app/shared/queries/customer-lease-contract.query";
 import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
 import {
   maintenanceStatusBadgeClass,
   maintenanceStatusLabel,
 } from "../lib/maintenance-display";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 function formatLong(iso: string) {
   try {
@@ -23,6 +27,7 @@ function formatLong(iso: string) {
 }
 
 export function LeaseMaintenanceDetailPage() {
+  const { orgHref } = useCustomerOrganization();
   const { leaseId, ticketId } = useParams();
   const contractId = parseLeaseContractRouteId(leaseId);
   const leaseQuery = useCustomerLeaseContract(contractId);
@@ -30,7 +35,7 @@ export function LeaseMaintenanceDetailPage() {
   const { tickets, loading } = useMaintenanceTickets();
 
   if (leaseId != null && contractId == null) {
-    return <Navigate to="/leases" replace />;
+    return <Navigate to={orgHref("leases")} replace />;
   }
 
   const idStr = contractId != null ? String(contractId) : "";
@@ -41,7 +46,7 @@ export function LeaseMaintenanceDetailPage() {
     contract == null &&
     contractId != null
   ) {
-    return <Navigate to="/leases" replace />;
+    return <Navigate to={orgHref("leases")} replace />;
   }
 
   if (
@@ -50,7 +55,16 @@ export function LeaseMaintenanceDetailPage() {
     contract != null &&
     isInactiveCustomerLeaseStatus(contract.status)
   ) {
-    return <Navigate to="/leases" replace />;
+    return <Navigate to={orgHref("leases")} replace />;
+  }
+
+  if (
+    !leaseQuery.isPending &&
+    !leaseQuery.isError &&
+    contract != null &&
+    !leaseContractHasMaintenanceEntity(contract)
+  ) {
+    return <Navigate to={orgHref(`leases/${idStr}`)} replace />;
   }
 
   const ticket = tickets.find((t) => t.id === ticketId && t.leaseId === idStr);
@@ -74,7 +88,7 @@ export function LeaseMaintenanceDetailPage() {
           size="sm"
           className="-ml-2 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
         >
-          <Link to={`/leases/${idStr}/maintenance`}>
+          <Link to={orgHref(`leases/${idStr}/maintenance`)}>
             <ArrowLeft className="size-4" />
             Requests
           </Link>
@@ -91,7 +105,9 @@ export function LeaseMaintenanceDetailPage() {
             It may have been removed or the link is incorrect.
           </p>
           <Button asChild variant="outline" className="mt-6">
-            <Link to={`/leases/${idStr}/maintenance`}>Back to requests</Link>
+            <Link to={orgHref(`leases/${idStr}/maintenance`)}>
+              Back to requests
+            </Link>
           </Button>
         </div>
       </div>
@@ -106,7 +122,7 @@ export function LeaseMaintenanceDetailPage() {
         size="sm"
         className="-ml-2 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
       >
-        <Link to={`/leases/${idStr}/maintenance`}>
+        <Link to={orgHref(`leases/${idStr}/maintenance`)}>
           <ArrowLeft className="size-4" />
           Requests
         </Link>

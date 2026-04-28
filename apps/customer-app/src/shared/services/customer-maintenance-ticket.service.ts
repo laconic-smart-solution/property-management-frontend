@@ -1,5 +1,8 @@
-import { custTnntClient } from "../api/cust-tnnt-client";
-import type { MaintenanceTicket, MaintenanceTicketStatus } from "@customer-app/features/maintenance/maintenance.types";
+import type {
+  MaintenanceTicket,
+  MaintenanceTicketStatus,
+} from "@customer-app/features/maintenance/maintenance.types";
+import { customerMaintenanceClient } from "@customer-app/shared/api/customer-maintenance-client";
 
 type ApiEnvelope<T> = {
   success: boolean;
@@ -9,68 +12,113 @@ type ApiEnvelope<T> = {
   meta?: unknown;
 };
 
-type TicketRow = {
+/** Mirrors OpenAPI `MaintenanceTicketDto` (api-docs.json). */
+type MaintenanceTicketDto = {
   id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  organizationId?: number;
+  contractId?: number;
+  entityType?: string;
+  entityId?: number;
   ticketNumber?: string;
-  leaseContractId?: number;
-  leaseLabel?: string;
-  customerName?: string;
   title?: string;
   description?: string;
-  status?: MaintenanceTicketStatus;
-  submittedAt?: string;
-  updatedAt?: string;
-  createdAt?: string;
+  status?: string;
+  createdByUserId?: number;
+  createdByFullName?: string;
 };
 
-function toTicket(row: TicketRow): MaintenanceTicket {
+function normalizeStatus(raw: string | undefined): MaintenanceTicketStatus {
+  const u = String(raw ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "_");
+  if (u === "IN_PROGRESS" || u === "RESOLVED" || u === "PENDING") {
+    return u as MaintenanceTicketStatus;
+  }
+  if (
+    u === "OPEN" ||
+    u === "NEW" ||
+    u === "SUBMITTED" ||
+    u === "QUEUED" ||
+    u === ""
+  ) {
+    return "PENDING";
+  }
+  if (
+    u === "CLOSED" ||
+    u === "DONE" ||
+    u === "COMPLETED" ||
+    u === "INVALID" ||
+    u === "CANCELLED"
+  ) {
+    return "RESOLVED";
+  }
+  if (u.includes("PROGRESS")) return "IN_PROGRESS";
+  return "PENDING";
+}
+
+function toTicket(row: MaintenanceTicketDto): MaintenanceTicket {
   const id = String(row.id ?? "");
-  const submittedAt = row.submittedAt ?? row.createdAt ?? new Date().toISOString();
+  const submittedAt =
+    row.createdAt ?? row.updatedAt ?? new Date().toISOString();
+  const updatedAt = row.updatedAt ?? submittedAt;
   return {
     id,
     ticketNumber: row.ticketNumber ?? "-",
-    leaseId: String(row.leaseContractId ?? ""),
-    leaseLabel: row.leaseLabel ?? "-",
-    customerName: row.customerName ?? "-",
+    leaseId: String(row.contractId ?? ""),
+    leaseLabel: "-",
+    customerName: row.createdByFullName?.trim() || "-",
     title: row.title ?? "-",
     description: row.description ?? "",
-    status: row.status ?? "PENDING",
+    status: normalizeStatus(row.status),
     submittedAt,
-    updatedAt: row.updatedAt ?? submittedAt,
+    updatedAt,
   };
 }
 
 export const customerMaintenanceTicketService = {
+  /** POST `/maintenance-tickets/pageable` — scoped by auth / org on the server. */
   pageMine: async (): Promise<MaintenanceTicket[]> => {
-    const res = await custTnntClient.post<ApiEnvelope<TicketRow[]>>(
-      "/maintenance/tickets/my/pageable",
-      {
-        pageNumber: 1,
-        pageSize: 200,
-        sortBy: "createdAt",
-        sortOrder: "DESC",
-      },
-    );
+    const res = await customerMaintenanceClient.post<
+      ApiEnvelope<MaintenanceTicketDto[]>
+    >("/maintenance-tickets/pageable", {
+      pageNumber: 1,
+      pageSize: 500,
+      sortBy: "createdAt",
+      sortOrder: "DESC",
+      filter: {},
+    });
     const rows = Array.isArray(res.data.data) ? res.data.data : [];
     return rows.map(toTicket);
   },
 
+  /** POST `/maintenance-tickets`. */
   createMine: async (body: {
     leaseContractId: number;
     title: string;
     description: string;
+    entityType: string;
+    entityId: number;
   }): Promise<MaintenanceTicket> => {
-    const res = await custTnntClient.post<ApiEnvelope<TicketRow>>(
-      "/maintenance/tickets/my",
-      body,
-    );
+    const res = await customerMaintenanceClient.post<
+      ApiEnvelope<MaintenanceTicketDto>
+    >("/maintenance-tickets", {
+      contractId: body.leaseContractId,
+      title: body.title,
+      description: body.description,
+      entityType: body.entityType,
+      entityId: body.entityId,
+    });
     return toTicket(res.data.data ?? {});
   },
 
+  /** GET `/maintenance-tickets/{id}`. */
   getMineById: async (id: string): Promise<MaintenanceTicket> => {
-    const res = await custTnntClient.get<ApiEnvelope<TicketRow>>(
-      `/maintenance/tickets/my/${id}`,
-    );
+    const res = await customerMaintenanceClient.get<
+      ApiEnvelope<MaintenanceTicketDto>
+    >(`/maintenance-tickets/${encodeURIComponent(id)}`);
     return toTicket(res.data.data ?? {});
   },
 };

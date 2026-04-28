@@ -35,8 +35,14 @@ export function leaseContractPeriodLabel(
   contract: TnntLeaseContractDto,
   form: CustLeaseFormDataPayload | null,
 ): string {
-  const a = formatDate(contract.leaseStartDate) ?? formatDate(form?.leaseStart);
-  const b = formatDate(contract.leaseEndDate) ?? formatDate(form?.leaseEnd);
+  const a =
+    formatDate(contract.contractStartDate) ??
+    formatDate(contract.leaseStartDate) ??
+    formatDate(form?.leaseStart);
+  const b =
+    formatDate(contract.contractEndDate) ??
+    formatDate(contract.leaseEndDate) ??
+    formatDate(form?.leaseEnd);
   if (a && b) return `${a} — ${b}`;
   if (a) return `${a} —`;
   if (b) return `— ${b}`;
@@ -56,7 +62,10 @@ export function leaseContractRentLabel(
   if (amt != null && Number.isFinite(amt)) {
     return `${formatMoney(amt, currency)} / month`;
   }
-  return "Rent not specified";
+  if (contract.billingCycle?.trim()) {
+    return `Billing cycle: ${contract.billingCycle}`;
+  }
+  return "Billing details not available";
 }
 
 function formatMoney(amount: number, currency: string) {
@@ -87,6 +96,7 @@ export function leaseDepositLabel(
 }
 
 export function leaseContractStatusLabel(status?: LeaseContractStatusDto): string {
+  if (!status) return "Agreement";
   switch (status) {
     case "DRAFT":
       return "Draft";
@@ -104,6 +114,8 @@ export function leaseContractStatusLabel(status?: LeaseContractStatusDto): strin
 }
 
 export function leaseContractStatusBadgeClass(status?: LeaseContractStatusDto): string {
+  if (!status)
+    return "bg-muted/80 text-muted-foreground ring-1 ring-border";
   switch (status) {
     case "ACTIVE":
       return "bg-teal-50 text-teal-950 ring-1 ring-teal-200";
@@ -123,20 +135,25 @@ export function leaseContractStatusBadgeClass(status?: LeaseContractStatusDto): 
 export function leaseListTitle(contract: TnntLeaseContractDto): string {
   const n = contract.contractNumber?.trim();
   if (n) return n;
-  if (contract.id != null) return `Contract #${contract.id}`;
-  return "Lease contract";
+  if (contract.id != null) return `Service contract #${contract.id}`;
+  return "Service contract";
 }
 
-/** Secondary line: tenant + premises hint. */
+/** Secondary line: scope hint (service contract API has no tenant name on DTO). */
 export function leaseListSubtitle(contract: TnntLeaseContractDto, form: CustLeaseFormDataPayload | null): string {
-  const tenant = form?.tenant?.name?.trim();
   const parts: string[] = [];
-  if (tenant) parts.push(tenant);
-  const unit = contract.unitId ?? form?.premises?.unitId;
-  if (unit != null) parts.push(`Unit #${unit}`);
+  const entityType = contract.entityType?.trim();
+  const entityId = contract.entityId ?? contract.unitId ?? form?.premises?.unitId;
+  if (entityType && entityId != null) {
+    parts.push(`${entityType} #${entityId}`);
+  } else if (entityType) {
+    parts.push(entityType);
+  } else if (entityId != null) {
+    parts.push(`Reference #${entityId}`);
+  }
   const purpose = form?.premises?.usePurpose;
   if (purpose) parts.push(purpose === "COMMERCIAL" ? "Commercial" : "Residential");
-  return parts.length > 0 ? parts.join(" · ") : "View details for full terms";
+  return parts.length > 0 ? parts.join(" · ") : "Read-only summary";
 }
 
 export function premisesLines(form: CustLeaseFormDataPayload | null): string[] {
@@ -177,4 +194,13 @@ export function leaseMaintenanceContextLabel(
   const title = leaseListTitle(contract);
   const sub = leaseListSubtitle(contract, form);
   return `${title} · ${sub}`;
+}
+
+/** Lease contract must reference a property entity (`entityType` + `entityId`) for maintenance tickets. */
+export function leaseContractHasMaintenanceEntity(
+  contract: TnntLeaseContractDto | null | undefined,
+): boolean {
+  const et = contract?.entityType?.trim();
+  const eid = contract?.entityId;
+  return Boolean(et) && typeof eid === "number" && Number.isFinite(eid) && eid > 0;
 }

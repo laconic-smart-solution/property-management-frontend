@@ -1,8 +1,5 @@
 import { getAccessToken } from "@repo/auth-shared";
-import {
-  attach401RefreshInterceptor,
-  attachOrganizationIdInterceptor,
-} from "@repo/auth-ui";
+import { attach401RefreshInterceptor } from "@repo/auth-ui";
 import { baseURL } from "@repo/config/public-env";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import axios, {
@@ -10,6 +7,8 @@ import axios, {
   type AxiosInstance,
   type AxiosResponse,
 } from "axios";
+
+import { attachCustomerOrganizationIdInterceptor } from "@customer-app/shared/lib/customer-org-header";
 
 function isFailureEnvelope(data: unknown): boolean {
   if (!data || typeof data !== "object") return false;
@@ -62,7 +61,7 @@ custTnntClient.interceptors.request.use((config) => {
   return config;
 });
 
-attachOrganizationIdInterceptor(custTnntClient);
+attachCustomerOrganizationIdInterceptor(custTnntClient);
 
 attach401RefreshInterceptor(custTnntClient, {
   onAccessTokenUpdated: (accessToken) => {

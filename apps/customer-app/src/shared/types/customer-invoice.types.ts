@@ -65,23 +65,39 @@ export type CustomerInvoice = {
   invoicePdfUrl: string;
 };
 
-export type CustomerPaymentReceipt = {
-  id: number;
-  createdAt: string;
-  updatedAt: string;
-  invoiceNumber: string;
-  bookingId: number;
-  bookingReference: string;
-  authServerUserId: string;
-  unitRef: string;
-  bookingDate: string;
-  amount: number;
-  currencyCode: string;
-  status: CustomerInvoiceStatus;
-  paymentProvider: string;
-  paidAt: string | null;
-  invoicePdfUrl: string;
+export type CustomerReceiptLineItem = {
+  lineNo?: number;
+  description: string;
+  descriptionDetail?: string;
+  quantity?: number;
+  unit?: string;
+  unitPrice?: number;
+  amount?: number;
+};
+
+export type CustomerReceiptParty = {
+  name?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  taxId?: string;
+};
+
+/** Paid booking receipt: base invoice row plus tax-invoice detail from billing API. */
+export type CustomerPaymentReceipt = CustomerInvoice & {
   receiptPdfUrl: string;
+  documentTitle?: string;
+  seller?: CustomerReceiptParty;
+  billTo?: CustomerReceiptParty;
+  lineItems?: CustomerReceiptLineItem[];
+  subtotal?: number;
+  discount?: number;
+  beforeVat?: number;
+  vatPercent?: number;
+  vatAmount?: number;
+  remarksLines?: string[];
+  entityType?: string;
+  entityId?: number;
 };
 
 export type CustomerInvoiceCheckoutResponse = {

@@ -6,8 +6,10 @@ import {
   useExploreUnitThumbnailMap,
   useLandingUnitsPreview,
 } from "@customer-app/shared/queries/customer-explore.query";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 export function LandingUnitsShowcase() {
+  const { orgHref } = useCustomerOrganization();
   const previewQuery = useLandingUnitsPreview();
   const spaces = previewQuery.data ?? [];
   const thumbQuery = useExploreUnitThumbnailMap(spaces.map((s) => s.id));
@@ -48,7 +50,7 @@ export function LandingUnitsShowcase() {
         return (
           <Link
             key={s.id}
-            to={`/explore/${s.id}`}
+            to={orgHref(`explore/${s.id}`)}
             className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
           >
             <div className="relative aspect-[4/3] bg-muted">
@@ -91,10 +93,11 @@ export function LandingUnitsShowcase() {
 }
 
 export function LandingUnitsShowcaseFooter() {
+  const { orgHref } = useCustomerOrganization();
   return (
     <div className="mt-8 flex justify-center">
       <Button size="lg" variant="outline" asChild>
-        <Link to="/explore/units">Browse all spaces</Link>
+        <Link to={orgHref("explore/units")}>Browse all spaces</Link>
       </Button>
     </div>
   );

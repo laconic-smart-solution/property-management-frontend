@@ -6,6 +6,7 @@ import { prtyFloorService } from "@property-management/shared/services/prty-floo
 import { ExploreHubNav } from "@customer-app/features/explore/components/ExploreHubNav";
 import { ExploreUnitsPanel } from "@customer-app/features/explore/components/ExploreUnitsPanel";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 function floorTitle(displayName: string | undefined, floorNumber: number | undefined) {
   const name = displayName?.trim();
@@ -15,6 +16,7 @@ function floorTitle(displayName: string | undefined, floorNumber: number | undef
 }
 
 export function ExploreFloorUnitsPage() {
+  const { orgHref } = useCustomerOrganization();
   const { floorId } = useParams();
   const id = Number(floorId);
   const floorQ = useQuery({
@@ -60,7 +62,7 @@ export function ExploreFloorUnitsPage() {
           ) : null}
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link to="/explore/floors">All floors</Link>
+          <Link to={orgHref("explore/floors")}>All floors</Link>
         </Button>
       </div>
       <ExploreHubNav />

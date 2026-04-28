@@ -3,15 +3,45 @@ import { showToast } from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 import type { CustomerBookingEditRequest } from "@repo/booking-reservation";
 import axios from "axios";
+import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
+import { resolveAuthServerUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
 import { customerBookingService } from "@customer-app/shared/services/customer-booking.service";
 import { customerKeys } from "./customer.query-keys";
 
-export function useMyCustomerBookings(options: { enabled?: boolean } = {}) {
-  const { enabled = true } = options;
+const MY_BOOKINGS_PAGE_SIZE = 500;
+
+/**
+ * My bookings via `POST .../customer-bookings/pageable`.
+ * Use `bookingReference` for server-side search (OpenAPI `CustomerBookingAdminFilter.bookingReference`).
+ */
+export function useMyCustomerBookings(
+  options: { enabled?: boolean; bookingReference?: string } = {},
+) {
+  const { enabled = true, bookingReference } = options;
+  const session = useAuthSession();
+  const authServerUserId = resolveAuthServerUserId(session)?.trim() || undefined;
+  const refKey = bookingReference?.trim() ?? "";
   return useQuery({
-    queryKey: customerKeys.bookings.list(),
-    queryFn: () => customerBookingService.listMyBookings(),
-    enabled,
+    queryKey: customerKeys.bookings.list({
+      bookingReference: refKey,
+      authKey: authServerUserId ?? "",
+    }),
+    queryFn: async () => {
+      const res = await customerBookingService.pageMyBookings(
+        {
+          pageNumber: 1,
+          pageSize: MY_BOOKINGS_PAGE_SIZE,
+          sortBy: "bookingDate",
+          sortOrder: "DESC",
+          filter: {
+            ...(refKey ? { bookingReference: refKey } : {}),
+          },
+        },
+        authServerUserId,
+      );
+      return res.data;
+    },
+    enabled: enabled && Boolean(session?.accessToken),
   });
 }
 

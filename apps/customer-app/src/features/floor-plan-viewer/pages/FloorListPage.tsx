@@ -23,6 +23,7 @@ import {
   useCustomerBuildingsBrief,
   useCustomerFloorsInfinite,
 } from "@customer-app/shared/queries/customer-floor-page.query";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 const STATUS_OPTIONS: Array<{ value: FloorStatusDto; label: string }> = [
   { value: "ACTIVE", label: "Active" },
@@ -50,6 +51,7 @@ function buildingLabel(
 }
 
 export function FloorListPage() {
+  const { orgHref } = useCustomerOrganization();
   const [searchDraft, setSearchDraft] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [buildingId, setBuildingId] = useState<number | undefined>(undefined);
@@ -236,7 +238,7 @@ export function FloorListPage() {
                   </p>
                   {canOpen ? (
                     <Button asChild size="sm" className="mt-3 w-full">
-                      <Link to={`/explore/floors/${id}`}>Open floor</Link>
+                      <Link to={orgHref(`explore/floors/${id}`)}>Open floor</Link>
                     </Button>
                   ) : (
                     <Button

@@ -4,5 +4,6 @@ import type { LeaseContractStatusDto } from "@customer-app/shared/types/cust-lea
 export function isInactiveCustomerLeaseStatus(
   status: LeaseContractStatusDto | undefined,
 ): status is Exclude<LeaseContractStatusDto, "ACTIVE"> {
-  return status !== undefined && status !== "ACTIVE";
+  if (!status) return false;
+  return status === "EXPIRED" || status === "TERMINATED";
 }

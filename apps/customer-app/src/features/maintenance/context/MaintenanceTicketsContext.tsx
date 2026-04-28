@@ -19,6 +19,8 @@ type Value = {
     customerName: string;
     title: string;
     description: string;
+    entityType: string;
+    entityId: number;
   }) => Promise<MaintenanceTicket>;
 };
 
@@ -44,11 +46,15 @@ export function MaintenanceTicketsProvider({ children }: { children: ReactNode }
     customerName: string;
     title: string;
     description: string;
+    entityType: string;
+    entityId: number;
   }) => {
     const created = await customerMaintenanceTicketService.createMine({
       leaseContractId: Number(input.leaseId),
       title: input.title,
       description: input.description,
+      entityType: input.entityType,
+      entityId: input.entityId,
     });
     setTickets((prev) => [created, ...prev]);
     return created;

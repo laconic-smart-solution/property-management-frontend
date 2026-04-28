@@ -1,4 +1,4 @@
-import { custTnntClient } from "../api/cust-tnnt-client";
+import { customerInvoiceClient } from "../api/customer-invoice-client";
 import { toTnntPageResult } from "../lib/cust-tnnt-page.utils";
 import type {
   TnntApiEnvelope,
@@ -8,22 +8,24 @@ import type {
 } from "../types/cust-lease-api.types";
 
 export const customerLeaseContractService = {
+  /** `GET /api/v1/service-contracts/{id}` → OpenAPI `ServiceContractDto`. */
   getById: async (id: number): Promise<TnntLeaseContractDto> => {
-    const res = await custTnntClient.get<TnntApiEnvelope<TnntLeaseContractDto>>(
-      `/contracts/${id}`,
+    const res = await customerInvoiceClient.get<TnntApiEnvelope<TnntLeaseContractDto>>(
+      `/service-contracts/${id}`,
     );
     return res.data.data;
   },
 
   /**
-   * Current customer’s contracts (scoped by auth token).
-   * `POST /api/tnnt/v1/contracts/my/pageable`
+   * Page service contracts. Request body: OpenAPI `ServiceContractPageRequest`.
+   * Filter with `filter.customerUserId` to scope to the signed-in customer user.
+   * `POST /api/v1/service-contracts/pageable`
    */
   myPage: async (
     body: TnntLeaseContractPageRequest,
   ): Promise<TnntPageResult<TnntLeaseContractDto>> => {
-    const res = await custTnntClient.post<TnntApiEnvelope<TnntLeaseContractDto[]>>(
-      "/contracts/my/pageable",
+    const res = await customerInvoiceClient.post<TnntApiEnvelope<TnntLeaseContractDto[]>>(
+      "/service-contracts/pageable",
       body,
     );
     const rows = res.data.data;

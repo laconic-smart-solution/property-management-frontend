@@ -4,14 +4,18 @@ import { useForm } from "react-hook-form";
 import { Button, Form, FormTextInput } from "@repo/ui";
 import { Loader2 } from "lucide-react";
 import { useAuthUiConfig } from "../context/AuthUiConfigContext";
+import { useAuthJoinPath } from "../hooks/useAuthJoinPath";
 import { useLogin } from "../hooks/useLogin";
 import {
   loginFormSchema,
   type LoginFormValues,
 } from "../schemas/login-form.schema";
+import { useRouteOrganizationCode } from "../hooks/useRouteOrganizationCode";
 
 export function LoginPage() {
+  const join = useAuthJoinPath();
   const { allowSignUp } = useAuthUiConfig();
+  const routeOrgCode = useRouteOrganizationCode();
   const { mutate, isPending, error, clearError } = useLogin();
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -62,7 +66,7 @@ export function LoginPage() {
               <div className="text-right">
                 <Link
                   className="text-xs text-primary underline underline-offset-2"
-                  to="/forgot-password"
+                  to={join("/forgot-password")}
                 >
                   Forgot password?
                 </Link>
@@ -82,8 +86,15 @@ export function LoginPage() {
               Sign in
             </Button>
             {allowSignUp ? (
-              <Button type="button" variant="outline" className="w-full" asChild>
-                <Link to="/sign-up">Create account</Link>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                asChild
+              >
+                <Link to={join(`/${routeOrgCode}/sign-up`)}>
+                  Create account
+                </Link>
               </Button>
             ) : null}
           </form>

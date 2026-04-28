@@ -1,6 +1,7 @@
 import type { AuthUser } from "@repo/auth-shared";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAuthJoinPath } from "./useAuthJoinPath";
 import { authService } from "../shared/services/auth.service";
 import {
   getAuthErrorMessage,
@@ -8,6 +9,7 @@ import {
 } from "../shared/queries/auth.query";
 import { resolvePostLoginRedirect } from "../lib/redirect";
 import { useAuthStore } from "../store/auth.store";
+import { useRouteOrganizationCode } from "./useRouteOrganizationCode";
 
 function userFromMe(
   me: Awaited<ReturnType<typeof authService.getMe>>,
@@ -20,8 +22,7 @@ function userFromMe(
     id: String(me.id ?? fallbackUserId),
     email: String(me.email ?? fallbackEmail),
     name: fullName || String(me.username ?? me.email ?? fallbackEmail),
-    role:
-      String(me.roleName).toLowerCase() === "admin" ? "admin" : "customer",
+    role: String(me.roleName).toLowerCase() === "admin" ? "admin" : "customer",
     avatarUrl: null,
     phoneNumber: null,
     profilePictureUrl: null,
@@ -30,6 +31,8 @@ function userFromMe(
 
 export function useLogin() {
   const navigate = useNavigate();
+  const join = useAuthJoinPath();
+  const routeOrgCode = useRouteOrganizationCode();
   const [searchParams] = useSearchParams();
   const login = useAuthStore((s) => s.login);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +52,9 @@ export function useLogin() {
         password: credentials.password,
       });
       if (!res.otpVerified) {
-        navigate(`/verify-otp?email=${encodeURIComponent(res.email)}`);
+        navigate(
+          `${join(`/${routeOrgCode}/verify-otp`)}?email=${encodeURIComponent(res.email)}`,
+        );
         return;
       }
 
@@ -74,7 +79,11 @@ export function useLogin() {
         user: finalUser,
       });
 
-      navigate(resolvePostLoginRedirect(finalUser, returnUrl));
+      navigate(
+        resolvePostLoginRedirect(finalUser, returnUrl, {
+          orgCode: routeOrgCode,
+        }),
+      );
       return;
     } catch (e: unknown) {
       setError(getAuthErrorMessage(e, "Sign in failed. Please try again."));

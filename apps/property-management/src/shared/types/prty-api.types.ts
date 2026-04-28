@@ -255,6 +255,19 @@ export type PrtyCityUpdateRequest = {
   name: string;
 };
 
+export type PrtyCityFilter = {
+  countryId?: number;
+  name?: string;
+};
+
+export type PrtyCityPageRequest = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: PrtySortOrderDto;
+  filter?: PrtyCityFilter;
+};
+
 export type PrtyProjectCreateRequest = {
   cityId: number;
   name: string;

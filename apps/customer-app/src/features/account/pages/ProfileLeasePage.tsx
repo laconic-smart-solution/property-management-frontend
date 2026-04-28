@@ -1,6 +1,9 @@
 import { Navigate } from "react-router-dom";
 
-/** Legacy URL — leases live under `/leases`. */
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
+/** Legacy URL — leases live under `/:organizationCode/leases`. */
 export function ProfileLeasePage() {
-  return <Navigate to="/leases" replace />;
+  const { orgHref } = useCustomerOrganization();
+  return <Navigate to={orgHref("leases")} replace />;
 }

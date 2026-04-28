@@ -1,4 +1,7 @@
+export { apiClient, authClient } from "./api/client";
 export { attachOrganizationIdInterceptor } from "./api/attach-organization-id";
+export { joinAuthPath } from "./lib/auth-path";
+export { useAuthJoinPath } from "./hooks/useAuthJoinPath";
 export {
   attach401RefreshInterceptor,
   type Attach401RefreshOptions,

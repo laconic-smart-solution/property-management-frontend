@@ -18,6 +18,7 @@ import {
   isCustomerTaxInvoicePaid,
   isCustomerTaxInvoiceUnpaidForModifyCancel,
 } from "@customer-app/shared/types/customer-invoice.types";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 function formatBaht(amount: number): string {
   return amount.toLocaleString(undefined, {
@@ -105,6 +106,7 @@ export function BookingInvoiceSection({
   confirmInvoicePaidMutation,
   variant = "section",
 }: BookingInvoiceSectionProps) {
+  const { orgHref } = useCustomerOrganization();
   const invoiceStatus = invoice?.status ?? "ISSUED";
   /** ISSUED/OVERDUE only — do not require `payniRedirectUrl` on the cached row: API often omits it until Payni session exists; checkout refetches detail. */
   const canPay =
@@ -181,7 +183,7 @@ export function BookingInvoiceSection({
         >
           {bookingId?.trim() ? (
             <Button asChild variant="outline" className={buttonClassFlex}>
-              <Link to={`/bookings/${bookingId}/receipt`}>
+              <Link to={orgHref(`bookings/${bookingId}/receipt`)}>
                 <FileText className="size-4" />
                 View receipt
               </Link>

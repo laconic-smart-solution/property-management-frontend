@@ -1,27 +1,35 @@
 import { useQuery } from "@tanstack/react-query";
+import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
+import { resolveCustomerNumericUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
 import { customerLeaseContractService } from "../services/customer-lease-contract.service";
 import { customerKeys } from "./customer.query-keys";
 
 const DEFAULT_PAGE = { pageNumber: 1, pageSize: 50 };
 
+/** Lists service contracts for the current customer user via `POST .../service-contracts/pageable`. */
 export function useCustomerLeaseContractsPage(
   pageNumber: number = DEFAULT_PAGE.pageNumber,
   pageSize: number = DEFAULT_PAGE.pageSize,
 ) {
+  const session = useAuthSession();
+  const customerUserId = resolveCustomerNumericUserId(session);
+  const hasCustomerUserId = customerUserId != null;
+
   return useQuery({
     queryKey: customerKeys.leases.list({
       pageNumber,
       pageSize,
-      status: "ACTIVE",
+      customerUserId: hasCustomerUserId ? customerUserId : undefined,
     }),
     queryFn: () =>
       customerLeaseContractService.myPage({
         pageNumber,
         pageSize,
-        sortBy: "leaseStartDate",
+        sortBy: "contractStartDate",
         sortOrder: "DESC",
-        filter: { status: "ACTIVE" },
+        filter: hasCustomerUserId ? { customerUserId } : undefined,
       }),
+    enabled: hasCustomerUserId,
   });
 }
 

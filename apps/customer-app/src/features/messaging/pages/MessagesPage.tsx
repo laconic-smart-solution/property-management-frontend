@@ -2,12 +2,14 @@ import { useMemo } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { useCustomerSupportRoomResolve } from "@customer-app/shared/queries/customer-support-chat.query";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
 /** Customers have a single support thread with admin. Room id may come from env until the API exists. */
 const DEFAULT_ROOM =
   import.meta.env.VITE_CUSTOMER_ADMIN_CHAT_ROOM_ID?.trim() || "support";
 
 export function MessagesPage() {
+  const { orgHref } = useCustomerOrganization();
   const session = useAuthSession();
   const userId = session?.user.id?.trim() || "";
   const userName = session?.user.name?.trim() || "";
@@ -45,6 +47,9 @@ export function MessagesPage() {
   }
 
   return (
-    <Navigate to={`/messages/${encodeURIComponent(targetRoom)}`} replace />
+    <Navigate
+      to={orgHref(`messages/${encodeURIComponent(targetRoom)}`)}
+      replace
+    />
   );
 }

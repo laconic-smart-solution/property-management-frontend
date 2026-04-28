@@ -24,7 +24,7 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <SiteHeader variant="app" />
+      <SiteHeader />
       <UrgentAnnouncementBanner onView={setOpenAnnouncement} />
       <main className="flex-1">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">

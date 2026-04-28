@@ -12,9 +12,13 @@ import {
   forgotPasswordFormSchema,
   type ForgotPasswordFormValues,
 } from "../schemas/forgot-password-form.schema";
+import { useAuthJoinPath } from "../hooks/useAuthJoinPath";
+import { useRouteOrganizationCode } from "../hooks/useRouteOrganizationCode";
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
+  const join = useAuthJoinPath();
+  const routeOrgCode = useRouteOrganizationCode();
   const [error, setError] = useState<string | null>(null);
   const resendMutation = useAuthResendOtpMutation();
   const form = useForm<ForgotPasswordFormValues>({
@@ -27,10 +31,12 @@ export function ForgotPasswordPage() {
     try {
       await resendMutation.mutateAsync(values.email.trim());
       navigate(
-        `/verify-otp?mode=forgot&email=${encodeURIComponent(values.email.trim())}`,
+        `${join("/verify-otp")}?mode=forgot&email=${encodeURIComponent(values.email.trim())}`,
       );
     } catch (err: unknown) {
-      setError(getAuthErrorMessage(err, "Unable to send OTP. Please try again."));
+      setError(
+        getAuthErrorMessage(err, "Unable to send OTP. Please try again."),
+      );
     }
   });
 
@@ -38,7 +44,9 @@ export function ForgotPasswordPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 space-y-2 text-center">
-          <h1 className="text-xl font-semibold text-foreground">Reset password</h1>
+          <h1 className="text-xl font-semibold text-foreground">
+            Reset password
+          </h1>
           <p className="text-sm text-muted-foreground">
             Enter your email and we will send an OTP code.
           </p>
@@ -56,20 +64,24 @@ export function ForgotPasswordPage() {
               required
             />
 
-          {error ? (
-            <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
-            </p>
-          ) : null}
+            {error ? (
+              <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {error}
+              </p>
+            ) : null}
 
-            <Button className="w-full" type="submit" disabled={resendMutation.isPending}>
+            <Button
+              className="w-full"
+              type="submit"
+              disabled={resendMutation.isPending}
+            >
               {resendMutation.isPending ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : null}
               Send OTP
             </Button>
             <Button variant="outline" className="w-full gap-2" asChild>
-              <Link to="/login">
+              <Link to={join(`/${routeOrgCode}/login`)}>
                 <ArrowLeft className="h-4 w-4" />
                 Back to sign in
               </Link>

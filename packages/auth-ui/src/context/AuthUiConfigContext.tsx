@@ -3,9 +3,14 @@ import { createContext, useContext, type ReactNode } from "react";
 export type AuthUiConfig = {
   /** When false, hide sign-up CTA; host should use routes without `/sign-up`. Default true (e.g. customer app). */
   allowSignUp: boolean;
+  /**
+   * Prefix for auth routes when the host nests them (e.g. customer portal `/:orgCode/login`).
+   * Use `""` for flat `/login`, or `"/my-org"` so links resolve to `/my-org/login`.
+   */
+  authRoutePrefix: string;
 };
 
-const defaultConfig: AuthUiConfig = { allowSignUp: true };
+const defaultConfig: AuthUiConfig = { allowSignUp: true, authRoutePrefix: "" };
 
 const AuthUiConfigContext = createContext<AuthUiConfig>(defaultConfig);
 
