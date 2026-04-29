@@ -64,8 +64,20 @@ export function ChatThreadPage() {
     () =>
       (data ?? []).map((row) => ({
         id: row.roomId,
-        title: row.customerName?.trim() || row.customerAuthServerUserId,
-        subtitle: `Customer: ${row.customerAuthServerUserId}`,
+        title:
+          row.customerName?.trim() ||
+          row.customerAuthServerUserId?.trim() ||
+          "Unknown customer",
+        subtitle: [
+          `Customer: ${
+            row.customerName?.trim() ||
+            row.customerAuthServerUserId?.trim() ||
+            "—"
+          }`,
+          `Admin: ${
+            row.adminName?.trim() || row.adminAuthServerUserId?.trim() || "—"
+          }`,
+        ].join(" · "),
         lastMessagePreview: row.lastMessagePreview || "",
         unreadCount: row.unreadForAdmin ?? 0,
       })),
