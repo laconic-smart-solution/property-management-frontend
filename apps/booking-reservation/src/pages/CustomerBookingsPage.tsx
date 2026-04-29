@@ -4,8 +4,13 @@ import { usePagination } from "@repo/hooks";
 import {
   Button,
   ConfirmAlertModal,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@repo/ui";
-import { Eye, Search } from "lucide-react";
+import { CheckCircle2, Eye, MoreHorizontal, Search, XCircle } from "lucide-react";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { bookingService } from "../shared/services/booking.service";
@@ -228,50 +233,64 @@ export function CustomerBookingsPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Button variant="outline" size="sm" asChild>
-                        <Link
-                          to={`/bookings/customer-bookings/${r.id}`}
-                          state={{ booking: r }}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          aria-label={`Actions for booking ${r.booking_reference || r.id}`}
+                          className="h-8 w-8"
                         >
-                          <Eye className="size-3.5" />
-                          View detail
-                        </Link>
-                      </Button>
-                      {r.status === "PENDING_APPROVAL" ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setConfirmAction({
-                                id: r.id,
-                                nextStatus: "APPROVED",
-                                title: "Approve booking?",
-                                description: `Approve ${r.booking_reference || r.id}.`,
-                              })
-                            }
-                            className="rounded-md bg-teal-600 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-teal-700"
+                          <MoreHorizontal className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-44">
+                        <DropdownMenuItem asChild>
+                          <Link
+                            to={`/bookings/customer-bookings/${r.id}`}
+                            state={{ booking: r }}
                           >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setConfirmAction({
-                                id: r.id,
-                                nextStatus: "REJECTED",
-                                title: "Reject booking?",
-                                description: `Reject ${r.booking_reference || r.id}.`,
-                                destructive: true,
-                              })
-                            }
-                            className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-50"
-                          >
-                            Reject
-                          </button>
-                        </>
-                      ) : null}
-                    </div>
+                            <Eye className="size-4" />
+                            View detail
+                          </Link>
+                        </DropdownMenuItem>
+
+                        {r.status === "PENDING_APPROVAL" ? (
+                          <>
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                setConfirmAction({
+                                  id: r.id,
+                                  nextStatus: "APPROVED",
+                                  title: "Approve booking?",
+                                  description: `Approve ${r.booking_reference || r.id}.`,
+                                })
+                              }
+                            >
+                              <CheckCircle2 className="size-4 text-teal-600" />
+                              Approve
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onSelect={() =>
+                                setConfirmAction({
+                                  id: r.id,
+                                  nextStatus: "REJECTED",
+                                  title: "Reject booking?",
+                                  description: `Reject ${r.booking_reference || r.id}.`,
+                                  destructive: true,
+                                })
+                              }
+                            >
+                              <XCircle className="size-4" />
+                              Reject
+                            </DropdownMenuItem>
+                          </>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </td>
                 </tr>
               ))
