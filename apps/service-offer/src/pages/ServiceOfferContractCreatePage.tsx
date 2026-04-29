@@ -73,6 +73,7 @@ function toCreateContractBody(
     ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
+    invoiceDueDate: v.invoiceDueDate,
     renew: v.renew,
     billingCycle: v.billingCycle,
     cancellationNoticePeriod: v.cancellationNoticePeriod,
@@ -160,6 +161,7 @@ export function ServiceOfferContractCreatePage() {
       entityId: undefined,
       contractStartDate: "",
       contractEndDate: "",
+      invoiceDueDate: "",
       renew: true,
       billingCycle: "MONTHLY",
       cancellationNoticePeriod: 30,
@@ -398,6 +400,13 @@ export function ServiceOfferContractCreatePage() {
               form={form}
               name="contractEndDate"
               label="End date"
+              type="date"
+              required
+            />
+            <FormTextInput
+              form={form}
+              name="invoiceDueDate"
+              label="Invoice due date"
               type="date"
               required
             />

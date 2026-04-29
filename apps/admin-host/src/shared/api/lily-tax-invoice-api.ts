@@ -33,6 +33,7 @@ export type TaxInvoiceListItem = {
   entityId?: number | null;
   /** English document title when returned by Lily (e.g. for receipt vs invoice in the list). */
   documentTitleEn?: string | null;
+  dueState?: "DUE_SOON" | "OVERDUE" | null;
 };
 
 export type TaxInvoiceListPageableBody = {
@@ -61,6 +62,9 @@ export type TaxInvoiceSummary = {
   totalInvoices: number;
   pending: number;
   paid: number;
+  dueSoon: number;
+  overdue: number;
+  recurringCount: number;
   revenue: number | string | null;
 };
 

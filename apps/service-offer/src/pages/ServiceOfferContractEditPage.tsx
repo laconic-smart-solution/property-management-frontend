@@ -114,6 +114,7 @@ function toUpdateContractBody(
     ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
+    invoiceDueDate: v.invoiceDueDate,
     renew: v.renew,
     billingCycle: v.billingCycle,
     cancellationNoticePeriod: v.cancellationNoticePeriod,
@@ -149,6 +150,7 @@ export function ServiceOfferContractEditPage() {
       entityId: undefined,
       contractStartDate: "",
       contractEndDate: "",
+      invoiceDueDate: "",
       renew: true,
       billingCycle: "MONTHLY",
       cancellationNoticePeriod: 30,
@@ -253,6 +255,7 @@ export function ServiceOfferContractEditPage() {
       entityId: hasEntity ? rawEid : undefined,
       contractStartDate: contractQ.data.contractStartDate ?? "",
       contractEndDate: contractQ.data.contractEndDate ?? "",
+      invoiceDueDate: contractQ.data.invoiceDueDate ?? "",
       renew: Boolean(contractQ.data.renew),
       billingCycle: (contractQ.data.billingCycle as ServiceContractBaseFormValues["billingCycle"]) ?? "MONTHLY",
       cancellationNoticePeriod: contractQ.data.cancellationNoticePeriod ?? 0,
@@ -438,6 +441,13 @@ export function ServiceOfferContractEditPage() {
             )}
             <FormTextInput form={form} name="contractStartDate" label="Start date" type="date" required />
             <FormTextInput form={form} name="contractEndDate" label="End date" type="date" required />
+            <FormTextInput
+              form={form}
+              name="invoiceDueDate"
+              label="Invoice due date"
+              type="date"
+              required
+            />
             <FormTextInput
               form={form}
               name="cancellationNoticePeriod"

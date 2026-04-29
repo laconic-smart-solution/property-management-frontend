@@ -41,6 +41,7 @@ function contractSummaryLines(c: ServiceContractDto): { label: string; value: st
       value: c.entityId != null ? String(c.entityId) : "—",
     },
     { label: "Period", value: `${c.contractStartDate} → ${c.contractEndDate}` },
+    { label: "Invoice due date", value: c.invoiceDueDate || "—" },
     { label: "Billing cycle", value: String(c.billingCycle) },
     { label: "Renewable", value: c.renew ? "Yes" : "No" },
     { label: "Cancellation notice (days)", value: String(c.cancellationNoticePeriod) },
