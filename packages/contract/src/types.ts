@@ -99,6 +99,7 @@ export type ServiceContractDto = {
   entityId?: number | null;
   contractStartDate: string;
   contractEndDate: string;
+  invoiceDueDate: string;
   renew: boolean;
   billingCycle: ServiceContractBillingCycle | string;
   cancellationNoticePeriod: number;
@@ -142,6 +143,7 @@ export type ServiceContractCreateBody = {
   entityId?: number | null;
   contractStartDate: string;
   contractEndDate: string;
+  invoiceDueDate: string;
   renew: boolean;
   billingCycle: ServiceContractBillingCycle | string;
   cancellationNoticePeriod: number;

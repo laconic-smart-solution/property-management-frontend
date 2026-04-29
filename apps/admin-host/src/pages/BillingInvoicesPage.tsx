@@ -94,6 +94,16 @@ function formatDocumentDate(iso: string | null | undefined): string {
   });
 }
 
+function dueStateBadgeClass(dueState: string | null | undefined) {
+  if (dueState === "OVERDUE") {
+    return "bg-rose-50 text-rose-700 ring-1 ring-rose-200";
+  }
+  if (dueState === "DUE_SOON") {
+    return "bg-amber-50 text-amber-700 ring-1 ring-amber-200";
+  }
+  return "bg-slate-50 text-slate-500 ring-1 ring-slate-200";
+}
+
 const DMY_RE = /^\d{2}\/\d{2}\/\d{4}$/;
 
 /** Parse Lily / API `detail.documentDate` or ISO date into DD/MM/YYYY. */
@@ -428,6 +438,7 @@ export function BillingInvoicesPage() {
               <th className="px-3 py-2">Source</th>
               <th className="px-3 py-2">Linked entity</th>
               <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Due</th>
               <th className="px-3 py-2 text-right">Actions</th>
             </tr>
           </thead>
@@ -515,6 +526,19 @@ export function BillingInvoicesPage() {
                   >
                     {row.status || "—"}
                   </span>
+                </td>
+                <td className="px-3 py-2">
+                  {row.dueState ? (
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${dueStateBadgeClass(
+                        row.dueState,
+                      )}`}
+                    >
+                      {row.dueState === "DUE_SOON" ? "Due soon" : "Overdue"}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
                 </td>
                 <td className="px-3 py-2 text-right">
                   <DropdownMenu>
@@ -606,36 +630,61 @@ export function BillingInvoicesPage() {
         title="Tax invoices"
         description="Lily e‑tax invoices linked to a customer booking or a service offer (entityType + entityId)."
       />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-stone-200 bg-white px-5 py-4">
-          <p className="text-xs font-medium text-stone-500">Total invoices</p>
-          <p className="mt-1 text-2xl font-semibold text-stone-900">
-            {summary?.totalInvoices ?? 0}
-          </p>
-        </div>
-        <div className="rounded-xl border border-orange-200 bg-orange-50/50 px-5 py-4">
-          <div className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-orange-500" />
-            <p className="text-xs font-medium text-orange-700">Pending</p>
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="rounded-xl border border-orange-200 bg-orange-50/50 px-5 py-4">
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-orange-500" />
+              <p className="text-xs font-medium text-orange-700">Pending</p>
+            </div>
+            <p className="mt-1 text-2xl font-semibold text-orange-900">
+              {summary?.pending ?? 0}
+            </p>
           </div>
-          <p className="mt-1 text-2xl font-semibold text-orange-900">
-            {summary?.pending ?? 0}
-          </p>
-        </div>
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 px-5 py-4">
-          <div className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-emerald-500" />
-            <p className="text-xs font-medium text-emerald-700">Paid</p>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 px-5 py-4">
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-emerald-500" />
+              <p className="text-xs font-medium text-emerald-700">Paid</p>
+            </div>
+            <p className="mt-1 text-2xl font-semibold text-emerald-900">
+              {summary?.paid ?? 0}
+            </p>
           </div>
-          <p className="mt-1 text-2xl font-semibold text-emerald-900">
-            {summary?.paid ?? 0}
-          </p>
+          <div className="rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4">
+            <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
+            <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
+              {formatMoneyThb(summary?.revenue)}
+            </p>
+          </div>
         </div>
-        <div className="rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4">
-          <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
-          <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
-            {formatMoneyThb(summary?.revenue)}
-          </p>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="rounded-xl border border-amber-200 bg-amber-50/50 px-5 py-4">
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-amber-500" />
+              <p className="text-xs font-medium text-amber-700">Due soon</p>
+            </div>
+            <p className="mt-1 text-2xl font-semibold text-amber-900">
+              {summary?.dueSoon ?? 0}
+            </p>
+          </div>
+          <div className="rounded-xl border border-rose-200 bg-rose-50/50 px-5 py-4">
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-rose-500" />
+              <p className="text-xs font-medium text-rose-700">Overdue</p>
+            </div>
+            <p className="mt-1 text-2xl font-semibold text-rose-900">
+              {summary?.overdue ?? 0}
+            </p>
+          </div>
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 px-5 py-4">
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-indigo-500" />
+              <p className="text-xs font-medium text-indigo-700">Recurring</p>
+            </div>
+            <p className="mt-1 text-2xl font-semibold text-indigo-900">
+              {summary?.recurringCount ?? 0}
+            </p>
+          </div>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">

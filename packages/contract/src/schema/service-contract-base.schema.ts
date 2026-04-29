@@ -47,6 +47,7 @@ export const serviceContractBaseSchema = z
     ),
     contractStartDate: z.string().min(1, "Start date is required"),
     contractEndDate: z.string().min(1, "End date is required"),
+    invoiceDueDate: z.string().min(1, "Invoice due date is required"),
     renew: z.boolean(),
     billingCycle: z.enum(SERVICE_CONTRACT_BILLING_CYCLES),
     cancellationNoticePeriod: z.coerce.number().int().min(0),

@@ -181,6 +181,7 @@ function ContractRows({
             <th className="px-4 py-3 font-semibold">#</th>
             <th className="px-4 py-3 font-semibold">Customer</th>
             <th className="px-4 py-3 font-semibold">Period</th>
+            <th className="px-4 py-3 font-semibold">Invoice due</th>
             <th className="px-4 py-3 font-semibold">Billing</th>
             <th className="px-4 py-3 font-semibold">Renew</th>
             <th className="px-4 py-3 font-semibold">Notice (days)</th>
@@ -199,6 +200,9 @@ function ContractRows({
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-foreground">
                 {c.contractStartDate} → {c.contractEndDate}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-foreground">
+                {c.invoiceDueDate || "—"}
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-foreground">{c.billingCycle}</td>
               <td className="whitespace-nowrap px-4 py-3 text-foreground">
