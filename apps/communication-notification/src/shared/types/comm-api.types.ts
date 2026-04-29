@@ -8,8 +8,8 @@ export interface Announcement {
   id: number;
   createdAt: string;
   updatedAt: string;
-  entityType: AnnouncementEntityType;
-  entityId: number;
+  entityType?: AnnouncementEntityType;
+  entityId?: number;
   createdBy: number;
   title: string;
   body: string;
@@ -23,8 +23,8 @@ export interface Announcement {
 }
 
 export interface CreateAnnouncementRequest {
-  entityType: AnnouncementEntityType;
-  entityId: number;
+  entityType?: AnnouncementEntityType;
+  entityId?: number;
   createdBy: number;
   title: string;
   body: string;
