@@ -106,6 +106,17 @@ function formatDuration(minutes: number): string {
   return `${h} hr${h > 1 ? "s" : ""} ${m} min`;
 }
 
+function formatMinBookingLabel(hours: number | undefined): string {
+  const normalized = hours != null && Number.isFinite(hours) && hours > 0 ? hours : 1;
+  if (normalized < 1) {
+    return `${Math.round(normalized * 60)} min`;
+  }
+  if (Number.isInteger(normalized)) {
+    return `${normalized}h`;
+  }
+  return `${normalized.toFixed(2).replace(/\.?0+$/, "")}h`;
+}
+
 // ── Amenity icons (simple mapping) ──────────────────────────────────
 
 const AMENITY_LIST = [
@@ -160,7 +171,7 @@ export function SpaceDetailPage() {
   const availableFromMinutes = toMinutes(current?.availableFromTime) ?? 9 * 60;
   const availableToMinutes = toMinutes(current?.availableToTime) ?? 18 * 60;
   const minDurationMinutes = Math.max(
-    60,
+    1,
     Math.round(((current?.minimumReservationTimeHours ?? 1) || 1) * 60),
   );
   const hasValidWindow =
@@ -388,7 +399,7 @@ export function SpaceDetailPage() {
           </div>
           <div>
             <p className="text-lg font-semibold text-foreground">
-              {current.minimumReservationTimeHours ?? 1}h
+              {formatMinBookingLabel(current.minimumReservationTimeHours)}
             </p>
             <p className="text-[11px] text-muted-foreground">Min booking</p>
           </div>
@@ -479,7 +490,7 @@ export function SpaceDetailPage() {
           <p className="mt-0.5 text-xs text-muted-foreground">
             Available {toAmPm(availableFromMinutes)} –{" "}
             {toAmPm(availableToMinutes)} · Min{" "}
-            {current.minimumReservationTimeHours ?? 1}h
+            {formatMinBookingLabel(current.minimumReservationTimeHours)}
           </p>
         </div>
 

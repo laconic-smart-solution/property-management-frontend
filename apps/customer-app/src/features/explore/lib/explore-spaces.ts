@@ -97,6 +97,13 @@ function mapSpace(
   const pricePerMinute = Number(
     (unit.pricePerMinute ?? Math.max(1, hourlyThb / 60)).toFixed(2),
   );
+  const minimumReservationTimeHoursRaw =
+    unit.minimumReservationTimeHours ?? 1;
+  const minimumReservationTimeHours =
+    Number.isFinite(minimumReservationTimeHoursRaw) &&
+    minimumReservationTimeHoursRaw > 0
+      ? minimumReservationTimeHoursRaw
+      : 1;
   const cityName = project?.cityName?.trim() || city?.name?.trim() || "";
   const countryName = city?.countryName?.trim() || "";
   const cityId = project?.cityId ?? city?.id;
@@ -132,10 +139,7 @@ function mapSpace(
     availability,
     hourlyThb,
     pricePerMinute,
-    minimumReservationTimeHours: Math.max(
-      1,
-      unit.minimumReservationTimeHours ?? 1,
-    ),
+    minimumReservationTimeHours,
     availableFromTime: unit.availableFromTime ?? "09:00:00",
     availableToTime: unit.availableToTime ?? "18:00:00",
     needApproval: unit.needApproval ?? false,

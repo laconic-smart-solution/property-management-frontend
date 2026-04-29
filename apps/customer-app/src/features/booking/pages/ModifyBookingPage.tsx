@@ -55,6 +55,17 @@ function exploreUnitRouteId(booking: CustomerBooking | null): {
   return { key: u, enabled: numericUnitOnly };
 }
 
+function formatMinBookingLabel(hours: number | undefined): string {
+  const normalized = hours != null && Number.isFinite(hours) && hours > 0 ? hours : 1;
+  if (normalized < 1) {
+    return `${Math.round(normalized * 60)} min`;
+  }
+  if (Number.isInteger(normalized)) {
+    return `${normalized}h`;
+  }
+  return `${normalized.toFixed(2).replace(/\.?0+$/, "")}h`;
+}
+
 export function ModifyBookingPage() {
   const { orgHref } = useCustomerOrganization();
   const { bookingId } = useParams();
@@ -90,7 +101,7 @@ export function ModifyBookingPage() {
   const availableFromMinutes = toMinutes(unit?.availableFromTime) ?? 9 * 60;
   const availableToMinutes = toMinutes(unit?.availableToTime) ?? 18 * 60;
   const minDurationMinutes = Math.max(
-    60,
+    1,
     Math.round(((unit?.minimumReservationTimeHours ?? 1) || 1) * 60),
   );
   const hasValidWindow =
@@ -307,7 +318,7 @@ export function ModifyBookingPage() {
           <p className="mt-0.5 text-xs text-muted-foreground">
             Choose date and time within {toAmPm(availableFromMinutes)} –{" "}
             {toAmPm(availableToMinutes)} · Min{" "}
-            {unit?.minimumReservationTimeHours ?? 1}h
+            {formatMinBookingLabel(unit?.minimumReservationTimeHours)}
           </p>
         </div>
 
