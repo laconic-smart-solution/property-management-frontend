@@ -76,8 +76,8 @@ import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 
 const formSchema = z
   .object({
-    entityType: z.enum(["PROJECT", "BUILDING", "FLOOR", "UNIT"]),
-    entityId: z.number().int().positive(),
+    entityType: z.enum(["NONE", "PROJECT", "BUILDING", "FLOOR", "UNIT"]),
+    entityId: z.number().int().positive().nullable(),
     title: z.string().trim().min(1).max(120),
     body: z.string().trim().min(1),
     priority: z.enum(["NORMAL", "IMPORTANT", "URGENT"]),
@@ -88,6 +88,22 @@ const formSchema = z
     expiryTime: z.string().optional(),
   })
   .superRefine((val, ctx) => {
+    const hasEntityType = val.entityType !== "NONE";
+    const hasEntityId = val.entityId != null;
+    if (hasEntityType && !hasEntityId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["entityId"],
+        message: "Please select an entity.",
+      });
+    }
+    if (!hasEntityType && hasEntityId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["entityType"],
+        message: "Please select an entity type.",
+      });
+    }
     const today = todayIsoDate();
     if (val.publishDate < today) {
       ctx.addIssue({ code: "custom", path: ["publishDate"], message: "Publish date must be today or later." });
@@ -111,6 +127,7 @@ const formSchema = z
 type AnnouncementFormValues = z.infer<typeof formSchema>;
 type TabKey = "All" | "Published" | "Draft" | "Expired";
 const ANNOUNCEMENT_ENTITY_TYPES = ["PROJECT", "BUILDING", "FLOOR", "UNIT"] as const;
+type AnnouncementEntitySelectValue = "NONE" | AnnouncementEntityType;
 const ENTITY_LABEL: Record<AnnouncementEntityType, string> = {
   PROJECT: "Project",
   BUILDING: "Building",
@@ -142,7 +159,10 @@ function formatDateTime(date: string): string {
   return new Date(date).toLocaleString();
 }
 
-function entityDetailPath(entityType: AnnouncementEntityType, entityId: number): string {
+function entityDetailPath(entityType: AnnouncementEntityType | undefined, entityId: number | undefined): string {
+  if (!entityType || !entityId) {
+    return "/properties";
+  }
   switch (entityType) {
     case "PROJECT":
       return `/properties/${entityId}`;
@@ -239,8 +259,8 @@ export function AnnouncementListPage() {
     resolver: zodResolver(formSchema),
     mode: "onBlur",
     defaultValues: {
-      entityType: "PROJECT",
-      entityId: 0,
+      entityType: "NONE",
+      entityId: null,
       title: "",
       body: "",
       priority: "NORMAL",
@@ -255,8 +275,8 @@ export function AnnouncementListPage() {
   const openCreateModal = () => {
     setEditing(null);
     form.reset({
-      entityType: "PROJECT",
-      entityId: 0,
+      entityType: "NONE",
+      entityId: null,
       title: "",
       body: "",
       priority: "NORMAL",
@@ -275,8 +295,8 @@ export function AnnouncementListPage() {
     window.setTimeout(() => {
       setEditing(a);
       form.reset({
-        entityType: a.entityType,
-        entityId: a.entityId,
+        entityType: (a.entityType ?? "NONE") as AnnouncementEntitySelectValue,
+        entityId: a.entityId ?? null,
         title: a.title,
         body: a.body,
         priority: a.priority,
@@ -295,8 +315,8 @@ export function AnnouncementListPage() {
     if (!result) return;
     const values = form.getValues();
     const payload = {
-      entityType: values.entityType,
-      entityId: values.entityId,
+      entityType: values.entityType === "NONE" ? undefined : values.entityType,
+      entityId: values.entityType === "NONE" ? undefined : (values.entityId ?? undefined),
       createdBy: editing?.createdBy ?? currentUserId(),
       title: values.title.trim(),
       body: values.body.trim(),
@@ -339,8 +359,8 @@ export function AnnouncementListPage() {
   const duplicateAnnouncement = (a: Announcement) => {
     setEditing(null);
     form.reset({
-      entityType: a.entityType,
-      entityId: a.entityId,
+      entityType: (a.entityType ?? "NONE") as AnnouncementEntitySelectValue,
+      entityId: a.entityId ?? null,
       title: `${a.title} (Copy)`,
       body: a.body,
       priority: a.priority,
@@ -526,33 +546,42 @@ export function AnnouncementListPage() {
               </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Entity type <span className="text-red-500">*</span></Label>
+                  <Label className="text-xs">Entity type (optional)</Label>
                   <Select
                     value={form.watch("entityType")}
                     onValueChange={(v) => {
-                      if (!isAnnouncementEntityType(v)) return;
-                      form.setValue("entityType", v, { shouldValidate: true, shouldDirty: true });
-                      form.setValue("entityId", 0, { shouldValidate: true, shouldDirty: true });
+                      const nextValue: AnnouncementEntitySelectValue = isAnnouncementEntityType(v) ? v : "NONE";
+                      form.setValue("entityType", nextValue, { shouldValidate: true, shouldDirty: true });
+                      form.setValue("entityId", null, { shouldValidate: true, shouldDirty: true });
                     }}
                   >
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="NONE">General (no entity)</SelectItem>
                       {ANNOUNCEMENT_ENTITY_TYPES.map((type) => (
                         <SelectItem key={type} value={type}>{ENTITY_LABEL[type]}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  <InlineError msg={form.formState.errors.entityType?.message} />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">
-                    {ENTITY_LABEL[form.watch("entityType")]} <span className="text-red-500">*</span>
+                    {form.watch("entityType") === "NONE"
+                      ? "Entity"
+                      : ENTITY_LABEL[form.watch("entityType") as AnnouncementEntityType]}
+                    {" "} (optional)
                   </Label>
-                  <AnnouncementEntityCombobox
-                    entityKind={form.watch("entityType")}
-                    value={form.watch("entityId") > 0 ? form.watch("entityId") : null}
-                    onChange={(id) => form.setValue("entityId", id, { shouldValidate: true, shouldDirty: true })}
-                    invalid={Boolean(form.formState.errors.entityId)}
-                  />
+                  {form.watch("entityType") === "NONE" ? (
+                    <Input value="" disabled placeholder="No specific entity selected" />
+                  ) : (
+                    <AnnouncementEntityCombobox
+                      entityKind={form.watch("entityType") as AnnouncementEntityType}
+                      value={form.watch("entityId")}
+                      onChange={(id) => form.setValue("entityId", id, { shouldValidate: true, shouldDirty: true })}
+                      invalid={Boolean(form.formState.errors.entityId)}
+                    />
+                  )}
                   <InlineError msg={form.formState.errors.entityId?.message} />
                 </div>
               </div>
@@ -642,17 +671,21 @@ export function AnnouncementListPage() {
                   <h1 className="text-lg font-semibold text-stone-900">{viewing.title}</h1>
                   <div className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">{viewing.body}</div>
                   <div className="mt-6 space-y-3 rounded-lg border border-stone-200 bg-stone-50/50 p-4 text-xs">
-                    <MetaRow k="Entity type" v={ENTITY_LABEL[viewing.entityType]} />
+                    <MetaRow k="Entity type" v={viewing.entityType ? ENTITY_LABEL[viewing.entityType] : "General"} />
                     <MetaRow
                       k="Entity"
                       v={
-                        <Link
-                          to={entityDetailPath(viewing.entityType, viewing.entityId)}
-                          className="inline-flex items-center gap-1 text-[#8B6520] hover:underline"
-                        >
-                          {ENTITY_LABEL[viewing.entityType]} #{viewing.entityId}
-                          <ExternalLink className="size-3" />
-                        </Link>
+                        viewing.entityType && viewing.entityId ? (
+                          <Link
+                            to={entityDetailPath(viewing.entityType, viewing.entityId)}
+                            className="inline-flex items-center gap-1 text-[#8B6520] hover:underline"
+                          >
+                            {ENTITY_LABEL[viewing.entityType]} #{viewing.entityId}
+                            <ExternalLink className="size-3" />
+                          </Link>
+                        ) : (
+                          "No specific entity"
+                        )
                       }
                     />
                     <MetaRow k="Publish date" v={formatDate(viewing.publishDate)} />
@@ -819,14 +852,18 @@ function AnnouncementCard({
         <p className="mt-1 line-clamp-2 text-xs text-stone-500">{announcement.body}</p>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-stone-400">
           <div className="flex items-center gap-1">
-            <Link
-              to={entityDetailPath(announcement.entityType, announcement.entityId)}
-              className="inline-flex items-center gap-1 text-[#8B6520] hover:underline"
-              onClick={(e: ReactMouseEvent) => e.stopPropagation()}
-            >
-              {ENTITY_LABEL[announcement.entityType]} #{announcement.entityId}
-              <ExternalLink className="size-3" />
-            </Link>
+            {announcement.entityType && announcement.entityId ? (
+              <Link
+                to={entityDetailPath(announcement.entityType, announcement.entityId)}
+                className="inline-flex items-center gap-1 text-[#8B6520] hover:underline"
+                onClick={(e: ReactMouseEvent) => e.stopPropagation()}
+              >
+                {ENTITY_LABEL[announcement.entityType]} #{announcement.entityId}
+                <ExternalLink className="size-3" />
+              </Link>
+            ) : (
+              <span className="text-stone-400">General announcement</span>
+            )}
           </div>
           <div className="flex items-center gap-1"><CalendarCheck className="size-3" /> Published: {formatDate(announcement.publishDate)} {formatTime(announcement.publishTime)}</div>
           {announcement.expiryDate ? <div className="flex items-center gap-1"><CalendarX className="size-3" /> Expires: {formatDate(announcement.expiryDate)} {formatTime(announcement.expiryTime)}</div> : null}
