@@ -562,6 +562,8 @@ export function BillingInvoicesPage() {
                       </DropdownMenuItem>
                       {(() => {
                         const genRid = receiptIdByInvoiceId[row.id];
+                        const isPendingInvoice =
+                          (row.status ?? "").toUpperCase() === "PENDING";
                         if (genRid != null && genRid > 0) {
                           return (
                             <DropdownMenuItem asChild>
@@ -576,7 +578,7 @@ export function BillingInvoicesPage() {
                           return (
                             <DropdownMenuItem
                               onSelect={() => void openGenerateReceiptDialog(row)}
-                              disabled={savingId === row.id}
+                              disabled={savingId === row.id || isPendingInvoice}
                             >
                               <FilePlus2 className="size-4" />
                               Generate receipt
