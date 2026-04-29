@@ -3,7 +3,6 @@ import type { Dispatch, SetStateAction } from "react";
 import {
   Button,
   Checkbox,
-  DYNAMIC_FORM_BUILTIN_TYPES,
   Input,
   Label,
   ScrollArea,
@@ -17,6 +16,15 @@ type Props = {
 };
 
 type OptionRow = FrmFormUpsertBody["inputs"][number]["options"][number];
+const ALLOWED_INPUT_TYPES = [
+  "text",
+  "textarea",
+  "number",
+  "select",
+  "checkbox",
+  "radio",
+  "date",
+] as const;
 
 function reindexOptions(rows: OptionRow[]): OptionRow[] {
   return rows.map((o, idx) => ({ ...o, displayOrder: idx }));
@@ -286,7 +294,13 @@ export function FrmTemplateFieldBuilder({ draft, setDraft }: Props) {
                     <Label className="text-xs">Input type</Label>
                     <select
                       className="border-input bg-background ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-                      value={row.inputType}
+                      value={
+                        ALLOWED_INPUT_TYPES.includes(
+                          row.inputType as (typeof ALLOWED_INPUT_TYPES)[number],
+                        )
+                          ? row.inputType
+                          : "text"
+                      }
                       onChange={(e) => {
                         const inputType = e.target.value;
                         setDraft((d) => ({
@@ -303,7 +317,7 @@ export function FrmTemplateFieldBuilder({ draft, setDraft }: Props) {
                         }));
                       }}
                     >
-                      {DYNAMIC_FORM_BUILTIN_TYPES.map((t) => (
+                      {ALLOWED_INPUT_TYPES.map((t) => (
                         <option key={t} value={t}>
                           {t}
                         </option>
