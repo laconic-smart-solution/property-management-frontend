@@ -33,6 +33,7 @@ import { FloorFormDialog } from "@property-management/features/floors/components
 import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
+import { minuteToHourPrice } from "@property-management/lib/pricing";
 import { usePrtyBuilding } from "@property-management/shared/queries/prty-building.query";
 import {
   useDeletePrtyFloor,
@@ -401,10 +402,10 @@ export function FloorDetailPage() {
     },
     {
       id: "pricePerMinute",
-      header: "Price/min",
+      header: "Price/hour",
       sortable: true,
       sortValue: (r) => r.pricePerMinute ?? 0,
-      cell: (r) => r.pricePerMinute ?? 0,
+      cell: (r) => minuteToHourPrice(r.pricePerMinute),
     },
     {
       id: "booking",
@@ -724,9 +725,9 @@ export function FloorDetailPage() {
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-stone-500">Price per minute</dt>
+                  <dt className="text-stone-500">Price per hour</dt>
                   <dd className="font-medium text-stone-900">
-                    {drawerUnit.pricePerMinute ?? 0}
+                    {minuteToHourPrice(drawerUnit.pricePerMinute)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">

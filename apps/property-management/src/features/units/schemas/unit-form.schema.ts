@@ -16,7 +16,7 @@ export const unitFormSchema = z.object({
   unitTypeId: z.coerce.number().int().positive("Unit type is required"),
   capacity: zFieldNumber(0),
   totalAreaSqm: zFieldNumber(0),
-  pricePerMinute: zFieldNumber(0),
+  pricePerHour: zFieldNumber(0),
   minimumReservationTimeHours: optionalNumberField,
   availableFromTime: z.string().trim().optional(),
   availableToTime: z.string().trim().optional(),

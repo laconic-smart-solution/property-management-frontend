@@ -24,6 +24,7 @@ import {
   unitFormSchema,
   type UnitFormValues,
 } from "@property-management/features/units/schemas/unit-form.schema";
+import { hourToMinutePrice, minuteToHourPrice } from "@property-management/lib/pricing";
 import type { z } from "zod";
 import { useUpdatePrtyUnit } from "@property-management/shared/queries/prty-unit.query";
 import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-type.query";
@@ -80,7 +81,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       unitTypeId: 1,
       capacity: "1",
       totalAreaSqm: "10",
-      pricePerMinute: "0",
+      pricePerHour: "0",
       minimumReservationTimeHours: "",
       availableFromTime: "",
       availableToTime: "",
@@ -103,7 +104,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             : firstTypeId,
         capacity: String(editing.capacity ?? 0),
         totalAreaSqm: String(editing.totalAreaSqm ?? 0),
-        pricePerMinute: String(editing.pricePerMinute ?? 0),
+        pricePerHour: String(minuteToHourPrice(editing.pricePerMinute)),
         minimumReservationTimeHours:
           editing.minimumReservationTimeHours != null
             ? String(editing.minimumReservationTimeHours)
@@ -122,7 +123,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       unitTypeId: firstTypeId,
       capacity: "1",
       totalAreaSqm: "10",
-      pricePerMinute: "0",
+      pricePerHour: "0",
       minimumReservationTimeHours: "",
       availableFromTime: "",
       availableToTime: "",
@@ -150,7 +151,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       unitTypeId: values.unitTypeId,
       capacity: values.capacity,
       totalAreaSqm: values.totalAreaSqm,
-      pricePerMinute: values.pricePerMinute,
+      pricePerMinute: hourToMinutePrice(values.pricePerHour),
       minimumReservationTimeHours: values.minimumReservationTimeHours,
       availableFromTime: values.availableFromTime || undefined,
       availableToTime: values.availableToTime || undefined,
@@ -222,8 +223,8 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
           />
           <FormTextInput
             form={formForFields}
-            name="pricePerMinute"
-            label="Price per minute"
+            name="pricePerHour"
+            label="Price per hour"
             required
             type="number"
           />

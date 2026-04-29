@@ -18,6 +18,7 @@ import type {
 } from "../floor-plan.types";
 import { FloorPlanUnitTypeCombobox } from "./FloorPlanUnitTypeCombobox";
 import { cn } from "@property-management/lib/cn";
+import { hourToMinutePrice, minuteToHourPrice } from "@property-management/lib/pricing";
 
 function statusLabel(s: UnitStatus): string {
   return s.charAt(0) + s.slice(1).toLowerCase();
@@ -142,18 +143,20 @@ export function FloorPlanSelectedUnitForm({
           />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="fp-price-per-minute" className="text-xs">
-            Price per minute
+          <Label htmlFor="fp-price-per-hour" className="text-xs">
+            Price per hour
           </Label>
           <Input
-            id="fp-price-per-minute"
+            id="fp-price-per-hour"
             type="number"
             min={0}
             step="0.01"
-            value={form.price_per_minute}
+            value={minuteToHourPrice(form.price_per_minute)}
             onChange={(e) =>
               updateGroupUnitData({
-                price_per_minute: Math.max(0, Number(e.target.value) || 0),
+                price_per_minute: hourToMinutePrice(
+                  Math.max(0, Number(e.target.value) || 0),
+                ),
               })
             }
           />
