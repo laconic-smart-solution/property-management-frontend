@@ -11,6 +11,7 @@ import {
   Shield,
   Users,
   Wrench,
+  Landmark,
 } from "lucide-react";
 import type { RouteObject } from "react-router-dom";
 import { Navigate } from "react-router-dom";
@@ -38,6 +39,9 @@ import { AdditionalFormTemplatesPage } from "@/pages/AdditionalFormTemplatesPage
 import { DocumentsPage } from "@/pages/DocumentsPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
+import { OrganizationsLayout } from "@/pages/organizations/OrganizationsLayout";
+import { OrganizationsListPage } from "@/pages/organizations/OrganizationsListPage";
+import { OrganizationDetailPage } from "@/pages/organizations/OrganizationDetailPage";
 import { ModuleId } from "./module-ids";
 import { RequireAdminSession } from "@/auth/RequireAdminSession";
 
@@ -89,6 +93,13 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
     to: "/tenants",
     label: "Tenant & Customer",
     icon: Users,
+    section: "main",
+  },
+  {
+    moduleId: ModuleId.Organizations,
+    to: "/organizations",
+    label: "Organizations",
+    icon: Landmark,
     section: "main",
   },
   {
@@ -185,6 +196,16 @@ export function createAdminRouteObjects(
   }
   if (isAllowed(allowed, ModuleId.Tenants)) {
     children.push(tenantManagementRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.Organizations)) {
+    children.push({
+      path: "organizations",
+      element: <OrganizationsLayout />,
+      children: [
+        { index: true, element: <OrganizationsListPage /> },
+        { path: ":organizationId", element: <OrganizationDetailPage /> },
+      ],
+    });
   }
   if (isAllowed(allowed, ModuleId.ServiceOffer)) {
     children.push(serviceOfferRoutes);

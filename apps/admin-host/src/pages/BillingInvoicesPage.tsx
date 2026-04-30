@@ -52,7 +52,15 @@ import {
   todayDmyString,
   cn,
 } from "@repo/ui";
-import { Eye, FilePlus2, FileText, MoreVertical, Pencil, RefreshCw, Stamp } from "lucide-react";
+import {
+  Eye,
+  FilePlus2,
+  FileText,
+  MoreVertical,
+  Pencil,
+  RefreshCw,
+  Stamp,
+} from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
 
 function statusBadgeClass(status: string | null | undefined) {
@@ -107,7 +115,9 @@ function dueStateBadgeClass(dueState: string | null | undefined) {
 const DMY_RE = /^\d{2}\/\d{2}\/\d{4}$/;
 
 /** Parse Lily / API `detail.documentDate` or ISO date into DD/MM/YYYY. */
-function normalizeDetailDateToDmy(raw: string | null | undefined): string | null {
+function normalizeDetailDateToDmy(
+  raw: string | null | undefined,
+): string | null {
   if (!raw?.trim()) return null;
   const t = raw.trim();
   if (DMY_RE.test(t)) return t;
@@ -138,7 +148,9 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
     return id != null && id > 0 ? `/bookings/customer-bookings/${id}` : null;
   }
   if (entityType === "SERVICE_OFFER") {
-    return entityId != null && entityId > 0 ? `/service-offer/${entityId}` : null;
+    return entityId != null && entityId > 0
+      ? `/service-offer/${entityId}`
+      : null;
   }
   if (bookingId != null && bookingId > 0) {
     return `/bookings/customer-bookings/${bookingId}`;
@@ -163,9 +175,12 @@ export function BillingInvoicesPage() {
   const [sourceFilter, setSourceFilter] = useState<
     "all" | TaxInvoiceEntityType
   >("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | TaxInvoiceStatusValue>("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | TaxInvoiceStatusValue
+  >("all");
   const [taxInvoiceNumberQuery, setTaxInvoiceNumberQuery] = useState("");
-  const [debouncedTaxInvoiceNumberQuery, setDebouncedTaxInvoiceNumberQuery] = useState("");
+  const [debouncedTaxInvoiceNumberQuery, setDebouncedTaxInvoiceNumberQuery] =
+    useState("");
   /** Lily receipt id per tax invoice id (`null` = none). Filled after `/receipts/by-invoice/{id}` checks. */
   const [receiptIdByInvoiceId, setReceiptIdByInvoiceId] = useState<
     Record<number, number | null>
@@ -174,7 +189,8 @@ export function BillingInvoicesPage() {
     useState<TaxInvoiceListItem | null>(null);
   const [generateReceiptPrefillLoading, setGenerateReceiptPrefillLoading] =
     useState(false);
-  const [generateReceiptDocumentDate, setGenerateReceiptDocumentDate] = useState("");
+  const [generateReceiptDocumentDate, setGenerateReceiptDocumentDate] =
+    useState("");
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -213,7 +229,13 @@ export function BillingInvoicesPage() {
         setLoading(false);
       }
     },
-    [page, pageSize, sourceFilter, statusFilter, debouncedTaxInvoiceNumberQuery],
+    [
+      page,
+      pageSize,
+      sourceFilter,
+      statusFilter,
+      debouncedTaxInvoiceNumberQuery,
+    ],
   );
 
   useEffect(() => {
@@ -266,26 +288,33 @@ export function BillingInvoicesPage() {
     };
   }, [rows]);
 
-  const openGenerateReceiptDialog = useCallback(async (row: TaxInvoiceListItem) => {
-    setGenerateReceiptRow(row);
-    setGenerateReceiptPrefillLoading(true);
-    try {
-      const existing = await getReceiptByInvoiceId(row.id);
-      const fromDetail = normalizeDetailDateToDmy(existing?.detail?.documentDate);
-      const fromList = taxInvoiceListDocumentDateToDmy(row.documentDate);
-      setGenerateReceiptDocumentDate(fromDetail ?? fromList ?? todayDmyString());
-    } catch (e: unknown) {
-      showToast.error({
-        title: "Could not load receipt defaults",
-        description: axiosErrorMessage(e, "Using invoice date on the form."),
-      });
-      setGenerateReceiptDocumentDate(
-        taxInvoiceListDocumentDateToDmy(row.documentDate) ?? todayDmyString(),
-      );
-    } finally {
-      setGenerateReceiptPrefillLoading(false);
-    }
-  }, []);
+  const openGenerateReceiptDialog = useCallback(
+    async (row: TaxInvoiceListItem) => {
+      setGenerateReceiptRow(row);
+      setGenerateReceiptPrefillLoading(true);
+      try {
+        const existing = await getReceiptByInvoiceId(row.id);
+        const fromDetail = normalizeDetailDateToDmy(
+          existing?.detail?.documentDate,
+        );
+        const fromList = taxInvoiceListDocumentDateToDmy(row.documentDate);
+        setGenerateReceiptDocumentDate(
+          fromDetail ?? fromList ?? todayDmyString(),
+        );
+      } catch (e: unknown) {
+        showToast.error({
+          title: "Could not load receipt defaults",
+          description: axiosErrorMessage(e, "Using invoice date on the form."),
+        });
+        setGenerateReceiptDocumentDate(
+          taxInvoiceListDocumentDateToDmy(row.documentDate) ?? todayDmyString(),
+        );
+      } finally {
+        setGenerateReceiptPrefillLoading(false);
+      }
+    },
+    [],
+  );
 
   const submitGenerateReceiptFromDialog = useCallback(async () => {
     if (!generateReceiptRow) return;
@@ -293,7 +322,8 @@ export function BillingInvoicesPage() {
     if (receiveByUserId == null) {
       showToast.error({
         title: "Missing user id",
-        description: "Sign in again so your Lily user id is available for “received by”.",
+        description:
+          "Sign in again so your Lily user id is available for “received by”.",
       });
       return;
     }
@@ -344,6 +374,14 @@ export function BillingInvoicesPage() {
     row: TaxInvoiceListItem,
     nextStatus: TaxInvoiceStatusValue,
   ) {
+    if (!isTaxInvoiceEditableStatus(row.status)) {
+      showToast.error({
+        title: "Cannot change status",
+        description:
+          "Only draft, pending, or issued invoices can be updated from the list.",
+      });
+      return;
+    }
     if (nextStatus === (row.status ?? "")) {
       return;
     }
@@ -397,6 +435,9 @@ export function BillingInvoicesPage() {
   }
 
   function openStatusModal(row: TaxInvoiceListItem) {
+    if (!isTaxInvoiceEditableStatus(row.status)) {
+      return;
+    }
     const current = (row.status ?? "DRAFT") as TaxInvoiceStatusValue;
     const safe = TAX_INVOICE_STATUS_OPTIONS.includes(current)
       ? current
@@ -577,7 +618,9 @@ export function BillingInvoicesPage() {
                         if (Object.hasOwn(receiptIdByInvoiceId, row.id)) {
                           return (
                             <DropdownMenuItem
-                              onSelect={() => void openGenerateReceiptDialog(row)}
+                              onSelect={() =>
+                                void openGenerateReceiptDialog(row)
+                              }
                               disabled={savingId === row.id || isPendingInvoice}
                             >
                               <FilePlus2 className="size-4" />
@@ -610,10 +653,12 @@ export function BillingInvoicesPage() {
                           Approve receipt
                         </DropdownMenuItem>
                       ) : null}
-                      <DropdownMenuItem onSelect={() => openStatusModal(row)}>
-                        <RefreshCw className="size-4" />
-                        Change status
-                      </DropdownMenuItem>
+                      {isTaxInvoiceEditableStatus(row.status) ? (
+                        <DropdownMenuItem onSelect={() => openStatusModal(row)}>
+                          <RefreshCw className="size-4" />
+                          Change status
+                        </DropdownMenuItem>
+                      ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </td>
@@ -623,17 +668,24 @@ export function BillingInvoicesPage() {
         </table>
       </div>
     );
-  }, [error, loading, openGenerateReceiptDialog, receiptIdByInvoiceId, rows, savingId]);
+  }, [
+    error,
+    loading,
+    openGenerateReceiptDialog,
+    receiptIdByInvoiceId,
+    rows,
+    savingId,
+  ]);
 
   return (
     <div className="space-y-6">
       <PageHeader
         breadcrumbs={[{ label: "Billing & Payment" }]}
         title="Tax invoices"
-        description="Lily e‑tax invoices linked to a customer booking or a service offer (entityType + entityId)."
+        description="Tax invoices linked to a customer booking or a service offer (entityType + entityId)."
       />
       <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
           <div className="rounded-xl border border-orange-200 bg-orange-50/50 px-5 py-4">
             <div className="flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-orange-500" />
@@ -652,14 +704,7 @@ export function BillingInvoicesPage() {
               {summary?.paid ?? 0}
             </p>
           </div>
-          <div className="rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4">
-            <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
-            <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
-              {formatMoneyThb(summary?.revenue)}
-            </p>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+
           <div className="rounded-xl border border-amber-200 bg-amber-50/50 px-5 py-4">
             <div className="flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-amber-500" />
@@ -685,6 +730,12 @@ export function BillingInvoicesPage() {
             </div>
             <p className="mt-1 text-2xl font-semibold text-indigo-900">
               {summary?.recurringCount ?? 0}
+            </p>
+          </div>
+          <div className="rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4">
+            <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
+            <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
+              {formatMoneyThb(summary?.revenue)}
             </p>
           </div>
         </div>
@@ -847,7 +898,8 @@ export function BillingInvoicesPage() {
               {generateReceiptRow?.taxInvoiceNumber?.trim() ||
                 (generateReceiptRow ? `Invoice #${generateReceiptRow.id}` : "")}
               . Document title and footer are fixed; date is prefilled from{" "}
-              <span className="font-medium">GET /receipts/by-invoice</span> when available.
+              <span className="font-medium">GET /receipts/by-invoice</span> when
+              available.
             </DialogDescription>
           </DialogHeader>
           {generateReceiptPrefillLoading ? (
@@ -871,14 +923,18 @@ export function BillingInvoicesPage() {
                 <Input
                   id="gen-receipt-doc-date"
                   value={generateReceiptDocumentDate}
-                  onChange={(e) => setGenerateReceiptDocumentDate(e.target.value)}
+                  onChange={(e) =>
+                    setGenerateReceiptDocumentDate(e.target.value)
+                  }
                   placeholder="DD/MM/YYYY"
                   autoComplete="off"
                 />
                 <p className="text-xs text-stone-500">Editable — DD/MM/YYYY</p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="gen-receipt-footer">Footer document label</Label>
+                <Label htmlFor="gen-receipt-footer">
+                  Footer document label
+                </Label>
                 <Input
                   id="gen-receipt-footer"
                   readOnly

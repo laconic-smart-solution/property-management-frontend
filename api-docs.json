@@ -3031,11 +3031,69 @@
         }
       }
     },
+    "/api/v1/organization-modules": {
+      "post": {
+        "tags": ["Organization modules"],
+        "summary": "Create organization-module mappings",
+        "operationId": "create_13",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationModuleCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListOrganizationModuleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organization-modules/pageable": {
+      "post": {
+        "tags": ["Organization modules"],
+        "summary": "Page organization-module mappings",
+        "operationId": "pageable_13",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationModulePageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListOrganizationModuleDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/module/pageable": {
       "post": {
         "tags": ["RBAC — modules"],
         "summary": "Page modules by name",
-        "operationId": "pageable_13",
+        "operationId": "pageable_14",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3079,7 +3137,7 @@
       },
       "post": {
         "tags": ["Maintenance tickets"],
-        "operationId": "create_13",
+        "operationId": "create_14",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3107,7 +3165,7 @@
     "/api/v1/maintenance-tickets/pageable": {
       "post": {
         "tags": ["Maintenance tickets"],
-        "operationId": "pageable_14",
+        "operationId": "pageable_15",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3227,7 +3285,7 @@
       },
       "post": {
         "tags": ["Forms — dynamic definitions"],
-        "operationId": "create_14",
+        "operationId": "create_15",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3255,7 +3313,7 @@
     "/api/v1/frm/forms/pageable": {
       "post": {
         "tags": ["Forms — dynamic definitions"],
-        "operationId": "pageable_15",
+        "operationId": "pageable_16",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3318,7 +3376,7 @@
       },
       "post": {
         "tags": ["docu-folder-controller"],
-        "operationId": "create_15",
+        "operationId": "create_16",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3346,7 +3404,7 @@
     "/api/v1/docu/folders/pageable": {
       "post": {
         "tags": ["docu-folder-controller"],
-        "operationId": "pageable_16",
+        "operationId": "pageable_17",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3409,7 +3467,7 @@
       },
       "post": {
         "tags": ["Documents"],
-        "operationId": "create_16",
+        "operationId": "create_17",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3455,6 +3513,14 @@
             "schema": {
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "name": "entityType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -3527,7 +3593,7 @@
     "/api/v1/docu/documents/pageable": {
       "post": {
         "tags": ["Documents"],
-        "operationId": "pageable_17",
+        "operationId": "pageable_18",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3824,7 +3890,7 @@
       },
       "post": {
         "tags": ["comm-announcement-controller"],
-        "operationId": "create_17",
+        "operationId": "create_18",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3852,7 +3918,7 @@
     "/api/v1/comm/announcements/pageable": {
       "post": {
         "tags": ["comm-announcement-controller"],
-        "operationId": "pageable_18",
+        "operationId": "pageable_19",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3896,7 +3962,7 @@
       },
       "post": {
         "tags": ["code-value-type-controller"],
-        "operationId": "create_18",
+        "operationId": "create_19",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3924,7 +3990,7 @@
     "/api/v1/code-value-types/pageable": {
       "post": {
         "tags": ["code-value-type-controller"],
-        "operationId": "pageable_19",
+        "operationId": "pageable_20",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4214,6 +4280,35 @@
         }
       }
     },
+    "/api/v1/bookings/ai/property-assistant": {
+      "post": {
+        "tags": ["Bookings — AI assistant"],
+        "summary": "Ask AI assistant about property information",
+        "operationId": "askPropertyAssistant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PropertyAiAssistantAskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePropertyAiAssistantAnswerResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings/ai/customer-assistant": {
       "post": {
         "tags": ["Bookings — AI assistant"],
@@ -4275,7 +4370,7 @@
       "post": {
         "tags": ["Billing — tax invoice image & note"],
         "summary": "Create row (requires at least one of imageUrl or note)",
-        "operationId": "create_19",
+        "operationId": "create_20",
         "parameters": [
           {
             "name": "taxInvoiceId",
@@ -4345,7 +4440,7 @@
         "tags": ["Billing — tax invoice list"],
         "summary": "Page tax invoices for listing (number, date, customer, status, amount; no lines).",
         "description": "Default sort: documentDate DESC. String filters (tax invoice number, customer name) are case-insensitive contains.",
-        "operationId": "pageable_20",
+        "operationId": "pageable_21",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4421,6 +4516,25 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseReceiptDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/quartz/billing-cycle/run": {
+      "post": {
+        "tags": ["Billing Quartz"],
+        "summary": "Trigger billing-cycle scheduler job manually (public test endpoint)",
+        "operationId": "runBillingCycleNow",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMapStringObject"
                 }
               }
             }
@@ -5228,6 +5342,9 @@
             "type": "integer",
             "format": "int64"
           },
+          "organization": {
+            "$ref": "#/components/schemas/OrganizationDto"
+          },
           "roleId": {
             "type": "integer",
             "format": "int64"
@@ -5255,6 +5372,29 @@
           },
           "authToken": {
             "$ref": "#/components/schemas/AuthTokenDto"
+          }
+        }
+      },
+      "OrganizationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
           }
         }
       },
@@ -5611,6 +5751,10 @@
             "type": "string",
             "format": "date"
           },
+          "invoiceDueDate": {
+            "type": "string",
+            "format": "date"
+          },
           "renew": {
             "type": "boolean"
           },
@@ -5635,7 +5779,8 @@
               "$ref": "#/components/schemas/AdditionalFormValue"
             }
           }
-        }
+        },
+        "required": ["invoiceDueDate"]
       },
       "AdditionalFormValueDto": {
         "type": "object",
@@ -5714,6 +5859,10 @@
             "format": "date"
           },
           "contractEndDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "invoiceDueDate": {
             "type": "string",
             "format": "date"
           },
@@ -6541,29 +6690,6 @@
           "meta": {}
         }
       },
-      "OrganizationDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "name": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string"
-          }
-        }
-      },
       "MaintenanceTicketUpdateRequest": {
         "type": "object",
         "properties": {
@@ -6856,6 +6982,9 @@
             "type": "integer",
             "format": "int64"
           },
+          "entityType": {
+            "type": "string"
+          },
           "parentFolderId": {
             "type": "integer",
             "format": "int64"
@@ -6918,6 +7047,9 @@
             "type": "integer",
             "format": "int64"
           },
+          "entityType": {
+            "type": "string"
+          },
           "parentFolderId": {
             "type": "integer",
             "format": "int64"
@@ -6943,6 +7075,9 @@
           "entityId": {
             "type": "integer",
             "format": "int64"
+          },
+          "entityType": {
+            "type": "string"
           },
           "folderId": {
             "type": "integer",
@@ -7024,6 +7159,9 @@
           "entityId": {
             "type": "integer",
             "format": "int64"
+          },
+          "entityType": {
+            "type": "string"
           },
           "documentTypeId": {
             "type": "integer",
@@ -7114,8 +7252,6 @@
         "required": [
           "body",
           "createdBy",
-          "entityId",
-          "entityType",
           "priority",
           "publishDate",
           "publishTime",
@@ -7766,6 +7902,10 @@
             "type": "string",
             "format": "date"
           },
+          "invoiceDueDate": {
+            "type": "string",
+            "format": "date"
+          },
           "renew": {
             "type": "boolean"
           },
@@ -7790,7 +7930,8 @@
               "$ref": "#/components/schemas/AdditionalFormValue"
             }
           }
-        }
+        },
+        "required": ["invoiceDueDate"]
       },
       "ServiceContractFilter": {
         "type": "object",
@@ -9000,6 +9141,108 @@
           "meta": {}
         }
       },
+      "OrganizationModuleCreateRequest": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "moduleIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "minItems": 1
+          }
+        },
+        "required": ["moduleIds", "organizationId"]
+      },
+      "ApiResponseListOrganizationModuleDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationModuleDto"
+            }
+          },
+          "meta": {}
+        }
+      },
+      "OrganizationModuleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "moduleId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "moduleName": {
+            "type": "string"
+          }
+        }
+      },
+      "OrganizationModuleFilter": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "moduleId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "moduleName": {
+            "type": "string"
+          }
+        }
+      },
+      "OrganizationModulePageRequest": {
+        "type": "object",
+        "properties": {
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 500,
+            "minimum": 1
+          },
+          "sortBy": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "string",
+            "enum": ["ASC", "DESC"]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/OrganizationModuleFilter"
+          }
+        }
+      },
       "ModulePageFilter": {
         "type": "object",
         "properties": {
@@ -9305,6 +9548,9 @@
             "type": "integer",
             "format": "int64"
           },
+          "entityType": {
+            "type": "string"
+          },
           "parentFolderId": {
             "type": "integer",
             "format": "int64"
@@ -9328,6 +9574,9 @@
           "entityId": {
             "type": "integer",
             "format": "int64"
+          },
+          "entityType": {
+            "type": "string"
           },
           "parentFolderId": {
             "type": "integer",
@@ -9399,6 +9648,9 @@
             "type": "integer",
             "format": "int64"
           },
+          "entityType": {
+            "type": "string"
+          },
           "folderId": {
             "type": "integer",
             "format": "int64"
@@ -9444,6 +9696,9 @@
           "entityId": {
             "type": "integer",
             "format": "int64"
+          },
+          "entityType": {
+            "type": "string"
           },
           "folderId": {
             "type": "integer",
@@ -10133,8 +10388,6 @@
         "required": [
           "body",
           "createdBy",
-          "entityId",
-          "entityType",
           "priority",
           "publishDate",
           "publishTime",
@@ -11003,6 +11256,62 @@
           "meta": {}
         }
       },
+      "PropertyAiAssistantAskRequest": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "Customer question about property information",
+            "minLength": 1
+          }
+        },
+        "required": ["question"]
+      },
+      "ApiResponsePropertyAiAssistantAnswerResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PropertyAiAssistantAnswerResponse"
+          },
+          "meta": {}
+        }
+      },
+      "PropertyAiAssistantAnswerResponse": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "intent": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "relatedUnitCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "CustomerBookingAiAssistantAskRequest": {
         "type": "object",
         "properties": {
@@ -11325,7 +11634,7 @@
           "entityType": {
             "type": "string",
             "description": "Polymorphic source type (e.g. CUSTOMER_BOOKING, SERVICE_OFFER).",
-            "enum": ["CUSTOMER_BOOKING", "SERVICE_OFFER"]
+            "enum": ["CUSTOMER_BOOKING", "SERVICE_OFFER", "SERVICE_CONTRACT"]
           },
           "entityId": {
             "type": "integer",
@@ -11454,6 +11763,10 @@
             "type": "integer",
             "format": "int64",
             "description": "Organization id when set"
+          },
+          "dueState": {
+            "type": "string",
+            "description": "Computed due state for list UI: DUE_SOON or OVERDUE"
           }
         }
       },
@@ -11616,6 +11929,26 @@
           "detail": {
             "$ref": "#/components/schemas/Detail"
           }
+        }
+      },
+      "ApiResponseMapStringObject": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "meta": {}
         }
       },
       "DocuDocumentMoveFolderRequest": {
@@ -12064,6 +12397,18 @@
             "format": "int64"
           },
           "paid": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "dueSoon": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "overdue": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recurringCount": {
             "type": "integer",
             "format": "int64"
           },
