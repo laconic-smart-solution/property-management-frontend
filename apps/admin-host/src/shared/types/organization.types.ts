@@ -24,6 +24,8 @@ export type OrganizationUpdateRequest = {
 export type OrganizationFilter = {
   name?: string;
   code?: string;
+  /** Lily user id — limit directory to organizations linked to this user. */
+  currentUserId?: number;
 };
 
 export type OrganizationPageRequest = {

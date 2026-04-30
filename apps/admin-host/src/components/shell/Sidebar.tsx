@@ -2,13 +2,16 @@ import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
 import { useMemo } from "react";
 import { NavLink } from "react-router-dom";
 import { cn, ScrollArea } from "@repo/ui";
-import { readSessionFromCookies } from "@repo/auth-shared";
+import { readSessionFromCookies, readOrganizationIdFromCookie } from "@repo/auth-shared";
 import {
   filterNavItemsForAllowedModules,
+  gateNavItemsByOrganizationAccess,
+  ModuleId,
   useModuleAuthorization,
 } from "@/modules";
 import { signOutAndRedirect } from "@/lib/auth-actions";
 import { OrganizationSidebarSection } from "@/components/shell/OrganizationSidebarSection";
+import { useAvailableModules } from "@/hooks";
 
 function initialsFromName(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -25,10 +28,46 @@ export function Sidebar({
   onToggle: () => void;
 }) {
   const { allowedModules } = useModuleAuthorization();
-  const { main: mainNav, lower: lowerNav } =
-    filterNavItemsForAllowedModules(allowedModules);
+  const authNav = useMemo(
+    () => filterNavItemsForAllowedModules(allowedModules),
+    [allowedModules],
+  );
+
+  const orgIdRaw = readOrganizationIdFromCookie();
+  const organizationId =
+    orgIdRaw && /^\d+$/.test(orgIdRaw) ? Number(orgIdRaw) : null;
+
+  const orgModules = useAvailableModules(organizationId);
 
   const session = useMemo(() => readSessionFromCookies(), []);
+
+  /** Organization management (`/organizations`) is admin-only; other roles keep org switcher only. */
+  const stripOrganizationsNav = session?.user?.role !== "admin";
+
+  /** Apply org catalog gate only once loaded (no org cookie → auth only; load/error → auth only). */
+  const { main: mainNav, lower: lowerNav } = useMemo(() => {
+    const orgReady =
+      organizationId != null &&
+      !orgModules.isLoading &&
+      !orgModules.isFetching &&
+      !orgModules.isError;
+    const orgGate = orgReady ? orgModules.sidebarNavItems : null;
+    const gated = gateNavItemsByOrganizationAccess(authNav, orgGate);
+    if (!stripOrganizationsNav) return gated;
+    return {
+      main: gated.main.filter((i) => i.moduleId !== ModuleId.Organizations),
+      lower: gated.lower.filter((i) => i.moduleId !== ModuleId.Organizations),
+    };
+  }, [
+    authNav,
+    organizationId,
+    orgModules.isLoading,
+    orgModules.isFetching,
+    orgModules.isError,
+    orgModules.sidebarNavItems,
+    stripOrganizationsNav,
+  ]);
+
   const user = session?.user;
   const displayName = user?.name?.trim() || "Admin";
   const displayEmail = user?.email?.trim() || "";
@@ -126,11 +165,16 @@ export function Sidebar({
               }
             >
               <item.icon className="size-5 shrink-0" aria-hidden />
-              {!collapsed ? <span className="truncate">{item.label}</span> : null}
+              {!collapsed ? (
+                <span className="truncate">{item.label}</span>
+              ) : null}
             </NavLink>
           ))}
           {lowerNav.length > 0 ? (
-            <div className="my-3 border-t border-stone-700/80" role="separator" />
+            <div
+              className="my-3 border-t border-stone-700/80"
+              role="separator"
+            />
           ) : null}
           {lowerNav.map((item) => (
             <NavLink
@@ -147,7 +191,9 @@ export function Sidebar({
               }
             >
               <item.icon className="size-5 shrink-0" aria-hidden />
-              {!collapsed ? <span className="truncate">{item.label}</span> : null}
+              {!collapsed ? (
+                <span className="truncate">{item.label}</span>
+              ) : null}
             </NavLink>
           ))}
         </nav>

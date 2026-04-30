@@ -7,5 +7,7 @@ export type AdminOrganizationsChangedDetail = {
 export function emitOrganizationsDirectoryChanged(
   detail: AdminOrganizationsChangedDetail = {},
 ): void {
-  window.dispatchEvent(new CustomEvent(ADMIN_ORGANIZATIONS_CHANGED, { detail }));
+  window.dispatchEvent(
+    new CustomEvent(ADMIN_ORGANIZATIONS_CHANGED, { detail }),
+  );
 }

@@ -25,6 +25,7 @@
     "@repo/service-offer": "workspace:*",
     "@repo/tenant-management": "workspace:*",
     "@repo/ui": "workspace:*",
+    "@tanstack/react-query": "^5.96.2",
     "axios": "^1.14.0",
     "lucide-react": "^0.487.0",
     "react": "^19.0.0",

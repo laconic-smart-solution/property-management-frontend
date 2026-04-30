@@ -2,10 +2,13 @@ export type RbacModuleDto = {
   id: number;
   name: string;
   description?: string;
+  /** When `POST /module/pageable` is filtered by `organizationId`, server marks assignment. */
+  associated?: boolean;
 };
 
 export type ModulePageFilter = {
   name?: string;
+  organizationId?: number;
 };
 
 export type ModulePageRequest = {
@@ -23,7 +26,7 @@ export type PageMetaDto = {
   totalPages?: number;
 };
 
-/** `OrganizationModuleDto` — row from `POST /organization-modules/pageable`. */
+/** `OrganizationModuleDto` — row from `POST /organization-modules/pageable` (and PUT body response). */
 export type OrganizationModuleDto = {
   id: number;
   organizationId?: number;
