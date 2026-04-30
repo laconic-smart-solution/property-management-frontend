@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm, useFormState } from "react-hook-form";
 import { X } from "lucide-react";
 import { Button, Form, FormDateInput, Label, Slider } from "@repo/ui";
+import { extractStoredFileName } from "@repo/document-manager";
 import {
   defaultGuestBookingIsoDate,
   minBookableGuestDay,
   validateGuestBookableIsoDate,
 } from "@customer-app/features/booking/lib/customer-guest-booking-date";
+import { ExploreUnitImageFromStoredKey } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
 import type { BlockData } from "@property-management/features/floor-plan/floor-plan.types";
 import { STATUS_COLORS, unitTypeLabel, unitTypeStyle } from "../constants";
 import type { BookingRequest, UnitAvailability } from "../types";
@@ -118,6 +120,9 @@ export function UnitDetailContent({
   const selectedHourCount = selectedSlots.length;
   const total = price * selectedHourCount;
   const needApproval = availability.need_approval ?? false;
+  const firstImageStoredKey = availability.images[0]
+    ? extractStoredFileName(availability.images[0])
+    : "";
 
   useEffect(() => {
     if (!hasValidWindow) {
@@ -212,11 +217,12 @@ export function UnitDetailContent({
       </button>
 
       <div className="h-24 w-full overflow-hidden rounded-lg bg-muted">
-        {availability.images.length > 0 ? (
-          <img
-            src={availability.images[0]}
-            alt=""
-            className="h-full w-full object-cover"
+        {firstImageStoredKey ? (
+          <ExploreUnitImageFromStoredKey
+            storedKey={firstImageStoredKey}
+            alt={ud.name || "Space photo"}
+            className="h-full w-full"
+            imgClassName="h-full w-full object-cover"
           />
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
