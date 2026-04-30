@@ -37,6 +37,7 @@ import { AdditionalFormsLayout } from "@/pages/additional-forms/AdditionalFormsL
 import { AdditionalFormTemplateEditorPage } from "@/pages/AdditionalFormTemplateEditorPage";
 import { AdditionalFormTemplatesPage } from "@/pages/AdditionalFormTemplatesPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
+import { AdminHomePage } from "@/pages/AdminHomePage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OrganizationsLayout } from "@/pages/organizations/OrganizationsLayout";
@@ -173,12 +174,34 @@ export function filterNavItemsForAllowedModules(allowed: ReadonlySet<string>): {
 }
 
 /**
+ * Intersects auth-filtered nav with org-scoped items from {@link useAvailableModules}.
+ * - `null`: skip org gate (no org selected, or catalog not loaded yet, or load error).
+ * - `[]`: org loaded but no mapped nav entries — yields empty module lists.
+ */
+export function gateNavItemsByOrganizationAccess(
+  items: { main: ModuleNavItem[]; lower: ModuleNavItem[] },
+  orgNavItems: ModuleNavItem[] | null,
+): { main: ModuleNavItem[]; lower: ModuleNavItem[] } {
+  if (orgNavItems == null) {
+    return items;
+  }
+  const allowedSlugs = new Set(orgNavItems.map((i) => i.moduleId));
+  return {
+    main: items.main.filter((i) => allowedSlugs.has(i.moduleId)),
+    lower: items.lower.filter((i) => allowedSlugs.has(i.moduleId)),
+  };
+}
+
+/**
  * Route tree for the admin shell: dashboard (core) plus gated placeholder and module routes.
  */
 export function createAdminRouteObjects(
   allowed: ReadonlySet<string>,
 ): RouteObject[] {
-  const children: RouteObject[] = [{ index: true, element: <Navigate to="/analytics" replace /> }];
+  const children: RouteObject[] = [
+    { index: true, element: <Navigate to="/analytics" replace /> },
+    { path: "home", element: <AdminHomePage /> },
+  ];
 
   for (const def of PLACEHOLDER_ROUTES) {
     if (isAllowed(allowed, def.moduleId)) {
@@ -253,7 +276,10 @@ export function createAdminRouteObjects(
       children: [
         { index: true, element: <AdditionalFormTemplatesPage /> },
         { path: "new", element: <AdditionalFormTemplateEditorPage /> },
-        { path: ":templateId/edit", element: <AdditionalFormTemplateEditorPage /> },
+        {
+          path: ":templateId/edit",
+          element: <AdditionalFormTemplateEditorPage />,
+        },
       ],
     });
   }
@@ -262,6 +288,7 @@ export function createAdminRouteObjects(
 
   return [
     ...authShellRoutesAdminHost,
+
     {
       path: "/",
       element: (

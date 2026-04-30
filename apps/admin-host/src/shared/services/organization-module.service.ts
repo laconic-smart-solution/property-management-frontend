@@ -23,6 +23,8 @@ function unwrapList<T, M = PageMetaDto>(res: {
   return { data: res.data.data, meta: res.data.meta };
 }
 
+const MODULE_PAGE_SIZE = 200;
+
 export const organizationModuleService = {
   pageModules: async (
     body: ModulePageRequest,
@@ -35,23 +37,70 @@ export const organizationModuleService = {
     return { items, meta };
   },
 
-  /** `POST /organization-modules/pageable` — mappings filtered e.g. by `organizationId`. */
+  /** `POST /organization-modules/pageable`. */
   pageOrganizationModules: async (
     body: OrganizationModulePageRequest,
   ): Promise<{ items: OrganizationModuleDto[]; meta?: PageMetaDto }> => {
-    console.log("pageOrganizationModules", body);
     const res = await organizationDirectoryClient.post<
       ApiEnvelope<OrganizationModuleDto[], PageMetaDto>
     >("/organization-modules/pageable", {
       pageNumber: body.pageNumber ?? 1,
       pageSize: body.pageSize ?? 20,
-      sortBy: body.sortBy ?? "moduleName",
+      // sortBy: body.sortBy ?? "moduleName",
       sortOrder: body.sortOrder ?? "ASC",
       filter: body.filter ?? {},
     });
     const { data, meta } = unwrapList(res);
     const items = Array.isArray(data) ? data : [];
     return { items, meta };
+  },
+
+  /** All org↔module rows for one organization (pages until done). */
+  listOrganizationModuleAssignments: async (
+    organizationId: number,
+  ): Promise<OrganizationModuleDto[]> => {
+    const all: OrganizationModuleDto[] = [];
+    let pageNumber = 1;
+    let totalPages = 1;
+    do {
+      const { items, meta } =
+        await organizationModuleService.pageOrganizationModules({
+          pageNumber,
+          pageSize: MODULE_PAGE_SIZE,
+          // sortBy: "moduleName",
+          sortOrder: "ASC",
+          filter: { organizationId },
+        });
+      all.push(...items);
+      totalPages = Math.max(1, meta?.totalPages ?? 1);
+      pageNumber += 1;
+    } while (pageNumber <= totalPages);
+    return all;
+  },
+
+  /**
+   * All modules for an org via `POST /module/pageable` with `filter.organizationId`
+   * (each row includes `associated` per OpenAPI `RbacModuleDto`).
+   */
+  listModulesForOrganization: async (
+    organizationId: number,
+  ): Promise<RbacModuleDto[]> => {
+    const all: RbacModuleDto[] = [];
+    let pageNumber = 1;
+    let totalPages = 1;
+    do {
+      const { items, meta } = await organizationModuleService.pageModules({
+        pageNumber,
+        pageSize: MODULE_PAGE_SIZE,
+        sortBy: "name",
+        sortOrder: "ASC",
+        filter: { organizationId },
+      });
+      all.push(...items);
+      totalPages = Math.max(1, meta?.totalPages ?? 1);
+      pageNumber += 1;
+    } while (pageNumber <= totalPages);
+    return all;
   },
 
   /**

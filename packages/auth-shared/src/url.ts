@@ -17,19 +17,16 @@ export function isTrustedReturnUrl(
   }
 }
 
-/** Admin-only areas should not be opened with a customer session (and vice versa). */
+/** Prevents admin sessions from being sent to the customer app via returnUrl (open-redirect guard). */
 export function returnUrlAllowedForRole(
   returnUrl: string,
   role: "admin" | "customer",
-  adminOrigin: string,
+  _adminOrigin: string,
   customerOrigin: string,
 ): boolean {
   try {
     const u = new URL(returnUrl);
     if (role === "admin" && u.origin === customerOrigin) {
-      return false;
-    }
-    if (role === "customer" && u.origin === adminOrigin) {
       return false;
     }
     return true;

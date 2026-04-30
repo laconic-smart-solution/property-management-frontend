@@ -30,6 +30,7 @@ import {
   ADMIN_ORGANIZATIONS_CHANGED,
   type AdminOrganizationsChangedDetail,
 } from "@/lib/admin-organizations-changed";
+import { getSessionUserNumericId, isSessionAdmin } from "@/shared/auth/session-user-id";
 import { useNavigate } from "react-router-dom";
 
 const SIDEBAR_ORG_PAGE_SIZE = 100;
@@ -110,6 +111,8 @@ type MenuProps = {
   orgs: OrganizationDto[];
   selected: string;
   onPick: (id: string) => void;
+  /** Show links to `/organizations` — admins only. */
+  canManageOrganizations: boolean;
   onManage: () => void;
 };
 
@@ -118,6 +121,7 @@ function OrganizationListMenuContent({
   orgs,
   selected,
   onPick,
+  canManageOrganizations,
   onManage,
 }: MenuProps) {
   if (loading) {
@@ -129,16 +133,20 @@ function OrganizationListMenuContent({
     return (
       <div className="space-y-1 px-1 py-1">
         <p className="px-2 py-2 text-sm text-muted-foreground">
-          No organizations yet. Create your first one below.
+          {canManageOrganizations
+            ? "No organizations yet. Create your first one below."
+            : "No organizations are linked to your account."}
         </p>
-        <DropdownMenuItem
-          onClick={onManage}
-          className="cursor-pointer items-center gap-2 rounded-lg py-2"
-        >
-          <Cog className="size-3.5 text-muted-foreground" />
-          <span className="text-sm font-medium">Add organization</span>
-          <ChevronRight className="ml-auto size-3.5 opacity-40" />
-        </DropdownMenuItem>
+        {canManageOrganizations ? (
+          <DropdownMenuItem
+            onClick={onManage}
+            className="cursor-pointer items-center gap-2 rounded-lg py-2"
+          >
+            <Cog className="size-3.5 text-muted-foreground" />
+            <span className="text-sm font-medium">Add organization</span>
+            <ChevronRight className="ml-auto size-3.5 opacity-40" />
+          </DropdownMenuItem>
+        ) : null}
       </div>
     );
   }
@@ -186,15 +194,19 @@ function OrganizationListMenuContent({
           );
         })}
       </div>
-      <DropdownMenuSeparator className="my-1" />
-      <DropdownMenuItem
-        onClick={onManage}
-        className="cursor-pointer items-center gap-2 rounded-lg py-2"
-      >
-        <Cog className="size-3.5 text-muted-foreground" />
-        <span className="text-sm">Manage organizations</span>
-        <ChevronRight className="ml-auto size-3.5 opacity-40" />
-      </DropdownMenuItem>
+      {canManageOrganizations ? (
+        <>
+          <DropdownMenuSeparator className="my-1" />
+          <DropdownMenuItem
+            onClick={onManage}
+            className="cursor-pointer items-center gap-2 rounded-lg py-2"
+          >
+            <Cog className="size-3.5 text-muted-foreground" />
+            <span className="text-sm">Manage organizations</span>
+            <ChevronRight className="ml-auto size-3.5 opacity-40" />
+          </DropdownMenuItem>
+        </>
+      ) : null}
     </>
   );
 }
@@ -212,9 +224,23 @@ export function OrganizationSidebarSection({
 
   const navigate = useNavigate();
 
+  const canManageOrganizations = isSessionAdmin();
+
   const loadOrgs = useCallback(async () => {
     setLoading(true);
     try {
+      const admin = isSessionAdmin();
+      const userId = getSessionUserNumericId();
+
+      if (!admin) {
+        if (userId == null) {
+          setOrgs([]);
+          return;
+        }
+      }
+
+      const filter = admin ? undefined : { currentUserId: userId! };
+
       const collected: OrganizationDto[] = [];
       let pageNumber = 1;
       let totalPages = 1;
@@ -224,7 +250,7 @@ export function OrganizationSidebarSection({
           pageSize: SIDEBAR_ORG_PAGE_SIZE,
           sortBy: "name",
           sortOrder: "ASC",
-          filter: {},
+          filter,
         });
         collected.push(...items);
         totalPages = Math.max(1, meta?.totalPages ?? 1);
@@ -253,7 +279,8 @@ export function OrganizationSidebarSection({
       }
     };
     window.addEventListener(ADMIN_ORGANIZATIONS_CHANGED, handler);
-    return () => window.removeEventListener(ADMIN_ORGANIZATIONS_CHANGED, handler);
+    return () =>
+      window.removeEventListener(ADMIN_ORGANIZATIONS_CHANGED, handler);
   }, [loadOrgs, selected]);
 
   const selectedIdNum = useMemo(
@@ -266,16 +293,27 @@ export function OrganizationSidebarSection({
     [orgs, selectedIdNum],
   );
 
+  /** After login / when cookie is empty or stale, default to the first org (sorted list). */
   useEffect(() => {
-    if (orgs.length === 0) return;
-    if (selected && !orgs.some((o) => String(o.id) === selected)) {
-      setSelected("");
-    }
-  }, [orgs, selected]);
+    if (loading || orgs.length === 0) return;
+
+    const inList =
+      selected !== "" && orgs.some((o) => String(o.id) === selected);
+    if (inList) return;
+
+    const first = orgs[0];
+    if (first == null) return;
+
+    const firstId = String(first.id);
+    setSelected(firstId);
+    writeOrganizationIdToCookie(firstId);
+    navigate(0);
+  }, [loading, orgs, selected, navigate]);
 
   const onPick = (id: string) => {
     setSelected(id);
     if (id) writeOrganizationIdToCookie(id);
+    navigate("/home");
     navigate(0);
   };
 
@@ -289,6 +327,7 @@ export function OrganizationSidebarSection({
       orgs={orgs}
       selected={selected}
       onPick={onPick}
+      canManageOrganizations={canManageOrganizations}
       onManage={onManage}
     />
   );

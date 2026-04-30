@@ -7,3 +7,8 @@ export function getSessionUserNumericId(): number | null {
   const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
 }
+
+/** Admin shell users with `role: "admin"` (see {@link AuthUser.role}). */
+export function isSessionAdmin(): boolean {
+  return readSessionFromCookies()?.user?.role === "admin";
+}
