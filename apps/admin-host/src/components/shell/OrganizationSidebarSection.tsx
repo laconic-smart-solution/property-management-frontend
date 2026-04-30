@@ -32,6 +32,8 @@ import {
 } from "@/lib/admin-organizations-changed";
 import { useNavigate } from "react-router-dom";
 
+const SIDEBAR_ORG_PAGE_SIZE = 100;
+
 function errMsg(e: unknown): string {
   if (e instanceof AxiosError) {
     return (
@@ -213,8 +215,22 @@ export function OrganizationSidebarSection({
   const loadOrgs = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await organizationService.listAll();
-      setOrgs(data);
+      const collected: OrganizationDto[] = [];
+      let pageNumber = 1;
+      let totalPages = 1;
+      do {
+        const { items, meta } = await organizationService.page({
+          pageNumber,
+          pageSize: SIDEBAR_ORG_PAGE_SIZE,
+          sortBy: "name",
+          sortOrder: "ASC",
+          filter: {},
+        });
+        collected.push(...items);
+        totalPages = Math.max(1, meta?.totalPages ?? 1);
+        pageNumber += 1;
+      } while (pageNumber <= totalPages);
+      setOrgs(collected);
     } catch (e: unknown) {
       showToast.error({ title: errMsg(e) });
     } finally {

@@ -2,6 +2,7 @@ import { lilyClient } from "@tenant-management/shared/api/lily-client";
 import { toTnntPageResult } from "@tenant-management/shared/lib/tnnt-page.utils";
 import type { TnntPageMeta, TnntPageResult } from "@tenant-management/shared/types/tnnt-api.types";
 import type {
+  LilyUserCreateRequest,
   LilyUserDto,
   LilyUserPageRequest,
 } from "@tenant-management/shared/types/lily-user.types";
@@ -32,6 +33,11 @@ export const lilyUserService = {
 
   getById: async (id: number): Promise<LilyUserDto> => {
     const res = await lilyClient.get<LilyApiEnvelope<LilyUserDto>>(`/users/${id}`);
+    return res.data.data;
+  },
+
+  create: async (body: LilyUserCreateRequest): Promise<LilyUserDto> => {
+    const res = await lilyClient.post<LilyApiEnvelope<LilyUserDto>>("/users", body);
     return res.data.data;
   },
 };

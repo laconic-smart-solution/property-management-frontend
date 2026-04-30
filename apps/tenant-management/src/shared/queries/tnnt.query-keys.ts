@@ -26,4 +26,9 @@ export const tnntKeys = {
     detail: (id: number) => [...tnntKeys.lilyUsers.all(), "detail", id] as const,
     page: (scope: string) => [...tnntKeys.lilyUsers.all(), "page", scope] as const,
   },
+
+  lilyRoles: {
+    all: () => [...tnntKeys.all, "lily-roles"] as const,
+    list: () => [...tnntKeys.lilyRoles.all(), "list"] as const,
+  },
 };

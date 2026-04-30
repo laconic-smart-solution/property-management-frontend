@@ -5,18 +5,10 @@ import {
   useState,
 } from "react";
 import { AxiosError } from "axios";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Button,
   Checkbox,
-  cn,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogOverlay,
-  DialogPortal,
-  DialogTitle,
   Input,
   Label,
   showToast,
@@ -30,9 +22,11 @@ import {
   Skeleton,
 } from "@repo/ui";
 import { Building2, Check, Layers, Loader2 } from "lucide-react";
+import { PageHeader } from "@/components/shell/PageHeader";
 import { organizationService } from "@/shared/services/organization.service";
 import { organizationModuleService } from "@/shared/services/organization-module.service";
 import type { RbacModuleDto } from "@/shared/types/rbac-module.types";
+import { emitOrganizationsDirectoryChanged } from "@/lib/admin-organizations-changed";
 
 function errorMessage(e: unknown): string {
   if (e instanceof AxiosError) {
@@ -47,17 +41,8 @@ function errorMessage(e: unknown): string {
 
 const MODULE_PAGE_SIZE = 24;
 
-type OrganizationCreateDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onCreated: () => void;
-};
-
-export function OrganizationCreateDialog({
-  open,
-  onOpenChange,
-  onCreated,
-}: OrganizationCreateDialogProps) {
+export function OrganizationCreatePage() {
+  const navigate = useNavigate();
   const [activeStep, setActiveStep] = useState(1);
   const [formName, setFormName] = useState("");
   const [formCode, setFormCode] = useState("");
@@ -69,8 +54,6 @@ export function OrganizationCreateDialog({
   const [modulesLoading, setModulesLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Record<number, true>>({});
   const [saving, setSaving] = useState(false);
-  /** Set after org create succeeds; if module POST fails, Finish retries modules only. */
-  const [createdOrgId, setCreatedOrgId] = useState<number | null>(null);
 
   const selectedModuleIds = useMemo(
     () => Object.keys(selectedIds).map(Number),
@@ -83,21 +66,6 @@ export function OrganizationCreateDialog({
     }, 400);
     return () => window.clearTimeout(t);
   }, [searchInput]);
-
-  useEffect(() => {
-    if (!open) {
-      setActiveStep(1);
-      setFormName("");
-      setFormCode("");
-      setSearchInput("");
-      setDebouncedSearch("");
-      setModules([]);
-      setModulesPage(1);
-      setModulesTotalPages(1);
-      setSelectedIds({});
-      setCreatedOrgId(null);
-    }
-  }, [open]);
 
   const loadModulesPage = useCallback(
     async (pageNum: number, mode: "replace" | "append") => {
@@ -126,9 +94,9 @@ export function OrganizationCreateDialog({
   );
 
   useEffect(() => {
-    if (!open || activeStep !== 2) return;
+    if (activeStep !== 2) return;
     void loadModulesPage(1, "replace");
-  }, [open, activeStep, debouncedSearch, loadModulesPage]);
+  }, [activeStep, debouncedSearch, loadModulesPage]);
 
   const toggleModule = (id: number) => {
     setSelectedIds((prev) => {
@@ -145,63 +113,42 @@ export function OrganizationCreateDialog({
       showToast.error({ title: "Name is required" });
       return;
     }
+    const code = formCode.trim();
+    if (!code) {
+      showToast.error({ title: "Code is required" });
+      return;
+    }
     setActiveStep(2);
   };
 
-  const handleOpenChange = (next: boolean) => {
-    if (!next && saving) return;
-    onOpenChange(next);
+  const handleCancel = () => {
+    if (saving) return;
+    navigate("/organizations");
   };
 
-  const handleFinish = async () => {
+  const submitCreate = async () => {
     const name = formName.trim();
     if (!name) {
       showToast.error({ title: "Name is required" });
       return;
     }
-    const code = formCode.trim() || undefined;
-    const moduleIds = selectedModuleIds;
-
-    const retryingModulesOnly = createdOrgId != null;
+    const code = formCode.trim();
+    if (!code) {
+      showToast.error({ title: "Code is required" });
+      return;
+    }
 
     setSaving(true);
     try {
-      let orgId = createdOrgId;
-      if (orgId == null) {
-        const org = await organizationService.create({ name, code });
-        orgId = org.id;
-        setCreatedOrgId(orgId);
-      }
+      const org = await organizationService.create({
+        name,
+        code,
+        moduleIds: selectedModuleIds,
+      });
 
-      if (moduleIds.length > 0) {
-        await organizationModuleService.createOrganizationModules(
-          orgId,
-          moduleIds,
-        );
-      }
-
-      if (retryingModulesOnly) {
-        if (moduleIds.length > 0) {
-          showToast.success({ title: "Module access saved" });
-        } else {
-          showToast.info({
-            title: "No modules assigned",
-            description:
-              "You can assign modules later from organization settings when that is available.",
-          });
-        }
-      } else {
-        showToast.success({ title: "Organization created" });
-        if (moduleIds.length === 0) {
-          showToast.info({
-            title: "No modules assigned",
-            description:
-              "You can assign modules later from organization settings when that is available.",
-          });
-        }
-      }
-      onCreated();
-      onOpenChange(false);
+      showToast.success({ title: "Organization created" });
+      emitOrganizationsDirectoryChanged();
+      navigate(`/organizations/${org.id}`, { replace: true });
     } catch (e: unknown) {
       showToast.error({ title: errorMessage(e) });
     } finally {
@@ -209,32 +156,61 @@ export function OrganizationCreateDialog({
     }
   };
 
-  const stepperLocked = createdOrgId != null;
-  const canGoBack = activeStep === 2 && !stepperLocked && !saving;
+  const canGoBackStep2 = activeStep === 2 && !saving;
   const hasMoreModules = modulesPage < modulesTotalPages;
 
-  return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogPortal>
-        <DialogOverlay className="bg-black/60 backdrop-blur-sm" />
-        <DialogContent className="max-h-[min(90vh,720px)] gap-0 overflow-hidden border-border p-0 sm:max-w-lg">
-        <DialogHeader className="space-y-1 border-b border-border px-6 py-5 text-left">
-          <DialogTitle className="text-foreground">New organization</DialogTitle>
-          <DialogDescription>
-            Create a workspace and choose which product modules it may use.
-          </DialogDescription>
-        </DialogHeader>
+  function stepDot(
+    step: number,
+    opts: { done: boolean; current: boolean },
+  ) {
+    const { done, current } = opts;
+    if (done) {
+      return (
+        <span className="flex size-7 items-center justify-center rounded-full bg-emerald-600 text-white">
+          <Check className="size-3.5" aria-hidden />
+        </span>
+      );
+    }
+    if (current) {
+      return (
+        <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-semibold shadow-sm">
+          {step}
+        </span>
+      );
+    }
+    return (
+      <span className="flex size-7 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground text-xs font-medium">
+        {step}
+      </span>
+    );
+  }
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        breadcrumbs={[
+          { label: "Organizations", to: "/organizations" },
+          { label: "New organization" },
+        ]}
+        title="New organization"
+        description="Create the workspace and choose which modules to enable."
+      />
+
+      <div className="overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-sm">
+        <div className="min-h-0 max-h-[min(calc(100vh-12rem),56rem)] overflow-y-auto px-5 py-6 sm:px-8 sm:py-8">
           <Stepper
             className="w-full"
             value={activeStep}
             onValueChange={(v) => {
-              if (stepperLocked) return;
+              if (v < activeStep && saving) return;
               if (v === 2 && activeStep === 1) {
                 const name = formName.trim();
                 if (!name) {
                   showToast.error({ title: "Name is required" });
+                  return;
+                }
+                if (!formCode.trim()) {
+                  showToast.error({ title: "Code is required" });
                   return;
                 }
               }
@@ -242,51 +218,36 @@ export function OrganizationCreateDialog({
             }}
             orientation="horizontal"
           >
-            <StepperNav className="mb-8 w-full gap-0">
+            <StepperNav className="mb-8 w-full flex-wrap gap-2 sm:gap-0">
               <StepperItem step={1}>
                 <StepperTrigger
                   type="button"
-                  disabled={stepperLocked || saving}
-                  className="flex max-w-[140px] min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-center transition-colors hover:bg-muted/60 focus-visible:bg-muted/60"
+                  disabled={saving}
+                  className="flex max-w-[110px] min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-center transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 disabled:opacity-50"
                 >
                   <span className="inline-flex size-8 items-center justify-center">
-                    {activeStep > 1 ? (
-                      <span className="flex size-7 items-center justify-center rounded-full bg-emerald-600 text-white">
-                        <Check className="size-3.5" aria-hidden />
-                      </span>
-                    ) : activeStep === 1 ? (
-                      <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-semibold shadow-sm">
-                        1
-                      </span>
-                    ) : (
-                      <span className="flex size-7 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground text-xs font-medium">
-                        1
-                      </span>
-                    )}
+                    {stepDot(1, {
+                      done: activeStep > 1,
+                      current: activeStep === 1,
+                    })}
                   </span>
                   <span className="line-clamp-2 text-xs font-medium text-foreground">
                     Details
                   </span>
                 </StepperTrigger>
-                <StepperSeparator className="mx-1 flex-1 bg-border" />
+                <StepperSeparator className="mx-1 hidden min-w-6 flex-1 bg-border sm:flex" />
               </StepperItem>
               <StepperItem step={2}>
                 <StepperTrigger
                   type="button"
-                  disabled={stepperLocked || saving}
-                  className="flex max-w-[140px] min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-center transition-colors hover:bg-muted/60 focus-visible:bg-muted/60"
+                  disabled={saving}
+                  className="flex max-w-[110px] min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-center transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 disabled:opacity-50"
                 >
                   <span className="inline-flex size-8 items-center justify-center">
-                    <span
-                      className={cn(
-                        "flex size-7 items-center justify-center rounded-full text-xs font-semibold shadow-sm",
-                        activeStep === 2
-                          ? "bg-primary text-primary-foreground"
-                          : "border border-border bg-muted text-muted-foreground font-medium",
-                      )}
-                    >
-                      2
-                    </span>
+                    {stepDot(2, {
+                      done: false,
+                      current: activeStep === 2,
+                    })}
                   </span>
                   <span className="line-clamp-2 text-xs font-medium text-foreground">
                     Modules
@@ -319,7 +280,10 @@ export function OrganizationCreateDialog({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="org-create-code">Code (optional)</Label>
+                  <Label htmlFor="org-create-code">Code</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Required by the API (unique workspace identifier).
+                  </p>
                   <Input
                     id="org-create-code"
                     value={formCode}
@@ -332,17 +296,6 @@ export function OrganizationCreateDialog({
               </StepperContent>
 
               <StepperContent value={2} className="space-y-4">
-                {createdOrgId != null ? (
-                  <div
-                    className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-950 dark:text-amber-100"
-                    role="status"
-                  >
-                    The organization was created, but saving module access may
-                    have failed. Adjust your selection and use{" "}
-                    <span className="font-medium">Create organization</span>{" "}
-                    to retry module assignment only.
-                  </div>
-                ) : null}
                 <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 p-4">
                   <Layers
                     className="mt-0.5 size-5 shrink-0 text-primary"
@@ -367,7 +320,7 @@ export function OrganizationCreateDialog({
                 </div>
                 <div className="rounded-xl border border-border">
                   <ul
-                    className="max-h-[min(40vh,280px)] divide-y divide-border overflow-y-auto"
+                    className="max-h-[min(36vh,260px)] divide-y divide-border overflow-y-auto"
                     role="list"
                   >
                     {modulesLoading && modules.length === 0 ? (
@@ -451,17 +404,22 @@ export function OrganizationCreateDialog({
           </Stepper>
         </div>
 
-        <DialogFooter className="flex-col-reverse gap-2 border-t border-border px-6 py-4 sm:flex-row sm:justify-between">
+        <div className="flex flex-col-reverse gap-2 border-t border-border bg-card px-5 py-4 sm:flex-row sm:justify-between sm:px-8">
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             {activeStep === 2 ? (
               <Button
                 type="button"
                 variant="outline"
-                disabled={!canGoBack}
+                disabled={!canGoBackStep2}
                 className="w-full sm:w-auto"
                 onClick={() => setActiveStep(1)}
               >
                 Back
+              </Button>
+            ) : null}
+            {activeStep === 1 ? (
+              <Button variant="outline" className="w-full sm:w-auto" asChild>
+                <Link to="/organizations">Back to list</Link>
               </Button>
             ) : null}
           </div>
@@ -471,7 +429,7 @@ export function OrganizationCreateDialog({
               variant="outline"
               disabled={saving}
               className="w-full sm:w-auto"
-              onClick={() => handleOpenChange(false)}
+              onClick={handleCancel}
             >
               Cancel
             </Button>
@@ -489,12 +447,12 @@ export function OrganizationCreateDialog({
                 type="button"
                 className="w-full sm:w-auto"
                 disabled={saving}
-                onClick={() => void handleFinish()}
+                onClick={() => void submitCreate()}
               >
                 {saving ? (
                   <>
                     <Loader2 className="size-4 animate-spin" aria-hidden />
-                    Saving…
+                    Creating…
                   </>
                 ) : (
                   "Create organization"
@@ -502,9 +460,8 @@ export function OrganizationCreateDialog({
               </Button>
             )}
           </div>
-        </DialogFooter>
-      </DialogContent>
-      </DialogPortal>
-    </Dialog>
+        </div>
+      </div>
+    </div>
   );
 }

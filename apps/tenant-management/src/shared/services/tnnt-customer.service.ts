@@ -1,7 +1,7 @@
 import { tnntClient } from "@tenant-management/shared/api/tnnt-client";
 import { toTnntPageResult } from "@tenant-management/shared/lib/tnnt-page.utils";
 import { lilyUserService } from "@tenant-management/shared/services/lily-user.service";
-import type { LilyUserDto } from "@tenant-management/shared/types/lily-user.types";
+import type { LilyUserDto, LilyUserFilter } from "@tenant-management/shared/types/lily-user.types";
 import type {
   TnntApiEnvelope,
   TnntCustomerCreateRequest,
@@ -25,11 +25,25 @@ function toTenantCustomerDto(user: LilyUserDto): TnntCustomerDto {
     userEmail: user.email,
     userFirstName: user.firstName,
     userLastName: user.lastName,
+    username: user.username,
+    roleId: user.roleId,
+    roleName: user.roleName,
     companyName: fullName || user.username || user.email || `User #${user.id}`,
     customerType: "INDIVIDUAL",
     status: "ACTIVE",
     preferredLanguage: "EN",
   };
+}
+
+function lilyFilterFromKeyword(keyword: string): LilyUserFilter | undefined {
+  const k = keyword.trim();
+  if (!k) return undefined;
+  if (k.includes("@")) return { email: k };
+  const parts = k.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return { firstName: parts[0], lastName: parts.slice(1).join(" ") };
+  }
+  return { firstName: k };
 }
 
 export const tnntCustomerService = {
@@ -40,11 +54,7 @@ export const tnntCustomerService = {
       pageSize: body.pageSize,
       sortBy: body.sortBy ?? "username",
       sortOrder: body.sortOrder,
-      filter: keyword
-        ? keyword.includes("@")
-          ? { email: keyword }
-          : { firstName: keyword }
-        : undefined,
+      filter: lilyFilterFromKeyword(keyword ?? ""),
     });
     return toTnntPageResult(
       userPage.data.map(toTenantCustomerDto),
