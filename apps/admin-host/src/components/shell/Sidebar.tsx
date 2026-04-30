@@ -40,11 +40,12 @@ export function Sidebar({
   const orgModules = useAvailableModules(organizationId);
 
   const session = useMemo(() => readSessionFromCookies(), []);
+  const isAdmin = session?.user?.role === "admin";
 
-  /** Organization management (`/organizations`) is admin-only; other roles keep org switcher only. */
-  const stripOrganizationsNav = session?.user?.role !== "admin";
-
-  /** Apply org catalog gate only once loaded (no org cookie → auth only; load/error → auth only). */
+  /**
+   * Admins see every nav entry allowed by global RBAC (no intersection with the
+   * selected org’s module catalog). Other roles stay org-scoped.
+   */
   const { main: mainNav, lower: lowerNav } = useMemo(() => {
     const orgReady =
       organizationId != null &&
@@ -52,20 +53,25 @@ export function Sidebar({
       !orgModules.isFetching &&
       !orgModules.isError;
     const orgGate = orgReady ? orgModules.sidebarNavItems : null;
-    const gated = gateNavItemsByOrganizationAccess(authNav, orgGate);
-    if (!stripOrganizationsNav) return gated;
+
+    const gated = isAdmin
+      ? authNav
+      : gateNavItemsByOrganizationAccess(authNav, orgGate);
+
+    if (isAdmin) return gated;
+
     return {
       main: gated.main.filter((i) => i.moduleId !== ModuleId.Organizations),
       lower: gated.lower.filter((i) => i.moduleId !== ModuleId.Organizations),
     };
   }, [
+    isAdmin,
     authNav,
     organizationId,
     orgModules.isLoading,
     orgModules.isFetching,
     orgModules.isError,
     orgModules.sidebarNavItems,
-    stripOrganizationsNav,
   ]);
 
   const user = session?.user;
