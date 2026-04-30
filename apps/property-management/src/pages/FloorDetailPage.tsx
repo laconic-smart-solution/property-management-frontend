@@ -2,9 +2,18 @@ import { readSessionFromCookies } from "@repo/auth-shared";
 import { DocumentManager } from "@repo/document-manager";
 import { DocumentTypesManageDialog } from "@property-management/features/document-types/components/DocumentTypesManageDialog";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Button,
   EmptyState,
   ErrorState,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
   Select,
   SelectContent,
   SelectItem,
@@ -116,6 +125,8 @@ export function FloorDetailPage() {
   const [unitFormOpen, setUnitFormOpen] = useState(false);
   const [unitFormEditing, setUnitFormEditing] = useState<PrtyUnitDto | null>(null);
   const [unitToDelete, setUnitToDelete] = useState<PrtyUnitDto | null>(null);
+  const [statusModalUnit, setStatusModalUnit] = useState<PrtyUnitDto | null>(null);
+  const [statusModalValue, setStatusModalValue] = useState<UnitStatusDto>("AVAILABLE");
   const [floorToDelete, setFloorToDelete] = useState(false);
 
   const projectQuery = usePrtyProject(projectId);
@@ -314,11 +325,11 @@ export function FloorDetailPage() {
     setUnitFormOpen(true);
   }
 
-  async function toggleDisable(u: PrtyUnitDto) {
-    if (u.id == null) return;
+  async function saveUnitStatus(unit: PrtyUnitDto, nextStatus: UnitStatusDto) {
+    if (unit.id == null || nextStatus === unit.status) return;
     let body: PrtyUnitUpdateRequest;
     try {
-      body = unitToUpdateBody(u);
+      body = unitToUpdateBody(unit);
     } catch {
       showToast.error({
         title: "Cannot update unit",
@@ -326,12 +337,15 @@ export function FloorDetailPage() {
       });
       return;
     }
-    const next: UnitStatusDto =
-      u.status === "DISABLED" ? "AVAILABLE" : "DISABLED";
     await updateUnit.mutateAsync({
-      id: u.id,
-      body: { ...body, status: next },
+      id: unit.id,
+      body: { ...body, status: nextStatus },
     });
+  }
+
+  function openStatusModal(unit: PrtyUnitDto) {
+    setStatusModalUnit(unit);
+    setStatusModalValue((unit.status ?? "AVAILABLE") as UnitStatusDto);
   }
 
   const columns: Column<PrtyUnitDto>[] = [
@@ -447,7 +461,7 @@ export function FloorDetailPage() {
           }
           onEdit={openEditUnit}
           onRequestDelete={setUnitToDelete}
-          onToggleDisable={(u) => void toggleDisable(u)}
+          onChangeStatus={openStatusModal}
         />
       ),
     },
@@ -877,6 +891,83 @@ export function FloorDetailPage() {
           await deleteUnit.mutateAsync(id);
         }}
       />
+
+      <Dialog
+        open={statusModalUnit != null}
+        onOpenChange={(open) => !open && setStatusModalUnit(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change unit status</DialogTitle>
+            <DialogDescription>
+              {statusModalUnit?.name?.trim() || statusModalUnit?.code?.trim() || "Selected unit"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 max-h-[50vh] overflow-y-auto">
+            <p className="text-sm font-medium text-stone-700">New status</p>
+            <RadioGroup
+              value={statusModalValue}
+              onValueChange={(v) => setStatusModalValue(v as UnitStatusDto)}
+              disabled={statusModalUnit == null || updateUnit.isPending}
+              className="grid gap-2"
+            >
+              {Object.values(UnitStatus).map((status) => {
+                const sid = `unit-status-${status}`;
+                const selected = statusModalValue === status;
+                const description =
+                  status === "AVAILABLE"
+                    ? "Unit can be booked/rented as normal."
+                    : status === "MAINTENANCE"
+                      ? "Unit is under maintenance and unavailable."
+                      : "Unit is disabled and hidden from normal operations.";
+                return (
+                  <div
+                    key={status}
+                    className={`flex gap-3 rounded-lg border bg-white p-3 transition-colors ${
+                      selected
+                        ? "border-stone-400 bg-stone-50 ring-1 ring-stone-300/80"
+                        : "border-stone-200 hover:border-stone-300"
+                    }`}
+                  >
+                    <RadioGroupItem value={status} id={sid} className="mt-0.5 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <Label
+                        htmlFor={sid}
+                        className="cursor-pointer text-sm font-semibold text-stone-900"
+                      >
+                        {status}
+                      </Label>
+                      <p className="mt-0.5 text-xs leading-snug text-stone-600">
+                        {description}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </RadioGroup>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStatusModalUnit(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (!statusModalUnit) return;
+                void saveUnitStatus(statusModalUnit, statusModalValue).then(() => {
+                  setStatusModalUnit(null);
+                });
+              }}
+              disabled={
+                statusModalUnit == null ||
+                statusModalValue === (statusModalUnit.status ?? "AVAILABLE") ||
+                updateUnit.isPending
+              }
+            >
+              {updateUnit.isPending ? "Saving..." : "Save status"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
