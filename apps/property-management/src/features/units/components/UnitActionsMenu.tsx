@@ -6,7 +6,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui";
-import { Ban, Eye, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Eye, MoreHorizontal, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { PrtyUnitDto } from "@property-management/shared/types/prty-api.types";
 
@@ -15,7 +15,7 @@ type Props = {
   toUnitDetail?: string;
   onEdit: (u: PrtyUnitDto) => void;
   onRequestDelete: (u: PrtyUnitDto) => void;
-  onToggleDisable: (u: PrtyUnitDto) => void;
+  onChangeStatus: (u: PrtyUnitDto) => void;
 };
 
 export function UnitActionsMenu({
@@ -23,10 +23,8 @@ export function UnitActionsMenu({
   toUnitDetail,
   onEdit,
   onRequestDelete,
-  onToggleDisable,
+  onChangeStatus,
 }: Props) {
-  const disabled = unit.status === "DISABLED";
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -47,9 +45,9 @@ export function UnitActionsMenu({
           <Pencil className="size-4" />
           Edit
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onToggleDisable(unit)}>
-          <Ban className="size-4" />
-          {disabled ? "Enable" : "Disable"}
+        <DropdownMenuItem onSelect={() => onChangeStatus(unit)}>
+          <RefreshCw className="size-4" />
+          Change status
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={() => onRequestDelete(unit)}>
