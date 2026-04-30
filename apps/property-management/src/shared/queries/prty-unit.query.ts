@@ -41,6 +41,8 @@ export const usePrtyUnit = (id: number | undefined, options: { enabled?: boolean
     queryKey: prtyKeys.units.detail(id ?? -1),
     queryFn: () => prtyUnitService.getById(id!),
     enabled: enabled && id !== undefined && Number.isFinite(id),
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
 };
 
