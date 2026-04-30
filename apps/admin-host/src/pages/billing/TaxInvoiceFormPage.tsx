@@ -178,7 +178,7 @@ export function TaxInvoiceFormPage({
         if (cancelled) return;
         if (!isTaxInvoiceEditableStatus(d.status)) {
           setEditLoadError(
-            `This invoice cannot be edited here (status: ${d.status ?? "unknown"}). Only draft or pending invoices can be opened in the editor.`,
+            `This invoice cannot be edited here (status: ${d.status ?? "unknown"}). Only draft, pending, or issued invoices can be opened in the editor.`,
           );
           setEditDetail(null);
         } else {

@@ -78,8 +78,8 @@ export function taxInvoiceEntityBadgeClass(entityType: string | null | undefined
   return "bg-stone-100 text-stone-700 ring-1 ring-stone-200";
 }
 
-/** Statuses that can be opened in the tax-invoice wizard for draft save / issue. */
+/** Statuses that support edit in the tax-invoice wizard and list actions (edit / change status). */
 export function isTaxInvoiceEditableStatus(status: string | null | undefined): boolean {
   const s = (status ?? "").trim().toUpperCase();
-  return s === "DRAFT" || s === "PENDING";
+  return s === "DRAFT" || s === "PENDING" || s === "ISSUED";
 }

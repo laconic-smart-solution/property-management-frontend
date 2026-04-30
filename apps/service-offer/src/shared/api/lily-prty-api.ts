@@ -40,6 +40,45 @@ export type PrtyUnitListRow = {
   floorDisplayName?: string | null;
 };
 
+/** `GET /prty/projects/{id}` — fields we display on contract detail. */
+export type PrtyProjectDetailDto = {
+  id: number;
+  name?: string | null;
+  cityName?: string | null;
+  timezone?: string | null;
+  status?: string | null;
+};
+
+export type PrtyBuildingDetailDto = {
+  id: number;
+  name?: string | null;
+  code?: string | null;
+  projectId?: number | null;
+  projectName?: string | null;
+  addressLine1?: string | null;
+  addressLine2?: string | null;
+  status?: string | null;
+};
+
+export type PrtyFloorDetailDto = {
+  id: number;
+  displayName?: string | null;
+  buildingId?: number | null;
+  buildingCode?: string | null;
+  floorNumber?: number | null;
+  status?: string | null;
+};
+
+export type PrtyUnitDetailDto = {
+  id: number;
+  name?: string | null;
+  code?: string | null;
+  floorId?: number | null;
+  floorDisplayName?: string | null;
+  status?: string | null;
+  totalAreaSqm?: number | null;
+};
+
 type PrtyPageBody<F> = {
   pageNumber?: number;
   pageSize?: number;
@@ -47,6 +86,39 @@ type PrtyPageBody<F> = {
   sortOrder?: "ASC" | "DESC";
   filter?: F;
 };
+
+async function getPrtyEnvelope<T>(path: string): Promise<T> {
+  try {
+    const res = await lilyApiClient.get<LilySvoApiResponse<T>>(path);
+    const envelope = res.data;
+    if (!envelope.success || envelope.data == null) {
+      throw new Error(envelope.message ?? "Request failed");
+    }
+    return envelope.data;
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
+  }
+}
+
+/** `GET /api/v1/prty/projects/{id}` */
+export function getPrtyProjectById(id: number): Promise<PrtyProjectDetailDto> {
+  return getPrtyEnvelope<PrtyProjectDetailDto>(`/prty/projects/${id}`);
+}
+
+/** `GET /api/v1/prty/buildings/{id}` */
+export function getPrtyBuildingById(id: number): Promise<PrtyBuildingDetailDto> {
+  return getPrtyEnvelope<PrtyBuildingDetailDto>(`/prty/buildings/${id}`);
+}
+
+/** `GET /api/v1/prty/floors/{id}` */
+export function getPrtyFloorById(id: number): Promise<PrtyFloorDetailDto> {
+  return getPrtyEnvelope<PrtyFloorDetailDto>(`/prty/floors/${id}`);
+}
+
+/** `GET /api/v1/prty/units/{id}` */
+export function getPrtyUnitById(id: number): Promise<PrtyUnitDetailDto> {
+  return getPrtyEnvelope<PrtyUnitDetailDto>(`/prty/units/${id}`);
+}
 
 async function postPrtyPageable<T, F>(
   path: string,

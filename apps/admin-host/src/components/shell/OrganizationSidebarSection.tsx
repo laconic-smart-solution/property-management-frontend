@@ -26,8 +26,10 @@ import {
 } from "@repo/auth-shared";
 import { organizationService } from "@/shared/services/organization.service";
 import type { OrganizationDto } from "@/shared/types/organization.types";
-import { OrganizationManagementDialog } from "@/features/organizations/OrganizationManagementDialog";
-import { useQueryClient } from "@tanstack/react-query";
+import {
+  ADMIN_ORGANIZATIONS_CHANGED,
+  type AdminOrganizationsChangedDetail,
+} from "@/lib/admin-organizations-changed";
 import { useNavigate } from "react-router-dom";
 
 function errMsg(e: unknown): string {
@@ -202,7 +204,6 @@ export function OrganizationSidebarSection({
 }) {
   const [orgs, setOrgs] = useState<OrganizationDto[]>([]);
   const [loading, setLoading] = useState(true);
-  const [manageOpen, setManageOpen] = useState(false);
   const [selected, setSelected] = useState<string>(() => {
     return readOrganizationIdFromCookie() ?? "";
   });
@@ -224,6 +225,20 @@ export function OrganizationSidebarSection({
   useEffect(() => {
     void loadOrgs();
   }, [loadOrgs]);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      void loadOrgs();
+      const detail = (e as CustomEvent<AdminOrganizationsChangedDetail>).detail;
+      const rid = detail?.removedId;
+      if (rid != null && String(rid) === selected) {
+        setSelected("");
+        clearOrganizationIdCookie();
+      }
+    };
+    window.addEventListener(ADMIN_ORGANIZATIONS_CHANGED, handler);
+    return () => window.removeEventListener(ADMIN_ORGANIZATIONS_CHANGED, handler);
+  }, [loadOrgs, selected]);
 
   const selectedIdNum = useMemo(
     () => (selected && /^\d+$/.test(selected) ? Number(selected) : null),
@@ -248,11 +263,8 @@ export function OrganizationSidebarSection({
     navigate(0);
   };
 
-  const onRemoved = (id: number) => {
-    if (String(id) === selected) {
-      setSelected("");
-      clearOrganizationIdCookie();
-    }
+  const onManage = () => {
+    navigate("/organizations");
   };
 
   const menu = (
@@ -261,7 +273,7 @@ export function OrganizationSidebarSection({
       orgs={orgs}
       selected={selected}
       onPick={onPick}
-      onManage={() => setManageOpen(true)}
+      onManage={onManage}
     />
   );
 
@@ -311,12 +323,6 @@ export function OrganizationSidebarSection({
             </DropdownMenu>
           </div>
         </div>
-        <OrganizationManagementDialog
-          open={manageOpen}
-          onOpenChange={setManageOpen}
-          onOrganizationsChanged={loadOrgs}
-          onOrganizationRemoved={onRemoved}
-        />
       </>
     );
   }
@@ -373,12 +379,6 @@ export function OrganizationSidebarSection({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <OrganizationManagementDialog
-        open={manageOpen}
-        onOpenChange={setManageOpen}
-        onOrganizationsChanged={loadOrgs}
-        onOrganizationRemoved={onRemoved}
-      />
     </>
   );
 }

@@ -32,3 +32,17 @@ export async function postLilyUsersPageable(
     throw new Error(axiosErrorMessage(e));
   }
 }
+
+/** `GET /api/v1/users/{id}` */
+export async function getLilyUserById(id: number): Promise<LilyUserDto> {
+  try {
+    const res = await lilyApiClient.get<LilySvoApiResponse<LilyUserDto>>(`/users/${id}`);
+    const envelope = res.data;
+    if (!envelope.success || envelope.data == null) {
+      throw new Error(envelope.message ?? "Request failed");
+    }
+    return envelope.data;
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
+  }
+}
