@@ -498,6 +498,7 @@ export type PrtyUnitImageDto = {
   updatedAt?: string;
   unitId?: number;
   docuDocumentId?: number;
+  filePath?: string;
   sortOrder?: number;
 };
 

@@ -118,7 +118,20 @@ export function UnitImageGallery({ unitId, uploadedBy }: UnitImageGalleryProps) 
 
   const unitDocumentsQuery = useQuery({
     queryKey: [...prtyKeys.unitImages.byUnit(unitId), "documents"],
-    queryFn: () => documentApis.listDocuments("UNIT", unitId),
+    queryFn: async () => {
+      const [unitImageDocs, legacyUnitDocs] = await Promise.all([
+        documentApis.listDocuments("UNIT_IMAGE", unitId),
+        documentApis.listDocuments("UNIT", unitId),
+      ]);
+      const merged = [...unitImageDocs, ...legacyUnitDocs];
+      const byId = new Map<number, DocuDocumentDto>();
+      for (const doc of merged) {
+        if (doc.id != null && !byId.has(doc.id)) {
+          byId.set(doc.id, doc);
+        }
+      }
+      return Array.from(byId.values());
+    },
     enabled: Number.isFinite(unitId) && unitId > 0,
   });
 

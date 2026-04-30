@@ -1,18 +1,10 @@
-import { getAccessToken } from "@repo/auth-shared";
-import { appEnv } from "@repo/config/public-env";
-import { createDocumentApis, extractStoredFileName } from "@repo/document-manager";
+import { extractStoredFileName } from "@repo/document-manager";
 import { prtyUnitImageService } from "@property-management/shared/services/prty-unit-image.service";
 import type { ExploreSpace } from "@customer-app/features/explore/lib/explore-spaces";
 import {
   loadExploreSpaceById,
   loadExploreSpaces,
 } from "@customer-app/features/explore/lib/explore-spaces";
-
-const documentApis = createDocumentApis({
-  fileApiOrigin: appEnv.fileApiOrigin,
-  docuApiOrigin: appEnv.docuApiOrigin,
-  getAccessToken: () => getAccessToken() ?? undefined,
-});
 
 export const customerExploreService = {
   listSpaces: async (): Promise<ExploreSpace[]> => loadExploreSpaces(),
@@ -28,29 +20,18 @@ export const customerExploreService = {
     const numericId = Number(unitId);
     if (!Number.isFinite(numericId)) return [];
 
-    const [imagesPage, documents] = await Promise.all([
-      prtyUnitImageService.page({
-        pageNumber: 1,
-        pageSize: 200,
-        sortBy: "sortOrder",
-        sortOrder: "ASC",
-        filter: { unitId: numericId },
-      }),
-      documentApis.listDocuments("UNIT", numericId).catch(() => []),
-    ]);
-
-    const storedByDocId = new Map<number, string>();
-    for (const doc of documents) {
-      if (doc.id == null) continue;
-      const stored = extractStoredFileName(doc.filePath);
-      if (!stored) continue;
-      storedByDocId.set(doc.id, stored);
-    }
+    const imagesPage = await prtyUnitImageService.page({
+      pageNumber: 1,
+      pageSize: 200,
+      sortBy: "sortOrder",
+      sortOrder: "ASC",
+      filter: { unitId: numericId },
+    });
 
     return imagesPage.data
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
       .map((image) =>
-        image.docuDocumentId ? storedByDocId.get(image.docuDocumentId) : undefined,
+        image.filePath ? extractStoredFileName(image.filePath) : "",
       )
       .filter((k): k is string => Boolean(k));
   },
