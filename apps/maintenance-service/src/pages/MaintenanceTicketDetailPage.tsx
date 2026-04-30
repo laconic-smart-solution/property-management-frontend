@@ -85,9 +85,20 @@ export function MaintenanceTicketDetailPage() {
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <h3 className="text-sm font-semibold">Target entity</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {ticket.entityType} #{ticket.entityId}
-        </p>
+        {ticket.entityType === "UNIT" && ticket.entityId ? (
+          <p className="mt-1 text-sm text-muted-foreground">
+            <Link
+              to={`/properties/units/${ticket.entityId}`}
+              className="text-primary underline-offset-2 hover:underline"
+            >
+              {ticket.entityType} #{ticket.entityId}
+            </Link>
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-muted-foreground">
+            {ticket.entityType} #{ticket.entityId}
+          </p>
+        )}
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-4">
@@ -120,9 +131,9 @@ export function MaintenanceTicketDetailPage() {
                   <AlertDialogHeader>
                     <AlertDialogTitle>Change ticket status?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      This will set the ticket to{" "}
-                      <strong>{maintenanceStatusLabel(next)}</strong>. You can
-                      still move it forward from there when appropriate.
+                      {next === "INPROGRESS"
+                        ? "This will set the ticket to Doing and change the linked unit to Maintenance status."
+                        : "This will set the ticket to Resolved. You can still review ticket history afterward."}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
