@@ -2,9 +2,11 @@ import { lilyClient } from "@tenant-management/shared/api/lily-client";
 import { toTnntPageResult } from "@tenant-management/shared/lib/tnnt-page.utils";
 import type { TnntPageMeta, TnntPageResult } from "@tenant-management/shared/types/tnnt-api.types";
 import type {
+  LilyAddUserToOrganizationRequest,
   LilyUserCreateRequest,
   LilyUserDto,
   LilyUserPageRequest,
+  LilyUserRoleAssignmentDto,
 } from "@tenant-management/shared/types/lily-user.types";
 
 type LilyApiEnvelope<T> = {
@@ -36,8 +38,24 @@ export const lilyUserService = {
     return res.data.data;
   },
 
+  listAll: async (): Promise<LilyUserDto[]> => {
+    const res = await lilyClient.get<LilyApiEnvelope<LilyUserDto[]>>("/users");
+    const rows = res.data.data;
+    return Array.isArray(rows) ? rows : [];
+  },
+
   create: async (body: LilyUserCreateRequest): Promise<LilyUserDto> => {
     const res = await lilyClient.post<LilyApiEnvelope<LilyUserDto>>("/users", body);
+    return res.data.data;
+  },
+
+  addUserToOrganization: async (
+    body: LilyAddUserToOrganizationRequest,
+  ): Promise<LilyUserRoleAssignmentDto> => {
+    const res = await lilyClient.post<LilyApiEnvelope<LilyUserRoleAssignmentDto>>(
+      "/users/organization-roles",
+      body,
+    );
     return res.data.data;
   },
 };

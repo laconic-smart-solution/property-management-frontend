@@ -15,6 +15,7 @@ import {
 } from "@tenant-management/components/ServerPagedTable";
 import { StatusBadge } from "@tenant-management/components/StatusBadge";
 import { CreateUserDialog } from "@tenant-management/features/users/CreateUserDialog";
+import { AddUserToOrganizationDialog } from "@tenant-management/features/users/AddUserToOrganizationDialog";
 import { CustomerActionsMenu } from "@tenant-management/features/customer/components/CustomerActionsMenu";
 import {
   useDeleteTnntCustomer,
@@ -45,6 +46,7 @@ export function CustomerListPage() {
   });
 
   const [createUserOpen, setCreateUserOpen] = useState(false);
+  const [addUserToOrgOpen, setAddUserToOrgOpen] = useState(false);
 
   const [nameFilter, setNameFilter] = useUrlQueryParam(NAME_PARAM, "");
   const debouncedNameFilter = useDebounce(nameFilter, 500);
@@ -168,12 +170,21 @@ export function CustomerListPage() {
           breadcrumbs={[{ label: "Users", to: "/tenants" }]}
           title="Users"
           actions={
-            <Button type="button" onClick={() => setCreateUserOpen(true)}>
-              Create user
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => setAddUserToOrgOpen(true)}>
+                Add user to organization
+              </Button>
+              <Button type="button" onClick={() => setCreateUserOpen(true)}>
+                Create user
+              </Button>
+            </div>
           }
         />
         <CreateUserDialog open={createUserOpen} onOpenChange={setCreateUserOpen} />
+        <AddUserToOrganizationDialog
+          open={addUserToOrgOpen}
+          onOpenChange={setAddUserToOrgOpen}
+        />
         <div className="rounded-lg border border-red-200 bg-red-50/80 p-6 text-sm text-red-900">
           Could not load users. Check the API base URL and try again.
         </div>
@@ -188,9 +199,14 @@ export function CustomerListPage() {
         title="Users"
         description="Organization members from the Lily user directory."
         actions={
-          <Button type="button" onClick={() => setCreateUserOpen(true)}>
-            Create user
-          </Button>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" onClick={() => setAddUserToOrgOpen(true)}>
+              Add user to organization
+            </Button>
+            <Button type="button" onClick={() => setCreateUserOpen(true)}>
+              Create user
+            </Button>
+          </div>
         }
       />
 
@@ -249,6 +265,10 @@ export function CustomerListPage() {
       />
 
       <CreateUserDialog open={createUserOpen} onOpenChange={setCreateUserOpen} />
+      <AddUserToOrganizationDialog
+        open={addUserToOrgOpen}
+        onOpenChange={setAddUserToOrgOpen}
+      />
     </div>
   );
 }

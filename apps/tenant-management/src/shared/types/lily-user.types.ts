@@ -44,3 +44,19 @@ export type LilyUserPageRequest = {
   filter?: LilyUserFilter;
 };
 
+export type LilyAddUserToOrganizationRequest = {
+  organizationId: number;
+  roleId: number;
+  userId: number;
+};
+
+export type LilyUserRoleAssignmentDto = {
+  id: number;
+  createdAt?: string;
+  updatedAt?: string;
+  userId?: number;
+  organizationId?: number;
+  roleId?: number;
+  roleName?: string;
+};
+
