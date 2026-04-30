@@ -1,0 +1,43 @@
+/** `POST /api/v1/users` — `LilyUserCreateRequest`. */
+export type LilyUserCreateRequest = {
+  roleId: number;
+  organizationId?: number;
+  email: string;
+  username?: string;
+  password?: string;
+  firstName?: string;
+  lastName?: string;
+};
+
+export type LilyUserDto = {
+  id: number;
+  createdAt?: string;
+  updatedAt?: string;
+  organizationId?: number;
+  roleId?: number;
+  roleName?: string;
+  email?: string;
+  username?: string;
+  firstName?: string;
+  lastName?: string;
+  authServerUserId?: string;
+  profilePhotoUrl?: string;
+};
+
+export type LilyUserPageFilter = {
+  organizationId?: number;
+  roleId?: number;
+  email?: string;
+  username?: string;
+  firstName?: string;
+  lastName?: string;
+  authServerUserId?: string;
+};
+
+export type LilyUserPageRequest = {
+  pageNumber?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortOrder?: "ASC" | "DESC";
+  filter?: LilyUserPageFilter;
+};

@@ -1,3 +1,16 @@
+/** `POST /users` — aligns with OpenAPI `LilyUserCreateRequest`. */
+export type LilyUserCreateRequest = {
+  roleId: number;
+  organizationId?: number;
+  email: string;
+  username?: string;
+  password?: string;
+  firstName?: string;
+  lastName?: string;
+  authServerUserId?: string;
+  profilePhotoUrl?: string;
+};
+
 export type LilyUserDto = {
   id: number;
   createdAt?: string;

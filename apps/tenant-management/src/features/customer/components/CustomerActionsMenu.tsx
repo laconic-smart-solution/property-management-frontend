@@ -25,7 +25,7 @@ export function CustomerActionsMenu({ customer, onRequestDisable }: Props) {
           type="button"
           variant="outline"
           size="icon"
-          aria-label="Tenant actions"
+          aria-label="User actions"
         >
           <MoreHorizontal className="size-4" />
         </Button>

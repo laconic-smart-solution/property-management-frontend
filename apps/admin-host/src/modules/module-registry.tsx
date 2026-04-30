@@ -41,6 +41,7 @@ import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OrganizationsLayout } from "@/pages/organizations/OrganizationsLayout";
 import { OrganizationsListPage } from "@/pages/organizations/OrganizationsListPage";
+import { OrganizationCreatePage } from "@/pages/organizations/OrganizationCreatePage";
 import { OrganizationDetailPage } from "@/pages/organizations/OrganizationDetailPage";
 import { ModuleId } from "./module-ids";
 import { RequireAdminSession } from "@/auth/RequireAdminSession";
@@ -91,7 +92,7 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
   {
     moduleId: ModuleId.Tenants,
     to: "/tenants",
-    label: "Tenant & Customer",
+    label: "Users",
     icon: Users,
     section: "main",
   },
@@ -203,6 +204,7 @@ export function createAdminRouteObjects(
       element: <OrganizationsLayout />,
       children: [
         { index: true, element: <OrganizationsListPage /> },
+        { path: "new", element: <OrganizationCreatePage /> },
         { path: ":organizationId", element: <OrganizationDetailPage /> },
       ],
     });

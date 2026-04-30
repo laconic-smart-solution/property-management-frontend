@@ -32,6 +32,11 @@ export type TnntCustomerDto = {
   userEmail?: string;
   userFirstName?: string;
   userLastName?: string;
+  /** Lily `user.username` when the row is backed by `/users/pageable`. */
+  username?: string;
+  /** Organization role from Lily user (`roleName`). */
+  roleId?: number;
+  roleName?: string;
   isEnable?: number;
   companyName?: string;
   customerType?: CustomerTypeDto;

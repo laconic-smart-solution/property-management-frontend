@@ -33,7 +33,7 @@ export function LeaseAgreementPreviewPage() {
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
         Invalid contract id.{" "}
         <Link to="/tenants" className="font-medium text-primary hover:underline">
-          Back to tenants
+          Back to users
         </Link>
       </div>
     );
@@ -44,7 +44,7 @@ export function LeaseAgreementPreviewPage() {
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
         Lease not found.{" "}
         <Link to="/tenants" className="font-medium text-primary hover:underline">
-          Back to tenants
+          Back to users
         </Link>
       </div>
     );

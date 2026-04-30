@@ -1,0 +1,175 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Form, FormSelect, FormTextInput } from "@repo/ui";
+import { useForm } from "react-hook-form";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { AppDialog, DialogActions } from "@tenant-management/components/AppDialog";
+import {
+  createOrgUserFormSchema,
+  type CreateOrgUserFormValues,
+} from "@tenant-management/features/users/create-org-user-form.schema";
+import { useCreateLilyUser } from "@tenant-management/shared/queries/lily-user.query";
+import { tnntKeys } from "@tenant-management/shared/queries/tnnt.query-keys";
+import { lilyRoleService } from "@tenant-management/shared/services/lily-role.service";
+
+const FORM_ID = "create-org-user-form";
+
+type Props = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+export function CreateUserDialog({ open, onOpenChange }: Props) {
+  const createUser = useCreateLilyUser();
+
+  const rolesQuery = useQuery({
+    queryKey: tnntKeys.lilyRoles.list(),
+    queryFn: () => lilyRoleService.listPage(),
+    enabled: open,
+  });
+
+  const roleOptions = useMemo(() => {
+    const rows = rolesQuery.data ?? [];
+    return rows
+      .filter((r) => r.id != null && r.id > 0)
+      .map((r) => ({
+        value: String(r.id),
+        label: r.name?.trim() || `Role #${r.id}`,
+      }));
+  }, [rolesQuery.data]);
+
+  const form = useForm<CreateOrgUserFormValues>({
+    resolver: zodResolver(createOrgUserFormSchema),
+    defaultValues: {
+      firstName: "",
+      lastName: "",
+      loginName: "",
+      loginEmail: "",
+      password: "",
+      confirmPassword: "",
+      phoneNumber: "",
+      roleId: undefined,
+    },
+  });
+
+  function resetAndClose() {
+    form.reset();
+    onOpenChange(false);
+  }
+
+  async function onSubmit(values: CreateOrgUserFormValues) {
+    const roleId = values.roleId;
+    if (roleId == null || roleId <= 0) return;
+
+    try {
+      await createUser.mutateAsync({
+        roleId,
+        email: values.loginEmail.trim(),
+        username: values.loginName.trim(),
+        password: values.password,
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
+      });
+      resetAndClose();
+    } catch {
+      // Error toast from useCreateLilyUser
+    }
+  }
+
+  return (
+    <AppDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          form.reset();
+        }
+        onOpenChange(next);
+      }}
+      title="Create user"
+      description='Matches the public "Create account" sign-up fields, plus an organization role. Creates the user in Lily for the current organization (no OTP step).'
+      footer={
+        <DialogActions
+          onCancel={() => resetAndClose()}
+          submitFormId={FORM_ID}
+          saveLabel={createUser.isPending ? "Creating…" : "Create user"}
+          saving={createUser.isPending}
+        />
+      }
+    >
+      <Form {...form}>
+        <form
+          id={FORM_ID}
+          className="space-y-4"
+          onSubmit={(e) => void form.handleSubmit(onSubmit)(e)}
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <FormTextInput
+              form={form}
+              name="firstName"
+              label="First name"
+              required
+            />
+            <FormTextInput
+              form={form}
+              name="lastName"
+              label="Last name"
+              required
+            />
+          </div>
+
+          <FormSelect
+            form={form}
+            name="roleId"
+            label="Role"
+            placeholder="Select role…"
+            required
+            valueType="number"
+            options={roleOptions}
+            disabled={rolesQuery.isPending || rolesQuery.isError}
+          />
+
+          <FormTextInput
+            form={form}
+            name="loginName"
+            label="Username"
+            required
+          />
+          <FormTextInput
+            form={form}
+            name="loginEmail"
+            label="Email"
+            type="email"
+            required
+          />
+          <FormTextInput
+            form={form}
+            name="password"
+            label="Password"
+            type="password"
+            required
+          />
+          <FormTextInput
+            form={form}
+            name="confirmPassword"
+            label="Confirm password"
+            type="password"
+            required
+          />
+          <FormTextInput
+            form={form}
+            name="phoneNumber"
+            label="Phone number (optional)"
+            type="tel"
+            placeholder="+66 81 234 5678"
+          />
+
+          {rolesQuery.isError ? (
+            <p className="text-sm text-red-600">
+              Could not load roles. Check your permissions and try again.
+            </p>
+          ) : null}
+        </form>
+      </Form>
+    </AppDialog>
+  );
+}

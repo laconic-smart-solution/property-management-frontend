@@ -409,7 +409,7 @@ export const PERMISSION_DOMAINS = [
 
   {
     id: "tenants",
-    name: "Tenant & Customer",
+    name: "Users",
     permissions: [
       {
         name: "View Customer List",

@@ -19,3 +19,8 @@ export { useAuthStore } from "./store/auth.store";
 export type { AuthState } from "./store/auth.store";
 export { resolvePostLoginRedirect } from "./lib/redirect";
 export { authService, type LoginCredentials } from "./shared/services/auth.service";
+export {
+  signUpFieldsSchema,
+  signUpFormSchema,
+  type SignUpFormValues,
+} from "./schemas/sign-up-form.schema";

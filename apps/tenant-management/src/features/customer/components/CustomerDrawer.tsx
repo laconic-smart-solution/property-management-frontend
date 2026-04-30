@@ -91,8 +91,8 @@ export function CustomerDrawer({ open, onOpenChange, customer }: Props) {
     <AppDrawer
       open={open}
       onOpenChange={onOpenChange}
-      title={customer?.companyName ?? "Edit tenant"}
-      description="Update tenant profile information."
+      title={customer?.companyName ?? "Edit user"}
+      description="Update profile information for this organization member."
       footer={
         <DrawerFooterActions
           onClose={() => onOpenChange(false)}

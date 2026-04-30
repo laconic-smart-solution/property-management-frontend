@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AxiosError } from "axios";
 import {
   AlertDialog,
@@ -29,8 +29,11 @@ import {
   Trash2,
   ArrowRight,
   X,
+  Search,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   clearOrganizationIdCookie,
   readOrganizationIdFromCookie,
@@ -38,7 +41,8 @@ import {
 import type { OrganizationDto } from "@/shared/types/organization.types";
 import { organizationService } from "@/shared/services/organization.service";
 import { emitOrganizationsDirectoryChanged } from "@/lib/admin-organizations-changed";
-import { OrganizationCreateDialog } from "@/features/organizations/OrganizationCreateDialog";
+
+const PAGE_SIZE = 12;
 
 function errorMessage(e: unknown): string {
   if (e instanceof AxiosError) {
@@ -67,9 +71,16 @@ export function OrganizationManagementView({
   onOrganizationsChanged,
   onOrganizationRemoved,
 }: OrganizationManagementViewProps) {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<OrganizationDto[]>([]);
   const [loading, setLoading] = useState(false);
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [nameFilterDraft, setNameFilterDraft] = useState("");
+  const [codeFilterDraft, setCodeFilterDraft] = useState("");
+  const [nameFilter, setNameFilter] = useState("");
+  const [codeFilter, setCodeFilter] = useState("");
+  const [totalElements, setTotalElements] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [editingOrg, setEditingOrg] = useState<OrganizationDto | null>(null);
   const [saving, setSaving] = useState(false);
@@ -80,24 +91,58 @@ export function OrganizationManagementView({
     null,
   );
 
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setNameFilter(nameFilterDraft.trim());
+      setCodeFilter(codeFilterDraft.trim());
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [nameFilterDraft, codeFilterDraft]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [nameFilter, codeFilter]);
+
+  const filterPayload = useMemo(() => {
+    const f: { name?: string; code?: string } = {};
+    if (nameFilter) f.name = nameFilter;
+    if (codeFilter) f.code = codeFilter;
+    return f;
+  }, [nameFilter, codeFilter]);
+
+  const hasActiveFilters = Boolean(nameFilter || codeFilter);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await organizationService.listAll();
-      setRows(data);
+      const { items, meta } = await organizationService.page({
+        pageNumber: page,
+        pageSize: PAGE_SIZE,
+        sortBy: "name",
+        sortOrder: "ASC",
+        filter: Object.keys(filterPayload).length > 0 ? filterPayload : undefined,
+      });
+      setRows(items);
+      const te = meta?.totalElements ?? items.length;
+      const tp = Math.max(1, Number(meta?.totalPages ?? 1));
+      setTotalElements(Number(te));
+      setTotalPages(tp);
     } catch (e: unknown) {
       showToast.error({ title: errorMessage(e) });
+      setRows([]);
+      setTotalElements(0);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, filterPayload]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const startCreate = () => {
-    setCreateDialogOpen(true);
+    navigate("/organizations/new");
   };
 
   const startEdit = (org: OrganizationDto) => {
@@ -122,7 +167,11 @@ export function OrganizationManagementView({
       showToast.error({ title: "Name is required" });
       return;
     }
-    const code = formCode.trim() || undefined;
+    const code = formCode.trim();
+    if (!code) {
+      showToast.error({ title: "Code is required" });
+      return;
+    }
     setSaving(true);
     try {
       await organizationService.update(editingOrg.id, { name, code });
@@ -137,12 +186,6 @@ export function OrganizationManagementView({
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleOrganizationCreated = async () => {
-    onOrganizationsChanged?.();
-    await load();
-    emitOrganizationsDirectoryChanged();
   };
 
   const confirmDelete = async () => {
@@ -174,15 +217,51 @@ export function OrganizationManagementView({
   return (
     <>
       <div className="rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            Shown in the sidebar switcher. One organization is active per
-            session.
-          </p>
-          <Button type="button" className="gap-2" onClick={startCreate}>
-            <Plus className="size-4" />
-            Add organization
-          </Button>
+        <div className="mb-4 flex flex-col gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <p className="text-sm text-muted-foreground">
+              Shown in the sidebar switcher. One organization is active per
+              session.
+            </p>
+            <Button type="button" className="gap-2" onClick={startCreate}>
+              <Plus className="size-4" />
+              Add organization
+            </Button>
+          </div>
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-4 sm:flex-row sm:flex-wrap sm:items-end">
+            <div className="min-w-0 flex-1 space-y-1.5 sm:min-w-[200px]">
+              <Label htmlFor="org-filter-name" className="text-xs">
+                Filter by name
+              </Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input
+                  id="org-filter-name"
+                  value={nameFilterDraft}
+                  onChange={(e) => setNameFilterDraft(e.target.value)}
+                  placeholder="Search name…"
+                  className="h-10 pl-9"
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+            <div className="min-w-0 flex-1 space-y-1.5 sm:min-w-[200px]">
+              <Label htmlFor="org-filter-code" className="text-xs">
+                Filter by code
+              </Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input
+                  id="org-filter-code"
+                  value={codeFilterDraft}
+                  onChange={(e) => setCodeFilterDraft(e.target.value)}
+                  placeholder="Search code…"
+                  className="h-10 pl-9"
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+          </div>
         </div>
 
         {loading ? (
@@ -211,17 +290,37 @@ export function OrganizationManagementView({
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/40 px-6 py-12 text-center">
             <p className="text-sm font-medium text-foreground">
-              No organizations yet
+              {hasActiveFilters
+                ? "No matching organizations"
+                : "No organizations yet"}
             </p>
             <p className="mb-4 mt-1 max-w-md text-sm text-muted-foreground">
-              Create one to power the org switcher and API context.
+              {hasActiveFilters
+                ? "Try different name or code filters, or clear the search fields."
+                : "Create one to power the org switcher and API context."}
             </p>
-            <Button type="button" onClick={startCreate} className="gap-2">
-              <Plus className="size-4" />
-              Add your first
-            </Button>
+            {hasActiveFilters ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setNameFilterDraft("");
+                  setCodeFilterDraft("");
+                  setNameFilter("");
+                  setCodeFilter("");
+                }}
+              >
+                Clear filters
+              </Button>
+            ) : (
+              <Button type="button" onClick={startCreate} className="gap-2">
+                <Plus className="size-4" />
+                Add your first
+              </Button>
+            )}
           </div>
         ) : (
+          <>
           <ul
             className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
             role="list"
@@ -301,14 +400,44 @@ export function OrganizationManagementView({
               </li>
             ))}
           </ul>
+          <div className="mt-6 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-muted-foreground">
+              Showing {rows.length} of {totalElements} organization
+              {totalElements === 1 ? "" : "s"}
+              {totalPages > 1 ? ` · Page ${page} of ${totalPages}` : null}
+            </p>
+            {totalPages > 1 ? (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={loading || page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="gap-1"
+                >
+                  <ChevronLeft className="size-4" aria-hidden />
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={loading || page >= totalPages}
+                  onClick={() =>
+                    setPage((p) => Math.min(totalPages, p + 1))
+                  }
+                  className="gap-1"
+                >
+                  Next
+                  <ChevronRight className="size-4" aria-hidden />
+                </Button>
+              </div>
+            ) : null}
+          </div>
+          </>
         )}
       </div>
-
-      <OrganizationCreateDialog
-        open={createDialogOpen}
-        onOpenChange={setCreateDialogOpen}
-        onCreated={() => void handleOrganizationCreated()}
-      />
 
       <Drawer
         open={editDrawerOpen}
@@ -351,7 +480,7 @@ export function OrganizationManagementView({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="org-code-drawer">Code (optional)</Label>
+              <Label htmlFor="org-code-drawer">Code</Label>
               <Input
                 id="org-code-drawer"
                 value={formCode}
