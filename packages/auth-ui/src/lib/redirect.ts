@@ -19,6 +19,10 @@ export function resolvePostLoginRedirect(
   const admin = adminOrigin();
   const customer = customerOrigin();
 
+  if (!options?.orgCode) {
+    return (window.location.href = "/home");
+  }
+
   if (
     returnUrl &&
     isTrustedReturnUrl(returnUrl, trusted) &&
