@@ -147,6 +147,8 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
       document,
       items,
       discount: num(detail.discount, 0),
+      discountKind: "fixed",
+      discountPercentage: 0,
       vatPercent: num(detail.vatPercent, 0),
       subtotal: num(detail.subtotal, 0),
       beforeVat: num(detail.beforeVat, 0),

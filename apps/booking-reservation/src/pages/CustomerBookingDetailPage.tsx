@@ -1,8 +1,24 @@
 import { getAccessToken, readSessionFromCookies } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
 import { DocumentManager } from "@repo/document-manager";
-import { Button } from "@repo/ui";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+  showToast,
+} from "@repo/ui";
 import { Building2, FileText, UserRound } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
@@ -10,6 +26,22 @@ import { extractApiErrorMessage } from "../shared/api/extract-api-error-message"
 import { getBookingTaxInvoices, type TaxInvoiceListItem } from "../shared/api/lily-tax-invoice-api";
 import { bookingService } from "../shared/services/booking.service";
 import type { CustomerBooking, CustomerBookingStatus } from "../shared/types/booking.types";
+
+const CUSTOMER_BOOKING_STATUS_OPTIONS: CustomerBookingStatus[] = [
+  "PENDING_APPROVAL",
+  "APPROVED",
+  "CONFIRMED",
+  "CANCELLED",
+  "REJECTED",
+];
+
+const CUSTOMER_BOOKING_STATUS_DESCRIPTIONS: Record<CustomerBookingStatus, string> = {
+  PENDING_APPROVAL: "Awaiting staff review before approval.",
+  APPROVED: "Staff approved; booking can move toward confirmation.",
+  CONFIRMED: "Booking is confirmed for the selected slot(s).",
+  CANCELLED: "Cancelled — slot may be released depending on policy.",
+  REJECTED: "Staff rejected this booking request.",
+};
 
 function customerStatusBadgeClass(status: CustomerBookingStatus): string {
   const map: Record<CustomerBookingStatus, string> = {
@@ -57,6 +89,9 @@ export function CustomerBookingDetailPage() {
   const [invoiceRows, setInvoiceRows] = useState<TaxInvoiceListItem[]>([]);
   const [invoiceLoading, setInvoiceLoading] = useState(false);
   const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [statusDraft, setStatusDraft] = useState<CustomerBookingStatus>("PENDING_APPROVAL");
+  const [statusSaving, setStatusSaving] = useState(false);
   const documentUploadedBy = useMemo(() => {
     const u = readSessionFromCookies()?.user;
     return u?.name?.trim() || u?.email?.trim() || "";
@@ -160,9 +195,20 @@ export function CustomerBookingDetailPage() {
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" asChild>
             <Link to="/bookings/customer-bookings">Back</Link>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setStatusDraft(booking.status);
+              setStatusDialogOpen(true);
+            }}
+          >
+            Change status
           </Button>
           {booking.status === "CANCELLED" ? (
             <Button variant="outline" size="sm" disabled>
@@ -322,6 +368,97 @@ export function CustomerBookingDetailPage() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={statusDialogOpen} onOpenChange={setStatusDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change booking status</DialogTitle>
+            <DialogDescription>
+              {booking.booking_reference?.trim() || `Booking #${booking.id}`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[50vh] space-y-3 overflow-y-auto">
+            <p className="text-sm font-medium text-stone-700">New status</p>
+            <RadioGroup
+              value={statusDraft}
+              onValueChange={(v) => setStatusDraft(v as CustomerBookingStatus)}
+              disabled={statusSaving}
+              className="grid gap-2"
+            >
+              {CUSTOMER_BOOKING_STATUS_OPTIONS.map((s) => {
+                const sid = `booking-detail-status-${s}`;
+                const selected = statusDraft === s;
+                return (
+                  <div
+                    key={s}
+                    className={cn(
+                      "flex gap-3 rounded-lg border bg-white p-3 transition-colors",
+                      selected
+                        ? "border-stone-400 bg-stone-50 ring-1 ring-stone-300/80"
+                        : "border-stone-200 hover:border-stone-300",
+                    )}
+                  >
+                    <RadioGroupItem value={s} id={sid} className="mt-0.5 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <Label
+                        htmlFor={sid}
+                        className="cursor-pointer text-sm font-semibold text-stone-900"
+                      >
+                        {formatCustomerStatus(s)}
+                      </Label>
+                      <p className="mt-0.5 text-xs leading-snug text-stone-600">
+                        {CUSTOMER_BOOKING_STATUS_DESCRIPTIONS[s]}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </RadioGroup>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setStatusDialogOpen(false)}
+              disabled={statusSaving}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={statusSaving || statusDraft === booking.status}
+              onClick={() => {
+                void (async () => {
+                  setStatusSaving(true);
+                  try {
+                    const updated = await bookingService.updateCustomerBookingStatus(
+                      booking.id,
+                      statusDraft,
+                    );
+                    if (updated) {
+                      setBooking(updated);
+                      showToast.success({
+                        title: "Status updated",
+                        description: `Set to ${formatCustomerStatus(statusDraft)}`,
+                      });
+                      setStatusDialogOpen(false);
+                    }
+                  } catch (e: unknown) {
+                    showToast.error({
+                      title: "Could not update status",
+                      description: extractApiErrorMessage(e),
+                    });
+                  } finally {
+                    setStatusSaving(false);
+                  }
+                })();
+              }}
+            >
+              {statusSaving ? "Saving…" : "Save status"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

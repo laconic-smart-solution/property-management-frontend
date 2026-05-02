@@ -212,6 +212,8 @@ export function FloorPlanEditor({
   } | null>(null);
   const transformerRef = useRef<Konva.Transformer | null>(null);
   const rotationSliderPushedRef = useRef(false);
+  /** Reads hour-price field draft as price-per-minute when saving unit (before blur). */
+  const hourPriceDraftCommitRef = useRef<(() => number) | null>(null);
 
   const pastRef = useRef<BlockData[][]>([]);
   const futureRef = useRef<BlockData[][]>([]);
@@ -602,6 +604,9 @@ export function FloorPlanEditor({
       return;
     }
 
+    const pricePerMinuteCommitted =
+      hourPriceDraftCommitRef.current?.() ?? ud.price_per_minute;
+
     let total = 0;
     for (const b of codeBlocks) {
       total += b.width_m * b.length_m;
@@ -641,7 +646,7 @@ export function FloorPlanEditor({
       unitTypeId: ud.unitTypeId,
       capacity: ud.capacity,
       total_area_sqm: total,
-      price_per_minute: ud.price_per_minute,
+      price_per_minute: pricePerMinuteCommitted,
       minimum_reservation_time_hours: ud.minimum_reservation_time_hours,
       available_from_time: ud.available_from_time,
       available_to_time: ud.available_to_time,
@@ -672,7 +677,10 @@ export function FloorPlanEditor({
           : canonicalId != null
             ? String(canonicalId)
             : `local-${newId()}`;
-      const mergedUd = { ...(primary.unit_data ?? ud) };
+      const mergedUd = {
+        ...(primary.unit_data ?? ud),
+        price_per_minute: pricePerMinuteCommitted,
+      };
       nextBlocks = reconcileCodeUnits(
         syncBlocks.map((b) => {
           if (!codeBlocks.some((g) => g.block_id === b.block_id)) return b;
@@ -1319,6 +1327,7 @@ export function FloorPlanEditor({
               lockTypeAndStatus={lockTypeAndStatus}
               form={form}
               updateGroupUnitData={updateGroupUnitData}
+              hourPriceDraftCommitRef={hourPriceDraftCommitRef}
             />
           </div>
 

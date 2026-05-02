@@ -24,6 +24,7 @@ import {
   readOrganizationIdFromCookie,
   writeOrganizationIdToCookie,
 } from "@repo/auth-shared";
+import { dispatchAdminOrganizationSelectionChanged } from "@/modules/admin-org-events";
 import { organizationService } from "@/shared/services/organization.service";
 import type { OrganizationDto } from "@/shared/types/organization.types";
 import {
@@ -276,6 +277,7 @@ export function OrganizationSidebarSection({
       if (rid != null && String(rid) === selected) {
         setSelected("");
         clearOrganizationIdCookie();
+        dispatchAdminOrganizationSelectionChanged();
       }
     };
     window.addEventListener(ADMIN_ORGANIZATIONS_CHANGED, handler);
@@ -307,12 +309,16 @@ export function OrganizationSidebarSection({
     const firstId = String(first.id);
     setSelected(firstId);
     writeOrganizationIdToCookie(firstId);
+    dispatchAdminOrganizationSelectionChanged();
     navigate(0);
   }, [loading, orgs, selected, navigate]);
 
   const onPick = (id: string) => {
     setSelected(id);
-    if (id) writeOrganizationIdToCookie(id);
+    if (id) {
+      writeOrganizationIdToCookie(id);
+      dispatchAdminOrganizationSelectionChanged();
+    }
     navigate("/home");
     navigate(0);
   };

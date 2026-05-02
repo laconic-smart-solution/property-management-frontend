@@ -10,6 +10,8 @@ import {
   SelectValue,
 } from "@repo/ui";
 import { MousePointer2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import type { MutableRefObject } from "react";
 import type {
   BlockData,
   BlockUnitData,
@@ -18,7 +20,18 @@ import type {
 } from "../floor-plan.types";
 import { FloorPlanUnitTypeCombobox } from "./FloorPlanUnitTypeCombobox";
 import { cn } from "@property-management/lib/cn";
-import { hourToMinutePrice, minuteToHourPrice } from "@property-management/lib/pricing";
+import {
+  hourToMinutePrice,
+  minuteToHourPriceWhole,
+} from "@property-management/lib/pricing";
+
+/** Hour price as typed in the field → stored price per minute (blur / save unit). Whole baht/hour only. */
+function hourDraftToPricePerMinute(draft: string): number {
+  const trimmed = draft.trim();
+  const n = trimmed === "" ? 0 : Math.max(0, Number.parseFloat(trimmed));
+  const hourWhole = Number.isFinite(n) ? Math.round(n) : 0;
+  return hourToMinutePrice(hourWhole);
+}
 
 function statusLabel(s: UnitStatus): string {
   return s.charAt(0) + s.slice(1).toLowerCase();
@@ -36,6 +49,8 @@ type Props = {
   lockTypeAndStatus: boolean;
   form: BlockUnitData;
   updateGroupUnitData: (patch: Partial<BlockUnitData>) => void;
+  /** When set, resolves current price-per-minute from the hour-price draft (for Save unit without blur). */
+  hourPriceDraftCommitRef?: MutableRefObject<(() => number) | null>;
 };
 
 export function FloorPlanSelectedUnitForm({
@@ -44,7 +59,41 @@ export function FloorPlanSelectedUnitForm({
   lockTypeAndStatus,
   form,
   updateGroupUnitData,
+  hourPriceDraftCommitRef,
 }: Props) {
+  const [hourPriceDraft, setHourPriceDraft] = useState("");
+
+  const selectionSyncKey = selectedBlock
+    ? selectedGroupBlocks.map((b) => b.block_id).sort().join("|")
+    : "";
+
+  useEffect(() => {
+    if (!selectedBlock) return;
+    setHourPriceDraft(
+      form.price_per_minute != null && Number.isFinite(form.price_per_minute)
+        ? String(minuteToHourPriceWhole(form.price_per_minute))
+        : "",
+    );
+  }, [selectionSyncKey, form.price_per_minute, selectedBlock]);
+
+  useEffect(() => {
+    if (!hourPriceDraftCommitRef) return;
+    if (!selectedBlock) {
+      hourPriceDraftCommitRef.current = null;
+      return;
+    }
+    hourPriceDraftCommitRef.current = () => hourDraftToPricePerMinute(hourPriceDraft);
+    return () => {
+      hourPriceDraftCommitRef.current = null;
+    };
+  }, [hourPriceDraft, hourPriceDraftCommitRef, selectedBlock]);
+
+  const commitHourPriceDraft = useCallback(() => {
+    const ppm = hourDraftToPricePerMinute(hourPriceDraft);
+    updateGroupUnitData({ price_per_minute: ppm });
+    setHourPriceDraft(String(minuteToHourPriceWhole(ppm)));
+  }, [hourPriceDraft, updateGroupUnitData]);
+
   if (!selectedBlock) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center">
@@ -148,17 +197,12 @@ export function FloorPlanSelectedUnitForm({
           </Label>
           <Input
             id="fp-price-per-hour"
-            type="number"
-            min={0}
-            step="0.01"
-            value={minuteToHourPrice(form.price_per_minute)}
-            onChange={(e) =>
-              updateGroupUnitData({
-                price_per_minute: hourToMinutePrice(
-                  Math.max(0, Number(e.target.value) || 0),
-                ),
-              })
-            }
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            value={hourPriceDraft}
+            onChange={(e) => setHourPriceDraft(e.target.value)}
+            onBlur={() => commitHourPriceDraft()}
           />
         </div>
         <div className="space-y-1">

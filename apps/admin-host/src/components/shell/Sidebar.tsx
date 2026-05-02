@@ -2,16 +2,14 @@ import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
 import { useMemo } from "react";
 import { NavLink } from "react-router-dom";
 import { cn, ScrollArea } from "@repo/ui";
-import { readSessionFromCookies, readOrganizationIdFromCookie } from "@repo/auth-shared";
+import { readSessionFromCookies } from "@repo/auth-shared";
 import {
   filterNavItemsForAllowedModules,
-  gateNavItemsByOrganizationAccess,
   ModuleId,
   useModuleAuthorization,
 } from "@/modules";
 import { signOutAndRedirect } from "@/lib/auth-actions";
 import { OrganizationSidebarSection } from "@/components/shell/OrganizationSidebarSection";
-import { useAvailableModules } from "@/hooks";
 
 function initialsFromName(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -33,46 +31,17 @@ export function Sidebar({
     [allowedModules],
   );
 
-  const orgIdRaw = readOrganizationIdFromCookie();
-  const organizationId =
-    orgIdRaw && /^\d+$/.test(orgIdRaw) ? Number(orgIdRaw) : null;
-
-  const orgModules = useAvailableModules(organizationId);
-
   const session = useMemo(() => readSessionFromCookies(), []);
   const isAdmin = session?.user?.role === "admin";
 
-  /**
-   * Admins see every nav entry allowed by global RBAC (no intersection with the
-   * selected org’s module catalog). Other roles stay org-scoped.
-   */
   const { main: mainNav, lower: lowerNav } = useMemo(() => {
-    const orgReady =
-      organizationId != null &&
-      !orgModules.isLoading &&
-      !orgModules.isFetching &&
-      !orgModules.isError;
-    const orgGate = orgReady ? orgModules.sidebarNavItems : null;
-
-    const gated = isAdmin
-      ? authNav
-      : gateNavItemsByOrganizationAccess(authNav, orgGate);
-
-    if (isAdmin) return gated;
+    if (isAdmin) return authNav;
 
     return {
-      main: gated.main.filter((i) => i.moduleId !== ModuleId.Organizations),
-      lower: gated.lower.filter((i) => i.moduleId !== ModuleId.Organizations),
+      main: authNav.main.filter((i) => i.moduleId !== ModuleId.Organizations),
+      lower: authNav.lower.filter((i) => i.moduleId !== ModuleId.Organizations),
     };
-  }, [
-    isAdmin,
-    authNav,
-    organizationId,
-    orgModules.isLoading,
-    orgModules.isFetching,
-    orgModules.isError,
-    orgModules.sidebarNavItems,
-  ]);
+  }, [isAdmin, authNav]);
 
   const user = session?.user;
   const displayName = user?.name?.trim() || "Admin";

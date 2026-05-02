@@ -4,22 +4,48 @@ import { usePagination } from "@repo/hooks";
 import {
   Button,
   ConfirmAlertModal,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
+  showToast,
+  cn,
 } from "@repo/ui";
-import { CheckCircle2, Eye, MoreHorizontal, Search, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, MoreHorizontal, RefreshCw, Search, XCircle } from "lucide-react";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { bookingService } from "../shared/services/booking.service";
 import type {
   CustomerBooking,
-  CustomerBookingAdminActionStatus,
   CustomerBookingStatus,
   ReservationSummary,
 } from "../shared/types/booking.types";
+
+const CUSTOMER_BOOKING_STATUS_OPTIONS: CustomerBookingStatus[] = [
+  "PENDING_APPROVAL",
+  "APPROVED",
+  "CONFIRMED",
+  "CANCELLED",
+  "REJECTED",
+];
+
+const CUSTOMER_BOOKING_STATUS_DESCRIPTIONS: Record<CustomerBookingStatus, string> = {
+  PENDING_APPROVAL: "Awaiting staff review before approval.",
+  APPROVED: "Staff approved; booking can move toward confirmation.",
+  CONFIRMED: "Booking is confirmed for the selected slot(s).",
+  CANCELLED: "Cancelled — slot may be released depending on policy.",
+  REJECTED: "Staff rejected this booking request.",
+};
 
 function customerStatusBadgeClass(status: CustomerBookingStatus): string {
   const map: Record<CustomerBookingStatus, string> = {
@@ -51,11 +77,15 @@ export function CustomerBookingsPage() {
   });
   const [confirmAction, setConfirmAction] = useState<{
     id: string;
-    nextStatus: CustomerBookingAdminActionStatus;
+    nextStatus: CustomerBookingStatus;
     title: string;
     description: string;
     destructive?: boolean;
   } | null>(null);
+  const [statusModalRow, setStatusModalRow] = useState<CustomerBooking | null>(null);
+  const [statusModalValue, setStatusModalValue] =
+    useState<CustomerBookingStatus>("PENDING_APPROVAL");
+  const [savingStatusId, setSavingStatusId] = useState<string | null>(null);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedQuery(query.trim()), 400);
@@ -105,13 +135,55 @@ export function CustomerBookingsPage() {
     setPage(1);
   }, [debouncedQuery, statusFilter, pageSize]);
 
-  async function applyStatus(id: string, nextStatus: CustomerBookingAdminActionStatus) {
+  async function applyStatus(id: string, nextStatus: CustomerBookingStatus) {
     try {
       const updated = await bookingService.updateCustomerBookingStatus(id, nextStatus);
       if (!updated) return;
       setRows((prev) => prev.map((r) => (r.id === id ? updated : r)));
+      setConfirmAction(null);
+      showToast.success({
+        title: "Booking updated",
+        description: `Status set to ${formatCustomerStatus(nextStatus)}`,
+      });
     } catch (e: unknown) {
-      setLoadError(extractApiErrorMessage(e));
+      showToast.error({
+        title: "Could not update booking",
+        description: extractApiErrorMessage(e),
+      });
+    }
+  }
+
+  function openStatusModal(row: CustomerBooking) {
+    setStatusModalRow(row);
+    setStatusModalValue(row.status);
+  }
+
+  async function submitStatusFromModal() {
+    if (!statusModalRow) return;
+    if (statusModalValue === statusModalRow.status) return;
+    setSavingStatusId(statusModalRow.id);
+    try {
+      const updated = await bookingService.updateCustomerBookingStatus(
+        statusModalRow.id,
+        statusModalValue,
+      );
+      if (updated) {
+        setRows((prev) =>
+          prev.map((r) => (r.id === statusModalRow.id ? updated : r)),
+        );
+        showToast.success({
+          title: "Status updated",
+          description: `${statusModalRow.booking_reference || statusModalRow.id} → ${formatCustomerStatus(statusModalValue)}`,
+        });
+      }
+      setStatusModalRow(null);
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not update status",
+        description: extractApiErrorMessage(e),
+      });
+    } finally {
+      setSavingStatusId(null);
     }
   }
 
@@ -255,6 +327,10 @@ export function CustomerBookingsPage() {
                             View detail
                           </Link>
                         </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => openStatusModal(r)}>
+                          <RefreshCw className="size-4" />
+                          Change status
+                        </DropdownMenuItem>
 
                         {r.status === "PENDING_APPROVAL" ? (
                           <>
@@ -320,6 +396,81 @@ export function CustomerBookingsPage() {
           await applyStatus(confirmAction.id, confirmAction.nextStatus);
         }}
       />
+
+      <Dialog
+        open={statusModalRow != null}
+        onOpenChange={(open) => {
+          if (!open) setStatusModalRow(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change booking status</DialogTitle>
+            <DialogDescription>
+              {statusModalRow?.booking_reference?.trim() ||
+                (statusModalRow ? `Booking #${statusModalRow.id}` : "")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[50vh] space-y-3 overflow-y-auto">
+            <p className="text-sm font-medium text-stone-700">New status</p>
+            <RadioGroup
+              value={statusModalValue}
+              onValueChange={(v) => setStatusModalValue(v as CustomerBookingStatus)}
+              disabled={
+                statusModalRow == null ||
+                (savingStatusId != null && savingStatusId === statusModalRow.id)
+              }
+              className="grid gap-2"
+            >
+              {CUSTOMER_BOOKING_STATUS_OPTIONS.map((s) => {
+                const sid = `cust-booking-status-${s}`;
+                const selected = statusModalValue === s;
+                return (
+                  <div
+                    key={s}
+                    className={cn(
+                      "flex gap-3 rounded-lg border bg-white p-3 transition-colors",
+                      selected
+                        ? "border-stone-400 bg-stone-50 ring-1 ring-stone-300/80"
+                        : "border-stone-200 hover:border-stone-300",
+                    )}
+                  >
+                    <RadioGroupItem value={s} id={sid} className="mt-0.5 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <Label
+                        htmlFor={sid}
+                        className="cursor-pointer text-sm font-semibold text-stone-900"
+                      >
+                        {formatCustomerStatus(s)}
+                      </Label>
+                      <p className="mt-0.5 text-xs leading-snug text-stone-600">
+                        {CUSTOMER_BOOKING_STATUS_DESCRIPTIONS[s]}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </RadioGroup>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStatusModalRow(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => void submitStatusFromModal()}
+              disabled={
+                statusModalRow == null ||
+                statusModalValue === statusModalRow.status ||
+                (savingStatusId != null && savingStatusId === statusModalRow.id)
+              }
+            >
+              {statusModalRow && savingStatusId === statusModalRow.id
+                ? "Saving…"
+                : "Save status"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

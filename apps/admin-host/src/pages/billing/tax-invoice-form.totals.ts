@@ -4,23 +4,67 @@ export function roundMoney(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+type DiscountInputs = Pick<
+  TaxInvoiceFormValues,
+  "discount" | "discountKind" | "discountPercentage"
+>;
+
+export function computeItemsSubtotal(
+  items: TaxInvoiceFormValues["items"],
+): number {
+  return roundMoney(
+    items.reduce((sum, row) => {
+      const q = Number(row.quantity) || 0;
+      const p = Number(row.unitPrice) || 0;
+      return sum + roundMoney(q * p);
+    }, 0),
+  );
+}
+
+/** Lump-sum discount in THB applied before VAT (capped at subtotal). */
+export function computeTaxInvoiceDiscountAppliedThb(
+  subtotal: number,
+  inputs: DiscountInputs,
+): number {
+  const sub = roundMoney(Math.max(0, subtotal));
+  if (inputs.discountKind === "percent") {
+    const pct = Math.min(
+      100,
+      Math.max(0, Number(inputs.discountPercentage) || 0),
+    );
+    return roundMoney(sub * (pct / 100));
+  }
+  const fixed = Math.max(0, Number(inputs.discount) || 0);
+  return roundMoney(Math.min(fixed, sub));
+}
+
 /**
  * `amount` per line = quantity × unitPrice; then subtotal, discount, VAT, grand total.
  */
 export function computeTaxInvoiceTotals(
-  values: Pick<TaxInvoiceFormValues, "items" | "discount" | "vatPercent">,
-): Pick<TaxInvoiceFormValues, "subtotal" | "beforeVat" | "vatAmount" | "grandTotal"> {
-  const subtotal = roundMoney(
-    values.items.reduce((sum, row) => {
-      const line = roundMoney(row.quantity * row.unitPrice);
-      return sum + line;
-    }, 0),
-  );
-  const discount = roundMoney(Math.max(0, values.discount));
-  const beforeVat = roundMoney(Math.max(0, subtotal - discount));
+  values: Pick<
+    TaxInvoiceFormValues,
+    "items" | "discount" | "discountKind" | "discountPercentage" | "vatPercent"
+  >,
+): Pick<TaxInvoiceFormValues, "subtotal" | "beforeVat" | "vatAmount" | "grandTotal"> & {
+  discountAppliedThb: number;
+} {
+  const subtotal = computeItemsSubtotal(values.items);
+  const discountAppliedThb = computeTaxInvoiceDiscountAppliedThb(subtotal, {
+    discount: values.discount,
+    discountKind: values.discountKind,
+    discountPercentage: values.discountPercentage,
+  });
+  const beforeVat = roundMoney(Math.max(0, subtotal - discountAppliedThb));
   const vatAmount = roundMoney(beforeVat * (values.vatPercent / 100));
   const grandTotal = roundMoney(beforeVat + vatAmount);
-  return { subtotal, beforeVat, vatAmount, grandTotal };
+  return {
+    subtotal,
+    discountAppliedThb,
+    beforeVat,
+    vatAmount,
+    grandTotal,
+  };
 }
 
 export function lineAmount(quantity: number, unitPrice: number): number {

@@ -2,6 +2,10 @@ import { isAxiosError } from "axios";
 import { lilyBillingClient } from "@/shared/api/lily-billing-client";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
+import {
+  computeItemsSubtotal,
+  computeTaxInvoiceDiscountAppliedThb,
+} from "./tax-invoice-form.totals";
 
 export type TaxInvoiceDraftApiEnvelope<T> = {
   success: boolean;
@@ -24,9 +28,18 @@ export function buildTaxInvoiceDraftPayload(
     logoFile: undefined,
     stampFile: undefined,
   };
+  const subtotal = computeItemsSubtotal(values.items);
+  const discountAppliedThb = computeTaxInvoiceDiscountAppliedThb(subtotal, {
+    discount: values.discount,
+    discountKind: values.discountKind,
+    discountPercentage: values.discountPercentage,
+  });
+  const { discountKind: _omitDiscountKind, discountPercentage: _omitDiscountPct, ...rest } =
+    values;
   return {
-    ...values,
+    ...rest,
     seller,
+    discount: discountAppliedThb,
     ...(draftId != null && draftId > 0 ? { draftId } : {}),
   };
 }

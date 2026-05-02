@@ -1,12 +1,16 @@
 import { Button } from "@repo/ui";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ConfirmAlertDialog } from "@tenant-management/components/ConfirmAlertDialog";
 import { PageHeader } from "@tenant-management/components/PageHeader";
 import { StatusBadge } from "@tenant-management/components/StatusBadge";
 import { CustomerDrawer } from "@tenant-management/features/customer/components/CustomerDrawer";
 import { parseRouteId } from "@tenant-management/lib/parse-route-id";
-import { useTnntCustomer } from "@tenant-management/shared/queries/tnnt-customer.query";
+import {
+  useDeleteTnntCustomer,
+  useTnntCustomer,
+} from "@tenant-management/shared/queries/tnnt-customer.query";
 
 function displayNameForHeader(companyName: string | undefined, id: number): string {
   return companyName?.trim() || `User #${id}`;
@@ -15,9 +19,12 @@ function displayNameForHeader(companyName: string | undefined, id: number): stri
 export function CustomerDetailPage() {
   const { customerId: customerIdParam = "" } = useParams();
   const customerId = parseRouteId(customerIdParam);
+  const navigate = useNavigate();
 
   const customerQuery = useTnntCustomer(customerId);
+  const deleteCustomer = useDeleteTnntCustomer();
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   if (customerId === undefined) {
     return (
@@ -79,6 +86,15 @@ export function CustomerDetailPage() {
               <Pencil className="size-4" />
               Edit
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-destructive/50 text-destructive hover:bg-destructive/10"
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 className="size-4" />
+              Delete
+            </Button>
           </div>
         }
       />
@@ -117,6 +133,19 @@ export function CustomerDetailPage() {
         customer={customer}
       />
 
+      <ConfirmAlertDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Delete user?"
+        description={`Remove "${displayNameForHeader(customer.companyName, cid)}"? This cannot be undone.`}
+        confirmLabel="Delete"
+        destructive
+        pending={deleteCustomer.isPending}
+        onConfirm={async () => {
+          await deleteCustomer.mutateAsync(cid);
+          navigate("/tenants");
+        }}
+      />
     </div>
   );
 }

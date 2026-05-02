@@ -1,15 +1,25 @@
+import { readOrganizationIdFromCookie } from "@repo/auth-shared";
 import type { ModuleId } from "./module-ids";
-import { ALL_GATED_MODULE_IDS } from "./module-ids";
+import { rbacCatalogToAllowedModuleIds } from "./organization-module-nav";
+import { organizationModuleService } from "@/shared/services/organization-module.service";
+
+function parseOrganizationIdFromCookie(): number | null {
+  const raw = readOrganizationIdFromCookie();
+  if (!raw || !/^\d+$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isFinite(id) && id > 0 ? id : null;
+}
 
 /**
- * Replace with a real API call that returns which feature modules the current
- * user or tenant may access. Shape should match `ModuleId` values (gated only;
- * `core` is always allowed in the host).
+ * Loads org-scoped modules via `POST /module/pageable` with `filter.organizationId`
+ * (OpenAPI `ModulePageRequest` / `RbacModuleDto`). Rows with `associated === true`
+ * map to {@link ModuleId} values for routing and sidebar.
  */
 export async function fetchAllowedModules(): Promise<ModuleId[]> {
-  await new Promise((r) => setTimeout(r, 350));
+  const organizationId = parseOrganizationIdFromCookie();
+  if (organizationId == null) return [];
 
-  // DUMMY: edit this list to test gating (e.g. remove M.PropertyManagement).
-  const deniedForDemo: ModuleId[] = [];
-  return ALL_GATED_MODULE_IDS.filter((id) => !deniedForDemo.includes(id));
+  const modules =
+    await organizationModuleService.listModulesForOrganization(organizationId);
+  return rbacCatalogToAllowedModuleIds(modules);
 }

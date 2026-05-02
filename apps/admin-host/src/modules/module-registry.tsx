@@ -174,25 +174,6 @@ export function filterNavItemsForAllowedModules(allowed: ReadonlySet<string>): {
 }
 
 /**
- * Intersects auth-filtered nav with org-scoped items from {@link useAvailableModules}.
- * - `null`: skip org gate (no org selected, or catalog not loaded yet, or load error).
- * - `[]`: org loaded but no mapped nav entries — yields empty module lists.
- */
-export function gateNavItemsByOrganizationAccess(
-  items: { main: ModuleNavItem[]; lower: ModuleNavItem[] },
-  orgNavItems: ModuleNavItem[] | null,
-): { main: ModuleNavItem[]; lower: ModuleNavItem[] } {
-  if (orgNavItems == null) {
-    return items;
-  }
-  const allowedSlugs = new Set(orgNavItems.map((i) => i.moduleId));
-  return {
-    main: items.main.filter((i) => allowedSlugs.has(i.moduleId)),
-    lower: items.lower.filter((i) => allowedSlugs.has(i.moduleId)),
-  };
-}
-
-/**
  * Route tree for the admin shell: dashboard (core) plus gated placeholder and module routes.
  */
 export function createAdminRouteObjects(

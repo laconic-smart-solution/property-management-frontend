@@ -56,7 +56,7 @@ export const TAX_INVOICE_STEP_FIELD_PATHS: readonly FieldPath<TaxInvoiceFormValu
     "document.linkedBookingId",
   ],
   ["items"],
-  ["discount", "vatPercent", "subtotal", "beforeVat", "vatAmount", "grandTotal"],
+  ["discount", "discountKind", "discountPercentage", "vatPercent", "subtotal", "beforeVat", "vatAmount", "grandTotal"],
   [
     "remarks",
     "signatures",

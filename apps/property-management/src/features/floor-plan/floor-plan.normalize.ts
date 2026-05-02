@@ -54,8 +54,12 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
     o.minimum_reservation_time_hours === ""
       ? undefined
       : Math.max(0, Number(o.minimum_reservation_time_hours) || 0);
-  const available_from_time = toTimeInputValue(o.available_from_time);
-  const available_to_time = toTimeInputValue(o.available_to_time);
+  const available_from_time = toTimeInputValue(
+    o.available_from_time ?? (o.availableFromTime as string | undefined),
+  );
+  const available_to_time = toTimeInputValue(
+    o.available_to_time ?? (o.availableToTime as string | undefined),
+  );
   const booking_mode = coerceBookingMode(o);
   const need_approval = coerceBool(o.need_approval, true);
   const is_facility = coerceFacility(o);
@@ -111,6 +115,8 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
     capacity,
     price_per_minute,
     minimum_reservation_time_hours,
+    available_from_time: available_from_time ?? "",
+    available_to_time: available_to_time ?? "",
     booking_mode,
     is_facility,
     need_approval,

@@ -32,7 +32,6 @@ export type OrganizationModuleDto = {
   organizationId?: number;
   moduleId?: number;
   moduleName?: string;
-  /** From pageable: false when mapping row, module, or organization is disabled. */
   associated?: boolean;
 };
 
