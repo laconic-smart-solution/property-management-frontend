@@ -6,8 +6,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { readSessionFromCookies } from "@repo/auth-shared";
 import type { ModuleId } from "./module-ids";
 import { ModuleId as M } from "./module-ids";
+import { ADMIN_ORGANIZATION_SELECTION_CHANGED } from "./admin-org-events";
 import { fetchAllowedModules } from "./fetch-allowed-modules";
 
 type ModuleAuthorizationValue = {
@@ -27,12 +29,31 @@ export function ModuleAuthorizationProvider({
 }) {
   const [gatedAllowed, setGatedAllowed] = useState<ModuleId[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
+  const [orgEpoch, setOrgEpoch] = useState(0);
+
+  useEffect(() => {
+    const onOrgChanged = () => setOrgEpoch((e) => e + 1);
+    window.addEventListener(ADMIN_ORGANIZATION_SELECTION_CHANGED, onOrgChanged);
+    return () =>
+      window.removeEventListener(
+        ADMIN_ORGANIZATION_SELECTION_CHANGED,
+        onOrgChanged,
+      );
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
+    setError(null);
+
     fetchAllowedModules()
       .then((ids) => {
-        if (!cancelled) setGatedAllowed(ids);
+        if (cancelled) return;
+        const session = readSessionFromCookies();
+        const merged =
+          session?.user?.role === "admin"
+            ? [...new Set([...ids, M.Organizations])]
+            : ids;
+        setGatedAllowed(merged);
       })
       .catch((e: unknown) => {
         if (!cancelled) {
@@ -40,10 +61,11 @@ export function ModuleAuthorizationProvider({
           setGatedAllowed([]);
         }
       });
+
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [orgEpoch]);
 
   const allowedModules = useMemo(() => {
     const set = new Set<string>([M.Core]);

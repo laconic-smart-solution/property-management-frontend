@@ -140,6 +140,12 @@ export { Skeleton } from "./components/ui/skeleton";
 export { Slider } from "./components/ui/slider";
 export { Toaster } from "./components/ui/sonner";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
+export {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "./components/ui/accordion";
 export { Textarea } from "./components/ui/textarea";
 export {
   NavigationMenu,

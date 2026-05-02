@@ -20,7 +20,7 @@ export function resolvePostLoginRedirect(
   const customer = customerOrigin();
 
   if (!options?.orgCode) {
-    return (window.location.href = "/home");
+    return "/home";
   }
 
   if (

@@ -68,7 +68,7 @@ export const useDeleteTnntCustomer = () => {
     mutationFn: (id: number) => tnntCustomerService.delete(id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: tnntKeys.customers.all() });
-      showToast.success({ title: "Tenant disabled" });
+      showToast.success({ title: "User deleted" });
     },
   });
 };

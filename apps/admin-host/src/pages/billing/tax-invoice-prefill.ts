@@ -69,6 +69,8 @@ export type TaxInvoicePrefillPayload = {
   existingTaxInvoiceDraftId?: number;
   items?: TaxInvoicePrefillLinePayload[];
   discount?: number | string;
+  discountKind?: "fixed" | "percent";
+  discountPercentage?: number | string;
   vatPercent?: number | string;
   subtotal?: number | string;
   beforeVat?: number | string;
@@ -246,6 +248,16 @@ export function mergeTaxInvoicePrefill(
     },
     items,
     discount: p.discount != null ? num(p.discount, base.discount) : base.discount,
+    discountKind:
+      p.discountKind === "percent"
+        ? "percent"
+        : p.discountKind === "fixed"
+          ? "fixed"
+          : base.discountKind,
+    discountPercentage:
+      p.discountPercentage != null
+        ? num(p.discountPercentage, base.discountPercentage)
+        : base.discountPercentage,
     vatPercent: p.vatPercent != null ? num(p.vatPercent, base.vatPercent) : base.vatPercent,
     subtotal: p.subtotal != null ? num(p.subtotal, base.subtotal) : base.subtotal,
     beforeVat: p.beforeVat != null ? num(p.beforeVat, base.beforeVat) : base.beforeVat,

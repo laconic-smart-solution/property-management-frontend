@@ -99,7 +99,11 @@ const taxInvoiceFormBaseSchema = z.object({
   customer: customerSchema,
   document: documentSchema,
   items: z.array(lineItemSchema).min(1, "Add at least one line item"),
+  /** Fixed THB amount when {@link discountKind} is {@code fixed}; synced to applied THB when {@code percent}. */
   discount: z.coerce.number().min(0),
+  discountKind: z.enum(["fixed", "percent"]),
+  /** Used when {@link discountKind} is {@code percent} (0–100). */
+  discountPercentage: z.coerce.number().min(0).max(100),
   vatPercent: z.coerce.number().min(0).max(100),
   /** Derived display; kept in form for the review step. */
   subtotal: z.coerce.number().min(0),

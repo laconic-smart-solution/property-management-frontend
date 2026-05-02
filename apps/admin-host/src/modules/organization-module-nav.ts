@@ -8,20 +8,26 @@ import { ModuleId, type ModuleId as ModuleSlug } from "./module-ids";
 
 /**
  * Numeric `RbacModuleDto.id` from Lily ↔ admin-host {@link ModuleId} slug.
- * Align with your RBAC seed data.
+ * Align with RBAC catalog (`POST /module/pageable`).
  */
 export const RBAC_MODULE_ID_TO_SLUG: Partial<Record<number, ModuleSlug>> = {
   1: ModuleId.PropertyManagement,
   2: ModuleId.Bookings,
+  /** Legacy / alternate catalog id */
   3: ModuleId.Tenants,
   4: ModuleId.Maintenance,
   5: ModuleId.Communications,
   6: ModuleId.Analytics,
   7: ModuleId.Billing,
   8: ModuleId.Documents,
-  9: ModuleId.Users,
+  /** User Management — tenant users (`/tenants`) */
+  9: ModuleId.Tenants,
   10: ModuleId.Integrations,
   11: ModuleId.Core,
+  21: ModuleId.ServiceOffer,
+  22: ModuleId.AdditionalForms,
+  /** User Access Control — roles & permissions (`/users/roles`) */
+  23: ModuleId.Users,
 };
 
 /** API `name` (lowercase) when it does not match a {@link ModuleNavItem} label. */
@@ -35,8 +41,10 @@ const API_MODULE_NAME_TO_SLUG: Record<string, ModuleSlug> = {
   "communication & notification": ModuleId.Communications,
   documents: ModuleId.Documents,
   "document management": ModuleId.Documents,
-  "user management": ModuleId.Users,
+  "user management": ModuleId.Tenants,
+  "user access control": ModuleId.Users,
   "user & access control": ModuleId.Users,
+  "additional form": ModuleId.AdditionalForms,
   "integration & api": ModuleId.Integrations,
   core: ModuleId.Core,
   "service offer": ModuleId.ServiceOffer,
@@ -60,6 +68,28 @@ function inferSlugFromCatalogModule(m: RbacModuleDto): ModuleSlug | undefined {
     (i) => i.label.toLowerCase() === key,
   )?.moduleId;
   return byLabel;
+}
+
+/**
+ * From `POST /module/pageable`: allowed {@link ModuleId} values for rows with
+ * `associated === true` and a resolvable slug (same inference as sidebar catalog).
+ */
+export function rbacCatalogToAllowedModuleIds(
+  modules: RbacModuleDto[],
+): ModuleSlug[] {
+  const seen = new Set<ModuleSlug>();
+  const out: ModuleSlug[] = [];
+
+  for (const m of modules) {
+    if (m.associated !== true) continue;
+    const slug = inferSlugFromCatalogModule(m);
+    if (slug == null || slug === ModuleId.Core) continue;
+    if (seen.has(slug)) continue;
+    seen.add(slug);
+    out.push(slug);
+  }
+
+  return out;
 }
 
 /**
@@ -145,7 +175,7 @@ export function organizationAssignmentsToSidebarNav(
     .map((r) => ({
       id: r.moduleId!,
       name: r.moduleName ?? "",
-      associated: true,
+      associated: r.associated !== false,
     }));
 
   const r = rbacModulesCatalogToSidebarNav(synthetic);

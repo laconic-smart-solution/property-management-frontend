@@ -1,6 +1,10 @@
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { LilyAuthenticatedFileImage } from "@/pages/billing/LilyAuthenticatedFileImage";
 import { isReceiptDocumentTitle } from "@/pages/billing/tax-invoice-document-kind";
+import {
+  computeItemsSubtotal,
+  computeTaxInvoiceDiscountAppliedThb,
+} from "@/pages/billing/tax-invoice-form.totals";
 import { cn } from "@repo/ui";
 
 function formatThb(n: number): string {
@@ -43,6 +47,17 @@ export type InvoicePreviewReceivedByFromApi = {
   atIso?: string | null;
 };
 
+/** Scroll/focus target on the tax invoice editor when the user clicks a preview region. */
+export type TaxInvoicePreviewNavTarget =
+  | { kind: "seller" }
+  | { kind: "customer" }
+  | { kind: "document" }
+  | { kind: "line"; index: number }
+  | { kind: "totals" }
+  | { kind: "remarks" }
+  | { kind: "signatures" }
+  | { kind: "template" };
+
 export type InvoicePreviewProps = {
   data: TaxInvoiceFormValues;
   className?: string;
@@ -53,7 +68,29 @@ export type InvoicePreviewProps = {
    * instead of {@link TaxInvoiceFormValues.signatures.receivedByDate}.
    */
   receivedByFromApi?: InvoicePreviewReceivedByFromApi | null;
+  /** When true, preview regions are clickable to jump to the matching form section. */
+  interactive?: boolean;
+  onNavigate?: (target: TaxInvoicePreviewNavTarget) => void;
+  /** Tighter layout when shown beside the editor (avoids forced full-page height). */
+  embedded?: boolean;
 };
+
+function previewHotspotClass(interactive: boolean, extra?: string) {
+  return cn(
+    extra,
+    interactive &&
+      "cursor-pointer rounded-sm transition-colors hover:bg-amber-50/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D49A42]/55 focus-visible:ring-offset-1",
+  );
+}
+
+function fireNavigate(
+  interactive: boolean,
+  onNavigate: InvoicePreviewProps["onNavigate"],
+  target: TaxInvoicePreviewNavTarget,
+) {
+  if (!interactive || !onNavigate) return;
+  onNavigate(target);
+}
 
 /**
  * B2B tax invoice layout — binds to {@link TaxInvoiceFormValues} for print / preview.
@@ -63,13 +100,15 @@ export function InvoicePreview({
   className,
   minLineRows = 3,
   receivedByFromApi = null,
+  interactive = false,
+  onNavigate,
+  embedded = false,
 }: InvoicePreviewProps) {
   const {
     seller,
     customer,
     document: doc,
     items,
-    discount,
     vatPercent,
     subtotal,
     beforeVat,
@@ -80,6 +119,14 @@ export function InvoicePreview({
     templateRevision,
   } = data;
   const lines = items ?? [];
+  const discountAppliedDisplay = computeTaxInvoiceDiscountAppliedThb(
+    computeItemsSubtotal(lines),
+    {
+      discount: data.discount,
+      discountKind: data.discountKind ?? "fixed",
+      discountPercentage: data.discountPercentage ?? 0,
+    },
+  );
   const padRows = Math.max(0, minLineRows - lines.length);
   const docTitle =
     doc.documentTitleEn?.trim() || doc.documentTitleTh?.trim() || "TAX INVOICE";
@@ -109,13 +156,27 @@ export function InvoicePreview({
   return (
     <div
       className={cn(
-        "bg-white text-[12px] min-h-screen py-5 leading-tight text-black shadow-md p-5 border-black",
+        "bg-white text-[12px] leading-tight text-black shadow-md p-5 border-black",
+        embedded ? "min-h-0 py-4" : "min-h-screen py-5",
         "w-full max-w-[800px] mx-auto",
         className,
       )}
     >
       {/* Header */}
-      <div className="text-center py-4 border-b border-black px-2">
+      <div
+        className={previewHotspotClass(interactive, "text-center py-4 border-b border-black px-2")}
+        role={interactive ? "button" : undefined}
+        tabIndex={interactive ? 0 : undefined}
+        aria-label={interactive ? "Edit seller section" : undefined}
+        onClick={() => fireNavigate(interactive, onNavigate, { kind: "seller" })}
+        onKeyDown={(e) => {
+          if (!interactive) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            fireNavigate(interactive, onNavigate, { kind: "seller" });
+          }
+        }}
+      >
         {seller.logoUrl?.trim() ? (
           <div className="mb-2 flex justify-center">
             <LilyAuthenticatedFileImage
@@ -148,7 +209,22 @@ export function InvoicePreview({
 
       {/* Customer + Invoice info */}
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-between py-3  sm:gap-4">
-        <div className="min-w-0 text-right text-[11px] sm:text-xs">
+        <div
+          className={previewHotspotClass(interactive, "min-w-0 text-right text-[11px] sm:text-xs")}
+          role={interactive ? "button" : undefined}
+          tabIndex={interactive ? 0 : undefined}
+          aria-label={interactive ? "Edit customer section" : undefined}
+          onClick={() =>
+            fireNavigate(interactive, onNavigate, { kind: "customer" })
+          }
+          onKeyDown={(e) => {
+            if (!interactive) return;
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              fireNavigate(interactive, onNavigate, { kind: "customer" });
+            }
+          }}
+        >
           <p className="flex items-center gap-2">
             <b className="w-30">CUSTOMER NAME:</b> <span>{customer.name}</span>
           </p>
@@ -164,7 +240,22 @@ export function InvoicePreview({
             <b className="w-30">ADDRESS:</b> <span>{customer.address}</span>
           </p>
         </div>
-        <div className="shrink-0 text-right text-[11px] sm:text-xs">
+        <div
+          className={previewHotspotClass(interactive, "shrink-0 text-right text-[11px] sm:text-xs")}
+          role={interactive ? "button" : undefined}
+          tabIndex={interactive ? 0 : undefined}
+          aria-label={interactive ? "Edit document section" : undefined}
+          onClick={() =>
+            fireNavigate(interactive, onNavigate, { kind: "document" })
+          }
+          onKeyDown={(e) => {
+            if (!interactive) return;
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              fireNavigate(interactive, onNavigate, { kind: "document" });
+            }
+          }}
+        >
           <p className="font-bold uppercase">{docTitle}</p>
           <p className="flex items-center gap-2">
             <b className="w-30">DATE:</b> <span>{doc.documentDate}</span>
@@ -182,7 +273,12 @@ export function InvoicePreview({
       </div>
 
       <div className="">
-        <table className="w-full h-[70vh]">
+        <table
+          className={cn(
+            "w-full",
+            embedded ? "min-h-48" : "h-[70vh]",
+          )}
+        >
           <thead>
             <tr className="bg-orange-300 border-black text-center text-[10px] sm:text-xs">
               <th className="border border-black p-1.5 w-[32px] sm:w-10">
@@ -204,8 +300,34 @@ export function InvoicePreview({
             </tr>
           </thead>
           <tbody>
-            {lines.map((row) => (
-              <tr key={row.no} className="align-top text-[10px] sm:text-xs">
+            {lines.map((row, lineIndex) => (
+              <tr
+                key={row.no}
+                className={previewHotspotClass(
+                  interactive,
+                  "align-top text-[10px] sm:text-xs",
+                )}
+                tabIndex={interactive ? 0 : undefined}
+                aria-label={
+                  interactive ? `Edit line ${lineIndex + 1}` : undefined
+                }
+                onClick={() =>
+                  fireNavigate(interactive, onNavigate, {
+                    kind: "line",
+                    index: lineIndex,
+                  })
+                }
+                onKeyDown={(e) => {
+                  if (!interactive) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fireNavigate(interactive, onNavigate, {
+                      kind: "line",
+                      index: lineIndex,
+                    });
+                  }
+                }}
+              >
                 <td className="border border-black p-1.5 text-center">
                   {row.no}
                 </td>
@@ -243,7 +365,25 @@ export function InvoicePreview({
             ))}
           </tbody>
         </table>
-        <table className="text-[10px] w-full sm:text-xs border-collapse border-x shrink-0">
+        <table
+          className={previewHotspotClass(
+            interactive,
+            "text-[10px] w-full sm:text-xs border-collapse border-x shrink-0",
+          )}
+          role={interactive ? "button" : undefined}
+          tabIndex={interactive ? 0 : undefined}
+          aria-label={interactive ? "Edit totals and VAT" : undefined}
+          onClick={() =>
+            fireNavigate(interactive, onNavigate, { kind: "totals" })
+          }
+          onKeyDown={(e) => {
+            if (!interactive) return;
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              fireNavigate(interactive, onNavigate, { kind: "totals" });
+            }
+          }}
+        >
           <tbody>
             <tr>
               <td className="border-black border-x border-b"></td>
@@ -260,7 +400,7 @@ export function InvoicePreview({
                 ส่วนลด / Discount
               </td>
               <td className="border border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
-                {formatThb(discount)}
+                {formatThb(discountAppliedDisplay)}
               </td>
             </tr>
             <tr>
@@ -298,7 +438,21 @@ export function InvoicePreview({
           <tbody className="relative">
             {remarks.withholdingTaxNoteTh?.trim() ||
             remarks.withholdingTaxNoteEn?.trim() ? (
-              <tr>
+              <tr
+                className={previewHotspotClass(interactive)}
+                tabIndex={interactive ? 0 : undefined}
+                aria-label={interactive ? "Edit remarks section" : undefined}
+                onClick={() =>
+                  fireNavigate(interactive, onNavigate, { kind: "remarks" })
+                }
+                onKeyDown={(e) => {
+                  if (!interactive) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fireNavigate(interactive, onNavigate, { kind: "remarks" });
+                  }
+                }}
+              >
                 <td
                   colSpan={3}
                   className=" border-black px-2 py-1.5 sm:px-3 text-left align-top"
@@ -314,7 +468,21 @@ export function InvoicePreview({
               </tr>
             ) : null}
             {remarks.paymentInstructionTh?.trim() ? (
-              <tr>
+              <tr
+                className={previewHotspotClass(interactive)}
+                tabIndex={interactive ? 0 : undefined}
+                aria-label={interactive ? "Edit remarks section" : undefined}
+                onClick={() =>
+                  fireNavigate(interactive, onNavigate, { kind: "remarks" })
+                }
+                onKeyDown={(e) => {
+                  if (!interactive) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fireNavigate(interactive, onNavigate, { kind: "remarks" });
+                  }
+                }}
+              >
                 <td
                   colSpan={3}
                   className=" border-black px-2 py-1.5 sm:px-3 text-left text-gray-800 align-top whitespace-pre-wrap"
@@ -324,7 +492,21 @@ export function InvoicePreview({
               </tr>
             ) : null}
             {remarks.bankAccountDetails?.trim() ? (
-              <tr>
+              <tr
+                className={previewHotspotClass(interactive)}
+                tabIndex={interactive ? 0 : undefined}
+                aria-label={interactive ? "Edit remarks section" : undefined}
+                onClick={() =>
+                  fireNavigate(interactive, onNavigate, { kind: "remarks" })
+                }
+                onKeyDown={(e) => {
+                  if (!interactive) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fireNavigate(interactive, onNavigate, { kind: "remarks" });
+                  }
+                }}
+              >
                 <td
                   colSpan={3}
                   className=" border-black px-2 py-1.5 sm:px-3 text-left text-gray-800 align-top whitespace-pre-wrap"
@@ -335,7 +517,23 @@ export function InvoicePreview({
             ) : null}
             {doc.linkedBookingReference?.trim() ||
             doc.linkedBookingId?.trim() ? (
-              <tr>
+              <tr
+                className={previewHotspotClass(interactive)}
+                tabIndex={interactive ? 0 : undefined}
+                aria-label={
+                  interactive ? "Edit document references" : undefined
+                }
+                onClick={() =>
+                  fireNavigate(interactive, onNavigate, { kind: "document" })
+                }
+                onKeyDown={(e) => {
+                  if (!interactive) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fireNavigate(interactive, onNavigate, { kind: "document" });
+                  }
+                }}
+              >
                 <td
                   colSpan={3}
                   className=" border-black px-2 py-1.5 sm:px-3 text-left text-gray-600"
@@ -353,7 +551,23 @@ export function InvoicePreview({
               </tr>
             ) : null}
             {templateRevision?.trim() ? (
-              <tr>
+              <tr
+                className={previewHotspotClass(interactive)}
+                tabIndex={interactive ? 0 : undefined}
+                aria-label={
+                  interactive ? "Edit template revision" : undefined
+                }
+                onClick={() =>
+                  fireNavigate(interactive, onNavigate, { kind: "template" })
+                }
+                onKeyDown={(e) => {
+                  if (!interactive) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fireNavigate(interactive, onNavigate, { kind: "template" });
+                  }
+                }}
+              >
                 <td
                   colSpan={3}
                   className=" border-black px-2 py-1 sm:px-3 text-left text-gray-500"
@@ -394,7 +608,25 @@ export function InvoicePreview({
             showSignatureReceivedByDate ||
             signatures.accountantDate ||
             signatures.approvedByDate ? (
-              <tr>
+              <tr
+                className={previewHotspotClass(interactive)}
+                tabIndex={interactive ? 0 : undefined}
+                aria-label={
+                  interactive ? "Edit signature dates" : undefined
+                }
+                onClick={() =>
+                  fireNavigate(interactive, onNavigate, { kind: "signatures" })
+                }
+                onKeyDown={(e) => {
+                  if (!interactive) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fireNavigate(interactive, onNavigate, {
+                      kind: "signatures",
+                    });
+                  }
+                }}
+              >
                 <td
                   colSpan={3}
                   className=" border-gray-300 border-x-black border-b-black px-2 py-2 sm:px-3 text-left align-top"

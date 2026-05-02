@@ -7,7 +7,6 @@ export { fetchAllowedModules } from "./fetch-allowed-modules";
 export {
   MODULE_NAV_ITEMS,
   filterNavItemsForAllowedModules,
-  gateNavItemsByOrganizationAccess,
   createAdminRouteObjects,
 } from "./module-registry";
 export type { ModuleNavItem } from "./module-registry";
@@ -17,6 +16,7 @@ export {
 } from "./ModuleAuthorizationContext";
 export {
   organizationAssignmentsToSidebarNav,
+  rbacCatalogToAllowedModuleIds,
   rbacModulesCatalogToSidebarNav,
   RBAC_MODULE_ID_TO_SLUG,
 } from "./organization-module-nav";

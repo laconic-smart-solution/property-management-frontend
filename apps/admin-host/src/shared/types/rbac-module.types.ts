@@ -32,6 +32,7 @@ export type OrganizationModuleDto = {
   organizationId?: number;
   moduleId?: number;
   moduleName?: string;
+  associated?: boolean;
 };
 
 export type OrganizationModuleFilter = {

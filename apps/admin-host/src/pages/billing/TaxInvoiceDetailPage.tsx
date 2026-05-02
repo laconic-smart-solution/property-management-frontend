@@ -6,6 +6,9 @@ import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
   type TaxInvoiceDetail,
   type TaxInvoiceImageNote,
+  type TaxInvoiceStatusValue,
+  TAX_INVOICE_STATUS_DESCRIPTIONS,
+  TAX_INVOICE_STATUS_OPTIONS,
   getTaxInvoiceById,
   getTaxInvoiceImageNotes,
   patchTaxInvoiceStatus,
@@ -30,9 +33,18 @@ import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.sche
 import {
   Button,
   cn,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Form,
   FormImageInput,
   FormTextarea,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
   showToast,
   Skeleton,
   Tabs,
@@ -229,6 +241,9 @@ export function TaxInvoiceDetailPage() {
   const [imageNotes, setImageNotes] = useState<TaxInvoiceImageNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [statusDraft, setStatusDraft] = useState<TaxInvoiceStatusValue>("DRAFT");
+  const [statusSaving, setStatusSaving] = useState(false);
 
   const validId = useMemo(
     () => Number.isFinite(invoiceId) && invoiceId > 0,
@@ -371,6 +386,23 @@ export function TaxInvoiceDetailPage() {
               </Link>
             </Button>
           ) : null}
+          {isTaxInvoiceEditableStatus(detail.status) ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => {
+                const cur = (detail.status ?? "DRAFT").trim().toUpperCase();
+                const safe = TAX_INVOICE_STATUS_OPTIONS.includes(cur as TaxInvoiceStatusValue)
+                  ? (cur as TaxInvoiceStatusValue)
+                  : "DRAFT";
+                setStatusDraft(safe);
+                setStatusDialogOpen(true);
+              }}
+            >
+              Change status
+            </Button>
+          ) : null}
           <Button asChild variant="outline" className="shrink-0">
             <Link to="/billing">
               <ArrowLeft className="size-4" />
@@ -503,6 +535,95 @@ export function TaxInvoiceDetailPage() {
           </div>
         </div>
       </div>
+
+      <Dialog open={statusDialogOpen} onOpenChange={setStatusDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change tax invoice status</DialogTitle>
+            <DialogDescription>
+              {detail.document?.taxInvoiceNumber?.trim() || `Invoice #${detail.id}`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[50vh] space-y-3 overflow-y-auto">
+            <p className="text-sm font-medium text-stone-700">New status</p>
+            <RadioGroup
+              value={statusDraft}
+              onValueChange={(v) => setStatusDraft(v as TaxInvoiceStatusValue)}
+              disabled={statusSaving}
+              className="grid gap-2"
+            >
+              {TAX_INVOICE_STATUS_OPTIONS.map((s) => {
+                const sid = `tax-inv-detail-status-${s}`;
+                const selected = statusDraft === s;
+                return (
+                  <div
+                    key={s}
+                    className={cn(
+                      "flex gap-3 rounded-lg border bg-white p-3 transition-colors",
+                      selected
+                        ? "border-stone-400 bg-stone-50 ring-1 ring-stone-300/80"
+                        : "border-stone-200 hover:border-stone-300",
+                    )}
+                  >
+                    <RadioGroupItem value={s} id={sid} className="mt-0.5 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <Label
+                        htmlFor={sid}
+                        className="cursor-pointer text-sm font-semibold text-stone-900"
+                      >
+                        {s}
+                      </Label>
+                      <p className="mt-0.5 text-xs leading-snug text-stone-600">
+                        {TAX_INVOICE_STATUS_DESCRIPTIONS[s]}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </RadioGroup>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setStatusDialogOpen(false)}
+              disabled={statusSaving}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                statusSaving ||
+                statusDraft === (detail.status ?? "DRAFT").trim().toUpperCase()
+              }
+              onClick={() => {
+                void (async () => {
+                  setStatusSaving(true);
+                  try {
+                    await patchTaxInvoiceStatus(detail.id, statusDraft);
+                    await refreshAfterManual();
+                    showToast.success({
+                      title: "Status updated",
+                      description: `Invoice is now ${statusDraft}.`,
+                    });
+                    setStatusDialogOpen(false);
+                  } catch (e: unknown) {
+                    showToast.error({
+                      title: "Could not update status",
+                      description: axiosErrorMessage(e, "Request failed"),
+                    });
+                  } finally {
+                    setStatusSaving(false);
+                  }
+                })();
+              }}
+            >
+              {statusSaving ? "Saving…" : "Save status"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
