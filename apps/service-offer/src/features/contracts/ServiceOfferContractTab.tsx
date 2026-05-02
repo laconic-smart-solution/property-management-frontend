@@ -6,7 +6,14 @@ import {
   type ServiceContractDto,
   type ServiceContractPageRequest,
 } from "@repo/contract";
-import { Button, Popover, PopoverContent, PopoverTrigger, showToast } from "@repo/ui";
+import {
+  Button,
+  ConfirmAlertModal,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  showToast,
+} from "@repo/ui";
 import { Copy, Eye, FileText, Loader2, MoreHorizontal, Pencil, Plus, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -126,6 +133,7 @@ function ContractRowActionsPopover({
   serviceOfferId: number;
 }) {
   const [open, setOpen] = useState(false);
+  const [duplicateConfirmOpen, setDuplicateConfirmOpen] = useState(false);
   const navigate = useNavigate();
   const duplicateMut = useDuplicateServiceContractMutation(apis);
   const detailTo = `/service-offer/${serviceOfferId}/contracts/${c.id}`;
@@ -133,6 +141,7 @@ function ContractRowActionsPopover({
   const taxInvoiceTo = `/billing/tax-invoice/new?${taxInvoiceNewSearchParams(c, serviceOfferId)}`;
 
   return (
+    <>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
@@ -167,22 +176,8 @@ function ContractRowActionsPopover({
             className="h-9 justify-start gap-2 px-2 font-normal"
             disabled={duplicateMut.isPending}
             onClick={() => {
-              void duplicateMut
-                .mutateAsync({ id: c.id })
-                .then((created) => {
-                  setOpen(false);
-                  showToast.success({
-                    title: "Contract duplicated",
-                    description: `Opened contract #${created.id}.`,
-                  });
-                  navigate(`/service-offer/${serviceOfferId}/contracts/${created.id}`);
-                })
-                .catch((e: unknown) => {
-                  showToast.error({
-                    title: "Could not duplicate contract",
-                    description: e instanceof Error ? e.message : "Unknown error.",
-                  });
-                });
+              setOpen(false);
+              setDuplicateConfirmOpen(true);
             }}
           >
             <Copy className="size-3.5 shrink-0 opacity-70" aria-hidden />
@@ -197,6 +192,31 @@ function ContractRowActionsPopover({
         </div>
       </PopoverContent>
     </Popover>
+    <ConfirmAlertModal
+      open={duplicateConfirmOpen}
+      onOpenChange={setDuplicateConfirmOpen}
+      title="Duplicate this contract?"
+      description="A new contract will be created with the same terms and form answers. You will be taken to the new contract."
+      confirmLabel="Duplicate"
+      pending={duplicateMut.isPending}
+      onConfirm={async () => {
+        try {
+          const created = await duplicateMut.mutateAsync({ id: c.id });
+          showToast.success({
+            title: "Contract duplicated",
+            description: `Opened contract #${created.id}.`,
+          });
+          navigate(`/service-offer/${serviceOfferId}/contracts/${created.id}`);
+        } catch (e: unknown) {
+          showToast.error({
+            title: "Could not duplicate contract",
+            description: e instanceof Error ? e.message : "Unknown error.",
+          });
+          throw e;
+        }
+      }}
+    />
+    </>
   );
 }
 
