@@ -78,7 +78,7 @@ function contractTermsLines(c: ServiceContractDto): { label: string; value: stri
   const lines: { label: string; value: string }[] = [
     { label: "Contract id", value: `#${c.id}` },
     { label: "Period", value: `${c.contractStartDate} → ${c.contractEndDate}` },
-    { label: "Invoice due date", value: c.invoiceDueDate || "—" },
+    { label: "Payment due date", value: c.invoiceDueDate || "—" },
     { label: "Billing cycle", value: String(c.billingCycle) },
     { label: "Renewable", value: c.renew ? "Yes" : "No" },
     {

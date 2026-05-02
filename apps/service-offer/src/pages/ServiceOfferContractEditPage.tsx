@@ -444,7 +444,7 @@ export function ServiceOfferContractEditPage() {
             <FormTextInput
               form={form}
               name="invoiceDueDate"
-              label="Invoice due date"
+              label="Payment due date"
               type="date"
               required
             />
