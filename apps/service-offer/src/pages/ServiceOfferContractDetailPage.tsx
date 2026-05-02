@@ -1,15 +1,22 @@
 import {
   createContractApis,
+  useDuplicateServiceContractMutation,
   useFrmFormQuery,
   useServiceContractQuery,
   type FrmInputDto,
   type ServiceContractDto,
 } from "@repo/contract";
-import { Button, ErrorState, Skeleton } from "@repo/ui";
+import {
+  Button,
+  ConfirmAlertModal,
+  ErrorState,
+  showToast,
+  Skeleton,
+} from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FileText, Pencil } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, Copy, FileText, Pencil } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
 import { taxInvoiceNewSearchParams } from "@service-offer/features/contracts/tax-invoice-contract-link";
 import { getLilyUserById } from "@service-offer/shared/api/lily-users-api";
@@ -71,7 +78,7 @@ function contractTermsLines(c: ServiceContractDto): { label: string; value: stri
   const lines: { label: string; value: string }[] = [
     { label: "Contract id", value: `#${c.id}` },
     { label: "Period", value: `${c.contractStartDate} → ${c.contractEndDate}` },
-    { label: "Invoice due date", value: c.invoiceDueDate || "—" },
+    { label: "Payment due date", value: c.invoiceDueDate || "—" },
     { label: "Billing cycle", value: String(c.billingCycle) },
     { label: "Renewable", value: c.renew ? "Yes" : "No" },
     {
@@ -303,6 +310,9 @@ export function ServiceOfferContractDetailPage() {
   const contractId = parseId(contractIdParam);
 
   const apis = useMemo(() => createContractApis(), []);
+  const navigate = useNavigate();
+  const duplicateMut = useDuplicateServiceContractMutation(apis);
+  const [duplicateConfirmOpen, setDuplicateConfirmOpen] = useState(false);
   const contractQ = useServiceContractQuery(apis, contractId);
   const contract = contractQ.data;
   const additionalFormId = contract?.additionalFormId ?? null;
@@ -412,6 +422,19 @@ export function ServiceOfferContractDetailPage() {
             Edit
           </Link>
         </Button>
+        {contractQ.data ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            disabled={duplicateMut.isPending}
+            onClick={() => setDuplicateConfirmOpen(true)}
+          >
+            <Copy className="size-3.5" aria-hidden />
+            Duplicate
+          </Button>
+        ) : null}
         {contractQ.data ? (
           <Button size="sm" className="gap-1.5" asChild>
             <Link to={`/billing/tax-invoice/new?${taxParams}`}>
@@ -651,6 +674,31 @@ export function ServiceOfferContractDetailPage() {
           ) : null}
         </div>
       ) : null}
+
+      <ConfirmAlertModal
+        open={duplicateConfirmOpen}
+        onOpenChange={setDuplicateConfirmOpen}
+        title="Duplicate this contract?"
+        description="A new contract will be created with the same terms and form answers. You will be taken to the new contract."
+        confirmLabel="Duplicate"
+        pending={duplicateMut.isPending}
+        onConfirm={async () => {
+          try {
+            const created = await duplicateMut.mutateAsync({ id: contractId });
+            showToast.success({
+              title: "Contract duplicated",
+              description: `Opened contract #${created.id}.`,
+            });
+            navigate(`/service-offer/${serviceOfferId}/contracts/${created.id}`);
+          } catch (e: unknown) {
+            showToast.error({
+              title: "Could not duplicate contract",
+              description: e instanceof Error ? e.message : "Unknown error.",
+            });
+            throw e;
+          }
+        }}
+      />
     </div>
   );
 }

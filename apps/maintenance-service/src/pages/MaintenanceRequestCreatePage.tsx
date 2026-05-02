@@ -1,5 +1,12 @@
 import { z } from "zod";
 import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Button,
   Form,
   FormControl,
@@ -15,10 +22,16 @@ import {
   zodResolver,
   type Resolver,
 } from "@repo/ui";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
 import { MaintenanceEntityCombobox } from "../components/MaintenanceEntityCombobox";
 import type { MaintenanceTicketEntityType } from "../shared/maintenance.types";
+import {
+  fetchBookingsForUnit,
+  filterActiveCustomerBookings,
+  type CustomerBookingForUnitRow,
+} from "../shared/services/customer-booking-admin.service";
 
 const ENTITY_TYPES = ["PROJECT", "BUILDING", "FLOOR", "UNIT"] as const;
 
@@ -34,6 +47,11 @@ type FormValues = z.infer<typeof schema>;
 export function MaintenanceRequestCreatePage() {
   const navigate = useNavigate();
   const { createTicket } = useMaintenanceTickets();
+  const [bookingConfirmOpen, setBookingConfirmOpen] = useState(false);
+  const [pendingSubmit, setPendingSubmit] = useState<FormValues | null>(null);
+  const [blockingBookings, setBlockingBookings] = useState<CustomerBookingForUnitRow[]>([]);
+  const [confirmCreatePending, setConfirmCreatePending] = useState(false);
+
   const form = useForm<FormValues>({
     defaultValues: {
       entityType: "PROJECT",
@@ -47,16 +65,44 @@ export function MaintenanceRequestCreatePage() {
 
   const entityType = form.watch("entityType");
 
+  const performCreate = async (values: FormValues) => {
+    await createTicket({
+      entityType: values.entityType as MaintenanceTicketEntityType,
+      entityId: values.entityId,
+      title: values.title,
+      description: values.description,
+    });
+    showToast.success({ title: "Maintenance request created" });
+    navigate("/maintenance");
+  };
+
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      await createTicket({
-        entityType: values.entityType as MaintenanceTicketEntityType,
-        entityId: values.entityId,
-        title: values.title,
-        description: values.description,
-      });
-      showToast.success({ title: "Maintenance request created" });
-      navigate("/maintenance");
+      if (values.entityType !== "UNIT") {
+        await performCreate(values);
+        return;
+      }
+
+      let rows: CustomerBookingForUnitRow[];
+      try {
+        rows = await fetchBookingsForUnit(values.entityId);
+      } catch (e) {
+        showToast.error({
+          title: "Could not check bookings for this unit",
+          description: e instanceof Error ? e.message : "Unknown error",
+        });
+        return;
+      }
+
+      const active = filterActiveCustomerBookings(rows);
+      if (active.length === 0) {
+        await performCreate(values);
+        return;
+      }
+
+      setPendingSubmit(values);
+      setBlockingBookings(active);
+      setBookingConfirmOpen(true);
     } catch (e) {
       showToast.error({
         title: "Could not create request",
@@ -64,6 +110,24 @@ export function MaintenanceRequestCreatePage() {
       });
     }
   });
+
+  const onConfirmBookingWarning = async () => {
+    if (pendingSubmit == null) return;
+    setConfirmCreatePending(true);
+    try {
+      await performCreate(pendingSubmit);
+      setBookingConfirmOpen(false);
+      setPendingSubmit(null);
+      setBlockingBookings([]);
+    } catch (e) {
+      showToast.error({
+        title: "Could not create request",
+        description: e instanceof Error ? e.message : "Unknown error",
+      });
+    } finally {
+      setConfirmCreatePending(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -122,6 +186,62 @@ export function MaintenanceRequestCreatePage() {
           </div>
         </form>
       </Form>
+
+      <AlertDialog
+        open={bookingConfirmOpen}
+        onOpenChange={(open) => {
+          setBookingConfirmOpen(open);
+          if (!open) {
+            setPendingSubmit(null);
+            setBlockingBookings([]);
+          }
+        }}
+      >
+        <AlertDialogContent className="max-h-[min(90vh,32rem)] overflow-y-auto sm:max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Bookings on this unit</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-sm text-muted-foreground">
+                <p>
+                  This unit has active customer bookings. Creating maintenance may affect those
+                  customers. Review the bookings below, then choose whether to continue.
+                </p>
+                <ul className="list-none space-y-2 rounded-md border border-border bg-muted/30 p-3 text-foreground">
+                  {blockingBookings.map((b, i) => (
+                    <li
+                      key={b.id ?? `${b.bookingReference}-${i}`}
+                      className="border-b border-border/60 pb-2 text-sm last:border-b-0 last:pb-0"
+                    >
+                      <div className="font-medium">
+                        {(b.customerName ?? "").trim() || "Unknown customer"}
+                      </div>
+                      <div className="text-muted-foreground">
+                        {(b.customerEmail ?? "").trim() || "—"}
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        Ref: {b.bookingReference ?? "—"} · Status: {b.status ?? "—"}
+                        {b.bookingDate ? ` · Date: ${b.bookingDate}` : ""}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:gap-0">
+            <AlertDialogCancel type="button" disabled={confirmCreatePending}>
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              disabled={confirmCreatePending}
+              onClick={() => void onConfirmBookingWarning()}
+            >
+              {confirmCreatePending ? "Creating…" : "Create maintenance anyway"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

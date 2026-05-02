@@ -14,6 +14,7 @@ export {
 export {
   useCreateServiceContractMutation,
   useDeleteServiceContractMutation,
+  useDuplicateServiceContractMutation,
   useServiceContractQuery,
   useServiceContractsPageableQuery,
   useUpdateServiceContractMutation,
@@ -42,6 +43,7 @@ export type {
   LilyFrmPageMeta,
   ServiceContractBillingCycle,
   ServiceContractCreateBody,
+  ServiceContractDuplicateBody,
   ServiceContractDto,
   ServiceContractEntityType,
   ServiceContractFilter,
