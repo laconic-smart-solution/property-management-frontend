@@ -1,13 +1,15 @@
 import {
   createContractApis,
+  useDuplicateServiceContractMutation,
   useServiceContractsPageableQuery,
+  type ContractApis,
   type ServiceContractDto,
   type ServiceContractPageRequest,
 } from "@repo/contract";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
-import { Eye, FileText, Loader2, MoreHorizontal, Pencil, Plus, RefreshCw } from "lucide-react";
+import { Button, Popover, PopoverContent, PopoverTrigger, showToast } from "@repo/ui";
+import { Copy, Eye, FileText, Loader2, MoreHorizontal, Pencil, Plus, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { taxInvoiceNewSearchParams } from "@service-offer/features/contracts/tax-invoice-contract-link";
 import { SvoPaginationBar } from "@service-offer/features/service-offer/components/SvoPaginationBar";
 
@@ -95,7 +97,7 @@ export function ServiceOfferContractTab({ serviceOfferId }: { serviceOfferId: nu
         </p>
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-background shadow-sm">
-          <ContractRows items={items} serviceOfferId={serviceOfferId} />
+          <ContractRows apis={apis} items={items} serviceOfferId={serviceOfferId} />
           <SvoPaginationBar
             pageNumber={pageNumber}
             pageSize={pageSize}
@@ -115,13 +117,17 @@ export function ServiceOfferContractTab({ serviceOfferId }: { serviceOfferId: nu
 }
 
 function ContractRowActionsPopover({
+  apis,
   c,
   serviceOfferId,
 }: {
+  apis: ContractApis;
   c: ServiceContractDto;
   serviceOfferId: number;
 }) {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  const duplicateMut = useDuplicateServiceContractMutation(apis);
   const detailTo = `/service-offer/${serviceOfferId}/contracts/${c.id}`;
   const editTo = `/service-offer/${serviceOfferId}/contracts/${c.id}/edit`;
   const taxInvoiceTo = `/billing/tax-invoice/new?${taxInvoiceNewSearchParams(c, serviceOfferId)}`;
@@ -154,6 +160,34 @@ function ContractRowActionsPopover({
               Edit
             </Link>
           </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-9 justify-start gap-2 px-2 font-normal"
+            disabled={duplicateMut.isPending}
+            onClick={() => {
+              void duplicateMut
+                .mutateAsync({ id: c.id })
+                .then((created) => {
+                  setOpen(false);
+                  showToast.success({
+                    title: "Contract duplicated",
+                    description: `Opened contract #${created.id}.`,
+                  });
+                  navigate(`/service-offer/${serviceOfferId}/contracts/${created.id}`);
+                })
+                .catch((e: unknown) => {
+                  showToast.error({
+                    title: "Could not duplicate contract",
+                    description: e instanceof Error ? e.message : "Unknown error.",
+                  });
+                });
+            }}
+          >
+            <Copy className="size-3.5 shrink-0 opacity-70" aria-hidden />
+            Duplicate
+          </Button>
           <Button variant="ghost" size="sm" className="h-9 justify-start gap-2 px-2 font-normal" asChild>
             <Link to={taxInvoiceTo} onClick={() => setOpen(false)}>
               <FileText className="size-3.5 shrink-0 opacity-70" aria-hidden />
@@ -167,9 +201,11 @@ function ContractRowActionsPopover({
 }
 
 function ContractRows({
+  apis,
   items,
   serviceOfferId,
 }: {
+  apis: ContractApis;
   items: ServiceContractDto[];
   serviceOfferId: number;
 }) {
@@ -223,7 +259,7 @@ function ContractRows({
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-right">
                 <div className="flex justify-end">
-                  <ContractRowActionsPopover c={c} serviceOfferId={serviceOfferId} />
+                  <ContractRowActionsPopover apis={apis} c={c} serviceOfferId={serviceOfferId} />
                 </div>
               </td>
             </tr>

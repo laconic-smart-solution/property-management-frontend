@@ -8,6 +8,7 @@ import type { ContractApis } from "../api/create-contract-apis";
 import { contractQueryKeys } from "../lib/contract-query-keys";
 import type {
   ServiceContractCreateBody,
+  ServiceContractDuplicateBody,
   ServiceContractPageRequest,
   ServiceContractUpdateBody,
 } from "../types";
@@ -40,6 +41,17 @@ export function useCreateServiceContractMutation(apis: ContractApis) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: ServiceContractCreateBody) => apis.createContract(body),
+    onSuccess: () => {
+      invalidateAllServiceContractLists(qc);
+    },
+  });
+}
+
+export function useDuplicateServiceContractMutation(apis: ContractApis) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { id: number; body?: ServiceContractDuplicateBody }) =>
+      apis.duplicateContract(args.id, args.body),
     onSuccess: () => {
       invalidateAllServiceContractLists(qc);
     },

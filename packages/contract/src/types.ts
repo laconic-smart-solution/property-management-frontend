@@ -157,6 +157,9 @@ export type ServiceContractCreateBody = {
 
 export type ServiceContractUpdateBody = Partial<ServiceContractCreateBody>;
 
+/** `POST /service-contracts/{id}/duplicate` — optional overrides; omitted fields copy from source. */
+export type ServiceContractDuplicateBody = Partial<ServiceContractCreateBody>;
+
 export type LilyFrmEnvelope<T> = {
   success: boolean;
   code?: number;
