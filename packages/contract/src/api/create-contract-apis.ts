@@ -12,6 +12,7 @@ import type {
   LilyFrmEnvelope,
   LilyFrmPageMeta,
   ServiceContractCreateBody,
+  ServiceContractDuplicateBody,
   ServiceContractDto,
   ServiceContractPageRequest,
   ServiceContractUpdateBody,
@@ -133,6 +134,20 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
       const res = await client.post<LilyFrmEnvelope<ServiceContractDto>>(
         "/service-contracts",
         body,
+      );
+      return unwrapLilyFrmData(res.data);
+    },
+
+    /**
+     * `POST /api/v1/service-contracts/{id}/duplicate` — clone contract; optional body overrides copied fields.
+     */
+    async duplicateContract(
+      id: number,
+      body?: ServiceContractDuplicateBody,
+    ): Promise<ServiceContractDto> {
+      const res = await client.post<LilyFrmEnvelope<ServiceContractDto>>(
+        `/service-contracts/${id}/duplicate`,
+        body ?? {},
       );
       return unwrapLilyFrmData(res.data);
     },

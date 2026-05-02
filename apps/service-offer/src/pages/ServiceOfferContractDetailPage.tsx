@@ -1,15 +1,16 @@
 import {
   createContractApis,
+  useDuplicateServiceContractMutation,
   useFrmFormQuery,
   useServiceContractQuery,
   type FrmInputDto,
   type ServiceContractDto,
 } from "@repo/contract";
-import { Button, ErrorState, Skeleton } from "@repo/ui";
+import { Button, ErrorState, showToast, Skeleton } from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FileText, Pencil } from "lucide-react";
+import { ArrowLeft, Copy, FileText, Pencil } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
 import { taxInvoiceNewSearchParams } from "@service-offer/features/contracts/tax-invoice-contract-link";
 import { getLilyUserById } from "@service-offer/shared/api/lily-users-api";
@@ -303,6 +304,8 @@ export function ServiceOfferContractDetailPage() {
   const contractId = parseId(contractIdParam);
 
   const apis = useMemo(() => createContractApis(), []);
+  const navigate = useNavigate();
+  const duplicateMut = useDuplicateServiceContractMutation(apis);
   const contractQ = useServiceContractQuery(apis, contractId);
   const contract = contractQ.data;
   const additionalFormId = contract?.additionalFormId ?? null;
@@ -412,6 +415,35 @@ export function ServiceOfferContractDetailPage() {
             Edit
           </Link>
         </Button>
+        {contractQ.data ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            disabled={duplicateMut.isPending}
+            onClick={() => {
+              void duplicateMut
+                .mutateAsync({ id: contractId })
+                .then((created) => {
+                  showToast.success({
+                    title: "Contract duplicated",
+                    description: `Opened contract #${created.id}.`,
+                  });
+                  navigate(`/service-offer/${serviceOfferId}/contracts/${created.id}`);
+                })
+                .catch((e: unknown) => {
+                  showToast.error({
+                    title: "Could not duplicate contract",
+                    description: e instanceof Error ? e.message : "Unknown error.",
+                  });
+                });
+            }}
+          >
+            <Copy className="size-3.5" aria-hidden />
+            Duplicate
+          </Button>
+        ) : null}
         {contractQ.data ? (
           <Button size="sm" className="gap-1.5" asChild>
             <Link to={`/billing/tax-invoice/new?${taxParams}`}>

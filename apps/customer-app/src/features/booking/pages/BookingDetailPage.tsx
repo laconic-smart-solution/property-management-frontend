@@ -255,7 +255,7 @@ export function BookingDetailPage() {
         </p>
         {b.status === "APPROVED" ? (
           <p className="mt-3 rounded-lg border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
-            Payment is required to confirm this booking.
+            Payment is required to confirm this booking. If payment is not received within 2 hours, the booking will be cancelled automatically.
           </p>
         ) : null}
 

@@ -677,6 +677,12 @@ export function SpaceDetailPage() {
               </span>
             </div>
 
+            <p className="text-xs text-red-600">
+              <span className="mr-1 font-semibold">*</span>
+              Cancellation policy: if the payment is not made within 2 hours, the booking will be cancelled
+              automatically.
+            </p>
+
             <div className="flex items-center justify-between border-t border-dashed border-border pt-3">
               <span className="text-base font-semibold text-foreground">
                 Total

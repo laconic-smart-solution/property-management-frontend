@@ -145,7 +145,7 @@ export function organizationAssignmentsToSidebarNav(
     .map((r) => ({
       id: r.moduleId!,
       name: r.moduleName ?? "",
-      associated: true,
+      associated: r.associated !== false,
     }));
 
   const r = rbacModulesCatalogToSidebarNav(synthetic);
