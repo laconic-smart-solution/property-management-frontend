@@ -18,6 +18,7 @@ type MaintenanceTicketsContextValue = {
     entityId: number;
     title: string;
     description: string;
+    notifyAffectedBookingIds?: number[];
   }) => Promise<void>;
   setTicketStatus: (id: string, status: MaintenanceTicketStatus) => Promise<void>;
 };
@@ -46,6 +47,7 @@ export function MaintenanceTicketsProvider({ children }: { children: ReactNode }
       entityId: number;
       title: string;
       description: string;
+      notifyAffectedBookingIds?: number[];
     }) => {
       const created = await maintenanceTicketService.createAdmin(args);
       setTickets((prev) => [created, ...prev]);

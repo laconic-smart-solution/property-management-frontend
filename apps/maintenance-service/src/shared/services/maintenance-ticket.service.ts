@@ -78,6 +78,8 @@ export const maintenanceTicketService = {
     description: string;
     status?: MaintenanceTicketStatus;
     ticketNumber?: string;
+    /** Lily: notify customer emails for these booking IDs (admin “create anyway” on UNIT). */
+    notifyAffectedBookingIds?: number[];
   }): Promise<MaintenanceTicket> => {
     const res = await maintenanceClient.post<ApiEnvelope<TicketRow>>(
       "/maintenance-tickets",

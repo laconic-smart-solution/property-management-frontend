@@ -65,7 +65,7 @@ export function RevenueAnalyticsPage() {
       ) : null}
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {/* <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ChartCard
           title="Outstanding payments breakdown"
           subtitle="Current / 30 / 60 / 90+ days"
@@ -97,7 +97,7 @@ export function RevenueAnalyticsPage() {
             />
           </div>
         </ChartCard>
-      </div>
+      </div> */}
     </div>
   );
 }

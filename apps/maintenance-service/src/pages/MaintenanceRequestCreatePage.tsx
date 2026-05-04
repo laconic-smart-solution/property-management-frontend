@@ -65,12 +65,19 @@ export function MaintenanceRequestCreatePage() {
 
   const entityType = form.watch("entityType");
 
-  const performCreate = async (values: FormValues) => {
+  const performCreate = async (
+    values: FormValues,
+    options?: { notifyAffectedBookingIds?: number[] },
+  ) => {
     await createTicket({
       entityType: values.entityType as MaintenanceTicketEntityType,
       entityId: values.entityId,
       title: values.title,
       description: values.description,
+      ...(options?.notifyAffectedBookingIds != null &&
+      options.notifyAffectedBookingIds.length > 0
+        ? { notifyAffectedBookingIds: options.notifyAffectedBookingIds }
+        : {}),
     });
     showToast.success({ title: "Maintenance request created" });
     navigate("/maintenance");
@@ -115,7 +122,10 @@ export function MaintenanceRequestCreatePage() {
     if (pendingSubmit == null) return;
     setConfirmCreatePending(true);
     try {
-      await performCreate(pendingSubmit);
+      const notifyAffectedBookingIds = blockingBookings
+        .map((b) => b.id)
+        .filter((id): id is number => typeof id === "number" && id > 0);
+      await performCreate(pendingSubmit, { notifyAffectedBookingIds });
       setBookingConfirmOpen(false);
       setPendingSubmit(null);
       setBlockingBookings([]);
