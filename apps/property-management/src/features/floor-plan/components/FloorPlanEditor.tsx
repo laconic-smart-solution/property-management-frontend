@@ -214,6 +214,7 @@ export function FloorPlanEditor({
   const rotationSliderPushedRef = useRef(false);
   /** Reads hour-price field draft as price-per-minute when saving unit (before blur). */
   const hourPriceDraftCommitRef = useRef<(() => number) | null>(null);
+  const promoHourPriceDraftCommitRef = useRef<(() => number) | null>(null);
 
   const pastRef = useRef<BlockData[][]>([]);
   const futureRef = useRef<BlockData[][]>([]);
@@ -607,6 +608,11 @@ export function FloorPlanEditor({
     const pricePerMinuteCommitted =
       hourPriceDraftCommitRef.current?.() ?? ud.price_per_minute;
 
+    const promoPerMinuteCommitted =
+      promoHourPriceDraftCommitRef.current?.() ??
+      ud.promo_price_per_minute ??
+      0;
+
     let total = 0;
     for (const b of codeBlocks) {
       total += b.width_m * b.length_m;
@@ -647,6 +653,7 @@ export function FloorPlanEditor({
       capacity: ud.capacity,
       total_area_sqm: total,
       price_per_minute: pricePerMinuteCommitted,
+      promo_price_per_minute: promoPerMinuteCommitted,
       minimum_reservation_time_hours: ud.minimum_reservation_time_hours,
       available_from_time: ud.available_from_time,
       available_to_time: ud.available_to_time,
@@ -680,6 +687,7 @@ export function FloorPlanEditor({
       const mergedUd = {
         ...(primary.unit_data ?? ud),
         price_per_minute: pricePerMinuteCommitted,
+        promo_price_per_minute: promoPerMinuteCommitted,
       };
       nextBlocks = reconcileCodeUnits(
         syncBlocks.map((b) => {
@@ -1328,6 +1336,7 @@ export function FloorPlanEditor({
               form={form}
               updateGroupUnitData={updateGroupUnitData}
               hourPriceDraftCommitRef={hourPriceDraftCommitRef}
+              promoHourPriceDraftCommitRef={promoHourPriceDraftCommitRef}
             />
           </div>
 

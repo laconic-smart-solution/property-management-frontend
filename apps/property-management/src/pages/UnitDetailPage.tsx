@@ -9,6 +9,7 @@ import { PageHeader } from "@property-management/components/PageHeader";
 import { StatusBadge } from "@property-management/components/StatusBadge";
 import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
+import { minuteToHourPrice, minuteToHourPriceWhole } from "@property-management/lib/pricing";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
 import { usePrtyBuilding } from "@property-management/shared/queries/prty-building.query";
 import { usePrtyFloor } from "@property-management/shared/queries/prty-floor.query";
@@ -215,6 +216,20 @@ export function UnitDetailPage() {
           <div>
             <dt className="text-xs uppercase tracking-wide text-stone-500">Area</dt>
             <dd className="text-sm font-medium text-stone-900">{unit.totalAreaSqm} sqm</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-stone-500">Price per hour</dt>
+            <dd className="text-sm font-medium text-stone-900">
+              {minuteToHourPrice(unit.pricePerMinute)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-stone-500">Promo price per hour</dt>
+            <dd className="text-sm font-medium text-stone-900">
+              {unit.promoPrice != null && unit.promoPrice > 0
+                ? minuteToHourPriceWhole(unit.promoPrice)
+                : "—"}
+            </dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-stone-500">Available from</dt>

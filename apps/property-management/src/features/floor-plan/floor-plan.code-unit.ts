@@ -31,6 +31,7 @@ function emptyUnitData(): BlockUnitData {
     unitTypeId: null,
     capacity: 1,
     price_per_minute: 0,
+    promo_price_per_minute: 0,
     available_from_time: "",
     available_to_time: "",
     booking_mode: "bookable",
