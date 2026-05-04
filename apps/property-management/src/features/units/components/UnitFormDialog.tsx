@@ -24,7 +24,11 @@ import {
   unitFormSchema,
   type UnitFormValues,
 } from "@property-management/features/units/schemas/unit-form.schema";
-import { hourToMinutePrice, minuteToHourPrice } from "@property-management/lib/pricing";
+import {
+  hourToMinutePrice,
+  minuteToHourPrice,
+  minuteToHourPriceWhole,
+} from "@property-management/lib/pricing";
 import type { z } from "zod";
 import { useUpdatePrtyUnit } from "@property-management/shared/queries/prty-unit.query";
 import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-type.query";
@@ -82,6 +86,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       capacity: "1",
       totalAreaSqm: "10",
       pricePerHour: "0",
+      promoPricePerHour: "",
       minimumReservationTimeHours: "",
       availableFromTime: "",
       availableToTime: "",
@@ -105,6 +110,10 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
         capacity: String(editing.capacity ?? 0),
         totalAreaSqm: String(editing.totalAreaSqm ?? 0),
         pricePerHour: String(minuteToHourPrice(editing.pricePerMinute)),
+        promoPricePerHour:
+          editing.promoPrice != null && editing.promoPrice > 0
+            ? String(minuteToHourPriceWhole(editing.promoPrice))
+            : "",
         minimumReservationTimeHours:
           editing.minimumReservationTimeHours != null
             ? String(editing.minimumReservationTimeHours)
@@ -124,6 +133,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       capacity: "1",
       totalAreaSqm: "10",
       pricePerHour: "0",
+      promoPricePerHour: "",
       minimumReservationTimeHours: "",
       availableFromTime: "",
       availableToTime: "",
@@ -152,6 +162,10 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       capacity: values.capacity,
       totalAreaSqm: values.totalAreaSqm,
       pricePerMinute: hourToMinutePrice(values.pricePerHour),
+      promoPrice:
+        values.promoPricePerHour != null && values.promoPricePerHour > 0
+          ? hourToMinutePrice(values.promoPricePerHour)
+          : null,
       minimumReservationTimeHours: values.minimumReservationTimeHours,
       availableFromTime: values.availableFromTime || undefined,
       availableToTime: values.availableToTime || undefined,
@@ -226,6 +240,12 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             name="pricePerHour"
             label="Price per hour"
             required
+            type="number"
+          />
+          <FormTextInput
+            form={formForFields}
+            name="promoPricePerHour"
+            label="Promo price per hour"
             type="number"
           />
           <FormTextInput

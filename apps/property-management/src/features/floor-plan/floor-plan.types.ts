@@ -25,6 +25,8 @@ export interface BlockUnitData {
   type?: LegacyUnitType;
   capacity: number;
   price_per_minute: number;
+  /** Promotional rate per minute; optional in UI. */
+  promo_price_per_minute?: number;
   minimum_reservation_time_hours?: number;
   available_from_time?: string;
   available_to_time?: string;
@@ -66,6 +68,7 @@ export interface UnitPayload {
   unitTypeId: number;
   capacity: number;
   price_per_minute: number;
+  promo_price_per_minute?: number;
   minimum_reservation_time_hours?: number;
   available_from_time?: string;
   available_to_time?: string;
