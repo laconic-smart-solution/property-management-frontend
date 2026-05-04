@@ -29,6 +29,10 @@ export const prtyKeys = {
     list: () => [...prtyKeys.units.all(), "list"] as const,
     page: (scope: string) => [...prtyKeys.units.all(), "page", scope] as const,
     detail: (id: number) => [...prtyKeys.units.all(), "detail", id] as const,
+    importFilesPage: (scope: string) =>
+      [...prtyKeys.units.all(), "import-files", "page", scope] as const,
+    importErrors: (id: number) =>
+      [...prtyKeys.units.all(), "import-files", "errors", id] as const,
   },
 
   unitImages: {

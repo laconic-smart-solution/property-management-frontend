@@ -27,8 +27,8 @@ import {
   TabsTrigger,
 } from "@repo/ui";
 import { FloorPlanTab } from "@property-management/features/floor-plan/components/FloorPlanTab";
-import { LayoutGrid, Package, Pencil, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Download, FileSpreadsheet, LayoutGrid, Package, Pencil, Trash2, Upload } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AppDrawer, DrawerFooterActions } from "@property-management/components/AppDrawer";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
@@ -50,14 +50,21 @@ import {
 } from "@property-management/shared/queries/prty-floor.query";
 import { usePrtyProject } from "@property-management/shared/queries/prty-project.query";
 import {
+  useDownloadPrtyUnitTemplate,
   useDeletePrtyUnit,
+  useExportPrtyUnitsExcel,
+  usePrtyUnitImportErrors,
+  usePrtyUnitImportFilesPage,
   usePrtyUnits,
   usePrtyUnitsPage,
+  useUploadPrtyUnitImportFile,
   useUpdatePrtyUnit,
 } from "@property-management/shared/queries/prty-unit.query";
 import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-type.query";
 import type {
   PrtyUnitDto,
+  PrtyUnitImportFileDto,
+  PrtyUnitImportFilePageRequest,
   PrtyUnitPageRequest,
   PrtyUnitUpdateRequest,
   UnitStatusDto,
@@ -74,6 +81,17 @@ function typeBadgeClass(t: string) {
     PHONE_BOOTH: "bg-stone-100 text-stone-700",
   };
   return map[t] ?? "bg-stone-100 text-stone-700";
+}
+
+function downloadBlobFile(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
@@ -116,6 +134,9 @@ export function FloorDetailPage() {
 
   const [unitPage, setUnitPage] = useState(1);
   const [unitPageSize, setUnitPageSize] = useState(10);
+  const [importPage, setImportPage] = useState(1);
+  const importPageSize = 5;
+  const [selectedImport, setSelectedImport] = useState<PrtyUnitImportFileDto | null>(null);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | UnitStatus>("ALL");
@@ -128,6 +149,7 @@ export function FloorDetailPage() {
   const [statusModalUnit, setStatusModalUnit] = useState<PrtyUnitDto | null>(null);
   const [statusModalValue, setStatusModalValue] = useState<UnitStatusDto>("AVAILABLE");
   const [floorToDelete, setFloorToDelete] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const projectQuery = usePrtyProject(projectId);
   const buildingQuery = usePrtyBuilding(buildingId);
@@ -163,13 +185,30 @@ export function FloorDetailPage() {
     };
   }, [floorId, unitPage, unitPageSize, search, typeFilter, statusFilter]);
 
+  const importPageRequest = useMemo((): PrtyUnitImportFilePageRequest => ({
+    pageNumber: importPage,
+    pageSize: importPageSize,
+    sortBy: "createdAt",
+    sortOrder: "DESC",
+  }), [importPage]);
+
   const unitsPageQuery = usePrtyUnitsPage(unitPageRequest, {
     enabled: floorId != null,
+  });
+  const importFilesQuery = usePrtyUnitImportFilesPage(importPageRequest, {
+    enabled: floorId != null,
+    refetchIntervalMs: 5000,
+  });
+  const importErrorsQuery = usePrtyUnitImportErrors(selectedImport?.id, {
+    enabled: selectedImport?.id != null,
   });
 
   const updateUnit = useUpdatePrtyUnit();
   const deleteFloor = useDeletePrtyFloor();
   const deleteUnit = useDeletePrtyUnit();
+  const uploadImportFile = useUploadPrtyUnitImportFile();
+  const downloadTemplate = useDownloadPrtyUnitTemplate();
+  const exportUnitsExcel = useExportPrtyUnitsExcel();
 
   const floorUnits = useMemo(() => {
     if (floorId == null) return [];
@@ -471,6 +510,67 @@ export function FloorDetailPage() {
     setUnitPage(1);
   }
 
+  async function onDownloadTemplate() {
+    try {
+      const res = await downloadTemplate.mutateAsync();
+      downloadBlobFile(res.blob, res.filename);
+    } catch (e) {
+      showToast.error({
+        title: "Could not download template",
+        description: getApiErrorMessage(e),
+      });
+    }
+  }
+
+  async function onExportExcel() {
+    try {
+      const res = await exportUnitsExcel.mutateAsync(unitPageRequest);
+      downloadBlobFile(res.blob, res.filename);
+    } catch (e) {
+      showToast.error({
+        title: "Could not export units",
+        description: getApiErrorMessage(e),
+      });
+    }
+  }
+
+  async function onImportFilePicked(file: File | null) {
+    if (file == null) return;
+    try {
+      await uploadImportFile.mutateAsync(file);
+      setImportPage(1);
+    } catch (e) {
+      showToast.error({
+        title: "Could not upload import file",
+        description: getApiErrorMessage(e),
+      });
+    } finally {
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  }
+
+  function onDownloadImportErrorsCsv() {
+    const rows = importErrorsQuery.data ?? [];
+    if (rows.length === 0) return;
+    const header = ["rowNumber", "fieldName", "rawValue", "message"];
+    const csvRows = [
+      header.join(","),
+      ...rows.map((r) =>
+        [
+          r.rowNumber ?? "",
+          `"${String(r.fieldName ?? "").replaceAll("\"", "\"\"")}"`,
+          `"${String(r.rawValue ?? "").replaceAll("\"", "\"\"")}"`,
+          `"${String(r.message ?? "").replaceAll("\"", "\"\"")}"`,
+        ].join(","),
+      ),
+    ];
+    const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8" });
+    const importId = selectedImport?.id ?? "import";
+    downloadBlobFile(blob, `prty-unit-import-errors-${importId}.csv`);
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -491,6 +591,39 @@ export function FloorDetailPage() {
         }
         actions={
           <>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx"
+              className="hidden"
+              onChange={(e) => void onImportFilePicked(e.target.files?.[0] ?? null)}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void onDownloadTemplate()}
+              disabled={downloadTemplate.isPending}
+            >
+              <FileSpreadsheet className="size-4" />
+              Template
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void onExportExcel()}
+              disabled={exportUnitsExcel.isPending}
+            >
+              <Download className="size-4" />
+              Export Excel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadImportFile.isPending}
+            >
+              <Upload className="size-4" />
+              {uploadImportFile.isPending ? "Uploading..." : "Import Excel"}
+            </Button>
             <Button type="button" variant="outline" onClick={() => setFloorFormOpen(true)}>
               <Pencil className="size-4" />
               Edit Floor
@@ -651,6 +784,88 @@ export function FloorDetailPage() {
           />
         }
       />
+
+      <div className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-stone-900">Unit import files</h3>
+          <span className="text-xs text-stone-500">
+            Auto-refresh every 5s
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[42rem] text-sm">
+            <thead>
+              <tr className="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
+                <th className="px-2 py-2">File</th>
+                <th className="px-2 py-2">Status</th>
+                <th className="px-2 py-2">Rows</th>
+                <th className="px-2 py-2">Uploaded</th>
+                <th className="px-2 py-2 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(importFilesQuery.data?.data ?? []).map((f) => (
+                <tr key={f.id} className="border-b border-stone-100">
+                  <td className="px-2 py-2">{f.fileName ?? `Import #${f.id}`}</td>
+                  <td className="px-2 py-2">
+                    <StatusBadge>{f.status ?? "UPLOADED"}</StatusBadge>
+                  </td>
+                  <td className="px-2 py-2">
+                    {(f.successRows ?? 0)}/{(f.totalRows ?? 0)} success
+                    {(f.failedRows ?? 0) > 0 ? `, ${f.failedRows} failed` : ""}
+                  </td>
+                  <td className="px-2 py-2">{f.createdAt ? new Date(f.createdAt).toLocaleString() : "—"}</td>
+                  <td className="px-2 py-2 text-right">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSelectedImport(f)}
+                    >
+                      View errors
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+              {(importFilesQuery.data?.data ?? []).length === 0 && (
+                <tr>
+                  <td className="px-2 py-6 text-center text-stone-500" colSpan={5}>
+                    No import files yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-3 flex items-center justify-between text-xs text-stone-500">
+          <span>
+            {importFilesQuery.data?.totalCount ?? 0} import file(s)
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={importPage <= 1}
+              onClick={() => setImportPage((p) => Math.max(1, p - 1))}
+            >
+              Prev
+            </Button>
+            <span>
+              Page {importPage} / {Math.max(1, importFilesQuery.data?.totalPages ?? 1)}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={importPage >= (importFilesQuery.data?.totalPages ?? 1)}
+              onClick={() => setImportPage((p) => p + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      </div>
 
       <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
         <DocumentManager
@@ -964,6 +1179,71 @@ export function FloorDetailPage() {
               }
             >
               {updateUnit.isPending ? "Saving..." : "Save status"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={selectedImport != null}
+        onOpenChange={(open) => !open && setSelectedImport(null)}
+      >
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Import errors</DialogTitle>
+            <DialogDescription>
+              {selectedImport?.fileName ?? "Selected import"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <div className="text-xs text-stone-600">
+              Status: <span className="font-medium">{selectedImport?.status ?? "—"}</span>
+              {" · "}
+              Success: {selectedImport?.successRows ?? 0}
+              {" · "}
+              Failed: {selectedImport?.failedRows ?? 0}
+            </div>
+            <div className="max-h-[45vh] overflow-y-auto rounded-md border border-stone-200">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-stone-50 text-left text-xs uppercase text-stone-500">
+                  <tr>
+                    <th className="px-3 py-2">Row</th>
+                    <th className="px-3 py-2">Field</th>
+                    <th className="px-3 py-2">Raw Value</th>
+                    <th className="px-3 py-2">Message</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(importErrorsQuery.data ?? []).map((e) => (
+                    <tr key={e.id} className="border-t border-stone-100">
+                      <td className="px-3 py-2">{e.rowNumber ?? "—"}</td>
+                      <td className="px-3 py-2">{e.fieldName ?? "—"}</td>
+                      <td className="px-3 py-2 break-all text-xs text-stone-600">{e.rawValue ?? "—"}</td>
+                      <td className="px-3 py-2">{e.message ?? "—"}</td>
+                    </tr>
+                  ))}
+                  {(importErrorsQuery.data ?? []).length === 0 && (
+                    <tr>
+                      <td className="px-3 py-6 text-center text-stone-500" colSpan={4}>
+                        {importErrorsQuery.isLoading ? "Loading..." : "No row errors."}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onDownloadImportErrorsCsv}
+              disabled={(importErrorsQuery.data?.length ?? 0) === 0}
+            >
+              Download errors CSV
+            </Button>
+            <Button type="button" onClick={() => setSelectedImport(null)}>
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -9,6 +9,7 @@ import { prtyKeys } from "@property-management/shared/queries/prty.query-keys";
 import { prtyUnitService } from "@property-management/shared/services/prty-unit.service";
 import type {
   PrtyUnitCreateRequest,
+  PrtyUnitImportFilePageRequest,
   PrtyUnitPageRequest,
   PrtyUnitUpdateRequest,
 } from "@property-management/shared/types/prty-api.types";
@@ -78,5 +79,54 @@ export const useDeletePrtyUnit = () => {
       void qc.invalidateQueries({ queryKey: prtyKeys.units.all() });
       showToast.success({ title: "Unit deleted" });
     },
+  });
+};
+
+export const usePrtyUnitImportFilesPage = (
+  body: PrtyUnitImportFilePageRequest,
+  options: { enabled?: boolean; refetchIntervalMs?: number } = {},
+) => {
+  const { enabled = true, refetchIntervalMs } = options;
+  return useQuery({
+    queryKey: prtyKeys.units.importFilesPage(JSON.stringify(body)),
+    queryFn: () => prtyUnitService.pageImportFiles(body),
+    enabled,
+    placeholderData: keepPreviousData,
+    refetchInterval: refetchIntervalMs,
+  });
+};
+
+export const useUploadPrtyUnitImportFile = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => prtyUnitService.uploadImportFile(file),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: prtyKeys.units.all() });
+      showToast.success({ title: "Import file uploaded" });
+    },
+  });
+};
+
+export const useDownloadPrtyUnitTemplate = () => {
+  return useMutation({
+    mutationFn: () => prtyUnitService.downloadTemplate(),
+  });
+};
+
+export const useExportPrtyUnitsExcel = () => {
+  return useMutation({
+    mutationFn: (body: PrtyUnitPageRequest) => prtyUnitService.exportExcel(body),
+  });
+};
+
+export const usePrtyUnitImportErrors = (
+  importFileId: number | undefined,
+  options: { enabled?: boolean } = {},
+) => {
+  const { enabled = true } = options;
+  return useQuery({
+    queryKey: prtyKeys.units.importErrors(importFileId ?? -1),
+    queryFn: () => prtyUnitService.listImportErrors(importFileId!),
+    enabled: enabled && importFileId != null,
   });
 };

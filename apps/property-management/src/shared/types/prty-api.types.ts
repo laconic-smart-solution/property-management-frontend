@@ -379,6 +379,51 @@ export type PrtyUnitUpdateRequest = {
   status: UnitStatusDto;
 };
 
+export type PrtyUnitImportFileStatusDto =
+  | "UPLOADED"
+  | "PROCESSING"
+  | "COMPLETED"
+  | "FAILED"
+  | "PARTIAL_SUCCESS";
+
+export type PrtyUnitImportFileDto = {
+  id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  documentId?: number;
+  fileName?: string;
+  status?: PrtyUnitImportFileStatusDto;
+  totalRows?: number;
+  successRows?: number;
+  failedRows?: number;
+  errorSummary?: string;
+  startedAt?: string;
+  finishedAt?: string;
+};
+
+export type PrtyUnitImportFileRowErrorDto = {
+  id?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  importFileId?: number;
+  rowNumber?: number;
+  fieldName?: string;
+  rawValue?: string;
+  message?: string;
+};
+
+export type PrtyUnitImportFileFilter = {
+  status?: PrtyUnitImportFileStatusDto;
+};
+
+export type PrtyUnitImportFilePageRequest = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: PrtySortOrderDto;
+  filter?: PrtyUnitImportFileFilter;
+};
+
 /** OpenAPI name: `CreateRequest` (facility create). */
 export type PrtyFacilityCreateRequest = {
   projectId: number;
