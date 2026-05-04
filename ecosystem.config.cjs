@@ -2,7 +2,7 @@ module.exports = {
   apps: [
     {
       name: "admin-host",
-      cwd: "C:\\Users\\laconic_24\\Desktop\\property-management-frontend",
+      cwd: "C:\\Users\\SV03\\Documents\\GitHub\\property-management-frontend",
       script: "yarn",
       args: "workspace @repo/admin-host start -- --host 0.0.0.0 --port 7006",
       instances: 1,
@@ -15,7 +15,7 @@ module.exports = {
     },
     {
       name: "customer-app",
-      cwd: "C:\\Users\\laconic_24\\Desktop\\property-management-frontend",
+      cwd: "C:\\Users\\SV03\\Documents\\GitHub\\property-management-frontend",
       script: "yarn",
       args: "workspace @repo/customer-app start -- --host 0.0.0.0 --port 7007",
       instances: 1,
