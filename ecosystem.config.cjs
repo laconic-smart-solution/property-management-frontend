@@ -3,8 +3,8 @@ module.exports = {
     {
       name: "admin-host",
       cwd: "C:\\Users\\laconic_24\\Desktop\\property-management-frontend",
-      script: "cmd.exe",
-      args: "/c yarn workspace @repo/admin-host preview -- --host 0.0.0.0 --port 7006",
+      script: "yarn",
+      args: "workspace @repo/admin-host start -- --host 0.0.0.0 --port 7006",
       instances: 1,
       autorestart: true,
       watch: false,
@@ -16,8 +16,8 @@ module.exports = {
     {
       name: "customer-app",
       cwd: "C:\\Users\\laconic_24\\Desktop\\property-management-frontend",
-      script: "cmd.exe",
-      args: "/c yarn workspace @repo/customer-app preview -- --host 0.0.0.0 --port 7007",
+      script: "yarn",
+      args: "workspace @repo/customer-app start -- --host 0.0.0.0 --port 7007",
       instances: 1,
       autorestart: true,
       watch: false,
