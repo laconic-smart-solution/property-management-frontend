@@ -95,6 +95,15 @@ export {
   type FormDateInputProps,
 } from "./components/form/FormDateInput";
 export { FormOTPInput, type FormOTPInputProps } from "./components/form/FormOTPInput";
+export { FormRichText, type FormRichTextProps } from "./components/form/FormRichText";
+export {
+  RichTextAnswerDisplay,
+  type RichTextAnswerDisplayProps,
+} from "./components/rich-text/RichTextAnswerDisplay";
+export {
+  RichTextEditor,
+  type RichTextEditorProps,
+} from "./components/rich-text/RichTextEditor";
 export { FormTextarea, type FormTextareaProps } from "./components/form/FormTextarea";
 export { FormImageInput, type FormImageInputProps } from "./components/form/FormImageInput";
 export { FormTextInput, type FormTextInputProps } from "./components/form/FormTextInput";
@@ -160,6 +169,10 @@ export {
 } from "./components/ui/navigation-menu";
 export { Modal, type ModalProps } from "./Modal";
 export { showToast, type ToastOptions } from "./lib/show-toast";
+export {
+  normalizeEmptyRichHtml,
+  sanitizeRichTextHtml,
+} from "./lib/sanitize-rich-text-html";
 export { cn } from "./lib/utils";
 export {
   useForm,

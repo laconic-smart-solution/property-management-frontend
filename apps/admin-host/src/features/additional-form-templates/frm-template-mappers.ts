@@ -5,6 +5,12 @@ import type {
   FrmInputDto,
 } from "@repo/contract";
 
+function normalizeTemplateDefault(v: string | null | undefined): string | null {
+  if (v == null) return null;
+  const t = v.trim();
+  return t.length === 0 ? null : v;
+}
+
 export function emptyFrmTemplateDraft(): FrmFormUpsertBody {
   return {
     name: "",
@@ -23,6 +29,7 @@ export function frmFormDtoToUpsert(dto: FrmFormDto): FrmFormUpsertBody {
       displayOrder: inp.displayOrder,
       required: inp.required,
       placeholder: inp.placeholder,
+      defaultValue: inp.defaultValue ?? null,
       options: [...(inp.options ?? [])]
         .sort((a, b) => a.displayOrder - b.displayOrder)
         .map((o) => ({
@@ -46,6 +53,7 @@ export function upsertBodyToPreviewDto(body: FrmFormUpsertBody): FrmFormDto {
       displayOrder: idx,
       required: inp.required,
       placeholder: inp.placeholder,
+      defaultValue: inp.defaultValue ?? null,
       options: [...inp.options]
         .sort((a, b) => a.displayOrder - b.displayOrder)
         .map((o, oi) => ({
@@ -61,6 +69,29 @@ export function inputNeedsOptions(inputType: string): boolean {
   return inputType === "select" || inputType === "radio";
 }
 
+/** Used by live preview only: resets the preview form when labels/types/options/order change—not when textarea defaults change (those are edited in preview). */
+export function frmTemplatePreviewStructuralKey(body: FrmFormUpsertBody): string {
+  const sorted = [...body.inputs].sort((a, b) => a.displayOrder - b.displayOrder);
+  return JSON.stringify(
+    sorted.map((inp) => ({
+      inputType: inp.inputType,
+      fieldName: inp.fieldName.trim(),
+      label: inp.label.trim(),
+      displayOrder: inp.displayOrder,
+      required: inp.required,
+      placeholder: inp.placeholder?.trim() ?? null,
+      options: inputNeedsOptions(inp.inputType)
+        ? [...inp.options]
+            .sort((x, y) => x.displayOrder - y.displayOrder)
+            .map((o) => ({
+              label: o.label.trim(),
+              value: o.value.trim(),
+            }))
+        : [],
+    })),
+  );
+}
+
 export function defaultInputRow(index: number): FrmFormInputUpsert {
   return {
     inputType: "text",
@@ -69,6 +100,7 @@ export function defaultInputRow(index: number): FrmFormInputUpsert {
     displayOrder: index,
     required: false,
     placeholder: null,
+    defaultValue: null,
     options: [],
   };
 }
@@ -88,6 +120,7 @@ export function normalizeUpsertBody(body: FrmFormUpsertBody): FrmFormUpsertBody 
         label: inp.label.trim(),
         displayOrder: i,
         placeholder: inp.placeholder?.trim() ? inp.placeholder.trim() : null,
+        defaultValue: normalizeTemplateDefault(inp.defaultValue),
         options: opts.map((o, j) => ({
           label: o.label.trim(),
           value: o.value.trim(),

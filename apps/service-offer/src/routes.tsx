@@ -1,7 +1,7 @@
 import type { RouteObject } from "react-router-dom";
 import { ServiceOfferModuleLayout } from "@service-offer/layouts/ServiceOfferModuleLayout";
-import { ServiceOfferContractCreatePage } from "@service-offer/pages/ServiceOfferContractCreatePage";
-import { ServiceOfferContractDetailPage } from "@service-offer/pages/ServiceOfferContractDetailPage";
+import { RedirectToContractsNewPage } from "@service-offer/pages/RedirectToContractsNewPage";
+import { RedirectLilyContractDetailToContractsModule } from "@service-offer/pages/RedirectLilyContractDetailToContractsModule";
 import { ServiceOfferContractEditPage } from "@service-offer/pages/ServiceOfferContractEditPage";
 import { ServiceOfferCreatePage } from "@service-offer/pages/ServiceOfferCreatePage";
 import { ServiceOfferDetailPage } from "@service-offer/pages/ServiceOfferDetailPage";
@@ -14,8 +14,8 @@ export const serviceOfferRoutes: RouteObject = {
   children: [
     { index: true, element: <ServiceOfferListPage /> },
     { path: "new", element: <ServiceOfferCreatePage /> },
-    { path: ":serviceId/contracts/new", element: <ServiceOfferContractCreatePage /> },
-    { path: ":serviceId/contracts/:contractId", element: <ServiceOfferContractDetailPage /> },
+    { path: ":serviceId/contracts/new", element: <RedirectToContractsNewPage /> },
+    { path: ":serviceId/contracts/:contractId", element: <RedirectLilyContractDetailToContractsModule /> },
     { path: ":serviceId/contracts/:contractId/edit", element: <ServiceOfferContractEditPage /> },
     { path: ":serviceId/edit", element: <ServiceOfferEditPage /> },
     { path: ":serviceId", element: <ServiceOfferDetailPage /> },

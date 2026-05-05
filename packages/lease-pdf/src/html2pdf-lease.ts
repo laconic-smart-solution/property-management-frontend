@@ -1,35 +1,7 @@
 import { buildLeaseHtml, type LeaseFormData } from "./generate-lease-pdf";
 
-import html2pdf from "html2pdf.js";
-
-type Html2PdfWorker = {
-  set(options: Record<string, unknown>): Html2PdfWorker;
-  from(src: HTMLElement): Html2PdfWorker & {
-    save(filename?: string): Promise<void>;
-    outputPdf(type: "blob"): Promise<Blob>;
-  };
-};
-
-const html2pdfWorker = html2pdf as () => Html2PdfWorker;
-
-function pdfOptions(filename: string) {
-  return {
-    margin: [10, 10, 10, 10] as [number, number, number, number],
-    filename,
-    image: { type: "jpeg" as const, quality: 0.95 },
-    html2canvas: {
-      scale: 2,
-      useCORS: true,
-      logging: false,
-      backgroundColor: "#ffffff",
-    },
-    jsPDF: {
-      unit: "mm" as const,
-      format: "a4" as const,
-      orientation: "portrait" as const,
-    },
-  };
-}
+import { defaultHtml2PdfOptions } from "./html2pdf-options";
+import { runHtml2Pdf } from "./html2pdf-worker";
 
 /** Off-screen mount so html2canvas still paints content (avoid `opacity: 0`). */
 function createHiddenLeasePdfRoot(html: string): HTMLDivElement {
@@ -69,8 +41,9 @@ export async function renderLeaseFormToPdfBlob(
 ): Promise<Blob> {
   let blob!: Blob;
   await withHiddenLeaseRoot(data, async (container) => {
-    blob = (await html2pdfWorker()
-      .set(pdfOptions("lease-preview.pdf"))
+    await new Promise((r) => setTimeout(r, 100)); // let DOM paint
+    blob = (await runHtml2Pdf()
+      .set(defaultHtml2PdfOptions("lease-preview.pdf"))
       .from(container)
       .outputPdf("blob")) as Blob;
   });
@@ -84,6 +57,6 @@ export async function downloadLeasePdf(
 ): Promise<void> {
   await withHiddenLeaseRoot(data, async (container) => {
     await new Promise((r) => setTimeout(r, 100)); // let DOM paint
-    await html2pdf().set(pdfOptions(filename)).from(container).save();
+    await runHtml2Pdf().set(defaultHtml2PdfOptions(filename)).from(container).save();
   });
 }

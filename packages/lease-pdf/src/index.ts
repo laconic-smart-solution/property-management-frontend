@@ -11,8 +11,18 @@ export type {
 
 export { buildLeaseHtml, printLeasePdf, downloadLeaseHtml } from "./generate-lease-pdf";
 
-export { downloadLeasePdf, renderLeaseFormToPdfBlob } from "./html2pdf-lease";
+export {
+  downloadSelectableHtmlPdf,
+  renderHtmlFragmentToSelectablePdfBlob,
+} from "./pdfmake-html";
 
+/** Canvas snapshot PDFs (image-like); prefer {@link renderHtmlFragmentToSelectablePdfBlob} for selectable text. */
+export {
+  downloadHtmlContentAsPdf,
+  renderHtmlContentToPdfBlob,
+} from "./html2pdf-html";
+
+export { downloadLeasePdf, renderLeaseFormToPdfBlob } from "./html2pdf-lease";
 export type { LeaseAgreementPreviewDialogProps } from "./LeaseAgreementPreviewDialog";
 export { LeaseAgreementPreviewDialog } from "./LeaseAgreementPreviewDialog";
 

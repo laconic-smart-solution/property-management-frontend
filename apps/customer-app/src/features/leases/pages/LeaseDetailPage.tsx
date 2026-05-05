@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { Button } from "@repo/ui";
+import { Button, RichTextAnswerDisplay } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import {
   ArrowLeft,
@@ -50,7 +50,7 @@ function DetailRow({ label, value }: { label: string; value: ReactNode }) {
       <span className="min-w-28 text-xs font-medium text-muted-foreground">
         {label}
       </span>
-      <span className="text-sm text-foreground">{value}</span>
+      <div className="min-w-0 flex-1 text-sm text-foreground">{value}</div>
     </div>
   );
 }
@@ -195,7 +195,9 @@ export function LeaseDetailPage() {
                     <DetailRow
                       key={row.id ?? `${row.fieldName ?? "field"}-${i}`}
                       label={row.fieldName?.trim() || "Field"}
-                      value={row.valueText?.trim() || "—"}
+                      value={
+                        <RichTextAnswerDisplay content={row.valueText} mode="auto" />
+                      }
                     />
                   ))}
                 </div>

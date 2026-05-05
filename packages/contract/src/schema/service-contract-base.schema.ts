@@ -35,7 +35,9 @@ export const serviceContractBaseSchema = z
       .number()
       .int()
       .refine((n) => n > 0, { message: "Select a customer user" }),
-    serviceId: z.coerce.number().int().positive(),
+    serviceIds: z
+      .array(z.coerce.number().int().positive())
+      .min(1, "Select at least one service"),
     entityType: z.preprocess(
       (val) => (val === "" || val == null ? undefined : val),
       z.enum(SERVICE_CONTRACT_ENTITY_TYPES).optional(),

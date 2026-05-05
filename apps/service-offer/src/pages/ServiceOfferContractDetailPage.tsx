@@ -10,10 +10,11 @@ import {
   Button,
   ConfirmAlertModal,
   ErrorState,
+  RichTextAnswerDisplay,
   showToast,
   Skeleton,
 } from "@repo/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Copy, FileText, Pencil } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -23,6 +24,11 @@ import { getLilyUserById } from "@service-offer/shared/api/lily-users-api";
 import { getLilyOrganizationById } from "@service-offer/shared/api/lily-organization-api";
 import { svoGetById } from "@service-offer/shared/api/svo-lily-api";
 import type { LilyUserDto } from "@service-offer/shared/types/lily-user.types";
+import {
+  displayAdditionalAnswerLine,
+  downloadContractAdditionalFormPdf,
+  previewContractAdditionalFormPdf,
+} from "@service-offer/lib/service-contract-additional-form-pdf-html";
 import {
   adminContractEntityDetailPath,
   adminOrganizationDetailPath,
@@ -34,6 +40,7 @@ import {
   isKnownServiceContractEntityType,
   type ServiceContractLinkedEntityDetail,
 } from "@service-offer/shared/lib/service-contract-linked-entity";
+import { cn } from "@service-offer/lib/cn";
 
 function parseId(param: string | undefined): number | undefined {
   if (param == null || param === "") return undefined;
@@ -160,11 +167,11 @@ function DetailCard({
 
 function StatLine({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-0.5 border-b border-border/60 py-2 last:border-b-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <div className="flex min-w-0 flex-col gap-0.5 border-b border-border/60 py-2 last:border-b-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+      <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </span>
-      <span className="text-sm text-foreground sm:text-right">{value}</span>
+      <span className="min-w-0 break-words text-sm text-foreground sm:text-right">{value}</span>
     </div>
   );
 }
@@ -282,28 +289,23 @@ function LinkedEntityBody({ linked }: { linked: ServiceContractLinkedEntityDetai
   }
 }
 
-function displayAdditionalValue(
+function renderAdditionalFormAnswer(
   input: FrmInputDto,
   rawValue: string | null | undefined,
-): string {
-  const value = (rawValue ?? "").trim();
-  if (!value) {
-    return "—";
+): ReactNode {
+  if (input.inputType === "textarea") {
+    return <RichTextAnswerDisplay content={rawValue} mode="rich" />;
   }
-  if (input.inputType === "checkbox") {
-    if (value === "true") return "Yes";
-    if (value === "false") return "No";
-  }
-  if (input.inputType === "select" || input.inputType === "radio") {
-    const hit = input.options?.find((o) => String(o.value) === value);
-    return hit?.label ?? value;
-  }
-  return value;
+  return (
+    <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
+      {displayAdditionalAnswerLine(input, rawValue)}
+    </p>
+  );
 }
 
 export function ServiceOfferContractDetailPage() {
   const { serviceId: serviceIdParam, contractId: contractIdParam } = useParams<{
-    serviceId: string;
+    serviceId?: string;
     contractId: string;
   }>();
   const serviceOfferId = parseId(serviceIdParam);
@@ -318,8 +320,70 @@ export function ServiceOfferContractDetailPage() {
   const additionalFormId = contract?.additionalFormId ?? null;
   const frmQ = useFrmFormQuery(apis, additionalFormId);
 
-  const serviceCatalogId =
-    contract != null ? (contract.serviceId ?? serviceOfferId) : undefined;
+  const sortedAdditionalFormInputs = useMemo(() => {
+    const inputs = frmQ.data?.inputs;
+    if (!inputs?.length) return [];
+    return [...inputs].sort((a, b) => a.displayOrder - b.displayOrder);
+  }, [frmQ.data?.inputs]);
+
+  const canExportAdditionalFormPdf =
+    contract != null &&
+    contract.additionalFormId != null &&
+    sortedAdditionalFormInputs.length > 0 &&
+    !frmQ.isLoading;
+
+  const onPreviewAdditionalFormPdf = async () => {
+    const c = contractQ.data;
+    if (!c || !canExportAdditionalFormPdf || contractId == null) return;
+    try {
+      await previewContractAdditionalFormPdf(apis, contractId);
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not preview PDF",
+        description: e instanceof Error ? e.message : "Unknown error",
+      });
+    }
+  };
+
+  const onDownloadAdditionalFormPdf = async () => {
+    const c = contractQ.data;
+    if (!c || !canExportAdditionalFormPdf || contractId == null) return;
+    try {
+      await downloadContractAdditionalFormPdf(apis, contractId);
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not download PDF",
+        description: e instanceof Error ? e.message : "Unknown error",
+      });
+    }
+  };
+
+  const bundledOfferIds = useMemo(() => {
+    if (contract == null) return [];
+    const fromMulti = Array.isArray(contract.serviceIds)
+      ? contract.serviceIds.filter((id) => id > 0)
+      : [];
+    if (fromMulti.length > 0) return fromMulti;
+    if (contract.serviceId != null && contract.serviceId > 0) return [contract.serviceId];
+    if (serviceOfferId != null) return [serviceOfferId];
+    return [];
+  }, [contract, serviceOfferId]);
+
+  const effectiveServiceOfferId = useMemo(() => {
+    if (serviceOfferId != null) return serviceOfferId;
+    return bundledOfferIds[0];
+  }, [serviceOfferId, bundledOfferIds]);
+
+  const serviceBriefQueries = useQueries({
+    queries: bundledOfferIds.map((id) => ({
+      queryKey: ["lily", "svo", "contract-offer-brief", id] as const,
+      queryFn: () => svoGetById(id),
+      enabled: contract != null && id > 0,
+    })),
+  });
+
+  const anyBriefLoading = serviceBriefQueries.some((q) => q.isLoading);
+  const firstBriefError = serviceBriefQueries.find((q) => q.error != null)?.error ?? null;
 
   const customerUserQ = useQuery({
     queryKey: ["lily", "user", contract?.customerUserId],
@@ -333,12 +397,6 @@ export function ServiceOfferContractDetailPage() {
     enabled: contract != null && contract.organizationId != null && contract.organizationId > 0,
   });
 
-  const serviceBriefQ = useQuery({
-    queryKey: ["lily", "svo", "contract-offer-brief", serviceCatalogId],
-    queryFn: () => svoGetById(serviceCatalogId!),
-    enabled: contract != null && serviceCatalogId != null,
-  });
-
   const linkedEntityQ = useQuery({
     queryKey: ["service-contract-linked-entity", contract?.entityType, contract?.entityId],
     queryFn: () =>
@@ -350,12 +408,12 @@ export function ServiceOfferContractDetailPage() {
       isKnownServiceContractEntityType(contract.entityType),
   });
 
-  if (serviceOfferId === undefined || contractId === undefined) {
+  if (contractId === undefined) {
     return (
       <div className=" space-y-4 p-4 sm:p-6">
         <PageHeader
           breadcrumbs={[
-            { label: "Service offers", to: "/service-offer" },
+            { label: "Contracts & agreements", to: "/contracts" },
             { label: "Invalid link" },
           ]}
           title="Invalid contract link"
@@ -363,19 +421,25 @@ export function ServiceOfferContractDetailPage() {
         <ErrorState
           variant="muted"
           title="Bad URL"
-          description="Missing service or contract id."
+          description="Missing contract id."
         >
           <Button variant="outline" size="sm" asChild>
-            <Link to="/service-offer">Back to list</Link>
+            <Link to="/contracts">Back to list</Link>
           </Button>
         </ErrorState>
       </div>
     );
   }
 
-  const taxParams = contractQ.data
-    ? taxInvoiceNewSearchParams(contractQ.data, serviceOfferId)
-    : "";
+  const taxParams =
+    contractQ.data != null && effectiveServiceOfferId != null
+      ? taxInvoiceNewSearchParams(contractQ.data, effectiveServiceOfferId)
+      : "";
+
+  const editPath =
+    effectiveServiceOfferId != null
+      ? `/service-offer/${effectiveServiceOfferId}/contracts/${contractId}/edit`
+      : null;
 
   const loadedContract = contractQ.data;
   const hasEntity =
@@ -396,32 +460,48 @@ export function ServiceOfferContractDetailPage() {
     entityDetailPath != null ? { to: entityDetailPath, label: "View entity" } : null;
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="w-full min-w-0 space-y-6 p-4 sm:p-6">
       <PageHeader
         breadcrumbs={[
-          { label: "Service offers", to: "/service-offer" },
-          { label: "Service", to: `/service-offer/${serviceOfferId}` },
+          { label: "Contracts & agreements", to: "/contracts" },
           { label: `Contract #${contractId}` },
         ]}
         title={`Contract #${contractId}`}
         description="Read-only Lily service contract. Use Billing to create a tax invoice when the entity type is supported."
+        actions={
+          canExportAdditionalFormPdf ? (
+            <>
+              <Button type="button" variant="outline" size="sm" onClick={() => void onPreviewAdditionalFormPdf()}>
+                Preview PDF
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => void onDownloadAdditionalFormPdf()}>
+                Download PDF
+              </Button>
+            </>
+          ) : null
+        }
       />
 
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" className="gap-1.5" asChild>
-          <Link to={`/service-offer/${serviceOfferId}`}>
+          <Link to="/contracts">
             <ArrowLeft className="size-3.5" aria-hidden />
-            Back to service
+            Back to contracts
           </Link>
         </Button>
-        <Button variant="outline" size="sm" className="gap-1.5" asChild>
-          <Link
-            to={`/service-offer/${serviceOfferId}/contracts/${contractId}/edit`}
-          >
+        {editPath ? (
+          <Button variant="outline" size="sm" className="gap-1.5" asChild>
+            <Link to={editPath}>
+              <Pencil className="size-3.5" aria-hidden />
+              Edit
+            </Link>
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" className="gap-1.5" disabled title="No service offer on file for this contract.">
             <Pencil className="size-3.5" aria-hidden />
             Edit
-          </Link>
-        </Button>
+          </Button>
+        )}
         {contractQ.data ? (
           <Button
             type="button"
@@ -435,12 +515,23 @@ export function ServiceOfferContractDetailPage() {
             Duplicate
           </Button>
         ) : null}
-        {contractQ.data ? (
+        {contractQ.data && taxParams ? (
           <Button size="sm" className="gap-1.5" asChild>
             <Link to={`/billing/tax-invoice/new?${taxParams}`}>
               <FileText className="size-3.5" aria-hidden />
               Tax invoice
             </Link>
+          </Button>
+        ) : contractQ.data ? (
+          <Button
+            type="button"
+            size="sm"
+            className="gap-1.5"
+            disabled
+            title="Billing needs a resolved service offer for this contract."
+          >
+            <FileText className="size-3.5" aria-hidden />
+            Tax invoice
           </Button>
         ) : null}
       </div>
@@ -470,8 +561,8 @@ export function ServiceOfferContractDetailPage() {
           </Button>
         </ErrorState>
       ) : contractQ.data ? (
-        <div className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-3">
+        <div className="w-full min-w-0 space-y-4">
+          <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
             <DetailCard
               title="Customer"
               description="Lily user linked to this contract"
@@ -494,38 +585,6 @@ export function ServiceOfferContractDetailPage() {
                     value={formatOptional(customerUserQ.data.username)}
                   />
                   <StatLine label="User id" value={String(customerUserQ.data.id)} />
-                </>
-              ) : null}
-            </DetailCard>
-
-            <DetailCard
-              title="Service offer"
-              description="Catalog entry for billing (contract service id)"
-              detailLink={
-                serviceCatalogId != null
-                  ? {
-                      to: adminServiceOfferDetailPath(serviceCatalogId),
-                      label: "View service",
-                    }
-                  : null
-              }
-              isLoading={serviceBriefQ.isLoading}
-              error={serviceBriefQ.error instanceof Error ? serviceBriefQ.error : null}
-              onRetry={() => void serviceBriefQ.refetch()}
-            >
-              {serviceBriefQ.data ? (
-                <>
-                  <p className="text-base font-medium text-foreground">
-                    {serviceBriefQ.data.serviceName}
-                  </p>
-                  <StatLine label="Code" value={serviceBriefQ.data.serviceCode} />
-                  <StatLine
-                    label="Price"
-                    value={thb.format(serviceBriefQ.data.standardPriceThb)}
-                  />
-                  <StatLine label="Billing" value={String(serviceBriefQ.data.billingCycle)} />
-                  <StatLine label="Status" value={String(serviceBriefQ.data.status)} />
-                  <StatLine label="Unit" value={formatOptional(serviceBriefQ.data.unitOfMeasurement)} />
                 </>
               ) : null}
             </DetailCard>
@@ -568,6 +627,88 @@ export function ServiceOfferContractDetailPage() {
                   <StatLine label="Organization id" value={String(orgQ.data.id)} />
                 </>
               ) : null}
+            </DetailCard>
+          </div>
+
+          <div className="w-full min-w-0">
+            <DetailCard
+              title={bundledOfferIds.length > 1 ? "Service offers" : "Service offer"}
+              description="Catalog services included on this contract (billing lines use each offer's price)."
+              detailLink={
+                bundledOfferIds.length === 1
+                  ? {
+                      to: adminServiceOfferDetailPath(bundledOfferIds[0]),
+                      label: "View service",
+                    }
+                  : bundledOfferIds.length > 1
+                    ? {
+                        to: adminServiceOfferDetailPath(bundledOfferIds[0]),
+                        label: "Open first in catalog",
+                      }
+                    : null
+              }
+              isLoading={anyBriefLoading}
+              error={firstBriefError instanceof Error ? firstBriefError : null}
+              onRetry={() => void Promise.all(serviceBriefQueries.map((q) => q.refetch()))}
+            >
+              {bundledOfferIds.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No service offers linked to this contract.
+                </p>
+              ) : (
+                <div
+                  className={cn(
+                    "grid w-full gap-4",
+                    bundledOfferIds.length === 1 ? "grid-cols-1" : "sm:grid-cols-2 xl:grid-cols-3",
+                  )}
+                >
+                  {serviceBriefQueries.map((q, offerIndex) => {
+                    const id = bundledOfferIds[offerIndex];
+                    if (q.isError) {
+                      return (
+                        <div
+                          key={id}
+                          className="min-w-0 rounded-lg border border-destructive/40 bg-background p-4"
+                        >
+                          <p className="text-sm text-destructive">Could not load offer #{id}.</p>
+                        </div>
+                      );
+                    }
+                    if (!q.data) {
+                      return (
+                        <Skeleton key={id} className="h-52 min-w-0 w-full rounded-lg" />
+                      );
+                    }
+                    const d = q.data;
+                    return (
+                      <div
+                        key={id}
+                        className="flex min-h-0 min-w-0 flex-col rounded-lg border border-border bg-muted/30"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border bg-background px-3 py-2.5 sm:px-4 sm:py-3">
+                          <p className="min-w-0 break-words text-base font-semibold leading-snug text-foreground">
+                            {d.serviceName}
+                          </p>
+                          <Link
+                            to={adminServiceOfferDetailPath(id)}
+                            className="shrink-0 text-xs font-medium text-primary hover:underline"
+                          >
+                            View in catalog
+                          </Link>
+                        </div>
+                        <div className="min-w-0 flex-1 px-3 pb-1 pt-2 sm:px-4">
+                          <StatLine label="Offer id" value={String(id)} />
+                          <StatLine label="Code" value={d.serviceCode} />
+                          <StatLine label="Price" value={thb.format(d.standardPriceThb)} />
+                          <StatLine label="Billing" value={String(d.billingCycle)} />
+                          <StatLine label="Status" value={String(d.status)} />
+                          <StatLine label="Unit" value={formatOptional(d.unitOfMeasurement)} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </DetailCard>
           </div>
 
@@ -639,11 +780,9 @@ export function ServiceOfferContractDetailPage() {
                   Could not load form template metadata. Saved values are still
                   shown when available.
                 </p>
-              ) : frmQ.data?.inputs?.length ? (
+              ) : sortedAdditionalFormInputs.length ? (
                 <div className="space-y-3">
-                  {[...frmQ.data.inputs]
-                    .sort((a, b) => a.displayOrder - b.displayOrder)
-                    .map((input) => {
+                  {sortedAdditionalFormInputs.map((input) => {
                       const answer =
                         contractQ.data.additionalFormValues?.find(
                           (v) =>
@@ -658,9 +797,9 @@ export function ServiceOfferContractDetailPage() {
                           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                             {input.label || input.fieldName}
                           </p>
-                          <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
-                            {displayAdditionalValue(input, answer)}
-                          </p>
+                          <div className="mt-1 text-sm text-foreground">
+                            {renderAdditionalFormAnswer(input, answer)}
+                          </div>
                         </div>
                       );
                     })}
@@ -689,7 +828,7 @@ export function ServiceOfferContractDetailPage() {
               title: "Contract duplicated",
               description: `Opened contract #${created.id}.`,
             });
-            navigate(`/service-offer/${serviceOfferId}/contracts/${created.id}`);
+            navigate(`/contracts/${created.id}`);
           } catch (e: unknown) {
             showToast.error({
               title: "Could not duplicate contract",

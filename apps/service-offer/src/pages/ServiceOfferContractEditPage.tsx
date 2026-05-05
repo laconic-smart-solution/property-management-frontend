@@ -2,6 +2,7 @@ import {
   additionalFormDefaultValues,
   createContractApis,
   DynamicAdditionalFormSection,
+  getFrmFormRevisionKey,
   serviceContractBaseSchema,
   SERVICE_CONTRACT_BILLING_CYCLES,
   SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES,
@@ -39,6 +40,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
 import { ContractEntityCombobox } from "@service-offer/features/contracts/ContractEntityCombobox";
 import { LilyUserCombobox } from "@service-offer/features/contracts/LilyUserCombobox";
+import { ServiceOffersMultiCombobox } from "@service-offer/features/contracts/ServiceOffersMultiCombobox";
 
 function billingCycleLabel(c: string): string {
   return c
@@ -102,15 +104,16 @@ function collectAdditionalFormValues(
 
 function toUpdateContractBody(
   v: ServiceContractBaseFormValues,
-  serviceOfferId: number,
   submittedByUserId?: number,
   additionalFormValues?: Array<{ inputId: number; value?: string | null }>,
 ): ServiceContractUpdateBody {
   const hasEntity =
     v.entityType != null && v.entityId != null && v.entityId > 0;
+  const ids = v.serviceIds ?? [];
   return {
     customerUserId: v.customerUserId,
-    serviceId: serviceOfferId,
+    serviceIds: ids,
+    ...(ids.length > 0 ? { serviceId: ids[0] } : {}),
     ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
@@ -145,7 +148,7 @@ export function ServiceOfferContractEditPage() {
   const buildDefaults = useMemo(
     () => (): ServiceContractBaseFormValues => ({
       customerUserId: 0,
-      serviceId: serviceOfferId ?? 0,
+      serviceIds: serviceOfferId != null ? [serviceOfferId] : [],
       entityType: undefined,
       entityId: undefined,
       contractStartDate: "",
@@ -246,11 +249,21 @@ export function ServiceOfferContractEditPage() {
         .filter((row) => row.fieldName?.trim())
         .map((row) => [row.fieldName as string, row.valueText ?? ""]),
     );
+    const apiIds = contractQ.data.serviceIds?.filter((x) => x > 0) ?? [];
+    const resolvedServiceIds =
+      apiIds.length > 0
+        ? apiIds
+        : contractQ.data.serviceId != null && contractQ.data.serviceId > 0
+          ? [contractQ.data.serviceId]
+          : serviceOfferId != null
+            ? [serviceOfferId]
+            : [];
+
     reset({
       ...buildDefaults(),
       ...dynamicDefaults,
       customerUserId: contractQ.data.customerUserId ?? 0,
-      serviceId: contractQ.data.serviceId ?? serviceOfferId ?? 0,
+      serviceIds: resolvedServiceIds,
       entityType: normalizedEntityType,
       entityId: hasEntity ? rawEid : undefined,
       contractStartDate: contractQ.data.contractStartDate ?? "",
@@ -264,15 +277,15 @@ export function ServiceOfferContractEditPage() {
     });
   }, [buildDefaults, contractQ.data, reset, serviceOfferId]);
 
-  const lastMergedFrmId = useRef<number | null>(null);
+  const lastMergedFrmKey = useRef<string | null>(null);
   useEffect(() => {
     if (!frmTemplate?.id) {
-      lastMergedFrmId.current = null;
+      lastMergedFrmKey.current = null;
       return;
     }
-    const fid = frmTemplate.id;
-    if (lastMergedFrmId.current === fid) return;
-    lastMergedFrmId.current = fid;
+    const key = getFrmFormRevisionKey(frmTemplate);
+    if (lastMergedFrmKey.current === key) return;
+    lastMergedFrmKey.current = key;
     const dyn = additionalFormDefaultValues(frmTemplate);
     const cur = form.getValues();
     reset(
@@ -294,10 +307,10 @@ export function ServiceOfferContractEditPage() {
         const rows = collectAdditionalFormValues(frmTemplate, values);
         await updateMut.mutateAsync({
           id: contractId,
-          body: toUpdateContractBody(values, serviceOfferId, submittedByUserId, rows),
+          body: toUpdateContractBody(values, submittedByUserId, rows),
         });
         showToast.success({ title: "Contract updated" });
-        navigate(`/service-offer/${serviceOfferId}/contracts/${contractId}`, { replace: true });
+        navigate(`/contracts/${contractId}`, { replace: true });
       } catch (e) {
         showToast.error({
           title: "Could not update contract",
@@ -358,9 +371,8 @@ export function ServiceOfferContractEditPage() {
     <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
       <PageHeader
         breadcrumbs={[
-          { label: "Service offers", to: "/service-offer" },
-          { label: "Service", to: `/service-offer/${serviceOfferId}` },
-          { label: `Contract #${contractId}`, to: `/service-offer/${serviceOfferId}/contracts/${contractId}` },
+          { label: "Contracts & agreements", to: "/contracts" },
+          { label: `Contract #${contractId}`, to: `/contracts/${contractId}` },
           { label: "Edit" },
         ]}
         title={`Edit contract #${contractId}`}
@@ -372,8 +384,22 @@ export function ServiceOfferContractEditPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               control={form.control}
-              name="serviceId"
-              render={({ field }) => <input type="hidden" value={field.value ?? serviceOfferId} readOnly />}
+              name="serviceIds"
+              render={({ field }) => (
+                <FormItem className="sm:col-span-2">
+                  <FormLabel className="text-foreground">
+                    Services <span className="text-destructive">*</span>
+                  </FormLabel>
+                  <FormControl>
+                    <ServiceOffersMultiCombobox
+                      value={Array.isArray(field.value) ? field.value : []}
+                      onChange={(ids) => field.onChange(ids)}
+                      invalid={Boolean(form.formState.errors.serviceIds)}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
             />
             <FormField
               control={form.control}
@@ -489,7 +515,7 @@ export function ServiceOfferContractEditPage() {
               )}
             </Button>
             <Button type="button" variant="outline" asChild>
-              <Link to={`/service-offer/${serviceOfferId}/contracts/${contractId}`}>Cancel</Link>
+              <Link to={`/contracts/${contractId}`}>Cancel</Link>
             </Button>
           </div>
         </form>

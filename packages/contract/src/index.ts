@@ -22,6 +22,7 @@ export {
 export { additionalFormDefaultValues } from "./lib/contract-defaults";
 export { contractQueryKeys } from "./lib/contract-query-keys";
 export { frmFormToDynamicFields, frmInputToDynamicField } from "./lib/frm-form-to-dynamic-fields";
+export { getFrmFormRevisionKey } from "./lib/frm-form-revision";
 export { unwrapLilyFrmData } from "./lib/unwrap-envelope";
 export {
   SERVICE_CONTRACT_BILLING_CYCLES,

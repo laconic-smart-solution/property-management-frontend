@@ -17,6 +17,8 @@ export type FrmInputDto = {
   displayOrder: number;
   required: boolean;
   placeholder: string | null;
+  /** Template prefill shown when the form is opened (e.g. rich HTML). */
+  defaultValue?: string | null;
   options: FrmOptionDto[];
 };
 
@@ -25,6 +27,8 @@ export type FrmFormDto = {
   id: number;
   name: string;
   organizationId?: number | null;
+  createdAt?: string;
+  updatedAt?: string;
   inputs: FrmInputDto[];
 };
 
@@ -36,6 +40,8 @@ export type FrmFormInputUpsert = {
   displayOrder: number;
   required: boolean;
   placeholder: string | null;
+  /** Optional prefill stored on the template. */
+  defaultValue?: string | null;
   options: Array<{
     label: string;
     value: string;
@@ -94,6 +100,8 @@ export type ServiceContractDto = {
   updatedAt?: string;
   customerUserId: number;
   serviceId?: number | null;
+  /** Ordered bundled offers (`service_contract_service`); empty/absent ⇒ fall back to {@link serviceId}. */
+  serviceIds?: number[];
   /** When set with {@link entityId}, ties the contract to a property entity (e.g. unit). */
   entityType?: ServiceContractEntityType | string | null;
   entityId?: number | null;
@@ -138,6 +146,8 @@ export type ServiceContractPageRequest = {
 export type ServiceContractCreateBody = {
   organizationId?: number;
   customerUserId: number;
+  /** Preferred: bundle one or more offers in UI order; legacy clients may send only {@link serviceId}. */
+  serviceIds?: number[];
   serviceId?: number | null;
   entityType?: ServiceContractEntityType | string | null;
   entityId?: number | null;

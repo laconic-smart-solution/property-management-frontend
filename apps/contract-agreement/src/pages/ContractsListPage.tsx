@@ -1,0 +1,454 @@
+import {
+  createContractApis,
+  useServiceContractsPageableQuery,
+  type ServiceContractDto,
+} from "@repo/contract";
+import { usePagination } from "@repo/hooks";
+import { Button, EmptyState, Input } from "@repo/ui";
+import { useQueries } from "@tanstack/react-query";
+import { FileSignature, Loader2, Plus, RefreshCw } from "lucide-react";
+import type { MouseEvent } from "react";
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { PageHeader } from "@contract-agreement/components/PageHeader";
+import { cn } from "@contract-agreement/lib/cn";
+import { getLilyUserById } from "@contract-agreement/shared/api/lily-users-api";
+import { getSvoServiceOfferById } from "@contract-agreement/shared/api/svo-service-offer-get-api";
+import type { LilyUserDto } from "@contract-agreement/shared/types/lily-user.types";
+import {
+  contractLinkedEntityDetailPath,
+  lilyServiceContractAdminDetailPath,
+  serviceOfferDetailPath,
+  tenantCustomerDetailPath,
+} from "@contract-agreement/shared/lib/admin-shell-paths";
+
+function formatDate(iso: string | undefined): string {
+  if (!iso?.trim()) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString();
+}
+
+function displayUserFullName(u: LilyUserDto): string {
+  const firstName = u.firstName?.trim() ?? "";
+  const lastName = u.lastName?.trim() ?? "";
+  const full = `${firstName} ${lastName}`.trim();
+  if (full.length > 0) return full;
+  if (u.email?.trim()) return u.email.trim();
+  const un = u.username?.trim();
+  if (un) return un;
+  return `Customer #${u.id}`;
+}
+
+function serviceIdsForRow(r: ServiceContractDto): number[] {
+  const fromMulti = Array.isArray(r.serviceIds) ? r.serviceIds.filter((id) => id > 0) : [];
+  if (fromMulti.length > 0) return fromMulti;
+  if (r.serviceId != null && r.serviceId > 0) return [r.serviceId];
+  return [];
+}
+
+/** Stop row-level navigation when a nested link handles the click */
+function swallowRowNav(e: MouseEvent<HTMLAnchorElement>): void {
+  e.stopPropagation();
+}
+
+export function ContractsListPage() {
+  const navigate = useNavigate();
+  const { page, pageSize, setPage, setPageSize } = usePagination({
+    defaultPage: 1,
+    defaultPageSize: 10,
+    maxPageSize: 500,
+  });
+
+  const [customerUserIdFilter, setCustomerUserIdFilter] = useState("");
+
+  const filter = useMemo(() => {
+    const t = customerUserIdFilter.trim();
+    if (!/^\d+$/.test(t)) return {};
+    const id = Number(t);
+    if (!Number.isFinite(id) || id < 1) return {};
+    return { customerUserId: id };
+  }, [customerUserIdFilter]);
+
+  const pageRequest = useMemo(
+    () => ({
+      pageNumber: page,
+      pageSize,
+      sortBy: "updatedAt",
+      sortOrder: "DESC" as const,
+      filter,
+    }),
+    [page, pageSize, filter],
+  );
+
+  const apis = useMemo(() => createContractApis(), []);
+  const listQ = useServiceContractsPageableQuery(apis, pageRequest);
+
+  const rows = listQ.data?.items ?? [];
+  const meta = listQ.data?.meta;
+  const totalPages = Math.max(1, Number(meta?.totalPages ?? 1));
+  const totalCount = Number(meta?.totalElements ?? rows.length);
+
+  const listReady = listQ.isSuccess && rows.length > 0;
+
+  const customerIds = useMemo(() => {
+    const s = new Set<number>();
+    for (const r of rows) {
+      if (typeof r.customerUserId === "number" && r.customerUserId > 0) {
+        s.add(r.customerUserId);
+      }
+    }
+    return [...s];
+  }, [rows]);
+
+  const offerIds = useMemo(() => {
+    const s = new Set<number>();
+    for (const r of rows) {
+      for (const id of serviceIdsForRow(r)) {
+        s.add(id);
+      }
+    }
+    return [...s];
+  }, [rows]);
+
+  const userQueries = useQueries({
+    queries: customerIds.map((id) => ({
+      queryKey: ["contract-agreement", "lily-user", id] as const,
+      queryFn: () => getLilyUserById(id),
+      staleTime: 5 * 60_000,
+      enabled: listReady,
+    })),
+  });
+
+  const offerQueries = useQueries({
+    queries: offerIds.map((id) => ({
+      queryKey: ["contract-agreement", "svo-offer-summary", id] as const,
+      queryFn: () => getSvoServiceOfferById(id),
+      staleTime: 5 * 60_000,
+      enabled: listReady && offerIds.length > 0,
+    })),
+  });
+
+  const userNameById = useMemo(() => {
+    const m = new Map<number, string>();
+    for (let i = 0; i < customerIds.length; i++) {
+      const id = customerIds[i]!;
+      const row = userQueries[i]?.data;
+      if (row) m.set(id, displayUserFullName(row));
+    }
+    return m;
+  }, [customerIds, userQueries]);
+
+  const offerLabelById = useMemo(() => {
+    const m = new Map<number, string>();
+    for (let i = 0; i < offerIds.length; i++) {
+      const id = offerIds[i]!;
+      const row = offerQueries[i]?.data;
+      if (row) {
+        const name = row.serviceName?.trim();
+        const code = row.serviceCode?.trim();
+        m.set(
+          id,
+          name?.length
+            ? code
+              ? `${name} (${code})`
+              : name
+            : `Service #${id}`,
+        );
+      }
+    }
+    return m;
+  }, [offerIds, offerQueries]);
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
+      <PageHeader
+        title="Contracts & agreements"
+        description="Service contracts from Lily (POST /service-contracts/pageable)."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={() => navigate("holding-deposits", { relative: "path" })}
+            >
+              <FileSignature className="size-4" />
+              Holding Deposit Agreements
+            </Button>
+            <Button
+              type="button"
+              className="gap-2"
+              onClick={() => navigate("new", { relative: "path" })}
+            >
+              <Plus className="size-4" />
+              New Contract
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="relative max-w-xs flex-1">
+          <label htmlFor="ca-customer-filter" className="mb-1 block text-sm text-muted-foreground">
+            Filter by customer user id
+          </label>
+          <Input
+            id="ca-customer-filter"
+            value={customerUserIdFilter}
+            onChange={(e) => {
+              setCustomerUserIdFilter(e.target.value);
+              setPage(1);
+            }}
+            placeholder="e.g. 42"
+            inputMode="numeric"
+            className="font-mono"
+            aria-label="Filter by customer user id"
+          />
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          disabled={listQ.isFetching}
+          onClick={() => void listQ.refetch()}
+          aria-label="Reload contracts"
+        >
+          <RefreshCw className={`size-3.5 ${listQ.isFetching ? "animate-spin" : ""}`} aria-hidden />
+          Refresh
+        </Button>
+      </div>
+
+      {listQ.isError ? (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">
+          <p className="font-medium text-destructive">Could not load contracts.</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-2"
+            onClick={() => void listQ.refetch()}
+          >
+            Try again
+          </Button>
+        </div>
+      ) : listQ.isLoading ? (
+        <p className="text-sm text-muted-foreground">Loading contracts…</p>
+      ) : rows.length === 0 ? (
+        <EmptyState
+          title={customerUserIdFilter.trim() ? "No matching contracts" : "No contracts yet"}
+          description={
+            customerUserIdFilter.trim()
+              ? "Try clearing the customer user filter or use a different id."
+              : "Create a contract or adjust org access if the list should show data."
+          }
+        />
+      ) : (
+        <div className="space-y-4">
+          <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white shadow-sm">
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead className="border-b border-stone-200 bg-stone-50/80">
+                <tr>
+                  <th className="px-3 py-2 font-medium">ID</th>
+                  <th className="px-3 py-2 font-medium">Customer</th>
+                  <th className="px-3 py-2 font-medium">Services</th>
+                  <th className="px-3 py-2 font-medium">Entity</th>
+                  <th className="px-3 py-2 font-medium">Period</th>
+                  <th className="px-3 py-2 font-medium">Billing</th>
+                  <th className="px-3 py-2 font-medium">Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r: ServiceContractDto) => {
+                  const cid = typeof r.customerUserId === "number" ? r.customerUserId : 0;
+                  const serviceIdsUi = serviceIdsForRow(r);
+
+                  const userLabel =
+                    cid > 0 ? (userNameById.get(cid) ?? undefined) : undefined;
+                  const customerQueryIdx = cid > 0 ? customerIds.indexOf(cid) : -1;
+                  const customerBusy =
+                    customerQueryIdx >= 0 ? userQueries[customerQueryIdx]?.isLoading === true : false;
+
+                  const allServiceLabels =
+                    serviceIdsUi.length > 0
+                      ? serviceIdsUi
+                          .map((sid) =>
+                            sid > 0 ? (offerLabelById.get(sid) ?? `#${sid}`) : `${sid}`,
+                          )
+                          .join(" · ")
+                      : "";
+
+                  const entityPath = contractLinkedEntityDetailPath(r.entityType, r.entityId);
+
+                  return (
+                    <tr
+                      key={r.id}
+                      onClick={() => navigate(lilyServiceContractAdminDetailPath(r.id))}
+                      aria-label={`Open service contract ${r.id}`}
+                      className={cn(
+                        "cursor-pointer border-b border-stone-100 transition-colors last:border-0 hover:bg-stone-50/90 dark:hover:bg-stone-950/40",
+                      )}
+                    >
+                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{r.id}</td>
+                      <td className="max-w-[15rem] px-3 py-2 align-top">
+                        {cid < 1 ? (
+                          <span className="text-muted-foreground">—</span>
+                        ) : customerBusy && !userLabel ? (
+                          <span className="text-muted-foreground inline-flex items-center gap-2">
+                            <Loader2 className="size-4 animate-spin" aria-hidden />
+                            …
+                          </span>
+                        ) : (
+                          <Link
+                            to={tenantCustomerDetailPath(cid)}
+                            onClick={(e) => swallowRowNav(e)}
+                            className="text-foreground hover:text-primary block max-w-full truncate font-medium underline-offset-2 hover:underline"
+                            title={userLabel ? `${userLabel} (id ${cid})` : `Customer #${cid}`}
+                          >
+
+                            {userLabel ?? `Customer #${cid}`}
+                          </Link>
+                        )}
+                      </td>
+                      <td className="max-w-[min(420px,calc(100vw-420px))] px-3 py-2 align-top">
+                        {serviceIdsUi.length === 0 ? (
+                          <span className="text-muted-foreground">—</span>
+                        ) : (
+                          <div className="min-w-0 max-w-xl">
+                            <div
+                              className="flex flex-wrap items-baseline gap-x-2 gap-y-1"
+                              title={allServiceLabels || undefined}
+                            >
+                              {serviceIdsUi.map((sid, idx) => {
+                                const offerIdx = sid > 0 ? offerIds.indexOf(sid) : -1;
+                                const loading =
+                                  offerIdx >= 0 &&
+                                  offerQueries[offerIdx]?.isLoading === true &&
+                                  !offerLabelById.has(sid);
+                                const label =
+                                  sid > 0 ? (offerLabelById.get(sid) ?? `Service #${sid}`) : "—";
+
+                                return (
+                                  <span key={`${r.id}-${sid}-${idx}`} className="inline-flex max-w-full">
+                                    {idx > 0 ? (
+                                      <span
+                                        className="text-muted-foreground mx-0.5 select-none"
+                                        aria-hidden
+                                      >
+                                        ·
+                                      </span>
+                                    ) : null}
+                                    {sid < 1 ? (
+                                      <span className="text-muted-foreground">—</span>
+                                    ) : loading ? (
+                                      <span className="text-muted-foreground inline-flex items-center gap-1 pr-2">
+                                        <Loader2 className="size-3 animate-spin shrink-0" aria-hidden />
+                                        <span className="truncate font-mono text-xs">#{sid}</span>
+                                      </span>
+                                    ) : (
+                                      <Link
+                                        to={serviceOfferDetailPath(sid)}
+                                        title={offerLabelById.get(sid) ?? `Service #${sid}`}
+                                        onClick={(e) => swallowRowNav(e)}
+                                        className="text-primary hover:text-primary/90 hover:underline truncate max-w-[14rem]"
+                                      >
+                                        {label}
+                                      </Link>
+                                    )}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </td>
+                      <td className="max-w-[12rem] whitespace-normal px-3 py-2 align-top text-xs">
+                        {r.entityType ? (
+                          entityPath ? (
+                            <Link
+                              to={entityPath}
+                              onClick={(e) => swallowRowNav(e)}
+                              className="text-primary hover:text-primary/90 underline-offset-2 hover:underline"
+                              title={`Open ${String(r.entityType).trim()} detail`}
+                            >
+                              <span className="font-medium">{r.entityType}</span>
+                              {r.entityId != null ? (
+                                <span className="text-muted-foreground"> #{r.entityId}</span>
+                              ) : null}
+                            </Link>
+                          ) : (
+                            <span>
+                              {r.entityType}
+                              {r.entityId != null ? (
+                                <span className="text-muted-foreground"> #{r.entityId}</span>
+                              ) : null}
+                            </span>
+                          )
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 align-top text-xs text-muted-foreground">
+                        {formatDate(r.contractStartDate)} → {formatDate(r.contractEndDate)}
+                      </td>
+                      <td className="px-3 py-2 align-top text-xs">{r.billingCycle}</td>
+                      <td className="whitespace-nowrap px-3 py-2 align-top text-xs text-muted-foreground">
+                        {formatDate(r.updatedAt)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              Page {page} of {totalPages}
+              {totalCount > 0 ? ` · ${totalCount} total` : null}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="ca-page-size" className="text-sm text-muted-foreground">
+                Rows
+              </label>
+              <select
+                id="ca-page-size"
+                className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+              >
+                {[10, 20, 50].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page <= 1 || listQ.isFetching}
+                onClick={() => setPage(page - 1)}
+              >
+                Previous
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages || listQ.isFetching}
+                onClick={() => setPage(page + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

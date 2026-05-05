@@ -1,12 +1,11 @@
 import { getAccessToken, readSessionFromCookies } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
 import { DocumentManager } from "@repo/document-manager";
-import { Button, ConfirmAlertModal, ErrorState, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
+import { Button, ConfirmAlertModal, ErrorState } from "@repo/ui";
 import { Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
-import { ServiceOfferContractTab } from "@service-offer/features/contracts/ServiceOfferContractTab";
 import { useSvoDeleteServiceOffer, useSvoServiceOffer } from "@service-offer/shared/queries/svo-service-offer.query";
 
 const BILLING_LABEL: Record<string, string> = {
@@ -215,41 +214,18 @@ export function ServiceOfferDetailPage() {
           </dl>
         </div>
 
-        <Tabs defaultValue="documents" className="w-full">
-          <TabsList className="inline-flex h-auto w-full max-w-md justify-start gap-1 rounded-lg border border-border bg-muted/40 p-1 sm:w-auto">
-            <TabsTrigger
-              value="documents"
-              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
-            >
-              Documents
-            </TabsTrigger>
-            <TabsTrigger
-              value="contract"
-              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
-            >
-              Contract
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="documents" className="mt-4 focus-visible:ring-0">
-            <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
-              <DocumentManager
-                entityType="SERVICE_OFFER"
-                entityId={numericId}
-                title="Service documents"
-                uploadedBy={documentUploadedBy}
-                prtyApiOrigin={appEnv.prtyApiOrigin}
-                getAccessToken={() => getAccessToken() ?? undefined}
-                paginationPageParam="svoDocPage"
-                paginationPageSizeParam="svoDocPageSize"
-              />
-            </div>
-          </TabsContent>
-          <TabsContent value="contract" className="mt-4 focus-visible:ring-0">
-            <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
-              <ServiceOfferContractTab serviceOfferId={numericId} />
-            </div>
-          </TabsContent>
-        </Tabs>
+        <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
+          <DocumentManager
+            entityType="SERVICE_OFFER"
+            entityId={numericId}
+            title="Service documents"
+            uploadedBy={documentUploadedBy}
+            prtyApiOrigin={appEnv.prtyApiOrigin}
+            getAccessToken={() => getAccessToken() ?? undefined}
+            paginationPageParam="svoDocPage"
+            paginationPageSizeParam="svoDocPageSize"
+          />
+        </div>
       </div>
 
       <ConfirmAlertModal

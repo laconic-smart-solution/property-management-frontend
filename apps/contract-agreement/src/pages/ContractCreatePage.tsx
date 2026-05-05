@@ -1,0 +1,642 @@
+import {
+  additionalFormDefaultValues,
+  createContractApis,
+  DynamicAdditionalFormSection,
+  SERVICE_CONTRACT_BILLING_CYCLES,
+  SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES,
+  serviceContractBaseSchema,
+  useCreateServiceContractMutation,
+  useFrmFormQuery,
+  useFrmFormsQuery,
+  type ServiceContractBaseFormValues,
+  type ServiceContractCreateBody,
+  type ServiceContractPropertyEntityType,
+} from "@repo/contract";
+import { readSessionFromCookies } from "@repo/auth-shared";
+import {
+  Button,
+  Form,
+  FormCheckbox,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  FormSelect,
+  FormTextInput,
+  showToast,
+  useForm,
+  zodResolver,
+  type Resolver,
+} from "@repo/ui";
+import { ArrowLeft, ArrowRight, Check, Loader2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useWatch } from "react-hook-form";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { PageHeader } from "@contract-agreement/components/PageHeader";
+import { ContractEntityCombobox } from "@contract-agreement/features/contracts/ContractEntityCombobox";
+import { LilyUserCombobox } from "@contract-agreement/features/contracts/LilyUserCombobox";
+import { ServiceOffersMultiCombobox } from "@contract-agreement/features/contracts/ServiceOffersMultiCombobox";
+
+function billingCycleLabel(c: string): string {
+  return c
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (x) => x.toUpperCase());
+}
+
+const PROPERTY_ENTITY_LABEL: Record<ServiceContractPropertyEntityType, string> = {
+  PROJECT: "Project",
+  BUILDING: "Building",
+  FLOOR: "Floor",
+  UNIT: "Unit",
+};
+
+function isPropertyEntityType(s: unknown): s is ServiceContractPropertyEntityType {
+  return s === "PROJECT" || s === "BUILDING" || s === "FLOOR" || s === "UNIT";
+}
+
+function toCreateContractBody(
+  v: ServiceContractBaseFormValues,
+  submittedByUserId?: number,
+  additionalFormValues?: Array<{ inputId: number; value?: string | null }>,
+): ServiceContractCreateBody {
+  const hasEntity =
+    v.entityType != null && v.entityId != null && v.entityId > 0;
+  return {
+    customerUserId: v.customerUserId,
+    serviceIds: v.serviceIds,
+    serviceId: v.serviceIds.length > 0 ? v.serviceIds[0] : undefined,
+    ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
+    contractStartDate: v.contractStartDate,
+    contractEndDate: v.contractEndDate,
+    invoiceDueDate: v.invoiceDueDate,
+    renew: v.renew,
+    billingCycle: v.billingCycle,
+    cancellationNoticePeriod: v.cancellationNoticePeriod,
+    additionalFormId: v.additionalFormId ?? null,
+    submittedByUserId,
+    additionalFormValues,
+  };
+}
+
+function toSubmissionValue(raw: unknown): string | null {
+  if (raw == null) {
+    return null;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (typeof raw === "number" || typeof raw === "boolean") {
+    return String(raw);
+  }
+  if (Array.isArray(raw)) {
+    return raw.length > 0 ? raw.join(", ") : null;
+  }
+  return JSON.stringify(raw);
+}
+
+function collectAdditionalFormValues(
+  frmForm: { inputs?: Array<{ id?: number; fieldName: string }> } | null,
+  values: ServiceContractBaseFormValues,
+): Array<{ inputId: number; value?: string | null }> {
+  if (!frmForm?.inputs?.length) {
+    return [];
+  }
+  const rows: Array<{ inputId: number; value?: string | null }> = [];
+  for (const input of frmForm.inputs) {
+    if (input.id == null) {
+      continue;
+    }
+    const rawValue = (values as Record<string, unknown>)[input.fieldName];
+    const value = toSubmissionValue(rawValue);
+    rows.push({ inputId: input.id, value });
+  }
+  return rows;
+}
+
+function parsePositiveIntParam(raw: string | null): number | null {
+  if (raw == null || raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Fields validated before showing the optional additional-form step. */
+const STEP1_FIELD_NAMES: (keyof ServiceContractBaseFormValues)[] = [
+  "customerUserId",
+  "serviceIds",
+  "billingCycle",
+  "entityType",
+  "entityId",
+  "contractStartDate",
+  "contractEndDate",
+  "invoiceDueDate",
+  "cancellationNoticePeriod",
+  "renew",
+];
+
+export function ContractCreatePage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const presetServiceId = parsePositiveIntParam(searchParams.get("serviceId"));
+
+  const apis = useMemo(() => createContractApis(), []);
+  const formsQ = useFrmFormsQuery(apis);
+  const createMut = useCreateServiceContractMutation(apis);
+
+  const [wizardStep, setWizardStep] = useState<1 | 2>(1);
+
+  const formOptions = useMemo(
+    () =>
+      (formsQ.data ?? []).map((f) => ({
+        value: String(f.id),
+        label: f.name,
+      })),
+    [formsQ.data],
+  );
+
+  const billingOptions = useMemo(
+    () =>
+      SERVICE_CONTRACT_BILLING_CYCLES.map((v) => ({
+        value: v,
+        label: billingCycleLabel(v),
+      })),
+    [],
+  );
+
+  const buildDefaults = useMemo(
+    () => (): ServiceContractBaseFormValues => ({
+      customerUserId: 0,
+      serviceIds: [],
+      entityType: undefined,
+      entityId: undefined,
+      contractStartDate: "",
+      contractEndDate: "",
+      invoiceDueDate: "",
+      renew: true,
+      billingCycle: "MONTHLY",
+      cancellationNoticePeriod: 30,
+      additionalFormId: null,
+      ...additionalFormDefaultValues(null),
+    }),
+    [],
+  );
+
+  const form = useForm<ServiceContractBaseFormValues>({
+    defaultValues: buildDefaults(),
+    resolver: zodResolver(
+      serviceContractBaseSchema,
+    ) as unknown as Resolver<ServiceContractBaseFormValues>,
+    mode: "onBlur",
+  });
+
+  const presetServiceApplied = useRef<number | null>(null);
+  useEffect(() => {
+    if (presetServiceId == null) {
+      return;
+    }
+    if (presetServiceApplied.current === presetServiceId) {
+      return;
+    }
+    presetServiceApplied.current = presetServiceId;
+    form.setValue("serviceIds", [presetServiceId], { shouldDirty: false, shouldValidate: true });
+  }, [presetServiceId, form]);
+
+  const { control, handleSubmit, reset, setValue } = form;
+  const additionalFormId = useWatch({ control, name: "additionalFormId" });
+  const entityTypeWatch = useWatch({ control, name: "entityType" });
+  const prevEntityTypeRef = useRef(entityTypeWatch);
+
+  useEffect(() => {
+    if (prevEntityTypeRef.current !== entityTypeWatch) {
+      setValue("entityId", 0, { shouldValidate: true, shouldDirty: true });
+      prevEntityTypeRef.current = entityTypeWatch;
+    }
+  }, [entityTypeWatch, setValue]);
+
+  const propertyEntityKind: ServiceContractPropertyEntityType = isPropertyEntityType(
+    entityTypeWatch,
+  )
+    ? entityTypeWatch
+    : "PROJECT";
+
+  const entityTypeSelectOptions = useMemo(
+    () => [
+      { value: "", label: "None (optional)" },
+      ...SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES.map((v) => ({
+        value: v,
+        label: PROPERTY_ENTITY_LABEL[v],
+      })),
+    ],
+    [],
+  );
+  const additionalFormIdNum =
+    typeof additionalFormId === "number" && additionalFormId > 0
+      ? additionalFormId
+      : null;
+  const frmQ = useFrmFormQuery(apis, additionalFormIdNum);
+  const frmTemplate =
+    additionalFormIdNum != null && frmQ.data?.id === additionalFormIdNum
+      ? frmQ.data
+      : null;
+  const submittedByUserId = useMemo(() => {
+    const userId = readSessionFromCookies()?.user?.id;
+    return typeof userId === "number" && userId > 0 ? userId : undefined;
+  }, []);
+
+  const [appliedTemplateRevision, setAppliedTemplateRevision] = useState<string | null>(null);
+  const templateRevision = frmTemplate
+    ? `${frmTemplate.id}:${frmTemplate.updatedAt ?? ""}`
+    : null;
+
+  useEffect(() => {
+    if (!frmTemplate?.id || templateRevision == null) {
+      if (appliedTemplateRevision != null) {
+        setAppliedTemplateRevision(null);
+      }
+      return;
+    }
+    if (appliedTemplateRevision === templateRevision) {
+      return;
+    }
+    const dyn = additionalFormDefaultValues(frmTemplate);
+    const cur = form.getValues();
+    reset(
+      {
+        ...cur,
+        ...dyn,
+      },
+      { keepDirtyValues: false },
+    );
+    setAppliedTemplateRevision(templateRevision);
+  }, [frmTemplate, templateRevision, appliedTemplateRevision, form, reset]);
+
+  const renderableFrmTemplate =
+    frmTemplate && appliedTemplateRevision === templateRevision ? frmTemplate : null;
+
+  const totalSteps = 2;
+  const hasAdditionalAnswersStep =
+    additionalFormIdNum != null && renderableFrmTemplate != null;
+
+  /** Template selected but details or prefills not ready for step 2 yet. */
+  const step2TemplateLoading =
+    additionalFormIdNum != null &&
+    !frmQ.isError &&
+    (frmQ.isLoading || frmQ.isFetching || Boolean(frmTemplate && !renderableFrmTemplate));
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [wizardStep]);
+
+  const goNext = async () => {
+    const valid = await form.trigger(STEP1_FIELD_NAMES, { shouldFocus: true });
+    if (!valid) {
+      showToast.error({
+        title: "Review contract details",
+        description: "Fix the highlighted fields before continuing.",
+      });
+      return;
+    }
+    setWizardStep(2);
+  };
+
+  const submitContract = handleSubmit(
+    async (values) => {
+      try {
+        const aid = values.additionalFormId;
+        const tmplForSubmission =
+          typeof aid === "number" && aid > 0 && frmQ.data?.id === aid ? frmQ.data : null;
+        const additionalFormValues = collectAdditionalFormValues(tmplForSubmission, values);
+        await createMut.mutateAsync(
+          toCreateContractBody(values, submittedByUserId, additionalFormValues),
+        );
+        showToast.success({ title: "Contract created" });
+        navigate("/contracts", { replace: true });
+      } catch (e) {
+        showToast.error({
+          title: "Could not create contract",
+          description: e instanceof Error ? e.message : "Unknown error",
+        });
+      }
+    },
+    () => {
+      showToast.error({
+        title: "Check the form",
+        description:
+          "Ensure the optional additional-form answers are valid, or go back and fix contract details.",
+      });
+    },
+  );
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
+      <PageHeader
+        breadcrumbs={[
+          { label: "Contracts & agreements", to: "/contracts" },
+          { label: "New contract" },
+        ]}
+        title="New contract"
+        description="Create a Lily service contract in two steps: core terms first, then any template answers."
+      />
+
+      <nav
+        className="border-border bg-card rounded-xl border p-4 shadow-sm"
+        aria-label={`Step ${wizardStep} of ${totalSteps}`}
+      >
+        <ol className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+          <li className="flex flex-1 items-center gap-3">
+            <div
+              className={
+                wizardStep >= 1
+                  ? "bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+                  : "bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+              }
+              aria-current={wizardStep === 1 ? "step" : undefined}
+            >
+              {wizardStep > 1 ? <Check className="size-4" aria-hidden /> : "1"}
+            </div>
+            <div className="min-w-0">
+              <p className="text-foreground font-medium leading-tight">Contract details</p>
+              <p className="text-muted-foreground text-xs leading-snug">
+                Customer, services, billing, and contract dates, these fields will not be displayed in the contract PDF file.
+              </p>
+            </div>
+          </li>
+          <div
+            className="border-border mx-4 hidden h-px flex-1 border-t border-dashed sm:block"
+            aria-hidden
+          />
+          <li className="flex flex-1 items-center gap-3 sm:justify-end">
+            <div
+              className={
+                wizardStep >= 2
+                  ? "bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+                  : "bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+              }
+              aria-current={wizardStep === 2 ? "step" : undefined}
+            >
+              2
+            </div>
+            <div className="min-w-0">
+              <p className="text-foreground font-medium leading-tight">Additional answers</p>
+              <p className="text-muted-foreground text-xs leading-snug">
+                Choose an optional template, then answer its fields—or skip straight to creation. These answers will be displayed in the contract PDF file.
+              </p>
+            </div>
+          </li>
+        </ol>
+      </nav>
+
+      <Form {...form}>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+          }}
+        >
+          <div className={`grid gap-4 sm:grid-cols-2 ${wizardStep !== 1 ? "hidden" : ""}`}>
+            <FormField
+              control={form.control}
+              name="serviceIds"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-foreground">
+                    Services <span className="text-destructive">*</span>
+                  </FormLabel>
+                  <FormControl>
+                    <ServiceOffersMultiCombobox
+                      value={Array.isArray(field.value) ? field.value : []}
+                      onChange={(ids) => field.onChange(ids)}
+                      invalid={Boolean(form.formState.errors.serviceIds)}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="customerUserId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-foreground">
+                    Customer user <span className="text-destructive">*</span>
+                  </FormLabel>
+                  <FormControl>
+                    <LilyUserCombobox
+                      value={
+                        typeof field.value === "number" && field.value > 0
+                          ? field.value
+                          : null
+                      }
+                      onChange={(id) => field.onChange(id)}
+                      invalid={Boolean(form.formState.errors.customerUserId)}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
+            />
+            <FormSelect
+              form={form}
+              name="billingCycle"
+              label="Billing cycle"
+              options={billingOptions}
+              required
+            />
+            <FormSelect
+              form={form}
+              name="entityType"
+              label="Contract entity type"
+              options={entityTypeSelectOptions}
+            />
+            {entityTypeWatch ? (
+              <FormField
+                control={form.control}
+                name="entityId"
+                render={({ field }) => (
+                  <FormItem className="">
+                    <FormLabel className="text-foreground">
+                      {PROPERTY_ENTITY_LABEL[propertyEntityKind]}{" "}
+                      <span className="text-destructive">*</span>
+                    </FormLabel>
+                    <FormControl>
+                      <ContractEntityCombobox
+                        entityKind={propertyEntityKind}
+                        value={
+                          typeof field.value === "number" && field.value > 0
+                            ? field.value
+                            : null
+                        }
+                        onChange={(id) => field.onChange(id)}
+                        invalid={Boolean(form.formState.errors.entityId)}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs" />
+                  </FormItem>
+                )}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground sm:col-span-2">
+                Optionally link this contract to a project, building, floor, or unit.
+              </p>
+            )}
+
+            <FormTextInput
+              form={form}
+              name="contractStartDate"
+              label="Start date"
+              type="date"
+              required
+            />
+            <FormTextInput
+              form={form}
+              name="contractEndDate"
+              label="End date"
+              type="date"
+              required
+            />
+            <FormTextInput
+              form={form}
+              name="invoiceDueDate"
+              label="Payment due date"
+              type="date"
+              required
+            />
+            <FormTextInput
+              form={form}
+              name="cancellationNoticePeriod"
+              label="Cancellation notice (days)"
+              type="number"
+              inputMode="numeric"
+              required
+              min={0}
+            />
+          </div>
+
+          <div className={wizardStep !== 1 ? "hidden" : ""}>
+            <FormCheckbox form={form} name="renew" label="Renewable contract" />
+          </div>
+
+          {wizardStep === 2 ? (
+            <div className="space-y-4">
+              <div className="border-border bg-muted/25 rounded-xl border p-4 sm:p-5">
+                <p className="text-foreground text-sm font-medium">Template</p>
+                <p className="text-muted-foreground mt-1 text-xs leading-snug">
+                  Pick an optional Lily form template; answer fields appear below when the template loads.
+                </p>
+                <div className="mt-4 max-w-lg">
+                  <FormSelect
+                    form={form}
+                    name="additionalFormId"
+                    label="Additional form template (optional)"
+                    options={formOptions}
+                    placeholder="No additional form"
+                    valueType="number"
+                    disabled={formsQ.isLoading}
+                  />
+                </div>
+                {formsQ.isError ? (
+                  <p className="text-destructive mt-3 text-xs">
+                    Could not load form templates. The list above may stay empty.
+                  </p>
+                ) : null}
+              </div>
+
+              {additionalFormIdNum != null && frmQ.isError ? (
+                <div className="border-border bg-card rounded-xl border border-destructive/30 p-6 text-center">
+                  <p className="text-destructive text-sm font-medium">Could not load this form template.</p>
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    Pick another template above, choose “No additional form”, or go back.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-4"
+                    onClick={() => setWizardStep(1)}
+                  >
+                    Back to details
+                  </Button>
+                </div>
+              ) : step2TemplateLoading ? (
+                <div className="border-border bg-muted/40 rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+                  Loading template fields…
+                </div>
+              ) : hasAdditionalAnswersStep ? (
+                <DynamicAdditionalFormSection
+                  form={form}
+                  frmForm={renderableFrmTemplate}
+                  title="Additional form"
+                  description="These answers are saved with your contract when you create it."
+                />
+              ) : (
+                <div className="border-border bg-muted/30 rounded-xl border border-dashed p-8">
+                  <p className="text-foreground text-center text-sm font-medium">Almost there</p>
+                  <p className="text-muted-foreground mx-auto mt-2 max-w-md text-center text-sm">
+                    Pick a template above to show answer fields here, or create the contract with only core
+                    details.
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          <div className="border-border flex flex-col gap-4 border-t pt-8 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap gap-2">
+              {wizardStep === 2 ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => setWizardStep(1)}
+                    disabled={createMut.isPending}
+                  >
+                    <ArrowLeft className="size-4" aria-hidden />
+                    Back
+                  </Button>
+                  <Button type="button" variant="ghost" asChild>
+                    <Link to="/contracts">Cancel</Link>
+                  </Button>
+                </>
+              ) : (
+                <Button type="button" variant="outline" asChild>
+                  <Link to="/contracts">Cancel</Link>
+                </Button>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2">
+              {wizardStep === 1 ? (
+                <Button type="button" className="min-w-[7.75rem] gap-2" onClick={() => void goNext()}>
+                  Next
+                  <ArrowRight className="size-4" aria-hidden />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  className="min-w-[11rem] gap-2"
+                  disabled={createMut.isPending}
+                  onClick={() => void submitContract()}
+                >
+                  {createMut.isPending ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" aria-hidden />
+                      Creating…
+                    </>
+                  ) : (
+                    <>
+                      Create contract
+                      <Check className="size-4 opacity-90" aria-hidden />
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+          </div>
+        </form>
+      </Form>
+    </div>
+  );
+}

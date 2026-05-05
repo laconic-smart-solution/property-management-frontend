@@ -9,6 +9,7 @@ import { ModuleId, type ModuleId as ModuleSlug } from "./module-ids";
 /**
  * Numeric `RbacModuleDto.id` from Lily ↔ admin-host {@link ModuleId} slug.
  * Align with RBAC catalog (`POST /module/pageable`).
+ * Add e.g. `24: ModuleId.ContractAgreement` when the Contracts & Agreements catalog row exists.
  */
 export const RBAC_MODULE_ID_TO_SLUG: Partial<Record<number, ModuleSlug>> = {
   1: ModuleId.PropertyManagement,
@@ -49,6 +50,8 @@ const API_MODULE_NAME_TO_SLUG: Record<string, ModuleSlug> = {
   core: ModuleId.Core,
   "service offer": ModuleId.ServiceOffer,
   organizations: ModuleId.Organizations,
+  "contracts & agreements": ModuleId.ContractAgreement,
+  "contract & agreement": ModuleId.ContractAgreement,
 };
 
 /** Resolved lazily so this module can load during `module-registry` init (circular import). */
