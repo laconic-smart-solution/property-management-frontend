@@ -140,6 +140,7 @@ export function ContractCreatePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const presetServiceId = parsePositiveIntParam(searchParams.get("serviceId"));
+  const presetCustomerUserId = parsePositiveIntParam(searchParams.get("customerUserId"));
 
   const apis = useMemo(() => createContractApis(), []);
   const formsQ = useFrmFormsQuery(apis);
@@ -202,6 +203,21 @@ export function ContractCreatePage() {
     presetServiceApplied.current = presetServiceId;
     form.setValue("serviceIds", [presetServiceId], { shouldDirty: false, shouldValidate: true });
   }, [presetServiceId, form]);
+
+  const presetCustomerUserApplied = useRef<number | null>(null);
+  useEffect(() => {
+    if (presetCustomerUserId == null) {
+      return;
+    }
+    if (presetCustomerUserApplied.current === presetCustomerUserId) {
+      return;
+    }
+    presetCustomerUserApplied.current = presetCustomerUserId;
+    form.setValue("customerUserId", presetCustomerUserId, {
+      shouldDirty: false,
+      shouldValidate: true,
+    });
+  }, [presetCustomerUserId, form]);
 
   const { control, handleSubmit, reset, setValue } = form;
   const additionalFormId = useWatch({ control, name: "additionalFormId" });

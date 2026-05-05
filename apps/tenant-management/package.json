@@ -18,6 +18,8 @@
     "@repo/auth-ui": "workspace:*",
     "@repo/booking-reservation": "workspace:*",
     "@repo/config": "workspace:*",
+    "@repo/contract": "workspace:*",
+    "@repo/document-manager": "workspace:*",
     "@repo/hooks": "workspace:*",
     "@repo/lease-pdf": "workspace:*",
     "@repo/ui": "workspace:*",

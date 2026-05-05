@@ -3,6 +3,7 @@ export type EntityType =
   | "BUILDING"
   | "PROJECT"
   | "CUSTOMER"
+  | "USER_DOCUMENT"
   | "CONTRACT"
   | "ASSET"
   | "TICKET"

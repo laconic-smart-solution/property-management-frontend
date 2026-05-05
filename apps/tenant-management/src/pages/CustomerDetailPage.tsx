@@ -1,9 +1,28 @@
-import { Button } from "@repo/ui";
-import { Pencil, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { readSessionFromCookies } from "@repo/auth-shared";
+import { DocumentManager } from "@repo/document-manager";
+import { usePagination } from "@repo/hooks";
+import {
+  Button,
+  EmptyState,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@repo/ui";
+import { FileText, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { type MouseEvent, type ReactNode, useMemo, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
+import {
+  createContractApis,
+  useServiceContractsPageableQuery,
+  type ServiceContractDto,
+} from "@repo/contract";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@tenant-management/components/ConfirmAlertDialog";
+import type { Column } from "@tenant-management/components/DataTable";
 import { PageHeader } from "@tenant-management/components/PageHeader";
+import { ServerPagedTable } from "@tenant-management/components/ServerPagedTable";
 import { StatusBadge } from "@tenant-management/components/StatusBadge";
 import { CustomerDrawer } from "@tenant-management/features/customer/components/CustomerDrawer";
 import { cn } from "@tenant-management/lib/cn";
@@ -12,12 +31,29 @@ import {
   useDeleteTnntCustomer,
   useTnntCustomer,
 } from "@tenant-management/shared/queries/tnnt-customer.query";
+import {
+  contractLinkedEntityDetailPath,
+  lilyServiceContractAdminDetailPath,
+  serviceOfferDetailPath,
+} from "@tenant-management/shared/lib/contract-admin-paths";
+import { getSvoServiceOfferById } from "@tenant-management/shared/services/svo-service-offer.service";
 import type {
   CustomerStatusDto,
   CustomerTypeDto,
   PreferredLanguageDto,
   TnntCustomerDto,
 } from "@tenant-management/shared/types/tnnt-api.types";
+
+function swallowRowNav(e: MouseEvent<HTMLAnchorElement>): void {
+  e.stopPropagation();
+}
+
+function serviceIdsForContractRow(r: ServiceContractDto): number[] {
+  const fromMulti = Array.isArray(r.serviceIds) ? r.serviceIds.filter((id) => id > 0) : [];
+  if (fromMulti.length > 0) return fromMulti;
+  if (r.serviceId != null && r.serviceId > 0) return [r.serviceId];
+  return [];
+}
 
 function formatOptional(value: string | null | undefined): string {
   const t = (value ?? "").trim();
@@ -72,6 +108,13 @@ function formatInstant(iso: string | undefined): string {
     dateStyle: "medium",
     timeStyle: "short",
   });
+}
+
+function formatDateOnly(iso: string | undefined): string {
+  if (!iso?.trim()) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString();
 }
 
 function enableLabel(v: number | undefined): string {
@@ -130,6 +173,15 @@ function ProfileSection({
   );
 }
 
+/** Lily user id attached to documents (`USER_DOCUMENT`). */
+function userDocumentEntityId(c: TnntCustomerDto): number | null {
+  const a = c.userAccountId;
+  if (a != null && a > 0) return a;
+  const u = c.userId;
+  if (u != null && u > 0) return u;
+  return null;
+}
+
 export function CustomerDetailPage() {
   const { customerId: customerIdParam = "" } = useParams();
   const customerId = parseRouteId(customerIdParam);
@@ -139,6 +191,225 @@ export function CustomerDetailPage() {
   const deleteCustomer = useDeleteTnntCustomer();
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const { page, pageSize, setPage, setPageSize } = usePagination({
+    defaultPage: 1,
+    defaultPageSize: 10,
+    maxPageSize: 100,
+  });
+
+  const customer = customerQuery.data;
+  const cid = customer?.id;
+  const lilyCustomerUserId =
+    customer?.userId != null && customer.userId > 0 ? customer.userId : null;
+
+  const serviceContractsApis = useMemo(() => createContractApis(), []);
+
+  const serviceContractsPageRequest = useMemo(
+    () => ({
+      pageNumber: page,
+      pageSize,
+      sortBy: "updatedAt",
+      sortOrder: "DESC" as const,
+      filter: lilyCustomerUserId != null ? { customerUserId: lilyCustomerUserId } : {},
+    }),
+    [page, pageSize, lilyCustomerUserId],
+  );
+
+  const serviceContractsQ = useServiceContractsPageableQuery(
+    serviceContractsApis,
+    serviceContractsPageRequest,
+    {
+      enabled: customerQuery.isSuccess && lilyCustomerUserId != null,
+    },
+  );
+
+  const serviceContractsData = serviceContractsQ.data;
+  const offerIds = useMemo(() => {
+    const s = new Set<number>();
+    for (const r of serviceContractsData?.items ?? []) {
+      for (const id of serviceIdsForContractRow(r)) {
+        if (id > 0) s.add(id);
+      }
+    }
+    return [...s];
+  }, [serviceContractsData]);
+
+  const contractsListReady =
+    lilyCustomerUserId != null &&
+    customerQuery.isSuccess &&
+    serviceContractsQ.isSuccess &&
+    (serviceContractsData?.items?.length ?? 0) > 0;
+
+  const offerQueries = useQueries({
+    queries: offerIds.map((id) => ({
+      queryKey: ["tenant-management", "svo-service-offer", id] as const,
+      queryFn: () => getSvoServiceOfferById(id),
+      staleTime: 5 * 60_000,
+      enabled: contractsListReady && offerIds.length > 0,
+    })),
+  });
+
+  const offerLabelById = useMemo(() => {
+    const m = new Map<number, string>();
+    for (let i = 0; i < offerIds.length; i++) {
+      const id = offerIds[i]!;
+      const row = offerQueries[i]?.data;
+      if (row) {
+        const name = row.serviceName?.trim();
+        const code = row.serviceCode?.trim();
+        m.set(
+          id,
+          name?.length ? (code ? `${name} (${code})` : name) : `Service #${id}`,
+        );
+      }
+    }
+    return m;
+  }, [offerIds, offerQueries]);
+
+  const sessionUser = readSessionFromCookies()?.user;
+  const documentUploadedBy = sessionUser?.name ?? sessionUser?.email ?? "";
+
+  const serviceColumns: Column<ServiceContractDto>[] = [
+      {
+        id: "id",
+        header: "ID",
+        sortable: true,
+        sortValue: (r) => r.id,
+        cell: (r) => (
+          <span className="font-mono text-xs text-stone-600">#{r.id}</span>
+        ),
+      },
+      {
+        id: "services",
+        header: "Services",
+        sortable: false,
+        cell: (r) => {
+          const serviceIdsUi = serviceIdsForContractRow(r);
+          if (serviceIdsUi.length === 0) {
+            return <span className="text-stone-500">—</span>;
+          }
+          return (
+            <div className="min-w-0 max-w-xl">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                {serviceIdsUi.map((sid, idx) => {
+                  const offerIdx = sid > 0 ? offerIds.indexOf(sid) : -1;
+                  const loading =
+                    offerIdx >= 0 &&
+                    offerQueries[offerIdx]?.isLoading === true &&
+                    !offerLabelById.has(sid);
+                  const label =
+                    sid > 0 ? offerLabelById.get(sid) ?? `Service #${sid}` : "—";
+
+                  return (
+                    <span key={`${r.id}-${sid}-${idx}`} className="inline-flex max-w-full">
+                      {idx > 0 ? (
+                        <span className="mx-0.5 select-none text-stone-400" aria-hidden>
+                          ·
+                        </span>
+                      ) : null}
+                      {sid < 1 ? (
+                        <span className="text-stone-500">—</span>
+                      ) : loading ? (
+                        <span className="inline-flex items-center gap-1 text-stone-500">
+                          <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden />
+                          <span className="truncate font-mono text-xs">#{sid}</span>
+                        </span>
+                      ) : (
+                        <Link
+                          to={serviceOfferDetailPath(sid)}
+                          title={offerLabelById.get(sid) ?? `Service #${sid}`}
+                          onClick={swallowRowNav}
+                          className="max-w-[14rem] truncate text-xs font-medium text-primary hover:underline"
+                        >
+                          {label}
+                        </Link>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        id: "entity",
+        header: "Entity",
+        sortable: true,
+        sortValue: (r) =>
+          `${(r.entityType ?? "").trim().toUpperCase()}:${r.entityId ?? 0}`,
+        cell: (r) => {
+          if (!r.entityType?.trim()) {
+            return <span className="text-stone-500">—</span>;
+          }
+          const entityPath = contractLinkedEntityDetailPath(r.entityType, r.entityId);
+          if (entityPath) {
+            return (
+              <Link
+                to={entityPath}
+                onClick={(e) => e.stopPropagation()}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                {r.entityType}
+                {r.entityId != null ? ` #${r.entityId}` : ""}
+              </Link>
+            );
+          }
+          return (
+            <span className="text-xs text-stone-700">
+              {r.entityType}
+              {r.entityId != null ? ` #${r.entityId}` : ""}
+            </span>
+          );
+        },
+      },
+      {
+        id: "period",
+        header: "Period",
+        sortable: true,
+        sortValue: (r) => r.contractStartDate ?? "",
+        cell: (r) => (
+          <span className="whitespace-nowrap text-xs text-stone-600">
+            {formatDateOnly(r.contractStartDate)} → {formatDateOnly(r.contractEndDate)}
+          </span>
+        ),
+      },
+      {
+        id: "billing",
+        header: "Billing",
+        sortable: true,
+        sortValue: (r) => String(r.billingCycle ?? ""),
+        cell: (r) => (
+          <span className="text-xs text-stone-700">{formatOptional(String(r.billingCycle ?? ""))}</span>
+        ),
+      },
+      {
+        id: "updatedAt",
+        header: "Updated",
+        sortable: true,
+        sortValue: (r) => r.updatedAt ?? "",
+        cell: (r) => (
+          <span className="whitespace-nowrap text-xs text-stone-600">{formatDateOnly(r.updatedAt)}</span>
+        ),
+      },
+      {
+        id: "actions",
+        header: "",
+        className: "w-28 text-right",
+        cell: (r) => (
+          <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+            <Link
+              to={lilyServiceContractAdminDetailPath(r.id)}
+              onClick={(e) => e.stopPropagation()}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Open
+            </Link>
+          </div>
+        ),
+      },
+    ];
 
   if (customerId === undefined) {
     return (
@@ -161,7 +432,7 @@ export function CustomerDetailPage() {
     );
   }
 
-  if (customerQuery.isError || !customerQuery.data || customerQuery.data.id == null) {
+  if (customerQuery.isError || !customer || customer.id == null) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
         User not found.{" "}
@@ -172,12 +443,21 @@ export function CustomerDetailPage() {
     );
   }
 
-  const customer = customerQuery.data;
-  const cid = customer.id!;
-  const title = displayTitleForCustomer(customer, cid);
+  const cidNum = customer.id;
+  const title = displayTitleForCustomer(customer, cidNum);
   const personName = fullPersonName(customer);
   const username = formatOptional(customer.username);
   const email = formatOptional(customer.userEmail);
+
+  const docEntityId = userDocumentEntityId(customer);
+  const serviceRows = serviceContractsQ.data?.items ?? [];
+  const serviceMeta = serviceContractsQ.data?.meta;
+  const serviceTotalPages = Math.max(1, Number(serviceMeta?.totalPages ?? 1));
+  const serviceTotalCount = Number(serviceMeta?.totalElements ?? serviceRows.length);
+  const hasLilyUserForContracts = customer.userId != null && customer.userId > 0;
+
+  const tabsTriggerCls =
+    "rounded-md px-3 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:bg-white/80 hover:text-stone-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm";
 
   return (
     <div className="space-y-6">
@@ -225,96 +505,193 @@ export function CustomerDetailPage() {
         }
       />
 
-      {/* Hero profile strip */}
-      <div className="rounded-xl border border-stone-200 bg-gradient-to-br from-stone-50 to-white px-5 py-6 shadow-sm sm:px-8">
-        <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Profile</p>
-        <div className="mt-2 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3">
-          <h3 className="text-2xl font-semibold tracking-tight text-stone-900">{title}</h3>
-          {personName && customer.companyName?.trim() && personName !== customer.companyName.trim() ? (
-            <span className="text-sm text-stone-500 sm:pt-1">
-              {formatOptional(customer.companyName)}
-            </span>
-          ) : null}
-        </div>
-        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-stone-600">
-          {username !== "—" ? (
-            <span>
-              <span className="text-stone-500">Username</span>{" "}
-              <span className="font-medium text-stone-900">{username}</span>
-            </span>
-          ) : null}
-          {email !== "—" ? (
-            <span>
-              <span className="text-stone-500">Email</span>{" "}
-              <span className="font-medium text-stone-900">{email}</span>
-            </span>
-          ) : null}
-        </div>
-      </div>
+      <Tabs defaultValue="profile">
+        <TabsList className="inline-flex h-auto justify-start gap-1 rounded-lg border border-stone-200 bg-stone-50 p-1">
+          <TabsTrigger value="profile" className={tabsTriggerCls}>
+            Profile
+          </TabsTrigger>
+          <TabsTrigger value="documents" className={tabsTriggerCls}>
+            Documents
+          </TabsTrigger>
+          <TabsTrigger value="contracts" className={tabsTriggerCls}>
+            Contracts
+          </TabsTrigger>
+        </TabsList>
 
-      <ProfileSection
-        title="Identity"
-        description="Name and account identifiers from the Lily user directory."
-      >
-        <DetailRow label="First name" value={formatOptional(customer.userFirstName)} />
-        <DetailRow label="Last name" value={formatOptional(customer.userLastName)} />
-        <DetailRow label="Username" value={username} />
-        <DetailRow label="Email" value={email} />
-        <DetailRow
-          label="Lily user id"
-          value={customer.userId != null ? `#${customer.userId}` : "—"}
-          mono
-        />
-        <DetailRow
-          label="User account id"
-          value={customer.userAccountId != null ? `#${customer.userAccountId}` : "—"}
-          mono
-        />
-      </ProfileSection>
+        <TabsContent value="profile" className="mt-6 space-y-6 focus-visible:ring-0">
+          <div className="rounded-xl border border-stone-200 bg-gradient-to-br from-stone-50 to-white px-5 py-6 shadow-sm sm:px-8">
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Profile</p>
+            <div className="mt-2 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3">
+              <h3 className="text-2xl font-semibold tracking-tight text-stone-900">{title}</h3>
+              {personName && customer.companyName?.trim() && personName !== customer.companyName.trim() ? (
+                <span className="text-sm text-stone-500 sm:pt-1">
+                  {formatOptional(customer.companyName)}
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-stone-600">
+              {username !== "—" ? (
+                <span>
+                  <span className="text-stone-500">Username</span>{" "}
+                  <span className="font-medium text-stone-900">{username}</span>
+                </span>
+              ) : null}
+              {email !== "—" ? (
+                <span>
+                  <span className="text-stone-500">Email</span>{" "}
+                  <span className="font-medium text-stone-900">{email}</span>
+                </span>
+              ) : null}
+            </div>
+          </div>
 
-      <ProfileSection
-        title="Organization membership"
-        description="This member’s role and status in your workspace."
-      >
-        <DetailRow label="Member record id" value={`#${cid}`} mono />
-        <DetailRow label="Role" value={formatOptional(customer.roleName)} />
-        <DetailRow
-          label="Role id"
-          value={customer.roleId != null ? `#${customer.roleId}` : "—"}
-          mono
-        />
-        <DetailRow label="Account enabled" value={enableLabel(customer.isEnable)} />
-        <DetailRow label="Member since" value={formatInstant(customer.createdAt)} />
-        <DetailRow label="Last updated" value={formatInstant(customer.updatedAt)} />
-      </ProfileSection>
+          <ProfileSection
+            title="Identity"
+            description="Name and account identifiers from the Lily user directory."
+          >
+            <DetailRow label="First name" value={formatOptional(customer.userFirstName)} />
+            <DetailRow label="Last name" value={formatOptional(customer.userLastName)} />
+            <DetailRow label="Username" value={username} />
+            <DetailRow label="Email" value={email} />
+            <DetailRow
+              label="Lily user id"
+              value={customer.userId != null ? `#${customer.userId}` : "—"}
+              mono
+            />
+            <DetailRow
+              label="User account id"
+              value={customer.userAccountId != null ? `#${customer.userAccountId}` : "—"}
+              mono
+            />
+          </ProfileSection>
 
-      <ProfileSection
-        title="Customer record"
-        description="Tenant customer profile used for contracts and billing (editable via Edit)."
-      >
-        <DetailRow
-          label="Company / display name"
-          value={formatOptional(customer.companyName)}
-          spanFull
-        />
-        <DetailRow label="Customer type" value={customerTypeLabel(customer.customerType)} />
-        <DetailRow label="Status" value={statusLabel(customer.status)} />
-        <DetailRow label="Preferred language" value={languageLabel(customer.preferredLanguage)} />
-        <DetailRow label="Phone" value={formatOptional(customer.phone)} />
-        <DetailRow label="Nationality" value={formatOptional(customer.nationality)} />
-        <DetailRow label="Tax ID" value={formatOptional(customer.taxId)} mono />
-        <DetailRow
-          label="Address"
-          value={
-            customer.address?.trim() ? (
-              <span className="whitespace-pre-wrap font-normal">{customer.address.trim()}</span>
-            ) : (
-              "—"
-            )
-          }
-          spanFull
-        />
-      </ProfileSection>
+          <ProfileSection
+            title="Organization membership"
+            description="This member’s role and status in your workspace."
+          >
+            <DetailRow label="Member record id" value={`#${cidNum}`} mono />
+            <DetailRow label="Role" value={formatOptional(customer.roleName)} />
+            <DetailRow
+              label="Role id"
+              value={customer.roleId != null ? `#${customer.roleId}` : "—"}
+              mono
+            />
+            <DetailRow label="Account enabled" value={enableLabel(customer.isEnable)} />
+            <DetailRow label="Member since" value={formatInstant(customer.createdAt)} />
+            <DetailRow label="Last updated" value={formatInstant(customer.updatedAt)} />
+          </ProfileSection>
+
+          <ProfileSection
+            title="Customer record"
+            description="Tenant customer profile used for contracts and billing (editable via Edit)."
+          >
+            <DetailRow
+              label="Company / display name"
+              value={formatOptional(customer.companyName)}
+              spanFull
+            />
+            <DetailRow label="Customer type" value={customerTypeLabel(customer.customerType)} />
+            <DetailRow label="Status" value={statusLabel(customer.status)} />
+            <DetailRow label="Preferred language" value={languageLabel(customer.preferredLanguage)} />
+            <DetailRow label="Phone" value={formatOptional(customer.phone)} />
+            <DetailRow label="Nationality" value={formatOptional(customer.nationality)} />
+            <DetailRow label="Tax ID" value={formatOptional(customer.taxId)} mono />
+            <DetailRow
+              label="Address"
+              value={
+                customer.address?.trim() ? (
+                  <span className="whitespace-pre-wrap font-normal">{customer.address.trim()}</span>
+                ) : (
+                  "—"
+                )
+              }
+              spanFull
+            />
+          </ProfileSection>
+        </TabsContent>
+
+        <TabsContent value="documents" className="mt-6 focus-visible:ring-0">
+          {docEntityId == null ? (
+            <div className="rounded-lg border border-stone-200 bg-white p-6 shadow-sm">
+              <EmptyState
+                icon={FileText}
+                title="Documents need a Lily user link"
+                description="Link this member to a Lily user account (user id / account id) to attach USER_DOCUMENT files."
+              />
+            </div>
+          ) : (
+            <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+              <DocumentManager
+                entityType="USER_DOCUMENT"
+                entityId={docEntityId}
+                title="User documents"
+                uploadedBy={documentUploadedBy}
+                paginationPageParam="userDocPage"
+                paginationPageSizeParam="userDocPageSize"
+              />
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="contracts" className="mt-6 focus-visible:ring-0">
+          {!hasLilyUserForContracts ? (
+            <div className="rounded-lg border border-stone-200 bg-white p-6 shadow-sm">
+              <EmptyState
+                icon={FileText}
+                title="Contracts need a Lily user id"
+                description="Link this member to a Lily user (profile shows “Lily user id”) so service contracts can be listed and created."
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" className="gap-2" asChild>
+                  <Link to={`/contracts/new?customerUserId=${customer.userId}`}>
+                    <Plus className="size-4" />
+                    New service contract
+                  </Link>
+                </Button>
+              </div>
+
+              {serviceContractsQ.isError ? (
+                <div className="rounded-lg border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-900">
+                  Could not load service contracts. Try again shortly.
+                </div>
+              ) : serviceContractsQ.isFetching && serviceRows.length === 0 ? (
+                <Skeleton className="h-48 w-full rounded-lg" />
+              ) : (
+                <ServerPagedTable
+                  columns={serviceColumns}
+                  rows={serviceRows}
+                  getRowKey={(r) => String(r.id)}
+                  pageNumber={page}
+                  pageSize={pageSize}
+                  totalPages={serviceTotalPages}
+                  totalCount={serviceTotalCount}
+                  onPageChange={setPage}
+                  onPageSizeChange={(size) => {
+                    setPageSize(size);
+                    setPage(1);
+                  }}
+                  isLoading={serviceContractsQ.isFetching}
+                  onRowClick={(r) => {
+                    navigate(lilyServiceContractAdminDetailPath(r.id));
+                  }}
+                  getRowAriaLabel={(r) => `Open service contract ${r.id}`}
+                  empty={
+                    <EmptyState
+                      icon={FileText}
+                      title="No service contracts"
+                      description="Create a Lily service contract for this user or check another organization."
+                      className="rounded-lg border border-stone-200 bg-white py-12"
+                    />
+                  }
+                />
+              )}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
 
       <CustomerDrawer
         open={editDrawerOpen}
@@ -326,12 +703,12 @@ export function CustomerDetailPage() {
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title="Delete user?"
-        description={`Remove "${displayTitleForCustomer(customer, cid)}"? This cannot be undone.`}
+        description={`Remove "${displayTitleForCustomer(customer, cidNum)}"? This cannot be undone.`}
         confirmLabel="Delete"
         destructive
         pending={deleteCustomer.isPending}
         onConfirm={async () => {
-          await deleteCustomer.mutateAsync(cid);
+          await deleteCustomer.mutateAsync(cidNum);
           navigate("/tenants");
         }}
       />

@@ -16,10 +16,13 @@ import type {
 export function useServiceContractsPageableQuery(
   apis: ContractApis,
   body: ServiceContractPageRequest,
+  options: { enabled?: boolean } = {},
 ) {
+  const { enabled = true } = options;
   return useQuery({
     queryKey: contractQueryKeys.serviceContractsPage(body),
     queryFn: () => apis.listContractsPageable(body),
+    enabled,
   });
 }
 
