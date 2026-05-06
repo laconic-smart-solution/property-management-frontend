@@ -335,7 +335,7 @@ export function ServiceOfferContractEditPage() {
           description="Missing service or contract id."
         >
           <Link to="/service-offer" className="text-sm font-medium text-primary hover:underline">
-            Back to service offers
+            Back to services
           </Link>
         </ErrorState>
       </div>

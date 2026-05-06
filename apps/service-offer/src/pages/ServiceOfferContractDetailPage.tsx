@@ -632,8 +632,8 @@ export function ServiceOfferContractDetailPage() {
 
           <div className="w-full min-w-0">
             <DetailCard
-              title={bundledOfferIds.length > 1 ? "Service offers" : "Service offer"}
-              description="Catalog services included on this contract (billing lines use each offer's price)."
+              title={bundledOfferIds.length > 1 ? "Services" : "Service"}
+              description="Catalog services included on this contract (billing lines use each service’s price)."
               detailLink={
                 bundledOfferIds.length === 1
                   ? {
@@ -653,7 +653,7 @@ export function ServiceOfferContractDetailPage() {
             >
               {bundledOfferIds.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No service offers linked to this contract.
+                  No services linked to this contract.
                 </p>
               ) : (
                 <div

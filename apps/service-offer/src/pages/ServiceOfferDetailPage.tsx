@@ -63,7 +63,7 @@ export function ServiceOfferDetailPage() {
             to="/service-offer"
             className="text-sm font-medium text-primary hover:underline"
           >
-            Back to service offers
+            Back to services
           </Link>
         </ErrorState>
       </div>
@@ -90,7 +90,7 @@ export function ServiceOfferDetailPage() {
             to="/service-offer"
             className="text-sm font-medium text-primary hover:underline"
           >
-            Back to service offers
+            Back to services
           </Link>
         </ErrorState>
       </div>
@@ -103,7 +103,7 @@ export function ServiceOfferDetailPage() {
     <div className="mx-auto max-w-6xl space-y-6 p-4 pb-10 sm:p-6 lg:p-8">
       <PageHeader
         breadcrumbs={[
-          { label: "Service offers", to: "/service-offer" },
+          { label: "Services", to: "/service-offer" },
           { label: service.serviceName },
         ]}
         title={

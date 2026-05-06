@@ -489,7 +489,7 @@ export function DocumentManager({
         ) : null}
       </div>
 
-      <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-3">
+      <div className="space-y-5 rounded-xl border border-stone-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-stone-500">
             <button
@@ -608,8 +608,8 @@ export function DocumentManager({
               : "No subfolders here yet."}
           </p>
         ) : null}
-      </div>
 
+        <div className="border-t border-stone-100 pt-5">
       {listQuery.isLoading ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -717,6 +717,8 @@ export function DocumentManager({
           />
         </>
       ) : null}
+        </div>
+      </div>
 
       <UploadDocumentsModal
         open={uploadOpen}

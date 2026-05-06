@@ -760,7 +760,7 @@ export function BillingInvoicesPage() {
           >
             <option value="all">All sources</option>
             <option value="CUSTOMER_BOOKING">Customer booking</option>
-            <option value="SERVICE_OFFER">Service offer</option>
+            <option value="SERVICE_OFFER">Service</option>
           </select>
           <span className="ml-3 text-sm text-muted-foreground">Status:</span>
           <select

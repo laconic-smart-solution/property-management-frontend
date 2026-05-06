@@ -109,7 +109,7 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
   {
     moduleId: ModuleId.ServiceOffer,
     to: "/service-offer",
-    label: "Service Offer",
+    label: "Services",
     icon: Package,
     section: "main",
   },

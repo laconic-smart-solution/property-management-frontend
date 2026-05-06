@@ -168,6 +168,11 @@ export type DocumentApis = {
   pageable: (
     body: DocuPageableRequest,
   ) => Promise<DocuPageResult<DocuDocumentDto>>;
+  distinctEntityIds: (params: {
+    entityType: string;
+    pageNumber: number;
+    pageSize: number;
+  }) => Promise<DocuPageResult<number>>;
   listFolders: (
     entityType: string,
     entityId: number,
@@ -298,6 +303,21 @@ export function createDocumentApis(options: {
     async pageable(body) {
       const res = await docuClient.post<unknown>(`${docuBase}/pageable`, body);
       return normalizePageable<DocuDocumentDto>(res.data, body.pageSize);
+    },
+
+    async distinctEntityIds(params: {
+      entityType: string;
+      pageNumber: number;
+      pageSize: number;
+    }) {
+      const res = await docuClient.get<unknown>(`${docuBase}/distinct-entity-ids`, {
+        params: {
+          entityType: params.entityType,
+          pageNumber: params.pageNumber,
+          pageSize: params.pageSize,
+        },
+      });
+      return normalizePageable<number>(res.data, params.pageSize);
     },
 
     async listFolders(entityType, entityId) {
