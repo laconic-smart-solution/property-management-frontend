@@ -26,6 +26,63 @@ export function useServiceContractsPageableQuery(
   });
 }
 
+export function useMaintenanceRequestFeeTypesQuery(
+  apis: ContractApis,
+  options: { enabled?: boolean } = {},
+) {
+  const { enabled = true } = options;
+  return useQuery({
+    queryKey: [...contractQueryKeys.root, "maintenance-request-fee-types"],
+    queryFn: () =>
+      apis.listMaintenanceRequestFeeTypesPageable({
+        pageNumber: 1,
+        pageSize: 500,
+        sortBy: "name",
+        sortOrder: "ASC",
+      }),
+    select: (res) => res.items ?? [],
+    enabled,
+  });
+}
+
+export function useCreateMaintenanceRequestFeeTypeMutation(apis: ContractApis) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { organizationId?: number; name: string }) =>
+      apis.createMaintenanceRequestFeeType(body),
+    onSuccess: () => {
+      void qc.invalidateQueries({
+        queryKey: [...contractQueryKeys.root, "maintenance-request-fee-types"],
+      });
+    },
+  });
+}
+
+export function useDeleteMaintenanceRequestFeeTypeMutation(apis: ContractApis) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => apis.deleteMaintenanceRequestFeeType(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({
+        queryKey: [...contractQueryKeys.root, "maintenance-request-fee-types"],
+      });
+    },
+  });
+}
+
+export function useUpdateMaintenanceRequestFeeTypeMutation(apis: ContractApis) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { id: number; body: { organizationId?: number; name: string } }) =>
+      apis.updateMaintenanceRequestFeeType(args.id, args.body),
+    onSuccess: () => {
+      void qc.invalidateQueries({
+        queryKey: [...contractQueryKeys.root, "maintenance-request-fee-types"],
+      });
+    },
+  });
+}
+
 export function useServiceContractQuery(apis: ContractApis, id: number | null | undefined) {
   return useQuery({
     queryKey: contractQueryKeys.serviceContract(id),

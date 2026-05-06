@@ -3,6 +3,8 @@ export {
   DynamicAdditionalFormSection,
   type DynamicAdditionalFormSectionProps,
 } from "./components/DynamicAdditionalFormSection";
+export { MaintenanceRequestFeeTypeCombobox } from "./components/MaintenanceRequestFeeTypeCombobox";
+export { MaintenanceRequestFeeTypesManageDialog } from "./components/MaintenanceRequestFeeTypesManageDialog";
 export {
   useCreateFrmFormMutation,
   useDeleteFrmFormMutation,
@@ -12,9 +14,12 @@ export {
   useUpdateFrmFormMutation,
 } from "./hooks/use-frm-form-queries";
 export {
+  useCreateMaintenanceRequestFeeTypeMutation,
   useCreateServiceContractMutation,
+  useDeleteMaintenanceRequestFeeTypeMutation,
   useDeleteServiceContractMutation,
   useDuplicateServiceContractMutation,
+  useMaintenanceRequestFeeTypesQuery,
   useServiceContractQuery,
   useServiceContractsPageableQuery,
   useUpdateServiceContractMutation,
@@ -48,6 +53,8 @@ export type {
   ServiceContractDto,
   ServiceContractEntityType,
   ServiceContractFilter,
+  MaintenanceRequestFeeRow,
+  MaintenanceRequestFeeTypeDto,
   ServiceContractPageRequest,
   ServiceContractUpdateBody,
 } from "./types";

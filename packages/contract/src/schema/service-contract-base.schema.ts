@@ -54,6 +54,24 @@ export const serviceContractBaseSchema = z
     billingCycle: z.enum(SERVICE_CONTRACT_BILLING_CYCLES),
     cancellationNoticePeriod: z.coerce.number().int().min(0),
     additionalFormId: z.coerce.number().int().positive().nullable().optional(),
+    maintenanceRequestFees: z
+      .array(
+        z.object({
+          feeTypeId: z.coerce
+            .number()
+            .int()
+            .positive("Select maintenance request type"),
+          customerFeePercentage: z.coerce
+            .number()
+            .min(0, "Customer fee must be between 0 and 100")
+            .max(100, "Customer fee must be between 0 and 100"),
+          ownerFeePercentage: z.coerce
+            .number()
+            .min(0, "Owner fee must be between 0 and 100")
+            .max(100, "Owner fee must be between 0 and 100"),
+        }),
+      )
+      .default([]),
   })
   .passthrough()
   .superRefine((data, ctx) => {
@@ -73,6 +91,31 @@ export const serviceContractBaseSchema = z
         path: ["entityType"],
       });
     }
+
+    const seenFeeTypes = new Set<number>();
+    (data.maintenanceRequestFees ?? []).forEach((row, index) => {
+      const feeTypeId = Number(row.feeTypeId);
+      if (Number.isFinite(feeTypeId)) {
+        if (seenFeeTypes.has(feeTypeId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Maintenance request type must be unique per contract",
+            path: ["maintenanceRequestFees", index, "feeTypeId"],
+          });
+        } else {
+          seenFeeTypes.add(feeTypeId);
+        }
+      }
+
+      const total = Number(row.customerFeePercentage) + Number(row.ownerFeePercentage);
+      if (!Number.isFinite(total) || Math.abs(total - 100) > 0.0001) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Customer fee + Owner fee must equal 100",
+          path: ["maintenanceRequestFees", index, "ownerFeePercentage"],
+        });
+      }
+    });
   });
 
 export type ServiceContractBaseFormValues = z.infer<typeof serviceContractBaseSchema>;

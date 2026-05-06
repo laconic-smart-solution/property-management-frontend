@@ -1,22 +1,30 @@
 import { usePermissionAuthorization } from "@repo/admin-access";
 import {
   createContractApis,
+  MaintenanceRequestFeeTypeCombobox,
   useDuplicateServiceContractMutation,
   useFrmFormQuery,
   useServiceContractQuery,
+  useUpdateServiceContractMutation,
   type FrmInputDto,
   type ServiceContractDto,
 } from "@repo/contract";
 import {
   Button,
   ConfirmAlertModal,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   ErrorState,
+  Input,
   RichTextAnswerDisplay,
   showToast,
   Skeleton,
 } from "@repo/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Copy, FileText, Pencil } from "lucide-react";
+import { ArrowLeft, Copy, FileText, Pencil, Plus } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
@@ -72,6 +80,11 @@ function formatOptional(value: string | null | undefined): string {
   return t || "—";
 }
 
+function formatPercent(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return `${value}%`;
+}
+
 function displayLilyUserName(user: LilyUserDto): string {
   const first = (user.firstName ?? "").trim();
   const last = (user.lastName ?? "").trim();
@@ -122,6 +135,7 @@ function DetailCard({
   title,
   description,
   detailLink,
+  headerAction,
   isLoading,
   error,
   onRetry,
@@ -130,6 +144,7 @@ function DetailCard({
   title: string;
   description?: string;
   detailLink?: { to: string; label?: string } | null;
+  headerAction?: ReactNode;
   isLoading?: boolean;
   error?: Error | null;
   onRetry?: () => void;
@@ -144,14 +159,14 @@ function DetailCard({
             <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
           ) : null}
         </div>
-        {detailLink ? (
+        {headerAction ?? (detailLink ? (
           <Link
             to={detailLink.to}
             className="shrink-0 text-xs font-medium text-primary hover:underline"
           >
             {detailLink.label ?? "View detail"}
           </Link>
-        ) : null}
+        ) : null)}
       </div>
       <div className="mt-3">
         {isLoading ? (
@@ -334,7 +349,18 @@ export function ServiceOfferContractDetailPage() {
   const apis = useMemo(() => createContractApis(), []);
   const navigate = useNavigate();
   const duplicateMut = useDuplicateServiceContractMutation(apis);
+  const updateMut = useUpdateServiceContractMutation(apis);
   const [duplicateConfirmOpen, setDuplicateConfirmOpen] = useState(false);
+  const [feeEditOpen, setFeeEditOpen] = useState(false);
+  const [editingFeeIndex, setEditingFeeIndex] = useState<number | null>(null);
+  const [editingFeeTypeName, setEditingFeeTypeName] = useState("");
+  const [customerFeeDraft, setCustomerFeeDraft] = useState("");
+  const [ownerFeeDraft, setOwnerFeeDraft] = useState("");
+  const [feeCreateOpen, setFeeCreateOpen] = useState(false);
+  const [newFeeTypeId, setNewFeeTypeId] = useState<number | null>(null);
+  const [newFeeTypeName, setNewFeeTypeName] = useState("");
+  const [newCustomerFeeDraft, setNewCustomerFeeDraft] = useState("0");
+  const [newOwnerFeeDraft, setNewOwnerFeeDraft] = useState("100");
   const contractQ = useServiceContractQuery(apis, contractId);
   const contract = contractQ.data;
   const additionalFormId = contract?.additionalFormId ?? null;
@@ -460,6 +486,175 @@ export function ServiceOfferContractDetailPage() {
     effectiveServiceOfferId != null
       ? `/service-offer/${effectiveServiceOfferId}/contracts/${contractId}/edit`
       : null;
+  const canEditContract = editPath != null && !permsLoading && hasPermission(CA.contractUpdate);
+
+  const openFeeEditor = (index: number) => {
+    const row = contractQ.data?.maintenanceRequestFees?.[index];
+    if (!row) return;
+    setEditingFeeIndex(index);
+    setEditingFeeTypeName(
+      formatOptional(row.feeTypeName) !== "—"
+        ? formatOptional(row.feeTypeName)
+        : row.feeTypeId != null
+          ? `Type #${row.feeTypeId}`
+          : "Maintenance request type",
+    );
+    setCustomerFeeDraft(String(row.customerFeePercentage ?? 0));
+    setOwnerFeeDraft(String(row.ownerFeePercentage ?? 0));
+    setFeeEditOpen(true);
+  };
+
+  const closeFeeEditor = () => {
+    setFeeEditOpen(false);
+    setEditingFeeIndex(null);
+    setEditingFeeTypeName("");
+    setCustomerFeeDraft("");
+    setOwnerFeeDraft("");
+  };
+
+  const closeFeeCreator = () => {
+    setFeeCreateOpen(false);
+    setNewFeeTypeId(null);
+    setNewFeeTypeName("");
+    setNewCustomerFeeDraft("0");
+    setNewOwnerFeeDraft("100");
+  };
+
+  const persistMaintenanceFees = async (
+    nextFees: Array<{
+      feeTypeId: number;
+      customerFeePercentage: number;
+      ownerFeePercentage: number;
+    }>,
+    successTitle: string,
+  ) => {
+    const c = contractQ.data;
+    if (c == null || contractId == null) return;
+
+    if (nextFees.some((row) => !Number.isFinite(row.feeTypeId) || row.feeTypeId < 1)) {
+      showToast.error({ title: "Could not save fees", description: "One or more fee rows are missing request type." });
+      return;
+    }
+
+    try {
+      await updateMut.mutateAsync({
+        id: contractId,
+        body: {
+          customerUserId: c.customerUserId,
+          serviceIds: c.serviceIds,
+          serviceId: c.serviceId,
+          entityType: c.entityType,
+          entityId: c.entityId,
+          contractStartDate: c.contractStartDate,
+          contractEndDate: c.contractEndDate,
+          invoiceDueDate: c.invoiceDueDate,
+          renew: c.renew,
+          billingCycle: c.billingCycle,
+          cancellationNoticePeriod: c.cancellationNoticePeriod,
+          additionalFormId: c.additionalFormId,
+          additionalFormValues: (c.additionalFormValues ?? [])
+            .filter((v) => v.inputId != null)
+            .map((v) => ({ inputId: Number(v.inputId), value: v.valueText ?? null })),
+          maintenanceRequestFees: nextFees,
+        },
+      });
+      showToast.success({ title: successTitle });
+      void contractQ.refetch();
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not update maintenance fees",
+        description: e instanceof Error ? e.message : "Unknown error.",
+      });
+    }
+  };
+
+  const saveFeeEditor = async () => {
+    const c = contractQ.data;
+    if (c == null || contractId == null || editingFeeIndex == null) return;
+
+    const customer = Number(customerFeeDraft);
+    const owner = Number(ownerFeeDraft);
+    if (!Number.isFinite(customer) || customer < 0 || customer > 100) {
+      showToast.error({ title: "Invalid customer fee", description: "Customer fee must be between 0 and 100." });
+      return;
+    }
+    if (!Number.isFinite(owner) || owner < 0 || owner > 100) {
+      showToast.error({ title: "Invalid owner fee", description: "Owner fee must be between 0 and 100." });
+      return;
+    }
+    if (Math.abs(customer + owner - 100) > 0.0001) {
+      showToast.error({ title: "Invalid split total", description: "Customer fee + Owner fee must equal 100." });
+      return;
+    }
+
+    const currentFees = c.maintenanceRequestFees ?? [];
+    const target = currentFees[editingFeeIndex];
+    if (!target || target.feeTypeId == null) {
+      showToast.error({ title: "Could not edit fee", description: "Fee row is missing request type id." });
+      return;
+    }
+    const nextFees = currentFees.map((row, idx) =>
+      idx === editingFeeIndex
+        ? {
+            feeTypeId: Number(target.feeTypeId),
+            customerFeePercentage: customer,
+            ownerFeePercentage: owner,
+          }
+        : {
+            feeTypeId: Number(row.feeTypeId ?? 0),
+            customerFeePercentage: Number(row.customerFeePercentage ?? 0),
+            ownerFeePercentage: Number(row.ownerFeePercentage ?? 0),
+          },
+    );
+
+    await persistMaintenanceFees(nextFees, "Maintenance request fee updated");
+    closeFeeEditor();
+  };
+
+  const saveNewFee = async () => {
+    const c = contractQ.data;
+    if (c == null || contractId == null) return;
+    if (newFeeTypeId == null || newFeeTypeId < 1) {
+      showToast.error({ title: "Select maintenance request type" });
+      return;
+    }
+
+    const customer = Number(newCustomerFeeDraft);
+    const owner = Number(newOwnerFeeDraft);
+    if (!Number.isFinite(customer) || customer < 0 || customer > 100) {
+      showToast.error({ title: "Invalid customer fee", description: "Customer fee must be between 0 and 100." });
+      return;
+    }
+    if (!Number.isFinite(owner) || owner < 0 || owner > 100) {
+      showToast.error({ title: "Invalid owner fee", description: "Owner fee must be between 0 and 100." });
+      return;
+    }
+    if (Math.abs(customer + owner - 100) > 0.0001) {
+      showToast.error({ title: "Invalid split total", description: "Customer fee + Owner fee must equal 100." });
+      return;
+    }
+
+    const currentFees = (c.maintenanceRequestFees ?? []).map((row) => ({
+      feeTypeId: Number(row.feeTypeId ?? 0),
+      customerFeePercentage: Number(row.customerFeePercentage ?? 0),
+      ownerFeePercentage: Number(row.ownerFeePercentage ?? 0),
+    }));
+    if (currentFees.some((row) => row.feeTypeId === newFeeTypeId)) {
+      showToast.error({ title: "Duplicate maintenance request type", description: "Each type can be used only once per contract." });
+      return;
+    }
+    const nextFees = [
+      ...currentFees,
+      {
+        feeTypeId: newFeeTypeId,
+        customerFeePercentage: customer,
+        ownerFeePercentage: owner,
+      },
+    ];
+
+    await persistMaintenanceFees(nextFees, "Maintenance request fee added");
+    closeFeeCreator();
+  };
 
   const loadedContract = contractQ.data;
   const hasEntity =
@@ -542,7 +737,7 @@ export function ServiceOfferContractDetailPage() {
             Back to contracts
           </Link>
         </Button>
-        {editPath && !permsLoading && hasPermission(CA.contractUpdate) ? (
+        {canEditContract ? (
           <Button variant="outline" size="sm" className="gap-1.5" asChild>
             <Link to={editPath}>
               <Pencil className="size-3.5" aria-hidden />
@@ -767,6 +962,132 @@ export function ServiceOfferContractDetailPage() {
             ) : null}
           </DetailCard>
 
+          <DetailCard
+            title="Maintenance request fees"
+            description="Fee split per maintenance request type."
+            headerAction={
+              canEditContract ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => setFeeCreateOpen(true)}
+                >
+                  <Plus className="size-4" />
+                  Add fee
+                </Button>
+              ) : null
+            }
+          >
+            {(contractQ.data.maintenanceRequestFees ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No maintenance request fee rows.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
+                {(contractQ.data.maintenanceRequestFees ?? []).map((row, index) => {
+                  const customer = Number(row.customerFeePercentage ?? 0);
+                  const owner = Number(row.ownerFeePercentage ?? 0);
+                  const customerPct = Number.isFinite(customer) ? customer : 0;
+                  const ownerPct = Number.isFinite(owner) ? owner : 0;
+                  const total = customerPct + ownerPct;
+                  const validTotal = Math.abs(total - 100) <= 0.0001;
+                  const typeName =
+                    formatOptional(row.feeTypeName) !== "—"
+                      ? formatOptional(row.feeTypeName)
+                      : row.feeTypeId != null
+                        ? `Type #${row.feeTypeId}`
+                        : "—";
+
+                  return (
+                    <div
+                      key={`${row.id ?? "row"}-${row.feeTypeId ?? index}-${index}`}
+                      className="rounded-xl border border-border/80 bg-background p-4 shadow-sm"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold text-primary">
+                            {typeName.slice(0, 1).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-base font-semibold text-foreground">{typeName}</p>
+                            <p className="text-xs text-muted-foreground">Maintenance fee split rule</p>
+                          </div>
+                        </div>
+                        {canEditContract ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            aria-label={`Edit ${typeName}`}
+                            onClick={() => openFeeEditor(index)}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                        ) : null}
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                        <div className="rounded-md border border-border/70 bg-muted/20 px-3 py-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            Customer
+                          </p>
+                          <p className="mt-1 text-lg font-bold text-primary tabular-nums">
+                            {formatPercent(customerPct)}
+                          </p>
+                        </div>
+                        <div className="rounded-md border border-border/70 bg-muted/20 px-3 py-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            Owner
+                          </p>
+                          <p className="mt-1 text-lg font-bold text-violet-600 tabular-nums">
+                            {formatPercent(ownerPct)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4">
+                        <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          <span>Split bar</span>
+                          <span>
+                            {formatPercent(customerPct)} / {formatPercent(ownerPct)}
+                          </span>
+                        </div>
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                          <div className="flex h-full w-full">
+                            <div
+                              className="h-full bg-primary"
+                              style={{ width: `${Math.max(0, Math.min(100, customerPct))}%` }}
+                            />
+                            <div
+                              className="h-full bg-violet-500"
+                              style={{ width: `${Math.max(0, Math.min(100, ownerPct))}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 flex items-end justify-between border-t border-border/70 pt-3">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Total charge
+                        </p>
+                        <p
+                          className={cn(
+                            "text-2xl font-bold tabular-nums",
+                            validTotal ? "text-primary" : "text-destructive",
+                          )}
+                        >
+                          {Number.isFinite(total) ? `${total}%` : "—"}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </DetailCard>
+
           <section>
             <h3 className="mb-3 text-sm font-semibold text-foreground">
               Contract terms
@@ -860,6 +1181,122 @@ export function ServiceOfferContractDetailPage() {
           }
         }}
       />
+
+      <Dialog open={feeEditOpen} onOpenChange={(open) => (open ? setFeeEditOpen(true) : closeFeeEditor())}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit maintenance request fee</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Maintenance request type
+              </p>
+              <p className="mt-1 text-sm font-medium text-foreground">{editingFeeTypeName}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Customer fee %
+                </p>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  value={customerFeeDraft}
+                  onChange={(e) => setCustomerFeeDraft(e.target.value)}
+                />
+              </div>
+              <div>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Owner fee %
+                </p>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  value={ownerFeeDraft}
+                  onChange={(e) => setOwnerFeeDraft(e.target.value)}
+                />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Total must equal 100%.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={closeFeeEditor}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={() => void saveFeeEditor()} disabled={updateMut.isPending}>
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={feeCreateOpen} onOpenChange={(open) => (open ? setFeeCreateOpen(true) : closeFeeCreator())}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add maintenance request fee</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Maintenance request type
+              </p>
+              <MaintenanceRequestFeeTypeCombobox
+                apis={apis}
+                value={newFeeTypeId}
+                displayName={newFeeTypeName}
+                onSelect={(row) => {
+                  setNewFeeTypeId(row.id);
+                  setNewFeeTypeName(row.name);
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Customer fee %
+                </p>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  value={newCustomerFeeDraft}
+                  onChange={(e) => setNewCustomerFeeDraft(e.target.value)}
+                />
+              </div>
+              <div>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Owner fee %
+                </p>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  value={newOwnerFeeDraft}
+                  onChange={(e) => setNewOwnerFeeDraft(e.target.value)}
+                />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">Total must equal 100%.</p>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={closeFeeCreator}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={() => void saveNewFee()} disabled={updateMut.isPending}>
+              Add fee
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

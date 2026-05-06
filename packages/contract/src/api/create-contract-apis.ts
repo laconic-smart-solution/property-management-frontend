@@ -12,6 +12,7 @@ import type {
   FrmInputDto,
   LilyFrmEnvelope,
   LilyFrmPageMeta,
+  MaintenanceRequestFeeTypeDto,
   ServiceContractCreateBody,
   ServiceContractDuplicateBody,
   ServiceContractDto,
@@ -104,6 +105,56 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
       });
       const { items, meta } = unwrapLilyFrmPageable(res.data);
       return { items: items.map(normalizeFrmFormDto), meta };
+    },
+
+    async listMaintenanceRequestFeeTypesPageable(
+      body: {
+        pageNumber?: number;
+        pageSize?: number;
+        sortBy?: string;
+        sortOrder?: "ASC" | "DESC";
+        filter?: { organizationId?: number; name?: string };
+      } = {},
+    ): Promise<{ items: MaintenanceRequestFeeTypeDto[]; meta: LilyFrmPageMeta | null }> {
+      const res = await client.post<LilyFrmEnvelope<MaintenanceRequestFeeTypeDto[]>>(
+        "/maintenance-request-fee-types/pageable",
+        {
+          pageNumber: body.pageNumber ?? 1,
+          pageSize: body.pageSize ?? 200,
+          sortBy: body.sortBy ?? "name",
+          sortOrder: body.sortOrder ?? "ASC",
+          filter: body.filter ?? {},
+        },
+      );
+      return unwrapLilyFrmPageable(res.data);
+    },
+
+    async createMaintenanceRequestFeeType(body: {
+      organizationId?: number;
+      name: string;
+    }): Promise<MaintenanceRequestFeeTypeDto> {
+      const res = await client.post<LilyFrmEnvelope<MaintenanceRequestFeeTypeDto>>(
+        "/maintenance-request-fee-types",
+        body,
+      );
+      return unwrapLilyFrmData(res.data);
+    },
+
+    async updateMaintenanceRequestFeeType(
+      id: number,
+      body: { organizationId?: number; name: string },
+    ): Promise<MaintenanceRequestFeeTypeDto> {
+      const res = await client.put<LilyFrmEnvelope<MaintenanceRequestFeeTypeDto>>(
+        `/maintenance-request-fee-types/${id}`,
+        body,
+      );
+      return unwrapLilyFrmData(res.data);
+    },
+
+    async deleteMaintenanceRequestFeeType(id: number): Promise<void> {
+      await client.delete<LilyFrmEnvelope<unknown>>(
+        `/maintenance-request-fee-types/${id}`,
+      );
     },
 
     async getForm(id: number): Promise<FrmFormDto> {

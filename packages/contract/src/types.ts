@@ -93,6 +93,20 @@ export type ServiceContractBillingCycle =
   | "ANNUALLY"
   | "CUSTOM";
 
+export type MaintenanceRequestFeeTypeDto = {
+  id: number;
+  organizationId?: number | null;
+  name: string;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export type MaintenanceRequestFeeRow = {
+  feeTypeId: number;
+  customerFeePercentage: number;
+  ownerFeePercentage: number;
+};
+
 /** `GET /service-contracts/{id}` row. */
 export type ServiceContractDto = {
   id: number;
@@ -113,6 +127,13 @@ export type ServiceContractDto = {
   cancellationNoticePeriod: number;
   additionalFormId: number | null;
   additionalFormValues?: ServiceContractAdditionalFormValueDto[];
+  maintenanceRequestFees?: Array<{
+    id?: number;
+    feeTypeId?: number;
+    feeTypeName?: string;
+    customerFeePercentage?: number;
+    ownerFeePercentage?: number;
+  }>;
   organizationId?: number | null;
 };
 
@@ -163,6 +184,7 @@ export type ServiceContractCreateBody = {
     inputId: number;
     value?: string | null;
   }>;
+  maintenanceRequestFees?: MaintenanceRequestFeeRow[];
 };
 
 export type ServiceContractUpdateBody = Partial<ServiceContractCreateBody>;
