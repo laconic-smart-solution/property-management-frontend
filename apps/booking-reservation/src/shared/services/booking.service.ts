@@ -3,6 +3,7 @@ import { bookingsClient } from "../api/bookings-client";
 import type {
   ApiEnvelope,
   BlackoutDto,
+  CustomerBookingAdminSummaryRequest,
   CustomerBookingEditRequest,
   CustomerBookingPageRequestDto,
   CustomerBookingDto,
@@ -222,11 +223,16 @@ function mapFacility(d: FacilityReservationDto): FacilityReservation {
 }
 
 function mapSummary(d: ReservationSummaryDto): ReservationSummary {
+  const rev = d.revenue;
+  const revenue =
+    typeof rev === "number" && Number.isFinite(rev)
+      ? rev
+      : Number(typeof rev === "string" ? rev : 0);
   return {
     total_bookings: d.totalBookings ?? 0,
     pending: d.pending ?? 0,
     checked_in: d.checkedIn ?? 0,
-    revenue: d.revenue ?? 0,
+    revenue: Number.isFinite(revenue) ? revenue : 0,
   };
 }
 
@@ -235,7 +241,18 @@ export const bookingService = {
     const res = await bookingsClient.get<ApiEnvelope<ReservationSummaryDto>>(
       "/reservations/summary",
     );
-    return mapSummary(res.data.data);
+    return mapSummary(res.data.data ?? {});
+  },
+
+  /** Admin customer-booking KPIs (respects search filter; ignores list status). */
+  async postCustomerBookingAdminSummary(
+    body: CustomerBookingAdminSummaryRequest,
+  ): Promise<ReservationSummary> {
+    const res = await bookingsClient.post<ApiEnvelope<ReservationSummaryDto>>(
+      "/customer-bookings/summary",
+      body,
+    );
+    return mapSummary(res.data.data ?? {});
   },
 
   async listReservations(params?: {

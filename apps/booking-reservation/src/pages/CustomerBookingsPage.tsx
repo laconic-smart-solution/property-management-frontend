@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePagination } from "@repo/hooks";
 import {
@@ -92,12 +92,18 @@ export function CustomerBookingsPage() {
     return () => window.clearTimeout(t);
   }, [query]);
 
-  useEffect(() => {
+  const refetchSummary = useCallback(() => {
     void bookingService
-      .getReservationSummary()
+      .postCustomerBookingAdminSummary({
+        filter: debouncedQuery ? { bookingReference: debouncedQuery } : {},
+      })
       .then(setSummary)
       .catch(() => setSummary(null));
-  }, []);
+  }, [debouncedQuery]);
+
+  useEffect(() => {
+    refetchSummary();
+  }, [refetchSummary]);
 
   useEffect(() => {
     let cancelled = false;
@@ -141,6 +147,7 @@ export function CustomerBookingsPage() {
       if (!updated) return;
       setRows((prev) => prev.map((r) => (r.id === id ? updated : r)));
       setConfirmAction(null);
+      refetchSummary();
       showToast.success({
         title: "Booking updated",
         description: `Status set to ${formatCustomerStatus(nextStatus)}`,
@@ -175,6 +182,7 @@ export function CustomerBookingsPage() {
           title: "Status updated",
           description: `${statusModalRow.booking_reference || statusModalRow.id} → ${formatCustomerStatus(statusModalValue)}`,
         });
+        refetchSummary();
       }
       setStatusModalRow(null);
     } catch (e: unknown) {
@@ -190,31 +198,61 @@ export function CustomerBookingsPage() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-stone-200 bg-white px-5 py-4">
+        <button
+          type="button"
+          className={cn(
+            "w-full rounded-xl border border-stone-200 bg-white px-5 py-4 text-left transition-all",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+            "hover:shadow-md",
+            statusFilter === "ALL" && "ring-2 ring-[#E7AE59] ring-offset-1",
+          )}
+          onClick={() => setStatusFilter("ALL")}
+        >
           <p className="text-xs font-medium text-stone-500">Total bookings</p>
           <p className="mt-1 text-2xl font-semibold text-stone-900">
             {summary?.total_bookings ?? 0}
           </p>
-        </div>
-        <div className="rounded-xl border border-orange-200 bg-orange-50/50 px-5 py-4">
+        </button>
+        <button
+          type="button"
+          className={cn(
+            "w-full rounded-xl border border-orange-200 bg-orange-50/50 px-5 py-4 text-left transition-all",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+            "hover:shadow-md",
+            statusFilter === "PENDING_APPROVAL" && "ring-2 ring-[#E7AE59] ring-offset-1",
+          )}
+          onClick={() => setStatusFilter("PENDING_APPROVAL")}
+        >
           <div className="flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-orange-500" />
             <p className="text-xs font-medium text-orange-700">Pending</p>
           </div>
-          <p className="mt-1 text-2xl font-semibold text-orange-900">
-            {summary?.pending ?? 0}
-          </p>
-        </div>
-        <div className="rounded-xl border border-teal-200 bg-teal-50/50 px-5 py-4">
+          <p className="mt-1 text-2xl font-semibold text-orange-900">{summary?.pending ?? 0}</p>
+        </button>
+        <button
+          type="button"
+          className={cn(
+            "w-full rounded-xl border border-teal-200 bg-teal-50/50 px-5 py-4 text-left transition-all",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+            "hover:shadow-md",
+            statusFilter === "CONFIRMED" && "ring-2 ring-[#E7AE59] ring-offset-1",
+          )}
+          onClick={() => setStatusFilter("CONFIRMED")}
+        >
           <div className="flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-teal-500" />
             <p className="text-xs font-medium text-teal-700">Checked in</p>
           </div>
-          <p className="mt-1 text-2xl font-semibold text-teal-900">
-            {summary?.checked_in ?? 0}
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4">
+          <p className="mt-1 text-2xl font-semibold text-teal-900">{summary?.checked_in ?? 0}</p>
+        </button>
+        <Link
+          to="/analytics/revenue"
+          className={cn(
+            "block rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4 transition-all",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+            "hover:border-[#E7AE59]/60 hover:shadow-md",
+          )}
+        >
           <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
           <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
             ฿
@@ -222,7 +260,7 @@ export function CustomerBookingsPage() {
               maximumFractionDigits: 0,
             })}
           </p>
-        </div>
+        </Link>
       </div>
 
       {loadError ? (

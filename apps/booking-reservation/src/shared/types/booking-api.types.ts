@@ -74,10 +74,9 @@ export type ReservationSummaryDto = {
   totalBookings?: number;
   pending?: number;
   checkedIn?: number;
-  revenue?: number;
+  revenue?: number | string;
 };
 
-/** POST `/api/bookings/v1` — customer floor-plan booking. */
 export type CustomerBookingSubmitRequest = {
   unitId: string;
   date: string;
@@ -137,5 +136,9 @@ export type CustomerBookingPageRequestDto = {
   pageSize: number;
   sortBy?: string;
   sortOrder?: "ASC" | "DESC";
+  filter?: CustomerBookingPageFilterDto;
+};
+
+export type CustomerBookingAdminSummaryRequest = {
   filter?: CustomerBookingPageFilterDto;
 };

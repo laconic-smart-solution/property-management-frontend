@@ -49,6 +49,9 @@ export type TaxInvoiceListPageableBody = {
     status?: string;
     taxInvoiceNumber?: string;
     customerName?: string;
+    /** Server-side post-filter (max 2000 rows) — DUE_SOON or OVERDUE. */
+    dueState?: "DUE_SOON" | "OVERDUE";
+    recurringOnly?: boolean;
   };
 };
 
@@ -257,11 +260,14 @@ export async function getTaxInvoiceById(id: number): Promise<TaxInvoiceDetail> {
 }
 
 /**
- * `GET /api/v1/billing/tax-invoices/summary` (Lily).
+ * `POST /api/v1/billing/tax-invoices/summary` (Lily) — optional filter matches list scoping (excluding status).
  */
-export async function getTaxInvoiceSummary(): Promise<TaxInvoiceSummary> {
-  const res = await lilyBillingClient.get<LilyBillingApiResponse<TaxInvoiceSummary>>(
+export async function postTaxInvoiceSummary(body: {
+  filter?: TaxInvoiceListPageableBody["filter"];
+}): Promise<TaxInvoiceSummary> {
+  const res = await lilyBillingClient.post<LilyBillingApiResponse<TaxInvoiceSummary>>(
     "/tax-invoices/summary",
+    body ?? {},
   );
   const payload = res.data;
   if (!payload.success || !payload.data) {
