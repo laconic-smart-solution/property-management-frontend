@@ -21,7 +21,7 @@ export const RBAC_MODULE_ID_TO_SLUG: Partial<Record<number, ModuleSlug>> = {
   6: ModuleId.Analytics,
   7: ModuleId.Billing,
   8: ModuleId.Documents,
-  /** User Management — tenant users (`/tenants`) */
+  /** Users — members & directory (`/tenants`), Lily module name "Users" */
   9: ModuleId.Tenants,
   10: ModuleId.Integrations,
   11: ModuleId.Core,
@@ -37,6 +37,7 @@ const API_MODULE_NAME_TO_SLUG: Record<string, ModuleSlug> = {
   "property management": ModuleId.PropertyManagement,
   "booking & reservation": ModuleId.Bookings,
   "tenant & customer": ModuleId.Tenants,
+  users: ModuleId.Tenants,
   "billing & payment": ModuleId.Billing,
   "maintenance & service": ModuleId.Maintenance,
   "communication & notification": ModuleId.Communications,

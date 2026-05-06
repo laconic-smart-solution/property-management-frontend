@@ -2305,10 +2305,27 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@repo/admin-access@workspace:*, @repo/admin-access@workspace:packages/admin-access":
+  version: 0.0.0-use.local
+  resolution: "@repo/admin-access@workspace:packages/admin-access"
+  dependencies:
+    "@repo/auth-shared": "workspace:*"
+    "@repo/auth-ui": "workspace:*"
+    "@repo/config": "workspace:*"
+    "@types/react": "npm:^19.0.0"
+    axios: "npm:^1.14.0"
+    react: "npm:^19.0.0"
+    typescript: "npm:^5.7.3"
+  peerDependencies:
+    react: ^19.0.0
+  languageName: unknown
+  linkType: soft
+
 "@repo/admin-host@workspace:apps/admin-host":
   version: 0.0.0-use.local
   resolution: "@repo/admin-host@workspace:apps/admin-host"
   dependencies:
+    "@repo/admin-access": "workspace:*"
     "@repo/analytics-reporting": "workspace:*"
     "@repo/auth-shared": "workspace:*"
     "@repo/auth-ui": "workspace:*"
@@ -2459,6 +2476,7 @@ __metadata:
   resolution: "@repo/contract-agreement@workspace:apps/contract-agreement"
   dependencies:
     "@hookform/resolvers": "npm:^5.2.2"
+    "@repo/admin-access": "workspace:*"
     "@repo/auth-shared": "workspace:*"
     "@repo/auth-ui": "workspace:*"
     "@repo/config": "workspace:*"
@@ -2630,6 +2648,7 @@ __metadata:
   resolution: "@repo/property-management@workspace:apps/property-management"
   dependencies:
     "@hookform/resolvers": "npm:^5.2.2"
+    "@repo/admin-access": "workspace:*"
     "@repo/auth-shared": "workspace:*"
     "@repo/auth-ui": "workspace:*"
     "@repo/config": "workspace:*"
@@ -2683,6 +2702,7 @@ __metadata:
   resolution: "@repo/service-offer@workspace:apps/service-offer"
   dependencies:
     "@hookform/resolvers": "npm:^5.2.2"
+    "@repo/admin-access": "workspace:*"
     "@repo/auth-shared": "workspace:*"
     "@repo/auth-ui": "workspace:^"
     "@repo/config": "workspace:*"
@@ -2713,6 +2733,7 @@ __metadata:
   resolution: "@repo/tenant-management@workspace:apps/tenant-management"
   dependencies:
     "@hookform/resolvers": "npm:^5.2.2"
+    "@repo/admin-access": "workspace:*"
     "@repo/auth-shared": "workspace:*"
     "@repo/auth-ui": "workspace:*"
     "@repo/booking-reservation": "workspace:*"

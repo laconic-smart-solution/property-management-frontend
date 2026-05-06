@@ -1,4 +1,5 @@
 import { readSessionFromCookies } from "@repo/auth-shared";
+import { RequirePermission } from "@repo/admin-access";
 import { DocumentManager } from "@repo/document-manager";
 import { usePagination } from "@repo/hooks";
 import {
@@ -484,23 +485,27 @@ export function CustomerDetailPage() {
         description="Lily user profile and organization membership details."
         actions={
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setEditDrawerOpen(true)}
-            >
-              <Pencil className="size-4" />
-              Edit
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="border-destructive/50 text-destructive hover:bg-destructive/10"
-              onClick={() => setDeleteOpen(true)}
-            >
-              <Trash2 className="size-4" />
-              Delete
-            </Button>
+            <RequirePermission code="tenants.customer.update">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditDrawerOpen(true)}
+              >
+                <Pencil className="size-4" />
+                Edit
+              </Button>
+            </RequirePermission>
+            <RequirePermission code="tenants.customer.delete">
+              <Button
+                type="button"
+                variant="outline"
+                className="border-destructive/50 text-destructive hover:bg-destructive/10"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 className="size-4" />
+                Delete
+              </Button>
+            </RequirePermission>
           </div>
         }
       />

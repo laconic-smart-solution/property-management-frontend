@@ -1,3 +1,4 @@
+import { usePermissionAuthorization } from "@repo/admin-access";
 import {
   createContractApis,
   useDuplicateServiceContractMutation,
@@ -48,6 +49,17 @@ function parseId(param: string | undefined): number | undefined {
   if (!Number.isFinite(n) || n < 1) return undefined;
   return n;
 }
+
+/** Lily RBAC codes for contract detail actions (`seed/permissions.json`). */
+const CA = {
+  contractRead: "contract-agreement.service-contract.read",
+  contractUpdate: "contract-agreement.service-contract.update",
+  contractDuplicate: "contract-agreement.service-contract.duplicate",
+  tenantCustomerRead: "tenants.customer.read",
+  orgViewPlaceholder: "organizations.view.placeholder",
+  serviceOfferRead: "service-offer.service-offer.read",
+  billingInvoiceList: "billing.invoice.list",
+} as const;
 
 const thb = new Intl.NumberFormat("en-TH", {
   style: "currency",
@@ -311,6 +323,14 @@ export function ServiceOfferContractDetailPage() {
   const serviceOfferId = parseId(serviceIdParam);
   const contractId = parseId(contractIdParam);
 
+  const { hasPermission, hasSomePermission, isLoading: permsLoading } =
+    usePermissionAuthorization();
+  const canReadContract = !permsLoading && hasPermission(CA.contractRead);
+  const canOpenLinkedProperty = !permsLoading &&
+    hasSomePermission([CA.contractRead, CA.contractDuplicate]);
+  const canSeeTenantCustomer = !permsLoading && hasPermission(CA.tenantCustomerRead);
+  const canSeeOrg = !permsLoading && hasPermission(CA.orgViewPlaceholder);
+  const canSeeServiceCatalog = !permsLoading && hasPermission(CA.serviceOfferRead);
   const apis = useMemo(() => createContractApis(), []);
   const navigate = useNavigate();
   const duplicateMut = useDuplicateServiceContractMutation(apis);
@@ -457,8 +477,41 @@ export function ServiceOfferContractDetailPage() {
     loadedContract?.entityId,
   );
   const entityDetailLink =
-    entityDetailPath != null ? { to: entityDetailPath, label: "View entity" } : null;
+    entityDetailPath != null && canOpenLinkedProperty
+      ? { to: entityDetailPath, label: "View entity" }
+      : null;
 
+  const customerDetailLink =
+    canSeeTenantCustomer && contractQ.data != null
+      ? {
+          to: adminTenantCustomerDetailPath(contractQ.data.customerUserId),
+          label: "View customer",
+        }
+      : null;
+
+  const organizationDetailLink =
+    contractQ.data != null &&
+    contractQ.data.organizationId != null &&
+    contractQ.data.organizationId > 0 &&
+    canSeeOrg
+      ? {
+          to: adminOrganizationDetailPath(contractQ.data.organizationId),
+          label: "View organization",
+        }
+      : null;
+
+  const serviceHeaderDetailLink =
+    canSeeServiceCatalog && bundledOfferIds.length >= 1
+      ? bundledOfferIds.length === 1
+        ? {
+            to: adminServiceOfferDetailPath(bundledOfferIds[0]),
+            label: "View service",
+          }
+        : {
+            to: adminServiceOfferDetailPath(bundledOfferIds[0]),
+            label: "Open first in catalog",
+          }
+      : null;
   return (
     <div className="w-full min-w-0 space-y-6 p-4 sm:p-6">
       <PageHeader
@@ -469,7 +522,7 @@ export function ServiceOfferContractDetailPage() {
         title={`Contract #${contractId}`}
         description="Read-only Lily service contract. Use Billing to create a tax invoice when the entity type is supported."
         actions={
-          canExportAdditionalFormPdf ? (
+          canExportAdditionalFormPdf && canReadContract ? (
             <>
               <Button type="button" variant="outline" size="sm" onClick={() => void onPreviewAdditionalFormPdf()}>
                 Preview PDF
@@ -489,20 +542,20 @@ export function ServiceOfferContractDetailPage() {
             Back to contracts
           </Link>
         </Button>
-        {editPath ? (
+        {editPath && !permsLoading && hasPermission(CA.contractUpdate) ? (
           <Button variant="outline" size="sm" className="gap-1.5" asChild>
             <Link to={editPath}>
               <Pencil className="size-3.5" aria-hidden />
               Edit
             </Link>
           </Button>
-        ) : (
-          <Button variant="outline" size="sm" className="gap-1.5" disabled title="No service offer on file for this contract.">
+        ) : !permsLoading ? (
+          <Button variant="outline" size="sm" className="gap-1.5" disabled title={editPath ? "No permission to update service contracts." : "No service offer on file for this contract."}>
             <Pencil className="size-3.5" aria-hidden />
             Edit
           </Button>
-        )}
-        {contractQ.data ? (
+        ) : null}
+        {contractQ.data && !permsLoading && hasPermission(CA.contractDuplicate) ? (
           <Button
             type="button"
             variant="outline"
@@ -515,23 +568,12 @@ export function ServiceOfferContractDetailPage() {
             Duplicate
           </Button>
         ) : null}
-        {contractQ.data && taxParams ? (
+        {contractQ.data && taxParams && !permsLoading && hasPermission(CA.billingInvoiceList) ? (
           <Button size="sm" className="gap-1.5" asChild>
             <Link to={`/billing/tax-invoice/new?${taxParams}`}>
               <FileText className="size-3.5" aria-hidden />
               Tax invoice
             </Link>
-          </Button>
-        ) : contractQ.data ? (
-          <Button
-            type="button"
-            size="sm"
-            className="gap-1.5"
-            disabled
-            title="Billing needs a resolved service offer for this contract."
-          >
-            <FileText className="size-3.5" aria-hidden />
-            Tax invoice
           </Button>
         ) : null}
       </div>
@@ -566,10 +608,7 @@ export function ServiceOfferContractDetailPage() {
             <DetailCard
               title="Customer"
               description="Lily user linked to this contract"
-              detailLink={{
-                to: adminTenantCustomerDetailPath(contractQ.data.customerUserId),
-                label: "View customer",
-              }}
+              detailLink={customerDetailLink}
               isLoading={customerUserQ.isLoading}
               error={customerUserQ.error instanceof Error ? customerUserQ.error : null}
               onRetry={() => void customerUserQ.refetch()}
@@ -592,14 +631,7 @@ export function ServiceOfferContractDetailPage() {
             <DetailCard
               title="Organization"
               description="Tenant that owns this contract"
-              detailLink={
-                contractQ.data.organizationId != null && contractQ.data.organizationId > 0
-                  ? {
-                      to: adminOrganizationDetailPath(contractQ.data.organizationId),
-                      label: "View organization",
-                    }
-                  : null
-              }
+              detailLink={organizationDetailLink}
               isLoading={Boolean(
                 contractQ.data.organizationId != null &&
                   contractQ.data.organizationId > 0 &&
@@ -634,19 +666,7 @@ export function ServiceOfferContractDetailPage() {
             <DetailCard
               title={bundledOfferIds.length > 1 ? "Services" : "Service"}
               description="Catalog services included on this contract (billing lines use each service’s price)."
-              detailLink={
-                bundledOfferIds.length === 1
-                  ? {
-                      to: adminServiceOfferDetailPath(bundledOfferIds[0]),
-                      label: "View service",
-                    }
-                  : bundledOfferIds.length > 1
-                    ? {
-                        to: adminServiceOfferDetailPath(bundledOfferIds[0]),
-                        label: "Open first in catalog",
-                      }
-                    : null
-              }
+              detailLink={serviceHeaderDetailLink}
               isLoading={anyBriefLoading}
               error={firstBriefError instanceof Error ? firstBriefError : null}
               onRetry={() => void Promise.all(serviceBriefQueries.map((q) => q.refetch()))}
@@ -689,12 +709,14 @@ export function ServiceOfferContractDetailPage() {
                           <p className="min-w-0 break-words text-base font-semibold leading-snug text-foreground">
                             {d.serviceName}
                           </p>
-                          <Link
-                            to={adminServiceOfferDetailPath(id)}
-                            className="shrink-0 text-xs font-medium text-primary hover:underline"
-                          >
-                            View in catalog
-                          </Link>
+                          {canSeeServiceCatalog ? (
+                            <Link
+                              to={adminServiceOfferDetailPath(id)}
+                              className="shrink-0 text-xs font-medium text-primary hover:underline"
+                            >
+                              View in catalog
+                            </Link>
+                          ) : null}
                         </div>
                         <div className="min-w-0 flex-1 px-3 pb-1 pt-2 sm:px-4">
                           <StatLine label="Offer id" value={String(id)} />

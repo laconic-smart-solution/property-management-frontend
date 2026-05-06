@@ -3,6 +3,11 @@ import {
   useServiceContractsPageableQuery,
   type ServiceContractDto,
 } from "@repo/contract";
+import {
+  RequireAnyPermission,
+  RequirePermission,
+  usePermissionAuthorization,
+} from "@repo/admin-access";
 import { usePagination } from "@repo/hooks";
 import { Button, EmptyState, Input } from "@repo/ui";
 import { useQueries } from "@tanstack/react-query";
@@ -52,8 +57,28 @@ function swallowRowNav(e: MouseEvent<HTMLAnchorElement>): void {
   e.stopPropagation();
 }
 
+/** Lily permission codes (`seed/permissions.json`) for service contracts & holding deposits. */
+const P = {
+  contractList: "contract-agreement.service-contract.list",
+  contractRead: "contract-agreement.service-contract.read",
+  contractCreate: "contract-agreement.service-contract.create",
+  contractDuplicate: "contract-agreement.service-contract.duplicate",
+  holdingDepositList: "contract-agreement.holding-deposit.list",
+  holdingDepositManage: "contract-agreement.holding-deposit.manage",
+  tenantCustomerRead: "tenants.customer.read",
+  serviceOfferRead: "service-offer.service-offer.read",
+} as const;
+
 export function ContractsListPage() {
   const navigate = useNavigate();
+  const { hasPermission, hasSomePermission, isLoading: permsLoading } =
+    usePermissionAuthorization();
+
+  const canOpenContractDetail = permsLoading
+    ? false
+    : hasSomePermission([P.contractRead, P.contractDuplicate]);
+  const canSeeTenantCustomers = !permsLoading && hasPermission(P.tenantCustomerRead);
+  const canSeeServiceCatalog = !permsLoading && hasPermission(P.serviceOfferRead);
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
     defaultPageSize: 10,
@@ -167,23 +192,29 @@ export function ContractsListPage() {
         description="Service contracts from Lily (POST /service-contracts/pageable)."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="gap-2"
-              onClick={() => navigate("holding-deposits", { relative: "path" })}
+            <RequireAnyPermission
+              codes={[P.holdingDepositList, P.holdingDepositManage]}
             >
-              <FileSignature className="size-4" />
-              Holding Deposit Agreements
-            </Button>
-            <Button
-              type="button"
-              className="gap-2"
-              onClick={() => navigate("new", { relative: "path" })}
-            >
-              <Plus className="size-4" />
-              New Contract
-            </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-2"
+                onClick={() => navigate("holding-deposits", { relative: "path" })}
+              >
+                <FileSignature className="size-4" />
+                Holding Deposit Agreements
+              </Button>
+            </RequireAnyPermission>
+            <RequirePermission code={P.contractCreate}>
+              <Button
+                type="button"
+                className="gap-2"
+                onClick={() => navigate("new", { relative: "path" })}
+              >
+                <Plus className="size-4" />
+                New Contract
+              </Button>
+            </RequirePermission>
           </div>
         }
       />
@@ -284,10 +315,17 @@ export function ContractsListPage() {
                   return (
                     <tr
                       key={r.id}
-                      onClick={() => navigate(lilyServiceContractAdminDetailPath(r.id))}
+                      onClick={() => {
+                        if (canOpenContractDetail) {
+                          navigate(lilyServiceContractAdminDetailPath(r.id));
+                        }
+                      }}
                       aria-label={`Open service contract ${r.id}`}
                       className={cn(
-                        "cursor-pointer border-b border-stone-100 transition-colors last:border-0 hover:bg-stone-50/90 dark:hover:bg-stone-950/40",
+                        "border-b border-stone-100 transition-colors last:border-0",
+                        canOpenContractDetail
+                          ? "cursor-pointer hover:bg-stone-50/90 dark:hover:bg-stone-950/40"
+                          : "cursor-default",
                       )}
                     >
                       <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{r.id}</td>
@@ -299,7 +337,7 @@ export function ContractsListPage() {
                             <Loader2 className="size-4 animate-spin" aria-hidden />
                             …
                           </span>
-                        ) : (
+                        ) : canSeeTenantCustomers ? (
                           <Link
                             to={tenantCustomerDetailPath(cid)}
                             onClick={(e) => swallowRowNav(e)}
@@ -309,6 +347,13 @@ export function ContractsListPage() {
 
                             {userLabel ?? `Customer #${cid}`}
                           </Link>
+                        ) : (
+                          <span
+                            className="block max-w-full truncate font-medium text-foreground"
+                            title={userLabel ? `${userLabel} (id ${cid})` : `Customer #${cid}`}
+                          >
+                            {userLabel ?? `Customer #${cid}`}
+                          </span>
                         )}
                       </td>
                       <td className="max-w-[min(420px,calc(100vw-420px))] px-3 py-2 align-top">
@@ -346,7 +391,7 @@ export function ContractsListPage() {
                                         <Loader2 className="size-3 animate-spin shrink-0" aria-hidden />
                                         <span className="truncate font-mono text-xs">#{sid}</span>
                                       </span>
-                                    ) : (
+                                    ) : canSeeServiceCatalog ? (
                                       <Link
                                         to={serviceOfferDetailPath(sid)}
                                         title={offerLabelById.get(sid) ?? `Service #${sid}`}
@@ -355,6 +400,10 @@ export function ContractsListPage() {
                                       >
                                         {label}
                                       </Link>
+                                    ) : (
+                                      <span className="truncate max-w-[14rem] text-foreground">
+                                        {label}
+                                      </span>
                                     )}
                                   </span>
                                 );
@@ -365,7 +414,7 @@ export function ContractsListPage() {
                       </td>
                       <td className="max-w-[12rem] whitespace-normal px-3 py-2 align-top text-xs">
                         {r.entityType ? (
-                          entityPath ? (
+                          entityPath && canOpenContractDetail ? (
                             <Link
                               to={entityPath}
                               onClick={(e) => swallowRowNav(e)}
@@ -377,6 +426,16 @@ export function ContractsListPage() {
                                 <span className="text-muted-foreground"> #{r.entityId}</span>
                               ) : null}
                             </Link>
+                          ) : entityPath && !canOpenContractDetail ? (
+                            <span
+                              title="No permission to open linked property records."
+                              className="text-muted-foreground"
+                            >
+                              <span className="font-medium">{r.entityType}</span>
+                              {r.entityId != null ? (
+                                <span className="text-muted-foreground"> #{r.entityId}</span>
+                              ) : null}
+                            </span>
                           ) : (
                             <span>
                               {r.entityType}
