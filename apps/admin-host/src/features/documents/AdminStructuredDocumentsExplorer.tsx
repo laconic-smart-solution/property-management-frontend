@@ -470,7 +470,7 @@ export function AdminStructuredDocumentsExplorer({
                 onClick={() => goSubtype(opt.subtype)}
                 className={cn(
                   "group flex w-full cursor-pointer items-center gap-4 rounded-xl border border-stone-200 bg-white p-4 text-left shadow-sm transition-all",
-                  "hover:border-primary/45 hover:bg-stone-50/90 hover:shadow-md",
+                  "hover:border-primary/45 hover:bg-stone-100 hover:shadow-md",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
                 )}
               >

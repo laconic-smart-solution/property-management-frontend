@@ -101,7 +101,7 @@ export function ServiceOffersPagedTable({
               return (
                 <tr
                   key={s.id}
-                  className="border-b border-stone-100 transition-colors hover:bg-stone-50/80"
+                  className="border-b border-stone-100 transition-colors hover:bg-stone-100"
                 >
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
                     {s.serviceCode}

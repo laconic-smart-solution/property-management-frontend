@@ -324,7 +324,7 @@ export function ContractsListPage() {
                       className={cn(
                         "border-b border-stone-100 transition-colors last:border-0",
                         canOpenContractDetail
-                          ? "cursor-pointer hover:bg-stone-50/90 dark:hover:bg-stone-950/40"
+                          ? "cursor-pointer hover:bg-stone-100 dark:hover:bg-stone-800/50"
                           : "cursor-default",
                       )}
                     >

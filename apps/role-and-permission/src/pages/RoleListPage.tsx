@@ -122,7 +122,7 @@ export function RoleListPage() {
               roles.map((r) => (
                 <tr
                   key={r.id}
-                  className="border-b border-stone-100 last:border-0"
+                  className="border-b border-stone-100 transition-colors last:border-0 hover:bg-stone-100"
                 >
                   <td className="px-4 py-3">
                     <Link

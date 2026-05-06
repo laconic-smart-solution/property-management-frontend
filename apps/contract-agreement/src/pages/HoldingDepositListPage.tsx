@@ -159,7 +159,7 @@ export function HoldingDepositListPage() {
                 {rows.map((row) => (
                   <tr
                     key={row.id}
-                    className="cursor-pointer border-b border-stone-100 last:border-0 hover:bg-stone-50/60"
+                    className="cursor-pointer border-b border-stone-100 transition-colors last:border-0 hover:bg-stone-100"
                     onClick={() => navigate(`/contracts/holding-deposits/${row.id}`)}
                   >
                     <td className="px-3 py-2 font-mono text-xs">{row.documentRef || `HDA-${row.id}`}</td>

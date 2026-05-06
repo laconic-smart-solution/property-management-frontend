@@ -134,7 +134,10 @@ export function MaintenanceUnitsPage() {
               </thead>
               <tbody>
                 {rows.map((u) => (
-                  <tr key={u.id ?? `${u.code}-${u.floorId}`} className="border-b border-border/80">
+                  <tr
+                    key={u.id ?? `${u.code}-${u.floorId}`}
+                    className="border-b border-border/80 transition-colors hover:bg-muted/80"
+                  >
                     <td className="px-3 py-2 font-mono text-xs">{u.code ?? "—"}</td>
                     <td className="px-3 py-2">{u.name ?? "—"}</td>
                     <td className="px-3 py-2 text-muted-foreground">

@@ -115,7 +115,7 @@ export function ServerPagedTable<T>({
                     : undefined
                 }
                 className={cn(
-                  "border-b border-stone-100 transition-colors hover:bg-stone-50/80",
+                  "border-b border-stone-100 transition-colors hover:bg-stone-100",
                   onRowClick && "cursor-pointer",
                 )}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}

@@ -321,7 +321,7 @@ export function CustomerBookingsPage() {
               </tr>
             ) : (
               rows.map((r) => (
-                <tr key={r.id} className="transition-colors hover:bg-stone-50/50">
+                <tr key={r.id} className="transition-colors hover:bg-stone-100">
                   <td className="px-4 py-3">
                     <Link
                       to={`/bookings/customer-bookings/${r.id}`}
