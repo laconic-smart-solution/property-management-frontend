@@ -2442,6 +2442,7 @@ __metadata:
   resolution: "@repo/communication-notification@workspace:apps/communication-notification"
   dependencies:
     "@hookform/resolvers": "npm:^5.2.2"
+    "@repo/admin-access": "workspace:*"
     "@repo/auth-shared": "workspace:*"
     "@repo/auth-ui": "workspace:*"
     "@repo/config": "workspace:*"
@@ -2624,6 +2625,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@repo/maintenance-service@workspace:apps/maintenance-service"
   dependencies:
+    "@repo/admin-access": "workspace:*"
     "@repo/auth-shared": "workspace:*"
     "@repo/auth-ui": "workspace:*"
     "@repo/config": "workspace:*"

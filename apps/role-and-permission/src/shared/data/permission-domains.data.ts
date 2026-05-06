@@ -671,7 +671,7 @@ export const PERMISSION_DOMAINS = [
     name: "Maintenance & Service",
     permissions: [
       {
-        name: "View Ticket Inbox",
+        name: "View Maintenance Inbox",
         code: 5001,
         description: "Allow viewing ticket inbox",
         key: "maintenance.view.inbox",
@@ -699,6 +699,13 @@ export const PERMISSION_DOMAINS = [
         code: 5006,
         description: "Allow reading tickets",
         key: "maintenance.ticket.read",
+      },
+      {
+        name: "Create Maintenance Request",
+        code: 5008,
+        description:
+          "Create new maintenance tickets from the admin maintenance module (New request).",
+        key: "maintenance.ticket.create",
       },
       {
         name: "Update Ticket Status",
