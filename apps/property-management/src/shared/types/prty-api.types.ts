@@ -121,6 +121,8 @@ export type PrtyUnitDto = {
   capacity?: number;
   totalAreaSqm?: number;
   pricePerMinute?: number;
+  /** Promotional rate per minute (same unit as {@link pricePerMinute}). */
+  promoPrice?: number | null;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
   availableToTime?: string;
@@ -348,6 +350,7 @@ export type PrtyUnitCreateRequest = {
   capacity?: number;
   totalAreaSqm?: number;
   pricePerMinute?: number;
+  promoPrice?: number | null;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
   availableToTime?: string;
@@ -368,6 +371,7 @@ export type PrtyUnitUpdateRequest = {
   capacity?: number;
   totalAreaSqm?: number;
   pricePerMinute?: number;
+  promoPrice?: number | null;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
   availableToTime?: string;

@@ -87,6 +87,10 @@ export function FloorPlanTab({ floor, buildingId, units = [] }: FloorPlanTabProp
             type: base?.type,
             capacity: unit.capacity ?? base?.capacity ?? 1,
             price_per_minute: unit.pricePerMinute ?? base?.price_per_minute ?? 0,
+            promo_price_per_minute:
+              unit.promoPrice != null && unit.promoPrice > 0
+                ? unit.promoPrice
+                : (base?.promo_price_per_minute ?? 0),
             minimum_reservation_time_hours:
               unit.minimumReservationTimeHours ??
               base?.minimum_reservation_time_hours,

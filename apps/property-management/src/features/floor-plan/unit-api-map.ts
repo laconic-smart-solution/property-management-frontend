@@ -19,6 +19,10 @@ export function unitPayloadToCreateRequest(
     layout: unitPayloadToLayoutJson(p),
     capacity: p.capacity,
     pricePerMinute: p.price_per_minute,
+    promoPrice:
+      p.promo_price_per_minute != null && p.promo_price_per_minute > 0
+        ? p.promo_price_per_minute
+        : null,
     minimumReservationTimeHours: p.minimum_reservation_time_hours,
     availableFromTime: p.available_from_time || undefined,
     availableToTime: p.available_to_time || undefined,
@@ -46,6 +50,10 @@ export function unitPayloadToUpdateRequest(
     layout: unitPayloadToLayoutJson(p),
     capacity: p.capacity,
     pricePerMinute: p.price_per_minute,
+    promoPrice:
+      p.promo_price_per_minute != null && p.promo_price_per_minute > 0
+        ? p.promo_price_per_minute
+        : null,
     minimumReservationTimeHours: p.minimum_reservation_time_hours,
     availableFromTime: p.available_from_time || undefined,
     availableToTime: p.available_to_time || undefined,

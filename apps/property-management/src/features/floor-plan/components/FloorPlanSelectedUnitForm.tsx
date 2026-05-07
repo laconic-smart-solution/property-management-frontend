@@ -51,6 +51,7 @@ type Props = {
   updateGroupUnitData: (patch: Partial<BlockUnitData>) => void;
   /** When set, resolves current price-per-minute from the hour-price draft (for Save unit without blur). */
   hourPriceDraftCommitRef?: MutableRefObject<(() => number) | null>;
+  promoHourPriceDraftCommitRef?: MutableRefObject<(() => number) | null>;
 };
 
 export function FloorPlanSelectedUnitForm({
@@ -60,8 +61,10 @@ export function FloorPlanSelectedUnitForm({
   form,
   updateGroupUnitData,
   hourPriceDraftCommitRef,
+  promoHourPriceDraftCommitRef,
 }: Props) {
   const [hourPriceDraft, setHourPriceDraft] = useState("");
+  const [promoHourPriceDraft, setPromoHourPriceDraft] = useState("");
 
   const selectionSyncKey = selectedBlock
     ? selectedGroupBlocks.map((b) => b.block_id).sort().join("|")
@@ -77,6 +80,17 @@ export function FloorPlanSelectedUnitForm({
   }, [selectionSyncKey, form.price_per_minute, selectedBlock]);
 
   useEffect(() => {
+    if (!selectedBlock) return;
+    setPromoHourPriceDraft(
+      form.promo_price_per_minute != null &&
+        form.promo_price_per_minute > 0 &&
+        Number.isFinite(form.promo_price_per_minute)
+        ? String(minuteToHourPriceWhole(form.promo_price_per_minute))
+        : "",
+    );
+  }, [selectionSyncKey, form.promo_price_per_minute, selectedBlock]);
+
+  useEffect(() => {
     if (!hourPriceDraftCommitRef) return;
     if (!selectedBlock) {
       hourPriceDraftCommitRef.current = null;
@@ -88,11 +102,32 @@ export function FloorPlanSelectedUnitForm({
     };
   }, [hourPriceDraft, hourPriceDraftCommitRef, selectedBlock]);
 
+  useEffect(() => {
+    if (!promoHourPriceDraftCommitRef) return;
+    if (!selectedBlock) {
+      promoHourPriceDraftCommitRef.current = null;
+      return;
+    }
+    promoHourPriceDraftCommitRef.current = () =>
+      hourDraftToPricePerMinute(promoHourPriceDraft);
+    return () => {
+      promoHourPriceDraftCommitRef.current = null;
+    };
+  }, [promoHourPriceDraft, promoHourPriceDraftCommitRef, selectedBlock]);
+
   const commitHourPriceDraft = useCallback(() => {
     const ppm = hourDraftToPricePerMinute(hourPriceDraft);
     updateGroupUnitData({ price_per_minute: ppm });
     setHourPriceDraft(String(minuteToHourPriceWhole(ppm)));
   }, [hourPriceDraft, updateGroupUnitData]);
+
+  const commitPromoHourPriceDraft = useCallback(() => {
+    const ppm = hourDraftToPricePerMinute(promoHourPriceDraft);
+    updateGroupUnitData({ promo_price_per_minute: ppm });
+    setPromoHourPriceDraft(
+      ppm > 0 ? String(minuteToHourPriceWhole(ppm)) : "",
+    );
+  }, [promoHourPriceDraft, updateGroupUnitData]);
 
   if (!selectedBlock) {
     return (
@@ -203,6 +238,21 @@ export function FloorPlanSelectedUnitForm({
             value={hourPriceDraft}
             onChange={(e) => setHourPriceDraft(e.target.value)}
             onBlur={() => commitHourPriceDraft()}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="fp-promo-price-per-hour" className="text-xs">
+            Promo price per hour
+          </Label>
+          <Input
+            id="fp-promo-price-per-hour"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="Optional"
+            value={promoHourPriceDraft}
+            onChange={(e) => setPromoHourPriceDraft(e.target.value)}
+            onBlur={() => commitPromoHourPriceDraft()}
           />
         </div>
         <div className="space-y-1">

@@ -42,7 +42,7 @@ import { FloorFormDialog } from "@property-management/features/floors/components
 import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
-import { minuteToHourPrice } from "@property-management/lib/pricing";
+import { minuteToHourPrice, minuteToHourPriceWhole } from "@property-management/lib/pricing";
 import { usePrtyBuilding } from "@property-management/shared/queries/prty-building.query";
 import {
   useDeletePrtyFloor,
@@ -90,6 +90,7 @@ function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
     capacity: u.capacity,
     totalAreaSqm: u.totalAreaSqm,
     pricePerMinute: u.pricePerMinute,
+    promoPrice: u.promoPrice ?? null,
     minimumReservationTimeHours: u.minimumReservationTimeHours,
     availableFromTime: u.availableFromTime,
     availableToTime: u.availableToTime,
@@ -422,6 +423,16 @@ export function FloorDetailPage() {
       cell: (r) => minuteToHourPrice(r.pricePerMinute),
     },
     {
+      id: "promoPrice",
+      header: "Promo/hour",
+      sortable: true,
+      sortValue: (r) => r.promoPrice ?? 0,
+      cell: (r) =>
+        r.promoPrice != null && r.promoPrice > 0
+          ? minuteToHourPriceWhole(r.promoPrice)
+          : "—",
+    },
+    {
       id: "booking",
       header: "Booking",
       sortable: true,
@@ -742,6 +753,14 @@ export function FloorDetailPage() {
                   <dt className="text-stone-500">Price per hour</dt>
                   <dd className="font-medium text-stone-900">
                     {minuteToHourPrice(drawerUnit.pricePerMinute)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-stone-500">Promo per hour</dt>
+                  <dd className="font-medium text-stone-900">
+                    {drawerUnit.promoPrice != null && drawerUnit.promoPrice > 0
+                      ? minuteToHourPriceWhole(drawerUnit.promoPrice)
+                      : "—"}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
