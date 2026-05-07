@@ -1,6 +1,7 @@
 import {
   Activity,
   AlertCircle,
+  Building2,
   Download,
   LogIn,
   LogOut,
@@ -14,6 +15,7 @@ import { ChartCard } from "../components/ChartCard";
 import { KpiCard } from "../components/KpiCard";
 import { useAnalyticsFilters } from "../components/AnalyticsShell";
 import { useBookAnalyticsDashboard } from "../shared/queries/use-book-analytics-dashboard";
+import { usePrtyOccupancyLive, usePrtyOccupancyTimeseries } from "../shared/queries/use-prty-occupancy";
 import { CHART_COLORS } from "../shared/lib/analytics.constants";
 import { formatCurrency, formatRelative } from "../shared/lib/analytics-formatters";
 import { Button } from "@repo/ui";
@@ -37,6 +39,11 @@ function OpsStat({ label, value, icon: Icon }: { label: string; value: number; i
 
 export function OverviewPage() {
   const filters = useAnalyticsFilters();
+  const occupancyLive = usePrtyOccupancyLive(true);
+  const occupancyTrend = usePrtyOccupancyTimeseries(
+    { startDate: filters.startDate, endDate: filters.endDate },
+    true,
+  );
   const { data, isLoading, error } = useBookAnalyticsDashboard(
     filters.startDate,
     filters.endDate,
@@ -100,6 +107,132 @@ export function OverviewPage() {
         <KpiCard label="Total bookings" value={totalBookingsKpi.value} change={totalBookingsKpi.change} changeLabel="vs last month" icon={LogIn} sparkline={totalBookingsKpi.sparkline} />
         <KpiCard label="Active tenants" value={activeTenants.value} change={activeTenants.change} changeLabel="vs last month" icon={Users} sparkline={activeTenants.sparkline} />
       </div>
+
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <KpiCard
+          label="Portfolio occupancy"
+          value={occupancyLive.data?.portfolio.occupancyRatePercent ?? 0}
+          unit="%"
+          change={
+            occupancyLive.data?.monthOverMonth.changePercentPoints === null ||
+            occupancyLive.data?.monthOverMonth.changePercentPoints === undefined
+              ? undefined
+              : occupancyLive.data.monthOverMonth.changePercentPoints
+          }
+          changeLabel={`vs ${occupancyLive.data?.monthOverMonth.previousPeriodLabel ?? "prior month"} (daily avg.)`}
+          icon={Building2}
+        />
+        <div className="lg:col-span-2">
+          <ChartCard
+            title="Occupancy trend"
+            subtitle={`Occupied ÷ total units · ${filters.activePreset}${occupancyTrend.data?.points.some((p) => p.live) ? " (today: live)" : ""}`}
+          >
+            {occupancyTrend.isLoading ? (
+              <p className="text-xs text-stone-500">Loading occupancy…</p>
+            ) : occupancyTrend.error ? (
+              <p className="text-xs text-red-600">{occupancyTrend.error}</p>
+            ) : (
+              <div className="h-[220px]">
+                <Line
+                  data={{
+                    labels: (occupancyTrend.data?.points ?? []).map((p) => p.date.slice(5)),
+                    datasets: [
+                      {
+                        label: "Occupancy %",
+                        data: (occupancyTrend.data?.points ?? []).map((p) => toNumber(p.occupancyRatePercent)),
+                        borderColor: CHART_COLORS.gold,
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        tension: 0.35,
+                        segment: {
+                          borderDash: (ctx) =>
+                            (occupancyTrend.data?.points[ctx.p1DataIndex]?.live ? [4, 4] : undefined) as
+                              | number[]
+                              | undefined,
+                        },
+                      },
+                    ],
+                  }}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: { display: false },
+                      tooltip: {
+                        callbacks: {
+                          label: (ctx) => {
+                            const p = occupancyTrend.data?.points[ctx.dataIndex];
+                            const live = p?.live ? " (live)" : "";
+                            return `${ctx.dataset.label}: ${Number(ctx.parsed.y ?? 0).toFixed(1)}%${live}`;
+                          },
+                        },
+                      },
+                    },
+                    scales: {
+                      x: { ticks: { color: CHART_COLORS.stone500, maxTicksLimit: 8 }, grid: { display: false } },
+                      y: {
+                        min: 0,
+                        max: 100,
+                        ticks: { color: CHART_COLORS.stone500, callback: (v) => `${v}%` },
+                        grid: { color: "#E7E5E4" },
+                      },
+                    },
+                  }}
+                />
+              </div>
+            )}
+          </ChartCard>
+        </div>
+      </div>
+
+      {occupancyLive.data && occupancyLive.data.byProject.length > 0 ? (
+        <ChartCard title="By property (live)" subtitle="Occupancy from current unit status (OCCUPIED ÷ total)">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[480px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-stone-200 text-xs text-stone-500">
+                  <th className="py-2 pr-4 font-medium">Property</th>
+                  <th className="py-2 pr-4 font-medium">Occupied</th>
+                  <th className="py-2 pr-4 font-medium">Total units</th>
+                  <th className="py-2 font-medium">Rate</th>
+                </tr>
+              </thead>
+              <tbody>
+                {occupancyLive.data.byProject.map((row) => (
+                  <tr key={row.projectId ?? row.projectName} className="border-b border-stone-100">
+                    <td className="py-2 pr-4 text-stone-800">{row.projectName ?? "—"}</td>
+                    <td className="py-2 pr-4">{row.occupiedUnits}</td>
+                    <td className="py-2 pr-4">{row.totalUnits}</td>
+                    <td className="py-2 font-medium text-stone-900">{row.occupancyRatePercent.toFixed(1)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {occupancyLive.data.byBuilding.length > 0 ? (
+            <details className="mt-3 text-xs text-stone-500">
+              <summary className="cursor-pointer select-none text-stone-600 hover:text-stone-800">
+                Show buildings ({occupancyLive.data.byBuilding.length})
+              </summary>
+              <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-stone-600">
+                {occupancyLive.data.byBuilding.map((b) => (
+                  <li key={b.buildingId}>
+                    {b.projectName} · {b.buildingName}: {b.occupancyRatePercent.toFixed(1)}% ({b.occupiedUnits}/
+                    {b.totalUnits})
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </ChartCard>
+      ) : null}
+
+      {occupancyLive.error ? (
+        <p className="text-xs text-amber-700">
+          Occupancy could not be loaded ({occupancyLive.error}). Ensure organization context and unit statuses include
+          OCCUPIED where leased.
+        </p>
+      ) : null}
 
       {isLoading ? <p className="text-xs text-stone-500">Loading analytics...</p> : null}
       {error ? <p className="text-xs text-red-600">{error}</p> : null}

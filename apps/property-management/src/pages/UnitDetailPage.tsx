@@ -2,12 +2,11 @@ import { readSessionFromCookies } from "@repo/auth-shared";
 import { DocumentManager } from "@repo/document-manager";
 import { DocumentTypesManageDialog } from "@property-management/features/document-types/components/DocumentTypesManageDialog";
 import { Button, ErrorState, Skeleton } from "@repo/ui";
-import { Pencil, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import { PageHeader } from "@property-management/components/PageHeader";
 import { StatusBadge } from "@property-management/components/StatusBadge";
-import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
 import { minuteToHourPrice, minuteToHourPriceWhole } from "@property-management/lib/pricing";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
@@ -42,7 +41,6 @@ export function UnitDetailPage() {
   const unitQuery = usePrtyUnit(unitId);
   const unitTypesQuery = usePrtyUnitTypes();
   const deleteUnit = useDeletePrtyUnit();
-  const [unitFormOpen, setUnitFormOpen] = useState(false);
   const [unitToDelete, setUnitToDelete] = useState(false);
 
   if (projectId == null || buildingId == null || floorId == null || unitId == null) {
@@ -181,20 +179,14 @@ export function UnitDetailPage() {
           </span>
         }
         actions={
-          <>
-            <Button type="button" variant="outline" onClick={() => setUnitFormOpen(true)}>
-              <Pencil className="size-4" />
-              Edit Unit
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => setUnitToDelete(true)}
-            >
-              <Trash2 className="size-4" />
-              Delete Unit
-            </Button>
-          </>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => setUnitToDelete(true)}
+          >
+            <Trash2 className="size-4" />
+            Delete Unit
+          </Button>
         }
       />
 
@@ -276,13 +268,6 @@ export function UnitDetailPage() {
           )}
         />
       </div>
-
-      <UnitFormDialog
-        open={unitFormOpen}
-        onOpenChange={setUnitFormOpen}
-        floorId={fl.id}
-        editing={unit}
-      />
 
       <ConfirmAlertDialog
         open={unitToDelete}

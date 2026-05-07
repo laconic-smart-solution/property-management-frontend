@@ -936,9 +936,11 @@ export function FloorDetailPage() {
                 const description =
                   status === "AVAILABLE"
                     ? "Unit can be booked/rented as normal."
-                    : status === "MAINTENANCE"
-                      ? "Unit is under maintenance and unavailable."
-                      : "Unit is disabled and hidden from normal operations.";
+                    : status === "OCCUPIED"
+                      ? "Unit is leased or in use — counts toward occupancy rate."
+                      : status === "MAINTENANCE"
+                        ? "Unit is under maintenance and unavailable."
+                        : "Unit is disabled and hidden from normal operations.";
                 return (
                   <div
                     key={status}

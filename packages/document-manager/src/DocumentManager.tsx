@@ -37,7 +37,7 @@ import {
   FolderPlus,
   Home,
   X,
-  Trash2,
+  Pencil,
   Search,
   Upload,
 } from "lucide-react";
@@ -139,6 +139,11 @@ export function DocumentManager({
     useState<DocuFolderAccessType>("PUBLIC");
   const [newFolderRoleIds, setNewFolderRoleIds] = useState<number[]>([]);
   const [createFolderDialogOpen, setCreateFolderDialogOpen] = useState(false);
+  const [editFolderDialogOpen, setEditFolderDialogOpen] = useState(false);
+  const [editFolderName, setEditFolderName] = useState("");
+  const [editFolderAccessType, setEditFolderAccessType] =
+    useState<DocuFolderAccessType>("PUBLIC");
+  const [editFolderRoleIds, setEditFolderRoleIds] = useState<number[]>([]);
   const [folderDeleteTarget, setFolderDeleteTarget] = useState<DocuFolderDto | null>(
     null,
   );
@@ -331,9 +336,22 @@ export function DocumentManager({
     enabled: !readOnly,
     staleTime: 60_000,
   });
-  const roleOptions = (roleOptionsQuery.data ?? []).filter(
+  const allRoleOptions = roleOptionsQuery.data ?? [];
+  const roleOptions = allRoleOptions.filter(
     (role) => role.id !== (currentUserRoleQuery.data ?? null),
   );
+  const currentUserIdQuery = useQuery({
+    queryKey: ["document-manager", "current-user-id"],
+    queryFn: () => apis.getCurrentUserId(),
+    enabled: !readOnly,
+    staleTime: 60_000,
+  });
+  const currentUserId = currentUserIdQuery.data ?? null;
+  const canEditCurrentFolder =
+    !readOnly &&
+    currentFolder != null &&
+    currentUserId != null &&
+    currentFolder.createdBy === currentUserId;
 
   useEffect(() => {
     if (!listQuery.isSuccess) return;
@@ -391,11 +409,83 @@ export function DocumentManager({
     },
   });
 
+  const updateFolderMutation = useMutation({
+    mutationFn: (payload: {
+      folderId: number;
+      parentFolderId: number | null | undefined;
+      folderName: string;
+      accessType: DocuFolderAccessType;
+      roleIds: number[];
+    }) =>
+      apis.updateFolder(payload.folderId, {
+        entityType,
+        entityId,
+        parentFolderId: payload.parentFolderId ?? null,
+        folderName: payload.folderName,
+        accessType: payload.accessType,
+        roleIds: payload.accessType === "SHARED" ? payload.roleIds : [],
+      }),
+    onSuccess: async (updated) => {
+      setEditFolderDialogOpen(false);
+      setEditFolderName("");
+      setEditFolderAccessType("PUBLIC");
+      setEditFolderRoleIds([]);
+      await queryClient.invalidateQueries({
+        queryKey: documentManagerKeys.folders,
+      });
+      if (updated && typeof updated.id === "number") {
+        const rid = updated.roleIds;
+        const roleIdsArr = Array.isArray(rid)
+          ? rid
+          : rid != null
+            ? Array.from(rid as Iterable<number>)
+            : [];
+        setFolderTrail((prev) =>
+          prev.map((f) =>
+            f.id === updated.id
+              ? {
+                  ...f,
+                  folderName: updated.folderName,
+                  accessType: updated.accessType ?? f.accessType,
+                  roleIds: roleIdsArr,
+                  totalDocumentCount: updated.totalDocumentCount ?? f.totalDocumentCount,
+                }
+              : f,
+          ),
+        );
+      }
+      showToast.success({ title: "Folder updated" });
+    },
+    onError: (err: unknown) => {
+      const msg = axios.isAxiosError(err)
+        ? String(
+            (err.response?.data as { message?: string } | undefined)?.message ??
+              err.message,
+          )
+        : "Could not update folder.";
+      showToast.error({ title: "Update folder failed", description: msg });
+    },
+  });
+
   useEffect(() => {
     if (newFolderAccessType !== "SHARED" && newFolderRoleIds.length > 0) {
       setNewFolderRoleIds([]);
     }
   }, [newFolderAccessType, newFolderRoleIds.length]);
+
+  useEffect(() => {
+    if (editFolderAccessType !== "SHARED" && editFolderRoleIds.length > 0) {
+      setEditFolderRoleIds([]);
+    }
+  }, [editFolderAccessType, editFolderRoleIds.length]);
+
+  useEffect(() => {
+    if (!editFolderDialogOpen || !currentFolder) return;
+    setEditFolderName(currentFolder.folderName);
+    setEditFolderAccessType(currentFolder.accessType ?? "PUBLIC");
+    const ids = currentFolder.roleIds;
+    setEditFolderRoleIds(Array.isArray(ids) ? [...ids] : []);
+  }, [editFolderDialogOpen, currentFolder?.id]);
 
   const canCreateFolder =
     !!newFolderName.trim() &&
@@ -407,6 +497,18 @@ export function DocumentManager({
     setNewFolderAccessType("PUBLIC");
     setNewFolderRoleIds([]);
   }
+
+  function resetEditFolderForm() {
+    setEditFolderName("");
+    setEditFolderAccessType("PUBLIC");
+    setEditFolderRoleIds([]);
+  }
+
+  const canSaveEditFolder =
+    !!editFolderName.trim() &&
+    !updateFolderMutation.isPending &&
+    currentFolder != null &&
+    (editFolderAccessType !== "SHARED" || editFolderRoleIds.length > 0);
 
   const filterTypeSelectOptions = resolvedDocumentTypeOptions;
 
@@ -581,6 +683,18 @@ export function DocumentManager({
 
           {!readOnly ? (
             <div className="flex items-center gap-2">
+              {canEditCurrentFolder ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 gap-1.5"
+                  onClick={() => setEditFolderDialogOpen(true)}
+                >
+                  <Pencil className="size-3.5" />
+                  Edit folder
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 size="sm"
@@ -700,7 +814,7 @@ export function DocumentManager({
             </p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {currentFolder.roleIds!.map((roleId) => {
-                const role = roleOptions.find((r) => r.id === roleId);
+                const role = allRoleOptions.find((r) => r.id === roleId);
                 return (
                   <span
                     key={roleId}
@@ -988,6 +1102,162 @@ export function DocumentManager({
               }}
             >
               {createFolderMutation.isPending ? "Creating..." : "Create folder"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={editFolderDialogOpen}
+        onOpenChange={(open) => {
+          setEditFolderDialogOpen(open);
+          if (!open) {
+            resetEditFolderForm();
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit folder</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Folder name</Label>
+              <Input
+                value={editFolderName}
+                onChange={(e) => setEditFolderName(e.target.value)}
+                placeholder="Enter folder name"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Access</Label>
+              <Select
+                value={editFolderAccessType}
+                onValueChange={(value) =>
+                  setEditFolderAccessType(value as DocuFolderAccessType)
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select access" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PUBLIC">Public</SelectItem>
+                  <SelectItem value="PRIVATE">Private (created user only)</SelectItem>
+                  <SelectItem value="SHARED">Shared (assigned roles only)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {editFolderAccessType === "SHARED" ? (
+              <div className="space-y-2">
+                <Label>Roles</Label>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full justify-start"
+                    >
+                      {editFolderRoleIds.length > 0
+                        ? `${editFolderRoleIds.length} role(s) selected`
+                        : "Select roles"}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-[280px]">
+                    {roleOptions.map((role) => {
+                      const checked = editFolderRoleIds.includes(role.id);
+                      return (
+                        <DropdownMenuCheckboxItem
+                          key={role.id}
+                          checked={checked}
+                          onCheckedChange={(nextChecked) => {
+                            setEditFolderRoleIds((prev) => {
+                              if (nextChecked) {
+                                if (prev.includes(role.id)) return prev;
+                                return [...prev, role.id];
+                              }
+                              return prev.filter((id) => id !== role.id);
+                            });
+                          }}
+                        >
+                          {role.name}
+                        </DropdownMenuCheckboxItem>
+                      );
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                {editFolderRoleIds.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {editFolderRoleIds.map((roleId) => {
+                      const role = roleOptions.find((r) => r.id === roleId);
+                      if (!role) {
+                        const fallback = allRoleOptions.find((r) => r.id === roleId);
+                        return (
+                          <span
+                            key={roleId}
+                            className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2 py-0.5 text-xs"
+                          >
+                            {fallback?.name ?? `Role #${roleId}`}
+                          </span>
+                        );
+                      }
+                      return (
+                        <span
+                          key={role.id}
+                          className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2 py-0.5 text-xs"
+                        >
+                          {role.name}
+                          <button
+                            type="button"
+                            className="rounded p-0.5 text-stone-500 hover:bg-stone-200 hover:text-stone-800"
+                            onClick={() =>
+                              setEditFolderRoleIds((prev) =>
+                                prev.filter((id) => id !== role.id),
+                              )
+                            }
+                            aria-label={`Remove ${role.name}`}
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-amber-700">
+                    Select at least one role for shared access.
+                  </p>
+                )}
+              </div>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setEditFolderDialogOpen(false);
+                resetEditFolderForm();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={!canSaveEditFolder}
+              onClick={async () => {
+                if (!currentFolder) return;
+                const name = editFolderName.trim();
+                if (!name) return;
+                await updateFolderMutation.mutateAsync({
+                  folderId: currentFolder.id,
+                  parentFolderId: currentFolder.parentFolderId ?? null,
+                  folderName: name,
+                  accessType: editFolderAccessType,
+                  roleIds: editFolderRoleIds,
+                });
+              }}
+            >
+              {updateFolderMutation.isPending ? "Saving…" : "Save changes"}
             </Button>
           </DialogFooter>
         </DialogContent>

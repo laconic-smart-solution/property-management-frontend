@@ -325,12 +325,13 @@ export function FloorPlanSelectedUnitForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {(["AVAILABLE", "MAINTENANCE", "DISABLED"] as const).map((s) => (
+              {(["AVAILABLE", "OCCUPIED", "MAINTENANCE", "DISABLED"] as const).map((s) => (
                 <SelectItem key={s} value={s}>
                   <div className="flex items-center gap-2">
                     <span
                       className={cn("inline-block size-2 rounded-full", {
                         "bg-teal-500": s === "AVAILABLE",
+                        "bg-sky-600": s === "OCCUPIED",
                         "bg-orange-500": s === "MAINTENANCE",
                         "bg-red-500": s === "DISABLED",
                       })}

@@ -42,7 +42,7 @@ function dtoToUsageMode(u: PrtyUnitDto): UnitFormValues["usageMode"] {
   return "bookable";
 }
 
-const STATUS_OPTIONS = ["AVAILABLE", "MAINTENANCE", "DISABLED"].map((s) => ({
+const STATUS_OPTIONS = ["AVAILABLE", "OCCUPIED", "MAINTENANCE", "DISABLED"].map((s) => ({
   value: s,
   label: s,
 }));

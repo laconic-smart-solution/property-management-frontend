@@ -13,8 +13,12 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@repo/auth-shared": "workspace:*",
+    "@repo/auth-ui": "workspace:*",
     "@repo/booking-reservation": "workspace:*",
+    "@repo/config": "workspace:*",
     "@repo/ui": "workspace:*",
+    "axios": "^1.14.0",
     "chart.js": "^4.5.0",
     "lucide-react": "^0.487.0",
     "react": "^19.0.0",
