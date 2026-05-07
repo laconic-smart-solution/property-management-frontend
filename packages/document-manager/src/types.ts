@@ -102,16 +102,23 @@ export type DocuFolderDto = {
   parentFolderId?: number | null;
   folderName: string;
   folderPath?: string | null;
+  accessType?: DocuFolderAccessType;
+  roleIds?: number[];
+  totalDocumentCount?: number;
   createdBy?: string | null;
   createdAt?: string;
   updatedAt?: string;
 };
+
+export type DocuFolderAccessType = "PUBLIC" | "PRIVATE" | "SHARED";
 
 export type CreateDocuFolderRequest = {
   entityType: EntityType;
   entityId: number;
   parentFolderId?: number | null;
   folderName: string;
+  accessType?: DocuFolderAccessType;
+  roleIds?: number[];
   createdBy?: string;
 };
 
@@ -120,7 +127,14 @@ export type UpdateDocuFolderRequest = {
   entityId: number;
   parentFolderId?: number | null;
   folderName: string;
+  accessType?: DocuFolderAccessType;
+  roleIds?: number[];
   createdBy?: string;
+};
+
+export type RoleOption = {
+  id: number;
+  name: string;
 };
 
 /** Filter object inside the folders pageable request body. */
