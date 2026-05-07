@@ -2,6 +2,8 @@ import {
   additionalFormDefaultValues,
   createContractApis,
   DynamicAdditionalFormSection,
+  getFrmFormRevisionKey,
+  MaintenanceRequestFeeTypeCombobox,
   serviceContractBaseSchema,
   SERVICE_CONTRACT_BILLING_CYCLES,
   SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES,
@@ -32,13 +34,14 @@ import {
   zodResolver,
   type Resolver,
 } from "@repo/ui";
-import { Loader2 } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useWatch } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
 import { ContractEntityCombobox } from "@service-offer/features/contracts/ContractEntityCombobox";
 import { LilyUserCombobox } from "@service-offer/features/contracts/LilyUserCombobox";
+import { ServiceOffersMultiCombobox } from "@service-offer/features/contracts/ServiceOffersMultiCombobox";
 
 function billingCycleLabel(c: string): string {
   return c
@@ -102,15 +105,16 @@ function collectAdditionalFormValues(
 
 function toUpdateContractBody(
   v: ServiceContractBaseFormValues,
-  serviceOfferId: number,
   submittedByUserId?: number,
   additionalFormValues?: Array<{ inputId: number; value?: string | null }>,
 ): ServiceContractUpdateBody {
   const hasEntity =
     v.entityType != null && v.entityId != null && v.entityId > 0;
+  const ids = v.serviceIds ?? [];
   return {
     customerUserId: v.customerUserId,
-    serviceId: serviceOfferId,
+    serviceIds: ids,
+    ...(ids.length > 0 ? { serviceId: ids[0] } : {}),
     ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
@@ -121,6 +125,11 @@ function toUpdateContractBody(
     additionalFormId: v.additionalFormId ?? null,
     submittedByUserId,
     additionalFormValues,
+    maintenanceRequestFees: (v.maintenanceRequestFees ?? []).map((row) => ({
+      feeTypeId: Number(row.feeTypeId),
+      customerFeePercentage: Number(row.customerFeePercentage),
+      ownerFeePercentage: Number(row.ownerFeePercentage),
+    })),
   };
 }
 
@@ -145,7 +154,7 @@ export function ServiceOfferContractEditPage() {
   const buildDefaults = useMemo(
     () => (): ServiceContractBaseFormValues => ({
       customerUserId: 0,
-      serviceId: serviceOfferId ?? 0,
+      serviceIds: serviceOfferId != null ? [serviceOfferId] : [],
       entityType: undefined,
       entityId: undefined,
       contractStartDate: "",
@@ -155,6 +164,7 @@ export function ServiceOfferContractEditPage() {
       billingCycle: "MONTHLY",
       cancellationNoticePeriod: 30,
       additionalFormId: null,
+      maintenanceRequestFees: [],
       ...additionalFormDefaultValues(null),
     }),
     [serviceOfferId],
@@ -169,6 +179,10 @@ export function ServiceOfferContractEditPage() {
   });
 
   const { control, handleSubmit, reset, setValue } = form;
+  const maintenanceFeeFields = useWatch({
+    control,
+    name: "maintenanceRequestFees",
+  }) ?? [];
   const additionalFormId = useWatch({ control, name: "additionalFormId" });
   const entityTypeWatch = useWatch({ control, name: "entityType" });
   const prevEntityTypeRef = useRef(entityTypeWatch);
@@ -211,6 +225,25 @@ export function ServiceOfferContractEditPage() {
       })),
     [],
   );
+  const appendMaintenanceFee = () => {
+    const current = form.getValues("maintenanceRequestFees") ?? [];
+    form.setValue("maintenanceRequestFees", [
+      ...current,
+      {
+        feeTypeId: 0,
+        customerFeePercentage: 0,
+        ownerFeePercentage: 100,
+      },
+    ], { shouldDirty: true, shouldValidate: true });
+  };
+  const removeMaintenanceFee = (index: number) => {
+    const current = form.getValues("maintenanceRequestFees") ?? [];
+    form.setValue(
+      "maintenanceRequestFees",
+      current.filter((_, i) => i !== index),
+      { shouldDirty: true, shouldValidate: true },
+    );
+  };
 
   const additionalFormIdNum =
     typeof additionalFormId === "number" && additionalFormId > 0 ? additionalFormId : null;
@@ -246,11 +279,28 @@ export function ServiceOfferContractEditPage() {
         .filter((row) => row.fieldName?.trim())
         .map((row) => [row.fieldName as string, row.valueText ?? ""]),
     );
+    const apiIds = contractQ.data.serviceIds?.filter((x) => x > 0) ?? [];
+    const resolvedServiceIds =
+      apiIds.length > 0
+        ? apiIds
+        : contractQ.data.serviceId != null && contractQ.data.serviceId > 0
+          ? [contractQ.data.serviceId]
+          : serviceOfferId != null
+            ? [serviceOfferId]
+            : [];
+    const maintenanceRequestFees = (contractQ.data.maintenanceRequestFees ?? [])
+      .filter((row) => row.feeTypeId != null)
+      .map((row) => ({
+        feeTypeId: Number(row.feeTypeId),
+        customerFeePercentage: Number(row.customerFeePercentage ?? 0),
+        ownerFeePercentage: Number(row.ownerFeePercentage ?? 0),
+      }));
+
     reset({
       ...buildDefaults(),
       ...dynamicDefaults,
       customerUserId: contractQ.data.customerUserId ?? 0,
-      serviceId: contractQ.data.serviceId ?? serviceOfferId ?? 0,
+      serviceIds: resolvedServiceIds,
       entityType: normalizedEntityType,
       entityId: hasEntity ? rawEid : undefined,
       contractStartDate: contractQ.data.contractStartDate ?? "",
@@ -260,19 +310,20 @@ export function ServiceOfferContractEditPage() {
       billingCycle: (contractQ.data.billingCycle as ServiceContractBaseFormValues["billingCycle"]) ?? "MONTHLY",
       cancellationNoticePeriod: contractQ.data.cancellationNoticePeriod ?? 0,
       additionalFormId: contractQ.data.additionalFormId ?? null,
+      maintenanceRequestFees,
       ...dynamicFromSubmission,
     });
   }, [buildDefaults, contractQ.data, reset, serviceOfferId]);
 
-  const lastMergedFrmId = useRef<number | null>(null);
+  const lastMergedFrmKey = useRef<string | null>(null);
   useEffect(() => {
     if (!frmTemplate?.id) {
-      lastMergedFrmId.current = null;
+      lastMergedFrmKey.current = null;
       return;
     }
-    const fid = frmTemplate.id;
-    if (lastMergedFrmId.current === fid) return;
-    lastMergedFrmId.current = fid;
+    const key = getFrmFormRevisionKey(frmTemplate);
+    if (lastMergedFrmKey.current === key) return;
+    lastMergedFrmKey.current = key;
     const dyn = additionalFormDefaultValues(frmTemplate);
     const cur = form.getValues();
     reset(
@@ -294,10 +345,10 @@ export function ServiceOfferContractEditPage() {
         const rows = collectAdditionalFormValues(frmTemplate, values);
         await updateMut.mutateAsync({
           id: contractId,
-          body: toUpdateContractBody(values, serviceOfferId, submittedByUserId, rows),
+          body: toUpdateContractBody(values, submittedByUserId, rows),
         });
         showToast.success({ title: "Contract updated" });
-        navigate(`/service-offer/${serviceOfferId}/contracts/${contractId}`, { replace: true });
+        navigate(`/contracts/${contractId}`, { replace: true });
       } catch (e) {
         showToast.error({
           title: "Could not update contract",
@@ -322,7 +373,7 @@ export function ServiceOfferContractEditPage() {
           description="Missing service or contract id."
         >
           <Link to="/service-offer" className="text-sm font-medium text-primary hover:underline">
-            Back to service offers
+            Back to services
           </Link>
         </ErrorState>
       </div>
@@ -358,9 +409,8 @@ export function ServiceOfferContractEditPage() {
     <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
       <PageHeader
         breadcrumbs={[
-          { label: "Service offers", to: "/service-offer" },
-          { label: "Service", to: `/service-offer/${serviceOfferId}` },
-          { label: `Contract #${contractId}`, to: `/service-offer/${serviceOfferId}/contracts/${contractId}` },
+          { label: "Contracts & agreements", to: "/contracts" },
+          { label: `Contract #${contractId}`, to: `/contracts/${contractId}` },
           { label: "Edit" },
         ]}
         title={`Edit contract #${contractId}`}
@@ -372,8 +422,22 @@ export function ServiceOfferContractEditPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               control={form.control}
-              name="serviceId"
-              render={({ field }) => <input type="hidden" value={field.value ?? serviceOfferId} readOnly />}
+              name="serviceIds"
+              render={({ field }) => (
+                <FormItem className="sm:col-span-2">
+                  <FormLabel className="text-foreground">
+                    Services <span className="text-destructive">*</span>
+                  </FormLabel>
+                  <FormControl>
+                    <ServiceOffersMultiCombobox
+                      value={Array.isArray(field.value) ? field.value : []}
+                      onChange={(ids) => field.onChange(ids)}
+                      invalid={Boolean(form.formState.errors.serviceIds)}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
             />
             <FormField
               control={form.control}
@@ -457,6 +521,111 @@ export function ServiceOfferContractEditPage() {
               required
               min={0}
             />
+            <div className="space-y-3 sm:col-span-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-foreground">Maintenance request fees</p>
+                  <p className="text-xs text-muted-foreground">
+                    Add fee split per maintenance request type.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={appendMaintenanceFee}
+                >
+                  <Plus className="size-4" />
+                  Add maintenance request
+                </Button>
+              </div>
+
+              {maintenanceFeeFields.length === 0 ? (
+                <p className="rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+                  No maintenance request fee rows added.
+                </p>
+              ) : null}
+
+              {maintenanceFeeFields.map((field, idx) => (
+                <div
+                  key={idx}
+                  className="grid gap-3 rounded-lg border border-border bg-muted/20 p-3 grid-cols-12"
+                >
+                  <div className="col-span-5">
+                    <FormField
+                      control={form.control}
+                      name={`maintenanceRequestFees.${idx}.feeTypeId`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-foreground">
+                            Maintenance request type <span className="text-destructive">*</span>
+                          </FormLabel>
+                          <FormControl>
+                            <MaintenanceRequestFeeTypeCombobox
+                              apis={apis}
+                              value={
+                                typeof field.value === "number" && field.value > 0
+                                  ? field.value
+                                  : null
+                              }
+                              onSelect={(row) => {
+                                form.setValue(
+                                  `maintenanceRequestFees.${idx}.feeTypeId`,
+                                  row.id,
+                                  {
+                                    shouldDirty: true,
+                                    shouldTouch: true,
+                                    shouldValidate: true,
+                                  },
+                                );
+                                form.clearErrors(
+                                  `maintenanceRequestFees.${idx}.feeTypeId`,
+                                );
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage className="text-xs" />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="col-span-6 grid grid-cols-2 gap-3">
+                    <FormTextInput
+                      form={form}
+                      name={`maintenanceRequestFees.${idx}.customerFeePercentage`}
+                      label="Customer fee %"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      max={100}
+                      required
+                    />
+                    <FormTextInput
+                      form={form}
+                      name={`maintenanceRequestFees.${idx}.ownerFeePercentage`}
+                      label="Owner fee %"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      max={100}
+                      required
+                    />
+                  </div>
+                  <div className="col-span-1 flex items-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => removeMaintenanceFee(idx)}
+                      aria-label="Remove maintenance fee row"
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
             <FormSelect
               form={form}
               name="additionalFormId"
@@ -489,7 +658,7 @@ export function ServiceOfferContractEditPage() {
               )}
             </Button>
             <Button type="button" variant="outline" asChild>
-              <Link to={`/service-offer/${serviceOfferId}/contracts/${contractId}`}>Cancel</Link>
+              <Link to={`/contracts/${contractId}`}>Cancel</Link>
             </Button>
           </div>
         </form>

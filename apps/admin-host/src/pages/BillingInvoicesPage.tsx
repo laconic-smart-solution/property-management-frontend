@@ -10,7 +10,7 @@ import {
   RECEIPT_GENERATE_FIXED_FOOTER_LABEL,
 } from "@/shared/api/lily-receipt-api";
 import {
-  getTaxInvoiceSummary,
+  postTaxInvoiceSummary,
   type TaxInvoiceListItem,
   type TaxInvoiceSummary,
   type TaxInvoiceStatusValue,
@@ -102,6 +102,16 @@ function formatDocumentDate(iso: string | null | undefined): string {
   });
 }
 
+/** Summary KPI cards act as shortcuts into the filters below */
+function invoiceSummaryCardCls(active: boolean) {
+  return cn(
+    "w-full rounded-xl px-5 py-4 text-left transition-all",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+    "border hover:shadow-md",
+    active && "ring-2 ring-[#E7AE59] ring-offset-1",
+  );
+}
+
 function dueStateBadgeClass(dueState: string | null | undefined) {
   if (dueState === "OVERDUE") {
     return "bg-rose-50 text-rose-700 ring-1 ring-rose-200";
@@ -178,6 +188,10 @@ export function BillingInvoicesPage() {
   const [statusFilter, setStatusFilter] = useState<
     "all" | TaxInvoiceStatusValue
   >("all");
+  const [dueQuickFilter, setDueQuickFilter] = useState<"DUE_SOON" | "OVERDUE" | null>(
+    null,
+  );
+  const [recurringQuickFilter, setRecurringQuickFilter] = useState(false);
   const [taxInvoiceNumberQuery, setTaxInvoiceNumberQuery] = useState("");
   const [debouncedTaxInvoiceNumberQuery, setDebouncedTaxInvoiceNumberQuery] =
     useState("");
@@ -199,6 +213,20 @@ export function BillingInvoicesPage() {
     return () => window.clearTimeout(t);
   }, [taxInvoiceNumberQuery]);
 
+  const listScopeFilter = useMemo(() => {
+    const f: {
+      entityType?: TaxInvoiceEntityType;
+      taxInvoiceNumber?: string;
+    } = {};
+    if (sourceFilter !== "all") {
+      f.entityType = sourceFilter;
+    }
+    if (debouncedTaxInvoiceNumberQuery) {
+      f.taxInvoiceNumber = debouncedTaxInvoiceNumberQuery;
+    }
+    return f;
+  }, [sourceFilter, debouncedTaxInvoiceNumberQuery]);
+
   const loadInvoices = useCallback(
     async (opts: { silent?: boolean } = {}) => {
       const { silent = false } = opts;
@@ -213,14 +241,13 @@ export function BillingInvoicesPage() {
           sortBy: "documentDate",
           sortOrder: "DESC",
           filter: {
-            ...(sourceFilter !== "all" ? { entityType: sourceFilter } : {}),
+            ...listScopeFilter,
             ...(statusFilter !== "all" ? { status: statusFilter } : {}),
-            ...(debouncedTaxInvoiceNumberQuery
-              ? { taxInvoiceNumber: debouncedTaxInvoiceNumberQuery }
-              : {}),
+            ...(dueQuickFilter ? { dueState: dueQuickFilter } : {}),
+            ...(recurringQuickFilter ? { recurringOnly: true } : {}),
           },
         }),
-        getTaxInvoiceSummary(),
+        postTaxInvoiceSummary({ filter: listScopeFilter }),
       ]);
       setRows(data);
       setSummary(summaryData);
@@ -232,9 +259,10 @@ export function BillingInvoicesPage() {
     [
       page,
       pageSize,
-      sourceFilter,
+      listScopeFilter,
       statusFilter,
-      debouncedTaxInvoiceNumberQuery,
+      dueQuickFilter,
+      recurringQuickFilter,
     ],
   );
 
@@ -257,7 +285,13 @@ export function BillingInvoicesPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [sourceFilter, statusFilter, debouncedTaxInvoiceNumberQuery]);
+  }, [
+    sourceFilter,
+    statusFilter,
+    debouncedTaxInvoiceNumberQuery,
+    dueQuickFilter,
+    recurringQuickFilter,
+  ]);
 
   useEffect(() => {
     if (rows.length === 0) {
@@ -485,7 +519,7 @@ export function BillingInvoicesPage() {
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="border-b">
+              <tr key={row.id} className="border-b transition-colors hover:bg-muted/80">
                 <td className="px-3 py-2 font-medium">
                   {row.taxInvoiceNumber?.trim() || "—"}
                 </td>
@@ -686,7 +720,22 @@ export function BillingInvoicesPage() {
       />
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
-          <div className="rounded-xl border border-orange-200 bg-orange-50/50 px-5 py-4">
+          <button
+            type="button"
+            className={cn(
+              invoiceSummaryCardCls(
+                statusFilter === "PENDING" &&
+                  !dueQuickFilter &&
+                  !recurringQuickFilter,
+              ),
+              "border-orange-200 bg-orange-50/50",
+            )}
+            onClick={() => {
+              setRecurringQuickFilter(false);
+              setDueQuickFilter(null);
+              setStatusFilter("PENDING");
+            }}
+          >
             <div className="flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-orange-500" />
               <p className="text-xs font-medium text-orange-700">Pending</p>
@@ -694,8 +743,23 @@ export function BillingInvoicesPage() {
             <p className="mt-1 text-2xl font-semibold text-orange-900">
               {summary?.pending ?? 0}
             </p>
-          </div>
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 px-5 py-4">
+          </button>
+          <button
+            type="button"
+            className={cn(
+              invoiceSummaryCardCls(
+                statusFilter === "PAID" &&
+                  !dueQuickFilter &&
+                  !recurringQuickFilter,
+              ),
+              "border-emerald-200 bg-emerald-50/50",
+            )}
+            onClick={() => {
+              setRecurringQuickFilter(false);
+              setDueQuickFilter(null);
+              setStatusFilter("PAID");
+            }}
+          >
             <div className="flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-emerald-500" />
               <p className="text-xs font-medium text-emerald-700">Paid</p>
@@ -703,9 +767,20 @@ export function BillingInvoicesPage() {
             <p className="mt-1 text-2xl font-semibold text-emerald-900">
               {summary?.paid ?? 0}
             </p>
-          </div>
+          </button>
 
-          <div className="rounded-xl border border-amber-200 bg-amber-50/50 px-5 py-4">
+          <button
+            type="button"
+            className={cn(
+              invoiceSummaryCardCls(dueQuickFilter === "DUE_SOON"),
+              "border-amber-200 bg-amber-50/50",
+            )}
+            onClick={() => {
+              setRecurringQuickFilter(false);
+              setStatusFilter("all");
+              setDueQuickFilter("DUE_SOON");
+            }}
+          >
             <div className="flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-amber-500" />
               <p className="text-xs font-medium text-amber-700">Due soon</p>
@@ -713,8 +788,19 @@ export function BillingInvoicesPage() {
             <p className="mt-1 text-2xl font-semibold text-amber-900">
               {summary?.dueSoon ?? 0}
             </p>
-          </div>
-          <div className="rounded-xl border border-rose-200 bg-rose-50/50 px-5 py-4">
+          </button>
+          <button
+            type="button"
+            className={cn(
+              invoiceSummaryCardCls(dueQuickFilter === "OVERDUE"),
+              "border-rose-200 bg-rose-50/50",
+            )}
+            onClick={() => {
+              setRecurringQuickFilter(false);
+              setStatusFilter("all");
+              setDueQuickFilter("OVERDUE");
+            }}
+          >
             <div className="flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-rose-500" />
               <p className="text-xs font-medium text-rose-700">Overdue</p>
@@ -722,8 +808,19 @@ export function BillingInvoicesPage() {
             <p className="mt-1 text-2xl font-semibold text-rose-900">
               {summary?.overdue ?? 0}
             </p>
-          </div>
-          <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 px-5 py-4">
+          </button>
+          <button
+            type="button"
+            className={cn(
+              invoiceSummaryCardCls(recurringQuickFilter),
+              "border-indigo-200 bg-indigo-50/50",
+            )}
+            onClick={() => {
+              setDueQuickFilter(null);
+              setStatusFilter("all");
+              setRecurringQuickFilter(true);
+            }}
+          >
             <div className="flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-indigo-500" />
               <p className="text-xs font-medium text-indigo-700">Recurring</p>
@@ -731,13 +828,19 @@ export function BillingInvoicesPage() {
             <p className="mt-1 text-2xl font-semibold text-indigo-900">
               {summary?.recurringCount ?? 0}
             </p>
-          </div>
-          <div className="rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4">
+          </button>
+          <Link
+            to="/analytics/revenue"
+            className={cn(
+              "block rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4 transition-all",
+              "hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+            )}
+          >
             <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
             <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
               {formatMoneyThb(summary?.revenue)}
             </p>
-          </div>
+          </Link>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -753,22 +856,26 @@ export function BillingInvoicesPage() {
           <select
             className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
             value={sourceFilter}
-            onChange={(e) =>
-              setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType)
-            }
+            onChange={(e) => {
+              setDueQuickFilter(null);
+              setRecurringQuickFilter(false);
+              setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType);
+            }}
             aria-label="Filter by invoice source"
           >
             <option value="all">All sources</option>
             <option value="CUSTOMER_BOOKING">Customer booking</option>
-            <option value="SERVICE_OFFER">Service offer</option>
+            <option value="SERVICE_OFFER">Service</option>
           </select>
           <span className="ml-3 text-sm text-muted-foreground">Status:</span>
           <select
             className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
             value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue)
-            }
+            onChange={(e) => {
+              setDueQuickFilter(null);
+              setRecurringQuickFilter(false);
+              setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue);
+            }}
             aria-label="Filter by invoice status"
           >
             <option value="all">All statuses</option>

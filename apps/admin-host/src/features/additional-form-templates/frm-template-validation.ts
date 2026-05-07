@@ -27,6 +27,20 @@ export function validateFrmTemplateUpsert(body: FrmFormUpsertBody): string | nul
     if (inputNeedsOptions(inp.inputType) && inp.options.length === 0) {
       return `Field "${inp.label}" needs at least one option (select/radio).`;
     }
+    const def = inp.defaultValue?.trim();
+    if (def) {
+      if (inputNeedsOptions(inp.inputType)) {
+        const allowed = new Set(
+          inp.options.map((o) => o.value.trim()).filter((v) => v.length > 0),
+        );
+        if (!allowed.has(def)) {
+          return `Default for "${inp.label}" must match one of the option values.`;
+        }
+      }
+      if (inp.inputType === "number" && !Number.isFinite(Number(def))) {
+        return `Default for "${inp.label}" must be a valid number.`;
+      }
+    }
   }
   return null;
 }

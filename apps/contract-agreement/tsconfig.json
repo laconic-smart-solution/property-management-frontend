@@ -1,0 +1,11 @@
+{
+  "extends": "../../packages/config/typescript/base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@contract-agreement/*": ["./src/*"],
+      "@service-offer/*": ["../service-offer/src/*"]
+    }
+  },
+  "include": ["src/**/*"]
+}

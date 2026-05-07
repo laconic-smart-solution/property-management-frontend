@@ -152,7 +152,7 @@ export function PropertyHierarchyPage() {
                   return (
                     <tr
                       key={`${row.projectKey}|${row.buildingKey}|${row.floorKey}|u:${row.unit?.id ?? index}`}
-                      className="border-b border-stone-100 align-top last:border-b-0"
+                      className="border-b border-stone-100 align-top transition-colors hover:bg-stone-100 last:border-b-0"
                     >
                       {showProject ? (
                         <td

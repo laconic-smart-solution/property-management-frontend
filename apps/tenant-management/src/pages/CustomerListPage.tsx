@@ -1,7 +1,8 @@
 import { Button, Input } from "@repo/ui";
 import { useDebounce, usePagination, useUrlQueryParam } from "@repo/hooks";
 import { Users } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { ConfirmAlertDialog } from "@tenant-management/components/ConfirmAlertDialog";
 import { EmptyState } from "@tenant-management/components/EmptyState";
 import {
@@ -39,6 +40,7 @@ function displayTitle(c: TnntCustomerDto): string {
 }
 
 export function CustomerListPage() {
+  const navigate = useNavigate();
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
     defaultPageSize: 10,
@@ -151,10 +153,16 @@ export function CustomerListPage() {
       header: "Actions",
       className: "w-14 text-right",
       cell: (r) => (
-        <CustomerActionsMenu
-          customer={r}
-          onRequestDisable={setPendingDisable}
-        />
+        <div
+          className="flex justify-end"
+          onClick={(e: MouseEvent) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          <CustomerActionsMenu
+            customer={r}
+            onRequestDisable={setPendingDisable}
+          />
+        </div>
       ),
     },
   ];
@@ -226,6 +234,11 @@ export function CustomerListPage() {
         columns={columns}
         rows={rows}
         getRowKey={(r) => String(r.id)}
+        onRowClick={(r) => {
+          if (r.id == null) return;
+          navigate(`/tenants/${String(r.id)}`);
+        }}
+        getRowAriaLabel={(r) => `Open user ${displayTitle(r)}`}
         pageNumber={page}
         pageSize={pageSize}
         totalPages={totalPages}

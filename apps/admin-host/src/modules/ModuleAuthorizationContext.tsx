@@ -6,11 +6,15 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { readSessionFromCookies } from "@repo/auth-shared";
+import { usePermissionAuthorization } from "@repo/admin-access";
+import {
+  readSessionFromCookies,
+  ADMIN_ORGANIZATION_SELECTION_CHANGED,
+} from "@repo/auth-shared";
 import type { ModuleId } from "./module-ids";
 import { ModuleId as M } from "./module-ids";
-import { ADMIN_ORGANIZATION_SELECTION_CHANGED } from "./admin-org-events";
 import { fetchAllowedModules } from "./fetch-allowed-modules";
+import { inferModuleIdsFromPermissionCodes } from "./infer-module-ids-from-permission-codes";
 
 type ModuleAuthorizationValue = {
   /** Always includes `core` plus any modules returned from authorization. */
@@ -27,8 +31,11 @@ export function ModuleAuthorizationProvider({
 }: {
   children: ReactNode;
 }) {
-  const [gatedAllowed, setGatedAllowed] = useState<ModuleId[] | null>(null);
-  const [error, setError] = useState<Error | null>(null);
+  const { isFullAccess, permissionsReady, effectivePermissionCodes } =
+    usePermissionAuthorization();
+
+  const [orgModuleIds, setOrgModuleIds] = useState<ModuleId[] | null>(null);
+  const [orgFetchError, setOrgFetchError] = useState<Error | null>(null);
   const [orgEpoch, setOrgEpoch] = useState(0);
 
   useEffect(() => {
@@ -43,22 +50,17 @@ export function ModuleAuthorizationProvider({
 
   useEffect(() => {
     let cancelled = false;
-    setError(null);
+    setOrgFetchError(null);
 
     fetchAllowedModules()
       .then((ids) => {
         if (cancelled) return;
-        const session = readSessionFromCookies();
-        const merged =
-          session?.user?.role === "admin"
-            ? [...new Set([...ids, M.Organizations])]
-            : ids;
-        setGatedAllowed(merged);
+        setOrgModuleIds(ids);
       })
       .catch((e: unknown) => {
         if (!cancelled) {
-          setError(e instanceof Error ? e : new Error(String(e)));
-          setGatedAllowed([]);
+          setOrgFetchError(e instanceof Error ? e : new Error(String(e)));
+          setOrgModuleIds([]);
         }
       });
 
@@ -67,21 +69,54 @@ export function ModuleAuthorizationProvider({
     };
   }, [orgEpoch]);
 
+  const loadingPermissionsForNav = useMemo(() => {
+    const session = readSessionFromCookies();
+    if (session?.user?.role === "admin") return false;
+    if (isFullAccess) return false;
+    return !permissionsReady;
+  }, [isFullAccess, permissionsReady]);
+
   const allowedModules = useMemo(() => {
     const set = new Set<string>([M.Core]);
-    if (gatedAllowed) {
-      for (const id of gatedAllowed) set.add(id);
+    if (orgModuleIds === null || loadingPermissionsForNav) {
+      return set;
     }
+
+    const session = readSessionFromCookies();
+    const platformAdmin = session?.user?.role === "admin";
+
+    let modules: ModuleId[] = [...orgModuleIds];
+    if (platformAdmin) {
+      modules = [...new Set([...modules, M.Organizations])];
+    } else if (!isFullAccess) {
+      const fromCodes = inferModuleIdsFromPermissionCodes(
+        effectivePermissionCodes,
+      );
+      modules = modules.filter((id) => fromCodes.has(id));
+    }
+
+    for (const id of modules) set.add(id);
     return set;
-  }, [gatedAllowed]);
+  }, [
+    effectivePermissionCodes,
+    isFullAccess,
+    loadingPermissionsForNav,
+    orgModuleIds,
+  ]);
+
+  const isLoading = useMemo(() => {
+    if (orgModuleIds === null && orgFetchError === null) return true;
+    if (loadingPermissionsForNav) return true;
+    return false;
+  }, [loadingPermissionsForNav, orgFetchError, orgModuleIds]);
 
   const value = useMemo<ModuleAuthorizationValue>(
     () => ({
       allowedModules,
-      isLoading: gatedAllowed === null && error === null,
-      error,
+      isLoading,
+      error: orgFetchError,
     }),
-    [allowedModules, gatedAllowed, error],
+    [allowedModules, isLoading, orgFetchError],
   );
 
   return (

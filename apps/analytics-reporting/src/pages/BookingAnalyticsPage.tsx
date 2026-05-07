@@ -103,7 +103,7 @@ export function BookingAnalyticsPage() {
           </thead>
           <tbody>
             {topCustomers.map((row) => (
-              <tr key={row.name} className="border-b border-stone-100 text-stone-700">
+              <tr key={row.name} className="border-b border-stone-100 text-stone-700 transition-colors hover:bg-stone-100">
                 <td className="py-2">{row.name}</td><td>{row.bookings}</td><td>฿{toNumber(row.spent).toLocaleString()}</td><td>{row.lastBooked ?? "-"}</td>
               </tr>
             ))}

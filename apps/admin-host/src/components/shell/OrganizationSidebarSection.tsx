@@ -21,10 +21,10 @@ import {
 } from "lucide-react";
 import {
   clearOrganizationIdCookie,
+  dispatchAdminOrganizationSelectionChanged,
   readOrganizationIdFromCookie,
   writeOrganizationIdToCookie,
 } from "@repo/auth-shared";
-import { dispatchAdminOrganizationSelectionChanged } from "@/modules/admin-org-events";
 import { organizationService } from "@/shared/services/organization.service";
 import type { OrganizationDto } from "@/shared/types/organization.types";
 import {

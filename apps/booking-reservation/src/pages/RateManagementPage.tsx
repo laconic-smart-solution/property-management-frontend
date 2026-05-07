@@ -103,7 +103,7 @@ export function RateManagementPage() {
           ) : null}
           {!loading &&
             paged.map((r) => (
-            <tr key={r.id} className="border-t border-stone-100">
+            <tr key={r.id} className="border-t border-stone-100 transition-colors hover:bg-stone-100">
               <td className="px-3 py-2">{r.rate_name}</td>
               <td className="px-3 py-2">{r.unit_name}</td>
               <td className="px-3 py-2">{r.rate_type}</td>

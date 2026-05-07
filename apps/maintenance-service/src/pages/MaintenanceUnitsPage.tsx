@@ -1,3 +1,4 @@
+import { usePermissionAuthorization } from "@repo/admin-access";
 import { useDebounce, usePagination } from "@repo/hooks";
 import { usePrtyUnitsPage } from "@property-management/shared/queries/prty-unit.query";
 import type { PrtyUnitPageRequest } from "@property-management/shared/types/prty-api.types";
@@ -15,8 +16,18 @@ import {
 } from "@repo/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  MAINT_PERM,
+  PRTY_PERM_VIEW_HIERARCHY,
+} from "@maintenance-service/lib/maint-permission-codes";
 
 export function MaintenanceUnitsPage() {
+  const { hasPermission, isLoading: permLoading } = usePermissionAuthorization();
+  const canViewUnits =
+    !permLoading && hasPermission(MAINT_PERM.viewUnits);
+  const canOpenPropertyApp =
+    !permLoading && hasPermission(PRTY_PERM_VIEW_HIERARCHY);
+
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPageSize: 20,
   });
@@ -46,12 +57,36 @@ export function MaintenanceUnitsPage() {
     };
   }, [page, pageSize, debouncedKeyword]);
 
-  const query = usePrtyUnitsPage(pageRequest);
+  const query = usePrtyUnitsPage(pageRequest, {
+    enabled: canViewUnits,
+  });
 
   const result = query.data;
   const rows = result?.data ?? [];
   const totalPages = Math.max(1, result?.totalPages ?? 1);
   const totalCount = result?.totalCount ?? rows.length;
+
+  if (permLoading) {
+    return (
+      <p className="text-sm text-muted-foreground">Checking access…</p>
+    );
+  }
+
+  if (!canViewUnits) {
+    return (
+      <div className="rounded-lg border border-border bg-muted/30 px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="font-medium text-foreground">
+          Cannot view maintenance units
+        </p>
+        <p className="mt-2 text-xs">
+          You need View Maintenance Units in Roles → Module &amp; permissions.
+        </p>
+        <Button asChild variant="outline" className="mt-4">
+          <Link to="/maintenance">Back</Link>
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -99,7 +134,10 @@ export function MaintenanceUnitsPage() {
               </thead>
               <tbody>
                 {rows.map((u) => (
-                  <tr key={u.id ?? `${u.code}-${u.floorId}`} className="border-b border-border/80">
+                  <tr
+                    key={u.id ?? `${u.code}-${u.floorId}`}
+                    className="border-b border-border/80 transition-colors hover:bg-muted/80"
+                  >
                     <td className="px-3 py-2 font-mono text-xs">{u.code ?? "—"}</td>
                     <td className="px-3 py-2">{u.name ?? "—"}</td>
                     <td className="px-3 py-2 text-muted-foreground">
@@ -167,11 +205,22 @@ export function MaintenanceUnitsPage() {
           <p className="text-xs text-muted-foreground">
             Data from property API{" "}
             <code className="rounded bg-muted px-1 py-0.5">/units/pageable</code> with{" "}
-            <code className="rounded bg-muted px-1 py-0.5">status=MAINTENANCE</code>. Manage units in{" "}
-            <Link to="/properties/overall" className="font-medium text-primary underline-offset-4 hover:underline">
-              Property management
-            </Link>
-            .
+            <code className="rounded bg-muted px-1 py-0.5">status=MAINTENANCE</code>.
+            {canOpenPropertyApp ? (
+              <>
+                {" "}
+                Manage units in{" "}
+                <Link
+                  to="/properties/overall"
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  Property management
+                </Link>
+                .
+              </>
+            ) : (
+              <> Open Property management from the sidebar if you have hierarchy access.</>
+            )}
           </p>
         </>
       ) : null}

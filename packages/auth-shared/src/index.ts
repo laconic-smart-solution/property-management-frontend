@@ -21,5 +21,9 @@ export {
   applyXOrganizationIdHeader,
   buildAuthorizedJsonHeaders,
 } from "./organization-header";
+export {
+  ADMIN_ORGANIZATION_SELECTION_CHANGED,
+  dispatchAdminOrganizationSelectionChanged,
+} from "./admin-organization-events";
 export { isTrustedReturnUrl, returnUrlAllowedForRole } from "./url";
 export type { AuthRole, AuthSession, AuthUser } from "./types";

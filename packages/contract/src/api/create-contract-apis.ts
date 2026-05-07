@@ -9,8 +9,10 @@ import type {
   FrmFormDto,
   FrmFormPageRequest,
   FrmFormUpsertBody,
+  FrmInputDto,
   LilyFrmEnvelope,
   LilyFrmPageMeta,
+  MaintenanceRequestFeeTypeDto,
   ServiceContractCreateBody,
   ServiceContractDuplicateBody,
   ServiceContractDto,
@@ -33,6 +35,25 @@ function unwrapLilyFrmPageable<T>(
   }
   const meta = payload.meta as LilyFrmPageMeta | null | undefined;
   return { items: payload.data, meta: meta ?? null };
+}
+
+/** Accepts camelCase or snake_case for template prefills (`defaultValue` vs `default_value`). */
+function normalizeFrmFormDto(form: FrmFormDto): FrmFormDto {
+  const inputs = form.inputs ?? [];
+  return {
+    ...form,
+    inputs: inputs.map((inp): FrmInputDto => {
+      const r = inp as FrmInputDto & { default_value?: unknown };
+      const raw = r.defaultValue ?? r.default_value;
+      let defaultValue: string | null = null;
+      if (typeof raw === "string") {
+        defaultValue = raw.trim().length > 0 ? raw : null;
+      } else if (typeof raw === "number" || typeof raw === "boolean") {
+        defaultValue = String(raw);
+      }
+      return { ...inp, defaultValue };
+    }),
+  };
 }
 
 /**
@@ -82,22 +103,73 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
         sortOrder: body.sortOrder ?? "ASC",
         filter: body.filter ?? {},
       });
+      const { items, meta } = unwrapLilyFrmPageable(res.data);
+      return { items: items.map(normalizeFrmFormDto), meta };
+    },
+
+    async listMaintenanceRequestFeeTypesPageable(
+      body: {
+        pageNumber?: number;
+        pageSize?: number;
+        sortBy?: string;
+        sortOrder?: "ASC" | "DESC";
+        filter?: { organizationId?: number; name?: string };
+      } = {},
+    ): Promise<{ items: MaintenanceRequestFeeTypeDto[]; meta: LilyFrmPageMeta | null }> {
+      const res = await client.post<LilyFrmEnvelope<MaintenanceRequestFeeTypeDto[]>>(
+        "/maintenance-request-fee-types/pageable",
+        {
+          pageNumber: body.pageNumber ?? 1,
+          pageSize: body.pageSize ?? 200,
+          sortBy: body.sortBy ?? "name",
+          sortOrder: body.sortOrder ?? "ASC",
+          filter: body.filter ?? {},
+        },
+      );
       return unwrapLilyFrmPageable(res.data);
+    },
+
+    async createMaintenanceRequestFeeType(body: {
+      organizationId?: number;
+      name: string;
+    }): Promise<MaintenanceRequestFeeTypeDto> {
+      const res = await client.post<LilyFrmEnvelope<MaintenanceRequestFeeTypeDto>>(
+        "/maintenance-request-fee-types",
+        body,
+      );
+      return unwrapLilyFrmData(res.data);
+    },
+
+    async updateMaintenanceRequestFeeType(
+      id: number,
+      body: { organizationId?: number; name: string },
+    ): Promise<MaintenanceRequestFeeTypeDto> {
+      const res = await client.put<LilyFrmEnvelope<MaintenanceRequestFeeTypeDto>>(
+        `/maintenance-request-fee-types/${id}`,
+        body,
+      );
+      return unwrapLilyFrmData(res.data);
+    },
+
+    async deleteMaintenanceRequestFeeType(id: number): Promise<void> {
+      await client.delete<LilyFrmEnvelope<unknown>>(
+        `/maintenance-request-fee-types/${id}`,
+      );
     },
 
     async getForm(id: number): Promise<FrmFormDto> {
       const res = await client.get<LilyFrmEnvelope<FrmFormDto>>(`/frm/forms/${id}`);
-      return unwrapLilyFrmData(res.data);
+      return normalizeFrmFormDto(unwrapLilyFrmData(res.data));
     },
 
     async createForm(body: FrmFormUpsertBody): Promise<FrmFormDto> {
       const res = await client.post<LilyFrmEnvelope<FrmFormDto>>("/frm/forms", body);
-      return unwrapLilyFrmData(res.data);
+      return normalizeFrmFormDto(unwrapLilyFrmData(res.data));
     },
 
     async updateForm(id: number, body: FrmFormUpsertBody): Promise<FrmFormDto> {
       const res = await client.put<LilyFrmEnvelope<FrmFormDto>>(`/frm/forms/${id}`, body);
-      return unwrapLilyFrmData(res.data);
+      return normalizeFrmFormDto(unwrapLilyFrmData(res.data));
     },
 
     async deleteForm(id: number): Promise<void> {
@@ -165,6 +237,23 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
 
     async deleteContract(id: number): Promise<void> {
       await client.delete<LilyFrmEnvelope<unknown>>(`/service-contracts/${id}`);
+    },
+
+    /**
+     * `GET /api/v1/service-contracts/{id}/additional-form-pdf` — selectable-text PDF from latest submission.
+     */
+    async getAdditionalFormPdfBlob(
+      contractId: number,
+      options?: { download?: boolean },
+    ): Promise<Blob> {
+      const res = await client.get(`/service-contracts/${contractId}/additional-form-pdf`, {
+        params: { download: options?.download === true },
+        responseType: "blob",
+        headers: {
+          Accept: "application/pdf",
+        },
+      });
+      return res.data as Blob;
     },
   };
 }

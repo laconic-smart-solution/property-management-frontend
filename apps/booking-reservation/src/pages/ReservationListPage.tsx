@@ -305,7 +305,7 @@ export function ReservationListPage() {
               paged.map((r) => (
                 <tr
                   key={r.id}
-                  className="cursor-pointer transition-colors hover:bg-stone-50/50"
+                  className="cursor-pointer transition-colors hover:bg-stone-100"
                 >
                   <td className="px-4 py-3">
                     <Link

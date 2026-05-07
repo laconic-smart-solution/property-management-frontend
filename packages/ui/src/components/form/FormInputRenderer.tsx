@@ -6,8 +6,8 @@ import type { DynamicFormField } from "./dynamic-form-schema";
 import { FormCheckbox } from "./FormCheckbox";
 import { FormFileInput } from "./FormFileInput";
 import { FormRadioGroup } from "./FormRadioGroup";
+import { FormRichText } from "./FormRichText";
 import { FormSelect } from "./FormSelect";
-import { FormTextarea } from "./FormTextarea";
 import { FormTextInput } from "./FormTextInput";
 
 export type FormInputRendererProps<T extends FieldValues> = {
@@ -113,14 +113,13 @@ export function FormInputRenderer<T extends FieldValues>({
       return (
         <div className={cn("space-y-1", field.wrapperClassName)}>
           {hint}
-          <FormTextarea
+          <FormRichText
             form={form}
             name={name}
             label={field.label}
+            placeholder={field.placeholder}
             required={field.required}
             disabled={field.disabled}
-            placeholder={field.placeholder}
-            rows={field.rows}
           />
         </div>
       );

@@ -9,8 +9,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
   ErrorState,
   Input,
+  Label,
   Select,
   SelectContent,
   SelectItem,
@@ -31,6 +36,7 @@ import {
   FolderOpen,
   FolderPlus,
   Home,
+  X,
   Trash2,
   Search,
   Upload,
@@ -46,6 +52,7 @@ import { UploadDocumentsModal } from "./components/UploadDocumentsModal";
 import { extractStoredFileName } from "./lib/extract-stored-file-name";
 import { documentManagerKeys } from "./query-keys";
 import type {
+  DocuFolderAccessType,
   DocuDocumentDto,
   DocuFolderPageableRequest,
   DocuFolderDto,
@@ -128,6 +135,10 @@ export function DocumentManager({
   const [currentFolderId, setCurrentFolderId] = useState<number | null>(null);
   const [folderTrail, setFolderTrail] = useState<DocuFolderDto[]>([]);
   const [newFolderName, setNewFolderName] = useState("");
+  const [newFolderAccessType, setNewFolderAccessType] =
+    useState<DocuFolderAccessType>("PUBLIC");
+  const [newFolderRoleIds, setNewFolderRoleIds] = useState<number[]>([]);
+  const [createFolderDialogOpen, setCreateFolderDialogOpen] = useState(false);
   const [folderDeleteTarget, setFolderDeleteTarget] = useState<DocuFolderDto | null>(
     null,
   );
@@ -166,6 +177,9 @@ export function DocumentManager({
     setCurrentFolderId(null);
     setFolderTrail([]);
     setNewFolderName("");
+    setNewFolderAccessType("PUBLIC");
+    setNewFolderRoleIds([]);
+    setCreateFolderDialogOpen(false);
   }, [entityId, entityType]);
 
   const fileOrigin = fileOriginProp ?? appEnv.fileApiOrigin;
@@ -301,6 +315,25 @@ export function DocumentManager({
     enabled: Number.isFinite(entityId) && entityId >= 0,
   });
   const allFolders = allFoldersQuery.data ?? [];
+  const currentFolder =
+    currentFolderId == null
+      ? null
+      : allFolders.find((folder) => folder.id === currentFolderId) ?? null;
+  const roleOptionsQuery = useQuery({
+    queryKey: ["document-manager", "roles"],
+    queryFn: () => apis.listOrganizationRoles(),
+    enabled: !readOnly,
+    staleTime: 60_000,
+  });
+  const currentUserRoleQuery = useQuery({
+    queryKey: ["document-manager", "current-user-role-id"],
+    queryFn: () => apis.getCurrentUserRoleId(),
+    enabled: !readOnly,
+    staleTime: 60_000,
+  });
+  const roleOptions = (roleOptionsQuery.data ?? []).filter(
+    (role) => role.id !== (currentUserRoleQuery.data ?? null),
+  );
 
   useEffect(() => {
     if (!listQuery.isSuccess) return;
@@ -327,16 +360,24 @@ export function DocumentManager({
   });
 
   const createFolderMutation = useMutation({
-    mutationFn: (folderName: string) =>
+    mutationFn: (payload: {
+      folderName: string;
+      accessType: DocuFolderAccessType;
+      roleIds: number[];
+    }) =>
       apis.createFolder({
         entityType,
         entityId,
         parentFolderId: currentFolderId,
-        folderName,
+        folderName: payload.folderName,
+        accessType: payload.accessType,
+        roleIds: payload.accessType === "SHARED" ? payload.roleIds : [],
         createdBy: uploadedBy,
       }),
     onSuccess: async () => {
       setNewFolderName("");
+      setNewFolderAccessType("PUBLIC");
+      setNewFolderRoleIds([]);
       await queryClient.invalidateQueries({
         queryKey: documentManagerKeys.folders,
       });
@@ -349,6 +390,23 @@ export function DocumentManager({
       showToast.error({ title: "Create folder failed", description: msg });
     },
   });
+
+  useEffect(() => {
+    if (newFolderAccessType !== "SHARED" && newFolderRoleIds.length > 0) {
+      setNewFolderRoleIds([]);
+    }
+  }, [newFolderAccessType, newFolderRoleIds.length]);
+
+  const canCreateFolder =
+    !!newFolderName.trim() &&
+    !createFolderMutation.isPending &&
+    (newFolderAccessType !== "SHARED" || newFolderRoleIds.length > 0);
+
+  function resetCreateFolderForm() {
+    setNewFolderName("");
+    setNewFolderAccessType("PUBLIC");
+    setNewFolderRoleIds([]);
+  }
 
   const filterTypeSelectOptions = resolvedDocumentTypeOptions;
 
@@ -427,8 +485,8 @@ export function DocumentManager({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5 px-1 sm:px-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-medium text-stone-900">{title}</h3>
           <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-500">
@@ -447,7 +505,7 @@ export function DocumentManager({
         ) : null}
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-2 pb-1">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Select value={filterType} onValueChange={setFilterType}>
             <SelectTrigger className="w-full sm:w-[160px]">
@@ -489,7 +547,7 @@ export function DocumentManager({
         ) : null}
       </div>
 
-      <div className="space-y-3 rounded-xl border border-stone-200 bg-white p-3">
+      <div className="space-y-5 rounded-xl border border-stone-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-stone-500">
             <button
@@ -523,31 +581,12 @@ export function DocumentManager({
 
           {!readOnly ? (
             <div className="flex items-center gap-2">
-              <Input
-                value={newFolderName}
-                onChange={(e) => setNewFolderName(e.target.value)}
-                placeholder="New folder name"
-                className="h-8 w-[180px]"
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter") return;
-                  const name = newFolderName.trim();
-                  if (!name || createFolderMutation.isPending) return;
-                  void createFolderMutation.mutateAsync(name);
-                }}
-              />
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 className="h-8 gap-1.5"
-                disabled={
-                  !newFolderName.trim() || createFolderMutation.isPending
-                }
-                onClick={() => {
-                  const name = newFolderName.trim();
-                  if (!name) return;
-                  void createFolderMutation.mutateAsync(name);
-                }}
+                onClick={() => setCreateFolderDialogOpen(true)}
               >
                 <FolderPlus className="size-3.5" />
                 New folder
@@ -561,11 +600,11 @@ export function DocumentManager({
         ) : null}
 
         {!foldersQuery.isLoading && visibleFolders.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {visibleFolders.map((folder) => (
               <div
                 key={folder.id}
-                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 px-1.5 py-1 text-xs font-medium text-stone-700"
+                className="group relative overflow-hidden rounded-2xl border border-stone-200 bg-white transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg"
               >
                 <button
                   type="button"
@@ -579,23 +618,66 @@ export function DocumentManager({
                       return [...prev, folder];
                     });
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 hover:bg-stone-100"
+                  className="w-full p-4 text-left"
                 >
-                  <FolderOpen className="size-3.5 text-[#E7AE59]" />
-                  <span className="max-w-[180px] truncate" title={folder.folderName}>
-                    {folder.folderName}
-                  </span>
+                  {(() => {
+                    const access = folder.accessType ?? "PUBLIC";
+                    const accessToken =
+                      access === "PRIVATE"
+                        ? {
+                            iconBg: "bg-rose-100 text-rose-700 group-hover:bg-rose-200",
+                            badge: "bg-rose-100 text-rose-700",
+                          }
+                        : access === "SHARED"
+                          ? {
+                              iconBg: "bg-sky-100 text-sky-700 group-hover:bg-sky-200",
+                              badge: "bg-sky-100 text-sky-700",
+                            }
+                          : {
+                              iconBg: "bg-violet-100 text-violet-700 group-hover:bg-violet-200",
+                              badge: "bg-violet-100 text-violet-700",
+                            };
+                    return (
+                      <>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span
+                        className={`mt-0.5 rounded-xl p-2.5 transition-colors ${accessToken.iconBg}`}
+                      >
+                        <FolderOpen className="size-5" />
+                      </span>
+                      <span className="min-w-0">
+                        <span
+                          className="block truncate text-[15px] font-semibold text-stone-900"
+                          title={folder.folderName}
+                        >
+                          {folder.folderName}
+                        </span>
+                        <span className="mt-1 block text-[12px] text-stone-500">
+                          {(folder.totalDocumentCount ?? 0) === 1
+                            ? "1 file"
+                            : `${folder.totalDocumentCount ?? 0} files`}
+                        </span>
+                      </span>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${accessToken.badge}`}
+                    >
+                      {access}
+                    </span>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3">
+                    <span className="text-[11px] font-medium text-stone-500">
+                      Folder
+                    </span>
+                    <span className="text-[11px] font-medium text-primary group-hover:underline">
+                      Open
+                    </span>
+                  </div>
+                      </>
+                    );
+                  })()}
                 </button>
-                {!readOnly ? (
-                  <button
-                    type="button"
-                    onClick={() => setFolderDeleteTarget(folder)}
-                    className="rounded-md p-1 text-stone-400 hover:bg-stone-100 hover:text-red-600"
-                    aria-label={`Delete folder ${folder.folderName}`}
-                  >
-                    <Trash2 className="size-3" />
-                  </button>
-                ) : null}
               </div>
             ))}
           </div>
@@ -608,8 +690,32 @@ export function DocumentManager({
               : "No subfolders here yet."}
           </p>
         ) : null}
-      </div>
 
+        {currentFolder != null &&
+        (currentFolder.accessType ?? "PUBLIC") === "SHARED" &&
+        (currentFolder.roleIds?.length ?? 0) > 0 ? (
+          <div className="rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2">
+            <p className="text-xs font-medium text-blue-800">
+              Shared access roles
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {currentFolder.roleIds!.map((roleId) => {
+                const role = roleOptions.find((r) => r.id === roleId);
+                return (
+                  <span
+                    key={roleId}
+                    className="rounded-full border border-blue-200 bg-white px-2 py-0.5 text-[11px] font-medium text-blue-700"
+                    title={role?.name ?? `Role #${roleId}`}
+                  >
+                    {role?.name ?? `Role #${roleId}`}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="border-t border-stone-100 pt-5">
       {listQuery.isLoading ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -717,6 +823,8 @@ export function DocumentManager({
           />
         </>
       ) : null}
+        </div>
+      </div>
 
       <UploadDocumentsModal
         open={uploadOpen}
@@ -743,6 +851,147 @@ export function DocumentManager({
           });
         }}
       />
+
+      <Dialog
+        open={createFolderDialogOpen}
+        onOpenChange={(open) => {
+          setCreateFolderDialogOpen(open);
+          if (!open) {
+            resetCreateFolderForm();
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create folder</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Folder name</Label>
+              <Input
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                placeholder="Enter folder name"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Access</Label>
+              <Select
+                value={newFolderAccessType}
+                onValueChange={(value) =>
+                  setNewFolderAccessType(value as DocuFolderAccessType)
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select access" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PUBLIC">Public</SelectItem>
+                  <SelectItem value="PRIVATE">Private (created user only)</SelectItem>
+                  <SelectItem value="SHARED">Shared (assigned roles only)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {newFolderAccessType === "SHARED" ? (
+              <div className="space-y-2">
+                <Label>Roles</Label>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" className="w-full justify-start">
+                      {newFolderRoleIds.length > 0
+                        ? `${newFolderRoleIds.length} role(s) selected`
+                        : "Select roles"}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-[280px]">
+                    {roleOptions.map((role) => {
+                      const checked = newFolderRoleIds.includes(role.id);
+                      return (
+                        <DropdownMenuCheckboxItem
+                          key={role.id}
+                          checked={checked}
+                          onCheckedChange={(nextChecked) => {
+                            setNewFolderRoleIds((prev) => {
+                              if (nextChecked) {
+                                if (prev.includes(role.id)) return prev;
+                                return [...prev, role.id];
+                              }
+                              return prev.filter((id) => id !== role.id);
+                            });
+                          }}
+                        >
+                          {role.name}
+                        </DropdownMenuCheckboxItem>
+                      );
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                {newFolderRoleIds.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {newFolderRoleIds.map((roleId) => {
+                      const role = roleOptions.find((r) => r.id === roleId);
+                      if (!role) return null;
+                      return (
+                        <span
+                          key={role.id}
+                          className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2 py-0.5 text-xs"
+                        >
+                          {role.name}
+                          <button
+                            type="button"
+                            className="rounded p-0.5 text-stone-500 hover:bg-stone-200 hover:text-stone-800"
+                            onClick={() =>
+                              setNewFolderRoleIds((prev) =>
+                                prev.filter((id) => id !== role.id),
+                              )
+                            }
+                            aria-label={`Remove ${role.name}`}
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-amber-700">
+                    Select at least one role for shared access.
+                  </p>
+                )}
+              </div>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setCreateFolderDialogOpen(false);
+                resetCreateFolderForm();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={!canCreateFolder}
+              onClick={async () => {
+                const name = newFolderName.trim();
+                if (!name) return;
+                await createFolderMutation.mutateAsync({
+                  folderName: name,
+                  accessType: newFolderAccessType,
+                  roleIds: newFolderRoleIds,
+                });
+                setCreateFolderDialogOpen(false);
+                resetCreateFolderForm();
+              }}
+            >
+              {createFolderMutation.isPending ? "Creating..." : "Create folder"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmAlertModal
         open={folderDeleteTarget != null}
