@@ -2,29 +2,18 @@ module.exports = {
   apps: [
     {
       name: "admin-host",
-      cwd: "C:\\Users\\laconic_24\\Desktop\\property-management-frontend",
-      script: "yarn",
-      args: "workspace @repo/admin-host start -- --host 0.0.0.0 --port 7006",
-      instances: 1,
-      autorestart: true,
-      watch: false,
-      max_memory_restart: "1G",
-      env: {
-        NODE_ENV: "production",
-      },
+      cwd: "C:\\Users\\laconic_24\\Desktop\\property-management-frontend\\apps\\admin-host",
+      script: "cmd.exe",
+      args: "/c yarn serve -s dist -l 7006",
+      interpreter: "none",
     },
+
     {
       name: "customer-app",
-      cwd: "C:\\Users\\laconic_24\\Desktop\\property-management-frontend",
-      script: "yarn",
-      args: "workspace @repo/customer-app start -- --host 0.0.0.0 --port 7007",
-      instances: 1,
-      autorestart: true,
-      watch: false,
-      max_memory_restart: "1G",
-      env: {
-        NODE_ENV: "production",
-      },
+      cwd: "C:\\Users\\laconic_24\\Desktop\\property-management-frontend\\apps\\customer-app",
+      script: "cmd.exe",
+      args: "/c yarn serve -s dist -l 7007",
+      interpreter: "none",
     },
   ],
 };

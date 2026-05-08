@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "serve:prod": "serve -s dist"
   },
   "dependencies": {
     "@repo/admin-access": "workspace:*",
