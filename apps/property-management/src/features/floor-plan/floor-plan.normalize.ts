@@ -29,6 +29,7 @@ function coerceBookingMode(o: Record<string, unknown>): UnitBookingMode {
 function coerceStatus(v: unknown): BlockUnitData["status"] {
   if (
     v === "AVAILABLE" ||
+    v === "ON_HOLD" ||
     v === "OCCUPIED" ||
     v === "MAINTENANCE" ||
     v === "DISABLED"

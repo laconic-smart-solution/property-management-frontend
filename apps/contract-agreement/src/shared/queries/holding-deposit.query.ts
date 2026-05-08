@@ -5,7 +5,9 @@ import {
 } from "@tanstack/react-query";
 import {
   addHoldingDepositExtension,
+  convertHoldingDeposit,
   createHoldingDeposit,
+  forfeitHoldingDeposit,
   getHoldingDepositById,
   getSuggestedHoldingDepositDocumentRef,
   pageHoldingDeposits,
@@ -13,7 +15,9 @@ import {
   updateHoldingDeposit,
 } from "@contract-agreement/shared/api/holding-deposit-api";
 import type {
+  HoldingDepositConvertBody,
   HoldingDepositExtensionCreateBody,
+  HoldingDepositForfeitBody,
   HoldingDepositPageRequest,
   HoldingDepositUpsertBody,
 } from "@contract-agreement/shared/types/holding-deposit.types";
@@ -97,6 +101,30 @@ export function useAddHoldingDepositExtension() {
   return useMutation({
     mutationFn: (args: { id: number; body: HoldingDepositExtensionCreateBody }) =>
       addHoldingDepositExtension(args.id, args.body),
+    onSuccess: (data) => {
+      invalidateLists(qc);
+      void qc.invalidateQueries({ queryKey: holdingDepositQueryKeys.detail(data.id) });
+    },
+  });
+}
+
+export function useConvertHoldingDeposit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { id: number; body: HoldingDepositConvertBody }) =>
+      convertHoldingDeposit(args.id, args.body),
+    onSuccess: (data) => {
+      invalidateLists(qc);
+      void qc.invalidateQueries({ queryKey: holdingDepositQueryKeys.detail(data.id) });
+    },
+  });
+}
+
+export function useForfeitHoldingDeposit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { id: number; body?: HoldingDepositForfeitBody }) =>
+      forfeitHoldingDeposit(args.id, args.body ?? {}),
     onSuccess: (data) => {
       invalidateLists(qc);
       void qc.invalidateQueries({ queryKey: holdingDepositQueryKeys.detail(data.id) });

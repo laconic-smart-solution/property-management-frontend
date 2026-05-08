@@ -42,9 +42,9 @@ function dtoToUsageMode(u: PrtyUnitDto): UnitFormValues["usageMode"] {
   return "bookable";
 }
 
-const STATUS_OPTIONS = ["AVAILABLE", "OCCUPIED", "MAINTENANCE", "DISABLED"].map((s) => ({
+const STATUS_OPTIONS = ["AVAILABLE", "ON_HOLD", "OCCUPIED", "MAINTENANCE", "DISABLED"].map((s) => ({
   value: s,
-  label: s,
+  label: s === "ON_HOLD" ? "ON HOLD" : s,
 }));
 
 type Props = {

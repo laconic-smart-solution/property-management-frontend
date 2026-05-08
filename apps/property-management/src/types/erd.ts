@@ -26,6 +26,7 @@ export enum UnitType {
 
 export enum UnitStatus {
   AVAILABLE = "AVAILABLE",
+  ON_HOLD = "ON_HOLD",
   OCCUPIED = "OCCUPIED",
   MAINTENANCE = "MAINTENANCE",
   DISABLED = "DISABLED",

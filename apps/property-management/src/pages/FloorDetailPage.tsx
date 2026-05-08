@@ -936,6 +936,8 @@ export function FloorDetailPage() {
                 const description =
                   status === "AVAILABLE"
                     ? "Unit can be booked/rented as normal."
+                    : status === "ON_HOLD"
+                      ? "Unit is temporarily reserved (holding deposit) — unavailable to others."
                     : status === "OCCUPIED"
                       ? "Unit is leased or in use — counts toward occupancy rate."
                       : status === "MAINTENANCE"
