@@ -35,6 +35,7 @@ export {
   MAX_FILE_SIZE,
 } from "./constants";
 export { documentManagerKeys } from "./query-keys";
+export { useDistinctDocumentEntityIds } from "./hooks/use-distinct-document-entity-ids";
 export { useDocumentsPageable } from "./hooks/use-documents-pageable";
 export { useDocumentFolders } from "./hooks/use-document-folders";
 export { useDocumentTypesInfiniteSearch } from "./hooks/use-document-types-infinite-search";

@@ -101,7 +101,7 @@ export function FacilityReservationsPage() {
           ) : null}
           {!loading &&
             paged.map((r) => (
-            <tr key={r.id} className="border-t border-stone-100">
+            <tr key={r.id} className="border-t border-stone-100 transition-colors hover:bg-stone-100">
               <td className="px-3 py-2">{r.facility_name}</td>
               <td className="px-3 py-2">{r.reserved_by}</td>
               <td className="px-3 py-2">{r.reservation_date}</td>

@@ -14,10 +14,13 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
+    "@repo/admin-access": "workspace:*",
     "@repo/auth-shared": "workspace:*",
     "@repo/auth-ui": "workspace:*",
     "@repo/booking-reservation": "workspace:*",
     "@repo/config": "workspace:*",
+    "@repo/contract": "workspace:*",
+    "@repo/document-manager": "workspace:*",
     "@repo/hooks": "workspace:*",
     "@repo/lease-pdf": "workspace:*",
     "@repo/ui": "workspace:*",

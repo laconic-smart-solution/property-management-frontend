@@ -340,7 +340,7 @@ export function CustomerBookingDetailPage() {
                   </thead>
                   <tbody>
                     {invoiceRows.map((row) => (
-                      <tr key={row.id} className="border-b">
+                      <tr key={row.id} className="border-b transition-colors hover:bg-muted/80">
                         <td className="px-3 py-2 font-medium">
                           {row.taxInvoiceNumber?.trim() || `#${row.id}`}
                         </td>

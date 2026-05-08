@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { usePermissionAuthorization } from "@repo/admin-access";
 import { useDebounce, usePagination, useUrlQueryParam } from "@repo/hooks";
 import {
   AlertDialog,
@@ -52,6 +53,7 @@ import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import { cn } from "@communication-notification/lib/cn";
+import { COMM_PERM } from "@communication-notification/lib/comm-permission-codes";
 import {
   AUDIENCE_STYLES,
   PRIORITY_STYLES,
@@ -193,6 +195,16 @@ function currentUserId(): number {
 }
 
 export function AnnouncementListPage() {
+  const { hasPermission, hasSomePermission, isLoading: permLoading } =
+    usePermissionAuthorization();
+  const canListAnnouncements =
+    !permLoading &&
+    hasSomePermission([COMM_PERM.viewAnnouncements, COMM_PERM.announcementPage]);
+  const canReadAnnouncement = !permLoading && hasPermission(COMM_PERM.announcementRead);
+  const canCreateAnnouncement = !permLoading && hasPermission(COMM_PERM.announcementCreate);
+  const canUpdateAnnouncement = !permLoading && hasPermission(COMM_PERM.announcementUpdate);
+  const canDeleteAnnouncement = !permLoading && hasPermission(COMM_PERM.announcementDelete);
+
   const { page, pageSize, setPage, setPageSize } = usePagination({ defaultPage: 1, defaultPageSize: 20 });
   const [q, setQ] = useUrlQueryParam("q", "");
   const [priorityFilter, setPriorityFilter] = useUrlQueryParam("priority", "ALL");
@@ -379,6 +391,32 @@ export function AnnouncementListPage() {
       ? totalCount
       : rows.filter((r) => r.status === (tab.toUpperCase() as AnnouncementStatus)).length;
 
+  if (permLoading) {
+    return (
+      <div className="space-y-6">
+        <p className="text-sm text-stone-500">Checking access…</p>
+      </div>
+    );
+  }
+
+  if (!canListAnnouncements) {
+    return (
+      <div className="space-y-6">
+        <nav className="flex items-center gap-1.5 text-xs text-stone-400">
+          <span>Communications</span>
+          <ChevronRight className="size-3" />
+          <span className="text-stone-700">Announcements</span>
+        </nav>
+        <div className="rounded-lg border border-stone-200 bg-stone-50/80 px-4 py-12 text-center text-sm text-stone-600">
+          <p className="font-medium text-stone-800">No access to announcements</p>
+          <p className="mt-2 text-xs text-stone-500">
+            You need View Announcements or Page Announcements to use this tab.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -392,10 +430,12 @@ export function AnnouncementListPage() {
             <h1 className="text-xl font-semibold text-stone-900">Announcements</h1>
             <p className="mt-0.5 text-sm text-stone-500">Broadcast messages to tenants, owners, and staff</p>
           </div>
+          {canCreateAnnouncement ? (
           <Button onClick={openCreateModal} className="bg-[#E7AE59] text-white hover:bg-[#D49A42]">
             <Plus className="mr-1.5 size-3.5" />
             New announcement
           </Button>
+          ) : null}
         </div>
       </div>
 
@@ -476,10 +516,12 @@ export function AnnouncementListPage() {
             <p className="text-sm font-medium text-stone-700">No announcements yet</p>
             <p className="mt-1 text-xs text-stone-400">Create your first announcement to broadcast messages to your audience.</p>
           </div>
+          {canCreateAnnouncement ? (
           <Button onClick={openCreateModal} className="mt-2 bg-[#E7AE59] text-white hover:bg-[#D49A42]">
             <Plus className="mr-1.5 size-3.5" />
             Create announcement
           </Button>
+          ) : null}
         </div>
       ) : (
         <div className="space-y-3">
@@ -487,6 +529,10 @@ export function AnnouncementListPage() {
             <AnnouncementCard
               key={announcement.id}
               announcement={announcement}
+              canRead={canReadAnnouncement}
+              canUpdate={canUpdateAnnouncement}
+              canCreate={canCreateAnnouncement}
+              canDelete={canDeleteAnnouncement}
               onOpen={() => setViewing(announcement)}
               onEdit={() => openEditModal(announcement)}
               onDelete={() => setPendingDelete(announcement)}
@@ -631,13 +677,25 @@ export function AnnouncementListPage() {
             </div>
           </form>
           <div className="flex items-center justify-between border-t border-stone-200 bg-white px-5 py-3">
-            <button onClick={() => void saveAnnouncement("DRAFT")} className="text-xs font-medium text-stone-600 hover:text-stone-900">Save as draft</button>
+            {editing ? (
+              canUpdateAnnouncement ? (
+                <button onClick={() => void saveAnnouncement("DRAFT")} type="button" className="text-xs font-medium text-stone-600 hover:text-stone-900">Save as draft</button>
+              ) : (
+                <span />
+              )
+            ) : canCreateAnnouncement ? (
+              <button onClick={() => void saveAnnouncement("DRAFT")} type="button" className="text-xs font-medium text-stone-600 hover:text-stone-900">Save as draft</button>
+            ) : (
+              <span />
+            )}
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-              <Button onClick={() => void saveAnnouncement("PUBLISHED")} className="bg-[#E7AE59] text-white hover:bg-[#D49A42]" disabled={createMutation.isPending || updateMutation.isPending}>
-                <Send className="mr-1.5 size-3.5" />
-                {editing ? "Update & publish" : "Publish announcement"}
-              </Button>
+              {(editing ? canUpdateAnnouncement : canCreateAnnouncement) ? (
+                <Button onClick={() => void saveAnnouncement("PUBLISHED")} className="bg-[#E7AE59] text-white hover:bg-[#D49A42]" disabled={createMutation.isPending || updateMutation.isPending}>
+                  <Send className="mr-1.5 size-3.5" />
+                  {editing ? "Update & publish" : "Publish announcement"}
+                </Button>
+              ) : null}
             </div>
           </div>
         </DialogContent>
@@ -653,8 +711,10 @@ export function AnnouncementListPage() {
                   <Badge status={viewing.status} />
                 </div>
                 <div className="flex items-center gap-1">
-                  <button onClick={() => openEditModal(viewing)} className="rounded-md p-1.5 hover:bg-stone-100"><Pencil className="size-3.5 text-stone-500" /></button>
-                  <button onClick={() => setViewing(null)} className="rounded-md p-1.5 hover:bg-stone-100"><X className="size-3.5 text-stone-500" /></button>
+                  {canUpdateAnnouncement ? (
+                    <button type="button" onClick={() => openEditModal(viewing)} className="rounded-md p-1.5 hover:bg-stone-100"><Pencil className="size-3.5 text-stone-500" /></button>
+                  ) : null}
+                  <button type="button" onClick={() => setViewing(null)} className="rounded-md p-1.5 hover:bg-stone-100"><X className="size-3.5 text-stone-500" /></button>
                 </div>
               </div>
               <div className="flex-1 overflow-y-auto">
@@ -710,12 +770,18 @@ export function AnnouncementListPage() {
                 </div>
               </div>
               <div className="flex items-center justify-between border-t border-stone-200 bg-white px-5 py-3">
-                <button onClick={() => setPendingDelete(viewing)} className="flex items-center gap-1.5 text-xs font-medium text-red-600 hover:text-red-700">
-                  <Trash2 className="size-3.5" /> Delete
-                </button>
-                <Button onClick={() => openEditModal(viewing)} className="bg-[#E7AE59] text-white hover:bg-[#D49A42]">
-                  <Pencil className="mr-1.5 size-3.5" /> Edit
-                </Button>
+                {canDeleteAnnouncement ? (
+                  <button type="button" onClick={() => setPendingDelete(viewing)} className="flex items-center gap-1.5 text-xs font-medium text-red-600 hover:text-red-700">
+                    <Trash2 className="size-3.5" /> Delete
+                  </button>
+                ) : (
+                  <span />
+                )}
+                {canUpdateAnnouncement ? (
+                  <Button onClick={() => openEditModal(viewing)} className="bg-[#E7AE59] text-white hover:bg-[#D49A42]">
+                    <Pencil className="mr-1.5 size-3.5" /> Edit
+                  </Button>
+                ) : null}
               </div>
             </>
           ) : null}
@@ -799,6 +865,10 @@ function AudienceBadge({ audience }: { audience: AnnouncementAudience }) {
 
 function AnnouncementCard({
   announcement,
+  canRead,
+  canUpdate,
+  canCreate,
+  canDelete,
   onOpen,
   onEdit,
   onDelete,
@@ -806,17 +876,41 @@ function AnnouncementCard({
   onDuplicate,
 }: {
   announcement: Announcement;
+  canRead: boolean;
+  canUpdate: boolean;
+  canCreate: boolean;
+  canDelete: boolean;
   onOpen: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onPublishNow: () => void;
   onDuplicate: () => void;
 }) {
+  const showPublishDraft = announcement.status === "DRAFT" && canUpdate;
+  const showDuplicate = announcement.status === "PUBLISHED" && canCreate;
+  const showKebab =
+    canUpdate || showPublishDraft || showDuplicate || canDelete;
+
   return (
     <div
-      onClick={onOpen}
+      onClick={() => {
+        if (canRead) onOpen();
+      }}
+      role={canRead ? "button" : undefined}
+      tabIndex={canRead ? 0 : undefined}
+      onKeyDown={
+        canRead
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onOpen();
+              }
+            }
+          : undefined
+      }
       className={cn(
-        "group relative cursor-pointer overflow-hidden rounded-xl border bg-white transition-all hover:border-stone-300 hover:shadow-sm",
+        "group relative overflow-hidden rounded-xl border bg-white transition-all hover:border-stone-300 hover:shadow-sm",
+        canRead ? "cursor-pointer" : "cursor-default",
         announcement.priority === "URGENT" && "border-red-200",
         announcement.priority === "IMPORTANT" && "border-orange-200",
         announcement.priority === "NORMAL" && "border-stone-200",
@@ -833,20 +927,28 @@ function AnnouncementCard({
             </span>
             <AudienceBadge audience={announcement.targetAudience} />
           </div>
+          {showKebab ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button onClick={(e) => e.stopPropagation()} className="rounded-md p-1.5 text-stone-400 opacity-0 transition-all hover:bg-stone-100 hover:text-stone-600 group-hover:opacity-100">
+              <button type="button" onClick={(e) => e.stopPropagation()} className="rounded-md p-1.5 text-stone-400 opacity-0 transition-all hover:bg-stone-100 hover:text-stone-600 group-hover:opacity-100">
                 <MoreVertical className="size-3.5" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(); }}><Pencil className="mr-2 size-3.5" /> Edit</DropdownMenuItem>
-              {announcement.status === "DRAFT" ? <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onPublishNow(); }}><Send className="mr-2 size-3.5" /> Publish now</DropdownMenuItem> : null}
-              {announcement.status === "PUBLISHED" ? <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDuplicate(); }}><Copy className="mr-2 size-3.5" /> Duplicate</DropdownMenuItem> : null}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDelete(); }} className="text-red-600"><Trash2 className="mr-2 size-3.5" /> Delete</DropdownMenuItem>
+              {canUpdate ? <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(); }}><Pencil className="mr-2 size-3.5" /> Edit</DropdownMenuItem> : null}
+              {showPublishDraft ? <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onPublishNow(); }}><Send className="mr-2 size-3.5" /> Publish now</DropdownMenuItem> : null}
+              {showDuplicate ? <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDuplicate(); }}><Copy className="mr-2 size-3.5" /> Duplicate</DropdownMenuItem> : null}
+              {canDelete ? (
+                <>
+                  {(canUpdate || showPublishDraft || showDuplicate) ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDelete(); }} className="text-red-600"><Trash2 className="mr-2 size-3.5" /> Delete</DropdownMenuItem>
+                </>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
+          ) : (
+            <span className="w-px shrink-0" aria-hidden />
+          )}
         </div>
         <h3 className="mt-2 line-clamp-1 text-sm font-semibold text-stone-900">{announcement.title}</h3>
         <p className="mt-1 line-clamp-2 text-xs text-stone-500">{announcement.body}</p>

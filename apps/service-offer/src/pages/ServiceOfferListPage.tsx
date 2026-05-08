@@ -52,8 +52,8 @@ export function ServiceOfferListPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
       <PageHeader
-        title="Service offers"
-        description="Create and maintain sellable services, pricing, and agreement templates. Data is stored in the Lily service-offer API."
+        title="Services"
+        description="Create and maintain sellable services, pricing, and agreement templates. Data is stored in the Lily services API."
         actions={
           <Button
             type="button"
@@ -98,7 +98,7 @@ export function ServiceOfferListPage() {
             className="gap-1.5"
             disabled={listQ.isFetching}
             onClick={() => void listQ.refetch()}
-            aria-label="Reload service offers from API"
+            aria-label="Reload services from API"
           >
             <RefreshCw className={`size-3.5 ${listQ.isFetching ? "animate-spin" : ""}`} aria-hidden />
             Refresh

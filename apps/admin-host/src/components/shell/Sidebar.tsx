@@ -1,4 +1,3 @@
-import { ChevronLeft, ChevronRight, LogOut } from "lucide-react";
 import { useMemo } from "react";
 import { NavLink } from "react-router-dom";
 import { cn, ScrollArea } from "@repo/ui";
@@ -8,23 +7,9 @@ import {
   ModuleId,
   useModuleAuthorization,
 } from "@/modules";
-import { signOutAndRedirect } from "@/lib/auth-actions";
 import { OrganizationSidebarSection } from "@/components/shell/OrganizationSidebarSection";
 
-function initialsFromName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "—";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
-}
-
-export function Sidebar({
-  collapsed,
-  onToggle,
-}: {
-  collapsed: boolean;
-  onToggle: () => void;
-}) {
+export function Sidebar({ collapsed }: { collapsed: boolean }) {
   const { allowedModules } = useModuleAuthorization();
   const authNav = useMemo(
     () => filterNavItemsForAllowedModules(allowedModules),
@@ -43,14 +28,9 @@ export function Sidebar({
     };
   }, [isAdmin, authNav]);
 
-  const user = session?.user;
-  const displayName = user?.name?.trim() || "Admin";
-  const displayEmail = user?.email?.trim() || "";
-  const avatarSrc = user?.avatarUrl || user?.profilePictureUrl || undefined;
-  const profileTitle = [displayName, displayEmail].filter(Boolean).join(" · ");
-
   return (
     <aside
+      id="admin-app-sidebar"
       className={cn(
         "flex h-full shrink-0 flex-col border-r border-stone-700 bg-stone-900 text-stone-300 transition-[width] duration-200 ease-out",
         collapsed ? "w-[72px]" : "w-64",
@@ -58,66 +38,19 @@ export function Sidebar({
     >
       <div
         className={cn(
-          "relative border-b border-stone-800 px-2 py-3",
-          collapsed && "flex justify-center",
+          "flex shrink-0 items-center gap-2 border-b border-stone-800 px-3 py-3",
+          collapsed ? "justify-center px-2" : "min-w-0",
         )}
-        title={collapsed ? profileTitle : undefined}
+        title={collapsed ? "PropManager" : undefined}
       >
-        <div
-          className={cn(
-            "flex items-center gap-3 rounded-md px-2 py-2",
-            collapsed ? "justify-center px-0 py-1" : "pr-9",
-          )}
-        >
-          {avatarSrc ? (
-            <img
-              src={avatarSrc}
-              alt=""
-              className="size-10 shrink-0 rounded-full object-cover ring-2 ring-stone-700"
-            />
-          ) : (
-            <span
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-stone-700 text-xs font-semibold text-stone-100"
-              aria-hidden
-            >
-              {initialsFromName(displayName)}
-            </span>
-          )}
-          {!collapsed ? (
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-stone-100">
-                {displayName}
-              </p>
-              {displayEmail ? (
-                <p className="truncate text-xs text-stone-500">
-                  {displayEmail}
-                </p>
-              ) : user?.role ? (
-                <p className="truncate text-xs text-stone-500 capitalize">
-                  {user.role}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground shadow-sm">
+          P
         </div>
-
-        <button
-          type="button"
-          onClick={onToggle}
-          className={cn(
-            "absolute right-0 top-1/2 z-20 flex size-7 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full  bg-stone-800 text-stone-200 shadow-md transition-colors",
-            "hover:border-primary/50 hover:bg-stone-700 hover:text-primary",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-stone-900",
-          )}
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {collapsed ? (
-            <ChevronRight className="size-3.5" aria-hidden />
-          ) : (
-            <ChevronLeft className="size-3.5" aria-hidden />
-          )}
-        </button>
+        {!collapsed ? (
+          <span className="min-w-0 truncate font-semibold tracking-tight text-stone-100">
+            PropManager
+          </span>
+        ) : null}
       </div>
 
       <OrganizationSidebarSection collapsed={collapsed} />
@@ -173,18 +106,6 @@ export function Sidebar({
           ))}
         </nav>
       </ScrollArea>
-
-      <div className="border-t border-stone-800 p-2">
-        <button
-          type="button"
-          onClick={() => signOutAndRedirect()}
-          className="flex w-full items-center justify-center gap-2 rounded-md px-2 py-3 text-sm font-medium text-stone-400 hover:bg-stone-800 hover:text-red-300"
-          title={collapsed ? "Log out" : undefined}
-        >
-          <LogOut className="size-5 shrink-0" aria-hidden />
-          {!collapsed ? <span>Log out</span> : null}
-        </button>
-      </div>
     </aside>
   );
 }

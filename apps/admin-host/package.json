@@ -11,6 +11,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@repo/admin-access": "workspace:*",
     "@repo/analytics-reporting": "workspace:*",
     "@repo/auth-shared": "workspace:*",
     "@repo/auth-ui": "workspace:*",
@@ -18,6 +19,7 @@
     "@repo/communication-notification": "workspace:*",
     "@repo/config": "workspace:*",
     "@repo/contract": "workspace:*",
+    "@repo/contract-agreement": "workspace:*",
     "@repo/document-manager": "workspace:*",
     "@repo/maintenance-service": "workspace:*",
     "@repo/property-management": "workspace:*",

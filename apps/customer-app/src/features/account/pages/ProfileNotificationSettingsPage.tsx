@@ -19,7 +19,10 @@ export function ProfileNotificationSettingsPage() {
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.label} className="border-b border-border last:border-b-0">
+            <tr
+              key={r.label}
+              className="border-b border-border transition-colors last:border-b-0 hover:bg-muted/60"
+            >
               <td className="px-3 py-3">{r.label}</td>
               <td className="px-3 py-3 text-center">
                 <Checkbox defaultChecked={r.push} />

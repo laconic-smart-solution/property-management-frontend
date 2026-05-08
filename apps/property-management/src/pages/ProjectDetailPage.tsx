@@ -1,4 +1,5 @@
 import { readSessionFromCookies } from "@repo/auth-shared";
+import { RequirePermission } from "@repo/admin-access";
 import { DocumentManager } from "@repo/document-manager";
 import { DocumentTypesManageDialog } from "@property-management/features/document-types/components/DocumentTypesManageDialog";
 import {
@@ -25,6 +26,7 @@ import { ProjectDetailSkeleton } from "@property-management/features/projects/co
 import { ProjectFormDialog } from "@property-management/features/projects/components/ProjectFormDialog";
 import { usePrtyProjectMetrics } from "@property-management/features/projects/hooks/use-prty-project-metrics";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
+import { PRTY_PERM } from "@property-management/lib/prty-permission-codes";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
 import {
   useDeletePrtyBuilding,
@@ -224,26 +226,32 @@ export function ProjectDetailPage() {
         }
         actions={
           <>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setProjectModal(true)}
-            >
-              <Pencil className="size-4" />
-              Edit Project
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => setProjectPendingDelete(true)}
-            >
-              <Trash2 className="size-4" />
-              Delete Project
-            </Button>
-            <Button type="button" onClick={openAddBuilding}>
-              <Plus className="size-4" />
-              Add Building
-            </Button>
+            <RequirePermission code={PRTY_PERM.projectUpdate}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setProjectModal(true)}
+              >
+                <Pencil className="size-4" />
+                Edit Project
+              </Button>
+            </RequirePermission>
+            <RequirePermission code={PRTY_PERM.projectDelete}>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => setProjectPendingDelete(true)}
+              >
+                <Trash2 className="size-4" />
+                Delete Project
+              </Button>
+            </RequirePermission>
+            <RequirePermission code={PRTY_PERM.buildingCreate}>
+              <Button type="button" onClick={openAddBuilding}>
+                <Plus className="size-4" />
+                Add Building
+              </Button>
+            </RequirePermission>
           </>
         }
       />

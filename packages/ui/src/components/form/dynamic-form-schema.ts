@@ -43,6 +43,8 @@ export type DynamicFormField =
       options: FormSelectOption[];
       placeholder?: string;
       valueType?: "string" | "number";
+      /** Option `value` to preselect (must match `options[].value`). */
+      defaultValue?: string;
     })
   | (DynamicFormFieldCommon & {
       type: "checkbox";
@@ -52,6 +54,8 @@ export type DynamicFormField =
       type: "radio";
       options: FormSelectOption[];
       layout?: "vertical" | "horizontal";
+      /** Option `value` to preselect. */
+      defaultValue?: string;
     })
   | (DynamicFormFieldCommon & {
       type: "hidden";
@@ -132,11 +136,21 @@ export function dynamicFormDefaultValues(fields: DynamicFormField[]): Record<str
       case "range":
         out[f.name] = f.defaultValue ?? f.min ?? 0;
         break;
-      case "select":
-        out[f.name] = undefined;
+      case "select": {
+        if (f.defaultValue === undefined) {
+          out[f.name] = undefined;
+          break;
+        }
+        if (f.valueType === "number") {
+          const n = Number(f.defaultValue);
+          out[f.name] = Number.isFinite(n) ? n : undefined;
+          break;
+        }
+        out[f.name] = f.defaultValue;
         break;
+      }
       case "radio":
-        out[f.name] = "";
+        out[f.name] = f.defaultValue ?? "";
         break;
       case "file":
         out[f.name] = null;
