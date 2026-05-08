@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+import { usePermissionAuthorization } from "@repo/admin-access";
 import { websocketServerURL } from "@repo/config/public-env";
 import {
   buildChatWebSocketUrl,
@@ -14,6 +15,7 @@ import {
   type ChatMessageSendPayload,
 } from "@repo/ui";
 import { readSessionFromCookies } from "@repo/auth-shared";
+import { COMM_PERM } from "@communication-notification/lib/comm-permission-codes";
 import {
   useSupportChatConversationsPage,
   useSupportChatMessages,
@@ -35,19 +37,36 @@ export function ChatThreadPage() {
   const navigate = useNavigate();
   const roomId = conversationId?.trim() ?? "";
 
+  const { hasPermission, hasSomePermission, isLoading: permLoading } =
+    usePermissionAuthorization();
+  const canListSidebar =
+    !permLoading &&
+    hasSomePermission([COMM_PERM.viewChats, COMM_PERM.supportConversationList]);
+  const canViewThread =
+    !permLoading &&
+    hasSomePermission([COMM_PERM.viewChatThread, COMM_PERM.viewChats]);
+  const canLoadMessages =
+    !permLoading && hasPermission(COMM_PERM.supportMessageList);
+  const canSendMessages =
+    !permLoading && hasPermission(COMM_PERM.supportMessageSend);
+  const canEditMessages =
+    !permLoading && hasPermission(COMM_PERM.supportMessageEdit);
+  const canDeleteMessages =
+    !permLoading && hasPermission(COMM_PERM.supportMessageDelete);
+
   const session = readSessionFromCookies();
   const currentUserId = userIdToNumeric(session?.user.id);
 
   useChatRoomReset(roomId);
 
   const wsUrl =
-    websocketServerURL.trim() && roomId
+    websocketServerURL.trim() && roomId && canViewThread && !permLoading
       ? buildChatWebSocketUrl(websocketServerURL, roomId)
       : null;
 
   const { send } = useChatSocket({
     url: wsUrl,
-    enabled: Boolean(roomId),
+    enabled: Boolean(wsUrl),
   });
 
   const { data } = useSupportChatConversationsPage({
@@ -89,11 +108,16 @@ export function ChatThreadPage() {
     data: historyMessages,
     isLoading: isLoadingMessages,
     isError: isErrorMessages,
-  } = useSupportChatMessages(roomId, { enabled: Boolean(roomId) });
+  } = useSupportChatMessages(roomId, {
+    enabled: Boolean(
+      roomId && canLoadMessages && canViewThread && !permLoading,
+    ),
+  });
 
-  const sendPayload = (data: ChatMessageSendPayload) => {
+  const sendPayload = (dataPayload: ChatMessageSendPayload) => {
+    if (!canSendMessages) return;
     send({
-      ...data,
+      ...dataPayload,
       senderId: currentUserId,
       senderAuthServerUserId: session?.user.id,
       name: session?.user.name,
@@ -106,6 +130,7 @@ export function ChatThreadPage() {
     newMessage: string,
     senderId: number,
   ) => {
+    if (!canEditMessages) return;
     send({
       messageId,
       message: newMessage,
@@ -120,6 +145,7 @@ export function ChatThreadPage() {
   };
 
   const handleDelete = (messageId: number, senderId: number) => {
+    if (!canDeleteMessages) return;
     send({
       messageId,
       status: "DELETED",
@@ -130,23 +156,51 @@ export function ChatThreadPage() {
     });
   };
 
+  if (permLoading) {
+    return (
+      <p className="text-sm text-muted-foreground">Checking access…</p>
+    );
+  }
+
+  const canOpenThread =
+    Boolean(roomId) && canViewThread && canLoadMessages && !permLoading;
+
+  if (!canOpenThread && roomId) {
+    return (
+      <div className="rounded-lg border border-border bg-muted/30 px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="font-medium text-foreground">Cannot open conversation</p>
+        <p className="mt-2 text-xs">
+          You need view access and List Support Chat Messages to read this
+          thread.
+        </p>
+        <Button asChild variant="outline" className="mt-4">
+          <Link to="/communications/chats">Back to chats</Link>
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <ChatSplitView
       className="h-full"
       sidebar={
-        <div className="hidden h-full min-h-0 flex-col md:flex">
-          <div className="border-b border-border px-4 py-3">
-            <p className="text-sm font-medium">Conversations</p>
+        canListSidebar ? (
+          <div className="hidden h-full min-h-0 flex-col md:flex">
+            <div className="border-b border-border px-4 py-3">
+              <p className="text-sm font-medium">Conversations</p>
+            </div>
+            <ChatConversationList
+              className="min-h-0 flex-1"
+              items={items}
+              activeId={roomId}
+              onSelect={(id) =>
+                navigate(`/communications/chats/${encodeURIComponent(id)}`)
+              }
+            />
           </div>
-          <ChatConversationList
-            className="min-h-0 flex-1"
-            items={items}
-            activeId={roomId}
-            onSelect={(id) =>
-              navigate(`/communications/chats/${encodeURIComponent(id)}`)
-            }
-          />
-        </div>
+        ) : (
+          <div className="hidden shrink-0 md:block md:w-0 md:overflow-hidden" />
+        )
       }
       main={
         <div className="flex h-full min-h-0 min-w-0 flex-col">
@@ -191,13 +245,14 @@ export function ChatThreadPage() {
               isLoadingInitial={isLoadingMessages}
               isErrorInitial={isErrorMessages}
               className="h-[min(560px,65vh)]"
-              onEditMessage={handleEdit}
-              onDeleteMessage={handleDelete}
+              onEditMessage={canEditMessages ? handleEdit : undefined}
+              onDeleteMessage={canDeleteMessages ? handleDelete : undefined}
             />
           </div>
           <ChatComposer
             currentUserId={currentUserId}
             sendMessage={sendPayload}
+            disabled={!canSendMessages}
             className="border-t border-border"
           />
         </div>

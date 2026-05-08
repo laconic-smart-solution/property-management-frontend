@@ -8,6 +8,7 @@ import { useId, useMemo } from "react";
 import type { FieldValues, UseFormReturn } from "react-hook-form";
 import type { FrmFormDto } from "../types";
 import { frmFormToDynamicFields } from "../lib/frm-form-to-dynamic-fields";
+import { getFrmFormRevisionKey } from "../lib/frm-form-revision";
 
 export type DynamicAdditionalFormSectionProps<T extends FieldValues> = {
   form: UseFormReturn<T>;
@@ -36,6 +37,7 @@ export function DynamicAdditionalFormSection<T extends FieldValues>({
     () => (frmForm ? frmFormToDynamicFields(frmForm) : []),
     [frmForm],
   );
+  const instanceKey = frmForm ? getFrmFormRevisionKey(frmForm) : "";
 
   if (!frmForm || fields.length === 0) {
     return null;
@@ -57,7 +59,7 @@ export function DynamicAdditionalFormSection<T extends FieldValues>({
       <div className="space-y-4">
         {fields.map((field) => (
           <FormInputRenderer<T>
-            key={field.name}
+            key={`${instanceKey}:${field.name}`}
             form={form}
             field={field}
             fallbackRender={fallbackRender}

@@ -162,7 +162,7 @@ export function AdditionalFormTemplateEditorPage() {
             <FrmTemplateFieldBuilder draft={draft} setDraft={setDraft} />
           </div>
           <div className="lg:sticky lg:top-4">
-            <FrmTemplateLivePreview draft={draft} />
+            <FrmTemplateLivePreview draft={draft} setDraft={setDraft} />
           </div>
         </div>
       )}

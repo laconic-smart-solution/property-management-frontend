@@ -1,0 +1,1 @@
+export { contractAgreementRoutes } from "./routes";

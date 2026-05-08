@@ -9,7 +9,7 @@ export function isTaxInvoiceEntityType(s: string | null | undefined): s is TaxIn
 
 export const TAX_INVOICE_ENTITY_TYPE_LABEL: Record<TaxInvoiceEntityType, string> = {
   CUSTOMER_BOOKING: "Customer booking",
-  SERVICE_OFFER: "Service offer",
+  SERVICE_OFFER: "Service",
 };
 
 export const TAX_INVOICE_ENTITY_FORM_OPTIONS: { value: TaxInvoiceEntityType; label: string }[] =

@@ -1,7 +1,6 @@
-import { AlertTriangle, X } from "lucide-react";
-import { useMemo, useState } from "react";
-import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
-import { useCustomerPublishedAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
+import { AlertTriangle } from "lucide-react";
+import { useMemo } from "react";
+import { useCustomerActiveAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
 import { relativeTimeFromDate } from "@customer-app/shared/lib/customer-announcement.utils";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
@@ -10,25 +9,22 @@ type Props = {
 };
 
 export function UrgentAnnouncementBanner({ onView }: Props) {
-  const session = useAuthSession();
-  const [dismissedBySession, setDismissedBySession] = useState<string | null>(
-    null,
-  );
-  const announcementQuery = useCustomerPublishedAnnouncements();
+  const announcementQuery = useCustomerActiveAnnouncements();
 
   const urgent = useMemo(() => {
     const toStamp = (a: CustomerAnnouncement) =>
       new Date(`${a.publishDate}T${a.publishTime || "00:00"}:00`).getTime();
     return (announcementQuery.data ?? [])
-      .filter((a) => a.priority === "URGENT")
+      .filter(
+        (a) =>
+          a.priority === "URGENT" &&
+          a.requiresAction === true &&
+          String(a.actionStatus ?? "").toUpperCase() !== "COMPLETED",
+      )
       .sort((a, b) => toStamp(b) - toStamp(a))[0];
   }, [announcementQuery.data]);
 
   if (!urgent) return null;
-
-  const userId = session?.user.id ?? "guest";
-  const dismissKey = `${userId}:${urgent.id}`;
-  if (dismissedBySession === dismissKey) return null;
 
   return (
     <div
@@ -50,14 +46,6 @@ export function UrgentAnnouncementBanner({ onView }: Props) {
           <span className="shrink-0 text-xs font-medium text-red-700 hover:underline">
             View
           </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setDismissedBySession(dismissKey)}
-          className="rounded p-1 text-red-400 hover:bg-red-100"
-          aria-label="Dismiss urgent announcement"
-        >
-          <X className="size-4" />
         </button>
       </div>
     </div>

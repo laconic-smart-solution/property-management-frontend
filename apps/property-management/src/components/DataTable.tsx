@@ -114,7 +114,7 @@ export function DataTable<T>({
             {pageRows.map((row) => (
               <tr
                 key={getRowKey(row)}
-                className="border-b border-stone-100 transition-colors hover:bg-stone-50/80"
+                className="border-b border-stone-100 transition-colors hover:bg-stone-100"
               >
                 {columns.map((c) => (
                   <td key={c.id} className={cn("px-4 py-3 text-stone-800", c.className)}>

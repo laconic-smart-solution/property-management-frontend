@@ -1,16 +1,25 @@
 import { cn } from "@property-management/lib/cn";
 
-type Tone = "success" | "warning" | "danger" | "neutral";
+type Tone = "success" | "info" | "warning" | "danger" | "neutral";
 
 const toneClass: Record<Tone, string> = {
   success: "bg-teal-50 text-teal-900",
+  info: "bg-sky-50 text-sky-900",
   warning: "bg-orange-50 text-orange-900",
   danger: "bg-red-50 text-red-900",
   neutral: "bg-stone-100 text-stone-700",
 };
 
 export function statusToneFromLabel(label: string): Tone {
-  const u = label.toUpperCase();
+  const u = label.toUpperCase().trim();
+
+  // Explicit unit statuses (ensure each gets a color).
+  if (u === "AVAILABLE") return "success";
+  if (u === "ON_HOLD" || u === "ON HOLD") return "warning";
+  if (u === "OCCUPIED") return "info";
+  if (u === "MAINTENANCE") return "warning";
+  if (u === "DISABLED") return "danger";
+
   if (
     u.includes("ACTIVE") ||
     u.includes("AVAILABLE")

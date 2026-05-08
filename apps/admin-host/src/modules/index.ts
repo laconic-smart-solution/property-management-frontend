@@ -15,6 +15,11 @@ export {
   useModuleAuthorization,
 } from "./ModuleAuthorizationContext";
 export {
+  PermissionAuthorizationProvider,
+  RequirePermission,
+  usePermissionAuthorization,
+} from "@repo/admin-access";
+export {
   organizationAssignmentsToSidebarNav,
   rbacCatalogToAllowedModuleIds,
   rbacModulesCatalogToSidebarNav,

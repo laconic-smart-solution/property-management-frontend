@@ -1,3 +1,4 @@
+import { usePermissionAuthorization } from "@repo/admin-access";
 import { Button } from "@repo/ui";
 import {
   DropdownMenu,
@@ -8,6 +9,7 @@ import {
 } from "@repo/ui";
 import { Eye, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PRTY_PERM } from "@property-management/lib/prty-permission-codes";
 import type { PrtyFloorDto } from "@property-management/shared/types/prty-api.types";
 
 type Props = {
@@ -25,6 +27,10 @@ export function FloorActionsMenu({
   onEdit,
   onRequestDelete,
 }: Props) {
+  const { hasPermission } = usePermissionAuthorization();
+  const showEdit = hasPermission(PRTY_PERM.floorUpdate);
+  const showDelete = hasPermission(PRTY_PERM.floorDelete);
+
   const fid = floor.id;
   const toFloor =
     fid != null
@@ -45,18 +51,19 @@ export function FloorActionsMenu({
             View
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onEdit(floor)}>
-          <Pencil className="size-4" />
-          Edit
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          onClick={() => onRequestDelete(floor)}
-        >
-          <Trash2 className="size-4" />
-          Delete
-        </DropdownMenuItem>
+        {showEdit ? (
+          <DropdownMenuItem onClick={() => onEdit(floor)}>
+            <Pencil className="size-4" />
+            Edit
+          </DropdownMenuItem>
+        ) : null}
+        {showEdit && showDelete ? <DropdownMenuSeparator /> : null}
+        {showDelete ? (
+          <DropdownMenuItem variant="destructive" onClick={() => onRequestDelete(floor)}>
+            <Trash2 className="size-4" />
+            Delete
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

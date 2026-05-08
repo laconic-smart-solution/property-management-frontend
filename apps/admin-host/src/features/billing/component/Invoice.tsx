@@ -79,7 +79,7 @@ function previewHotspotClass(interactive: boolean, extra?: string) {
   return cn(
     extra,
     interactive &&
-      "cursor-pointer rounded-sm transition-colors hover:bg-amber-50/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D49A42]/55 focus-visible:ring-offset-1",
+      "cursor-pointer rounded-sm transition-colors hover:bg-amber-100/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D49A42]/55 focus-visible:ring-offset-1",
   );
 }
 

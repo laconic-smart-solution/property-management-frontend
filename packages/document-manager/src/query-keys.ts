@@ -53,4 +53,16 @@ export const documentManagerKeys = {
       req.filter.documentType ?? "ALL",
       req.filter.fileName ?? "",
     ] as const,
+  distinctEntityIds: (
+    entityType: string,
+    pageNumber: number,
+    pageSize: number,
+  ) =>
+    [
+      ...documentManagerKeys.all,
+      "distinct-entity-ids",
+      entityType,
+      pageNumber,
+      pageSize,
+    ] as const,
 };

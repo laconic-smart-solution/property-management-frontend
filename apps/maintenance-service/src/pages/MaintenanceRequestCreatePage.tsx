@@ -24,9 +24,11 @@ import {
 } from "@repo/ui";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { usePermissionAuthorization } from "@repo/admin-access";
 import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
 import { MaintenanceEntityCombobox } from "../components/MaintenanceEntityCombobox";
 import type { MaintenanceTicketEntityType } from "../shared/maintenance.types";
+import { MAINT_PERM } from "@maintenance-service/lib/maint-permission-codes";
 import {
   fetchBookingsForUnit,
   filterActiveCustomerBookings,
@@ -46,6 +48,16 @@ type FormValues = z.infer<typeof schema>;
 
 export function MaintenanceRequestCreatePage() {
   const navigate = useNavigate();
+  const { hasEveryPermission, isLoading: permLoading } =
+    usePermissionAuthorization();
+  const canCreateRequest =
+    !permLoading &&
+    hasEveryPermission([
+      MAINT_PERM.viewInbox,
+      MAINT_PERM.ticketList,
+      MAINT_PERM.ticketCreate,
+    ]);
+
   const { createTicket } = useMaintenanceTickets();
   const [bookingConfirmOpen, setBookingConfirmOpen] = useState(false);
   const [pendingSubmit, setPendingSubmit] = useState<FormValues | null>(null);
@@ -138,6 +150,27 @@ export function MaintenanceRequestCreatePage() {
       setConfirmCreatePending(false);
     }
   };
+
+  if (permLoading) {
+    return (
+      <p className="text-sm text-muted-foreground">Checking access…</p>
+    );
+  }
+
+  if (!canCreateRequest) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 rounded-lg border border-border bg-muted/30 px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="font-medium text-foreground">Cannot create requests</p>
+        <p className="mt-2 text-xs">
+          You need View Maintenance Inbox, List Tickets, and Create Maintenance
+          Request in Roles → Module &amp; permissions.
+        </p>
+        <Button asChild variant="outline">
+          <Link to="/maintenance">Back to maintenance</Link>
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">

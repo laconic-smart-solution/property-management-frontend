@@ -3,6 +3,7 @@ export type EntityType =
   | "BUILDING"
   | "PROJECT"
   | "CUSTOMER"
+  | "USER_DOCUMENT"
   | "CONTRACT"
   | "ASSET"
   | "TICKET"
@@ -101,16 +102,24 @@ export type DocuFolderDto = {
   parentFolderId?: number | null;
   folderName: string;
   folderPath?: string | null;
-  createdBy?: string | null;
+  accessType?: DocuFolderAccessType;
+  roleIds?: number[];
+  totalDocumentCount?: number;
+  /** Lily user id of the creator (for edit affordance). */
+  createdBy?: number | null;
   createdAt?: string;
   updatedAt?: string;
 };
+
+export type DocuFolderAccessType = "PUBLIC" | "PRIVATE" | "SHARED";
 
 export type CreateDocuFolderRequest = {
   entityType: EntityType;
   entityId: number;
   parentFolderId?: number | null;
   folderName: string;
+  accessType?: DocuFolderAccessType;
+  roleIds?: number[];
   createdBy?: string;
 };
 
@@ -119,7 +128,13 @@ export type UpdateDocuFolderRequest = {
   entityId: number;
   parentFolderId?: number | null;
   folderName: string;
-  createdBy?: string;
+  accessType?: DocuFolderAccessType;
+  roleIds?: number[];
+};
+
+export type RoleOption = {
+  id: number;
+  name: string;
 };
 
 /** Filter object inside the folders pageable request body. */

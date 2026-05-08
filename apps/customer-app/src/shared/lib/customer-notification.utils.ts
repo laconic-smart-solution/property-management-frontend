@@ -2,7 +2,19 @@ import type { CustomerNotification } from "@customer-app/shared/types/customer-n
 
 /** Path segments after `/:organizationCode` for router `Link`s. */
 export function toNotificationTargetPath(n: CustomerNotification): string {
+  const type = String(n.type ?? "").toUpperCase();
   const relatedType = (n.relatedEntityType ?? "").toUpperCase();
+  if (relatedType === "ANNOUNCEMENT" || type === "ANNOUNCEMENT") {
+    const ref =
+      typeof n.relatedEntityId === "number" && Number.isFinite(n.relatedEntityId)
+        ? n.relatedEntityId
+        : n.referenceId?.trim() && /^\d+$/.test(n.referenceId.trim())
+          ? Number.parseInt(n.referenceId.trim(), 10)
+          : null;
+    if (ref != null) {
+      return `notifications?tab=announcements&openAnnouncement=${ref}`;
+    }
+  }
   if (relatedType.includes("BOOKING")) {
     const relatedId = n.relatedEntityId;
     if (typeof relatedId === "number" && Number.isFinite(relatedId)) {

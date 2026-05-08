@@ -1,4 +1,5 @@
 import { attach401RefreshInterceptor, attachOrganizationIdInterceptor } from "@repo/auth-ui";
+import { readSessionFromCookies } from "@repo/auth-shared";
 import axios, { AxiosError, type AxiosResponse } from "axios";
 import type {
   CreateDocuFolderRequest,
@@ -10,6 +11,7 @@ import type {
   DocuPageResult,
   ImageUploadResult,
   MoveDocuDocumentFolderRequest,
+  RoleOption,
   UpdateDocuFolderRequest,
 } from "../types";
 
@@ -168,6 +170,11 @@ export type DocumentApis = {
   pageable: (
     body: DocuPageableRequest,
   ) => Promise<DocuPageResult<DocuDocumentDto>>;
+  distinctEntityIds: (params: {
+    entityType: string;
+    pageNumber: number;
+    pageSize: number;
+  }) => Promise<DocuPageResult<number>>;
   listFolders: (
     entityType: string,
     entityId: number,
@@ -183,6 +190,9 @@ export type DocumentApis = {
     body: UpdateDocuFolderRequest,
   ) => Promise<DocuFolderDto | void>;
   deleteFolder: (id: number) => Promise<void>;
+  listOrganizationRoles: () => Promise<RoleOption[]>;
+  getCurrentUserRoleId: () => Promise<number | null>;
+  getCurrentUserId: () => Promise<number | null>;
 };
 
 export function createDocumentApis(options: {
@@ -300,6 +310,21 @@ export function createDocumentApis(options: {
       return normalizePageable<DocuDocumentDto>(res.data, body.pageSize);
     },
 
+    async distinctEntityIds(params: {
+      entityType: string;
+      pageNumber: number;
+      pageSize: number;
+    }) {
+      const res = await docuClient.get<unknown>(`${docuBase}/distinct-entity-ids`, {
+        params: {
+          entityType: params.entityType,
+          pageNumber: params.pageNumber,
+          pageSize: params.pageSize,
+        },
+      });
+      return normalizePageable<number>(res.data, params.pageSize);
+    },
+
     async listFolders(entityType, entityId) {
       const res = await docuClient.get(folderBase, {
         params: { entityType, entityId },
@@ -343,6 +368,43 @@ export function createDocumentApis(options: {
 
     async deleteFolder(id) {
       await docuClient.delete(`${folderBase}/${id}`);
+    },
+
+    async listOrganizationRoles() {
+      const res = await docuClient.post<unknown>(`${docuOrigin}/api/v1/roles/pageable`, {
+        pageNumber: 1,
+        pageSize: 200,
+        sortBy: "name",
+        sortOrder: "ASC",
+      });
+      const paged = normalizePageable<{ id: number; name: string }>(res.data, 200);
+      return paged.data
+        .filter((row) => typeof row.id === "number" && typeof row.name === "string")
+        .map((row) => ({ id: row.id, name: row.name }));
+    },
+
+    async getCurrentUserRoleId() {
+      const session = readSessionFromCookies();
+      const authServerUserId = session?.user?.id;
+      if (!authServerUserId) {
+        return null;
+      }
+      const res = await docuClient.get<unknown>(`${docuOrigin}/api/v1/users/auth/${encodeURIComponent(authServerUserId)}`);
+      const user = unwrapEnvelope<{ roleId?: number | null } | null>(res.data);
+      return typeof user?.roleId === "number" ? user.roleId : null;
+    },
+
+    async getCurrentUserId() {
+      const session = readSessionFromCookies();
+      const authServerUserId = session?.user?.id;
+      if (!authServerUserId) {
+        return null;
+      }
+      const res = await docuClient.get<unknown>(
+        `${docuOrigin}/api/v1/users/auth/${encodeURIComponent(authServerUserId)}`,
+      );
+      const user = unwrapEnvelope<{ id?: number | null } | null>(res.data);
+      return typeof user?.id === "number" ? user.id : null;
     },
   };
 }

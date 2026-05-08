@@ -1,4 +1,5 @@
 import { readSessionFromCookies } from "@repo/auth-shared";
+import { RequirePermission } from "@repo/admin-access";
 import { DocumentManager } from "@repo/document-manager";
 import { DocumentTypesManageDialog } from "@property-management/features/document-types/components/DocumentTypesManageDialog";
 import {
@@ -24,6 +25,7 @@ import { BuildingFormDialog } from "@property-management/features/buildings/comp
 import { FloorActionsMenu } from "@property-management/features/floors/components/FloorActionsMenu";
 import { FloorFormDialog } from "@property-management/features/floors/components/FloorFormDialog";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
+import { PRTY_PERM } from "@property-management/lib/prty-permission-codes";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
 import {
   useDeletePrtyBuilding,
@@ -87,7 +89,8 @@ export function BuildingDetailPage() {
         (u) => u.floorId != null && fIds.has(u.floorId),
       ) ?? [];
     const avail = us.filter((u) => u.status === "AVAILABLE").length;
-    const occ = us.length === 0 ? 0 : Math.round((avail / us.length) * 100);
+    const occupied = us.filter((u) => u.status === "OCCUPIED").length;
+    const occ = us.length === 0 ? 0 : Math.round((occupied / us.length) * 100);
     return { totalUnits: us.length, available: avail, occ };
   }, [floors, unitsQuery.data]);
 
@@ -291,18 +294,22 @@ export function BuildingDetailPage() {
         }
         actions={
           <>
-            <Button type="button" variant="outline" onClick={() => setBuildingFormOpen(true)}>
-              <Pencil className="size-4" />
-              Edit Building
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => setBuildingToDelete(true)}
-            >
-              <Trash2 className="size-4" />
-              Delete Building
-            </Button>
+            <RequirePermission code={PRTY_PERM.buildingUpdate}>
+              <Button type="button" variant="outline" onClick={() => setBuildingFormOpen(true)}>
+                <Pencil className="size-4" />
+                Edit Building
+              </Button>
+            </RequirePermission>
+            <RequirePermission code={PRTY_PERM.buildingDelete}>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => setBuildingToDelete(true)}
+              >
+                <Trash2 className="size-4" />
+                Delete Building
+              </Button>
+            </RequirePermission>
           </>
         }
       />
@@ -435,16 +442,18 @@ export function BuildingDetailPage() {
           className="mt-6 space-y-4 focus-visible:ring-0"
         >
           <div className="flex justify-end">
-            <Button
-              type="button"
-              onClick={() => {
-                setFloorFormEditing(null);
-                setFloorFormOpen(true);
-              }}
-            >
-              <Plus className="size-4" />
-              Add Floor
-            </Button>
+            <RequirePermission code={PRTY_PERM.floorCreate}>
+              <Button
+                type="button"
+                onClick={() => {
+                  setFloorFormEditing(null);
+                  setFloorFormOpen(true);
+                }}
+              >
+                <Plus className="size-4" />
+                Add Floor
+              </Button>
+            </RequirePermission>
           </div>
           <ServerPagedTable
             columns={floorColumns}

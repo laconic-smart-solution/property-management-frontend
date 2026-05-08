@@ -34,6 +34,7 @@ function hourDraftToPricePerMinute(draft: string): number {
 }
 
 function statusLabel(s: UnitStatus): string {
+  if (s === "ON_HOLD") return "On hold";
   return s.charAt(0) + s.slice(1).toLowerCase();
 }
 
@@ -325,12 +326,14 @@ export function FloorPlanSelectedUnitForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {(["AVAILABLE", "MAINTENANCE", "DISABLED"] as const).map((s) => (
+              {(["AVAILABLE", "ON_HOLD", "OCCUPIED", "MAINTENANCE", "DISABLED"] as const).map((s) => (
                 <SelectItem key={s} value={s}>
                   <div className="flex items-center gap-2">
                     <span
                       className={cn("inline-block size-2 rounded-full", {
                         "bg-teal-500": s === "AVAILABLE",
+                        "bg-amber-500": s === "ON_HOLD",
+                        "bg-sky-600": s === "OCCUPIED",
                         "bg-orange-500": s === "MAINTENANCE",
                         "bg-red-500": s === "DISABLED",
                       })}

@@ -30,6 +30,157 @@ function reindexOptions(rows: OptionRow[]): OptionRow[] {
   return rows.map((o, idx) => ({ ...o, displayOrder: idx }));
 }
 
+function sortedUpsertOptions(options: OptionRow[]): OptionRow[] {
+  return [...options].sort((a, b) => a.displayOrder - b.displayOrder);
+}
+
+function patchInputDefault(
+  setDraft: Dispatch<SetStateAction<FrmFormUpsertBody>>,
+  fieldIndex: number,
+  defaultValue: string | null,
+) {
+  setDraft((d) => ({
+    ...d,
+    inputs: d.inputs.map((inp, j) =>
+      j === fieldIndex ? { ...inp, defaultValue } : inp,
+    ),
+  }));
+}
+
+function TemplateDefaultEditor({
+  row,
+  fieldIndex,
+  setDraft,
+}: {
+  row: FrmFormUpsertBody["inputs"][number];
+  fieldIndex: number;
+  setDraft: Dispatch<SetStateAction<FrmFormUpsertBody>>;
+}) {
+  const controlClass =
+    "border-input bg-background ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none";
+
+  if (row.inputType === "checkbox") {
+    return (
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label className="text-xs">Default value (optional)</Label>
+        <p className="text-xs text-muted-foreground">
+          Prefills the checkbox when someone opens a form that uses this template.
+        </p>
+        <select
+          className={controlClass}
+          value={
+            row.defaultValue === "true"
+              ? "true"
+              : row.defaultValue === "false"
+                ? "false"
+                : ""
+          }
+          onChange={(e) => {
+            const v = e.target.value;
+            patchInputDefault(setDraft, fieldIndex, v === "" ? null : v);
+          }}
+        >
+          <option value="">No default</option>
+          <option value="true">Checked (yes)</option>
+          <option value="false">Unchecked (no)</option>
+        </select>
+      </div>
+    );
+  }
+
+  if (row.inputType === "select" || row.inputType === "radio") {
+    const opts = sortedUpsertOptions(row.options);
+    return (
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label className="text-xs">Default selection (optional)</Label>
+        {opts.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Add at least one option above, then choose a default.
+          </p>
+        ) : (
+          <select
+            className={controlClass}
+            value={row.defaultValue ?? ""}
+            onChange={(e) => {
+              const v = e.target.value;
+              patchInputDefault(setDraft, fieldIndex, v === "" ? null : v);
+            }}
+          >
+            <option value="">No default</option>
+            {opts.map((o, oi) => (
+              <option key={`def-${fieldIndex}-${oi}-${o.value}`} value={o.value}>
+                {o.label || o.value} ({o.value})
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+    );
+  }
+
+  if (row.inputType === "textarea") {
+    return (
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label className="text-xs">Rich text starting content</Label>
+        <p className="text-xs text-muted-foreground">
+          Type the default answer in the <strong className="font-medium text-foreground">Live preview</strong> editor
+          on the right—it is saved on this field when you save the template (no HTML typing here).
+        </p>
+      </div>
+    );
+  }
+
+  if (row.inputType === "number") {
+    return (
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label className="text-xs">Default value (optional)</Label>
+        <Input
+          value={row.defaultValue ?? ""}
+          onChange={(e) => {
+            const v = e.target.value;
+            patchInputDefault(setDraft, fieldIndex, v.trim() ? v.trim() : null);
+          }}
+          inputMode="decimal"
+          className="font-mono text-sm"
+          placeholder="e.g. 0"
+        />
+      </div>
+    );
+  }
+
+  if (row.inputType === "date") {
+    return (
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label className="text-xs">Default date (optional)</Label>
+        <Input
+          type="date"
+          value={row.defaultValue ?? ""}
+          onChange={(e) => {
+            const v = e.target.value;
+            patchInputDefault(setDraft, fieldIndex, v.trim() ? v : null);
+          }}
+          className="text-sm"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-1.5 sm:col-span-2">
+      <Label className="text-xs">Default value (optional)</Label>
+      <Input
+        value={row.defaultValue ?? ""}
+        onChange={(e) => {
+          const v = e.target.value;
+          patchInputDefault(setDraft, fieldIndex, v.trim() ? v : null);
+        }}
+        placeholder="Shown pre-filled when the form opens"
+        className="text-sm"
+      />
+    </div>
+  );
+}
+
 function SelectOrRadioOptionsEditor({
   fieldIndex,
   options,
@@ -311,6 +462,7 @@ export function FrmTemplateFieldBuilder({ draft, setDraft }: Props) {
                                   ...inp,
                                   inputType,
                                   options: inputNeedsOptions(inputType) ? inp.options : [],
+                                  defaultValue: null,
                                 }
                               : inp,
                           ),
@@ -323,6 +475,12 @@ export function FrmTemplateFieldBuilder({ draft, setDraft }: Props) {
                         </option>
                       ))}
                     </select>
+                    {row.inputType === "textarea" ? (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Respondents use a rich text editor (bold, lists, headings). Answers are
+                        saved as HTML and shown with formatting wherever the contract is viewed.
+                      </p>
+                    ) : null}
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs">Machine name</Label>
@@ -397,6 +555,7 @@ export function FrmTemplateFieldBuilder({ draft, setDraft }: Props) {
                       setDraft={setDraft}
                     />
                   ) : null}
+                  <TemplateDefaultEditor row={row} fieldIndex={i} setDraft={setDraft} />
                 </div>
               </li>
             ))}

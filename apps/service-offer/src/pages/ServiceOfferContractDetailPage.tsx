@@ -1,20 +1,30 @@
+import { usePermissionAuthorization } from "@repo/admin-access";
 import {
   createContractApis,
+  MaintenanceRequestFeeTypeCombobox,
   useDuplicateServiceContractMutation,
   useFrmFormQuery,
   useServiceContractQuery,
+  useUpdateServiceContractMutation,
   type FrmInputDto,
   type ServiceContractDto,
 } from "@repo/contract";
 import {
   Button,
   ConfirmAlertModal,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   ErrorState,
+  Input,
+  RichTextAnswerDisplay,
   showToast,
   Skeleton,
 } from "@repo/ui";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Copy, FileText, Pencil } from "lucide-react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { ArrowLeft, Copy, FileText, Pencil, Plus } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
@@ -23,6 +33,11 @@ import { getLilyUserById } from "@service-offer/shared/api/lily-users-api";
 import { getLilyOrganizationById } from "@service-offer/shared/api/lily-organization-api";
 import { svoGetById } from "@service-offer/shared/api/svo-lily-api";
 import type { LilyUserDto } from "@service-offer/shared/types/lily-user.types";
+import {
+  displayAdditionalAnswerLine,
+  downloadContractAdditionalFormPdf,
+  previewContractAdditionalFormPdf,
+} from "@service-offer/lib/service-contract-additional-form-pdf-html";
 import {
   adminContractEntityDetailPath,
   adminOrganizationDetailPath,
@@ -34,6 +49,7 @@ import {
   isKnownServiceContractEntityType,
   type ServiceContractLinkedEntityDetail,
 } from "@service-offer/shared/lib/service-contract-linked-entity";
+import { cn } from "@service-offer/lib/cn";
 
 function parseId(param: string | undefined): number | undefined {
   if (param == null || param === "") return undefined;
@@ -41,6 +57,17 @@ function parseId(param: string | undefined): number | undefined {
   if (!Number.isFinite(n) || n < 1) return undefined;
   return n;
 }
+
+/** Lily RBAC codes for contract detail actions (`seed/permissions.json`). */
+const CA = {
+  contractRead: "contract-agreement.service-contract.read",
+  contractUpdate: "contract-agreement.service-contract.update",
+  contractDuplicate: "contract-agreement.service-contract.duplicate",
+  tenantCustomerRead: "tenants.customer.read",
+  orgViewPlaceholder: "organizations.view.placeholder",
+  serviceOfferRead: "service-offer.service-offer.read",
+  billingInvoiceList: "billing.invoice.list",
+} as const;
 
 const thb = new Intl.NumberFormat("en-TH", {
   style: "currency",
@@ -51,6 +78,11 @@ const thb = new Intl.NumberFormat("en-TH", {
 function formatOptional(value: string | null | undefined): string {
   const t = (value ?? "").trim();
   return t || "—";
+}
+
+function formatPercent(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return `${value}%`;
 }
 
 function displayLilyUserName(user: LilyUserDto): string {
@@ -103,6 +135,7 @@ function DetailCard({
   title,
   description,
   detailLink,
+  headerAction,
   isLoading,
   error,
   onRetry,
@@ -111,6 +144,7 @@ function DetailCard({
   title: string;
   description?: string;
   detailLink?: { to: string; label?: string } | null;
+  headerAction?: ReactNode;
   isLoading?: boolean;
   error?: Error | null;
   onRetry?: () => void;
@@ -125,14 +159,14 @@ function DetailCard({
             <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
           ) : null}
         </div>
-        {detailLink ? (
+        {headerAction ?? (detailLink ? (
           <Link
             to={detailLink.to}
             className="shrink-0 text-xs font-medium text-primary hover:underline"
           >
             {detailLink.label ?? "View detail"}
           </Link>
-        ) : null}
+        ) : null)}
       </div>
       <div className="mt-3">
         {isLoading ? (
@@ -160,11 +194,11 @@ function DetailCard({
 
 function StatLine({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-0.5 border-b border-border/60 py-2 last:border-b-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <div className="flex min-w-0 flex-col gap-0.5 border-b border-border/60 py-2 last:border-b-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+      <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </span>
-      <span className="text-sm text-foreground sm:text-right">{value}</span>
+      <span className="min-w-0 break-words text-sm text-foreground sm:text-right">{value}</span>
     </div>
   );
 }
@@ -282,44 +316,120 @@ function LinkedEntityBody({ linked }: { linked: ServiceContractLinkedEntityDetai
   }
 }
 
-function displayAdditionalValue(
+function renderAdditionalFormAnswer(
   input: FrmInputDto,
   rawValue: string | null | undefined,
-): string {
-  const value = (rawValue ?? "").trim();
-  if (!value) {
-    return "—";
+): ReactNode {
+  if (input.inputType === "textarea") {
+    return <RichTextAnswerDisplay content={rawValue} mode="rich" />;
   }
-  if (input.inputType === "checkbox") {
-    if (value === "true") return "Yes";
-    if (value === "false") return "No";
-  }
-  if (input.inputType === "select" || input.inputType === "radio") {
-    const hit = input.options?.find((o) => String(o.value) === value);
-    return hit?.label ?? value;
-  }
-  return value;
+  return (
+    <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
+      {displayAdditionalAnswerLine(input, rawValue)}
+    </p>
+  );
 }
 
 export function ServiceOfferContractDetailPage() {
   const { serviceId: serviceIdParam, contractId: contractIdParam } = useParams<{
-    serviceId: string;
+    serviceId?: string;
     contractId: string;
   }>();
   const serviceOfferId = parseId(serviceIdParam);
   const contractId = parseId(contractIdParam);
 
+  const { hasPermission, hasSomePermission, isLoading: permsLoading } =
+    usePermissionAuthorization();
+  const canReadContract = !permsLoading && hasPermission(CA.contractRead);
+  const canOpenLinkedProperty = !permsLoading &&
+    hasSomePermission([CA.contractRead, CA.contractDuplicate]);
+  const canSeeTenantCustomer = !permsLoading && hasPermission(CA.tenantCustomerRead);
+  const canSeeOrg = !permsLoading && hasPermission(CA.orgViewPlaceholder);
+  const canSeeServiceCatalog = !permsLoading && hasPermission(CA.serviceOfferRead);
   const apis = useMemo(() => createContractApis(), []);
   const navigate = useNavigate();
   const duplicateMut = useDuplicateServiceContractMutation(apis);
+  const updateMut = useUpdateServiceContractMutation(apis);
   const [duplicateConfirmOpen, setDuplicateConfirmOpen] = useState(false);
+  const [feeEditOpen, setFeeEditOpen] = useState(false);
+  const [editingFeeIndex, setEditingFeeIndex] = useState<number | null>(null);
+  const [editingFeeTypeName, setEditingFeeTypeName] = useState("");
+  const [customerFeeDraft, setCustomerFeeDraft] = useState("");
+  const [ownerFeeDraft, setOwnerFeeDraft] = useState("");
+  const [feeCreateOpen, setFeeCreateOpen] = useState(false);
+  const [newFeeTypeId, setNewFeeTypeId] = useState<number | null>(null);
+  const [newFeeTypeName, setNewFeeTypeName] = useState("");
+  const [newCustomerFeeDraft, setNewCustomerFeeDraft] = useState("0");
+  const [newOwnerFeeDraft, setNewOwnerFeeDraft] = useState("100");
   const contractQ = useServiceContractQuery(apis, contractId);
   const contract = contractQ.data;
   const additionalFormId = contract?.additionalFormId ?? null;
   const frmQ = useFrmFormQuery(apis, additionalFormId);
 
-  const serviceCatalogId =
-    contract != null ? (contract.serviceId ?? serviceOfferId) : undefined;
+  const sortedAdditionalFormInputs = useMemo(() => {
+    const inputs = frmQ.data?.inputs;
+    if (!inputs?.length) return [];
+    return [...inputs].sort((a, b) => a.displayOrder - b.displayOrder);
+  }, [frmQ.data?.inputs]);
+
+  const canExportAdditionalFormPdf =
+    contract != null &&
+    contract.additionalFormId != null &&
+    sortedAdditionalFormInputs.length > 0 &&
+    !frmQ.isLoading;
+
+  const onPreviewAdditionalFormPdf = async () => {
+    const c = contractQ.data;
+    if (!c || !canExportAdditionalFormPdf || contractId == null) return;
+    try {
+      await previewContractAdditionalFormPdf(apis, contractId);
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not preview PDF",
+        description: e instanceof Error ? e.message : "Unknown error",
+      });
+    }
+  };
+
+  const onDownloadAdditionalFormPdf = async () => {
+    const c = contractQ.data;
+    if (!c || !canExportAdditionalFormPdf || contractId == null) return;
+    try {
+      await downloadContractAdditionalFormPdf(apis, contractId);
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not download PDF",
+        description: e instanceof Error ? e.message : "Unknown error",
+      });
+    }
+  };
+
+  const bundledOfferIds = useMemo(() => {
+    if (contract == null) return [];
+    const fromMulti = Array.isArray(contract.serviceIds)
+      ? contract.serviceIds.filter((id) => id > 0)
+      : [];
+    if (fromMulti.length > 0) return fromMulti;
+    if (contract.serviceId != null && contract.serviceId > 0) return [contract.serviceId];
+    if (serviceOfferId != null) return [serviceOfferId];
+    return [];
+  }, [contract, serviceOfferId]);
+
+  const effectiveServiceOfferId = useMemo(() => {
+    if (serviceOfferId != null) return serviceOfferId;
+    return bundledOfferIds[0];
+  }, [serviceOfferId, bundledOfferIds]);
+
+  const serviceBriefQueries = useQueries({
+    queries: bundledOfferIds.map((id) => ({
+      queryKey: ["lily", "svo", "contract-offer-brief", id] as const,
+      queryFn: () => svoGetById(id),
+      enabled: contract != null && id > 0,
+    })),
+  });
+
+  const anyBriefLoading = serviceBriefQueries.some((q) => q.isLoading);
+  const firstBriefError = serviceBriefQueries.find((q) => q.error != null)?.error ?? null;
 
   const customerUserQ = useQuery({
     queryKey: ["lily", "user", contract?.customerUserId],
@@ -333,12 +443,6 @@ export function ServiceOfferContractDetailPage() {
     enabled: contract != null && contract.organizationId != null && contract.organizationId > 0,
   });
 
-  const serviceBriefQ = useQuery({
-    queryKey: ["lily", "svo", "contract-offer-brief", serviceCatalogId],
-    queryFn: () => svoGetById(serviceCatalogId!),
-    enabled: contract != null && serviceCatalogId != null,
-  });
-
   const linkedEntityQ = useQuery({
     queryKey: ["service-contract-linked-entity", contract?.entityType, contract?.entityId],
     queryFn: () =>
@@ -350,12 +454,12 @@ export function ServiceOfferContractDetailPage() {
       isKnownServiceContractEntityType(contract.entityType),
   });
 
-  if (serviceOfferId === undefined || contractId === undefined) {
+  if (contractId === undefined) {
     return (
       <div className=" space-y-4 p-4 sm:p-6">
         <PageHeader
           breadcrumbs={[
-            { label: "Service offers", to: "/service-offer" },
+            { label: "Contracts & agreements", to: "/contracts" },
             { label: "Invalid link" },
           ]}
           title="Invalid contract link"
@@ -363,19 +467,194 @@ export function ServiceOfferContractDetailPage() {
         <ErrorState
           variant="muted"
           title="Bad URL"
-          description="Missing service or contract id."
+          description="Missing contract id."
         >
           <Button variant="outline" size="sm" asChild>
-            <Link to="/service-offer">Back to list</Link>
+            <Link to="/contracts">Back to list</Link>
           </Button>
         </ErrorState>
       </div>
     );
   }
 
-  const taxParams = contractQ.data
-    ? taxInvoiceNewSearchParams(contractQ.data, serviceOfferId)
-    : "";
+  const taxParams =
+    contractQ.data != null && effectiveServiceOfferId != null
+      ? taxInvoiceNewSearchParams(contractQ.data, effectiveServiceOfferId)
+      : "";
+
+  const editPath =
+    effectiveServiceOfferId != null
+      ? `/service-offer/${effectiveServiceOfferId}/contracts/${contractId}/edit`
+      : null;
+  const canEditContract = editPath != null && !permsLoading && hasPermission(CA.contractUpdate);
+
+  const openFeeEditor = (index: number) => {
+    const row = contractQ.data?.maintenanceRequestFees?.[index];
+    if (!row) return;
+    setEditingFeeIndex(index);
+    setEditingFeeTypeName(
+      formatOptional(row.feeTypeName) !== "—"
+        ? formatOptional(row.feeTypeName)
+        : row.feeTypeId != null
+          ? `Type #${row.feeTypeId}`
+          : "Maintenance request type",
+    );
+    setCustomerFeeDraft(String(row.customerFeePercentage ?? 0));
+    setOwnerFeeDraft(String(row.ownerFeePercentage ?? 0));
+    setFeeEditOpen(true);
+  };
+
+  const closeFeeEditor = () => {
+    setFeeEditOpen(false);
+    setEditingFeeIndex(null);
+    setEditingFeeTypeName("");
+    setCustomerFeeDraft("");
+    setOwnerFeeDraft("");
+  };
+
+  const closeFeeCreator = () => {
+    setFeeCreateOpen(false);
+    setNewFeeTypeId(null);
+    setNewFeeTypeName("");
+    setNewCustomerFeeDraft("0");
+    setNewOwnerFeeDraft("100");
+  };
+
+  const persistMaintenanceFees = async (
+    nextFees: Array<{
+      feeTypeId: number;
+      customerFeePercentage: number;
+      ownerFeePercentage: number;
+    }>,
+    successTitle: string,
+  ) => {
+    const c = contractQ.data;
+    if (c == null || contractId == null) return;
+
+    if (nextFees.some((row) => !Number.isFinite(row.feeTypeId) || row.feeTypeId < 1)) {
+      showToast.error({ title: "Could not save fees", description: "One or more fee rows are missing request type." });
+      return;
+    }
+
+    try {
+      await updateMut.mutateAsync({
+        id: contractId,
+        body: {
+          customerUserId: c.customerUserId,
+          serviceIds: c.serviceIds,
+          serviceId: c.serviceId,
+          entityType: c.entityType,
+          entityId: c.entityId,
+          contractStartDate: c.contractStartDate,
+          contractEndDate: c.contractEndDate,
+          invoiceDueDate: c.invoiceDueDate,
+          renew: c.renew,
+          billingCycle: c.billingCycle,
+          cancellationNoticePeriod: c.cancellationNoticePeriod,
+          additionalFormId: c.additionalFormId,
+          additionalFormValues: (c.additionalFormValues ?? [])
+            .filter((v) => v.inputId != null)
+            .map((v) => ({ inputId: Number(v.inputId), value: v.valueText ?? null })),
+          maintenanceRequestFees: nextFees,
+        },
+      });
+      showToast.success({ title: successTitle });
+      void contractQ.refetch();
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not update maintenance fees",
+        description: e instanceof Error ? e.message : "Unknown error.",
+      });
+    }
+  };
+
+  const saveFeeEditor = async () => {
+    const c = contractQ.data;
+    if (c == null || contractId == null || editingFeeIndex == null) return;
+
+    const customer = Number(customerFeeDraft);
+    const owner = Number(ownerFeeDraft);
+    if (!Number.isFinite(customer) || customer < 0 || customer > 100) {
+      showToast.error({ title: "Invalid customer fee", description: "Customer fee must be between 0 and 100." });
+      return;
+    }
+    if (!Number.isFinite(owner) || owner < 0 || owner > 100) {
+      showToast.error({ title: "Invalid owner fee", description: "Owner fee must be between 0 and 100." });
+      return;
+    }
+    if (Math.abs(customer + owner - 100) > 0.0001) {
+      showToast.error({ title: "Invalid split total", description: "Customer fee + Owner fee must equal 100." });
+      return;
+    }
+
+    const currentFees = c.maintenanceRequestFees ?? [];
+    const target = currentFees[editingFeeIndex];
+    if (!target || target.feeTypeId == null) {
+      showToast.error({ title: "Could not edit fee", description: "Fee row is missing request type id." });
+      return;
+    }
+    const nextFees = currentFees.map((row, idx) =>
+      idx === editingFeeIndex
+        ? {
+            feeTypeId: Number(target.feeTypeId),
+            customerFeePercentage: customer,
+            ownerFeePercentage: owner,
+          }
+        : {
+            feeTypeId: Number(row.feeTypeId ?? 0),
+            customerFeePercentage: Number(row.customerFeePercentage ?? 0),
+            ownerFeePercentage: Number(row.ownerFeePercentage ?? 0),
+          },
+    );
+
+    await persistMaintenanceFees(nextFees, "Maintenance request fee updated");
+    closeFeeEditor();
+  };
+
+  const saveNewFee = async () => {
+    const c = contractQ.data;
+    if (c == null || contractId == null) return;
+    if (newFeeTypeId == null || newFeeTypeId < 1) {
+      showToast.error({ title: "Select maintenance request type" });
+      return;
+    }
+
+    const customer = Number(newCustomerFeeDraft);
+    const owner = Number(newOwnerFeeDraft);
+    if (!Number.isFinite(customer) || customer < 0 || customer > 100) {
+      showToast.error({ title: "Invalid customer fee", description: "Customer fee must be between 0 and 100." });
+      return;
+    }
+    if (!Number.isFinite(owner) || owner < 0 || owner > 100) {
+      showToast.error({ title: "Invalid owner fee", description: "Owner fee must be between 0 and 100." });
+      return;
+    }
+    if (Math.abs(customer + owner - 100) > 0.0001) {
+      showToast.error({ title: "Invalid split total", description: "Customer fee + Owner fee must equal 100." });
+      return;
+    }
+
+    const currentFees = (c.maintenanceRequestFees ?? []).map((row) => ({
+      feeTypeId: Number(row.feeTypeId ?? 0),
+      customerFeePercentage: Number(row.customerFeePercentage ?? 0),
+      ownerFeePercentage: Number(row.ownerFeePercentage ?? 0),
+    }));
+    if (currentFees.some((row) => row.feeTypeId === newFeeTypeId)) {
+      showToast.error({ title: "Duplicate maintenance request type", description: "Each type can be used only once per contract." });
+      return;
+    }
+    const nextFees = [
+      ...currentFees,
+      {
+        feeTypeId: newFeeTypeId,
+        customerFeePercentage: customer,
+        ownerFeePercentage: owner,
+      },
+    ];
+
+    await persistMaintenanceFees(nextFees, "Maintenance request fee added");
+    closeFeeCreator();
+  };
 
   const loadedContract = contractQ.data;
   const hasEntity =
@@ -393,36 +672,85 @@ export function ServiceOfferContractDetailPage() {
     loadedContract?.entityId,
   );
   const entityDetailLink =
-    entityDetailPath != null ? { to: entityDetailPath, label: "View entity" } : null;
+    entityDetailPath != null && canOpenLinkedProperty
+      ? { to: entityDetailPath, label: "View entity" }
+      : null;
 
+  const customerDetailLink =
+    canSeeTenantCustomer && contractQ.data != null
+      ? {
+          to: adminTenantCustomerDetailPath(contractQ.data.customerUserId),
+          label: "View customer",
+        }
+      : null;
+
+  const organizationDetailLink =
+    contractQ.data != null &&
+    contractQ.data.organizationId != null &&
+    contractQ.data.organizationId > 0 &&
+    canSeeOrg
+      ? {
+          to: adminOrganizationDetailPath(contractQ.data.organizationId),
+          label: "View organization",
+        }
+      : null;
+
+  const serviceHeaderDetailLink =
+    canSeeServiceCatalog && bundledOfferIds.length >= 1
+      ? bundledOfferIds.length === 1
+        ? {
+            to: adminServiceOfferDetailPath(bundledOfferIds[0]),
+            label: "View service",
+          }
+        : {
+            to: adminServiceOfferDetailPath(bundledOfferIds[0]),
+            label: "Open first in catalog",
+          }
+      : null;
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="w-full min-w-0 space-y-6 p-4 sm:p-6">
       <PageHeader
         breadcrumbs={[
-          { label: "Service offers", to: "/service-offer" },
-          { label: "Service", to: `/service-offer/${serviceOfferId}` },
+          { label: "Contracts & agreements", to: "/contracts" },
           { label: `Contract #${contractId}` },
         ]}
         title={`Contract #${contractId}`}
         description="Read-only Lily service contract. Use Billing to create a tax invoice when the entity type is supported."
+        actions={
+          canExportAdditionalFormPdf && canReadContract ? (
+            <>
+              <Button type="button" variant="outline" size="sm" onClick={() => void onPreviewAdditionalFormPdf()}>
+                Preview PDF
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => void onDownloadAdditionalFormPdf()}>
+                Download PDF
+              </Button>
+            </>
+          ) : null
+        }
       />
 
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" className="gap-1.5" asChild>
-          <Link to={`/service-offer/${serviceOfferId}`}>
+          <Link to="/contracts">
             <ArrowLeft className="size-3.5" aria-hidden />
-            Back to service
+            Back to contracts
           </Link>
         </Button>
-        <Button variant="outline" size="sm" className="gap-1.5" asChild>
-          <Link
-            to={`/service-offer/${serviceOfferId}/contracts/${contractId}/edit`}
-          >
+        {canEditContract ? (
+          <Button variant="outline" size="sm" className="gap-1.5" asChild>
+            <Link to={editPath}>
+              <Pencil className="size-3.5" aria-hidden />
+              Edit
+            </Link>
+          </Button>
+        ) : !permsLoading ? (
+          <Button variant="outline" size="sm" className="gap-1.5" disabled title={editPath ? "No permission to update service contracts." : "No service offer on file for this contract."}>
             <Pencil className="size-3.5" aria-hidden />
             Edit
-          </Link>
-        </Button>
-        {contractQ.data ? (
+          </Button>
+        ) : null}
+        {contractQ.data && !permsLoading && hasPermission(CA.contractDuplicate) ? (
           <Button
             type="button"
             variant="outline"
@@ -435,7 +763,7 @@ export function ServiceOfferContractDetailPage() {
             Duplicate
           </Button>
         ) : null}
-        {contractQ.data ? (
+        {contractQ.data && taxParams && !permsLoading && hasPermission(CA.billingInvoiceList) ? (
           <Button size="sm" className="gap-1.5" asChild>
             <Link to={`/billing/tax-invoice/new?${taxParams}`}>
               <FileText className="size-3.5" aria-hidden />
@@ -470,15 +798,12 @@ export function ServiceOfferContractDetailPage() {
           </Button>
         </ErrorState>
       ) : contractQ.data ? (
-        <div className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-3">
+        <div className="w-full min-w-0 space-y-4">
+          <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
             <DetailCard
               title="Customer"
               description="Lily user linked to this contract"
-              detailLink={{
-                to: adminTenantCustomerDetailPath(contractQ.data.customerUserId),
-                label: "View customer",
-              }}
+              detailLink={customerDetailLink}
               isLoading={customerUserQ.isLoading}
               error={customerUserQ.error instanceof Error ? customerUserQ.error : null}
               onRetry={() => void customerUserQ.refetch()}
@@ -499,48 +824,9 @@ export function ServiceOfferContractDetailPage() {
             </DetailCard>
 
             <DetailCard
-              title="Service offer"
-              description="Catalog entry for billing (contract service id)"
-              detailLink={
-                serviceCatalogId != null
-                  ? {
-                      to: adminServiceOfferDetailPath(serviceCatalogId),
-                      label: "View service",
-                    }
-                  : null
-              }
-              isLoading={serviceBriefQ.isLoading}
-              error={serviceBriefQ.error instanceof Error ? serviceBriefQ.error : null}
-              onRetry={() => void serviceBriefQ.refetch()}
-            >
-              {serviceBriefQ.data ? (
-                <>
-                  <p className="text-base font-medium text-foreground">
-                    {serviceBriefQ.data.serviceName}
-                  </p>
-                  <StatLine label="Code" value={serviceBriefQ.data.serviceCode} />
-                  <StatLine
-                    label="Price"
-                    value={thb.format(serviceBriefQ.data.standardPriceThb)}
-                  />
-                  <StatLine label="Billing" value={String(serviceBriefQ.data.billingCycle)} />
-                  <StatLine label="Status" value={String(serviceBriefQ.data.status)} />
-                  <StatLine label="Unit" value={formatOptional(serviceBriefQ.data.unitOfMeasurement)} />
-                </>
-              ) : null}
-            </DetailCard>
-
-            <DetailCard
               title="Organization"
               description="Tenant that owns this contract"
-              detailLink={
-                contractQ.data.organizationId != null && contractQ.data.organizationId > 0
-                  ? {
-                      to: adminOrganizationDetailPath(contractQ.data.organizationId),
-                      label: "View organization",
-                    }
-                  : null
-              }
+              detailLink={organizationDetailLink}
               isLoading={Boolean(
                 contractQ.data.organizationId != null &&
                   contractQ.data.organizationId > 0 &&
@@ -568,6 +854,78 @@ export function ServiceOfferContractDetailPage() {
                   <StatLine label="Organization id" value={String(orgQ.data.id)} />
                 </>
               ) : null}
+            </DetailCard>
+          </div>
+
+          <div className="w-full min-w-0">
+            <DetailCard
+              title={bundledOfferIds.length > 1 ? "Services" : "Service"}
+              description="Catalog services included on this contract (billing lines use each service’s price)."
+              detailLink={serviceHeaderDetailLink}
+              isLoading={anyBriefLoading}
+              error={firstBriefError instanceof Error ? firstBriefError : null}
+              onRetry={() => void Promise.all(serviceBriefQueries.map((q) => q.refetch()))}
+            >
+              {bundledOfferIds.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No services linked to this contract.
+                </p>
+              ) : (
+                <div
+                  className={cn(
+                    "grid w-full gap-4",
+                    bundledOfferIds.length === 1 ? "grid-cols-1" : "sm:grid-cols-2 xl:grid-cols-3",
+                  )}
+                >
+                  {serviceBriefQueries.map((q, offerIndex) => {
+                    const id = bundledOfferIds[offerIndex];
+                    if (q.isError) {
+                      return (
+                        <div
+                          key={id}
+                          className="min-w-0 rounded-lg border border-destructive/40 bg-background p-4"
+                        >
+                          <p className="text-sm text-destructive">Could not load offer #{id}.</p>
+                        </div>
+                      );
+                    }
+                    if (!q.data) {
+                      return (
+                        <Skeleton key={id} className="h-52 min-w-0 w-full rounded-lg" />
+                      );
+                    }
+                    const d = q.data;
+                    return (
+                      <div
+                        key={id}
+                        className="flex min-h-0 min-w-0 flex-col rounded-lg border border-border bg-muted/30"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border bg-background px-3 py-2.5 sm:px-4 sm:py-3">
+                          <p className="min-w-0 break-words text-base font-semibold leading-snug text-foreground">
+                            {d.serviceName}
+                          </p>
+                          {canSeeServiceCatalog ? (
+                            <Link
+                              to={adminServiceOfferDetailPath(id)}
+                              className="shrink-0 text-xs font-medium text-primary hover:underline"
+                            >
+                              View in catalog
+                            </Link>
+                          ) : null}
+                        </div>
+                        <div className="min-w-0 flex-1 px-3 pb-1 pt-2 sm:px-4">
+                          <StatLine label="Offer id" value={String(id)} />
+                          <StatLine label="Code" value={d.serviceCode} />
+                          <StatLine label="Price" value={thb.format(d.standardPriceThb)} />
+                          <StatLine label="Billing" value={String(d.billingCycle)} />
+                          <StatLine label="Status" value={String(d.status)} />
+                          <StatLine label="Unit" value={formatOptional(d.unitOfMeasurement)} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </DetailCard>
           </div>
 
@@ -602,6 +960,132 @@ export function ServiceOfferContractDetailPage() {
             ) : linkedEntityQ.data ? (
               <LinkedEntityBody linked={linkedEntityQ.data} />
             ) : null}
+          </DetailCard>
+
+          <DetailCard
+            title="Maintenance request fees"
+            description="Fee split per maintenance request type."
+            headerAction={
+              canEditContract ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => setFeeCreateOpen(true)}
+                >
+                  <Plus className="size-4" />
+                  Add fee
+                </Button>
+              ) : null
+            }
+          >
+            {(contractQ.data.maintenanceRequestFees ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No maintenance request fee rows.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
+                {(contractQ.data.maintenanceRequestFees ?? []).map((row, index) => {
+                  const customer = Number(row.customerFeePercentage ?? 0);
+                  const owner = Number(row.ownerFeePercentage ?? 0);
+                  const customerPct = Number.isFinite(customer) ? customer : 0;
+                  const ownerPct = Number.isFinite(owner) ? owner : 0;
+                  const total = customerPct + ownerPct;
+                  const validTotal = Math.abs(total - 100) <= 0.0001;
+                  const typeName =
+                    formatOptional(row.feeTypeName) !== "—"
+                      ? formatOptional(row.feeTypeName)
+                      : row.feeTypeId != null
+                        ? `Type #${row.feeTypeId}`
+                        : "—";
+
+                  return (
+                    <div
+                      key={`${row.id ?? "row"}-${row.feeTypeId ?? index}-${index}`}
+                      className="rounded-xl border border-border/80 bg-background p-4 shadow-sm"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold text-primary">
+                            {typeName.slice(0, 1).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-base font-semibold text-foreground">{typeName}</p>
+                            <p className="text-xs text-muted-foreground">Maintenance fee split rule</p>
+                          </div>
+                        </div>
+                        {canEditContract ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            aria-label={`Edit ${typeName}`}
+                            onClick={() => openFeeEditor(index)}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                        ) : null}
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                        <div className="rounded-md border border-border/70 bg-muted/20 px-3 py-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            Customer
+                          </p>
+                          <p className="mt-1 text-lg font-bold text-primary tabular-nums">
+                            {formatPercent(customerPct)}
+                          </p>
+                        </div>
+                        <div className="rounded-md border border-border/70 bg-muted/20 px-3 py-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            Owner
+                          </p>
+                          <p className="mt-1 text-lg font-bold text-violet-600 tabular-nums">
+                            {formatPercent(ownerPct)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4">
+                        <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          <span>Split bar</span>
+                          <span>
+                            {formatPercent(customerPct)} / {formatPercent(ownerPct)}
+                          </span>
+                        </div>
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                          <div className="flex h-full w-full">
+                            <div
+                              className="h-full bg-primary"
+                              style={{ width: `${Math.max(0, Math.min(100, customerPct))}%` }}
+                            />
+                            <div
+                              className="h-full bg-violet-500"
+                              style={{ width: `${Math.max(0, Math.min(100, ownerPct))}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 flex items-end justify-between border-t border-border/70 pt-3">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Total charge
+                        </p>
+                        <p
+                          className={cn(
+                            "text-2xl font-bold tabular-nums",
+                            validTotal ? "text-primary" : "text-destructive",
+                          )}
+                        >
+                          {Number.isFinite(total) ? `${total}%` : "—"}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </DetailCard>
 
           <section>
@@ -639,11 +1123,9 @@ export function ServiceOfferContractDetailPage() {
                   Could not load form template metadata. Saved values are still
                   shown when available.
                 </p>
-              ) : frmQ.data?.inputs?.length ? (
+              ) : sortedAdditionalFormInputs.length ? (
                 <div className="space-y-3">
-                  {[...frmQ.data.inputs]
-                    .sort((a, b) => a.displayOrder - b.displayOrder)
-                    .map((input) => {
+                  {sortedAdditionalFormInputs.map((input) => {
                       const answer =
                         contractQ.data.additionalFormValues?.find(
                           (v) =>
@@ -658,9 +1140,9 @@ export function ServiceOfferContractDetailPage() {
                           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                             {input.label || input.fieldName}
                           </p>
-                          <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
-                            {displayAdditionalValue(input, answer)}
-                          </p>
+                          <div className="mt-1 text-sm text-foreground">
+                            {renderAdditionalFormAnswer(input, answer)}
+                          </div>
                         </div>
                       );
                     })}
@@ -689,7 +1171,7 @@ export function ServiceOfferContractDetailPage() {
               title: "Contract duplicated",
               description: `Opened contract #${created.id}.`,
             });
-            navigate(`/service-offer/${serviceOfferId}/contracts/${created.id}`);
+            navigate(`/contracts/${created.id}`);
           } catch (e: unknown) {
             showToast.error({
               title: "Could not duplicate contract",
@@ -699,6 +1181,122 @@ export function ServiceOfferContractDetailPage() {
           }
         }}
       />
+
+      <Dialog open={feeEditOpen} onOpenChange={(open) => (open ? setFeeEditOpen(true) : closeFeeEditor())}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit maintenance request fee</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Maintenance request type
+              </p>
+              <p className="mt-1 text-sm font-medium text-foreground">{editingFeeTypeName}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Customer fee %
+                </p>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  value={customerFeeDraft}
+                  onChange={(e) => setCustomerFeeDraft(e.target.value)}
+                />
+              </div>
+              <div>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Owner fee %
+                </p>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  value={ownerFeeDraft}
+                  onChange={(e) => setOwnerFeeDraft(e.target.value)}
+                />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Total must equal 100%.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={closeFeeEditor}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={() => void saveFeeEditor()} disabled={updateMut.isPending}>
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={feeCreateOpen} onOpenChange={(open) => (open ? setFeeCreateOpen(true) : closeFeeCreator())}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add maintenance request fee</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Maintenance request type
+              </p>
+              <MaintenanceRequestFeeTypeCombobox
+                apis={apis}
+                value={newFeeTypeId}
+                displayName={newFeeTypeName}
+                onSelect={(row) => {
+                  setNewFeeTypeId(row.id);
+                  setNewFeeTypeName(row.name);
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Customer fee %
+                </p>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  value={newCustomerFeeDraft}
+                  onChange={(e) => setNewCustomerFeeDraft(e.target.value)}
+                />
+              </div>
+              <div>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Owner fee %
+                </p>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={100}
+                  value={newOwnerFeeDraft}
+                  onChange={(e) => setNewOwnerFeeDraft(e.target.value)}
+                />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">Total must equal 100%.</p>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={closeFeeCreator}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={() => void saveNewFee()} disabled={updateMut.isPending}>
+              Add fee
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui";
+import { usePermissionAuthorization } from "@repo/admin-access";
 import { useDebounce, usePagination, useUrlQueryParam } from "@repo/hooks";
 import {
   Building2,
@@ -48,10 +49,12 @@ import { CitiesManageDialog } from "@property-management/features/cities/compone
 import { CityCreateDialog } from "@property-management/features/cities/components/CityCreateDialog";
 import { CountriesManageDialog } from "@property-management/features/countries/components/CountriesManageDialog";
 import { CountryCreateDialog } from "@property-management/features/countries/components/CountryCreateDialog";
+import { RequirePermission } from "@repo/admin-access";
 import { ProjectFormDialog } from "@property-management/features/projects/components/ProjectFormDialog";
 import { ProjectListSkeleton } from "@property-management/features/projects/components/ProjectListSkeleton";
 import { usePrtyProjectsAggregates } from "@property-management/features/projects/hooks/use-prty-projects-aggregates";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
+import { PRTY_PERM } from "@property-management/lib/prty-permission-codes";
 import { usePrtyCities } from "@property-management/shared/queries/prty-geo.query";
 import {
   useDeletePrtyProject,
@@ -83,6 +86,12 @@ function cityLabel(
 }
 
 export function ProjectListPage() {
+  const { hasPermission, hasSomePermission } = usePermissionAuthorization();
+  const canCountryMenu = hasSomePermission([
+    PRTY_PERM.geoCountryCreate,
+    PRTY_PERM.geoCountryList,
+  ]);
+
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
     defaultPageSize: 10,
@@ -263,34 +272,43 @@ export function ProjectListPage() {
       id: "actions",
       header: "Actions",
       className: "w-14 text-right",
-      cell: (r) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="Project actions"
-            >
-              <MoreHorizontal className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40">
-            <DropdownMenuItem onClick={() => openEdit(r)}>
-              <Pencil className="size-4" />
-              Edit
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => setProjectPendingDelete(r)}
-            >
-              <Trash2 className="size-4" />
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ),
+      cell: (r) => {
+        const showEdit = hasPermission(PRTY_PERM.projectUpdate);
+        const showDelete = hasPermission(PRTY_PERM.projectDelete);
+        if (!showEdit && !showDelete) return null;
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Project actions"
+              >
+                <MoreHorizontal className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+              {showEdit ? (
+                <DropdownMenuItem onClick={() => openEdit(r)}>
+                  <Pencil className="size-4" />
+                  Edit
+                </DropdownMenuItem>
+              ) : null}
+              {showEdit && showDelete ? <DropdownMenuSeparator /> : null}
+              {showDelete ? (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setProjectPendingDelete(r)}
+                >
+                  <Trash2 className="size-4" />
+                  Delete
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
     },
   ];
 
@@ -333,16 +351,20 @@ export function ProjectListPage() {
         title="Properties"
         actions={
           <>
-            <Button type="button" variant="outline" asChild>
-              <Link to="/properties/overall">
-                <ListTree className="size-4" />
-                Overall navigator
-              </Link>
-            </Button>
-            <Button type="button" onClick={openCreate}>
-              <Plus className="size-4" />
-              Add Project
-            </Button>
+            <RequirePermission code={PRTY_PERM.viewHierarchy}>
+              <Button type="button" variant="outline" asChild>
+                <Link to="/properties/overall">
+                  <ListTree className="size-4" />
+                  Overall navigator
+                </Link>
+              </Button>
+            </RequirePermission>
+            <RequirePermission code={PRTY_PERM.projectCreate}>
+              <Button type="button" onClick={openCreate}>
+                <Plus className="size-4" />
+                Add Project
+              </Button>
+            </RequirePermission>
           </>
         }
       />
@@ -387,36 +409,43 @@ export function ProjectListPage() {
                         `City ${c.id}`}
                     </SelectItem>
                   ))}
-                <SelectItem
-                  value="__add__"
-                  className="text-primary font-medium"
-                >
-                  + Add new city
-                </SelectItem>
-                <SelectItem value="__manage__" className="text-stone-600">
-                  Manage cities…
-                </SelectItem>
+                {hasPermission(PRTY_PERM.geoCityCreate) ? (
+                  <SelectItem value="__add__" className="text-primary font-medium">
+                    + Add new city
+                  </SelectItem>
+                ) : null}
+                {hasPermission(PRTY_PERM.geoCityList) ? (
+                  <SelectItem value="__manage__" className="text-stone-600">
+                    Manage cities…
+                  </SelectItem>
+                ) : null}
               </SelectContent>
             </Select>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" className="h-9 gap-1.5">
-                  <Globe className="size-4" aria-hidden />
-                  Countries
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                <DropdownMenuItem
-                  className="font-medium text-primary"
-                  onSelect={() => setCountryCreateOpen(true)}
-                >
-                  + Add new country
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setCountryManageOpen(true)}>
-                  Manage countries…
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {canCountryMenu ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" className="h-9 gap-1.5">
+                    <Globe className="size-4" aria-hidden />
+                    Countries
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <RequirePermission code={PRTY_PERM.geoCountryCreate}>
+                    <DropdownMenuItem
+                      className="font-medium text-primary"
+                      onSelect={() => setCountryCreateOpen(true)}
+                    >
+                      + Add new country
+                    </DropdownMenuItem>
+                  </RequirePermission>
+                  <RequirePermission code={PRTY_PERM.geoCountryList}>
+                    <DropdownMenuItem onSelect={() => setCountryManageOpen(true)}>
+                      Manage countries…
+                    </DropdownMenuItem>
+                  </RequirePermission>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
           </>
         }
         right={

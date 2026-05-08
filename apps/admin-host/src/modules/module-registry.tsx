@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   CreditCard,
   ClipboardList,
+  FileSignature,
   FileText,
   MessageSquare,
   Package,
@@ -18,6 +19,7 @@ import { Navigate } from "react-router-dom";
 import { authShellRoutesAdminHost } from "@repo/auth-ui";
 import { analyticsReportingRoutes } from "@repo/analytics-reporting";
 import { bookingReservationRoutes } from "@repo/booking-reservation";
+import { contractAgreementRoutes } from "@repo/contract-agreement";
 import { communicationNotificationRoutes } from "@repo/communication-notification";
 import { maintenanceServiceRoutes } from "@repo/maintenance-service";
 import { propertyManagementRoutes } from "@repo/property-management";
@@ -107,8 +109,15 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
   {
     moduleId: ModuleId.ServiceOffer,
     to: "/service-offer",
-    label: "Service Offer",
+    label: "Services",
     icon: Package,
+    section: "main",
+  },
+  {
+    moduleId: ModuleId.ContractAgreement,
+    to: "/contracts",
+    label: "Contracts & Agreements",
+    icon: FileSignature,
     section: "main",
   },
   {
@@ -215,6 +224,9 @@ export function createAdminRouteObjects(
   }
   if (isAllowed(allowed, ModuleId.ServiceOffer)) {
     children.push(serviceOfferRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.ContractAgreement)) {
+    children.push(contractAgreementRoutes);
   }
   if (isAllowed(allowed, ModuleId.Billing)) {
     children.push({
