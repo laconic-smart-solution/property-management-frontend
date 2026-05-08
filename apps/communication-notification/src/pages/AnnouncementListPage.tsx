@@ -55,7 +55,6 @@ import { z } from "zod";
 import { cn } from "@communication-notification/lib/cn";
 import { COMM_PERM } from "@communication-notification/lib/comm-permission-codes";
 import {
-  AUDIENCE_STYLES,
   PRIORITY_STYLES,
   STATUS_STYLES,
 } from "@communication-notification/features/announcements/constants";
@@ -69,7 +68,7 @@ import {
 } from "@communication-notification/shared/queries/comm-announcement.query";
 import type {
   Announcement,
-  AnnouncementAudience,
+  AnnouncementActionType,
   AnnouncementEntityType,
   AnnouncementPriority,
   AnnouncementStatus,
@@ -83,7 +82,19 @@ const formSchema = z
     title: z.string().trim().min(1).max(120),
     body: z.string().trim().min(1),
     priority: z.enum(["NORMAL", "IMPORTANT", "URGENT"]),
-    targetAudience: z.enum(["ALL_TENANTS", "OWNERS", "STAFF"]),
+    sendEmail: z.boolean(),
+    requiresAction: z.boolean(),
+    actionType: z.enum(["POLL", "ACK", "PAYMENT", "CTA"]).nullable(),
+    pollOptions: z
+      .array(
+        z.object({
+          id: z.string().trim().min(1).max(32),
+          label: z.string().trim().min(1).max(80),
+        }),
+      )
+      .min(0),
+    ctaLabel: z.string().trim().max(40).optional(),
+    ctaHref: z.string().trim().max(240).optional(),
     publishDate: z.string().min(1),
     publishTime: z.string().min(1),
     expiryDate: z.string().optional(),
@@ -124,6 +135,29 @@ const formSchema = z
         });
       }
     }
+
+    if (val.requiresAction) {
+      if (!val.actionType) {
+        ctx.addIssue({ code: "custom", path: ["actionType"], message: "Please select an action type." });
+      }
+      if (val.actionType === "POLL") {
+        if (!val.pollOptions || val.pollOptions.length < 2) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["pollOptions"],
+            message: "Poll must have at least 2 options.",
+          });
+        }
+      }
+      if (val.actionType === "PAYMENT" || val.actionType === "CTA") {
+        if (!val.ctaHref?.trim()) {
+          ctx.addIssue({ code: "custom", path: ["ctaHref"], message: "Target link is required." });
+        }
+        if (!val.ctaLabel?.trim()) {
+          ctx.addIssue({ code: "custom", path: ["ctaLabel"], message: "Button label is required." });
+        }
+      }
+    }
   });
 
 type AnnouncementFormValues = z.infer<typeof formSchema>;
@@ -159,6 +193,15 @@ function formatTime(time: string | undefined): string {
 
 function formatDateTime(date: string): string {
   return new Date(date).toLocaleString();
+}
+
+function safeJsonParse(raw: string | null | undefined): unknown | null {
+  if (!raw?.trim()) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
 function entityDetailPath(entityType: AnnouncementEntityType | undefined, entityId: number | undefined): string {
@@ -208,7 +251,6 @@ export function AnnouncementListPage() {
   const { page, pageSize, setPage, setPageSize } = usePagination({ defaultPage: 1, defaultPageSize: 20 });
   const [q, setQ] = useUrlQueryParam("q", "");
   const [priorityFilter, setPriorityFilter] = useUrlQueryParam("priority", "ALL");
-  const [audienceFilter, setAudienceFilter] = useUrlQueryParam("audience", "ALL");
   const [entityTypeFilter, setEntityTypeFilter] = useUrlQueryParam("entityType", "ALL");
   const [entityFilterId, setEntityFilterId] = useState<number | null>(null);
   const debouncedQ = useDebounce(q, 350);
@@ -237,12 +279,11 @@ export function AnnouncementListPage() {
     () => ({
       title: debouncedQ.trim() || undefined,
       priority: priorityFilter !== "ALL" ? (priorityFilter as AnnouncementPriority) : undefined,
-      targetAudience: audienceFilter !== "ALL" ? (audienceFilter as AnnouncementAudience) : undefined,
       entityType: entityTypeFilterValue,
       entityId: entityTypeFilterValue && entityFilterId != null ? entityFilterId : undefined,
       status: statusFilter,
     }),
-    [debouncedQ, priorityFilter, audienceFilter, entityTypeFilterValue, entityFilterId, statusFilter],
+    [debouncedQ, priorityFilter, entityTypeFilterValue, entityFilterId, statusFilter],
   );
 
   const pageQuery = useCommAnnouncementsPage({
@@ -276,7 +317,15 @@ export function AnnouncementListPage() {
       title: "",
       body: "",
       priority: "NORMAL",
-      targetAudience: "ALL_TENANTS",
+      sendEmail: false,
+      requiresAction: false,
+      actionType: null,
+      pollOptions: [
+        { id: "A", label: "Option A" },
+        { id: "B", label: "Option B" },
+      ],
+      ctaLabel: "",
+      ctaHref: "",
       publishDate: todayIsoDate(),
       publishTime: currentTimeHHmm(),
       expiryDate: "",
@@ -292,7 +341,15 @@ export function AnnouncementListPage() {
       title: "",
       body: "",
       priority: "NORMAL",
-      targetAudience: "ALL_TENANTS",
+      sendEmail: false,
+      requiresAction: false,
+      actionType: null,
+      pollOptions: [
+        { id: "A", label: "Option A" },
+        { id: "B", label: "Option B" },
+      ],
+      ctaLabel: "",
+      ctaHref: "",
       publishDate: todayIsoDate(),
       publishTime: currentTimeHHmm(),
       expiryDate: "",
@@ -306,13 +363,34 @@ export function AnnouncementListPage() {
     // Let drawer close transition start before showing edit dialog.
     window.setTimeout(() => {
       setEditing(a);
+      const actionCfg = safeJsonParse(a.actionConfigJson);
+      const actionType = (a.actionType ?? null) as AnnouncementActionType | null;
       form.reset({
         entityType: (a.entityType ?? "NONE") as AnnouncementEntitySelectValue,
         entityId: a.entityId ?? null,
         title: a.title,
         body: a.body,
         priority: a.priority,
-        targetAudience: a.targetAudience,
+        sendEmail: Boolean(a.sendEmail),
+        requiresAction: Boolean(a.requiresAction),
+        actionType,
+        pollOptions:
+          actionType === "POLL" && actionCfg && Array.isArray((actionCfg as any).options)
+            ? ((actionCfg as any).options as Array<any>)
+                .filter((o) => o && typeof o.id === "string" && typeof o.label === "string")
+                .map((o) => ({ id: String(o.id), label: String(o.label) }))
+            : [
+                { id: "A", label: "Option A" },
+                { id: "B", label: "Option B" },
+              ],
+        ctaLabel:
+          (actionType === "CTA" || actionType === "PAYMENT") && actionCfg && typeof (actionCfg as any).label === "string"
+            ? String((actionCfg as any).label)
+            : "",
+        ctaHref:
+          (actionType === "CTA" || actionType === "PAYMENT") && actionCfg && typeof (actionCfg as any).href === "string"
+            ? String((actionCfg as any).href)
+            : "",
         publishDate: a.publishDate,
         publishTime: a.publishTime,
         expiryDate: a.expiryDate ?? "",
@@ -326,6 +404,12 @@ export function AnnouncementListPage() {
     const result = await form.trigger();
     if (!result) return;
     const values = form.getValues();
+    const actionConfigJson =
+      values.requiresAction && values.actionType === "POLL"
+        ? JSON.stringify({ options: values.pollOptions })
+        : values.requiresAction && (values.actionType === "CTA" || values.actionType === "PAYMENT")
+          ? JSON.stringify({ label: values.ctaLabel?.trim(), href: values.ctaHref?.trim() })
+          : null;
     const payload = {
       entityType: values.entityType === "NONE" ? undefined : values.entityType,
       entityId: values.entityType === "NONE" ? undefined : (values.entityId ?? undefined),
@@ -333,7 +417,10 @@ export function AnnouncementListPage() {
       title: values.title.trim(),
       body: values.body.trim(),
       priority: values.priority,
-      targetAudience: values.targetAudience,
+      sendEmail: values.sendEmail,
+      requiresAction: values.requiresAction,
+      actionType: values.requiresAction ? values.actionType : null,
+      actionConfigJson: values.requiresAction ? actionConfigJson : null,
       publishDate: values.publishDate,
       publishTime: values.publishTime,
       expiryDate: values.expiryDate?.trim() ? values.expiryDate : undefined,
@@ -358,7 +445,10 @@ export function AnnouncementListPage() {
         title: a.title,
         body: a.body,
         priority: a.priority,
-        targetAudience: a.targetAudience,
+        sendEmail: Boolean(a.sendEmail),
+        requiresAction: Boolean(a.requiresAction),
+        actionType: a.requiresAction ? (a.actionType ?? null) : null,
+        actionConfigJson: a.requiresAction ? (a.actionConfigJson ?? null) : null,
         publishDate: a.publishDate,
         publishTime: a.publishTime,
         expiryDate: a.expiryDate ?? undefined,
@@ -370,13 +460,34 @@ export function AnnouncementListPage() {
 
   const duplicateAnnouncement = (a: Announcement) => {
     setEditing(null);
+    const actionCfg = safeJsonParse(a.actionConfigJson);
+    const actionType = (a.actionType ?? null) as AnnouncementActionType | null;
     form.reset({
       entityType: (a.entityType ?? "NONE") as AnnouncementEntitySelectValue,
       entityId: a.entityId ?? null,
       title: `${a.title} (Copy)`,
       body: a.body,
       priority: a.priority,
-      targetAudience: a.targetAudience,
+      sendEmail: Boolean(a.sendEmail),
+      requiresAction: Boolean(a.requiresAction),
+      actionType,
+      pollOptions:
+        actionType === "POLL" && actionCfg && Array.isArray((actionCfg as any).options)
+          ? ((actionCfg as any).options as Array<any>)
+              .filter((o) => o && typeof o.id === "string" && typeof o.label === "string")
+              .map((o) => ({ id: String(o.id), label: String(o.label) }))
+          : [
+              { id: "A", label: "Option A" },
+              { id: "B", label: "Option B" },
+            ],
+      ctaLabel:
+        (actionType === "CTA" || actionType === "PAYMENT") && actionCfg && typeof (actionCfg as any).label === "string"
+          ? String((actionCfg as any).label)
+          : "",
+      ctaHref:
+        (actionType === "CTA" || actionType === "PAYMENT") && actionCfg && typeof (actionCfg as any).href === "string"
+          ? String((actionCfg as any).href)
+          : "",
       publishDate: todayIsoDate(),
       publishTime: currentTimeHHmm(),
       expiryDate: a.expiryDate ?? "",
@@ -476,15 +587,6 @@ export function AnnouncementListPage() {
             <SelectItem value="NORMAL">Normal</SelectItem>
             <SelectItem value="IMPORTANT">Important</SelectItem>
             <SelectItem value="URGENT">Urgent</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={audienceFilter} onValueChange={setAudienceFilter}>
-          <SelectTrigger className="w-[150px]"><SelectValue placeholder="All audiences" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">All audiences</SelectItem>
-            <SelectItem value="ALL_TENANTS">All tenants</SelectItem>
-            <SelectItem value="OWNERS">Owners</SelectItem>
-            <SelectItem value="STAFF">Staff</SelectItem>
           </SelectContent>
         </Select>
         <Select value={entityTypeFilter} onValueChange={setEntityTypeFilter}>
@@ -631,17 +733,157 @@ export function AnnouncementListPage() {
                   <InlineError msg={form.formState.errors.entityId?.message} />
                 </div>
               </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Send email</Label>
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.watch("sendEmail"))}
+                    onChange={(e) => form.setValue("sendEmail", e.target.checked)}
+                    className="accent-[#E7AE59]"
+                  />
+                  <span className="text-xs font-medium text-stone-800">
+                    Send email to recipients
+                  </span>
+                </label>
+                <p className="text-[10px] text-stone-400">
+                  If enabled, recipients will receive both in-app notifications and email.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs">Interactive action</Label>
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.watch("requiresAction"))}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      form.setValue("requiresAction", checked, { shouldDirty: true, shouldValidate: true });
+                      if (!checked) {
+                        form.setValue("actionType", null, { shouldDirty: true, shouldValidate: true });
+                      }
+                    }}
+                    className="accent-[#E7AE59]"
+                  />
+                  <span className="text-xs font-medium text-stone-800">
+                    Requires customer action (urgent banner hides only after completion)
+                  </span>
+                </label>
+
+                {form.watch("requiresAction") ? (
+                  <div className="space-y-2 rounded-lg border border-stone-200 bg-white p-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Action type</Label>
+                      <Select
+                        value={form.watch("actionType") ?? ""}
+                        onValueChange={(v) => {
+                          const next = (v || null) as AnnouncementActionType | null;
+                          form.setValue("actionType", next, { shouldDirty: true, shouldValidate: true });
+                        }}
+                      >
+                        <SelectTrigger><SelectValue placeholder="Select action type" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ACK">Acknowledgement</SelectItem>
+                          <SelectItem value="POLL">Voting (Poll)</SelectItem>
+                          <SelectItem value="PAYMENT">Payment (redirect)</SelectItem>
+                          <SelectItem value="CTA">CTA / Redirect</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <InlineError msg={form.formState.errors.actionType?.message} />
+                    </div>
+
+                    {form.watch("actionType") === "ACK" ? (
+                      <p className="text-[10px] text-stone-500">
+                        Customer must tap “I have read this” to clear the urgent banner.
+                      </p>
+                    ) : null}
+
+                    {form.watch("actionType") === "POLL" ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-medium text-stone-800">Poll options</p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              const next = [...(form.getValues().pollOptions ?? [])];
+                              next.push({ id: `OPT_${next.length + 1}`, label: "" });
+                              form.setValue("pollOptions", next, { shouldDirty: true, shouldValidate: true });
+                            }}
+                          >
+                            <Plus className="mr-1 size-3.5" />
+                            Add
+                          </Button>
+                        </div>
+                        <div className="space-y-2">
+                          {(form.watch("pollOptions") ?? []).map((opt, idx) => (
+                            <div key={`${opt.id}-${idx}`} className="grid grid-cols-12 gap-2">
+                              <div className="col-span-4">
+                                <Input
+                                  value={opt.id}
+                                  onChange={(e) => {
+                                    const next = [...(form.getValues().pollOptions ?? [])];
+                                    next[idx] = { ...next[idx], id: e.target.value };
+                                    form.setValue("pollOptions", next, { shouldDirty: true, shouldValidate: true });
+                                  }}
+                                  placeholder="id"
+                                />
+                              </div>
+                              <div className="col-span-7">
+                                <Input
+                                  value={opt.label}
+                                  onChange={(e) => {
+                                    const next = [...(form.getValues().pollOptions ?? [])];
+                                    next[idx] = { ...next[idx], label: e.target.value };
+                                    form.setValue("pollOptions", next, { shouldDirty: true, shouldValidate: true });
+                                  }}
+                                  placeholder="Option label"
+                                />
+                              </div>
+                              <div className="col-span-1 flex justify-end">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => {
+                                    const next = [...(form.getValues().pollOptions ?? [])];
+                                    next.splice(idx, 1);
+                                    form.setValue("pollOptions", next, { shouldDirty: true, shouldValidate: true });
+                                  }}
+                                  aria-label="Remove option"
+                                >
+                                  <Trash2 className="size-4 text-stone-500" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <InlineError msg={form.formState.errors.pollOptions?.message as any} />
+                      </div>
+                    ) : null}
+
+                    {form.watch("actionType") === "CTA" || form.watch("actionType") === "PAYMENT" ? (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Button label</Label>
+                          <Input placeholder="e.g. Pay now" {...form.register("ctaLabel")} />
+                          <InlineError msg={form.formState.errors.ctaLabel?.message} />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Target link</Label>
+                          <Input placeholder="e.g. /invoices/123" {...form.register("ctaHref")} />
+                          <InlineError msg={form.formState.errors.ctaHref?.message} />
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </div>
             <div className="space-y-4 border-t border-stone-200 bg-stone-50/50 p-4 lg:border-l lg:border-t-0 lg:p-5">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Audience <span className="text-red-500">*</span></Label>
-                {(["ALL_TENANTS", "OWNERS", "STAFF"] as const).map((aud) => (
-                  <label key={aud} className={cn("flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2", form.watch("targetAudience") === aud ? "border-[#E7AE59] bg-[#FDF6EB]" : "border-stone-200 bg-white")}>
-                    <input type="radio" checked={form.watch("targetAudience") === aud} onChange={() => form.setValue("targetAudience", aud)} className="accent-[#E7AE59]" />
-                    <span className="text-xs font-medium">{AUDIENCE_STYLES[aud].label}</span>
-                  </label>
-                ))}
-              </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Priority <span className="text-red-500">*</span></Label>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -727,7 +969,11 @@ export function AnnouncementListPage() {
                   </div>
                 ) : null}
                 <div className="space-y-4 p-5">
-                  <AudienceBadge audience={viewing.targetAudience} />
+                  {viewing.sendEmail ? (
+                    <span className="inline-flex items-center rounded-md bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-700">
+                      Email enabled
+                    </span>
+                  ) : null}
                   <h1 className="text-lg font-semibold text-stone-900">{viewing.title}</h1>
                   <div className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">{viewing.body}</div>
                   <div className="mt-6 space-y-3 rounded-lg border border-stone-200 bg-stone-50/50 p-4 text-xs">
@@ -796,8 +1042,7 @@ export function AnnouncementListPage() {
               This will permanently delete "{pendingDelete?.title}". This action cannot be undone.
               {pendingDelete?.status === "PUBLISHED" ? (
                 <span className="mt-2 block font-medium text-red-600">
-                  Warning: This announcement is currently published and visible to{" "}
-                  {pendingDelete ? AUDIENCE_STYLES[pendingDelete.targetAudience].label.toLowerCase() : "users"}.
+                  Warning: This announcement is currently published and visible to recipients.
                 </span>
               ) : null}
             </AlertDialogDescription>
@@ -849,16 +1094,6 @@ function Badge({ status }: { status: AnnouncementStatus }) {
     <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium", STATUS_STYLES[status].bg, STATUS_STYLES[status].text)}>
       <span className={cn("size-1.5 rounded-full", STATUS_STYLES[status].dot)} />
       {STATUS_STYLES[status].label}
-    </span>
-  );
-}
-
-function AudienceBadge({ audience }: { audience: AnnouncementAudience }) {
-  const Icon = AUDIENCE_STYLES[audience].icon;
-  return (
-    <span className={cn("inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium", AUDIENCE_STYLES[audience].bg, AUDIENCE_STYLES[audience].text)}>
-      <Icon className="size-2.5" />
-      {AUDIENCE_STYLES[audience].label}
     </span>
   );
 }
@@ -925,7 +1160,11 @@ function AnnouncementCard({
               <span className={cn("size-1.5 rounded-full", PRIORITY_STYLES[announcement.priority].dot)} />
               {PRIORITY_STYLES[announcement.priority].label}
             </span>
-            <AudienceBadge audience={announcement.targetAudience} />
+            {announcement.sendEmail ? (
+              <span className="inline-flex items-center rounded-md bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-700">
+                Email enabled
+              </span>
+            ) : null}
           </div>
           {showKebab ? (
           <DropdownMenu>

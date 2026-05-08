@@ -1,21 +1,25 @@
 export type AnnouncementPriority = "NORMAL" | "IMPORTANT" | "URGENT";
 export type AnnouncementStatus = "DRAFT" | "PUBLISHED" | "EXPIRED";
 
+export type AnnouncementActionType = "POLL" | "ACK" | "PAYMENT" | "CTA";
+export type AnnouncementActionStatus = "PENDING" | "COMPLETED";
+
 export interface CustomerAnnouncement {
   id: number;
-  createdAt: string;
-  updatedAt: string;
-  projectId: number;
-  createdBy: number;
   title: string;
   body: string;
   priority: AnnouncementPriority;
-  targetAudience: "ALL_TENANTS" | "OWNERS" | "STAFF";
   publishDate: string;
   publishTime: string;
   expiryDate?: string;
   expiryTime?: string;
   status: AnnouncementStatus;
+
+  requiresAction?: boolean;
+  actionType?: AnnouncementActionType | null;
+  actionConfigJson?: string | null;
+  actionStatus?: AnnouncementActionStatus | null;
+  actionCompletedAt?: string | null;
 }
 
 export interface CommApiEnvelope<T> {
