@@ -192,6 +192,7 @@ export type DocumentApis = {
   deleteFolder: (id: number) => Promise<void>;
   listOrganizationRoles: () => Promise<RoleOption[]>;
   getCurrentUserRoleId: () => Promise<number | null>;
+  getCurrentUserId: () => Promise<number | null>;
 };
 
 export function createDocumentApis(options: {
@@ -391,6 +392,19 @@ export function createDocumentApis(options: {
       const res = await docuClient.get<unknown>(`${docuOrigin}/api/v1/users/auth/${encodeURIComponent(authServerUserId)}`);
       const user = unwrapEnvelope<{ roleId?: number | null } | null>(res.data);
       return typeof user?.roleId === "number" ? user.roleId : null;
+    },
+
+    async getCurrentUserId() {
+      const session = readSessionFromCookies();
+      const authServerUserId = session?.user?.id;
+      if (!authServerUserId) {
+        return null;
+      }
+      const res = await docuClient.get<unknown>(
+        `${docuOrigin}/api/v1/users/auth/${encodeURIComponent(authServerUserId)}`,
+      );
+      const user = unwrapEnvelope<{ id?: number | null } | null>(res.data);
+      return typeof user?.id === "number" ? user.id : null;
     },
   };
 }

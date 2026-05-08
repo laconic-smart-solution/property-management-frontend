@@ -89,7 +89,8 @@ export function BuildingDetailPage() {
         (u) => u.floorId != null && fIds.has(u.floorId),
       ) ?? [];
     const avail = us.filter((u) => u.status === "AVAILABLE").length;
-    const occ = us.length === 0 ? 0 : Math.round((avail / us.length) * 100);
+    const occupied = us.filter((u) => u.status === "OCCUPIED").length;
+    const occ = us.length === 0 ? 0 : Math.round((occupied / us.length) * 100);
     return { totalUnits: us.length, available: avail, occ };
   }, [floors, unitsQuery.data]);
 

@@ -28,6 +28,18 @@ export type HoldingDepositApplyOnSign =
   | "FULL_REFUND"
   | "OTHER";
 
+export type HoldingDepositLedgerEntryType =
+  | "RECEIPT"
+  | "CONVERT_TO_REVENUE"
+  | "CONVERT_TO_SECURITY_DEPOSIT"
+  | "FORFEIT";
+
+export type HoldingDepositLedgerAccount =
+  | "CASH"
+  | "UNEARNED_REVENUE"
+  | "REVENUE"
+  | "SECURITY_DEPOSIT_LIABILITY";
+
 export type HoldingDepositExtensionDto = {
   id: number;
   extensionNumber?: number | null;
@@ -107,6 +119,29 @@ export type HoldingDepositAgreementDto = {
   status?: HoldingDepositAgreementStatus | null;
   submittedAt?: string | null;
   extensions?: HoldingDepositExtensionDto[] | null;
+  ledgerEntries?: HoldingDepositLedgerEntryDto[] | null;
+};
+
+export type HoldingDepositLedgerEntryDto = {
+  id: number;
+  createdAt?: string;
+  updatedAt?: string;
+  entryType?: HoldingDepositLedgerEntryType | null;
+  account?: HoldingDepositLedgerAccount | null;
+  debitAmount?: number | null;
+  creditAmount?: number | null;
+  currencyCode?: string | null;
+  occurredAt?: string | null;
+  notes?: string | null;
+};
+
+export type HoldingDepositConvertBody = {
+  applyOnSign: HoldingDepositApplyOnSign;
+  applyOnSignOther?: string | null;
+};
+
+export type HoldingDepositForfeitBody = {
+  reason?: string | null;
 };
 
 export type HoldingDepositPageFilter = {

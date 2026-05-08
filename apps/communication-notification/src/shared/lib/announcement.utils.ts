@@ -40,7 +40,6 @@ export function applyAnnouncementFilter(
     if (filter.entityId != null && r.entityId !== filter.entityId) return false;
     if (filter.createdBy != null && r.createdBy !== filter.createdBy) return false;
     if (filter.priority && r.priority !== filter.priority) return false;
-    if (filter.targetAudience && r.targetAudience !== filter.targetAudience) return false;
     if (filter.status && getEffectiveStatus(r) !== filter.status) return false;
     if (filter.publishDate && r.publishDate !== filter.publishDate) return false;
     if (filter.expiryDate && r.expiryDate !== filter.expiryDate) return false;

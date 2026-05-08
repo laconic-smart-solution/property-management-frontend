@@ -34,7 +34,7 @@ export const unitFormSchema = z.object({
   /** Mutually exclusive booking mode; mapped to API `bookable` / `rentable`. */
   usageMode: z.enum(["bookable", "rentable"]),
   facility: z.boolean(),
-  status: z.enum(["AVAILABLE", "MAINTENANCE", "DISABLED"]),
+  status: z.enum(["AVAILABLE", "ON_HOLD", "OCCUPIED", "MAINTENANCE", "DISABLED"]),
 });
 
 export type UnitFormValues = z.infer<typeof unitFormSchema>;

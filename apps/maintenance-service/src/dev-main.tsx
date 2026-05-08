@@ -6,7 +6,7 @@ import {
   RouterProvider,
 } from "react-router-dom";
 import "../../../packages/ui/src/styles/globals.css";
-import { maintenanceServiceRoutes } from "@maintenance-service/routes";
+import { maintenanceServiceRoutes } from "./routes";
 
 const router = createBrowserRouter([
   { path: "/", element: <Navigate to="/maintenance" replace /> },

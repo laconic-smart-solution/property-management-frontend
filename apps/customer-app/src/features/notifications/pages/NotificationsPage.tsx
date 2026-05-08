@@ -10,7 +10,9 @@ import { cn } from "@customer-app/lib/cn";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import {
+  completedAnnouncementActionHeadline,
   formatFullDate,
+  isAnnouncementActionCompleted,
   relativeTimeFromDate,
 } from "@customer-app/shared/lib/customer-announcement.utils";
 import { resolveAuthServerUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
@@ -19,7 +21,7 @@ import {
   relativeTimeFromDateTime,
   toNotificationTargetPath,
 } from "@customer-app/shared/lib/customer-notification.utils";
-import { useCustomerPublishedAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
+import { useCustomerActiveAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
 import { useCustomerNotificationStore } from "@customer-app/shared/providers/customer-notification.store";
 import { customerNotificationService } from "@customer-app/shared/services/customer-notification.service";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
@@ -41,10 +43,11 @@ export function NotificationsPage() {
   const markAllRead = useCustomerNotificationStore((s) => s.markAllRead);
   const replaceFromApi = useCustomerNotificationStore((s) => s.replaceFromApi);
   const setError = useCustomerNotificationStore((s) => s.setError);
-  const announcementsQuery = useCustomerPublishedAnnouncements({
-    enabled: tab === "announcements",
+  const openAnnouncementParam = searchParams.get("openAnnouncement");
+  const announcementsQuery = useCustomerActiveAnnouncements({
+    enabled: tab === "announcements" || openAnnouncementParam != null,
   });
-  const announcements = announcementsQuery.data ?? [];
+  const announcements: CustomerAnnouncement[] = announcementsQuery.data ?? [];
   const [isActivityTabSyncing, setIsActivityTabSyncing] = useState(false);
 
   useEffect(() => {
@@ -76,21 +79,61 @@ export function NotificationsPage() {
   const counts = useMemo(() => {
     return {
       all: announcements.length,
-      urgent: announcements.filter((a) => a.priority === "URGENT").length,
-      important: announcements.filter((a) => a.priority === "IMPORTANT").length,
-      general: announcements.filter((a) => a.priority === "NORMAL").length,
+      urgent: announcements.filter((a: CustomerAnnouncement) => a.priority === "URGENT").length,
+      important: announcements.filter((a: CustomerAnnouncement) => a.priority === "IMPORTANT").length,
+      general: announcements.filter((a: CustomerAnnouncement) => a.priority === "NORMAL").length,
     };
   }, [announcements]);
   const [priorityTab, setPriorityTab] = useState<
     "ALL" | "URGENT" | "IMPORTANT" | "NORMAL"
   >("ALL");
   const filteredAnnouncements = useMemo(() => {
-    const sorted = [...announcements].sort((a, b) =>
+    const sorted = [...announcements].sort((a: CustomerAnnouncement, b: CustomerAnnouncement) =>
       b.publishDate.localeCompare(a.publishDate),
     );
     if (priorityTab === "ALL") return sorted;
-    return sorted.filter((a) => a.priority === priorityTab);
+    return sorted.filter((a: CustomerAnnouncement) => a.priority === priorityTab);
   }, [announcements, priorityTab]);
+
+  useEffect(() => {
+    if (tab !== "announcements" || openAnnouncementParam == null) return;
+    const idNum = Number.parseInt(openAnnouncementParam, 10);
+    if (!Number.isFinite(idNum)) {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("openAnnouncement");
+        return next;
+      }, { replace: true });
+      return;
+    }
+    if (announcements.length === 0 && (announcementsQuery.isPending || announcementsQuery.isFetching)) {
+      return;
+    }
+    const found = announcements.find((a: CustomerAnnouncement) => a.id === idNum);
+    if (found) {
+      setSelected(found);
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("openAnnouncement");
+        return next;
+      }, { replace: true });
+      return;
+    }
+    if (!announcementsQuery.isPending && !announcementsQuery.isFetching) {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("openAnnouncement");
+        return next;
+      }, { replace: true });
+    }
+  }, [
+    tab,
+    openAnnouncementParam,
+    announcements,
+    announcementsQuery.isPending,
+    announcementsQuery.isFetching,
+    setSearchParams,
+  ]);
 
   const onMarkOneRead = (notificationId: number, isUnread: boolean) => {
     if (!isUnread || !authServerUserId) return;
@@ -338,6 +381,19 @@ export function NotificationsPage() {
                       <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-stone-500">
                         {a.body}
                       </p>
+                      {a.requiresAction === true ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          {isAnnouncementActionCompleted(a) ? (
+                            <span className="inline-flex max-w-full items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                              {completedAnnouncementActionHeadline(a.actionType)}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                              Action required
+                            </span>
+                          )}
+                        </div>
+                      ) : null}
                       <div className="mt-3 flex items-center justify-between">
                         <span className="text-xs text-stone-400">
                           {formatFullDate(a.publishDate)}
@@ -353,15 +409,16 @@ export function NotificationsPage() {
               })}
             </ul>
           ) : null}
-          <AnnouncementDetailDialog
-            announcement={selected}
-            open={!!selected}
-            onOpenChange={(open) => {
-              if (!open) setSelected(null);
-            }}
-          />
         </div>
       )}
+
+      <AnnouncementDetailDialog
+        announcement={selected}
+        open={!!selected}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null);
+        }}
+      />
     </div>
   );
 }

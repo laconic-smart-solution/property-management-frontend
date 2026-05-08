@@ -7,7 +7,12 @@ export type LegacyUnitType =
   | "EVENT_SPACE"
   | "PHONE_BOOTH";
 
-export type UnitStatus = "AVAILABLE" | "MAINTENANCE" | "DISABLED";
+export type UnitStatus =
+  | "AVAILABLE"
+  | "ON_HOLD"
+  | "OCCUPIED"
+  | "MAINTENANCE"
+  | "DISABLED";
 
 /** Exactly one applies when saving a unit (maps to API `bookable` / `rentable`). */
 export type UnitBookingMode = "bookable" | "rentable";

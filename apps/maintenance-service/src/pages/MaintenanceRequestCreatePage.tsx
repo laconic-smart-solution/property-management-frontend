@@ -28,7 +28,7 @@ import { usePermissionAuthorization } from "@repo/admin-access";
 import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
 import { MaintenanceEntityCombobox } from "../components/MaintenanceEntityCombobox";
 import type { MaintenanceTicketEntityType } from "../shared/maintenance.types";
-import { MAINT_PERM } from "@maintenance-service/lib/maint-permission-codes";
+import { MAINT_PERM } from "../lib/maint-permission-codes";
 import {
   fetchBookingsForUnit,
   filterActiveCustomerBookings,

@@ -1,6 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { usePermissionAuthorization } from "@repo/admin-access";
-import { MAINT_PERM } from "@maintenance-service/lib/maint-permission-codes";
+import { MAINT_PERM } from "../lib/maint-permission-codes";
 import { MaintenanceInboxPage } from "./MaintenanceInboxPage";
 
 /**

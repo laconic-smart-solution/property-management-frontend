@@ -19,7 +19,12 @@ export type UnitTypeDto =
   | "EVENT_SPACE"
   | "PHONE_BOOTH";
 export type UnitCategoryDto = "WORK" | "MEETING" | "EVENT" | "SUPPORT";
-export type UnitStatusDto = "AVAILABLE" | "MAINTENANCE" | "DISABLED";
+export type UnitStatusDto =
+  | "AVAILABLE"
+  | "ON_HOLD"
+  | "OCCUPIED"
+  | "MAINTENANCE"
+  | "DISABLED";
 export type FacilityTypeDto = "GYM" | "PARKING" | "POOL" | "MEETING_ROOM";
 export type FacilityStatusDto = "ACTIVE" | "MAINTENANCE" | "CLOSED";
 

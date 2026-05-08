@@ -19,7 +19,7 @@ import { Link } from "react-router-dom";
 import {
   MAINT_PERM,
   PRTY_PERM_VIEW_HIERARCHY,
-} from "@maintenance-service/lib/maint-permission-codes";
+} from "../lib/maint-permission-codes";
 
 export function MaintenanceUnitsPage() {
   const { hasPermission, isLoading: permLoading } = usePermissionAuthorization();
