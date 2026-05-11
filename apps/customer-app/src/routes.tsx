@@ -26,9 +26,12 @@ import { LeaseListPage } from "@customer-app/features/leases/pages/LeaseListPage
 import { LeaseMaintenanceDetailPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceDetailPage";
 import { LeaseMaintenanceListPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceListPage";
 import { LeaseMaintenanceNewPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceNewPage";
+import { MaintenancePaymentReceiptPage } from "@customer-app/features/maintenance/pages/MaintenancePaymentReceiptPage";
 import { ChatThreadPage } from "@customer-app/features/messaging/pages/ChatThreadPage";
 import { MessagesPage } from "@customer-app/features/messaging/pages/MessagesPage";
 import { NotificationsPage } from "@customer-app/features/notifications/pages/NotificationsPage";
+import { CustomerInvoiceDetailPage } from "@customer-app/features/invoices/pages/CustomerInvoiceDetailPage";
+import { CustomerInvoiceListPage } from "@customer-app/features/invoices/pages/CustomerInvoiceListPage";
 import { ProfileDocumentsPage } from "@customer-app/features/account/pages/ProfileDocumentsPage";
 import { ProfileEditPage } from "@customer-app/features/account/pages/ProfileEditPage";
 import { ProfileLeasePage } from "@customer-app/features/account/pages/ProfileLeasePage";
@@ -97,6 +100,8 @@ export const customerRoutes: RouteObject[] = [
           { path: "bookings/:bookingId/receipt", element: <PaymentReceiptPage /> },
           { path: "bookings/:bookingId", element: <BookingDetailPage /> },
           { path: "bookings", element: <BookingsPage /> },
+          { path: "invoices", element: <CustomerInvoiceListPage /> },
+          { path: "invoices/:invoiceId", element: <CustomerInvoiceDetailPage /> },
           { path: "leases", element: <LeaseListPage /> },
           {
             path: "leases/:leaseId/agreement-preview",
@@ -104,6 +109,10 @@ export const customerRoutes: RouteObject[] = [
           },
           { path: "leases/:leaseId", element: <LeaseDetailPage /> },
           { path: "leases/:leaseId/maintenance/new", element: <LeaseMaintenanceNewPage /> },
+          {
+            path: "leases/:leaseId/maintenance/:ticketId/receipt",
+            element: <MaintenancePaymentReceiptPage />,
+          },
           {
             path: "leases/:leaseId/maintenance/:ticketId",
             element: <LeaseMaintenanceDetailPage />,

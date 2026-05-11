@@ -78,22 +78,55 @@ export const maintenanceTicketService = {
     description: string;
     status?: MaintenanceTicketStatus;
     ticketNumber?: string;
+    feeTypeId?: number;
+    autoApprove?: boolean;
+    billCustomerOnline?: boolean;
+    customerChargeThb?: number;
+    totalMaintenanceThb?: number;
     /** Lily: notify customer emails for these booking IDs (admin “create anyway” on UNIT). */
     notifyAffectedBookingIds?: number[];
   }): Promise<MaintenanceTicket> => {
-    const res = await maintenanceClient.post<ApiEnvelope<TicketRow>>(
-      "/maintenance-tickets",
-      {
-        ...body,
-        status: body.status ?? "PENDING",
-      },
-    );
+    const auto = Boolean(body.autoApprove);
+    const payload: Record<string, unknown> = {
+      entityType: body.entityType,
+      entityId: body.entityId,
+      title: body.title,
+      description: body.description,
+    };
+    if (body.contractId != null && body.contractId > 0) {
+      payload.contractId = body.contractId;
+    }
+    if (body.notifyAffectedBookingIds != null && body.notifyAffectedBookingIds.length > 0) {
+      payload.notifyAffectedBookingIds = body.notifyAffectedBookingIds;
+    }
+    if (body.ticketNumber != null && body.ticketNumber.trim()) {
+      payload.ticketNumber = body.ticketNumber.trim();
+    }
+    if (auto) {
+      payload.autoApprove = true;
+      payload.billCustomerOnline = body.billCustomerOnline ?? true;
+      payload.customerChargeThb = body.customerChargeThb;
+      if (
+        body.totalMaintenanceThb != null &&
+        Number.isFinite(body.totalMaintenanceThb)
+      ) {
+        payload.totalMaintenanceThb = body.totalMaintenanceThb;
+      }
+      if (body.feeTypeId != null && body.feeTypeId > 0) {
+        payload.feeTypeId = body.feeTypeId;
+      }
+    } else {
+      payload.status = body.status ?? "PENDING";
+    }
+
+    const res = await maintenanceClient.post<ApiEnvelope<TicketRow>>("/maintenance-tickets", payload);
     return toTicket(res.data.data ?? {});
   },
 
   changeStatus: async (
     id: string,
     status: MaintenanceTicketStatus,
+    options?: { customerChargeThb?: number; totalMaintenanceThb?: number },
   ): Promise<MaintenanceTicket> => {
     const current = await maintenanceTicketService.getByIdAdmin(id);
     const res = await maintenanceClient.put<ApiEnvelope<TicketRow>>(
@@ -106,6 +139,15 @@ export const maintenanceTicketService = {
         title: current.title,
         description: current.description,
         status,
+        ...(status === "APPROVED" && options?.customerChargeThb != null
+          ? {
+              customerChargeThb: options.customerChargeThb,
+              ...(options.totalMaintenanceThb != null &&
+              Number.isFinite(options.totalMaintenanceThb)
+                ? { totalMaintenanceThb: options.totalMaintenanceThb }
+                : {}),
+            }
+          : {}),
       },
     );
     return toTicket(res.data.data ?? {});

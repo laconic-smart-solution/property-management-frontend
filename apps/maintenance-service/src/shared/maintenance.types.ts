@@ -1,4 +1,4 @@
-export type MaintenanceTicketStatus = "PENDING" | "INPROGRESS" | "RESOLVED";
+export type MaintenanceTicketStatus = "PENDING" | "APPROVED" | "INPROGRESS" | "RESOLVED";
 export type MaintenanceTicketEntityType = "PROJECT" | "BUILDING" | "FLOOR" | "UNIT";
 
 export type MaintenanceTicket = {

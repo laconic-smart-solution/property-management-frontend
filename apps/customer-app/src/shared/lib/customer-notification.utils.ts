@@ -24,6 +24,24 @@ export function toNotificationTargetPath(n: CustomerNotification): string {
       return `bookings/${n.referenceId.trim()}`;
     }
   }
+  if (relatedType === "TAX_INVOICE") {
+    const relatedId = n.relatedEntityId;
+    if (typeof relatedId === "number" && Number.isFinite(relatedId)) {
+      return `invoices/${relatedId}`;
+    }
+    if (n.referenceId?.trim() && /^\d+$/.test(n.referenceId.trim())) {
+      return `invoices/${n.referenceId.trim()}`;
+    }
+  }
+  if (type === "INVOICE") {
+    const relatedId = n.relatedEntityId;
+    if (typeof relatedId === "number" && Number.isFinite(relatedId)) {
+      return `invoices/${relatedId}`;
+    }
+    if (n.referenceId?.trim() && /^\d+$/.test(n.referenceId.trim())) {
+      return `invoices/${n.referenceId.trim()}`;
+    }
+  }
   return "notifications";
 }
 

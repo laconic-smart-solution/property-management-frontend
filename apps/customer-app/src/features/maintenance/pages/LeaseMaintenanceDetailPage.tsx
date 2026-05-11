@@ -1,4 +1,5 @@
 import { Link, Navigate, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@repo/ui";
 import { ArrowLeft, ClipboardList, Clock, Wrench } from "lucide-react";
 import { isInactiveCustomerLeaseStatus } from "@customer-app/features/leases/lib/customer-lease-visibility";
@@ -9,11 +10,18 @@ import {
 } from "@customer-app/features/leases/lib/lease-contract-view";
 import { useCustomerLeaseContract } from "@customer-app/shared/queries/customer-lease-contract.query";
 import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 import {
   maintenanceStatusBadgeClass,
   maintenanceStatusLabel,
 } from "../lib/maintenance-display";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+import { customerMaintenanceTicketService } from "@customer-app/shared/services/customer-maintenance-ticket.service";
+import { BookingInvoiceSection } from "@customer-app/features/booking/components/BookingInvoiceSection";
+import {
+  useCheckoutMyInvoice,
+  useConfirmMyInvoicePaid,
+  useMyMaintenanceTicketInvoice,
+} from "@customer-app/shared/queries/customer-invoice.query";
 
 function formatLong(iso: string) {
   try {
@@ -33,6 +41,30 @@ export function LeaseMaintenanceDetailPage() {
   const leaseQuery = useCustomerLeaseContract(contractId);
   const contract = leaseQuery.data;
   const { tickets, loading } = useMaintenanceTickets();
+
+  const ticketFromList =
+    ticketId != null
+      ? tickets.find((t) => t.id === ticketId && t.leaseId === String(contractId ?? ""))
+      : undefined;
+
+  const ticketDetailQuery = useQuery({
+    queryKey: ["customer-maintenance-ticket-detail", ticketId],
+    queryFn: () => customerMaintenanceTicketService.getMineById(ticketId ?? ""),
+    enabled: Boolean(ticketId?.trim()) && ticketFromList == null,
+  });
+
+  const ticket = ticketFromList ?? ticketDetailQuery.data ?? null;
+
+  const numericTicketId =
+    ticket?.id != null ? Number(ticket.id) : undefined;
+  const resolvedTicketId =
+    typeof numericTicketId === "number" && Number.isFinite(numericTicketId)
+      ? numericTicketId
+      : undefined;
+
+  const invoiceQuery = useMyMaintenanceTicketInvoice(resolvedTicketId);
+  const checkoutInvoiceMutation = useCheckoutMyInvoice();
+  const confirmInvoicePaidMutation = useConfirmMyInvoicePaid();
 
   if (leaseId != null && contractId == null) {
     return <Navigate to={orgHref("leases")} replace />;
@@ -67,9 +99,9 @@ export function LeaseMaintenanceDetailPage() {
     return <Navigate to={orgHref(`leases/${idStr}`)} replace />;
   }
 
-  const ticket = tickets.find((t) => t.id === ticketId && t.leaseId === idStr);
+  const detailLoading = ticketDetailQuery.isPending && ticketFromList == null;
 
-  if (loading && !ticket) {
+  if ((loading || detailLoading) && !ticket) {
     return (
       <div className="mx-auto max-w-2xl space-y-4 pb-10">
         <div className="h-9 w-32 animate-pulse rounded-md bg-muted" />
@@ -114,6 +146,15 @@ export function LeaseMaintenanceDetailPage() {
     );
   }
 
+  const pctSnapshot = ticket.customerFeePercentageSnapshot;
+  const pctLabel =
+    typeof pctSnapshot === "number" && Number.isFinite(pctSnapshot)
+      ? pctSnapshot.toLocaleString(undefined, {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 2,
+        })
+      : null;
+
   return (
     <div className="mx-auto space-y-8 pb-10">
       <Button
@@ -151,6 +192,19 @@ export function LeaseMaintenanceDetailPage() {
                 {leaseListTitle(contract)}
               </p>
             ) : null}
+            {ticket.feeTypeName?.trim() ? (
+              <p className="max-w-lg text-sm text-muted-foreground">
+                <span className="font-medium text-foreground/80">Fee type:</span>{" "}
+                {ticket.feeTypeName.trim()}
+                {pctLabel != null ? (
+                  <>
+                    {" "}
+                    · Your contract share:{" "}
+                    <span className="font-medium text-foreground">{pctLabel}%</span>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
           </div>
           <span
             className={`shrink-0 self-start rounded-full px-3 py-1 text-xs font-semibold ${maintenanceStatusBadgeClass(ticket.status)}`}
@@ -159,6 +213,18 @@ export function LeaseMaintenanceDetailPage() {
           </span>
         </div>
       </header>
+
+      <BookingInvoiceSection
+        bookingReferenceDisplay={ticket.ticketNumber}
+        invoiceReferenceLabel="Request ref."
+        paidReceiptHref={orgHref(
+          `leases/${idStr}/maintenance/${ticket.id}/receipt`,
+        )}
+        invoice={invoiceQuery.data ?? null}
+        invoiceLoading={invoiceQuery.isPending}
+        checkoutInvoiceMutation={checkoutInvoiceMutation}
+        confirmInvoicePaidMutation={confirmInvoicePaidMutation}
+      />
 
       {/* Description */}
       <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">

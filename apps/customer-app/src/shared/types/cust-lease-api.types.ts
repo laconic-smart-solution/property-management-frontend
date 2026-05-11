@@ -22,6 +22,15 @@ export type LeaseContractStatusDto =
 
 export type TnntSortOrderDto = "ASC" | "DESC";
 
+/** OpenAPI `ServiceContractDto.MaintenanceRequestFeeDto` */
+export type ServiceContractMaintenanceRequestFeeDto = {
+  id?: number;
+  feeTypeId?: number;
+  feeTypeName?: string;
+  customerFeePercentage?: number;
+  ownerFeePercentage?: number;
+};
+
 /** OpenAPI `AdditionalFormValueDto` on service contracts. */
 export type ServiceContractAdditionalFormValueDto = {
   id?: number;
@@ -47,6 +56,8 @@ export type TnntLeaseContractDto = {
   cancellationNoticePeriod?: number;
   additionalFormId?: number;
   additionalFormValues?: ServiceContractAdditionalFormValueDto[];
+  /** OpenAPI `MaintenanceRequestFeeDto[]` on service contracts (when returned by API). */
+  maintenanceRequestFees?: ServiceContractMaintenanceRequestFeeDto[];
   /** Legacy or extended (not in base OpenAPI schema). */
   customerId?: number;
   unitId?: number;

@@ -109,6 +109,11 @@ export function PaymentReceiptDocument({
     invoice.vatAmount != null && Number.isFinite(invoice.vatAmount);
   const showSubtotal =
     invoice.subtotal != null && Number.isFinite(invoice.subtotal);
+  const showMaintSplit =
+    invoice.maintenanceTotalThb != null &&
+    invoice.adminPayThb != null &&
+    Number.isFinite(invoice.maintenanceTotalThb) &&
+    Number.isFinite(invoice.adminPayThb);
   const vatPctLabel =
     invoice.vatPercent != null && Number.isFinite(invoice.vatPercent)
       ? `${invoice.vatPercent}%`
@@ -276,6 +281,25 @@ export function PaymentReceiptDocument({
               ฿{formatBaht(invoice.vatAmount!)}
             </span>
           </div>
+        ) : null}
+        {showMaintSplit ? (
+          <>
+            <div className="mt-3 flex justify-between gap-4 border-t border-dashed border-neutral-300 pt-3">
+              <span className="text-neutral-600">Total maintenance work</span>
+              <span className="tabular-nums font-medium text-neutral-900">
+                ฿{formatBaht(invoice.maintenanceTotalThb!)}
+              </span>
+            </div>
+            <div className="mt-2 flex justify-between gap-4">
+              <span className="text-neutral-600">Borne by management</span>
+              <span className="tabular-nums font-medium text-neutral-900">
+                ฿{formatBaht(invoice.adminPayThb!)}
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-neutral-500">
+              Your payment below is only the customer share; management covers the subsidy above.
+            </p>
+          </>
         ) : null}
         <div className="mt-4 flex justify-between gap-4 border-t border-neutral-200 pt-3">
           <span className="font-semibold text-neutral-900">Total paid</span>

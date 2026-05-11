@@ -88,9 +88,14 @@ const signaturesSchema = z.object({
   approvedByDate: dmy,
 });
 
+const maintenanceBreakdownSchema = z.object({
+  totalMaintenanceThb: z.coerce.number().min(0),
+  adminPayThb: z.coerce.number().min(0),
+});
+
 const taxInvoiceFormBaseSchema = z.object({
   /** Polymorphic link sent on draft/submit (`TaxInvoiceDraftSaveRequest`). */
-  entityType: z.enum(["CUSTOMER_BOOKING", "SERVICE_OFFER"]),
+  entityType: z.enum(["CUSTOMER_BOOKING", "SERVICE_OFFER", "MAINTENANCE_TICKET"]),
   entityId: z.coerce
     .number()
     .int()
@@ -110,6 +115,8 @@ const taxInvoiceFormBaseSchema = z.object({
   beforeVat: z.coerce.number().min(0),
   vatAmount: z.coerce.number().min(0),
   grandTotal: z.coerce.number().min(0),
+  /** Shown on maintenance invoices when Lily returns job total vs management share. */
+  maintenanceBreakdown: maintenanceBreakdownSchema.optional(),
   remarks: remarksSchema,
   signatures: signaturesSchema,
   templateRevision: z.string().min(1, "Template revision is required"),

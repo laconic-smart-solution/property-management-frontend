@@ -138,6 +138,19 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
 
   const signatureDates = document.documentDate;
 
+  const mt = detail.maintenanceTotalThb;
+  const ap = detail.adminPayThb;
+  const maintenanceBreakdown =
+    mt != null &&
+    ap != null &&
+    Number.isFinite(Number(mt)) &&
+    Number.isFinite(Number(ap))
+      ? {
+          totalMaintenanceThb: num(mt, 0),
+          adminPayThb: num(ap, 0),
+        }
+      : undefined;
+
   return applyLockedDocumentTitles(
     {
       entityType: resolvedEntityType,
@@ -154,6 +167,7 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
       beforeVat: num(detail.beforeVat, 0),
       vatAmount: num(detail.vatAmount, 0),
       grandTotal: num(detail.grandTotal, 0),
+      ...(maintenanceBreakdown != null ? { maintenanceBreakdown } : {}),
       remarks,
       signatures: {
         customerDate: signatureDates,

@@ -80,6 +80,13 @@ function formatInvoiceDate(iso: string | undefined): string {
 export type BookingInvoiceSectionProps = {
   bookingReferenceDisplay: string;
   bookingId?: string;
+  /** Replaces the default "Booking ref." label (e.g. "Request ref." for maintenance). */
+  invoiceReferenceLabel?: string;
+  /**
+   * When the invoice is paid, "View receipt" uses this path. If omitted, uses
+   * `bookings/{bookingId}/receipt` when `bookingId` is set.
+   */
+  paidReceiptHref?: string;
   invoice: CustomerInvoice | null | undefined;
   invoiceLoading: boolean;
   checkoutInvoiceMutation: UseMutationResult<
@@ -100,6 +107,8 @@ export type BookingInvoiceSectionProps = {
 export function BookingInvoiceSection({
   bookingReferenceDisplay,
   bookingId,
+  invoiceReferenceLabel = "Booking ref.",
+  paidReceiptHref,
   invoice,
   invoiceLoading,
   checkoutInvoiceMutation,
@@ -107,6 +116,9 @@ export function BookingInvoiceSection({
   variant = "section",
 }: BookingInvoiceSectionProps) {
   const { orgHref } = useCustomerOrganization();
+  const resolvedReceiptPath =
+    paidReceiptHref?.trim() ||
+    (bookingId?.trim() ? orgHref(`bookings/${bookingId}/receipt`) : "");
   const invoiceStatus = invoice?.status ?? "ISSUED";
   /** ISSUED/OVERDUE only — do not require `payniRedirectUrl` on the cached row: API often omits it until Payni session exists; checkout refetches detail. */
   const canPay =
@@ -129,7 +141,7 @@ export function BookingInvoiceSection({
         </dd>
       </div>
       <div className="flex justify-between gap-3">
-        <dt className="text-muted-foreground">Booking ref.</dt>
+        <dt className="text-muted-foreground">{invoiceReferenceLabel}</dt>
         <dd className="text-right font-mono text-xs font-medium text-foreground">
           {invoice.bookingReference || bookingReferenceDisplay}
         </dd>
@@ -181,9 +193,9 @@ export function BookingInvoiceSection({
             variant === "popover" ? "" : "sm:flex-row sm:flex-wrap",
           )}
         >
-          {bookingId?.trim() ? (
+          {resolvedReceiptPath ? (
             <Button asChild variant="outline" className={buttonClassFlex}>
-              <Link to={orgHref(`bookings/${bookingId}/receipt`)}>
+              <Link to={resolvedReceiptPath}>
                 <FileText className="size-4" />
                 View receipt
               </Link>
@@ -411,7 +423,7 @@ export function BookingInvoiceSection({
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">Booking ref.</dt>
+                <dt className="text-muted-foreground">{invoiceReferenceLabel}</dt>
                 <dd className="font-mono text-xs font-medium text-foreground">
                   {invoice.bookingReference || bookingReferenceDisplay}
                 </dd>

@@ -1,15 +1,24 @@
 /** Lily tax invoice polymorphic source — matches `TaxInvoiceListPageFilter.entityType`. */
-export const TAX_INVOICE_ENTITY_TYPES = ["CUSTOMER_BOOKING", "SERVICE_OFFER"] as const;
+export const TAX_INVOICE_ENTITY_TYPES = [
+  "CUSTOMER_BOOKING",
+  "SERVICE_OFFER",
+  "MAINTENANCE_TICKET",
+] as const;
 
 export type TaxInvoiceEntityType = (typeof TAX_INVOICE_ENTITY_TYPES)[number];
 
 export function isTaxInvoiceEntityType(s: string | null | undefined): s is TaxInvoiceEntityType {
-  return s === "CUSTOMER_BOOKING" || s === "SERVICE_OFFER";
+  return (
+    s === "CUSTOMER_BOOKING" ||
+    s === "SERVICE_OFFER" ||
+    s === "MAINTENANCE_TICKET"
+  );
 }
 
 export const TAX_INVOICE_ENTITY_TYPE_LABEL: Record<TaxInvoiceEntityType, string> = {
   CUSTOMER_BOOKING: "Customer booking",
   SERVICE_OFFER: "Service",
+  MAINTENANCE_TICKET: "Maintenance request",
 };
 
 export const TAX_INVOICE_ENTITY_FORM_OPTIONS: { value: TaxInvoiceEntityType; label: string }[] =
@@ -40,6 +49,9 @@ export function formatTaxInvoiceEntitySummary(
   }
   if (entityType === "CUSTOMER_BOOKING") {
     return opts?.linkedBookingReference?.trim() || `Booking #${entityId}`;
+  }
+  if (entityType === "MAINTENANCE_TICKET") {
+    return opts?.linkedBookingReference?.trim() || `Maintenance request #${entityId}`;
   }
   return `Service #${entityId}`;
 }
@@ -74,6 +86,9 @@ export function taxInvoiceEntityBadgeClass(entityType: string | null | undefined
   }
   if (entityType === "CUSTOMER_BOOKING") {
     return "bg-sky-50 text-sky-800 ring-1 ring-sky-200";
+  }
+  if (entityType === "MAINTENANCE_TICKET") {
+    return "bg-amber-50 text-amber-900 ring-1 ring-amber-200";
   }
   return "bg-stone-100 text-stone-700 ring-1 ring-stone-200";
 }

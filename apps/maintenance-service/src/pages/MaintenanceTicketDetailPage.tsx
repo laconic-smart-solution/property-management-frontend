@@ -10,6 +10,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  Input,
+  Label,
   showToast,
 } from "@repo/ui";
 import { usePermissionAuthorization } from "@repo/admin-access";
@@ -35,6 +37,8 @@ export function MaintenanceTicketDetailPage() {
   const { ticketId } = useParams();
   const { tickets, setTicketStatus, loading } = useMaintenanceTickets();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [approveChargeThb, setApproveChargeThb] = useState("");
+  const [approveTotalJobThb, setApproveTotalJobThb] = useState("");
   const { hasEveryPermission, hasPermission, isLoading: permLoading } =
     usePermissionAuthorization();
 
@@ -87,11 +91,54 @@ export function MaintenanceTicketDetailPage() {
 
   const applyNext = async () => {
     if (!next) return;
-    await setTicketStatus(ticket.id, next);
-    showToast.success({
-      title: "Status updated",
-      description: maintenanceStatusLabel(next),
-    });
+    try {
+      if (next === "APPROVED") {
+        const n = Number(approveChargeThb);
+        if (!Number.isFinite(n) || n <= 0) {
+          showToast.error({
+            title: "Customer charge required",
+            description: "Enter a positive amount in THB for the tax invoice.",
+          });
+          return;
+        }
+        const totalRaw = approveTotalJobThb.trim();
+        let totalMaintenanceThb: number | undefined;
+        if (totalRaw !== "") {
+          const t = Number(totalRaw);
+          if (!Number.isFinite(t) || t <= 0) {
+            showToast.error({
+              title: "Total maintenance amount",
+              description: "Enter a positive total job cost in THB, or leave blank.",
+            });
+            return;
+          }
+          if (t < n) {
+            showToast.error({
+              title: "Total must cover customer charge",
+              description: "Total maintenance (THB) cannot be less than the customer charge.",
+            });
+            return;
+          }
+          totalMaintenanceThb = t;
+        }
+        await setTicketStatus(ticket.id, next, {
+          customerChargeThb: n,
+          ...(totalMaintenanceThb != null ? { totalMaintenanceThb } : {}),
+        });
+      } else {
+        await setTicketStatus(ticket.id, next);
+      }
+      setApproveChargeThb("");
+      setApproveTotalJobThb("");
+      setConfirmOpen(false);
+      showToast.success({
+        title: "Status updated",
+        description: maintenanceStatusLabel(next),
+      });
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Update failed.";
+      showToast.error({ title: "Could not update status", description: msg });
+    }
   };
 
   return (
@@ -154,7 +201,7 @@ export function MaintenanceTicketDetailPage() {
         <section className="rounded-2xl border border-border bg-card p-4">
           <h3 className="text-sm font-semibold">Update status</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            One step at a time: pending → doing → resolved.
+            Pending → approve (invoice) → doing → resolved.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {next ? (
@@ -166,14 +213,83 @@ export function MaintenanceTicketDetailPage() {
                 >
                   Mark as {maintenanceStatusLabel(next)}
                 </Button>
-                <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                <AlertDialog
+                  open={confirmOpen}
+                  onOpenChange={(open) => {
+                    setConfirmOpen(open);
+                    if (!open) {
+                      setApproveChargeThb("");
+                      setApproveTotalJobThb("");
+                    }
+                  }}
+                >
                   <AlertDialogContent>
                     <AlertDialogHeader>
                       <AlertDialogTitle>Change ticket status?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        {next === "INPROGRESS"
-                          ? "This will set the ticket to Doing and change the linked unit to Maintenance status."
-                          : "This will set the ticket to Resolved. You can still review ticket history afterward."}
+                      <AlertDialogDescription asChild>
+                        <div className="space-y-3 text-sm text-muted-foreground">
+                          {next === "APPROVED" ? (
+                            <>
+                              <p>
+                                This approves the request under your account, issues a
+                                tax invoice for the customer charge below, and notifies
+                                the customer to pay online. For admin-only billing
+                                (no customer PayNi step), create the ticket from Admin →
+                                New request with billing options instead.
+                              </p>
+                              <div className="space-y-2 text-foreground">
+                                <Label htmlFor="mt-approve-thb">
+                                  Customer charge (THB)
+                                </Label>
+                                <Input
+                                  id="mt-approve-thb"
+                                  type="number"
+                                  inputMode="decimal"
+                                  min={0}
+                                  step="0.01"
+                                  placeholder="e.g. 1500"
+                                  value={approveChargeThb}
+                                  onChange={(e) =>
+                                    setApproveChargeThb(e.target.value)
+                                  }
+                                  className="max-w-[220px]"
+                                />
+                                <Label htmlFor="mt-approve-total-thb">
+                                  Total maintenance work (THB, optional)
+                                </Label>
+                                <p className="text-xs text-muted-foreground">
+                                  Full job cost if higher than the customer charge; difference is
+                                  recorded as borne by management on the invoice PDF.
+                                </p>
+                                <Input
+                                  id="mt-approve-total-thb"
+                                  type="number"
+                                  inputMode="decimal"
+                                  min={0}
+                                  step="0.01"
+                                  placeholder="Same as charge if left blank"
+                                  value={approveTotalJobThb}
+                                  onChange={(e) =>
+                                    setApproveTotalJobThb(e.target.value)
+                                  }
+                                  className="max-w-[220px]"
+                                />
+                              </div>
+                            </>
+                          ) : null}
+                          {next === "INPROGRESS" ? (
+                            <p>
+                              This will set the ticket to Doing and change the
+                              linked unit to Maintenance status.
+                            </p>
+                          ) : null}
+                          {next === "RESOLVED" ? (
+                            <p>
+                              This will set the ticket to Resolved. You can still
+                              review ticket history afterward.
+                            </p>
+                          ) : null}
+                        </div>
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

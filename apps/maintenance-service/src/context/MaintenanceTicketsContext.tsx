@@ -19,8 +19,18 @@ type MaintenanceTicketsContextValue = {
     title: string;
     description: string;
     notifyAffectedBookingIds?: number[];
+    contractId?: number;
+    feeTypeId?: number;
+    autoApprove?: boolean;
+    billCustomerOnline?: boolean;
+    customerChargeThb?: number;
+    totalMaintenanceThb?: number;
   }) => Promise<void>;
-  setTicketStatus: (id: string, status: MaintenanceTicketStatus) => Promise<void>;
+  setTicketStatus: (
+    id: string,
+    status: MaintenanceTicketStatus,
+    options?: { customerChargeThb?: number; totalMaintenanceThb?: number },
+  ) => Promise<void>;
 };
 
 const MaintenanceTicketsContext = createContext<MaintenanceTicketsContextValue | null>(
@@ -48,6 +58,12 @@ export function MaintenanceTicketsProvider({ children }: { children: ReactNode }
       title: string;
       description: string;
       notifyAffectedBookingIds?: number[];
+      contractId?: number;
+      feeTypeId?: number;
+      autoApprove?: boolean;
+      billCustomerOnline?: boolean;
+      customerChargeThb?: number;
+      totalMaintenanceThb?: number;
     }) => {
       const created = await maintenanceTicketService.createAdmin(args);
       setTickets((prev) => [created, ...prev]);
@@ -55,10 +71,17 @@ export function MaintenanceTicketsProvider({ children }: { children: ReactNode }
     [],
   );
 
-  const setTicketStatus = useCallback(async (id: string, status: MaintenanceTicketStatus) => {
-    const updated = await maintenanceTicketService.changeStatus(id, status);
-    setTickets((prev) => prev.map((ticket) => (ticket.id === id ? updated : ticket)));
-  }, []);
+  const setTicketStatus = useCallback(
+    async (
+      id: string,
+      status: MaintenanceTicketStatus,
+      options?: { customerChargeThb?: number; totalMaintenanceThb?: number },
+    ) => {
+      const updated = await maintenanceTicketService.changeStatus(id, status, options);
+      setTickets((prev) => prev.map((ticket) => (ticket.id === id ? updated : ticket)));
+    },
+    [],
+  );
 
   const value = useMemo(
     () => ({ tickets, loading, refresh, createTicket, setTicketStatus }),

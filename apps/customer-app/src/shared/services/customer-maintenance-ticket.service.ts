@@ -27,6 +27,9 @@ type MaintenanceTicketDto = {
   status?: string;
   createdByUserId?: number;
   createdByFullName?: string;
+  feeTypeId?: number;
+  feeTypeName?: string;
+  customerFeePercentageSnapshot?: number;
 };
 
 function normalizeStatus(raw: string | undefined): MaintenanceTicketStatus {
@@ -34,7 +37,11 @@ function normalizeStatus(raw: string | undefined): MaintenanceTicketStatus {
     .trim()
     .toUpperCase()
     .replace(/\s+/g, "_");
-  if (u === "IN_PROGRESS" || u === "RESOLVED" || u === "PENDING") {
+  if (u === "APPROVED") {
+    return "APPROVED";
+  }
+  if (u === "IN_PROGRESS" || u === "INPROGRESS" || u === "RESOLVED" || u === "PENDING") {
+    if (u === "INPROGRESS") return "IN_PROGRESS";
     return u as MaintenanceTicketStatus;
   }
   if (
@@ -75,6 +82,17 @@ function toTicket(row: MaintenanceTicketDto): MaintenanceTicket {
     status: normalizeStatus(row.status),
     submittedAt,
     updatedAt,
+    feeTypeId:
+      row.feeTypeId != null && Number.isFinite(row.feeTypeId)
+        ? String(row.feeTypeId)
+        : undefined,
+    feeTypeName: row.feeTypeName?.trim(),
+    customerFeePercentageSnapshot:
+      typeof row.customerFeePercentageSnapshot === "number"
+        ? row.customerFeePercentageSnapshot
+        : row.customerFeePercentageSnapshot != null
+          ? Number(row.customerFeePercentageSnapshot)
+          : undefined,
   };
 }
 
@@ -101,6 +119,7 @@ export const customerMaintenanceTicketService = {
     description: string;
     entityType: string;
     entityId: number;
+    feeTypeId?: number;
   }): Promise<MaintenanceTicket> => {
     const res = await customerMaintenanceClient.post<
       ApiEnvelope<MaintenanceTicketDto>
@@ -110,6 +129,7 @@ export const customerMaintenanceTicketService = {
       description: body.description,
       entityType: body.entityType,
       entityId: body.entityId,
+      ...(body.feeTypeId != null ? { feeTypeId: body.feeTypeId } : {}),
     });
     return toTicket(res.data.data ?? {});
   },

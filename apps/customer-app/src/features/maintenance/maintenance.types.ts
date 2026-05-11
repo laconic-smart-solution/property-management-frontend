@@ -1,4 +1,8 @@
-export type MaintenanceTicketStatus = "PENDING" | "IN_PROGRESS" | "RESOLVED";
+export type MaintenanceTicketStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "IN_PROGRESS"
+  | "RESOLVED";
 
 export type MaintenanceTicket = {
   id: string;
@@ -11,4 +15,7 @@ export type MaintenanceTicket = {
   status: MaintenanceTicketStatus;
   submittedAt: string;
   updatedAt: string;
+  feeTypeId?: string;
+  feeTypeName?: string;
+  customerFeePercentageSnapshot?: number;
 };

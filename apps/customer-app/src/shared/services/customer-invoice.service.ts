@@ -1,5 +1,6 @@
 import axios from "axios";
 import { customerInvoiceClient } from "@customer-app/shared/api/customer-invoice-client";
+import { toTnntPageResult } from "@customer-app/shared/lib/cust-tnnt-page.utils";
 import {
   type CustomerInvoice,
   type CustomerInvoiceCheckoutResponse,
@@ -18,6 +19,7 @@ type TaxInvoiceDetailDto = {
   entityType?: string;
   entityId?: number;
   bookingId?: number;
+  maintenanceTicketId?: number;
   seller?: {
     companyName?: string;
     address?: string;
@@ -54,6 +56,8 @@ type TaxInvoiceDetailDto = {
   beforeVat?: number;
   vatAmount?: number;
   grandTotal?: number;
+  maintenanceTotalThb?: number;
+  adminPayThb?: number;
   remarks?: {
     withholdingTaxNoteTh?: string;
     withholdingTaxNoteEn?: string;
@@ -95,6 +99,11 @@ function mapDetailToCustomerInvoice(d: TaxInvoiceDetailDto): CustomerInvoice {
   if (id == null) {
     throw new Error("Tax invoice id missing");
   }
+  const maintenanceTicketId =
+    d.maintenanceTicketId ??
+    (d.entityType?.toUpperCase() === "MAINTENANCE_TICKET" && d.entityId != null
+      ? d.entityId
+      : undefined);
   return {
     id,
     createdAt: documentDate || nowIso(),
@@ -102,6 +111,7 @@ function mapDetailToCustomerInvoice(d: TaxInvoiceDetailDto): CustomerInvoice {
     invoiceNumber: d.document?.taxInvoiceNumber?.trim() ?? "",
     bookingId: d.bookingId ?? 0,
     bookingReference: d.document?.linkedBookingReference?.trim() ?? "",
+    maintenanceTicketId,
     authServerUserId: "",
     unitRef: "",
     bookingDate: documentDate,
@@ -178,6 +188,13 @@ function mapDetailToCustomerReceipt(
     doc?.documentTitleEn?.trim() ||
     doc?.documentTitleTh?.trim() ||
     undefined;
+  const maintTotal = d.maintenanceTotalThb;
+  const adminPay = d.adminPayThb;
+  const hasMaintSplit =
+    maintTotal != null &&
+    adminPay != null &&
+    Number.isFinite(maintTotal) &&
+    Number.isFinite(adminPay);
   return {
     ...inv,
     receiptPdfUrl: "",
@@ -193,15 +210,86 @@ function mapDetailToCustomerReceipt(
     remarksLines: collectRemarksLines(d.remarks),
     entityType: d.entityType?.trim(),
     entityId: d.entityId,
+    ...(hasMaintSplit
+      ? {
+          maintenanceTotalThb: maintTotal as number,
+          adminPayThb: adminPay as number,
+        }
+      : {}),
   };
 }
 
-async function getTaxInvoiceDetail(id: number): Promise<TaxInvoiceDetailDto> {
+async function getTaxInvoiceDetailMine(id: number): Promise<TaxInvoiceDetailDto> {
   const res = await customerInvoiceClient.get<
     InvoiceApiEnvelope<TaxInvoiceDetailDto>
-  >(`/billing/tax-invoices/${id}`);
+  >(`/billing/tax-invoices/mine/${id}`);
   return res.data.data;
 }
+
+export type CustomerTaxInvoiceListItem = {
+  id: number;
+  invoiceNumber: string;
+  documentDate: string;
+  status: CustomerInvoiceStatus;
+  amount: number;
+  currencyCode: string;
+  bookingReference: string;
+  /** Polymorphic link: MAINTENANCE_TICKET, CUSTOMER_BOOKING, etc. */
+  sourceEntityType?: string;
+  entityId?: number;
+};
+
+function mapListRowToCustomerItem(row: TaxInvoiceDetailDtoLikeList): CustomerTaxInvoiceListItem {
+  const id = row.id;
+  if (id == null) {
+    throw new Error("Invoice id missing");
+  }
+  const documentRaw = row.documentDate ?? row.document_date;
+  const documentDate =
+    typeof documentRaw === "string" && documentRaw.trim()
+      ? documentRaw
+      : "";
+  const entityTypeStr =
+    typeof row.entityType === "string"
+      ? row.entityType
+      : typeof row.entity_type === "string"
+        ? row.entity_type
+        : undefined;
+  return {
+    id,
+    invoiceNumber: row.taxInvoiceNumber?.trim() ?? "",
+    status: (row.status as CustomerInvoiceStatus) ?? "ISSUED",
+    amount:
+      typeof row.grandTotal === "number"
+        ? row.grandTotal
+        : typeof row.grand_total === "number"
+          ? row.grand_total
+          : 0,
+    currencyCode: DEFAULT_CURRENCY,
+    bookingReference:
+      row.linkedBookingReference?.trim() ?? row.linked_booking_reference?.trim() ?? "",
+    entityId: row.entityId ?? (typeof row.entity_id === "number" ? row.entity_id : undefined),
+    documentDate: documentDate || "",
+    sourceEntityType: entityTypeStr,
+  };
+}
+
+/** List row shape (camelCase/snake tolerant). */
+type TaxInvoiceDetailDtoLikeList = {
+  id?: number;
+  taxInvoiceNumber?: string;
+  documentDate?: string;
+  document_date?: string;
+  linkedBookingReference?: string;
+  linked_booking_reference?: string;
+  status?: string;
+  grandTotal?: number;
+  grand_total?: number;
+  entityType?: string;
+  entity_type?: string;
+  entityId?: number;
+  entity_id?: number;
+};
 
 /** `GET /api/v1/billing/tax-invoices/latest/by-booking/{bookingId}` */
 async function getLatestTaxInvoiceDetailByBooking(
@@ -210,6 +298,16 @@ async function getLatestTaxInvoiceDetailByBooking(
   const res = await customerInvoiceClient.get<
     InvoiceApiEnvelope<TaxInvoiceDetailDto>
   >(`/billing/tax-invoices/latest/by-booking/${bookingId}`);
+  return res.data.data;
+}
+
+/** `GET /api/v1/billing/tax-invoices/latest/by-maintenance-ticket/{ticketId}` */
+async function getLatestTaxInvoiceDetailByMaintenanceTicket(
+  ticketId: number,
+): Promise<TaxInvoiceDetailDto> {
+  const res = await customerInvoiceClient.get<
+    InvoiceApiEnvelope<TaxInvoiceDetailDto>
+  >(`/billing/tax-invoices/latest/by-maintenance-ticket/${ticketId}`);
   return res.data.data;
 }
 
@@ -271,6 +369,11 @@ function mapCheckoutApiData(
   };
 }
 
+/** Map full tax-invoice detail DTO to the compact customer invoice shape (incl. PayNi fields). */
+export function customerInvoiceFromTaxDetail(d: TaxInvoiceDetailDto): CustomerInvoice {
+  return mapDetailToCustomerInvoice(d);
+}
+
 export const customerInvoiceService = {
   /**
    * Latest tax invoice for the booking (`GET .../tax-invoices/latest/by-booking/{bookingId}`).
@@ -309,6 +412,73 @@ export const customerInvoiceService = {
   },
 
   /**
+   * Latest tax invoice for a maintenance request (`GET .../tax-invoices/latest/by-maintenance-ticket/{ticketId}`).
+   */
+  getMineByMaintenanceTicketId: async (
+    ticketId: number,
+  ): Promise<CustomerInvoice | undefined> => {
+    try {
+      const detail = await getLatestTaxInvoiceDetailByMaintenanceTicket(ticketId);
+      if (detail?.id == null) return undefined;
+      if (!isPostIssueTaxInvoiceStatus(detail.status)) return undefined;
+      return mapDetailToCustomerInvoice(detail);
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        return undefined;
+      }
+      throw error;
+    }
+  },
+
+  /** Paged invoices for the signed-in customer (`POST .../mine/pageable`). */
+  pageMine: async (body: {
+    pageNumber: number;
+    pageSize: number;
+    sortBy?: string;
+    sortOrder?: "ASC" | "DESC";
+    filter?: { entityType?: string };
+  }) => {
+    const res = await customerInvoiceClient.post<InvoiceApiEnvelope<unknown[]>>(
+      `/billing/tax-invoices/mine/pageable`,
+      {
+        pageNumber: body.pageNumber,
+        pageSize: body.pageSize,
+        sortBy: body.sortBy ?? "documentDate",
+        sortOrder: body.sortOrder ?? "DESC",
+        filter: body.filter,
+      },
+    );
+    const rawRows = Array.isArray(res.data.data) ? res.data.data : [];
+    const items = rawRows.map((r) =>
+      mapListRowToCustomerItem(r as TaxInvoiceDetailDtoLikeList),
+    );
+    return toTnntPageResult(items, res.data.meta, {
+      pageNumber: body.pageNumber,
+      pageSize: body.pageSize,
+    });
+  },
+
+  getMineDetailDto: async (invoiceId: number): Promise<TaxInvoiceDetailDto> => {
+    return getTaxInvoiceDetailMine(invoiceId);
+  },
+
+  getMyReceiptByMaintenanceTicketId: async (
+    ticketId: number,
+  ): Promise<CustomerPaymentReceipt | undefined> => {
+    try {
+      const detail = await getLatestTaxInvoiceDetailByMaintenanceTicket(ticketId);
+      if (detail?.id == null) return undefined;
+      if (detail.status !== "PAID") return undefined;
+      return mapDetailToCustomerReceipt(detail);
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        return undefined;
+      }
+      throw error;
+    }
+  },
+
+  /**
    * Payni checkout: `PATCH /api/v1/billing/tax-invoices/{taxInvoiceId}/checkout`
    * (see `InvcInvoiceCheckoutResponse` in api-docs: `transactionId`, `redirectUrl`).
    */
@@ -330,7 +500,7 @@ export const customerInvoiceService = {
       `/billing/tax-invoices/${invoiceId}/status`,
       { status: "PAID" },
     );
-    const detail = await getTaxInvoiceDetail(invoiceId);
+    const detail = await getTaxInvoiceDetailMine(invoiceId);
     return mapDetailToCustomerInvoice(detail);
   },
 };

@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Menu,
   MessageSquare,
+  Receipt,
   Search,
   User,
   Wrench,
@@ -125,6 +126,13 @@ function PrimaryNavMenus() {
                   description="View your leases and submit maintenance requests tied to each lease."
                 />
               </li>
+              <li>
+                <MegaLink
+                  to={orgHref("invoices")}
+                  title="Invoices"
+                  description="Tax invoices across bookings and maintenance — pay online when unpaid."
+                />
+              </li>
             </ul>
           </NavigationMenuContent>
         </NavigationMenuItem>
@@ -211,6 +219,7 @@ function MobileDrawer({
     { to: orgHref("explore/units"), label: "Spaces", icon: Search },
     { to: orgHref("bookings"), label: "Bookings", icon: CalendarDays },
     { to: orgHref("leases"), label: "Leases", icon: Wrench },
+    { to: orgHref("invoices"), label: "Invoices", icon: Receipt },
     { to: orgHref("messages"), label: "Messages", icon: MessageSquare },
     { to: orgHref("notifications"), label: "Notifications", icon: Bell },
     { to: orgHref("profile"), label: "Account", icon: User },
@@ -310,6 +319,9 @@ export function SiteHeader() {
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to={orgHref("leases")}>Leases</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to={orgHref("invoices")}>Invoices</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to={orgHref("profile/documents")}>Documents</Link>

@@ -23,6 +23,7 @@ import {
   formatTaxInvoiceEntitySummary,
   isTaxInvoiceEditableStatus,
   isTaxInvoiceEntityType,
+  TAX_INVOICE_ENTITY_FORM_OPTIONS,
   TAX_INVOICE_ENTITY_TYPE_LABEL,
   taxInvoiceEntityBadgeClass,
   type TaxInvoiceEntityType,
@@ -716,7 +717,7 @@ export function BillingInvoicesPage() {
       <PageHeader
         breadcrumbs={[{ label: "Billing & Payment" }]}
         title="Tax invoices"
-        description="Tax invoices linked to a customer booking or a service offer (entityType + entityId)."
+        description="Tax invoices linked to a customer booking, service offer, or maintenance request (entityType + entityId)."
       />
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
@@ -864,8 +865,11 @@ export function BillingInvoicesPage() {
             aria-label="Filter by invoice source"
           >
             <option value="all">All sources</option>
-            <option value="CUSTOMER_BOOKING">Customer booking</option>
-            <option value="SERVICE_OFFER">Service</option>
+            {TAX_INVOICE_ENTITY_FORM_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
           <span className="ml-3 text-sm text-muted-foreground">Status:</span>
           <select

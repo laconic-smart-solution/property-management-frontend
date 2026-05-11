@@ -114,6 +114,7 @@ export function InvoicePreview({
     beforeVat,
     vatAmount,
     grandTotal,
+    maintenanceBreakdown,
     remarks,
     signatures,
     templateRevision,
@@ -432,6 +433,38 @@ export function InvoicePreview({
             </tr>
           </tbody>
         </table>
+
+        {maintenanceBreakdown != null ? (
+          <table className="text-[10px] w-full sm:text-xs border-collapse border-x border-b border-black shrink-0">
+            <tbody>
+              <tr>
+                <td className="border-black border-x border-b px-2 sm:px-3 py-1 text-right w-[min(256px,45vw)]">
+                  รวมค่าซ่อมบำรุง / Total maintenance work (THB)
+                </td>
+                <td className="border-x border-black px-2 sm:px-3 py-1 text-right w-[100px] sm:w-24 bg-slate-100 font-mono">
+                  {formatThb(maintenanceBreakdown.totalMaintenanceThb)}
+                </td>
+              </tr>
+              <tr>
+                <td className="border-black border-x border-b px-2 sm:px-3 py-1 text-right">
+                  ส่วนที่องค์กรรับภาระ / Borne by management (THB)
+                </td>
+                <td className="border-x border-black px-2 sm:px-3 py-1 text-right bg-slate-100 font-mono">
+                  {formatThb(maintenanceBreakdown.adminPayThb)}
+                </td>
+              </tr>
+              <tr>
+                <td
+                  className="border-black border-x border-b px-2 sm:px-3 py-1.5 text-left text-[10px] italic opacity-90"
+                  colSpan={2}
+                >
+                  ยอดเรียกเก็บลูกค้าตาม &quot;Grand Total&quot; ด้านบน / Amount due from customer is the
+                  grand total above.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        ) : null}
 
         {/* Remarks, booking, template & signature block — same width as summary, 3 implied columns via colSpan */}
         <table className="w-full text-[10px] sm:text-xs border-collapse border border-black border-t-0">

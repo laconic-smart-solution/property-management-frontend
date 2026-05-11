@@ -43,8 +43,8 @@ export type TaxInvoiceListPageableBody = {
   sortOrder?: "ASC" | "DESC";
   filter?: {
     organizationId?: number;
-    /** Polymorphic source filter — `CUSTOMER_BOOKING` or `SERVICE_OFFER`. */
-    entityType?: "CUSTOMER_BOOKING" | "SERVICE_OFFER";
+    /** Polymorphic source filter — Lily `InvcTaxInvoiceEntityType` values. */
+    entityType?: "CUSTOMER_BOOKING" | "SERVICE_OFFER" | "MAINTENANCE_TICKET";
     entityId?: number;
     status?: string;
     taxInvoiceNumber?: string;
@@ -123,6 +123,8 @@ export type TaxInvoiceDetail = {
   beforeVat: number | string | null;
   vatAmount: number | string | null;
   grandTotal: number | string | null;
+  maintenanceTotalThb?: number | string | null;
+  adminPayThb?: number | string | null;
   remarks: {
     withholdingTaxNoteTh?: string | null;
     withholdingTaxNoteEn?: string | null;

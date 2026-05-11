@@ -5,7 +5,15 @@ export type CustomerNotificationStatus =
   | "DELIVERED"
   | "PENDING"
   | "FAILED";
-export type CustomerNotificationType = "BOOKING_STATUS" | "ANNOUNCEMENT";
+export type CustomerNotificationType =
+  | "BOOKING_STATUS"
+  | "ANNOUNCEMENT"
+  | "BOOKING"
+  | "INVOICE"
+  | "MAINTENANCE"
+  | "INFO"
+  | "SUCCESS"
+  | string;
 export type CustomerNotificationSortOrder = "ASC" | "DESC";
 
 export type CustomerNotification = {
