@@ -11,6 +11,7 @@ import {
   type LoginFormValues,
 } from "../schemas/login-form.schema";
 import { useRouteOrganizationCode } from "../hooks/useRouteOrganizationCode";
+import { orgScopedAuthSegment } from "../lib/auth-path";
 
 export function LoginPage() {
   const join = useAuthJoinPath();
@@ -92,7 +93,7 @@ export function LoginPage() {
                 className="w-full"
                 asChild
               >
-                <Link to={join(`/${routeOrgCode}/sign-up`)}>
+                <Link to={join(orgScopedAuthSegment(routeOrgCode, "sign-up"))}>
                   Create account
                 </Link>
               </Button>

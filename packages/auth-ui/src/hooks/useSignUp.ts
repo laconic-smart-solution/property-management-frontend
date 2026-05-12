@@ -7,6 +7,7 @@ import {
   useAuthSignUpMutation,
 } from "../shared/queries/auth.query";
 import { useRouteOrganizationCode } from "./useRouteOrganizationCode";
+import { orgScopedAuthSegment } from "../lib/auth-path";
 
 export function useSignUp() {
   const navigate = useNavigate();
@@ -20,7 +21,7 @@ export function useSignUp() {
     try {
       await signUpMutation.mutateAsync(payload);
       navigate(
-        `${join(`/${routeOrgCode}/verify-otp`)}?email=${encodeURIComponent(payload.loginEmail)}`,
+        `${join(orgScopedAuthSegment(routeOrgCode, "verify-otp"))}?email=${encodeURIComponent(payload.loginEmail)}`,
       );
     } catch (e: unknown) {
       setError(getAuthErrorMessage(e, "Sign up failed. Please try again."));
