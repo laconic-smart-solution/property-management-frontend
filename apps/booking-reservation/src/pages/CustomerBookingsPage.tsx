@@ -21,9 +21,10 @@ import {
   showToast,
   cn,
 } from "@repo/ui";
-import { CheckCircle2, Eye, MoreHorizontal, RefreshCw, Search, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, MoreHorizontal, Pencil, Plus, RefreshCw, Search, XCircle } from "lucide-react";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import { canAdminEditCustomerBookingStatus } from "../shared/lib/admin-customer-booking-edit";
 import { bookingService } from "../shared/services/booking.service";
 import type {
   CustomerBooking,
@@ -269,8 +270,8 @@ export function CustomerBookingsPage() {
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-3 rounded-lg border border-stone-200 bg-stone-50/50 px-3 py-2 md:flex-row md:items-center">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-3 rounded-lg border border-stone-200 bg-stone-50/50 px-3 py-2 md:flex-row md:items-center md:flex-wrap">
+        <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
           <input
             value={query}
@@ -291,6 +292,12 @@ export function CustomerBookingsPage() {
           <option value="REJECTED">Rejected</option>
           <option value="CANCELLED">Cancelled</option>
         </select>
+        <Button variant="default" size="sm" className="shrink-0 md:ml-auto" asChild>
+          <Link to="/bookings/customer-bookings/new">
+            <Plus className="size-4" />
+            New booking
+          </Link>
+        </Button>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
@@ -365,6 +372,14 @@ export function CustomerBookingsPage() {
                             View detail
                           </Link>
                         </DropdownMenuItem>
+                        {canAdminEditCustomerBookingStatus(r.status) ? (
+                          <DropdownMenuItem asChild>
+                            <Link to={`/bookings/customer-bookings/${r.id}/edit`}>
+                              <Pencil className="size-4" />
+                              Edit booking
+                            </Link>
+                          </DropdownMenuItem>
+                        ) : null}
                         <DropdownMenuItem onSelect={() => openStatusModal(r)}>
                           <RefreshCw className="size-4" />
                           Change status

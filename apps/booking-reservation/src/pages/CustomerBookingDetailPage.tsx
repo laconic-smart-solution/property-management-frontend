@@ -19,13 +19,14 @@ import {
   cn,
   showToast,
 } from "@repo/ui";
-import { Building2, FileText, UserRound } from "lucide-react";
+import { Building2, FileText, Pencil, UserRound } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { getBookingTaxInvoices, type TaxInvoiceListItem } from "../shared/api/lily-tax-invoice-api";
 import { bookingService } from "../shared/services/booking.service";
 import type { CustomerBooking, CustomerBookingStatus } from "../shared/types/booking.types";
+import { canAdminEditCustomerBookingStatus } from "../shared/lib/admin-customer-booking-edit";
 
 const CUSTOMER_BOOKING_STATUS_OPTIONS: CustomerBookingStatus[] = [
   "PENDING_APPROVAL",
@@ -199,6 +200,14 @@ export function CustomerBookingDetailPage() {
           <Button variant="outline" size="sm" asChild>
             <Link to="/bookings/customer-bookings">Back</Link>
           </Button>
+          {canAdminEditCustomerBookingStatus(booking.status) ? (
+            <Button variant="default" size="sm" asChild>
+              <Link to={`/bookings/customer-bookings/${booking.id}/edit`}>
+                <Pencil className="size-3.5" />
+                Edit booking
+              </Link>
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="outline"

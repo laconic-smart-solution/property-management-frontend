@@ -5422,6 +5422,25 @@
           },
           "code": {
             "type": "string"
+          },
+          "companyTaxId": {
+            "type": "string",
+            "maxLength": 13,
+            "pattern": "^$|^[0-9]{13}$",
+            "nullable": true,
+            "description": "Company tax ID: exactly 13 digits when provided"
+          },
+          "registeredAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -6694,6 +6713,28 @@
           "code": {
             "type": "string",
             "minLength": 1
+          },
+          "companyTaxId": {
+            "type": "string",
+            "maxLength": 13,
+            "pattern": "^$|^[0-9]{13}$",
+            "nullable": true,
+            "description": "Company tax ID: exactly 13 digits when provided"
+          },
+          "registeredAddress": {
+            "type": "string",
+            "maxLength": 2000,
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "maxLength": 50,
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "maxLength": 320,
+            "nullable": true
           }
         },
         "required": ["code", "name"]
@@ -9164,6 +9205,28 @@
           "code": {
             "type": "string",
             "minLength": 1
+          },
+          "companyTaxId": {
+            "type": "string",
+            "maxLength": 13,
+            "pattern": "^$|^[0-9]{13}$",
+            "nullable": true,
+            "description": "Company tax ID: exactly 13 digits when provided"
+          },
+          "registeredAddress": {
+            "type": "string",
+            "maxLength": 2000,
+            "nullable": true
+          },
+          "contactPhone": {
+            "type": "string",
+            "maxLength": 50,
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "maxLength": 320,
+            "nullable": true
           },
           "moduleIds": {
             "type": "array",

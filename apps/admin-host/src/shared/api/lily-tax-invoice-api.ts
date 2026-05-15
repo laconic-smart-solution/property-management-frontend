@@ -205,6 +205,46 @@ export async function postTaxInvoiceImageNote(
   return payload.data;
 }
 
+export type UpdateTaxInvoiceImageNoteBody = {
+  imageUrl?: string;
+  note?: string;
+};
+
+/**
+ * `PUT /api/v1/billing/tax-invoices/{taxInvoiceId}/image-notes/{id}` — partial update; omit a field to leave it unchanged. Use `imageUrl: ""` to clear the image.
+ */
+export async function putTaxInvoiceImageNote(
+  taxInvoiceId: number,
+  rowId: number,
+  body: UpdateTaxInvoiceImageNoteBody,
+): Promise<TaxInvoiceImageNote> {
+  const res = await lilyBillingClient.put<LilyBillingApiResponse<TaxInvoiceImageNote>>(
+    `/tax-invoices/${taxInvoiceId}/image-notes/${rowId}`,
+    body,
+  );
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to update payment proof");
+  }
+  return payload.data;
+}
+
+/**
+ * `DELETE /api/v1/billing/tax-invoices/{taxInvoiceId}/image-notes/{id}` — soft-delete (`is_enable = 0`).
+ */
+export async function deleteTaxInvoiceImageNote(
+  taxInvoiceId: number,
+  rowId: number,
+): Promise<void> {
+  const res = await lilyBillingClient.delete<LilyBillingApiResponse<unknown>>(
+    `/tax-invoices/${taxInvoiceId}/image-notes/${rowId}`,
+  );
+  const payload = res.data;
+  if (!payload.success) {
+    throw new Error(payload.message || "Failed to delete payment proof");
+  }
+}
+
 /**
  * `POST /api/v1/billing/tax-invoices/pageable` (Lily).
  */

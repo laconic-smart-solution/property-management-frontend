@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -45,6 +46,7 @@ import {
   PenLine,
   UserRound,
 } from "lucide-react";
+import { readOrganizationIdFromCookie } from "@repo/auth-shared";
 import { PageHeader } from "@/components/shell/PageHeader";
 import {
   InvoicePreview,
@@ -59,6 +61,8 @@ import {
   normalizeLilyImageFileUrl,
   uploadLilyImageFile,
 } from "@/shared/api/lily-image-client";
+import { organizationService } from "@/shared/services/organization.service";
+import type { OrganizationDto } from "@/shared/types/organization.types";
 import { getTaxInvoiceFormDefaults } from "./tax-invoice-form.defaults";
 import {
   INVOICE_UNIT_OPTIONS,
@@ -71,6 +75,7 @@ import {
   mergeTaxInvoicePrefill,
   type TaxInvoicePrefillPayload,
 } from "./tax-invoice-prefill";
+import { mergeOrganizationSellerProfile } from "./tax-invoice-org-seller";
 import {
   computeTaxInvoiceTotals,
   lineAmount,
@@ -135,6 +140,9 @@ export function TaxInvoiceFormPage({
   const [editDetail, setEditDetail] = useState<TaxInvoiceDetail | null>(null);
   const [editLoadError, setEditLoadError] = useState<string | null>(null);
   const [editLoading, setEditLoading] = useState(false);
+  const [orgSellerProfile, setOrgSellerProfile] = useState<OrganizationDto | null>(
+    null,
+  );
 
   const [accordionOpen, setAccordionOpen] = useState<string[]>(() => [
     "seller",
@@ -198,6 +206,31 @@ export function TaxInvoiceFormPage({
       cancelled = true;
     };
   }, [draftIdFromUrl]);
+
+  useEffect(() => {
+    if (editDetail != null || draftIdFromUrl != null) {
+      setOrgSellerProfile(null);
+      return;
+    }
+    const raw = readOrganizationIdFromCookie();
+    const id = raw ? Number(raw) : NaN;
+    if (!Number.isFinite(id) || id <= 0) {
+      setOrgSellerProfile(null);
+      return;
+    }
+    let cancelled = false;
+    void organizationService
+      .getById(id)
+      .then((o) => {
+        if (!cancelled) setOrgSellerProfile(o);
+      })
+      .catch(() => {
+        if (!cancelled) setOrgSellerProfile(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [editDetail, draftIdFromUrl]);
 
   useEffect(() => {
     const id = prefillPayload?.existingTaxInvoiceDraftId;
@@ -302,11 +335,15 @@ export function TaxInvoiceFormPage({
     const merged = prefillPayload
       ? mergeTaxInvoicePrefill(base, prefillPayload)
       : base;
-    return applyLockedDocumentTitles(merged, documentKindProp);
+    const withOrg = orgSellerProfile
+      ? mergeOrganizationSellerProfile(merged, orgSellerProfile)
+      : merged;
+    return applyLockedDocumentTitles(withOrg, documentKindProp);
   }, [
     editDetail,
     entityContextKey,
     prefillPayload,
+    orgSellerProfile,
     resolvedSource,
     searchParams,
     documentKindProp,
@@ -784,6 +821,8 @@ export function TaxInvoiceFormPage({
     setIssueDraftId(null);
   }, []);
 
+  const invoiceFormRef = useRef<HTMLFormElement>(null);
+
   if (draftIdFromUrl != null && editLoading) {
     return (
       <div className="space-y-6">
@@ -815,41 +854,74 @@ export function TaxInvoiceFormPage({
 
   return (
     <div className="space-y-6 h-full">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeader
-          breadcrumbs={[
-            { label: "Billing & Payment" },
-            {
-              label: isEditingExisting
-                ? resolvedDocumentKind === "receipt"
-                  ? "Edit receipt"
-                  : "Edit tax invoice"
-                : resolvedDocumentKind === "receipt"
-                  ? "Create receipt"
-                  : "Create tax invoice",
-            },
-          ]}
-          title={
-            isEditingExisting
+      <PageHeader
+        breadcrumbs={[
+          { label: "Billing & Payment" },
+          {
+            label: isEditingExisting
               ? resolvedDocumentKind === "receipt"
-                ? "Edit invoice & receipt"
+                ? "Edit receipt"
                 : "Edit tax invoice"
               : resolvedDocumentKind === "receipt"
-                ? "New invoice & receipt"
-                : "New tax invoice"
-          }
-          description={
-            isEditingExisting
-              ? isIssuedInvoice
-                ? `Lily document #${editDetail.id} is issued. Use View detail for the read-only document page, or update the draft and save.`
-                : `Updating Lily document #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
-              : "Thai B2B/B2C template with a live preview. Click areas on the preview to jump to the matching fields. Save anytime as a Lily draft."
-          }
-        />
-        <Button variant="outline" asChild className="shrink-0">
-          <Link to="/billing">Back to invoices</Link>
-        </Button>
-      </div>
+                ? "Create receipt"
+                : "Create tax invoice",
+          },
+        ]}
+        title={
+          isEditingExisting
+            ? resolvedDocumentKind === "receipt"
+              ? "Edit invoice & receipt"
+              : "Edit tax invoice"
+            : resolvedDocumentKind === "receipt"
+              ? "New invoice & receipt"
+              : "New tax invoice"
+        }
+        description={
+          isEditingExisting
+            ? isIssuedInvoice
+              ? `Lily document #${editDetail.id} is issued. Use View detail for the read-only document page, or update the draft and save.`
+              : `Updating Lily document #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
+            : "Thai B2B/B2C template with a live preview. Click areas on the preview to jump to the matching fields. Save anytime as a Lily draft."
+        }
+        actions={
+          <>
+            <Button variant="outline" asChild className="shrink-0">
+              <Link to="/billing">Back to invoices</Link>
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="shrink-0"
+              disabled={savingDraft}
+              onClick={() => void onSaveDraft()}
+            >
+              {savingDraft
+                ? "Saving…"
+                : savedDraftId
+                  ? "Update draft"
+                  : "Save draft"}
+            </Button>
+            {isIssuedInvoice && taxInvoiceDetailHref ? (
+              <Button
+                type="button"
+                asChild
+                className="shrink-0 bg-[#D49A42] text-white hover:bg-[#b8822f]"
+              >
+                <Link to={taxInvoiceDetailHref}>View detail</Link>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                disabled={submitDisabled}
+                className="shrink-0 bg-[#D49A42] text-white hover:bg-[#b8822f]"
+                onClick={() => invoiceFormRef.current?.requestSubmit()}
+              >
+                {formState.isSubmitting ? "Saving draft…" : "Review & issue"}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {editDetail ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
@@ -918,7 +990,12 @@ export function TaxInvoiceFormPage({
       <div className="grid gap-6 xl:grid-cols-[minmax(260px,360px)_minmax(0,1fr)] xl:items-start xl:gap-8">
         <ScrollArea className="h-[calc(100vh-6.5rem)]">
           <Form {...form}>
-            <form className="space-y-6" onSubmit={handleFormSubmit} noValidate>
+            <form
+              ref={invoiceFormRef}
+              className="space-y-6"
+              onSubmit={handleFormSubmit}
+              noValidate
+            >
               <Accordion
                 type="multiple"
                 value={accordionOpen}

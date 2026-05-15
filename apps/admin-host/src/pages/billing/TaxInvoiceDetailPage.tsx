@@ -9,10 +9,12 @@ import {
   type TaxInvoiceStatusValue,
   TAX_INVOICE_STATUS_DESCRIPTIONS,
   TAX_INVOICE_STATUS_OPTIONS,
+  deleteTaxInvoiceImageNote,
   getTaxInvoiceById,
   getTaxInvoiceImageNotes,
   patchTaxInvoiceStatus,
   postTaxInvoiceImageNote,
+  putTaxInvoiceImageNote,
 } from "@/shared/api/lily-tax-invoice-api";
 import { uploadLilyImageFile } from "@/shared/api/lily-image-client";
 import { PaymentProofImage } from "@/pages/billing/PaymentProofImage";
@@ -33,6 +35,7 @@ import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.sche
 import {
   Button,
   cn,
+  ConfirmAlertModal,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -40,6 +43,7 @@ import {
   DialogHeader,
   DialogTitle,
   Form,
+  FormCheckbox,
   FormImageInput,
   FormTextarea,
   Label,
@@ -52,8 +56,9 @@ import {
   TabsList,
   TabsTrigger,
   useForm,
+  useWatch,
 } from "@repo/ui";
-import { ArrowLeft, Loader2, Pencil } from "lucide-react";
+import { ArrowLeft, Loader2, Pencil, Trash2 } from "lucide-react";
 
 function statusBadgeClass(status: string | null | undefined) {
   const s = status ?? "";
@@ -116,53 +121,304 @@ const manualPaymentFormSchema = z
 type ManualPaymentFormValues = z.infer<typeof manualPaymentFormSchema>;
 
 function canRecordManualPayment(status: string | null | undefined): boolean {
-  const s = status ?? "";
-  return s === "ISSUED" || s === "OVERDUE" || s === "PENDING";
+  const s = (status ?? "").trim().toUpperCase();
+  return s === "ISSUED" || s === "OVERDUE" || s === "PENDING" || s === "PAID";
 }
 
-function ManualPaymentProofList({ rows }: { rows: TaxInvoiceImageNote[] }) {
+const editPaymentProofSchema = z.object({
+  file: z.instanceof(File).nullable(),
+  note: z.string().optional(),
+  removeImage: z.boolean(),
+});
+
+type EditPaymentProofFormValues = z.infer<typeof editPaymentProofSchema>;
+
+function EditPaymentProofDialog({
+  open,
+  onOpenChange,
+  taxInvoiceId,
+  row,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  taxInvoiceId: number;
+  row: TaxInvoiceImageNote | null;
+  onSaved: () => Promise<void>;
+}) {
+  const form = useForm<EditPaymentProofFormValues>({
+    resolver: zodResolver(editPaymentProofSchema),
+    defaultValues: {
+      file: null,
+      note: "",
+      removeImage: false,
+    },
+  });
+  const [pending, setPending] = useState(false);
+  const removeImage = useWatch({ control: form.control, name: "removeImage" });
+  const hadImage = Boolean(row?.imageUrl?.trim());
+
+  useEffect(() => {
+    if (open && row) {
+      form.reset({
+        file: null,
+        note: row.note ?? "",
+        removeImage: false,
+      });
+    }
+  }, [open, row, form]);
+
+  useEffect(() => {
+    if (removeImage) {
+      form.setValue("file", null, { shouldValidate: false });
+    }
+  }, [removeImage, form]);
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      form.reset({ file: null, note: "", removeImage: false });
+    }
+    onOpenChange(next);
+  };
+
+  return (
+    <Dialog open={open && row != null} onOpenChange={handleOpenChange}>
+      <DialogContent className="max-h-[min(90vh,640px)] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit payment proof</DialogTitle>
+          <DialogDescription>
+            Update the transfer slip image and/or note. You must keep at least
+            one of them.
+          </DialogDescription>
+        </DialogHeader>
+        {row ? (
+          <Form {...form}>
+            <form
+              className="space-y-3"
+              onSubmit={form.handleSubmit(async (data) => {
+                const noteTrim = (data.note ?? "").trim();
+                const willHaveImage =
+                  data.file != null || (hadImage && !data.removeImage);
+                if (!noteTrim && !willHaveImage) {
+                  form.setError("note", {
+                    message: "Keep at least a note or an image.",
+                  });
+                  return;
+                }
+                setPending(true);
+                try {
+                  const body: { imageUrl?: string; note: string } = {
+                    note: noteTrim,
+                  };
+                  if (data.file) {
+                    body.imageUrl = await uploadLilyImageFile(
+                      data.file,
+                      "tax-invoice-payments",
+                    );
+                  } else if (data.removeImage && hadImage) {
+                    body.imageUrl = "";
+                  }
+                  await putTaxInvoiceImageNote(taxInvoiceId, row.id, body);
+                  showToast.success({ title: "Payment proof updated" });
+                  handleOpenChange(false);
+                  await onSaved();
+                } catch (e: unknown) {
+                  showToast.error({
+                    title: "Could not update",
+                    description: axiosErrorMessage(e, "Request failed"),
+                  });
+                } finally {
+                  setPending(false);
+                }
+              })}
+            >
+              {hadImage && !removeImage ? (
+                <div className="space-y-1">
+                  <Label className="text-xs text-stone-600">Current image</Label>
+                  <div className="overflow-hidden rounded-md border border-stone-200 bg-stone-50">
+                    <PaymentProofImage
+                      imageUrl={row.imageUrl!}
+                      className="block max-h-40 w-full object-contain"
+                    />
+                  </div>
+                </div>
+              ) : null}
+              {hadImage ? (
+                <FormCheckbox
+                  form={form}
+                  name="removeImage"
+                  label="Remove current image"
+                  disabled={pending}
+                />
+              ) : null}
+              <FormImageInput
+                form={form}
+                name="file"
+                label={
+                  hadImage && !removeImage
+                    ? "Replace with new image (optional)"
+                    : "Transfer slip (image)"
+                }
+                disabled={pending || removeImage}
+              />
+              <FormTextarea
+                form={form}
+                name="note"
+                label="Note"
+                disabled={pending}
+              />
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => handleOpenChange(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={pending}>
+                  {pending ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Saving…
+                    </>
+                  ) : (
+                    "Save changes"
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ManualPaymentProofList({
+  taxInvoiceId,
+  rows,
+  onRefresh,
+}: {
+  taxInvoiceId: number;
+  rows: TaxInvoiceImageNote[];
+  onRefresh: () => Promise<void>;
+}) {
+  const [editing, setEditing] = useState<TaxInvoiceImageNote | null>(null);
+  const [deleting, setDeleting] = useState<TaxInvoiceImageNote | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+
   if (rows.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-stone-200 bg-stone-50/50 px-3 py-4 text-center text-sm text-stone-500">
-        No payment proof recorded yet. Use the &quot;Record payment&quot; tab to
-        add a transfer slip or note.
+        No payment proof recorded yet. Use the &quot;Record payment&quot; tab
+        to add a transfer slip or note.
       </p>
     );
   }
   return (
-    <ul className="space-y-3">
-      {rows.map((row) => (
-        <li
-          key={row.id}
-          className="overflow-hidden rounded-lg border border-stone-200 bg-stone-50/80"
-        >
-          {row.imageUrl?.trim() ? (
-            <PaymentProofImage
-              imageUrl={row.imageUrl}
-              className="block border-b border-stone-200 bg-white"
-            />
-          ) : null}
-          {row.note?.trim() ? (
-            <p className="p-2 text-xs text-stone-800 whitespace-pre-wrap">
-              {row.note}
-            </p>
-          ) : null}
-          {row.createdAt ? (
-            <p className="px-2 pb-2 text-[10px] text-stone-500">
-              {formatIsoInstant(row.createdAt)}
-            </p>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="space-y-3">
+        {rows.map((row) => (
+          <li
+            key={row.id}
+            className="overflow-hidden rounded-lg border border-stone-200 bg-stone-50/80"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-stone-200/80 bg-stone-100/80 px-2 py-1.5">
+              <span className="text-[10px] font-medium uppercase tracking-wide text-stone-500">
+                Proof
+              </span>
+              <div className="flex items-center gap-0.5">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-8"
+                  aria-label="Edit payment proof"
+                  onClick={() => setEditing(row)}
+                >
+                  <Pencil className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-8 text-destructive hover:text-destructive"
+                  aria-label="Delete payment proof"
+                  onClick={() => setDeleting(row)}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            </div>
+            {row.imageUrl?.trim() ? (
+              <PaymentProofImage
+                imageUrl={row.imageUrl}
+                className="block border-b border-stone-200 bg-white"
+              />
+            ) : null}
+            {row.note?.trim() ? (
+              <p className="p-2 text-xs text-stone-800 whitespace-pre-wrap">
+                {row.note}
+              </p>
+            ) : null}
+            {row.createdAt ? (
+              <p className="px-2 pb-2 text-[10px] text-stone-500">
+                {formatIsoInstant(row.createdAt)}
+              </p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <EditPaymentProofDialog
+        open={editing != null}
+        onOpenChange={(o) => {
+          if (!o) setEditing(null);
+        }}
+        taxInvoiceId={taxInvoiceId}
+        row={editing}
+        onSaved={onRefresh}
+      />
+      <ConfirmAlertModal
+        open={deleting != null}
+        onOpenChange={(o) => {
+          if (!o) setDeleting(null);
+        }}
+        title="Remove this payment proof?"
+        description="It will be removed from the list (soft delete)."
+        confirmLabel="Delete"
+        destructive
+        pending={deletePending}
+        onConfirm={async () => {
+          if (!deleting) return;
+          setDeletePending(true);
+          try {
+            await deleteTaxInvoiceImageNote(taxInvoiceId, deleting.id);
+            showToast.success({ title: "Payment proof removed" });
+            setDeleting(null);
+            await onRefresh();
+          } catch (e: unknown) {
+            showToast.error({
+              title: "Could not delete",
+              description: axiosErrorMessage(e, "Request failed"),
+            });
+            throw e;
+          } finally {
+            setDeletePending(false);
+          }
+        }}
+      />
+    </>
   );
 }
 
 function TaxInvoiceManualPaymentForm({
   taxInvoiceId,
+  invoiceStatus,
   onDone,
 }: {
   taxInvoiceId: number;
+  invoiceStatus: string | null | undefined;
   onDone: () => Promise<void>;
 }) {
   const form = useForm<ManualPaymentFormValues>({
@@ -170,6 +426,7 @@ function TaxInvoiceManualPaymentForm({
     defaultValues: { file: null, note: "" },
   });
   const [pending, setPending] = useState(false);
+  const statusUpper = (invoiceStatus ?? "").trim().toUpperCase();
 
   return (
     <Form {...form}>
@@ -187,11 +444,21 @@ function TaxInvoiceManualPaymentForm({
             }
             const note = data.note?.trim() || undefined;
             await postTaxInvoiceImageNote(taxInvoiceId, { imageUrl, note });
-            await patchTaxInvoiceStatus(taxInvoiceId, "PENDING");
-            showToast.success({
-              title: "Manual payment recorded",
-              description: "Invoice status is now PENDING for review.",
-            });
+            if (statusUpper !== "PAID") {
+              await patchTaxInvoiceStatus(taxInvoiceId, "PENDING");
+            }
+            showToast.success(
+              statusUpper === "PAID"
+                ? {
+                    title: "Payment proof added",
+                    description:
+                      "Additional proof is saved. Invoice status stays PAID.",
+                  }
+                : {
+                    title: "Manual payment recorded",
+                    description: "Invoice status is now PENDING for review.",
+                  },
+            );
             form.reset({ file: null, note: "" });
             await onDone();
           } catch (e: unknown) {
@@ -502,16 +769,22 @@ export function TaxInvoiceDetailPage() {
                 </TabsList>
                 <TabsContent value="record" className="mt-3 space-y-2">
                   <p className="text-xs text-stone-500">
-                    Upload a transfer slip (drag-and-drop or click) and/or a
-                    note. Status becomes PENDING for review.
+                    {detail.status?.trim().toUpperCase() === "PAID"
+                      ? "Upload another transfer slip or add a note. The invoice stays PAID."
+                      : "Upload a transfer slip (drag-and-drop or click) and/or a note. Status becomes PENDING for review."}
                   </p>
                   <TaxInvoiceManualPaymentForm
                     taxInvoiceId={detail.id}
+                    invoiceStatus={detail.status}
                     onDone={refreshAfterManual}
                   />
                 </TabsContent>
                 <TabsContent value="proof" className="mt-3">
-                  <ManualPaymentProofList rows={imageNotes} />
+                  <ManualPaymentProofList
+                    taxInvoiceId={detail.id}
+                    rows={imageNotes}
+                    onRefresh={refreshAfterManual}
+                  />
                 </TabsContent>
               </Tabs>
             </div>
@@ -520,7 +793,11 @@ export function TaxInvoiceDetailPage() {
               <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">
                 Manual payment proof
               </div>
-              <ManualPaymentProofList rows={imageNotes} />
+              <ManualPaymentProofList
+                taxInvoiceId={detail.id}
+                rows={imageNotes}
+                onRefresh={refreshAfterManual}
+              />
             </div>
           ) : null}
         </aside>

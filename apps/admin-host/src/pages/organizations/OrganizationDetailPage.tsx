@@ -16,6 +16,7 @@ import {
   Label,
   showToast,
   Skeleton,
+  Textarea,
 } from "@repo/ui";
 import { Pencil, Trash2, Layers, RefreshCw, Package } from "lucide-react";
 import {
@@ -29,6 +30,11 @@ import type { RbacModuleDto } from "@/shared/types/rbac-module.types";
 import { organizationService } from "@/shared/services/organization.service";
 import { organizationModuleService } from "@/shared/services/organization-module.service";
 import { emitOrganizationsDirectoryChanged } from "@/lib/admin-organizations-changed";
+import {
+  companyTaxIdDigitsOnly,
+  companyTaxIdFieldError,
+  companyTaxIdForApi,
+} from "@/lib/organization-company-tax-id";
 
 function parseOrgId(param: string | undefined): number | undefined {
   if (param == null || param === "") return undefined;
@@ -72,13 +78,25 @@ function selectedFromModules(modules: RbacModuleDto[]): Set<number> {
   return s;
 }
 
-function MetaRow({ label, value }: { label: string; value: string }) {
+function MetaRow({
+  label,
+  value,
+  valueClassName,
+}: {
+  label: string;
+  value: string;
+  valueClassName?: string;
+}) {
   return (
     <div className="border-b border-stone-100 py-2.5 last:border-b-0">
       <dt className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
         {label}
       </dt>
-      <dd className="mt-0.5 text-sm font-medium text-stone-900">{value}</dd>
+      <dd
+        className={`mt-0.5 text-sm font-medium text-stone-900 ${valueClassName ?? ""}`}
+      >
+        {value}
+      </dd>
     </div>
   );
 }
@@ -126,6 +144,10 @@ export function OrganizationDetailPage() {
   const [editing, setEditing] = useState(false);
   const [formName, setFormName] = useState("");
   const [formCode, setFormCode] = useState("");
+  const [formCompanyTaxId, setFormCompanyTaxId] = useState("");
+  const [formRegisteredAddress, setFormRegisteredAddress] = useState("");
+  const [formContactPhone, setFormContactPhone] = useState("");
+  const [formContactEmail, setFormContactEmail] = useState("");
   const [removeOpen, setRemoveOpen] = useState(false);
   const [moduleSearchDraft, setModuleSearchDraft] = useState("");
   const [moduleSearch, setModuleSearch] = useState("");
@@ -169,11 +191,21 @@ export function OrganizationDetailPage() {
     if (!org || editing) return;
     setFormName(org.name);
     setFormCode(org.code ?? "");
+    setFormCompanyTaxId(companyTaxIdDigitsOnly(org.companyTaxId));
+    setFormRegisteredAddress(org.registeredAddress?.trim() ?? "");
+    setFormContactPhone(org.contactPhone?.trim() ?? "");
+    setFormContactEmail(org.contactEmail?.trim() ?? "");
   }, [org, editing]);
 
   const updateOrgMutation = useMutation({
-    mutationFn: (body: { name: string; code: string }) =>
-      organizationService.update(orgId!, body),
+    mutationFn: (body: {
+      name: string;
+      code: string;
+      companyTaxId: string | null;
+      registeredAddress: string | null;
+      contactPhone: string | null;
+      contactEmail: string | null;
+    }) => organizationService.update(orgId!, body),
     onSuccess: (updated: OrganizationDto) => {
       if (orgId != null) queryClient.setQueryData(qkOrg(orgId), updated);
       showToast.success({ title: "Organization updated" });
@@ -241,7 +273,19 @@ export function OrganizationDetailPage() {
       showToast.error({ title: "Code is required" });
       return;
     }
-    updateOrgMutation.mutate({ name, code });
+    const taxErr = companyTaxIdFieldError(formCompanyTaxId);
+    if (taxErr) {
+      showToast.error({ title: taxErr });
+      return;
+    }
+    updateOrgMutation.mutate({
+      name,
+      code,
+      companyTaxId: companyTaxIdForApi(formCompanyTaxId),
+      registeredAddress: formRegisteredAddress.trim() || null,
+      contactPhone: formContactPhone.trim() || null,
+      contactEmail: formContactEmail.trim() || null,
+    });
   };
 
   const onSaveModules = () => {
@@ -378,6 +422,60 @@ export function OrganizationDetailPage() {
                     autoComplete="off"
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-detail-tax-id">Company tax ID</Label>
+                  <p className="text-xs text-stone-500">
+                    Optional. When set, exactly 13 digits (e.g. Thai corporate tax ID).
+                  </p>
+                  <Input
+                    id="org-detail-tax-id"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="13 digits"
+                    maxLength={13}
+                    value={formCompanyTaxId}
+                    onChange={(e) =>
+                      setFormCompanyTaxId(
+                        e.target.value.replace(/\D/g, "").slice(0, 13),
+                      )
+                    }
+                    className="h-11"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-detail-address">Registered address</Label>
+                  <Textarea
+                    id="org-detail-address"
+                    value={formRegisteredAddress}
+                    onChange={(e) => setFormRegisteredAddress(e.target.value)}
+                    rows={3}
+                    className="min-h-0 resize-y"
+                  />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="org-detail-phone">Contact phone</Label>
+                    <Input
+                      id="org-detail-phone"
+                      type="tel"
+                      value={formContactPhone}
+                      onChange={(e) => setFormContactPhone(e.target.value)}
+                      className="h-11"
+                      autoComplete="tel"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="org-detail-email">Contact email</Label>
+                    <Input
+                      id="org-detail-email"
+                      type="email"
+                      value={formContactEmail}
+                      onChange={(e) => setFormContactEmail(e.target.value)}
+                      className="h-11"
+                      autoComplete="email"
+                    />
+                  </div>
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -387,6 +485,10 @@ export function OrganizationDetailPage() {
                     setEditing(false);
                     setFormName(org.name);
                     setFormCode(org.code ?? "");
+                    setFormCompanyTaxId(companyTaxIdDigitsOnly(org.companyTaxId));
+                    setFormRegisteredAddress(org.registeredAddress?.trim() ?? "");
+                    setFormContactPhone(org.contactPhone?.trim() ?? "");
+                    setFormContactEmail(org.contactEmail?.trim() ?? "");
                   }}
                   disabled={updateOrgMutation.isPending}
                 >
@@ -413,6 +515,23 @@ export function OrganizationDetailPage() {
                     <MetaRow label="Organization id" value={String(org.id)} />
                     <MetaRow label="Name" value={org.name} />
                     <MetaRow label="Code" value={org.code?.trim() || "—"} />
+                    <MetaRow
+                      label="Company tax ID"
+                      value={org.companyTaxId?.trim() || "—"}
+                    />
+                    <MetaRow
+                      label="Registered address"
+                      value={org.registeredAddress?.trim() || "—"}
+                      valueClassName="whitespace-pre-wrap break-words font-normal"
+                    />
+                    <MetaRow
+                      label="Contact phone"
+                      value={org.contactPhone?.trim() || "—"}
+                    />
+                    <MetaRow
+                      label="Contact email"
+                      value={org.contactEmail?.trim() || "—"}
+                    />
                     <MetaRow
                       label="Created"
                       value={formatDateTime(org.createdAt)}
