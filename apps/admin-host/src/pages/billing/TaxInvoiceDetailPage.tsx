@@ -10,6 +10,7 @@ import {
   TAX_INVOICE_STATUS_DESCRIPTIONS,
   TAX_INVOICE_STATUS_OPTIONS,
   deleteTaxInvoiceImageNote,
+  downloadTaxInvoicePdf,
   getTaxInvoiceById,
   getTaxInvoiceImageNotes,
   patchTaxInvoiceStatus,
@@ -58,7 +59,7 @@ import {
   useForm,
   useWatch,
 } from "@repo/ui";
-import { ArrowLeft, Loader2, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, FileDown, Loader2, Pencil, Trash2 } from "lucide-react";
 
 function statusBadgeClass(status: string | null | undefined) {
   const s = status ?? "";
@@ -511,6 +512,7 @@ export function TaxInvoiceDetailPage() {
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [statusDraft, setStatusDraft] = useState<TaxInvoiceStatusValue>("DRAFT");
   const [statusSaving, setStatusSaving] = useState(false);
+  const [pdfDownloading, setPdfDownloading] = useState(false);
 
   const validId = useMemo(
     () => Number.isFinite(invoiceId) && invoiceId > 0,
@@ -670,6 +672,35 @@ export function TaxInvoiceDetailPage() {
               Change status
             </Button>
           ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            className="shrink-0 gap-2"
+            disabled={pdfDownloading}
+            onClick={() => {
+              void (async () => {
+                setPdfDownloading(true);
+                try {
+                  await downloadTaxInvoicePdf(detail.id);
+                  showToast.success({ title: "PDF downloaded" });
+                } catch (e: unknown) {
+                  showToast.error({
+                    title: "Could not download PDF",
+                    description: axiosErrorMessage(e, "Request failed"),
+                  });
+                } finally {
+                  setPdfDownloading(false);
+                }
+              })();
+            }}
+          >
+            {pdfDownloading ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <FileDown className="size-4" />
+            )}
+            Download PDF
+          </Button>
           <Button asChild variant="outline" className="shrink-0">
             <Link to="/billing">
               <ArrowLeft className="size-4" />

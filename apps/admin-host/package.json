@@ -22,6 +22,7 @@
     "@repo/contract": "workspace:*",
     "@repo/contract-agreement": "workspace:*",
     "@repo/document-manager": "workspace:*",
+    "@repo/lease-pdf": "workspace:*",
     "@repo/maintenance-service": "workspace:*",
     "@repo/property-management": "workspace:*",
     "@repo/role-and-permission": "workspace:*",
