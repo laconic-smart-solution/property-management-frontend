@@ -8,6 +8,7 @@ import {
   useUpdateServiceContractMutation,
   type FrmInputDto,
   type ServiceContractDto,
+  type ServiceContractPaymentTerm,
 } from "@repo/contract";
 import {
   Button,
@@ -118,6 +119,20 @@ function MetaRow({ label, value }: { label: string; value: string }) {
       <dd className="mt-1 text-sm text-foreground sm:mt-0">{value}</dd>
     </div>
   );
+}
+
+function groupPaymentTermsByService(
+  terms: ServiceContractPaymentTerm[],
+): Map<number | "other", ServiceContractPaymentTerm[]> {
+  const map = new Map<number | "other", ServiceContractPaymentTerm[]>();
+  for (const t of terms) {
+    const key =
+      t.serviceOfferId != null && t.serviceOfferId > 0 ? t.serviceOfferId : "other";
+    const list = map.get(key) ?? [];
+    list.push(t);
+    map.set(key, list);
+  }
+  return map;
 }
 
 function contractTermsLines(c: ServiceContractDto): { label: string; value: string }[] {
@@ -1170,6 +1185,42 @@ export function ServiceOfferContractDetailPage() {
               ))}
             </dl>
           </section>
+
+          {contractQ.data.billingCycle === "CUSTOM" &&
+          (contractQ.data.paymentTerms?.length ?? 0) > 0 ? (
+            <section>
+              <h3 className="mb-3 text-sm font-semibold text-foreground">
+                Payment milestones
+              </h3>
+              <div className="space-y-4">
+                {[...groupPaymentTermsByService(contractQ.data.paymentTerms ?? [])].map(
+                  ([key, rows]) => (
+                    <div
+                      key={String(key)}
+                      className="rounded-lg border border-border bg-background px-4 py-3 shadow-sm"
+                    >
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        {typeof key === "number" ? `Service #${key}` : "General"}
+                      </p>
+                      <ul className="space-y-2">
+                        {rows.map((row, idx) => (
+                          <li
+                            key={row.id ?? `${key}-${idx}`}
+                            className="flex flex-wrap items-baseline justify-between gap-2 text-sm"
+                          >
+                            <span className="text-foreground">{row.deliverables}</span>
+                            <span className="font-medium tabular-nums text-muted-foreground">
+                              {Number(row.paymentPercent).toFixed(2)}%
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ),
+                )}
+              </div>
+            </section>
+          ) : null}
 
           {additionalFormId != null ? (
             <section className="rounded-lg border border-border bg-background p-4 shadow-sm sm:p-6">

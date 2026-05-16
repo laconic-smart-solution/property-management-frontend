@@ -6,6 +6,10 @@ export {
 export { MaintenanceRequestFeeTypeCombobox } from "./components/MaintenanceRequestFeeTypeCombobox";
 export { MaintenanceRequestFeeTypesManageDialog } from "./components/MaintenanceRequestFeeTypesManageDialog";
 export {
+  ContractPaymentTermsSection,
+  type ContractPaymentTermsSectionProps,
+} from "./components/ContractPaymentTermsSection";
+export {
   useCreateFrmFormMutation,
   useDeleteFrmFormMutation,
   useFrmFormQuery,
@@ -25,6 +29,16 @@ export {
   useUpdateServiceContractMutation,
 } from "./hooks/use-service-contract-queries";
 export { additionalFormDefaultValues } from "./lib/contract-defaults";
+export {
+  billingCycleMismatchNote,
+  buildContractPaymentTermsFromOffer,
+  mapSvoBillingCycleToContract,
+  mergePaymentTermsForServices,
+  primaryContractBillingCycleFromOffers,
+  type ContractPaymentTermRow,
+} from "./lib/contract-payment-terms-prefill";
+export { useContractPaymentTermsPrefill } from "./hooks/use-contract-payment-terms-prefill";
+export { useSvoServiceOffersDetails, svoOfferDetailKeys } from "./hooks/use-svo-service-offer-details";
 export { contractQueryKeys } from "./lib/contract-query-keys";
 export { frmFormToDynamicFields, frmInputToDynamicField } from "./lib/frm-form-to-dynamic-fields";
 export { getFrmFormRevisionKey } from "./lib/frm-form-revision";
@@ -35,6 +49,7 @@ export {
   SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES,
   serviceContractBaseSchema,
   type ServiceContractBaseFormValues,
+  type ServiceContractPaymentTermFormRow,
   type ServiceContractPropertyEntityType,
 } from "./schema/service-contract-base.schema";
 export type {
@@ -48,6 +63,7 @@ export type {
   LilyFrmEnvelope,
   LilyFrmPageMeta,
   ServiceContractBillingCycle,
+  ServiceContractPaymentTerm,
   ServiceContractCreateBody,
   ServiceContractDuplicateBody,
   ServiceContractDto,

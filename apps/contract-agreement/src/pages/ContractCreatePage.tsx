@@ -5,8 +5,11 @@ import {
   MaintenanceRequestFeeTypeCombobox,
   SERVICE_CONTRACT_BILLING_CYCLES,
   SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES,
+  ContractPaymentTermsSection,
   serviceContractBaseSchema,
+  useContractPaymentTermsPrefill,
   useCreateServiceContractMutation,
+  useSvoServiceOffersDetails,
   useFrmFormQuery,
   useFrmFormsQuery,
   type ServiceContractBaseFormValues,
@@ -83,6 +86,17 @@ function toCreateContractBody(
       customerFeePercentage: Number(row.customerFeePercentage),
       ownerFeePercentage: Number(row.ownerFeePercentage),
     })),
+    paymentTerms:
+      v.billingCycle === "CUSTOM"
+        ? (v.paymentTerms ?? []).map((row) => ({
+            serviceOfferId:
+              row.serviceOfferId != null && row.serviceOfferId > 0
+                ? row.serviceOfferId
+                : undefined,
+            deliverables: row.deliverables.trim(),
+            paymentPercent: Number(row.paymentPercent),
+          }))
+        : [],
   };
 }
 
@@ -153,6 +167,8 @@ export function ContractCreatePage() {
   const createMut = useCreateServiceContractMutation(apis);
 
   const [wizardStep, setWizardStep] = useState<1 | 2>(1);
+  const [billingCycleMismatch, setBillingCycleMismatch] = useState<string | null>(null);
+  const paymentTermsTouchedRef = useRef(false);
 
   const formOptions = useMemo(
     () =>
@@ -186,6 +202,7 @@ export function ContractCreatePage() {
       cancellationNoticePeriod: 30,
       additionalFormId: null,
       maintenanceRequestFees: [],
+      paymentTerms: [],
       ...additionalFormDefaultValues(null),
     }),
     [],
@@ -198,6 +215,34 @@ export function ContractCreatePage() {
     ) as unknown as Resolver<ServiceContractBaseFormValues>,
     mode: "onBlur",
   });
+
+  const serviceIdsWatch = useWatch({ control: form.control, name: "serviceIds" }) ?? [];
+  const billingCycleWatch = useWatch({ control: form.control, name: "billingCycle" });
+
+  useContractPaymentTermsPrefill({
+    form,
+    serviceIds: Array.isArray(serviceIdsWatch) ? serviceIdsWatch : [],
+    paymentTermsTouchedRef,
+    apis,
+    onMismatchNote: setBillingCycleMismatch,
+  });
+
+  const { offers: serviceOfferDetails } = useSvoServiceOffersDetails(
+    Array.isArray(serviceIdsWatch) ? serviceIdsWatch : [],
+    apis,
+  );
+  const serviceLabels = useMemo(() => {
+    const labels: Record<number, string> = {};
+    for (const o of serviceOfferDetails) {
+      labels[o.id] = o.serviceName || `Service #${o.id}`;
+    }
+    for (const id of Array.isArray(serviceIdsWatch) ? serviceIdsWatch : []) {
+      if (id > 0 && !labels[id]) {
+        labels[id] = `Service #${id}`;
+      }
+    }
+    return labels;
+  }, [serviceIdsWatch, serviceOfferDetails]);
 
   const presetServiceApplied = useRef<number | null>(null);
   useEffect(() => {
@@ -494,6 +539,19 @@ export function ContractCreatePage() {
               label="Billing cycle"
               options={billingOptions}
               required
+            />
+            {billingCycleMismatch ? (
+              <p className="text-xs text-amber-700 sm:col-span-2">{billingCycleMismatch}</p>
+            ) : null}
+            <ContractPaymentTermsSection
+              form={form}
+              billingCycle={billingCycleWatch ?? "MONTHLY"}
+              serviceIds={Array.isArray(serviceIdsWatch) ? serviceIdsWatch : []}
+              serviceLabels={serviceLabels}
+              showPrefillBanner={!paymentTermsTouchedRef.current}
+              onTermsEdited={() => {
+                paymentTermsTouchedRef.current = true;
+              }}
             />
             <FormSelect
               form={form}

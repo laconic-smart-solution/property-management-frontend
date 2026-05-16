@@ -4,8 +4,11 @@ import {
   DynamicAdditionalFormSection,
   getFrmFormRevisionKey,
   MaintenanceRequestFeeTypeCombobox,
+  ContractPaymentTermsSection,
   serviceContractBaseSchema,
   SERVICE_CONTRACT_BILLING_CYCLES,
+  useContractPaymentTermsPrefill,
+  useSvoServiceOffersDetails,
   SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES,
   useFrmFormQuery,
   useFrmFormsQuery,
@@ -35,7 +38,7 @@ import {
   type Resolver,
 } from "@repo/ui";
 import { Loader2, Plus, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useWatch } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
@@ -130,6 +133,17 @@ function toUpdateContractBody(
       customerFeePercentage: Number(row.customerFeePercentage),
       ownerFeePercentage: Number(row.ownerFeePercentage),
     })),
+    paymentTerms:
+      v.billingCycle === "CUSTOM"
+        ? (v.paymentTerms ?? []).map((row) => ({
+            serviceOfferId:
+              row.serviceOfferId != null && row.serviceOfferId > 0
+                ? row.serviceOfferId
+                : undefined,
+            deliverables: row.deliverables.trim(),
+            paymentPercent: Number(row.paymentPercent),
+          }))
+        : [],
   };
 }
 
@@ -165,10 +179,14 @@ export function ServiceOfferContractEditPage() {
       cancellationNoticePeriod: 30,
       additionalFormId: null,
       maintenanceRequestFees: [],
+      paymentTerms: [],
       ...additionalFormDefaultValues(null),
     }),
     [serviceOfferId],
   );
+
+  const paymentTermsTouchedRef = useRef(false);
+  const [billingCycleMismatch, setBillingCycleMismatch] = useState<string | null>(null);
 
   const form = useForm<ServiceContractBaseFormValues>({
     defaultValues: buildDefaults(),
@@ -184,7 +202,34 @@ export function ServiceOfferContractEditPage() {
     name: "maintenanceRequestFees",
   }) ?? [];
   const additionalFormId = useWatch({ control, name: "additionalFormId" });
+  const serviceIdsWatch = useWatch({ control, name: "serviceIds" }) ?? [];
+  const billingCycleWatch = useWatch({ control, name: "billingCycle" });
   const entityTypeWatch = useWatch({ control, name: "entityType" });
+
+  useContractPaymentTermsPrefill({
+    form,
+    serviceIds: Array.isArray(serviceIdsWatch) ? serviceIdsWatch : [],
+    paymentTermsTouchedRef,
+    apis,
+    onMismatchNote: setBillingCycleMismatch,
+  });
+
+  const { offers: serviceOfferDetails } = useSvoServiceOffersDetails(
+    Array.isArray(serviceIdsWatch) ? serviceIdsWatch : [],
+    apis,
+  );
+  const serviceLabels = useMemo(() => {
+    const labels: Record<number, string> = {};
+    for (const o of serviceOfferDetails) {
+      labels[o.id] = o.serviceName || `Service #${o.id}`;
+    }
+    for (const id of Array.isArray(serviceIdsWatch) ? serviceIdsWatch : []) {
+      if (id > 0 && !labels[id]) {
+        labels[id] = `Service #${id}`;
+      }
+    }
+    return labels;
+  }, [serviceIdsWatch, serviceOfferDetails]);
   const prevEntityTypeRef = useRef(entityTypeWatch);
 
   useEffect(() => {
@@ -311,8 +356,14 @@ export function ServiceOfferContractEditPage() {
       cancellationNoticePeriod: contractQ.data.cancellationNoticePeriod ?? 0,
       additionalFormId: contractQ.data.additionalFormId ?? null,
       maintenanceRequestFees,
+      paymentTerms: (contractQ.data.paymentTerms ?? []).map((row) => ({
+        serviceOfferId: row.serviceOfferId ?? undefined,
+        deliverables: row.deliverables ?? "",
+        paymentPercent: Number(row.paymentPercent ?? 0),
+      })),
       ...dynamicFromSubmission,
     });
+    paymentTermsTouchedRef.current = true;
   }, [buildDefaults, contractQ.data, reset, serviceOfferId]);
 
   const lastMergedFrmKey = useRef<string | null>(null);
@@ -464,6 +515,19 @@ export function ServiceOfferContractEditPage() {
               label="Billing cycle"
               options={billingOptions}
               required
+            />
+            {billingCycleMismatch ? (
+              <p className="text-xs text-amber-700 sm:col-span-2">{billingCycleMismatch}</p>
+            ) : null}
+            <ContractPaymentTermsSection
+              form={form}
+              billingCycle={billingCycleWatch ?? "MONTHLY"}
+              serviceIds={Array.isArray(serviceIdsWatch) ? serviceIdsWatch : []}
+              serviceLabels={serviceLabels}
+              showPrefillBanner={false}
+              onTermsEdited={() => {
+                paymentTermsTouchedRef.current = true;
+              }}
             />
             <FormSelect
               form={form}

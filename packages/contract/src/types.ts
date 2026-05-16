@@ -93,6 +93,13 @@ export type ServiceContractBillingCycle =
   | "ANNUALLY"
   | "CUSTOM";
 
+export type ServiceContractPaymentTerm = {
+  id?: number;
+  serviceOfferId?: number | null;
+  deliverables: string;
+  paymentPercent: number;
+};
+
 export type MaintenanceRequestFeeTypeDto = {
   id: number;
   organizationId?: number | null;
@@ -134,6 +141,7 @@ export type ServiceContractDto = {
     customerFeePercentage?: number;
     ownerFeePercentage?: number;
   }>;
+  paymentTerms?: ServiceContractPaymentTerm[];
   organizationId?: number | null;
 };
 
@@ -185,6 +193,7 @@ export type ServiceContractCreateBody = {
     value?: string | null;
   }>;
   maintenanceRequestFees?: MaintenanceRequestFeeRow[];
+  paymentTerms?: ServiceContractPaymentTerm[];
 };
 
 export type ServiceContractUpdateBody = Partial<ServiceContractCreateBody>;

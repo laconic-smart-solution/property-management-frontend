@@ -19,6 +19,7 @@ import type {
   ServiceContractPageRequest,
   ServiceContractUpdateBody,
 } from "../types";
+import type { SvoServiceOfferDetailForContract } from "../types/svo-service-offer-detail.types";
 import { unwrapLilyFrmData } from "../lib/unwrap-envelope";
 
 export type CreateContractApisOptions = {
@@ -242,6 +243,29 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
     /**
      * `GET /api/v1/service-contracts/{id}/additional-form-pdf` — selectable-text PDF from latest submission.
      */
+    /** `GET /api/v1/svo/service-offers/{id}` — catalog detail for contract prefill. */
+    async getServiceOfferDetail(id: number): Promise<SvoServiceOfferDetailForContract> {
+      const res = await client.get<LilyFrmEnvelope<Record<string, unknown>>>(
+        `/svo/service-offers/${id}`,
+      );
+      const raw = unwrapLilyFrmData(res.data);
+      const defaultPaymentTerms = Array.isArray(raw.defaultPaymentTerms)
+        ? (raw.defaultPaymentTerms as Array<Record<string, unknown>>).map((t) => ({
+            id: typeof t.id === "number" ? t.id : undefined,
+            deliverables: String(t.deliverables ?? "").trim(),
+            paymentPercent: Number(t.paymentPercent ?? 0),
+          }))
+        : [];
+      return {
+        id: Number(raw.id),
+        serviceName: String(raw.serviceName ?? "").trim() || `Service #${raw.id}`,
+        serviceCode: String(raw.serviceCode ?? "").trim(),
+        billingCycle: String(raw.billingCycle ?? "MONTHLY") as SvoServiceOfferDetailForContract["billingCycle"],
+        paymentStructure: String(raw.paymentStructure ?? "FULL") as SvoServiceOfferDetailForContract["paymentStructure"],
+        defaultPaymentTerms,
+      };
+    },
+
     async getAdditionalFormPdfBlob(
       contractId: number,
       options?: { download?: boolean },
