@@ -20,7 +20,7 @@ import {
   showToast,
 } from "@repo/ui";
 import { Building2, FileText, Pencil, UserRound } from "lucide-react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { getBookingTaxInvoices, type TaxInvoiceListItem } from "../shared/api/lily-tax-invoice-api";
@@ -83,6 +83,7 @@ function Info({ label, value }: { label: string; value: string }) {
 export function CustomerBookingDetailPage() {
   const { bookingId = "" } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const stateBooking = (location.state as { booking?: CustomerBooking } | null)?.booking ?? null;
   const [booking, setBooking] = useState<CustomerBooking | null>(stateBooking);
   const [loading, setLoading] = useState(stateBooking == null);
@@ -349,7 +350,22 @@ export function CustomerBookingDetailPage() {
                   </thead>
                   <tbody>
                     {invoiceRows.map((row) => (
-                      <tr key={row.id} className="border-b transition-colors hover:bg-muted/80">
+                      <tr
+                        key={row.id}
+                        aria-label={`Open tax invoice ${row.taxInvoiceNumber?.trim() || `#${row.id}`}`}
+                        className="cursor-pointer border-b transition-colors hover:bg-muted/80"
+                        onClick={(e) => {
+                          if (!(e.target instanceof HTMLElement)) return;
+                          if (
+                            e.target.closest(
+                              "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+                            )
+                          ) {
+                            return;
+                          }
+                          navigate(`/billing/tax-invoice/${row.id}`);
+                        }}
+                      >
                         <td className="px-3 py-2 font-medium">
                           {row.taxInvoiceNumber?.trim() || `#${row.id}`}
                         </td>

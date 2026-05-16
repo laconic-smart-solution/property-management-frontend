@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getSessionUserNumericId } from "@/shared/auth/session-user-id";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
@@ -170,6 +170,7 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
 }
 
 export function BillingInvoicesPage() {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<TaxInvoiceListItem[]>([]);
   const [summary, setSummary] = useState<TaxInvoiceSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -520,7 +521,22 @@ export function BillingInvoicesPage() {
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="border-b transition-colors hover:bg-muted/80">
+              <tr
+                key={row.id}
+                aria-label={`Open tax invoice ${row.taxInvoiceNumber?.trim() || String(row.id)}`}
+                className="cursor-pointer border-b transition-colors hover:bg-muted/80"
+                onClick={(e) => {
+                  if (!(e.target instanceof HTMLElement)) return;
+                  if (
+                    e.target.closest(
+                      "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+                    )
+                  ) {
+                    return;
+                  }
+                  navigate(`/billing/tax-invoice/${row.id}`);
+                }}
+              >
                 <td className="px-3 py-2 font-medium">
                   {row.taxInvoiceNumber?.trim() || "—"}
                 </td>

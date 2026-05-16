@@ -642,6 +642,13 @@ export function FloorDetailPage() {
         columns={columns}
         rows={pagedUnits}
         getRowKey={(r) => String(r.id)}
+        onRowClick={(r) => {
+          if (r.id == null) return;
+          navigate(
+            `/properties/${String(pid)}/buildings/${String(bid)}/floors/${String(fid)}/units/${String(r.id)}`,
+          );
+        }}
+        getRowAriaLabel={(r) => `Open unit ${r.name ?? r.code ?? String(r.id)}`}
         pageNumber={unitPage}
         pageSize={unitPageSize}
         totalPages={unitsPageQuery.data?.totalPages ?? 1}

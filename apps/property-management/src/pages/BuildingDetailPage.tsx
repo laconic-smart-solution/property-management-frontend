@@ -459,6 +459,13 @@ export function BuildingDetailPage() {
             columns={floorColumns}
             rows={pagedFloors}
             getRowKey={(r) => String(r.id)}
+            onRowClick={(r) => {
+              if (r.id == null) return;
+              navigate(
+                `/properties/${String(pid)}/buildings/${String(bid)}/floors/${String(r.id)}`,
+              );
+            }}
+            getRowAriaLabel={(r) => `Open floor ${r.displayName ?? String(r.id)}`}
             pageNumber={floorPage}
             pageSize={floorPageSize}
             totalPages={floorsPageQuery.data?.totalPages ?? 1}

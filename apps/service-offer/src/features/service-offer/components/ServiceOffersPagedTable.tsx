@@ -12,6 +12,17 @@ import type { SvoServiceOffer } from "@service-offer/shared/types/svo-api.types"
 import { SVO_BILLING_CYCLE_LABEL } from "@service-offer/shared/lib/svo-billing-labels";
 import { SvoPaginationBar } from "./SvoPaginationBar";
 
+function shouldIgnoreRowClickTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    Boolean(
+      target.closest(
+        "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+      ),
+    )
+  );
+}
+
 const PAYMENT_LABEL: Record<string, string> = {
   FULL: "Full Payment",
   SPLIT_70_30: "70 / 30",
@@ -96,7 +107,12 @@ export function ServiceOffersPagedTable({
               return (
                 <tr
                   key={s.id}
-                  className="border-b border-stone-100 transition-colors hover:bg-stone-100"
+                  aria-label={`Open service ${s.serviceName}`}
+                  className="cursor-pointer border-b border-stone-100 transition-colors hover:bg-stone-100"
+                  onClick={(e) => {
+                    if (shouldIgnoreRowClickTarget(e.target)) return;
+                    onView(s);
+                  }}
                 >
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
                     {s.serviceCode}

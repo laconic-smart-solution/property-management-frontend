@@ -1,11 +1,12 @@
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button, EmptyState, ErrorState, Skeleton } from "@repo/ui";
 import { usePagination } from "@repo/hooks";
 import { Building2 } from "lucide-react";
 import { PageHeader } from "@property-management/components/PageHeader";
 import { PaginationBar } from "@property-management/components/PaginationBar";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
+import { cn } from "@property-management/lib/cn";
 import { usePrtyProjectsAllPage } from "@property-management/shared/queries/prty-project.query";
 import type {
   BuildingSummaryDto,
@@ -29,7 +30,26 @@ type HierarchyRow = {
   floorKey: string;
 };
 
+function hierarchyRowDetailPath(row: HierarchyRow): string | null {
+  const p = row.project.id;
+  if (p == null) return null;
+  const b = row.building?.id;
+  const f = row.floor?.id;
+  const u = row.unit?.id;
+  if (b != null && f != null && u != null) {
+    return `/properties/${String(p)}/buildings/${String(b)}/floors/${String(f)}/units/${String(u)}`;
+  }
+  if (b != null && f != null) {
+    return `/properties/${String(p)}/buildings/${String(b)}/floors/${String(f)}`;
+  }
+  if (b != null) {
+    return `/properties/${String(p)}/buildings/${String(b)}`;
+  }
+  return `/properties/${String(p)}`;
+}
+
 export function PropertyHierarchyPage() {
+  const navigate = useNavigate();
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
     defaultPageSize: 10,
@@ -149,10 +169,28 @@ export function PropertyHierarchyPage() {
                   const showBuilding = !prev || prev.buildingKey !== row.buildingKey;
                   const showFloor = !prev || prev.floorKey !== row.floorKey;
 
+                  const rowNavTo = hierarchyRowDetailPath(row);
+
                   return (
                     <tr
                       key={`${row.projectKey}|${row.buildingKey}|${row.floorKey}|u:${row.unit?.id ?? index}`}
-                      className="border-b border-stone-100 align-top transition-colors hover:bg-stone-100 last:border-b-0"
+                      aria-label={rowNavTo ? "Open property detail for this row" : undefined}
+                      className={cn(
+                        "border-b border-stone-100 align-top transition-colors hover:bg-stone-100 last:border-b-0",
+                        rowNavTo && "cursor-pointer",
+                      )}
+                      onClick={(e) => {
+                        if (!rowNavTo) return;
+                        if (!(e.target instanceof HTMLElement)) return;
+                        if (
+                          e.target.closest(
+                            "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+                          )
+                        ) {
+                          return;
+                        }
+                        navigate(rowNavTo);
+                      }}
                     >
                       {showProject ? (
                         <td

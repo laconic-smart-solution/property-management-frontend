@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePagination } from "@repo/hooks";
 import { ConfirmAlertModal } from "@repo/ui";
 import { Search } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { bookingService } from "../shared/services/booking.service";
@@ -57,6 +57,7 @@ function formatStatus(status: Reservation["status"]): string {
 }
 
 export function ReservationListPage() {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -305,7 +306,19 @@ export function ReservationListPage() {
               paged.map((r) => (
                 <tr
                   key={r.id}
+                  aria-label={`Open booking ${r.reservation_code}`}
                   className="cursor-pointer transition-colors hover:bg-stone-100"
+                  onClick={(e) => {
+                    if (!(e.target instanceof HTMLElement)) return;
+                    if (
+                      e.target.closest(
+                        "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+                      )
+                    ) {
+                      return;
+                    }
+                    navigate(`/bookings/${r.id}`);
+                  }}
                 >
                   <td className="px-4 py-3">
                     <Link

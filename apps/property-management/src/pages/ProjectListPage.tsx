@@ -32,7 +32,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import {
   FilterBar,
@@ -86,6 +86,7 @@ function cityLabel(
 }
 
 export function ProjectListPage() {
+  const navigate = useNavigate();
   const { hasPermission, hasSomePermission } = usePermissionAuthorization();
   const canCountryMenu = hasSomePermission([
     PRTY_PERM.geoCountryCreate,
@@ -485,6 +486,11 @@ export function ProjectListPage() {
           columns={columns}
           rows={rows}
           getRowKey={(r) => String(r.id)}
+          onRowClick={(r) => {
+            if (r.id == null) return;
+            navigate(`/properties/${String(r.id)}`);
+          }}
+          getRowAriaLabel={(r) => `Open project ${r.name ?? String(r.id)}`}
           pageNumber={page}
           pageSize={pageSize}
           totalPages={totalPages}

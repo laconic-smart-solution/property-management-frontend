@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { usePagination } from "@repo/hooks";
 import {
   Button,
@@ -64,6 +64,7 @@ function formatCustomerStatus(status: CustomerBookingStatus): string {
 }
 
 export function CustomerBookingsPage() {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<CustomerBooking[]>([]);
   const [summary, setSummary] = useState<ReservationSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -328,7 +329,24 @@ export function CustomerBookingsPage() {
               </tr>
             ) : (
               rows.map((r) => (
-                <tr key={r.id} className="transition-colors hover:bg-stone-100">
+                <tr
+                  key={r.id}
+                  aria-label={`Open booking ${r.booking_reference || r.id}`}
+                  className="cursor-pointer transition-colors hover:bg-stone-100"
+                  onClick={(e) => {
+                    if (!(e.target instanceof HTMLElement)) return;
+                    if (
+                      e.target.closest(
+                        "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+                      )
+                    ) {
+                      return;
+                    }
+                    navigate(`/bookings/customer-bookings/${r.id}`, {
+                      state: { booking: r },
+                    });
+                  }}
+                >
                   <td className="px-4 py-3">
                     <Link
                       to={`/bookings/customer-bookings/${r.id}`}
