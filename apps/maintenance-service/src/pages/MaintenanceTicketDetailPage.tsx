@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   AlertDialog,
@@ -15,7 +16,8 @@ import {
   showToast,
 } from "@repo/ui";
 import { usePermissionAuthorization } from "@repo/admin-access";
-import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
+import { maintenanceTicketsQueryKeys, useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
+import { maintenanceTicketService } from "../shared/services/maintenance-ticket.service";
 import { MAINT_PERM } from "../lib/maint-permission-codes";
 import {
   maintenanceStatusBadgeClass,
@@ -35,8 +37,9 @@ function formatLong(iso: string) {
 
 export function MaintenanceTicketDetailPage() {
   const { ticketId } = useParams();
-  const { tickets, setTicketStatus, loading } = useMaintenanceTickets();
+  const { setTicketStatus } = useMaintenanceTickets();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [statusActionPending, setStatusActionPending] = useState(false);
   const [approveChargeThb, setApproveChargeThb] = useState("");
   const [approveTotalJobThb, setApproveTotalJobThb] = useState("");
   const { hasEveryPermission, hasPermission, isLoading: permLoading } =
@@ -50,10 +53,14 @@ export function MaintenanceTicketDetailPage() {
   const canLinkPropertyUnit =
     !permLoading && hasPermission(MAINT_PERM.propertyUnitRead);
 
-  const ticket = useMemo(
-    () => tickets.find((t) => t.id === ticketId) ?? null,
-    [tickets, ticketId],
-  );
+  const ticketQuery = useQuery({
+    queryKey: maintenanceTicketsQueryKeys.detail(ticketId),
+    queryFn: () => maintenanceTicketService.getByIdAdmin(ticketId!),
+    enabled: Boolean(ticketId) && canViewDetail,
+  });
+
+  const ticket = ticketQuery.data ?? null;
+  const detailBusy = ticketQuery.isFetching || statusActionPending;
 
   if (permLoading) {
     return (
@@ -76,6 +83,26 @@ export function MaintenanceTicketDetailPage() {
     );
   }
 
+  if (ticketQuery.isPending) {
+    return <p className="text-sm text-muted-foreground">Loading request…</p>;
+  }
+
+  if (ticketQuery.isError) {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-destructive">
+          {ticketQuery.error instanceof Error ? ticketQuery.error.message : "Could not load request."}
+        </p>
+        <Button type="button" variant="outline" size="sm" onClick={() => void ticketQuery.refetch()}>
+          Retry
+        </Button>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/maintenance">Back to inbox</Link>
+        </Button>
+      </div>
+    );
+  }
+
   if (!ticket) {
     return (
       <div className="space-y-4">
@@ -91,6 +118,7 @@ export function MaintenanceTicketDetailPage() {
 
   const applyNext = async () => {
     if (!next) return;
+    setStatusActionPending(true);
     try {
       if (next === "APPROVED") {
         const n = Number(approveChargeThb);
@@ -138,6 +166,8 @@ export function MaintenanceTicketDetailPage() {
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Update failed.";
       showToast.error({ title: "Could not update status", description: msg });
+    } finally {
+      setStatusActionPending(false);
     }
   };
 
@@ -209,7 +239,7 @@ export function MaintenanceTicketDetailPage() {
                 <Button
                   type="button"
                   onClick={() => setConfirmOpen(true)}
-                  disabled={loading}
+                  disabled={detailBusy}
                 >
                   Mark as {maintenanceStatusLabel(next)}
                 </Button>
@@ -293,11 +323,11 @@ export function MaintenanceTicketDetailPage() {
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                      <AlertDialogCancel disabled={loading}>
+                      <AlertDialogCancel disabled={detailBusy}>
                         Cancel
                       </AlertDialogCancel>
                       <AlertDialogAction
-                        disabled={loading}
+                        disabled={detailBusy}
                         onClick={() => void applyNext()}
                       >
                         Confirm

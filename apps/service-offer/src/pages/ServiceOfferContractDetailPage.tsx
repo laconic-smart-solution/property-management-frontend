@@ -22,16 +22,30 @@ import {
   RichTextAnswerDisplay,
   showToast,
   Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "@repo/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Copy, FileText, Pencil, Plus } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { DocumentManager } from "@repo/document-manager";
+import { getAccessToken, readSessionFromCookies } from "@repo/auth-shared";
+import { appEnv } from "@repo/config/public-env";
 import { PageHeader } from "@service-offer/components/PageHeader";
-import { taxInvoiceNewSearchParams } from "@service-offer/features/contracts/tax-invoice-contract-link";
+import {
+  taxInvoiceListFiltersForContract,
+  taxInvoiceNewSearchParams,
+} from "@service-offer/features/contracts/tax-invoice-contract-link";
 import { getLilyUserById } from "@service-offer/shared/api/lily-users-api";
 import { getLilyOrganizationById } from "@service-offer/shared/api/lily-organization-api";
 import { svoGetById } from "@service-offer/shared/api/svo-lily-api";
+import {
+  postTaxInvoicesPageable,
+  type TaxInvoiceListItem,
+} from "@service-offer/shared/api/lily-billing-tax-invoices";
 import type { LilyUserDto } from "@service-offer/shared/types/lily-user.types";
 import {
   displayAdditionalAnswerLine,
@@ -420,6 +434,50 @@ export function ServiceOfferContractDetailPage() {
     return bundledOfferIds[0];
   }, [serviceOfferId, bundledOfferIds]);
 
+  const canListInvoices = !permsLoading && hasPermission(CA.billingInvoiceList);
+
+  const documentUploadedBy = useMemo(() => {
+    const u = readSessionFromCookies()?.user;
+    return u?.name?.trim() || u?.email?.trim() || "";
+  }, []);
+
+  const invoiceFilters = useMemo(
+    () =>
+      contract != null && effectiveServiceOfferId != null
+        ? taxInvoiceListFiltersForContract(contract, bundledOfferIds, effectiveServiceOfferId)
+        : [],
+    [contract, bundledOfferIds, effectiveServiceOfferId],
+  );
+
+  const invoicesQ = useQuery({
+    queryKey: ["lily", "billing", "tax-invoices", "contract", contractId, invoiceFilters] as const,
+    queryFn: async () => {
+      const lists = await Promise.all(
+        invoiceFilters.map((filter) =>
+          postTaxInvoicesPageable({
+            pageNumber: 1,
+            pageSize: 100,
+            sortBy: "documentDate",
+            sortOrder: "DESC",
+            filter,
+          }).then((r) => r.data),
+        ),
+      );
+      const byId = new Map<number, TaxInvoiceListItem>();
+      for (const rows of lists) {
+        for (const row of rows) {
+          byId.set(row.id, row);
+        }
+      }
+      return Array.from(byId.values()).sort((a, b) => {
+        const da = a.documentDate ?? "";
+        const db = b.documentDate ?? "";
+        return db.localeCompare(da);
+      });
+    },
+    enabled: contractId != null && canListInvoices && invoiceFilters.length > 0 && contract != null,
+  });
+
   const serviceBriefQueries = useQueries({
     queries: bundledOfferIds.map((id) => ({
       queryKey: ["lily", "svo", "contract-offer-brief", id] as const,
@@ -715,7 +773,7 @@ export function ServiceOfferContractDetailPage() {
           { label: `Contract #${contractId}` },
         ]}
         title={`Contract #${contractId}`}
-        description="Read-only Lily service contract. Use Billing to create a tax invoice when the entity type is supported."
+        description="Read-only Lily service contract. Use the Documents and Invoices tabs for files and tax invoices (you can create more than one)."
         actions={
           canExportAdditionalFormPdf && canReadContract ? (
             <>
@@ -763,14 +821,6 @@ export function ServiceOfferContractDetailPage() {
             Duplicate
           </Button>
         ) : null}
-        {contractQ.data && taxParams && !permsLoading && hasPermission(CA.billingInvoiceList) ? (
-          <Button size="sm" className="gap-1.5" asChild>
-            <Link to={`/billing/tax-invoice/new?${taxParams}`}>
-              <FileText className="size-3.5" aria-hidden />
-              Tax invoice
-            </Link>
-          </Button>
-        ) : null}
       </div>
 
       {contractQ.isLoading ? (
@@ -798,7 +848,29 @@ export function ServiceOfferContractDetailPage() {
           </Button>
         </ErrorState>
       ) : contractQ.data ? (
-        <div className="w-full min-w-0 space-y-4">
+        <Tabs defaultValue="overview" className="w-full min-w-0 space-y-4">
+          <TabsList className="inline-flex h-auto w-full max-w-xl flex-wrap justify-start gap-1 rounded-lg border border-border bg-muted/40 p-1">
+            <TabsTrigger
+              value="overview"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+            >
+              Overview
+            </TabsTrigger>
+            <TabsTrigger
+              value="documents"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+            >
+              Documents
+            </TabsTrigger>
+            <TabsTrigger
+              value="invoices"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+            >
+              Invoices
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="overview" className="mt-0 w-full min-w-0 space-y-4 focus-visible:ring-0">
           <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2">
             <DetailCard
               title="Customer"
@@ -1154,7 +1226,122 @@ export function ServiceOfferContractDetailPage() {
               )}
             </section>
           ) : null}
-        </div>
+          </TabsContent>
+
+          <TabsContent value="documents" className="mt-0 focus-visible:ring-0">
+            <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
+              <DocumentManager
+                entityType="CONTRACT"
+                entityId={contractId}
+                title="Contract documents"
+                uploadedBy={documentUploadedBy}
+                prtyApiOrigin={appEnv.prtyApiOrigin}
+                getAccessToken={() => getAccessToken() ?? undefined}
+                paginationPageParam="contractDocPage"
+                paginationPageSizeParam="contractDocPageSize"
+              />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="invoices" className="mt-0 focus-visible:ring-0">
+            <div className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <p className="max-w-2xl text-sm text-muted-foreground">
+                  Invoices linked to this contract&apos;s billing sources (for example catalog services on this
+                  contract). You can issue more than one invoice over the contract lifetime.
+                </p>
+                {contractQ.data && taxParams && canListInvoices ? (
+                  <Button size="sm" className="shrink-0 gap-1.5" asChild>
+                    <Link to={`/billing/tax-invoice/new?${taxParams}`}>
+                      <FileText className="size-3.5" aria-hidden />
+                      New tax invoice
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
+
+              {!canListInvoices ? (
+                <p className="text-sm text-muted-foreground">
+                  You don&apos;t have permission to view billing invoices.
+                </p>
+              ) : invoiceFilters.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No invoice list filters could be derived from this contract (missing service offer link). You can
+                  still create invoices from Billing if you have access.
+                </p>
+              ) : invoicesQ.isLoading ? (
+                <p className="text-sm text-muted-foreground">Loading invoices…</p>
+              ) : invoicesQ.isError ? (
+                <p className="text-sm text-destructive">
+                  {invoicesQ.error instanceof Error ? invoicesQ.error.message : "Could not load invoices."}
+                </p>
+              ) : (invoicesQ.data?.length ?? 0) === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No tax invoices yet for this contract&apos;s billing sources. Use New tax invoice when you&apos;re
+                  ready.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm">
+                    <thead>
+                      <tr className="border-b text-left text-muted-foreground">
+                        <th className="px-3 py-2">Invoice #</th>
+                        <th className="px-3 py-2">Date</th>
+                        <th className="px-3 py-2">Customer</th>
+                        <th className="px-3 py-2">Amount</th>
+                        <th className="px-3 py-2">Status</th>
+                        <th className="px-3 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(invoicesQ.data ?? []).map((row) => (
+                        <tr
+                          key={row.id}
+                          aria-label={`Open tax invoice ${row.taxInvoiceNumber?.trim() || `#${row.id}`}`}
+                          className="cursor-pointer border-b transition-colors hover:bg-muted/80"
+                          onClick={(e) => {
+                            if (!(e.target instanceof HTMLElement)) return;
+                            if (
+                              e.target.closest(
+                                "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+                              )
+                            ) {
+                              return;
+                            }
+                            navigate(`/billing/tax-invoice/${row.id}`);
+                          }}
+                        >
+                          <td className="px-3 py-2 font-medium">
+                            {row.taxInvoiceNumber?.trim() || `#${row.id}`}
+                          </td>
+                          <td className="px-3 py-2">{row.documentDate || "—"}</td>
+                          <td className="px-3 py-2">{row.customerName || "—"}</td>
+                          <td className="px-3 py-2">
+                            {typeof row.grandTotal === "number" && Number.isFinite(row.grandTotal)
+                              ? thb.format(row.grandTotal)
+                              : (() => {
+                                  const n =
+                                    row.grandTotal != null && String(row.grandTotal).trim() !== ""
+                                      ? Number(row.grandTotal)
+                                      : NaN;
+                                  return Number.isFinite(n) ? thb.format(n) : "—";
+                                })()}
+                          </td>
+                          <td className="px-3 py-2">{row.status || "—"}</td>
+                          <td className="px-3 py-2 text-right">
+                            <Button variant="outline" size="sm" asChild>
+                              <Link to={`/billing/tax-invoice/${row.id}`}>View detail</Link>
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+        </Tabs>
       ) : null}
 
       <ConfirmAlertModal

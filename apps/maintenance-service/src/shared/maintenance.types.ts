@@ -15,3 +15,19 @@ export type MaintenanceTicket = {
   submittedAt: string;
   updatedAt: string;
 };
+
+/** `POST /maintenance-tickets/summary` — KPI buckets (filter.status ignored). */
+export type MaintenanceTicketSummary = {
+  total: number;
+  pending: number;
+  approved: number;
+  inProgress: number;
+  resolved: number;
+};
+
+export type MaintenanceTicketsPageMeta = {
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+};

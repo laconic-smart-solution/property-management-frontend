@@ -3,6 +3,8 @@ import type {
   MaintenanceTicket,
   MaintenanceTicketEntityType,
   MaintenanceTicketStatus,
+  MaintenanceTicketSummary,
+  MaintenanceTicketsPageMeta,
 } from "../maintenance.types";
 
 type ApiEnvelope<T> = {
@@ -48,25 +50,78 @@ function toTicket(row: TicketRow): MaintenanceTicket {
   };
 }
 
+function parsePageMeta(raw: unknown): MaintenanceTicketsPageMeta | null {
+  if (raw == null || typeof raw !== "object") return null;
+  const m = raw as Record<string, unknown>;
+  const page = Number(m.page);
+  const size = Number(m.size);
+  const totalElements = Number(m.totalElements);
+  const totalPages = Number(m.totalPages);
+  if (![page, size, totalElements, totalPages].every((n) => Number.isFinite(n))) return null;
+  return { page, size, totalElements, totalPages };
+}
+
+export type MaintenanceTicketsPageableBody = {
+  pageNumber: number;
+  pageSize: number;
+  sortBy?: string;
+  sortOrder?: "ASC" | "DESC";
+  filter?: {
+    organizationId?: number;
+    contractId?: number;
+    entityType?: string;
+    entityId?: number;
+    ticketNumber?: string;
+    title?: string;
+    status?: MaintenanceTicketStatus;
+  };
+};
+
+export async function postMaintenanceTicketsPageable(
+  body: MaintenanceTicketsPageableBody,
+): Promise<{ data: MaintenanceTicket[]; meta: MaintenanceTicketsPageMeta | null }> {
+  const res = await maintenanceClient.post<ApiEnvelope<TicketRow[]>>("/maintenance-tickets/pageable", {
+    pageNumber: body.pageNumber,
+    pageSize: body.pageSize,
+    sortBy: body.sortBy ?? "updatedAt",
+    sortOrder: body.sortOrder ?? "DESC",
+    filter: body.filter ?? {},
+  });
+  const payload = res.data;
+  if (!payload.success || payload.data == null) {
+    throw new Error(payload.message || "Failed to load maintenance tickets");
+  }
+  const rows = Array.isArray(payload.data) ? payload.data : [];
+  return { data: rows.map(toTicket), meta: parsePageMeta(payload.meta) };
+}
+
+export async function postMaintenanceTicketsSummary(body?: {
+  filter?: MaintenanceTicketsPageableBody["filter"];
+}): Promise<MaintenanceTicketSummary> {
+  const res = await maintenanceClient.post<ApiEnvelope<MaintenanceTicketSummary>>(
+    "/maintenance-tickets/summary",
+    body ?? {},
+  );
+  const payload = res.data;
+  if (!payload.success || payload.data == null) {
+    throw new Error(payload.message || "Failed to load maintenance summary");
+  }
+  const d = payload.data;
+  return {
+    total: Number(d.total) || 0,
+    pending: Number(d.pending) || 0,
+    approved: Number(d.approved) || 0,
+    inProgress: Number(d.inProgress) || 0,
+    resolved: Number(d.resolved) || 0,
+  };
+}
+
 export const maintenanceTicketService = {
-  pageAdmin: async (): Promise<MaintenanceTicket[]> => {
-    const res = await maintenanceClient.post<ApiEnvelope<TicketRow[]>>(
-      "/maintenance-tickets/pageable",
-      {
-        pageNumber: 1,
-        pageSize: 200,
-        sortBy: "updatedAt",
-        sortOrder: "DESC",
-      },
-    );
-    const rows = Array.isArray(res.data.data) ? res.data.data : [];
-    return rows.map(toTicket);
-  },
+  postMaintenanceTicketsPageable,
+  postMaintenanceTicketsSummary,
 
   getByIdAdmin: async (id: string): Promise<MaintenanceTicket> => {
-    const res = await maintenanceClient.get<ApiEnvelope<TicketRow>>(
-      `/maintenance-tickets/${id}`,
-    );
+    const res = await maintenanceClient.get<ApiEnvelope<TicketRow>>(`/maintenance-tickets/${id}`);
     return toTicket(res.data.data ?? {});
   },
 
@@ -83,7 +138,6 @@ export const maintenanceTicketService = {
     billCustomerOnline?: boolean;
     customerChargeThb?: number;
     totalMaintenanceThb?: number;
-    /** Lily: notify customer emails for these booking IDs (admin “create anyway” on UNIT). */
     notifyAffectedBookingIds?: number[];
   }): Promise<MaintenanceTicket> => {
     const auto = Boolean(body.autoApprove);
