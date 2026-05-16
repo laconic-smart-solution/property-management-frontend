@@ -1,7 +1,7 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { HandCoins, MessageSquare } from "lucide-react";
 import {
   Button,
@@ -28,6 +28,17 @@ import {
   customerSignInUrl,
 } from "@customer-app/shared/lib/auth-actions";
 import { toCustomerUserView } from "@customer-app/shared/lib/customer-user";
+import {
+  depositAmountFromUnitRate,
+  inclusiveHoldDays,
+} from "@customer-app/features/holding-deposits/lib/holding-deposit-deposit-calc";
+
+function formatThb(amount: number): string {
+  return amount.toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+}
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -85,6 +96,28 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
     defaultValues,
     mode: "onChange",
   });
+
+  const holdStartDate = useWatch({ control: form.control, name: "holdStartDate" });
+  const holdEndDate = useWatch({ control: form.control, name: "holdEndDate" });
+
+  const holdDays = useMemo(
+    () =>
+      holdStartDate && holdEndDate
+        ? inclusiveHoldDays(holdStartDate, holdEndDate)
+        : null,
+    [holdStartDate, holdEndDate],
+  );
+
+  const autoDepositAmount = useMemo(
+    () =>
+      depositAmountFromUnitRate(unit.depositPricePerDay, holdStartDate ?? "", holdEndDate ?? ""),
+    [unit.depositPricePerDay, holdStartDate, holdEndDate],
+  );
+
+  useEffect(() => {
+    if (autoDepositAmount == null) return;
+    form.setValue("depositAmount", autoDepositAmount, { shouldValidate: true });
+  }, [autoDepositAmount, form]);
 
   const activeHold = activeHoldQ.data?.data?.[0];
 
@@ -199,6 +232,17 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
             />
           </div>
 
+          {unit.pricePerMonth != null || unit.pricePerYear != null ? (
+            <div className="rounded-lg border border-border/60 bg-muted/10 px-3 py-2 text-xs text-muted-foreground">
+              {unit.pricePerMonth != null ? (
+                <p>Listed rent: ฿{formatThb(unit.pricePerMonth)} / month</p>
+              ) : null}
+              {unit.pricePerYear != null ? (
+                <p>Listed rent: ฿{formatThb(unit.pricePerYear)} / year</p>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
@@ -210,6 +254,19 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
                 step="0.01"
                 {...form.register("depositAmount", { valueAsNumber: true })}
               />
+              {unit.depositPricePerDay != null &&
+              unit.depositPricePerDay > 0 &&
+              holdDays != null &&
+              autoDepositAmount != null ? (
+                <p className="text-xs text-muted-foreground">
+                  ฿{formatThb(unit.depositPricePerDay)}/day × {holdDays} day
+                  {holdDays === 1 ? "" : "s"} = ฿{formatThb(autoDepositAmount)}
+                </p>
+              ) : unit.depositPricePerDay == null || unit.depositPricePerDay <= 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Enter deposit amount manually — no daily rate configured for this unit.
+                </p>
+              ) : null}
               {form.formState.errors.depositAmount ? (
                 <p className="text-xs text-destructive">
                   {form.formState.errors.depositAmount.message}

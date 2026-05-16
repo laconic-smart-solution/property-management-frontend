@@ -102,6 +102,18 @@ export function FloorPlanTab({ floor, buildingId, units = [] }: FloorPlanTabProp
                 : unit.bookable === true
                   ? "bookable"
                   : base?.booking_mode ?? "bookable",
+            price_per_month:
+              unit.pricePerMonth != null && unit.pricePerMonth > 0
+                ? unit.pricePerMonth
+                : base?.price_per_month,
+            price_per_year:
+              unit.pricePerYear != null && unit.pricePerYear > 0
+                ? unit.pricePerYear
+                : base?.price_per_year,
+            deposit_price_per_day:
+              unit.depositPricePerDay != null && unit.depositPricePerDay > 0
+                ? unit.depositPricePerDay
+                : base?.deposit_price_per_day,
             is_facility: unit.facility ?? base?.is_facility ?? false,
             need_approval: true,
             status: (unit.status ?? base?.status ?? "AVAILABLE") as

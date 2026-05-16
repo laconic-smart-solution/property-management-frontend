@@ -22,6 +22,7 @@ import {
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 import type { CustomerBooking } from "@repo/booking-reservation";
 import { ConfirmAlertDialog } from "@customer-app/components/ConfirmAlertDialog";
+import { exploreUnitRouteId } from "@customer-app/features/booking/lib/booking-explore-unit-id";
 import { UnitImageHeroDialog } from "@customer-app/features/explore/components/UnitImageHeroDialog";
 import {
   customerStatusLabel,
@@ -63,21 +64,6 @@ function statusBadgeClass(status: CustomerBooking["status"]): string {
     default:
       return "bg-muted text-foreground ring-border";
   }
-}
-
-/** Property unit id for explore APIs: prefer API `prtyUnitId`, else numeric `unitId` string. */
-function exploreUnitRouteId(booking: CustomerBooking | null): {
-  key: string;
-  enabled: boolean;
-} {
-  if (!booking) return { key: "", enabled: false };
-  if (booking.prty_unit_id != null) {
-    return { key: String(booking.prty_unit_id), enabled: true };
-  }
-  const u = booking.unit_id?.trim() ?? "";
-  if (!u) return { key: "", enabled: false };
-  const numericUnitOnly = /^\d+$/.test(u);
-  return { key: u, enabled: numericUnitOnly };
 }
 
 export function BookingDetailPage() {

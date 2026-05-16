@@ -128,6 +128,10 @@ export type PrtyUnitDto = {
   pricePerMinute?: number;
   /** Promotional rate per minute (same unit as {@link pricePerMinute}). */
   promoPrice?: number | null;
+  /** Lease-style rental pricing (THB). */
+  pricePerMonth?: number | null;
+  pricePerYear?: number | null;
+  depositPricePerDay?: number | null;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
   availableToTime?: string;
@@ -356,6 +360,9 @@ export type PrtyUnitCreateRequest = {
   totalAreaSqm?: number;
   pricePerMinute?: number;
   promoPrice?: number | null;
+  pricePerMonth?: number | null;
+  pricePerYear?: number | null;
+  depositPricePerDay?: number | null;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
   availableToTime?: string;
@@ -377,6 +384,9 @@ export type PrtyUnitUpdateRequest = {
   totalAreaSqm?: number;
   pricePerMinute?: number;
   promoPrice?: number | null;
+  pricePerMonth?: number | null;
+  pricePerYear?: number | null;
+  depositPricePerDay?: number | null;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
   availableToTime?: string;

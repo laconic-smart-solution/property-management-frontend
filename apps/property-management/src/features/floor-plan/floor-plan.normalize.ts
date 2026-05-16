@@ -44,6 +44,13 @@ function coerceFacility(o: Record<string, unknown>): boolean {
   return false;
 }
 
+function coerceOptionalMoney(v: unknown): number | undefined {
+  if (v == null || v === "") return undefined;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return n;
+}
+
 /**
  * Normalizes persisted layout `unit_data` (including legacy `type` enum) into {@link BlockUnitData}.
  */
@@ -71,6 +78,13 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
   const need_approval = coerceBool(o.need_approval, true);
   const is_facility = coerceFacility(o);
   const status = coerceStatus(o.status);
+  const price_per_month = coerceOptionalMoney(
+    o.price_per_month ?? o.pricePerMonth,
+  );
+  const price_per_year = coerceOptionalMoney(o.price_per_year ?? o.pricePerYear);
+  const deposit_price_per_day = coerceOptionalMoney(
+    o.deposit_price_per_day ?? o.depositPricePerDay,
+  );
 
   const unitTypeIdRaw = o.unitTypeId;
   let unitTypeId: number | null =
@@ -103,6 +117,9 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
       available_from_time,
       available_to_time,
       booking_mode,
+      price_per_month,
+      price_per_year,
+      deposit_price_per_day,
       is_facility,
       need_approval,
       status,
@@ -125,6 +142,9 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
     available_from_time: available_from_time ?? "",
     available_to_time: available_to_time ?? "",
     booking_mode,
+    price_per_month,
+    price_per_year,
+    deposit_price_per_day,
     is_facility,
     need_approval,
     status,

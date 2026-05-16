@@ -36,6 +36,9 @@ export interface BlockUnitData {
   available_from_time?: string;
   available_to_time?: string;
   booking_mode: UnitBookingMode;
+  price_per_month?: number;
+  price_per_year?: number;
+  deposit_price_per_day?: number;
   /** Maps to API `facility`. */
   is_facility: boolean;
   need_approval: boolean;
@@ -79,6 +82,9 @@ export interface UnitPayload {
   available_to_time?: string;
   total_area_sqm: number;
   booking_mode: UnitBookingMode;
+  price_per_month?: number;
+  price_per_year?: number;
+  deposit_price_per_day?: number;
   is_facility: boolean;
   need_approval: boolean;
   status: UnitStatus;

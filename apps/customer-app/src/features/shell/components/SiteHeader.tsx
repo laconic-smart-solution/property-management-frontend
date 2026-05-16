@@ -175,7 +175,7 @@ function PrimaryNavMenus() {
                 <MegaLink
                   to={orgHref("profile")}
                   title="Profile & preferences"
-                  description="Your profile, documents, payment methods, and notification settings."
+                  description="Your profile, documents, and notification settings."
                 />
               </li>
               <li>

@@ -5,6 +5,11 @@ import type {
 import type { UnitPayload } from "./floor-plan.types";
 import { unitPayloadToLayoutJson } from "./layout-json";
 
+function optionalMoneyField(value: number | undefined): number | null | undefined {
+  if (value == null || !Number.isFinite(value) || value <= 0) return null;
+  return value;
+}
+
 export function unitPayloadToCreateRequest(
   floorId: number,
   payload: UnitPayload,
@@ -23,6 +28,9 @@ export function unitPayloadToCreateRequest(
       p.promo_price_per_minute != null && p.promo_price_per_minute > 0
         ? p.promo_price_per_minute
         : null,
+    pricePerMonth: optionalMoneyField(p.price_per_month),
+    pricePerYear: optionalMoneyField(p.price_per_year),
+    depositPricePerDay: optionalMoneyField(p.deposit_price_per_day),
     minimumReservationTimeHours: p.minimum_reservation_time_hours,
     availableFromTime: p.available_from_time || undefined,
     availableToTime: p.available_to_time || undefined,
@@ -54,6 +62,9 @@ export function unitPayloadToUpdateRequest(
       p.promo_price_per_minute != null && p.promo_price_per_minute > 0
         ? p.promo_price_per_minute
         : null,
+    pricePerMonth: optionalMoneyField(p.price_per_month),
+    pricePerYear: optionalMoneyField(p.price_per_year),
+    depositPricePerDay: optionalMoneyField(p.deposit_price_per_day),
     minimumReservationTimeHours: p.minimum_reservation_time_hours,
     availableFromTime: p.available_from_time || undefined,
     availableToTime: p.available_to_time || undefined,

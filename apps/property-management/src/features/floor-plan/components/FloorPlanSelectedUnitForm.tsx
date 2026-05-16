@@ -410,6 +410,75 @@ export function FloorPlanSelectedUnitForm({
             Facility areas are not bookable or rentable as regular units.
           </p>
         )}
+        {!form.is_facility && form.booking_mode === "rentable" ? (
+          <div className="space-y-3 border-t border-stone-100 pt-3">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
+              Rental pricing
+            </p>
+            <div className="grid gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="fp-price-per-month" className="text-xs">
+                  Price per month (THB)
+                </Label>
+                <Input
+                  id="fp-price-per-month"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="Optional"
+                  value={form.price_per_month ?? ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    updateGroupUnitData({
+                      price_per_month:
+                        raw === "" ? undefined : Math.max(0, Number(raw) || 0),
+                    });
+                  }}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="fp-price-per-year" className="text-xs">
+                  Price per year (THB)
+                </Label>
+                <Input
+                  id="fp-price-per-year"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="Optional"
+                  value={form.price_per_year ?? ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    updateGroupUnitData({
+                      price_per_year:
+                        raw === "" ? undefined : Math.max(0, Number(raw) || 0),
+                    });
+                  }}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="fp-deposit-per-day" className="text-xs">
+                  Deposit price per day (THB)
+                </Label>
+                <Input
+                  id="fp-deposit-per-day"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="Optional"
+                  value={form.deposit_price_per_day ?? ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    updateGroupUnitData({
+                      deposit_price_per_day:
+                        raw === "" ? undefined : Math.max(0, Number(raw) || 0),
+                    });
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="mx-4 border-t border-stone-100" />

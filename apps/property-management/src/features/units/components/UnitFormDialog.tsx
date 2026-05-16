@@ -7,7 +7,9 @@ import {
   FormLabel,
   FormSelect,
   type FormSelectOption,
+  FormMessage,
   FormTextInput,
+  Input,
   Label,
   RadioGroup,
   RadioGroupItem,
@@ -40,6 +42,11 @@ function dtoToUsageMode(u: PrtyUnitDto): UnitFormValues["usageMode"] {
   if (u.rentable === true) return "rentable";
   if (u.bookable === true) return "bookable";
   return "bookable";
+}
+
+function optionalMoneyToForm(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value) || value <= 0) return "";
+  return String(value);
 }
 
 const STATUS_OPTIONS = ["AVAILABLE", "ON_HOLD", "OCCUPIED", "MAINTENANCE", "DISABLED"].map((s) => ({
@@ -91,6 +98,9 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       availableFromTime: "",
       availableToTime: "",
       usageMode: "bookable",
+      pricePerMonth: "",
+      pricePerYear: "",
+      depositPricePerDay: "",
       facility: false,
       status: "AVAILABLE",
     },
@@ -121,6 +131,9 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
         availableFromTime: toTimeInputValue(editing.availableFromTime),
         availableToTime: toTimeInputValue(editing.availableToTime),
         usageMode: dtoToUsageMode(editing),
+        pricePerMonth: optionalMoneyToForm(editing.pricePerMonth),
+        pricePerYear: optionalMoneyToForm(editing.pricePerYear),
+        depositPricePerDay: optionalMoneyToForm(editing.depositPricePerDay),
         facility: editing.facility ?? false,
         status: (editing.status as UnitFormValues["status"]) ?? "AVAILABLE",
       });
@@ -138,11 +151,15 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       availableFromTime: "",
       availableToTime: "",
       usageMode: "bookable",
+      pricePerMonth: "",
+      pricePerYear: "",
+      depositPricePerDay: "",
       facility: false,
       status: "AVAILABLE",
     });
   }, [open, editing, form, typeOptions]);
 
+  const usageMode = useWatch({ control: form.control, name: "usageMode" });
   const isFacility = useWatch({ control: form.control, name: "facility" });
   useEffect(() => {
     if (isFacility === true) form.setValue("usageMode", "bookable");
@@ -172,6 +189,9 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       reservable: false,
       bookable: values.facility ? false : values.usageMode === "bookable",
       rentable: values.facility ? false : values.usageMode === "rentable",
+      pricePerMonth: values.pricePerMonth ?? null,
+      pricePerYear: values.pricePerYear ?? null,
+      depositPricePerDay: values.depositPricePerDay ?? null,
       needApproval: true,
       facility: values.facility,
       status: values.status,
@@ -354,6 +374,73 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
                 Facility areas are not bookable or rentable as regular units.
               </p>
             )}
+            {isFacility !== true && usageMode === "rentable" ? (
+              <div className="space-y-3 border-t pt-4">
+                <p className="text-sm font-medium">Rental pricing</p>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <FormField
+                    control={formForFields.control}
+                    name="pricePerMonth"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Price per month (THB)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            placeholder="Optional"
+                            {...field}
+                            value={field.value ?? ""}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={formForFields.control}
+                    name="pricePerYear"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Price per year (THB)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            placeholder="Optional"
+                            {...field}
+                            value={field.value ?? ""}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={formForFields.control}
+                    name="depositPricePerDay"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Deposit price per day (THB)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            placeholder="Optional"
+                            {...field}
+                            value={field.value ?? ""}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+            ) : null}
           </div>
         </form>
       </Form>

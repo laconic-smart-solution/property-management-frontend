@@ -33,6 +33,9 @@ export const unitFormSchema = z.object({
   availableToTime: z.string().trim().optional(),
   /** Mutually exclusive booking mode; mapped to API `bookable` / `rentable`. */
   usageMode: z.enum(["bookable", "rentable"]),
+  pricePerMonth: optionalNumberField,
+  pricePerYear: optionalNumberField,
+  depositPricePerDay: optionalNumberField,
   facility: z.boolean(),
   status: z.enum(["AVAILABLE", "ON_HOLD", "OCCUPIED", "MAINTENANCE", "DISABLED"]),
 });

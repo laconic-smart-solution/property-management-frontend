@@ -33,6 +33,13 @@ export type ExploreSpace = {
   availability: "available" | "limited" | "unavailable";
   hourlyThb: number;
   pricePerMinute: number;
+  pricePerMonth?: number;
+  pricePerYear?: number;
+  depositPricePerDay?: number;
+  /** Set only when the unit has a configured hourly rate (not the display fallback). */
+  listedBookHourlyThb?: number;
+  /** Monthly THB for rent listings (from price per month, or yearly ÷ 12). */
+  listedRentMonthlyThb?: number;
   minimumReservationTimeHours: number;
   availableFromTime: string;
   availableToTime: string;
@@ -94,6 +101,16 @@ function mapSpace(
     floor?.displayName?.trim() ||
     (floor?.floorNumber != null ? `Floor ${floor.floorNumber}` : "Floor");
   const hourlyThb = hourlyThbFromUnit(unit);
+  const listedBookHourlyThb =
+    unit.pricePerMinute != null && unit.pricePerMinute > 0
+      ? Math.round(unit.pricePerMinute * 60 * 100) / 100
+      : undefined;
+  const listedRentMonthlyThb =
+    unit.pricePerMonth != null && unit.pricePerMonth > 0
+      ? unit.pricePerMonth
+      : unit.pricePerYear != null && unit.pricePerYear > 0
+        ? Math.round((unit.pricePerYear / 12) * 100) / 100
+        : undefined;
   const pricePerMinute = Number(
     (unit.pricePerMinute ?? Math.max(1, hourlyThb / 60)).toFixed(2),
   );
@@ -139,6 +156,20 @@ function mapSpace(
     availability,
     hourlyThb,
     pricePerMinute,
+    pricePerMonth:
+      unit.pricePerMonth != null && unit.pricePerMonth > 0
+        ? unit.pricePerMonth
+        : undefined,
+    pricePerYear:
+      unit.pricePerYear != null && unit.pricePerYear > 0
+        ? unit.pricePerYear
+        : undefined,
+    depositPricePerDay:
+      unit.depositPricePerDay != null && unit.depositPricePerDay > 0
+        ? unit.depositPricePerDay
+        : undefined,
+    listedBookHourlyThb,
+    listedRentMonthlyThb,
     minimumReservationTimeHours,
     availableFromTime: unit.availableFromTime ?? "09:00:00",
     availableToTime: unit.availableToTime ?? "18:00:00",
