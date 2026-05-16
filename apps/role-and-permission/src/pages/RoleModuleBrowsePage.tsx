@@ -318,7 +318,7 @@ export function RoleModuleBrowsePage() {
           </nav>
         </aside>
 
-        <div className="flex min-h-0 max-h-screen min-w-0 flex-1 flex-col overflow-hidden overflow-y-auto overscroll-y-contain">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden overflow-y-auto overscroll-y-contain">
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-3">
             <div className="min-w-0">
               <h2 className="text-base font-semibold text-stone-900">

@@ -189,7 +189,7 @@ export function ServiceOfferForm({
     termsWatch?.reduce((s, r) => s + (Number(r?.paymentPercent) || 0), 0) ?? 0;
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "auto" });
+    document.querySelector("main")?.scrollTo({ top: 0, behavior: "auto" });
   }, [mode, service?.id]);
 
   useEffect(() => {

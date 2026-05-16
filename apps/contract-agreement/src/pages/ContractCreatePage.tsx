@@ -336,7 +336,7 @@ export function ContractCreatePage() {
     (frmQ.isLoading || frmQ.isFetching || Boolean(frmTemplate && !renderableFrmTemplate));
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
   }, [wizardStep]);
 
   const goNext = async () => {
