@@ -45,7 +45,13 @@ export type LilySvoPageMeta = {
   totalPages: number;
 };
 
-export type LilySvoBillingCycle = "ONE_TIME" | "MONTHLY" | "ANNUAL";
+export type LilySvoBillingCycle =
+  | "ONE_TIME"
+  | "MONTHLY"
+  | "QUARTERLY"
+  | "SEMI_ANNUALLY"
+  | "ANNUAL"
+  | "CUSTOM";
 export type LilySvoPaymentStructure = "FULL" | "SPLIT_70_30" | "SPLIT_50_50" | "CUSTOM";
 export type LilySvoStatus = "ACTIVE" | "INACTIVE";
 
@@ -72,6 +78,12 @@ export type LilyImageFileUpload = {
   fileUrl?: string | null;
 };
 
+export type LilySvoPaymentTerm = {
+  id?: number;
+  deliverables: string;
+  paymentPercent: number;
+};
+
 export type LilySvoServiceOfferDetail = {
   id: number;
   serviceName: string;
@@ -85,8 +97,9 @@ export type LilySvoServiceOfferDetail = {
   minimumContractPeriod: string | null;
   internalNotes: string | null;
   status: LilySvoStatus;
-  agreement: LilySvoFileMeta;
+  agreement: LilySvoFileMeta | null;
   linkedDocuments: LilySvoLinkedFileMeta[];
+  defaultPaymentTerms?: LilySvoPaymentTerm[] | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -204,11 +217,41 @@ export type SvoCreateByUrlBody = {
   minimumContractPeriod: string | null;
   internalNotes: string | null;
   status: LilySvoStatus;
-  agreementFileUrl: string;
+  agreementFileUrl: string | null;
   linkedFileUrls: string[];
+  defaultPaymentTerms?: LilySvoPaymentTerm[];
 };
 
-/** Primary create: JSON body (agreement = URL from {@link lilyUploadToImageApi}). */
+/** Suggested field values from POST .../import-extract (all optional). */
+export type LilySvoImportExtraction = {
+  serviceName?: string | null;
+  serviceCode?: string | null;
+  standardPriceThb?: number | string | null;
+  billingCycle?: LilySvoBillingCycle | null;
+  description?: string | null;
+  minimumContractPeriod?: string | null;
+  internalNotes?: string | null;
+};
+
+export async function svoImportExtract(file: File): Promise<LilySvoImportExtraction> {
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await lilyApiClient.post<LilySvoApiResponse<LilySvoImportExtraction>>(
+      "/svo/service-offers/import-extract",
+      form,
+    );
+    const envelope = res.data;
+    if (!envelope.success || envelope.data == null) {
+      throw new Error(envelope.message ?? "Import failed");
+    }
+    return envelope.data;
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
+  }
+}
+
+/** Primary create: JSON body (optional agreement = URL from {@link lilyUploadToImageApi}). */
 export async function svoCreateJson(body: SvoCreateByUrlBody): Promise<LilySvoServiceOfferDetail> {
   try {
     const res = await lilyApiClient.post<LilySvoApiResponse<LilySvoServiceOfferDetail>>(

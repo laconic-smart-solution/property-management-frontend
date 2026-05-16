@@ -9,13 +9,8 @@ import { MoreHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@service-offer/lib/cn";
 import type { SvoServiceOffer } from "@service-offer/shared/types/svo-api.types";
+import { SVO_BILLING_CYCLE_LABEL } from "@service-offer/shared/lib/svo-billing-labels";
 import { SvoPaginationBar } from "./SvoPaginationBar";
-
-const BILLING_LABEL: Record<string, string> = {
-  ONE_TIME: "One-time",
-  MONTHLY: "Monthly",
-  ANNUAL: "Annual",
-};
 
 const PAYMENT_LABEL: Record<string, string> = {
   FULL: "Full Payment",
@@ -118,7 +113,7 @@ export function ServiceOffersPagedTable({
                     ฿{formatThb(s.standardPriceThb)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                    THB · {BILLING_LABEL[s.billingCycle] ?? s.billingCycle}
+                    THB · {SVO_BILLING_CYCLE_LABEL[s.billingCycle] ?? s.billingCycle}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <span className="inline-flex rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium">

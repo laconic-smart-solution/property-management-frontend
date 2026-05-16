@@ -8,12 +8,7 @@ import {
 import { MoreVertical } from "lucide-react";
 import { cn } from "@service-offer/lib/cn";
 import type { SvoServiceOffer } from "@service-offer/shared/types/svo-api.types";
-
-const BILLING_LABEL: Record<string, string> = {
-  ONE_TIME: "One-time",
-  MONTHLY: "Monthly",
-  ANNUAL: "Annual",
-};
+import { SVO_BILLING_CYCLE_LABEL } from "@service-offer/shared/lib/svo-billing-labels";
 
 const PAYMENT_LABEL: Record<string, string> = {
   FULL: "Full Payment",
@@ -76,7 +71,9 @@ export function ServiceOfferCard({
         </DropdownMenu>
       </div>
       <p className="text-2xl font-semibold tabular-nums text-foreground">฿{formatThb(service.standardPriceThb)}</p>
-      <p className="text-xs text-muted-foreground">THB · {BILLING_LABEL[service.billingCycle] ?? service.billingCycle}</p>
+      <p className="text-xs text-muted-foreground">
+        THB · {SVO_BILLING_CYCLE_LABEL[service.billingCycle] ?? service.billingCycle}
+      </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         <span
           className={cn(

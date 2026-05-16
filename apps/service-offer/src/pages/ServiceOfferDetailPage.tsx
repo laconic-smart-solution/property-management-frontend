@@ -7,12 +7,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
 import { useSvoDeleteServiceOffer, useSvoServiceOffer } from "@service-offer/shared/queries/svo-service-offer.query";
-
-const BILLING_LABEL: Record<string, string> = {
-  ONE_TIME: "One-time",
-  MONTHLY: "Monthly",
-  ANNUAL: "Annual",
-};
+import { SVO_BILLING_CYCLE_LABEL } from "@service-offer/shared/lib/svo-billing-labels";
 
 const PAYMENT_LABEL: Record<string, string> = {
   FULL: "Full Payment",
@@ -170,7 +165,7 @@ export function ServiceOfferDetailPage() {
             <div>
               <dt className="text-xs uppercase tracking-wide text-muted-foreground">Billing</dt>
               <dd className="text-sm font-medium text-foreground">
-                {BILLING_LABEL[service.billingCycle] ?? service.billingCycle}
+                {SVO_BILLING_CYCLE_LABEL[service.billingCycle] ?? service.billingCycle}
               </dd>
             </div>
             <div>
@@ -183,6 +178,35 @@ export function ServiceOfferDetailPage() {
               <dt className="text-xs uppercase tracking-wide text-muted-foreground">Unit</dt>
               <dd className="text-sm font-medium text-foreground">{service.unitOfMeasurement}</dd>
             </div>
+            {service.billingCycle === "CUSTOM" &&
+            service.defaultPaymentTerms &&
+            service.defaultPaymentTerms.length > 0 ? (
+              <div className="sm:col-span-2">
+                <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                  Default payment milestones
+                </dt>
+                <dd className="mt-1 overflow-x-auto">
+                  <table className="w-full min-w-[280px] border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                        <th className="py-2 pe-3 font-medium">#</th>
+                        <th className="py-2 pe-3 font-medium">Deliverables</th>
+                        <th className="py-2 font-medium">Payment amount %</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {service.defaultPaymentTerms.map((t, i) => (
+                        <tr key={t.id ?? i} className="border-b border-border/80">
+                          <td className="py-2 pe-3 tabular-nums text-muted-foreground">{i + 1}</td>
+                          <td className="py-2 pe-3 align-top text-foreground">{t.deliverables}</td>
+                          <td className="py-2 tabular-nums">{t.paymentPercent}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </dd>
+              </div>
+            ) : null}
             {service.paymentStructure === "CUSTOM" && service.customSplitNotes.trim() ? (
               <div className="sm:col-span-2">
                 <dt className="text-xs uppercase tracking-wide text-muted-foreground">

@@ -1,7 +1,20 @@
 /**
  * Service offer DTOs — aligned to Lily `GET/POST/PUT /api/v1/svo/service-offers`.
  */
-export type SvoBillingCycle = "ONE_TIME" | "MONTHLY" | "ANNUAL";
+export type SvoBillingCycle =
+  | "ONE_TIME"
+  | "MONTHLY"
+  | "QUARTERLY"
+  | "SEMI_ANNUALLY"
+  | "ANNUAL"
+  | "CUSTOM";
+
+export type SvoServiceOfferPaymentTerm = {
+  /** Lily row id when loaded from API */
+  id?: number;
+  deliverables: string;
+  paymentPercent: number;
+};
 
 export type SvoPaymentStructure = "FULL" | "SPLIT_70_30" | "SPLIT_50_50" | "CUSTOM";
 
@@ -38,6 +51,8 @@ export type SvoServiceOffer = {
   minimumContractPeriod: string;
   internalNotes: string;
   status: SvoServiceStatus;
+  /** Present when billing cycle is CUSTOM; persisted default milestones for the service. */
+  defaultPaymentTerms: SvoServiceOfferPaymentTerm[];
   createdAt: string;
   updatedAt: string;
 };

@@ -319,12 +319,12 @@ function ManualPaymentProofList({
   }
   return (
     <>
-      <ul className="space-y-3">
-        {rows.map((row) => (
-          <li
-            key={row.id}
-            className="overflow-hidden rounded-lg border border-stone-200 bg-stone-50/80"
-          >
+    <ul className="space-y-3">
+      {rows.map((row) => (
+        <li
+          key={row.id}
+          className="overflow-hidden rounded-lg border border-stone-200 bg-stone-50/80"
+        >
             <div className="flex items-center justify-between gap-2 border-b border-stone-200/80 bg-stone-100/80 px-2 py-1.5">
               <span className="text-[10px] font-medium uppercase tracking-wide text-stone-500">
                 Proof
@@ -352,25 +352,25 @@ function ManualPaymentProofList({
                 </Button>
               </div>
             </div>
-            {row.imageUrl?.trim() ? (
-              <PaymentProofImage
-                imageUrl={row.imageUrl}
-                className="block border-b border-stone-200 bg-white"
-              />
-            ) : null}
-            {row.note?.trim() ? (
-              <p className="p-2 text-xs text-stone-800 whitespace-pre-wrap">
-                {row.note}
-              </p>
-            ) : null}
-            {row.createdAt ? (
-              <p className="px-2 pb-2 text-[10px] text-stone-500">
-                {formatIsoInstant(row.createdAt)}
-              </p>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+          {row.imageUrl?.trim() ? (
+            <PaymentProofImage
+              imageUrl={row.imageUrl}
+              className="block border-b border-stone-200 bg-white"
+            />
+          ) : null}
+          {row.note?.trim() ? (
+            <p className="p-2 text-xs text-stone-800 whitespace-pre-wrap">
+              {row.note}
+            </p>
+          ) : null}
+          {row.createdAt ? (
+            <p className="px-2 pb-2 text-[10px] text-stone-500">
+              {formatIsoInstant(row.createdAt)}
+            </p>
+          ) : null}
+        </li>
+      ))}
+    </ul>
       <EditPaymentProofDialog
         open={editing != null}
         onOpenChange={(o) => {
@@ -446,7 +446,7 @@ function TaxInvoiceManualPaymentForm({
             const note = data.note?.trim() || undefined;
             await postTaxInvoiceImageNote(taxInvoiceId, { imageUrl, note });
             if (statusUpper !== "PAID") {
-              await patchTaxInvoiceStatus(taxInvoiceId, "PENDING");
+            await patchTaxInvoiceStatus(taxInvoiceId, "PENDING");
             }
             showToast.success(
               statusUpper === "PAID"
@@ -456,8 +456,8 @@ function TaxInvoiceManualPaymentForm({
                       "Additional proof is saved. Invoice status stays PAID.",
                   }
                 : {
-                    title: "Manual payment recorded",
-                    description: "Invoice status is now PENDING for review.",
+              title: "Manual payment recorded",
+              description: "Invoice status is now PENDING for review.",
                   },
             );
             form.reset({ file: null, note: "" });

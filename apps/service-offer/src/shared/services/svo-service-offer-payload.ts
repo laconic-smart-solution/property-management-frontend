@@ -14,6 +14,7 @@ export type SvoFormScalarPayload = {
   minimumContractPeriod: string;
   internalNotes: string;
   status: SvoServiceStatus;
+  defaultPaymentTerms: Array<{ deliverables: string; paymentPercent: number }>;
 };
 
 type LilyCreateData = {
@@ -28,6 +29,7 @@ type LilyCreateData = {
   minimumContractPeriod: string | null;
   internalNotes: string | null;
   status: SvoServiceStatus;
+  defaultPaymentTerms: Array<{ deliverables: string; paymentPercent: number }>;
 };
 
 type LilyUpdateData = {
@@ -43,6 +45,7 @@ type LilyUpdateData = {
   internalNotes: string | null;
   status: SvoServiceStatus;
   removeLinkedDocumentIds: number[];
+  defaultPaymentTerms: Array<{ deliverables: string; paymentPercent: number }> | null;
 };
 
 function nullIfEmpty(s: string): string | null {
@@ -52,18 +55,26 @@ function nullIfEmpty(s: string): string | null {
 
 export function toSvoCreateByUrlBody(
   v: SvoFormScalarPayload,
-  agreementFileUrl: string,
+  agreementFileUrl: string | null,
   linkedFileUrls: string[],
 ): SvoCreateByUrlBody {
   const c = toCreateJson(v);
+  const url = agreementFileUrl?.trim();
   return {
     ...c,
-    agreementFileUrl: agreementFileUrl.trim(),
+    agreementFileUrl: url && url.length > 0 ? url : null,
     linkedFileUrls: [...linkedFileUrls],
   };
 }
 
 function toCreateJson(v: SvoFormScalarPayload): LilyCreateData {
+  const terms =
+    v.billingCycle === "CUSTOM"
+      ? v.defaultPaymentTerms.map((r) => ({
+          deliverables: r.deliverables,
+          paymentPercent: r.paymentPercent,
+        }))
+      : [];
   return {
     serviceName: v.serviceName.trim(),
     serviceCode: v.serviceCode.trim(),
@@ -76,6 +87,7 @@ function toCreateJson(v: SvoFormScalarPayload): LilyCreateData {
     minimumContractPeriod: nullIfEmpty(v.minimumContractPeriod),
     internalNotes: nullIfEmpty(v.internalNotes),
     status: v.status,
+    defaultPaymentTerms: terms,
   };
 }
 
@@ -83,6 +95,13 @@ function toUpdateJson(v: SvoFormScalarPayload, removeLinkedDocumentIds: number[]
   return {
     ...toCreateJson(v),
     removeLinkedDocumentIds,
+    defaultPaymentTerms:
+      v.billingCycle === "CUSTOM"
+        ? v.defaultPaymentTerms.map((r) => ({
+            deliverables: r.deliverables,
+            paymentPercent: r.paymentPercent,
+          }))
+        : null,
   };
 }
 

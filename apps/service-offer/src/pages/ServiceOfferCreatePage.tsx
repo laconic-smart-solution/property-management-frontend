@@ -20,7 +20,7 @@ export function ServiceOfferCreatePage() {
       </Button>
       <PageHeader
         title="Add service"
-        description="Create a new service, attach the agreement template, and set how it is billed."
+        description="Create a new service and set how it is billed. Optionally import fields from a PDF or DOCX, or add an agreement template later."
       />
       <ServiceOfferForm
         mode="create"

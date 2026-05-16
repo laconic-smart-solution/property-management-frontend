@@ -31,12 +31,32 @@ function mapListItemToOffer(row: LilySvoServiceOfferListItem): SvoServiceOffer {
     status: row.status,
     createdAt: row.updatedAt,
     updatedAt: row.updatedAt,
+    defaultPaymentTerms: [],
   };
 }
 
 function mapDetailToOffer(d: LilySvoServiceOfferDetail): SvoServiceOffer {
   const sid = d.id;
   const ag = d.agreement;
+  const agreementTemplate =
+    ag == null
+      ? null
+      : (() => {
+          const hasUrl = Boolean(ag.fileUrl?.trim());
+          const hasBlob = (ag.size ?? 0) > 0;
+          const hasName = Boolean(ag.fileName?.trim());
+          if (!hasUrl && !hasBlob && !hasName) {
+            return null;
+          }
+          return {
+            id: `agreement-${sid}`,
+            name: ag.fileName?.trim() || "Agreement",
+            mimeType: ag.mimeType,
+            size: ag.size,
+            fileUrl: ag.fileUrl?.trim() || undefined,
+            apiDownload: hasUrl ? undefined : { serviceOfferId: sid },
+          };
+        })();
   return {
     id: String(sid),
     serviceName: d.serviceName,
@@ -52,14 +72,7 @@ function mapDetailToOffer(d: LilySvoServiceOfferDetail): SvoServiceOffer {
     status: d.status,
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
-    agreementTemplate: {
-      id: `agreement-${sid}`,
-      name: ag.fileName,
-      mimeType: ag.mimeType,
-      size: ag.size,
-      fileUrl: ag.fileUrl?.trim() || undefined,
-      apiDownload: ag.fileUrl?.trim() ? undefined : { serviceOfferId: sid },
-    },
+    agreementTemplate,
     linkedDocuments: d.linkedDocuments.map((ld) => ({
       id: String(ld.id),
       name: ld.fileName,
@@ -67,6 +80,11 @@ function mapDetailToOffer(d: LilySvoServiceOfferDetail): SvoServiceOffer {
       size: ld.size,
       fileUrl: ld.fileUrl?.trim() || undefined,
       apiDownload: ld.fileUrl?.trim() ? undefined : { serviceOfferId: sid, linkedId: ld.id },
+    })),
+    defaultPaymentTerms: (d.defaultPaymentTerms ?? []).map((t) => ({
+      id: t.id,
+      deliverables: String(t.deliverables ?? ""),
+      paymentPercent: Number(t.paymentPercent),
     })),
   };
 }
@@ -108,8 +126,13 @@ export const svoServiceOfferService = {
     }
   },
 
-  create: async (input: SvoFormScalarPayload & { agreement: File; linked: File[] }): Promise<SvoServiceOffer> => {
-    const agreementUrl = await lilyUploadToImageApi(input.agreement, "svo/service-offers");
+  create: async (
+    input: SvoFormScalarPayload & { agreement: File | null; linked: File[] },
+  ): Promise<SvoServiceOffer> => {
+    let agreementUrl: string | null = null;
+    if (input.agreement) {
+      agreementUrl = await lilyUploadToImageApi(input.agreement, "svo/service-offers");
+    }
     const linkedUrls: string[] = [];
     for (const f of input.linked) {
       linkedUrls.push(await lilyUploadToImageApi(f, "svo/service-offers/linked"));
