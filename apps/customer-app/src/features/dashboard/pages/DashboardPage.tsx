@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import {
   Calendar,
   CreditCard,
+  HandCoins,
   MessageSquare,
   Plus,
   Wrench,
@@ -21,6 +22,12 @@ import {
 } from "@customer-app/features/leases/lib/lease-contract-view";
 import { useMyCustomerBookings } from "@customer-app/shared/queries/customer-booking.query";
 import { useCustomerLeaseContractsPage } from "@customer-app/shared/queries/customer-lease-contract.query";
+import { useCustomerHoldingDepositsPage } from "@customer-app/shared/queries/customer-holding-deposit.query";
+import {
+  daysUntilHoldEnd,
+  formatHoldingDepositDate,
+  holdingDepositUnitTitle,
+} from "@customer-app/features/holding-deposits/lib/holding-deposit-view";
 import { useCustomerActiveAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
 import {
   completedAnnouncementActionHeadline,
@@ -68,6 +75,11 @@ export function DashboardPage() {
   const user = toCustomerUserView(session);
   const bookingsQuery = useMyCustomerBookings();
   const leasesQuery = useCustomerLeaseContractsPage(1, 5);
+  const holdsQuery = useCustomerHoldingDepositsPage({
+    pageNumber: 1,
+    pageSize: 3,
+    filter: { status: "ACTIVE" },
+  });
   const announcementsQuery = useCustomerActiveAnnouncements();
   const bookings = (bookingsQuery.data ?? []) as CustomerBooking[];
   const announcements: CustomerAnnouncement[] = announcementsQuery.data ?? [];
@@ -98,6 +110,8 @@ export function DashboardPage() {
         .slice(0, 3),
     [bookings, t],
   );
+
+  const activeHolds = holdsQuery.data?.data ?? [];
 
   const dashboardAnnouncements = useMemo(
     () =>
@@ -172,6 +186,51 @@ export function DashboardPage() {
           ))}
         </div>
       </section>
+
+      {activeHolds.length > 0 ? (
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-foreground">Active unit holds</h2>
+            <Link
+              to={orgHref("holding-deposits")}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              See all
+            </Link>
+          </div>
+          <ul className="space-y-3">
+            {activeHolds.map((hold) => {
+              const daysLeft = daysUntilHoldEnd(hold.holdEndDate);
+              return (
+                <li key={hold.id}>
+                  <Link
+                    to={orgHref(`holding-deposits/${hold.id}`)}
+                    className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:border-primary/30 hover:bg-accent/20"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200">
+                      <HandCoins className="size-5" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-foreground">
+                        {holdingDepositUnitTitle(hold)}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Until {formatHoldingDepositDate(hold.holdEndDate)}
+                        {daysLeft != null && daysLeft >= 0
+                          ? ` · ${daysLeft === 0 ? "Ends today" : `${daysLeft} day(s) left`}`
+                          : null}
+                      </p>
+                    </span>
+                    <span className="shrink-0 text-xs font-medium text-primary">
+                      Extend →
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       <section>
         <div className="mb-3 flex items-center justify-between">

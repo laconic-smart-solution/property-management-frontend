@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Menu,
   MessageSquare,
+  HandCoins,
   Receipt,
   Search,
   User,
@@ -133,6 +134,13 @@ function PrimaryNavMenus() {
                   description="Tax invoices across bookings and maintenance — pay online when unpaid."
                 />
               </li>
+              <li>
+                <MegaLink
+                  to={orgHref("holding-deposits")}
+                  title="Holding deposits"
+                  description="Unit hold agreements — view status and request extensions before expiry."
+                />
+              </li>
             </ul>
           </NavigationMenuContent>
         </NavigationMenuItem>
@@ -220,6 +228,11 @@ function MobileDrawer({
     { to: orgHref("bookings"), label: "Bookings", icon: CalendarDays },
     { to: orgHref("leases"), label: "Leases", icon: Wrench },
     { to: orgHref("invoices"), label: "Invoices", icon: Receipt },
+    {
+      to: orgHref("holding-deposits"),
+      label: "Holding deposits",
+      icon: HandCoins,
+    },
     { to: orgHref("messages"), label: "Messages", icon: MessageSquare },
     { to: orgHref("notifications"), label: "Notifications", icon: Bell },
     { to: orgHref("profile"), label: "Account", icon: User },

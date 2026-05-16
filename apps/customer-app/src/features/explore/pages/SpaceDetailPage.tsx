@@ -30,6 +30,7 @@ import {
   customerSignInUrl,
 } from "@customer-app/shared/lib/auth-actions";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+import { UnitHoldingDepositRequestForm } from "@customer-app/features/holding-deposits/components/UnitHoldingDepositRequestForm";
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
@@ -460,21 +461,23 @@ export function SpaceDetailPage() {
         </div>
       </section>
 
-      {/* ── Rentable units: contact admin via chat ───────────── */}
+      {/* ── Rentable units: holding deposit + contact admin ─── */}
       {current.usageKind === "rent" ? (
-        <section className="rounded-2xl border border-border bg-muted/40 p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-foreground">Contact admin</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            This space is set up as a lease-style rental rather than hourly booking. Message the property
-            team to ask about availability, terms, and next steps.
-          </p>
-          <Button asChild className="mt-4 w-full gap-2 sm:w-auto">
-            <Link to={orgHref("messages")}>
-              <MessageSquare className="size-4 shrink-0" />
-              Open messages
-            </Link>
-          </Button>
-        </section>
+        <div className="space-y-4">
+          <UnitHoldingDepositRequestForm unit={current} />
+          <section className="rounded-2xl border border-border bg-muted/40 p-5 shadow-sm">
+            <h2 className="text-base font-semibold text-foreground">Questions?</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Need help with terms, availability, or a custom arrangement? Message the property team.
+            </p>
+            <Button asChild variant="outline" className="mt-4 w-full gap-2 sm:w-auto">
+              <Link to={orgHref("messages")}>
+                <MessageSquare className="size-4 shrink-0" />
+                Open messages
+              </Link>
+            </Button>
+          </section>
+        </div>
       ) : null}
 
       {/* ── Booking section (bookable units only) ─────────────── */}

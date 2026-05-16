@@ -4,6 +4,7 @@ const APP_SHELL_SEGMENTS = [
   "bookings",
   "leases",
   "invoices",
+  "holding-deposits",
   "messages",
   "notifications",
   "profile",

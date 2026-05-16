@@ -32,6 +32,8 @@ import { MessagesPage } from "@customer-app/features/messaging/pages/MessagesPag
 import { NotificationsPage } from "@customer-app/features/notifications/pages/NotificationsPage";
 import { CustomerInvoiceDetailPage } from "@customer-app/features/invoices/pages/CustomerInvoiceDetailPage";
 import { CustomerInvoiceListPage } from "@customer-app/features/invoices/pages/CustomerInvoiceListPage";
+import { HoldingDepositDetailPage } from "@customer-app/features/holding-deposits/pages/HoldingDepositDetailPage";
+import { HoldingDepositListPage } from "@customer-app/features/holding-deposits/pages/HoldingDepositListPage";
 import { ProfileDocumentsPage } from "@customer-app/features/account/pages/ProfileDocumentsPage";
 import { ProfileEditPage } from "@customer-app/features/account/pages/ProfileEditPage";
 import { ProfileLeasePage } from "@customer-app/features/account/pages/ProfileLeasePage";
@@ -102,6 +104,11 @@ export const customerRoutes: RouteObject[] = [
           { path: "bookings", element: <BookingsPage /> },
           { path: "invoices", element: <CustomerInvoiceListPage /> },
           { path: "invoices/:invoiceId", element: <CustomerInvoiceDetailPage /> },
+          { path: "holding-deposits", element: <HoldingDepositListPage /> },
+          {
+            path: "holding-deposits/:agreementId",
+            element: <HoldingDepositDetailPage />,
+          },
           { path: "leases", element: <LeaseListPage /> },
           {
             path: "leases/:leaseId/agreement-preview",
