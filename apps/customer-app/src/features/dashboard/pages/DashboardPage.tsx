@@ -9,8 +9,8 @@ import {
   Plus,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button } from "@repo/ui";
-import type { CustomerBooking } from "@repo/booking-reservation";
+import { Button, showToast } from "@repo/ui";
+import { extractApiErrorMessage, type CustomerBooking } from "@repo/booking-reservation";
 import { cn } from "@customer-app/lib/cn";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
@@ -37,9 +37,16 @@ import {
 } from "@customer-app/shared/lib/customer-announcement.utils";
 import { formatSlotsRangeAmPm } from "@customer-app/features/booking/lib/customer-booking-display";
 import { DashboardUpcomingBookingCard } from "@customer-app/features/dashboard/components/DashboardUpcomingBookingCard";
+import { DashboardUnpaidInvoicesAlert } from "@customer-app/features/dashboard/components/DashboardUnpaidInvoicesAlert";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 import type { TnntLeaseContractDto } from "@customer-app/shared/types/cust-lease-api.types";
+import {
+  useCheckoutMyInvoice,
+  useCustomerInvoicesPage,
+} from "@customer-app/shared/queries/customer-invoice.query";
+import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
+import { isCustomerTaxInvoiceUnpaidForModifyCancel } from "@customer-app/shared/types/customer-invoice.types";
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -152,8 +159,51 @@ export function DashboardPage() {
     filter: { status: "ACTIVE" },
   });
   const announcementsQuery = useCustomerActiveAnnouncements();
+  const invoicesPageQuery = useCustomerInvoicesPage({
+    pageNumber: 1,
+    pageSize: 20,
+  });
+  const checkoutInvoiceMutation = useCheckoutMyInvoice();
   const bookings = (bookingsQuery.data ?? []) as CustomerBooking[];
   const announcements: CustomerAnnouncement[] = announcementsQuery.data ?? [];
+
+  const unpaidIssuedInvoices = useMemo(() => {
+    const rows = invoicesPageQuery.data?.data ?? [];
+    const unpaid = rows.filter((r) =>
+      isCustomerTaxInvoiceUnpaidForModifyCancel(r.status),
+    );
+    return [...unpaid].sort((a, b) => {
+      const ao = a.status === "OVERDUE" ? 0 : 1;
+      const bo = b.status === "OVERDUE" ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      const ad = a.documentDate?.trim() || "9999-12-31";
+      const bd = b.documentDate?.trim() || "9999-12-31";
+      return ad.localeCompare(bd);
+    });
+  }, [invoicesPageQuery.data?.data]);
+
+  async function payNowInvoice(inv: CustomerTaxInvoiceListItem) {
+    try {
+      const checkout = await checkoutInvoiceMutation.mutateAsync({
+        invoiceId: inv.id,
+      });
+      if (checkout.redirectUrl?.trim()) {
+        window.open(checkout.redirectUrl, "_blank");
+        showToast.success({ title: "Redirecting to payment" });
+      } else {
+        showToast.error({
+          title: "Payment link not ready",
+          description:
+            "We could not open the payment page. Try again shortly or contact support.",
+        });
+      }
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not start payment",
+        description: extractApiErrorMessage(e),
+      });
+    }
+  }
 
   const t = todayIso();
   const ym = currentYearMonth();
@@ -218,6 +268,16 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-8">
+      {invoicesPageQuery.isLoading || unpaidIssuedInvoices.length > 0 ? (
+        <DashboardUnpaidInvoicesAlert
+          orgHref={orgHref}
+          invoices={unpaidIssuedInvoices}
+          isLoading={invoicesPageQuery.isLoading}
+          checkoutPending={checkoutInvoiceMutation.isPending}
+          onPayNow={payNowInvoice}
+        />
+      ) : null}
+
       {/* Welcome + today's summary */}
       <section className="grid gap-4 lg:grid-cols-3">
         <div className="relative overflow-hidden rounded-2xl bg-primary p-6 text-primary-foreground shadow-sm lg:col-span-2">
