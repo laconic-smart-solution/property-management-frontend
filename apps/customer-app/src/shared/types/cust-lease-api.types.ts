@@ -39,6 +39,15 @@ export type ServiceContractAdditionalFormValueDto = {
   valueText?: string;
 };
 
+/** OpenAPI `ServiceContractPaymentTerm` — used when {@link TnntLeaseContractDto.billingCycle} is `CUSTOM`. */
+export type ServiceContractPaymentTermDto = {
+  id?: number;
+  serviceOfferId?: number;
+  deliverables?: string;
+  /** Percent of total (0–100) for this milestone. */
+  paymentPercent?: number;
+};
+
 /** OpenAPI `ServiceContractDto` plus optional legacy / extended fields. */
 export type TnntLeaseContractDto = {
   id?: number;
@@ -46,13 +55,18 @@ export type TnntLeaseContractDto = {
   updatedAt?: string;
   organizationId?: number;
   customerUserId?: number;
+  /** Legacy primary offer id; mirrors first {@link serviceIds} when links exist. */
   serviceId?: number;
+  /** Bundled catalog offers in display order (when returned by API). */
+  serviceIds?: number[];
   entityType?: string;
   entityId?: number;
   contractStartDate?: string;
   contractEndDate?: string;
   renew?: boolean;
   billingCycle?: string;
+  /** Milestone rows when billing is custom (deliverables + percent). */
+  paymentTerms?: ServiceContractPaymentTermDto[];
   cancellationNoticePeriod?: number;
   additionalFormId?: number;
   additionalFormValues?: ServiceContractAdditionalFormValueDto[];
@@ -69,6 +83,8 @@ export type TnntLeaseContractDto = {
   monthlyRent?: number;
   securityDeposit?: number;
   currencyCode?: string;
+  /** When returned by the API (invoicing). ISO date string. */
+  invoiceDueDate?: string;
   status?: LeaseContractStatusDto;
   formDataJson?: string;
   isEnable?: number;

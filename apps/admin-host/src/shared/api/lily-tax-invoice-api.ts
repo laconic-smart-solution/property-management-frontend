@@ -44,7 +44,11 @@ export type TaxInvoiceListPageableBody = {
   filter?: {
     organizationId?: number;
     /** Polymorphic source filter — Lily `InvcTaxInvoiceEntityType` values. */
-    entityType?: "CUSTOMER_BOOKING" | "SERVICE_OFFER" | "MAINTENANCE_TICKET";
+    entityType?:
+      | "CUSTOMER_BOOKING"
+      | "SERVICE_OFFER"
+      | "SERVICE_CONTRACT"
+      | "MAINTENANCE_TICKET";
     entityId?: number;
     status?: string;
     taxInvoiceNumber?: string;

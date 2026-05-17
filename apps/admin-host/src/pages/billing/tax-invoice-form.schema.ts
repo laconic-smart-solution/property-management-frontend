@@ -5,6 +5,15 @@ const thaiTaxIdRequired = z
   .string()
   .regex(/^\d{13}$/, { message: "Thai tax ID must be exactly 13 digits" });
 
+/** Buyer tax ID: omit or 13 digits (non-digits ignored when checking length). */
+const thaiTaxIdOptionalCustomer = z.string().refine(
+  (val) => {
+    const d = val.replace(/\D/g, "");
+    return d.length === 0 || d.length === 13;
+  },
+  { message: "Thai tax ID must be empty or exactly 13 digits" },
+);
+
 const dmy = z
   .string()
   .regex(/^\d{2}\/\d{2}\/\d{4}$/, { message: "Use DD/MM/YYYY" });
@@ -50,7 +59,7 @@ const sellerSchema = z.object({
 /** Matches Lily {@code POST /tax-invoices/submit} validation (draft save still posts partial JSON without client checks). */
 const customerSchema = z.object({
   name: z.string().min(1, "Customer / legal name is required"),
-  taxId: thaiTaxIdRequired,
+  taxId: thaiTaxIdOptionalCustomer,
   address: z.string().min(1, "Address is required"),
   phone: z.string().optional(),
   /** Lily `user.id` when the customer is a linked app user. */
@@ -95,7 +104,7 @@ const maintenanceBreakdownSchema = z.object({
 
 const taxInvoiceFormBaseSchema = z.object({
   /** Polymorphic link sent on draft/submit (`TaxInvoiceDraftSaveRequest`). */
-  entityType: z.enum(["CUSTOMER_BOOKING", "SERVICE_OFFER", "MAINTENANCE_TICKET"]),
+  entityType: z.enum(["CUSTOMER_BOOKING", "SERVICE_OFFER", "SERVICE_CONTRACT", "MAINTENANCE_TICKET"]),
   entityId: z.coerce
     .number()
     .int()

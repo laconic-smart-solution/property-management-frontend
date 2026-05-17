@@ -72,6 +72,7 @@ import {
 import { mapTaxInvoiceDetailToFormValues } from "./tax-invoice-detail-mapper";
 import {
   fetchTaxInvoicePrefill,
+  fetchTaxInvoicePrefillFromContract,
   mergeTaxInvoicePrefill,
   type TaxInvoicePrefillPayload,
 } from "./tax-invoice-prefill";
@@ -92,7 +93,13 @@ import {
   isReceiptDocumentTitle,
   type TaxInvoiceDocumentKind,
 } from "./tax-invoice-document-kind";
+import {
+  accordionKeyForTaxInvoiceFieldPath,
+  formatTaxInvoiceValidationIssues,
+  getFirstTaxInvoiceErrorPath,
+} from "./tax-invoice-form.validation-feedback";
 import { LilyAuthenticatedFileImage } from "./LilyAuthenticatedFileImage";
+import { TaxInvoiceValidationIssuesDialog } from "./TaxInvoiceValidationIssuesDialog";
 
 /** Lily file URLs need authenticated blob load (same as unit gallery), not raw {@code img src}. */
 function taxInvoiceBrandingRemotePreview(url: string) {
@@ -154,6 +161,11 @@ export function TaxInvoiceFormPage({
     "signatures",
     "template",
   ]);
+  const [validationIssueDialogOpen, setValidationIssueDialogOpen] =
+    useState(false);
+  const [validationIssueLines, setValidationIssueLines] = useState<string[]>(
+    [],
+  );
 
   const draftIdFromUrl = useMemo(() => {
     const raw = searchParams.get("draftId")?.trim();
@@ -261,10 +273,50 @@ export function TaxInvoiceFormPage({
     [searchParams],
   );
 
+  const contractPrefillId = useMemo(() => {
+    const raw = searchParams.get("contractId")?.trim();
+    if (raw && /^\d+$/.test(raw)) {
+      const n = Number(raw);
+      if (n > 0) return n;
+    }
+    if (
+      resolvedSource?.entityType === "SERVICE_CONTRACT" &&
+      resolvedSource.entityId > 0
+    ) {
+      return resolvedSource.entityId;
+    }
+    return null;
+  }, [searchParams, resolvedSource]);
+
   useEffect(() => {
     if (draftIdFromUrl != null) {
       setPrefillPayload(null);
       return;
+    }
+    if (contractPrefillId != null) {
+      let cancelled = false;
+      void (async () => {
+        try {
+          const data = await fetchTaxInvoicePrefillFromContract({
+            contractId: contractPrefillId,
+          });
+          if (!cancelled) setPrefillPayload(data);
+        } catch (e) {
+          if (!cancelled) {
+            setPrefillPayload(null);
+            showToast.error({
+              title: "Prefill failed",
+              description:
+                e instanceof Error
+                  ? e.message
+                  : "Could not load contract prefill from Lily.",
+            });
+          }
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
     }
     if (resolvedSource?.entityType !== "CUSTOMER_BOOKING") {
       setPrefillPayload(null);
@@ -297,16 +349,16 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [draftIdFromUrl, resolvedSource, searchParams]);
+  }, [draftIdFromUrl, resolvedSource, searchParams, contractPrefillId]);
 
   const entityContextKey = useMemo(
     () =>
       editDetail != null
         ? `edit:${editDetail.id}|${editDetail.templateRevision ?? ""}|${editDetail.status ?? ""}`
         : resolvedSource
-          ? `${resolvedSource.entityType}:${resolvedSource.entityId}|${searchParams.get("bookingReference")?.trim() ?? ""}`
+          ? `${resolvedSource.entityType}:${resolvedSource.entityId}|${searchParams.get("bookingReference")?.trim() ?? ""}|sc:${contractPrefillId ?? ""}`
           : `manual|${searchParams.get("bookingReference")?.trim() ?? ""}`,
-    [editDetail, resolvedSource, searchParams],
+    [editDetail, resolvedSource, searchParams, contractPrefillId],
   );
 
   const resolvedDocumentKind = useMemo((): TaxInvoiceDocumentKind => {
@@ -357,7 +409,8 @@ export function TaxInvoiceFormPage({
     mode: "onBlur",
   });
 
-  const { control, setValue, getValues, handleSubmit, reset, formState } = form;
+  const { control, setValue, getValues, handleSubmit, reset, formState, setFocus } =
+    form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
 
   const formSnapshot = useWatch({ control }) as TaxInvoiceFormValues;
@@ -481,6 +534,9 @@ export function TaxInvoiceFormPage({
           shouldDirty: true,
         });
       }
+      return;
+    }
+    if (entityTypeWatch === "SERVICE_CONTRACT") {
       return;
     }
     if (entityTypeWatch === "SERVICE_OFFER") {
@@ -716,10 +772,38 @@ export function TaxInvoiceFormPage({
         }
       }
     },
-    () => {
+    (errors) => {
+      const lines = formatTaxInvoiceValidationIssues(errors);
+      const display =
+        lines.length > 0
+          ? lines
+          : [
+              "Some required fields are missing or invalid. Scroll the form and look for red messages next to each field.",
+            ];
+      setValidationIssueLines(display);
+      setValidationIssueDialogOpen(true);
+
+      const firstPath = getFirstTaxInvoiceErrorPath(errors);
+      if (firstPath) {
+        const section = accordionKeyForTaxInvoiceFieldPath(firstPath);
+        setAccordionOpen((prev) =>
+          prev.includes(section) ? prev : [...prev, section],
+        );
+        window.setTimeout(() => {
+          setFocus(firstPath);
+        }, 150);
+      }
+
       showToast.error({
-        title: "Check required fields",
-        description: "Fix the highlighted fields in the form, then try again.",
+        title: "Fix the errors in the dialog",
+        description:
+          display.length > 0
+            ? display.slice(0, 3).join("\n") +
+              (display.length > 3
+                ? `\n… +${display.length - 3} more (full list in dialog)`
+                : "")
+            : "Complete the required fields, then try again.",
+        duration: 12_000,
       });
     },
   );
@@ -962,6 +1046,12 @@ export function TaxInvoiceFormPage({
             <span className="text-amber-900/90">
               {" "}
               — customer and lines can be pre-filled from Lily when available.
+            </span>
+          ) : resolvedSource.entityType === "SERVICE_CONTRACT" ? (
+            <span className="text-amber-900/90">
+              {" "}
+              — line items and parties are pre-filled from the service contract
+              when available.
             </span>
           ) : (
             <span className="text-amber-900/90">
@@ -1211,7 +1301,6 @@ export function TaxInvoiceFormPage({
                           label="Customer tax ID"
                           // description="13 digits, Thai Revenue Department format."
                           placeholder="0105567015789"
-                          required
                         />
                         <FormTextInput
                           form={form}
@@ -2043,6 +2132,12 @@ export function TaxInvoiceFormPage({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <TaxInvoiceValidationIssuesDialog
+        open={validationIssueDialogOpen}
+        onOpenChange={setValidationIssueDialogOpen}
+        lines={validationIssueLines}
+      />
     </div>
   );
 }

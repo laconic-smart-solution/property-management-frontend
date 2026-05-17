@@ -17,6 +17,22 @@ export const customerLeaseContractService = {
   },
 
   /**
+   * Additional-form responses as PDF (`GET /service-contracts/{id}/additional-form-pdf`).
+   * Requires the contract to have an additional form template on the server.
+   */
+  getAdditionalFormPdfBlob: async (id: number): Promise<Blob> => {
+    const res = await customerInvoiceClient.get(
+      `/service-contracts/${id}/additional-form-pdf`,
+      {
+        params: { download: "true" },
+        responseType: "blob",
+        headers: { Accept: "application/pdf" },
+      },
+    );
+    return res.data as Blob;
+  },
+
+  /**
    * Page service contracts. Request body: OpenAPI `ServiceContractPageRequest`.
    * Filter with `filter.customerUserId` to scope to the signed-in customer user.
    * `POST /api/v1/service-contracts/pageable`

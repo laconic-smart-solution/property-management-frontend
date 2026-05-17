@@ -551,8 +551,8 @@ export function ServiceOfferContractDetailPage() {
   }
 
   const taxParams =
-    contractQ.data != null && effectiveServiceOfferId != null
-      ? taxInvoiceNewSearchParams(contractQ.data, effectiveServiceOfferId)
+    contractQ.data != null
+      ? taxInvoiceNewSearchParams(contractQ.data)
       : "";
 
   const editPath =

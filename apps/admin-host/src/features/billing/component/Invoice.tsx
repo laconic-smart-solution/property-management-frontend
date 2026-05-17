@@ -15,8 +15,11 @@ function formatThb(n: number): string {
 }
 
 function formatThaiTaxIdDisplay(raw: string): string {
-  const d = raw.replace(/\D/g, "");
-  if (d.length !== 13) return raw;
+  const t = (raw ?? "").trim();
+  if (!t) return "";
+  const d = t.replace(/\D/g, "");
+  if (d.length !== 13) return "";
+  if (/^0{13}$/.test(d)) return "";
   return `${d.slice(0, 1)}-${d.slice(1, 5)}-${d.slice(5, 10)}-${d.slice(10, 12)}-${d.slice(12, 13)}`;
 }
 
@@ -231,7 +234,7 @@ export function InvoicePreview({
           </p>
           <p className="flex items-center gap-2">
             <b className="w-30">TAX ID:</b>{" "}
-            <span>{formatThaiTaxIdDisplay(customer.taxId)}</span>
+            <span>{formatThaiTaxIdDisplay(customer.taxId) || "—"}</span>
           </p>
 
           <p className="flex items-center gap-2">

@@ -145,6 +145,31 @@ export async function fetchTaxInvoicePrefill(params: {
   }
 }
 
+export async function fetchTaxInvoicePrefillFromContract(params: {
+  contractId: number;
+}): Promise<TaxInvoicePrefillPayload> {
+  try {
+    const { data: body } =
+      await lilyBillingClient.get<TaxInvoicePrefillApiEnvelope<TaxInvoicePrefillPayload>>(
+        "/tax-invoices/prefill/contract",
+        {
+          params: { contractId: params.contractId },
+        },
+      );
+    if (!body.success || !body.data) {
+      throw new Error(body.message || "Prefill response invalid");
+    }
+    return body.data;
+  } catch (e) {
+    if (isAxiosError(e)) {
+      throw new Error(
+        axiosErrorMessage(e, `Prefill failed (${e.response?.status ?? "error"})`),
+      );
+    }
+    throw e;
+  }
+}
+
 export function mergeTaxInvoicePrefill(
   base: TaxInvoiceFormValues,
   p: TaxInvoicePrefillPayload,

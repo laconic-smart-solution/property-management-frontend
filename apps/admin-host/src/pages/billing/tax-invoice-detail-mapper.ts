@@ -22,11 +22,12 @@ function num(v: unknown, fallback = 0): number {
   return fallback;
 }
 
-/** 13-digit placeholder for missing tax id so preview layout works. */
-function ensureThaiTaxId(raw: string): string {
+/** Returns 13-digit tax id digits only when valid; otherwise empty (no display placeholder). */
+function normalizeThaiTaxIdForForm(raw: string): string {
   const d = raw.replace(/\D/g, "");
-  if (d.length === 13) return d;
-  return "0000000000000";
+  if (d.length !== 13) return "";
+  if (/^0{13}$/.test(d)) return "";
+  return d;
 }
 
 function validEmailOrEmpty(s: string): string {
@@ -77,7 +78,7 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
     address: str(detail.seller?.address) || "—",
     phone: str(detail.seller?.phone),
     email: validEmailOrEmpty(str(detail.seller?.email)),
-    taxId: ensureThaiTaxId(str(detail.seller?.taxId)),
+    taxId: normalizeThaiTaxIdForForm(str(detail.seller?.taxId)),
     stampImageUrl: str(detail.seller?.stampImageUrl),
     signatoryName: str(detail.seller?.signatoryName) || "—",
     signatoryNameEn: str(detail.seller?.signatoryNameEn),
@@ -85,7 +86,7 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
 
   const customer = {
     name: str(detail.customer?.name) || "—",
-    taxId: ensureThaiTaxId(str(detail.customer?.taxId)),
+    taxId: normalizeThaiTaxIdForForm(str(detail.customer?.taxId)),
     address: str(detail.customer?.address) || "—",
     phone: str(detail.customer?.phone),
     customerUserId:

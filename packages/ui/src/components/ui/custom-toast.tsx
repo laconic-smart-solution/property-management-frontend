@@ -114,7 +114,7 @@ export function CustomToast({
           <p className="text-sm font-medium text-stone-900 dark:text-stone-50">{title}</p>
 
           {description ? (
-            <p className="text-[13px] leading-snug text-stone-500 dark:text-stone-400">
+            <p className="whitespace-pre-line text-[13px] leading-snug text-stone-500 dark:text-stone-400">
               {description}
             </p>
           ) : null}

@@ -81,6 +81,11 @@ export const customerKeys = {
     detail: (contractId: number) => [...customerKeys.leases.all(), "detail", contractId] as const,
   },
 
+  svo: {
+    all: () => [...customerKeys.all, "svo"] as const,
+    serviceOffer: (id: number) => [...customerKeys.svo.all(), "service-offer", id] as const,
+  },
+
   holdingDeposits: {
     all: () => [...customerKeys.all, "holding-deposits"] as const,
     page: (cursor: string) => [...customerKeys.holdingDeposits.all(), "page", cursor] as const,
