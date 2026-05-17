@@ -1,5 +1,23 @@
 import type { SvoCreateByUrlBody } from "@service-offer/shared/api/svo-lily-api";
-import type { SvoBillingCycle, SvoPaymentStructure, SvoServiceStatus } from "@service-offer/shared/types/svo-api.types";
+import type {
+  SvoBillingCycle,
+  SvoChargePaymentTiming,
+  SvoChargeType,
+  SvoPaymentStructure,
+  SvoPricingType,
+  SvoServiceStatus,
+} from "@service-offer/shared/types/svo-api.types";
+
+export type SvoChargePayloadRow = {
+  chargeName: string;
+  chargeType: SvoChargeType;
+  amount: number;
+  pricingType: SvoPricingType;
+  paymentTiming: SvoChargePaymentTiming;
+  paymentTimingNote: string | null;
+  taxable: boolean;
+  optional: boolean;
+};
 
 /** JSON `data` part for create/update (Lily DTOs). */
 export type SvoFormScalarPayload = {
@@ -15,6 +33,7 @@ export type SvoFormScalarPayload = {
   internalNotes: string;
   status: SvoServiceStatus;
   defaultPaymentTerms: Array<{ deliverables: string; paymentPercent: number }>;
+  charges: SvoChargePayloadRow[];
 };
 
 type LilyCreateData = {
@@ -30,6 +49,7 @@ type LilyCreateData = {
   internalNotes: string | null;
   status: SvoServiceStatus;
   defaultPaymentTerms: Array<{ deliverables: string; paymentPercent: number }>;
+  charges: SvoChargePayloadRow[];
 };
 
 type LilyUpdateData = {
@@ -46,11 +66,26 @@ type LilyUpdateData = {
   status: SvoServiceStatus;
   removeLinkedDocumentIds: number[];
   defaultPaymentTerms: Array<{ deliverables: string; paymentPercent: number }> | null;
+  charges: SvoChargePayloadRow[];
 };
 
 function nullIfEmpty(s: string): string | null {
   const t = s.trim();
   return t.length > 0 ? t : null;
+}
+
+function mapCharges(rows: SvoChargePayloadRow[]): SvoChargePayloadRow[] {
+  return rows.map((r) => ({
+    chargeName: r.chargeName.trim(),
+    chargeType: r.chargeType,
+    amount: r.amount,
+    pricingType: r.pricingType,
+    paymentTiming: r.paymentTiming,
+    paymentTimingNote:
+      r.paymentTimingNote == null ? null : nullIfEmpty(r.paymentTimingNote),
+    taxable: r.taxable,
+    optional: r.optional,
+  }));
 }
 
 export function toSvoCreateByUrlBody(
@@ -88,6 +123,7 @@ function toCreateJson(v: SvoFormScalarPayload): LilyCreateData {
     internalNotes: nullIfEmpty(v.internalNotes),
     status: v.status,
     defaultPaymentTerms: terms,
+    charges: mapCharges(v.charges),
   };
 }
 

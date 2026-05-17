@@ -25,7 +25,19 @@ import {
   useSvoUpdateServiceOffer,
 } from "@service-offer/shared/queries/svo-service-offer.query";
 import { svoImportExtract, type LilySvoImportExtraction } from "@service-offer/shared/api/svo-lily-api";
-import type { SvoBillingCycle, SvoServiceOffer } from "@service-offer/shared/types/svo-api.types";
+import type {
+  SvoBillingCycle,
+  SvoChargePaymentTiming,
+  SvoChargeType,
+  SvoPricingType,
+  SvoServiceOffer,
+} from "@service-offer/shared/types/svo-api.types";
+import {
+  parseImportedChargeType,
+  parseImportedPaymentTiming,
+  parseImportedPricingType,
+} from "@service-offer/features/service-offer/lib/svo-charge-labels";
+import { ServiceChargesSection } from "@service-offer/features/service-offer/components/ServiceChargesSection";
 import {
   svoServiceOfferFormSchema,
   type SvoServiceOfferFormValues,
@@ -97,7 +109,60 @@ function mergeImportIntoForm(
     form.setValue("internalNotes", data.internalNotes!.trim(), { shouldValidate: true });
     n++;
   }
+
+  const importedCharges = data.charges?.filter((c) => t(c.chargeName)) ?? [];
+  if (importedCharges.length > 0) {
+    const existing = form.getValues("charges");
+    const mapped = importedCharges
+      .map((c) => {
+        const chargeType = parseImportedChargeType(c.chargeType) ?? ("SERVICE_FEE" as SvoChargeType);
+        const pricingType = parseImportedPricingType(c.pricingType) ?? ("FIXED" as SvoPricingType);
+        const rawAmt = c.amount;
+        const amount =
+          typeof rawAmt === "number"
+            ? rawAmt
+            : Number(String(rawAmt ?? "").replace(/,/g, ""));
+        if (!Number.isFinite(amount) || amount < 0) return null;
+        const paymentTiming =
+          parseImportedPaymentTiming(c.paymentTiming) ??
+          defaultImportedPaymentTiming(pricingType, chargeType);
+        return {
+          chargeName: c.chargeName!.trim(),
+          chargeType,
+          amount,
+          pricingType,
+          paymentTiming,
+          paymentTimingNote: (c.paymentTimingNote ?? "").trim(),
+          isTaxable: c.taxable !== false,
+          isOptional: c.optional === true,
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => row != null);
+
+    if (mapped.length > 0) {
+      if ((existing?.length ?? 0) === 0) {
+        form.setValue("charges", mapped, { shouldValidate: true });
+        n += mapped.length;
+      } else {
+        showToast.info({
+          title: "Imported charges need review",
+          description: "Charge rows were found in the document but your form already has charges. Add or adjust rows manually.",
+        });
+      }
+    }
+  }
+
   return n;
+}
+
+function defaultImportedPaymentTiming(
+  pricingType: SvoPricingType,
+  chargeType: SvoChargeType,
+): SvoChargePaymentTiming {
+  if (pricingType === "PER_USAGE" || chargeType === "UTILITY") return "END_OF_MONTH";
+  if (chargeType === "DEPOSIT") return "UPFRONT";
+  if (chargeType === "RENT") return "START_OF_MONTH";
+  return "ON_INVOICE";
 }
 
 function formDefaultsFromService(s: SvoServiceOffer): SvoServiceOfferFormValues {
@@ -120,6 +185,16 @@ function formDefaultsFromService(s: SvoServiceOffer): SvoServiceOfferFormValues 
             paymentPercent: t.paymentPercent,
           }))
         : [],
+    charges: (s.charges ?? []).map((c) => ({
+      chargeName: c.chargeName,
+      chargeType: c.chargeType,
+      amount: c.amount,
+      pricingType: c.pricingType,
+      paymentTiming: c.paymentTiming ?? "ON_INVOICE",
+      paymentTimingNote: c.paymentTimingNote ?? "",
+      isTaxable: c.taxable,
+      isOptional: c.optional,
+    })),
   };
 }
 
@@ -136,6 +211,7 @@ const emptyDefaults: SvoServiceOfferFormValues = {
   internalNotes: "",
   status: "ACTIVE",
   defaultPaymentTerms: [],
+  charges: [],
 };
 
 export function ServiceOfferForm({
@@ -182,6 +258,15 @@ export function ServiceOfferForm({
   const { fields, append, remove } = useFieldArray({
     control: form.control,
     name: "defaultPaymentTerms",
+  });
+
+  const {
+    fields: chargeFields,
+    append: appendCharge,
+    remove: removeCharge,
+  } = useFieldArray({
+    control: form.control,
+    name: "charges",
   });
 
   const termsWatch = useWatch({ control: form.control, name: "defaultPaymentTerms" });
@@ -304,6 +389,16 @@ export function ServiceOfferForm({
               paymentPercent: r.paymentPercent,
             }))
           : [],
+      charges: v.charges.map((r) => ({
+        chargeName: r.chargeName.trim(),
+        chargeType: r.chargeType,
+        amount: r.amount,
+        pricingType: r.pricingType,
+        paymentTiming: r.paymentTiming,
+        paymentTimingNote: r.paymentTimingNote.trim() || null,
+        taxable: r.isTaxable,
+        optional: r.isOptional,
+      })),
     };
   }
 
@@ -446,6 +541,12 @@ export function ServiceOfferForm({
               required
             />
           </div>
+          <ServiceChargesSection
+            form={form}
+            fields={chargeFields}
+            append={appendCharge}
+            remove={removeCharge}
+          />
           {billingCycle === "CUSTOM" ? (
             <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
               <div className="space-y-1">

@@ -84,6 +84,39 @@ export type LilySvoPaymentTerm = {
   paymentPercent: number;
 };
 
+export type LilySvoChargeType =
+  | "RENT"
+  | "SERVICE_FEE"
+  | "UTILITY"
+  | "FACILITY"
+  | "ONE_TIME_SERVICE"
+  | "RECURRING_SERVICE"
+  | "PENALTY"
+  | "DEPOSIT";
+
+export type LilySvoPricingType = "FIXED" | "PER_UNIT" | "PER_USAGE";
+
+export type LilySvoChargePaymentTiming =
+  | "UPFRONT"
+  | "START_OF_MONTH"
+  | "MID_MONTH"
+  | "END_OF_MONTH"
+  | "ON_INVOICE"
+  | "ON_DELIVERY"
+  | "CUSTOM";
+
+export type LilySvoServiceCharge = {
+  id?: number;
+  chargeName: string;
+  chargeType: LilySvoChargeType;
+  amount: number;
+  pricingType: LilySvoPricingType;
+  paymentTiming: LilySvoChargePaymentTiming;
+  paymentTimingNote?: string | null;
+  taxable: boolean;
+  optional: boolean;
+};
+
 export type LilySvoServiceOfferDetail = {
   id: number;
   serviceName: string;
@@ -100,6 +133,7 @@ export type LilySvoServiceOfferDetail = {
   agreement: LilySvoFileMeta | null;
   linkedDocuments: LilySvoLinkedFileMeta[];
   defaultPaymentTerms?: LilySvoPaymentTerm[] | null;
+  charges?: LilySvoServiceCharge[] | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -220,6 +254,7 @@ export type SvoCreateByUrlBody = {
   agreementFileUrl: string | null;
   linkedFileUrls: string[];
   defaultPaymentTerms?: LilySvoPaymentTerm[];
+  charges?: LilySvoServiceCharge[];
 };
 
 /** Suggested field values from POST .../import-extract (all optional). */
@@ -231,6 +266,7 @@ export type LilySvoImportExtraction = {
   description?: string | null;
   minimumContractPeriod?: string | null;
   internalNotes?: string | null;
+  charges?: LilySvoServiceCharge[] | null;
 };
 
 export async function svoImportExtract(file: File): Promise<LilySvoImportExtraction> {

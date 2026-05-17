@@ -32,6 +32,7 @@ function mapListItemToOffer(row: LilySvoServiceOfferListItem): SvoServiceOffer {
     createdAt: row.updatedAt,
     updatedAt: row.updatedAt,
     defaultPaymentTerms: [],
+    charges: [],
   };
 }
 
@@ -85,6 +86,17 @@ function mapDetailToOffer(d: LilySvoServiceOfferDetail): SvoServiceOffer {
       id: t.id,
       deliverables: String(t.deliverables ?? ""),
       paymentPercent: Number(t.paymentPercent),
+    })),
+    charges: (d.charges ?? []).map((c) => ({
+      id: c.id,
+      chargeName: String(c.chargeName ?? ""),
+      chargeType: c.chargeType,
+      amount: Number(c.amount),
+      pricingType: c.pricingType,
+      paymentTiming: c.paymentTiming ?? "ON_INVOICE",
+      paymentTimingNote: c.paymentTimingNote?.trim() ?? "",
+      taxable: Boolean(c.taxable),
+      optional: Boolean(c.optional),
     })),
   };
 }
