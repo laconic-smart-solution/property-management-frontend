@@ -13,11 +13,13 @@ import {
   useFrmFormQuery,
   useFrmFormsQuery,
   useServiceContractQuery,
+  useUpdateContractAdditionalFormMutation,
   useUpdateServiceContractMutation,
   type ServiceContractBaseFormValues,
   type ServiceContractPropertyEntityType,
   type ServiceContractUpdateBody,
 } from "@repo/contract";
+import { normalizeRichTextLayoutHtml } from "@repo/ui";
 import { readSessionFromCookies } from "@repo/auth-shared";
 import {
   Button,
@@ -77,7 +79,11 @@ function toSubmissionValue(raw: unknown): string | null {
   }
   if (typeof raw === "string") {
     const trimmed = raw.trim();
-    return trimmed.length > 0 ? trimmed : null;
+    if (trimmed.length === 0) return null;
+    if (/<img\b/i.test(trimmed)) {
+      return normalizeRichTextLayoutHtml(trimmed);
+    }
+    return trimmed;
   }
   if (typeof raw === "number" || typeof raw === "boolean") {
     return String(raw);
@@ -150,7 +156,7 @@ function toUpdateContractBody(
 export function ServiceOfferContractEditPage() {
   const navigate = useNavigate();
   const { serviceId: serviceIdParam, contractId: contractIdParam } = useParams<{
-    serviceId: string;
+    serviceId?: string;
     contractId: string;
   }>();
   const serviceOfferId = parseId(serviceIdParam);
@@ -160,6 +166,7 @@ export function ServiceOfferContractEditPage() {
   const formsQ = useFrmFormsQuery(apis);
   const contractQ = useServiceContractQuery(apis, contractId);
   const updateMut = useUpdateServiceContractMutation(apis);
+  const updateAdditionalFormMut = useUpdateContractAdditionalFormMutation(apis);
   const submittedByUserId = useMemo(() => {
     const userId = readSessionFromCookies()?.user?.id;
     return typeof userId === "number" && userId > 0 ? userId : undefined;
@@ -386,9 +393,54 @@ export function ServiceOfferContractEditPage() {
     );
   }, [frmTemplate, form, reset]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.hash !== "#additional-form-answers") return;
+    const el = document.getElementById("additional-form-answers");
+    if (!el) return;
+    const t = window.setTimeout(() => {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 150);
+    return () => window.clearTimeout(t);
+  }, [contractQ.isSuccess, frmTemplate]);
+
+  const onSaveAdditionalFormOnly = async () => {
+    if (contractId == null) {
+      showToast.error({ title: "Invalid route" });
+      return;
+    }
+    const values = form.getValues();
+    const formId = values.additionalFormId;
+    if (formId == null || formId <= 0) {
+      showToast.error({
+        title: "No additional form template",
+        description: "Select a template above before saving answers.",
+      });
+      return;
+    }
+    try {
+      const rows = collectAdditionalFormValues(frmTemplate, values);
+      await updateAdditionalFormMut.mutateAsync({
+        id: contractId,
+        body: {
+          additionalFormId: formId,
+          submittedByUserId,
+          additionalFormValues: rows,
+        },
+      });
+      showToast.success({ title: "Additional form saved" });
+      navigate(`/contracts/${contractId}`, { replace: true });
+    } catch (e) {
+      showToast.error({
+        title: "Could not save additional form",
+        description: e instanceof Error ? e.message : "Unknown error",
+      });
+    }
+  };
+
   const onUpdate = handleSubmit(
     async (values) => {
-      if (serviceOfferId == null || contractId == null) {
+      if (contractId == null) {
         showToast.error({ title: "Invalid route" });
         return;
       }
@@ -415,16 +467,16 @@ export function ServiceOfferContractEditPage() {
     },
   );
 
-  if (serviceOfferId == null || contractId == null) {
+  if (contractId == null) {
     return (
       <div className="mx-auto max-w-3xl p-4 sm:p-6">
         <ErrorState
           variant="muted"
           title="Invalid contract link"
-          description="Missing service or contract id."
+          description="Missing contract id."
         >
-          <Link to="/service-offer" className="text-sm font-medium text-primary hover:underline">
-            Back to services
+          <Link to="/contracts" className="text-sm font-medium text-primary hover:underline">
+            Back to contracts
           </Link>
         </ErrorState>
       </div>
@@ -730,12 +782,35 @@ export function ServiceOfferContractEditPage() {
 
           <FormCheckbox form={form} name="renew" label="Renewable contract" />
 
-          <DynamicAdditionalFormSection
-            form={form}
-            frmForm={frmTemplate}
-            title="Additional form answers"
-            description="These answers are saved to form submission records on update."
-          />
+          <div id="additional-form-answers" className="scroll-mt-24">
+            <DynamicAdditionalFormSection
+              form={form}
+              frmForm={frmTemplate}
+              title="Additional form answers"
+              description="Save answers only with the button below, or save the whole contract at the bottom."
+              apis={apis}
+              contractIdForPdfPreview={contractId ?? null}
+            />
+            {additionalFormId != null && additionalFormId > 0 ? (
+              <div className="mt-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={updateAdditionalFormMut.isPending || !frmTemplate}
+                  onClick={() => void onSaveAdditionalFormOnly()}
+                >
+                  {updateAdditionalFormMut.isPending ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" aria-hidden />
+                      Saving answers…
+                    </>
+                  ) : (
+                    "Save additional form answers"
+                  )}
+                </Button>
+              </div>
+            ) : null}
+          </div>
 
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={updateMut.isPending}>

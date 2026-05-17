@@ -72,6 +72,7 @@ export function frmInputToDynamicField(input: FrmInputDto): DynamicFormField {
     label,
     required,
     disabled: false,
+    ...(input.id != null ? { frmInputId: input.id } : {}),
   };
 
   if (type === "select") {

@@ -810,6 +810,7 @@ export function ContractCreatePage() {
                   frmForm={renderableFrmTemplate}
                   title="Additional form"
                   description="These answers are saved with your contract when you create it."
+                  apis={apis}
                 />
               ) : (
                 <div className="border-border bg-muted/30 rounded-xl border border-dashed p-8">

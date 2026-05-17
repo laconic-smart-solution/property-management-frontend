@@ -2802,6 +2802,7 @@ __metadata:
     "@repo/types": "npm:*"
     "@tiptap/core": "npm:^3.22.5"
     "@tiptap/extension-highlight": "npm:^3.22.5"
+    "@tiptap/extension-image": "npm:^3.22.5"
     "@tiptap/extension-placeholder": "npm:^3.22.5"
     "@tiptap/extension-text-style": "npm:^3.22.5"
     "@tiptap/extensions": "npm:^3.22.5"
@@ -3385,6 +3386,15 @@ __metadata:
     "@tiptap/core": 3.22.5
     "@tiptap/pm": 3.22.5
   checksum: 10c0/564a86be5620447c1d7ee3f1bf661ef3a6a728262c389dcfff2b6c6e46551063070823bd1fe39cb9a5b354734a027e64be0832766b51419a009ac96d1edc8761
+  languageName: node
+  linkType: hard
+
+"@tiptap/extension-image@npm:^3.22.5":
+  version: 3.23.4
+  resolution: "@tiptap/extension-image@npm:3.23.4"
+  peerDependencies:
+    "@tiptap/core": 3.23.4
+  checksum: 10c0/97a6820b60c05d6034cdb16a7c548ab65aad4ec897700459ddc066c207d46eb7bb6f727c1e1c4d5271b1cf49feb8e0dac1a38327c1a59a6f8b90486d50f4aa2c
   languageName: node
   linkType: hard
 

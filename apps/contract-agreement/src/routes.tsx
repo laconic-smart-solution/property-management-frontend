@@ -6,7 +6,10 @@ import { HoldingDepositDetailPage } from "@contract-agreement/pages/HoldingDepos
 import { HoldingDepositFormPage } from "@contract-agreement/pages/HoldingDepositFormPage";
 import { HoldingDepositListPage } from "@contract-agreement/pages/HoldingDepositListPage";
 import { HoldingDepositAgreementPage } from "@contract-agreement/pages/HoldingDepositAgreementPage";
-import { ServiceOfferContractDetailPage } from "@repo/service-offer";
+import {
+  ServiceOfferContractDetailPage,
+  ServiceOfferContractEditPage,
+} from "@repo/service-offer";
 
 export const contractAgreementRoutes: RouteObject = {
   path: "contracts",
@@ -18,6 +21,7 @@ export const contractAgreementRoutes: RouteObject = {
     { path: "holding-deposits/:agreementId", element: <HoldingDepositDetailPage /> },
     { path: "holding-deposits/:agreementId/edit", element: <HoldingDepositFormPage /> },
     { path: "holding-deposit/new", element: <HoldingDepositAgreementPage /> },
+    { path: ":contractId/edit", element: <ServiceOfferContractEditPage /> },
     { path: ":contractId", element: <ServiceOfferContractDetailPage /> },
   ],
 };

@@ -198,6 +198,29 @@ export type ServiceContractCreateBody = {
 
 export type ServiceContractUpdateBody = Partial<ServiceContractCreateBody>;
 
+/** `PUT /service-contracts/{id}/additional-form` — update template link and submission answers only. */
+export type ServiceContractUpdateAdditionalFormBody = {
+  additionalFormId: number;
+  submittedByUserId?: number;
+  additionalFormValues: Array<{
+    inputId: number;
+    value?: string | null;
+  }>;
+};
+
+/** Paper size for additional-form PDF export; matches backend `AdditionalFormPdfPageSize`. */
+export type ServiceContractAdditionalFormPdfPageSize = "A4" | "A5" | "LETTER";
+
+/** `POST /service-contracts/{id}/additional-form-pdf/preview` — same as export PDF but merges unsaved values. */
+export type ServiceContractAdditionalFormPdfPreviewBody = {
+  overrides: Array<{
+    inputId: number;
+    value?: string | null;
+  }>;
+  /** Optional; default A4 on server. */
+  pageSize?: ServiceContractAdditionalFormPdfPageSize;
+};
+
 /** `POST /service-contracts/{id}/duplicate` — optional overrides; omitted fields copy from source. */
 export type ServiceContractDuplicateBody = Partial<ServiceContractCreateBody>;
 

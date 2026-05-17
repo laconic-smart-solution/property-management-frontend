@@ -556,10 +556,13 @@ export function ServiceOfferContractDetailPage() {
       : "";
 
   const editPath =
-    effectiveServiceOfferId != null
-      ? `/service-offer/${effectiveServiceOfferId}/contracts/${contractId}/edit`
-      : null;
-  const canEditContract = editPath != null && !permsLoading && hasPermission(CA.contractUpdate);
+    contractId != null ? `/contracts/${contractId}/edit` : null;
+  const additionalFormEditPath =
+    editPath != null && additionalFormId != null
+      ? `${editPath}#additional-form-answers`
+      : editPath;
+  const canEditContract =
+    editPath != null && !permsLoading && hasPermission(CA.contractUpdate);
 
   const openFeeEditor = (index: number) => {
     const row = contractQ.data?.maintenanceRequestFees?.[index];
@@ -1234,11 +1237,21 @@ export function ServiceOfferContractDetailPage() {
                     {frmQ.data?.name ? ` - ${frmQ.data.name}` : ""}
                   </p>
                 </div>
-                {frmQ.isLoading ? (
-                  <span className="inline-flex rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
-                    Loading template
-                  </span>
-                ) : null}
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {canEditContract && additionalFormEditPath ? (
+                    <Button variant="outline" size="sm" className="gap-1.5" asChild>
+                      <Link to={additionalFormEditPath}>
+                        <Pencil className="size-3.5" aria-hidden />
+                        Edit
+                      </Link>
+                    </Button>
+                  ) : null}
+                  {frmQ.isLoading ? (
+                    <span className="inline-flex rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
+                      Loading template
+                    </span>
+                  ) : null}
+                </div>
               </div>
 
               {frmQ.isError ? (
@@ -1263,7 +1276,7 @@ export function ServiceOfferContractDetailPage() {
                           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                             {input.label || input.fieldName}
                           </p>
-                          <div className="mt-1 text-sm text-foreground">
+                          <div className="mt-1 overflow-hidden text-sm text-foreground">
                             {renderAdditionalFormAnswer(input, answer)}
                           </div>
                         </div>

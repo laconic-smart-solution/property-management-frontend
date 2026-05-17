@@ -1,4 +1,8 @@
-import type { ContractApis, FrmInputDto } from "@repo/contract";
+import type {
+  ContractApis,
+  FrmInputDto,
+  ServiceContractAdditionalFormPdfPageSize,
+} from "@repo/contract";
 
 export function displayAdditionalAnswerLine(
   input: FrmInputDto,
@@ -22,8 +26,9 @@ export function displayAdditionalAnswerLine(
 export async function previewContractAdditionalFormPdf(
   apis: ContractApis,
   contractId: number,
+  pageSize?: ServiceContractAdditionalFormPdfPageSize,
 ): Promise<void> {
-  const blob = await apis.getAdditionalFormPdfBlob(contractId, { download: false });
+  const blob = await apis.getAdditionalFormPdfBlob(contractId, { download: false, pageSize });
   const url = URL.createObjectURL(blob);
   window.open(url, "_blank", "noopener,noreferrer");
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -32,8 +37,9 @@ export async function previewContractAdditionalFormPdf(
 export async function downloadContractAdditionalFormPdf(
   apis: ContractApis,
   contractId: number,
+  pageSize?: ServiceContractAdditionalFormPdfPageSize,
 ): Promise<void> {
-  const blob = await apis.getAdditionalFormPdfBlob(contractId, { download: true });
+  const blob = await apis.getAdditionalFormPdfBlob(contractId, { download: true, pageSize });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

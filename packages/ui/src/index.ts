@@ -1,3 +1,5 @@
+import "./lib/tiptap-image-commands-augmentation";
+
 export {
   AlertDialog,
   AlertDialogAction,
@@ -97,13 +99,25 @@ export {
 export { FormOTPInput, type FormOTPInputProps } from "./components/form/FormOTPInput";
 export { FormRichText, type FormRichTextProps } from "./components/form/FormRichText";
 export {
+  FormRichTextWithWorkspace,
+  type FormRichTextWithWorkspaceProps,
+} from "./components/form/FormRichTextWithWorkspace";
+export {
   RichTextAnswerDisplay,
   type RichTextAnswerDisplayProps,
 } from "./components/rich-text/RichTextAnswerDisplay";
 export {
   RichTextEditor,
   type RichTextEditorProps,
+  type RichTextEditorVariant,
+  type RichTextEditorPageSize,
 } from "./components/rich-text/RichTextEditor";
+export {
+  RichTextWorkspaceSheet,
+  type RichTextPdfPageLayout,
+  type RichTextWorkspacePdfPreview,
+  type RichTextWorkspaceSheetProps,
+} from "./components/rich-text/RichTextWorkspaceSheet";
 export { FormTextarea, type FormTextareaProps } from "./components/form/FormTextarea";
 export { FormImageInput, type FormImageInputProps } from "./components/form/FormImageInput";
 export { FormTextInput, type FormTextInputProps } from "./components/form/FormTextInput";
@@ -173,6 +187,11 @@ export {
   normalizeEmptyRichHtml,
   sanitizeRichTextHtml,
 } from "./lib/sanitize-rich-text-html";
+export {
+  normalizeRichTextLayoutHtml,
+  WORKSPACE_LAYOUT_CANVAS_WIDTH,
+  type NormalizeRichTextLayoutOptions,
+} from "./lib/rich-text-layout-html";
 export { cn } from "./lib/utils";
 export {
   useForm,

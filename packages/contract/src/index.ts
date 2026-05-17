@@ -1,4 +1,10 @@
-export { createContractApis, type ContractApis, type CreateContractApisOptions } from "./api/create-contract-apis";
+export {
+  CONTRACT_ADDITIONAL_FORM_IMAGE_FOLDER,
+  createContractApis,
+  type ContractApis,
+  type CreateContractApisOptions,
+} from "./api/create-contract-apis";
+export { normalizeLilyImageFileUrl } from "./lib/lily-image-url";
 export {
   DynamicAdditionalFormSection,
   type DynamicAdditionalFormSectionProps,
@@ -27,6 +33,7 @@ export {
   useServiceContractQuery,
   useServiceContractsPageableQuery,
   useUpdateServiceContractMutation,
+  useUpdateContractAdditionalFormMutation,
 } from "./hooks/use-service-contract-queries";
 export { additionalFormDefaultValues } from "./lib/contract-defaults";
 export {
@@ -73,4 +80,7 @@ export type {
   MaintenanceRequestFeeTypeDto,
   ServiceContractPageRequest,
   ServiceContractUpdateBody,
+  ServiceContractUpdateAdditionalFormBody,
+  ServiceContractAdditionalFormPdfPageSize,
+  ServiceContractAdditionalFormPdfPreviewBody,
 } from "./types";
