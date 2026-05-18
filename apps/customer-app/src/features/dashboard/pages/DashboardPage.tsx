@@ -36,6 +36,7 @@ import {
   relativeTimeFromDate,
 } from "@customer-app/shared/lib/customer-announcement.utils";
 import { formatSlotsRangeAmPm } from "@customer-app/features/booking/lib/customer-booking-display";
+import { DashboardPropertyExplorer } from "@customer-app/features/dashboard/components/DashboardPropertyExplorer";
 import { DashboardUpcomingBookingCard } from "@customer-app/features/dashboard/components/DashboardUpcomingBookingCard";
 import { DashboardUnpaidInvoicesAlert } from "@customer-app/features/dashboard/components/DashboardUnpaidInvoicesAlert";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
@@ -388,6 +389,8 @@ export function DashboardPage() {
           </ul>
         </div>
       </section>
+
+      <DashboardPropertyExplorer />
 
       {/* Quick actions */}
       <section>
