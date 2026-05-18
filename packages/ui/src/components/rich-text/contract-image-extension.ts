@@ -1,3 +1,5 @@
+import "@tiptap/extension-image";
+
 import { NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import ImageResize from "../../vendor/tiptap-extension-resize-image/index.js";
