@@ -46,10 +46,12 @@ export type ReceiptDetail = {
   detail?: ReceiptGenerateDetail | null;
 };
 
-/** Fixed English title/footer for admin “generate receipt” flow (form fields disabled). */
-export const RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE = "ORIGINAL TAX INVOICE /RECEIPT";
+/** Defaults for admin “Generate receipt”: initial field values & placeholders (user may edit before POST `detail`). */
+export const RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE =
+  "ORIGINAL TAX INVOICE / RECEIPT (7% VAT)";
 
-export const RECEIPT_GENERATE_FIXED_FOOTER_LABEL = "Tax invoice/receipt";
+export const RECEIPT_GENERATE_FIXED_FOOTER_LABEL =
+  "Original tax invoice / Receipt · 7% VAT";
 
 /** Request body matches Lily; `approveByUserId` is the receiving user in UI terms. */
 export type GenerateReceiptRequestBody = {

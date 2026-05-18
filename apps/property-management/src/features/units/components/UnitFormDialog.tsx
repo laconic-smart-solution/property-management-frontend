@@ -432,7 +432,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
                     name="depositPricePerDay"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Deposit price per day (THB)</FormLabel>
+                        <FormLabel>Holding Deposit price per day (THB)</FormLabel>
                         <FormControl>
                           <Input
                             type="number"

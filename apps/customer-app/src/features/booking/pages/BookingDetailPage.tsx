@@ -5,6 +5,7 @@ import {
   Banknote,
   Calendar,
   Clock,
+  ExternalLink,
   Hash,
   MapPin,
   Receipt,
@@ -221,15 +222,30 @@ export function BookingDetailPage() {
           {b.status === "APPROVED" || b.status === "CONFIRMED" ? (
             <Popover>
               <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 gap-1.5"
-                >
-                  <Receipt className="size-3.5" />
-                  {b.status === "APPROVED" ? "Payment required" : "Payment Details"}
-                </Button>
+                {b.status === "APPROVED" ? (
+                  <Button
+                    type="button"
+                    className={cn(
+                      "h-11 w-full shrink-0 gap-2 bg-[#E7AE59] px-6 text-base font-semibold text-white shadow-md",
+                      "transition-[box-shadow,background-color,transform] hover:bg-[#D49A42] hover:shadow-lg",
+                      "focus-visible:ring-2 focus-visible:ring-[#C5A373]/45 focus-visible:ring-offset-2",
+                      "active:scale-[0.98] sm:w-auto",
+                    )}
+                  >
+                    <ExternalLink className="size-4 shrink-0 opacity-95" aria-hidden />
+                    Pay now
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 gap-1.5"
+                  >
+                    <Receipt className="size-3.5" />
+                    Payment details
+                  </Button>
+                )}
               </PopoverTrigger>
               <PopoverContent
                 align="end"

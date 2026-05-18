@@ -208,6 +208,17 @@ export function BillingInvoicesPage() {
     useState(false);
   const [generateReceiptDocumentDate, setGenerateReceiptDocumentDate] =
     useState("");
+  const [generateReceiptDocumentTitle, setGenerateReceiptDocumentTitle] =
+    useState("");
+  const [generateReceiptFooterLabel, setGenerateReceiptFooterLabel] =
+    useState("");
+
+  const closeGenerateReceiptDialog = useCallback(() => {
+    setGenerateReceiptRow(null);
+    setGenerateReceiptDocumentDate("");
+    setGenerateReceiptDocumentTitle("");
+    setGenerateReceiptFooterLabel("");
+  }, []);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -338,6 +349,18 @@ export function BillingInvoicesPage() {
         setGenerateReceiptDocumentDate(
           fromDetail ?? fromList ?? todayDmyString(),
         );
+        const existingTitle = existing?.detail?.documentTitle?.trim();
+        const existingFooter = existing?.detail?.footerDocumentLabel?.trim();
+        setGenerateReceiptDocumentTitle(
+          existingTitle && existingTitle.length > 0
+            ? existingTitle
+            : RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE,
+        );
+        setGenerateReceiptFooterLabel(
+          existingFooter && existingFooter.length > 0
+            ? existingFooter
+            : RECEIPT_GENERATE_FIXED_FOOTER_LABEL,
+        );
       } catch (e: unknown) {
         showToast.error({
           title: "Could not load receipt defaults",
@@ -346,6 +369,8 @@ export function BillingInvoicesPage() {
         setGenerateReceiptDocumentDate(
           taxInvoiceListDocumentDateToDmy(row.documentDate) ?? todayDmyString(),
         );
+        setGenerateReceiptDocumentTitle(RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE);
+        setGenerateReceiptFooterLabel(RECEIPT_GENERATE_FIXED_FOOTER_LABEL);
       } finally {
         setGenerateReceiptPrefillLoading(false);
       }
@@ -372,6 +397,22 @@ export function BillingInvoicesPage() {
       });
       return;
     }
+    const docTitle = generateReceiptDocumentTitle.trim();
+    const footerLbl = generateReceiptFooterLabel.trim();
+    if (!docTitle) {
+      showToast.error({
+        title: "Document title required",
+        description: "Enter a document title for the receipt.",
+      });
+      return;
+    }
+    if (!footerLbl) {
+      showToast.error({
+        title: "Footer label required",
+        description: "Enter a footer document label for the receipt.",
+      });
+      return;
+    }
     setSavingId(generateReceiptRow.id);
     try {
       const created = await postGenerateReceipt({
@@ -379,9 +420,9 @@ export function BillingInvoicesPage() {
         approveByUserId: receiveByUserId,
         approvedDate: new Date().toISOString(),
         detail: {
-          documentTitle: RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE,
+          documentTitle: docTitle,
           documentDate: dmy,
-          footerDocumentLabel: RECEIPT_GENERATE_FIXED_FOOTER_LABEL,
+          footerDocumentLabel: footerLbl,
         },
       });
       const rid = receiptDetailNumericId(created);
@@ -395,7 +436,7 @@ export function BillingInvoicesPage() {
         title: "Receipt generated",
         description: `${generateReceiptRow.taxInvoiceNumber ?? `#${generateReceiptRow.id}`} — recorded as received by you.`,
       });
-      setGenerateReceiptRow(null);
+      closeGenerateReceiptDialog();
       await loadInvoices({ silent: true });
     } catch (e: unknown) {
       showToast.error({
@@ -405,7 +446,14 @@ export function BillingInvoicesPage() {
     } finally {
       setSavingId(null);
     }
-  }, [generateReceiptDocumentDate, generateReceiptRow, loadInvoices]);
+  }, [
+    closeGenerateReceiptDialog,
+    generateReceiptDocumentDate,
+    generateReceiptDocumentTitle,
+    generateReceiptFooterLabel,
+    generateReceiptRow,
+    loadInvoices,
+  ]);
 
   async function saveStatus(
     row: TaxInvoiceListItem,
@@ -1022,8 +1070,7 @@ export function BillingInvoicesPage() {
         open={generateReceiptRow != null}
         onOpenChange={(open) => {
           if (!open) {
-            setGenerateReceiptRow(null);
-            setGenerateReceiptDocumentDate("");
+            closeGenerateReceiptDialog();
           }
         }}
       >
@@ -1033,13 +1080,14 @@ export function BillingInvoicesPage() {
             <DialogDescription>
               {generateReceiptRow?.taxInvoiceNumber?.trim() ||
                 (generateReceiptRow ? `Invoice #${generateReceiptRow.id}` : "")}
-              . Document title and footer are fixed; date is prefilled from{" "}
-              <span className="font-medium">GET /receipts/by-invoice</span> when
-              available.
+              . Title, footer, and date are editable. Values prefilled from{" "}
+              <span className="font-medium">GET /receipts/by-invoice</span> and
+              invoice date when available.
             </DialogDescription>
           </DialogHeader>
           {generateReceiptPrefillLoading ? (
             <div className="space-y-2 py-2">
+              <Skeleton className="h-9 w-full" />
               <Skeleton className="h-9 w-full" />
               <Skeleton className="h-9 w-full" />
             </div>
@@ -1049,9 +1097,12 @@ export function BillingInvoicesPage() {
                 <Label htmlFor="gen-receipt-doc-title">Document title</Label>
                 <Input
                   id="gen-receipt-doc-title"
-                  readOnly
-                  className="bg-stone-50 text-stone-800"
-                  value={RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE}
+                  value={generateReceiptDocumentTitle}
+                  onChange={(e) =>
+                    setGenerateReceiptDocumentTitle(e.target.value)
+                  }
+                  placeholder={RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE}
+                  autoComplete="off"
                 />
               </div>
               <div className="space-y-2">
@@ -1073,9 +1124,12 @@ export function BillingInvoicesPage() {
                 </Label>
                 <Input
                   id="gen-receipt-footer"
-                  readOnly
-                  className="bg-stone-50 text-stone-800"
-                  value={RECEIPT_GENERATE_FIXED_FOOTER_LABEL}
+                  value={generateReceiptFooterLabel}
+                  onChange={(e) =>
+                    setGenerateReceiptFooterLabel(e.target.value)
+                  }
+                  placeholder={RECEIPT_GENERATE_FIXED_FOOTER_LABEL}
+                  autoComplete="off"
                 />
               </div>
             </div>
@@ -1084,8 +1138,7 @@ export function BillingInvoicesPage() {
             <Button
               variant="outline"
               onClick={() => {
-                setGenerateReceiptRow(null);
-                setGenerateReceiptDocumentDate("");
+                closeGenerateReceiptDialog();
               }}
             >
               Cancel

@@ -483,7 +483,7 @@ export function FloorPlanSelectedUnitForm({
               </div>
               <div className="space-y-1">
                 <Label htmlFor="fp-deposit-per-day" className="text-xs">
-                  Deposit price per day (THB)
+                  Holding Deposit price per day (THB)
                 </Label>
                 <Input
                   id="fp-deposit-per-day"

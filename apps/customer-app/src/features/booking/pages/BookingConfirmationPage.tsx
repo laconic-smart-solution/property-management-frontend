@@ -1,4 +1,4 @@
-import { Calendar, Check, Clock, Copy, Hash, MapPin } from "lucide-react";
+import { Calendar, Check, Clock, Copy, Hash, MapPin, Timer } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "@repo/ui";
@@ -6,7 +6,9 @@ import { extractApiErrorMessage } from "@repo/booking-reservation";
 import {
   customerStatusLabel,
   formatBookingDateLabel,
-  formatSlotsRange,
+  formatCustomerBookingDurationLabel,
+  formatSlotHmAmPm,
+  resolveCustomerBookingTimeWindow,
 } from "@customer-app/features/booking/lib/customer-booking-display";
 import { useMyCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
@@ -53,9 +55,41 @@ export function BookingConfirmationPage() {
   }
 
   const ref = booking.booking_reference || booking.id;
-  const pending =
-    booking.status === "PENDING_APPROVAL" || booking.status === "APPROVED";
+  const awaitingManagerApproval = booking.status === "PENDING_APPROVAL";
+  const isApproved = booking.status === "APPROVED";
+  const isConfirmed = booking.status === "CONFIRMED";
+  /** Orange hero / accent until booking is confirmed (payment may still be due). */
+  const needsActionOrPayment = awaitingManagerApproval || isApproved;
   const statusLabel = customerStatusLabel(booking.status);
+
+  const scheduleWindow = resolveCustomerBookingTimeWindow(booking.slots, null);
+  const scheduleDurationLabel = scheduleWindow
+    ? formatCustomerBookingDurationLabel(scheduleWindow.durationMinutes)
+    : "";
+
+  const heroTitle = awaitingManagerApproval
+    ? "Booking submitted"
+    : isApproved
+      ? "Booking approved"
+      : isConfirmed
+        ? "You're all set!"
+        : "Booking update";
+
+  const heroSubtitle = awaitingManagerApproval
+    ? "Waiting for property management to approve your booking. We'll notify you soon."
+    : isApproved
+      ? "Your booking is approved. Open your booking to pay if an invoice is available. If payment is not made within 2 hours, this booking may be cancelled automatically."
+      : isConfirmed
+        ? "Your space is reserved. See you there!"
+        : "See your bookings list for the latest status.";
+
+  const footerTip = awaitingManagerApproval
+    ? "You'll receive a notification once your booking is approved."
+    : isApproved
+      ? "View my bookings for your invoice, payment link, and full schedule."
+      : isConfirmed
+        ? "A confirmation has been sent to your inbox."
+        : "Open your bookings list for the latest status.";
 
   const copyReference = async () => {
     await navigator.clipboard.writeText(String(ref));
@@ -72,7 +106,7 @@ export function BookingConfirmationPage() {
           {/* Outer ring animation */}
           <div
             className={`absolute inset-0 animate-ping rounded-full opacity-20 ${
-              pending ? "bg-orange-400" : "bg-[#E7AE59]"
+              needsActionOrPayment ? "bg-orange-400" : "bg-[#E7AE59]"
             }`}
             style={{ animationDuration: "2s", animationIterationCount: "2" }}
           />
@@ -80,17 +114,17 @@ export function BookingConfirmationPage() {
           {/* Icon circle */}
           <div
             className={`relative flex size-20 items-center justify-center rounded-full ${
-              pending
+              needsActionOrPayment
                 ? "bg-gradient-to-br from-orange-100 to-orange-50"
                 : "bg-gradient-to-br from-[#FDF6EB] to-[#FAE8C8]"
             }`}
           >
             <div
               className={`flex size-14 items-center justify-center rounded-full ${
-                pending ? "bg-orange-500" : "bg-[#E7AE59]"
+                needsActionOrPayment ? "bg-orange-500" : "bg-[#E7AE59]"
               }`}
             >
-              {pending ? (
+              {awaitingManagerApproval ? (
                 <Clock className="size-7 text-white" strokeWidth={2.5} />
               ) : (
                 <Check className="size-8 text-white" strokeWidth={3} />
@@ -101,12 +135,10 @@ export function BookingConfirmationPage() {
 
         {/* Title & message */}
         <h1 className="mt-6 text-2xl font-bold tracking-tight text-stone-900">
-          {pending ? "Booking submitted" : "You're all set!"}
+          {heroTitle}
         </h1>
         <p className="mt-2 max-w-sm text-sm leading-relaxed text-stone-500">
-          {pending
-            ? "Waiting for property management to approve your booking. We'll notify you soon."
-            : "Your space is reserved. See you there!"}
+          {heroSubtitle}
         </p>
 
         {/* Reference number — clickable to copy */}
@@ -135,7 +167,7 @@ export function BookingConfirmationPage() {
       <div className="mt-8 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
         {/* Top accent strip */}
         <div
-          className={`h-1 w-full ${pending ? "bg-orange-400" : "bg-[#E7AE59]"}`}
+          className={`h-1 w-full ${needsActionOrPayment ? "bg-orange-400" : "bg-[#E7AE59]"}`}
         />
 
         <div className="space-y-4 p-5">
@@ -146,14 +178,14 @@ export function BookingConfirmationPage() {
             </span>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-medium ${
-                pending
-                  ? "bg-orange-50 text-orange-700"
-                  : "bg-teal-50 text-teal-700"
+                isConfirmed
+                  ? "bg-teal-50 text-teal-700"
+                  : "bg-orange-50 text-orange-700"
               }`}
             >
               <span
                 className={`size-1.5 rounded-full ${
-                  pending ? "bg-orange-500" : "bg-teal-500"
+                  isConfirmed ? "bg-teal-500" : "bg-orange-500"
                 }`}
               />
               {statusLabel}
@@ -187,17 +219,34 @@ export function BookingConfirmationPage() {
               </div>
             </div>
 
-            {/* Time */}
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-stone-50">
-                <Clock className="size-4 text-stone-500" />
+            {/* Schedule — match booking detail: start / end in 12h */}
+            <div className="overflow-hidden rounded-xl border border-stone-100 bg-stone-50/50">
+              <div className="grid gap-0 sm:grid-cols-2 sm:divide-x sm:divide-stone-200">
+                <div className="flex items-start gap-2.5 p-3">
+                  <Clock className="mt-0.5 size-4 shrink-0 text-stone-500" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] text-stone-400">Start booking time</p>
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-stone-900">
+                      {scheduleWindow ? formatSlotHmAmPm(scheduleWindow.startHm) : "—"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5 border-t border-stone-200 p-3 sm:border-t-0">
+                  <Timer className="mt-0.5 size-4 shrink-0 text-stone-500" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] text-stone-400">End booking time</p>
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-stone-900">
+                      {scheduleWindow ? formatSlotHmAmPm(scheduleWindow.endHm) : "—"}
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] text-stone-400">Time</p>
-                <p className="mt-0.5 text-sm font-semibold text-stone-900">
-                  {formatSlotsRange(booking.slots) || "—"}
+              {scheduleDurationLabel ? (
+                <p className="border-t border-stone-200 px-3 py-2 text-[11px] text-stone-500">
+                  <span className="font-medium text-stone-700">Total duration:</span>{" "}
+                  {scheduleDurationLabel}
                 </p>
-              </div>
+              ) : null}
             </div>
           </div>
 
@@ -230,11 +279,7 @@ export function BookingConfirmationPage() {
       </div>
 
       {/* Footer tip */}
-      <p className="mt-6 text-center text-[11px] text-stone-400">
-        {pending
-          ? "You'll receive a notification once your booking is approved."
-          : "A confirmation has been sent to your inbox."}
-      </p>
+      <p className="mt-6 text-center text-[11px] text-stone-400">{footerTip}</p>
     </div>
   );
 }
