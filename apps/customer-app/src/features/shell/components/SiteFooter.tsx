@@ -6,6 +6,10 @@ import {
   useCustomerOrganization,
   type CustomerOrganizationContextValue,
 } from "@customer-app/shared/context/CustomerOrganizationContext";
+import {
+  customerOrganizationDisplayName,
+  customerOrganizationInitials,
+} from "@customer-app/shared/lib/customer-org-brand";
 
 type SiteFooterProps = {
   variant: "marketing" | "app";
@@ -51,21 +55,37 @@ function FooterLink({ to, children }: { to: string; children: ReactNode }) {
   );
 }
 
-function BrandLogo({ homeTo }: { homeTo: string }) {
+function BrandLogo({
+  homeTo,
+  brandName,
+  initials,
+}: {
+  homeTo: string;
+  brandName: string;
+  initials: string;
+}) {
   return (
-    <Link to={homeTo} className="flex items-center gap-2">
-      <div className="flex size-8 items-center justify-center rounded-lg bg-[#E7AE59]">
-        <span className="text-sm font-bold text-white">P</span>
+    <Link to={homeTo} className="flex min-w-0 max-w-full items-center gap-2">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#E7AE59]">
+        <span className="text-[11px] font-bold leading-none text-white">
+          {initials}
+        </span>
       </div>
-      <span className="text-base font-semibold text-foreground">PropManager</span>
+      <span className="truncate text-base font-semibold text-foreground">
+        {brandName}
+      </span>
     </Link>
   );
 }
 
 function MarketingFooterDesktop({
   orgHref,
+  brandName,
+  initials,
 }: {
   orgHref: CustomerOrganizationContextValue["orgHref"];
+  brandName: string;
+  initials: string;
 }) {
   const sections = marketingSections(orgHref);
   return (
@@ -73,7 +93,7 @@ function MarketingFooterDesktop({
       <div className="mx-auto max-w-7xl px-6 py-12 lg:px-8 lg:py-16">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-5">
-            <BrandLogo homeTo={orgHref("")} />
+            <BrandLogo homeTo={orgHref("")} brandName={brandName} initials={initials} />
             <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
               Your workspace, beautifully managed. Book, manage, and pay for
               co-working spaces, meeting rooms, and private offices with ease.
@@ -122,8 +142,7 @@ function MarketingFooterDesktop({
 
         <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-border pt-6 sm:flex-row sm:items-center">
           <p className="text-xs text-muted-foreground">
-            © {new Date().getFullYear()} PropManager Co., Ltd. All rights
-            reserved.
+            © {new Date().getFullYear()} {brandName}. All rights reserved.
           </p>
           <div className="flex items-center gap-4">
             {/* <button
@@ -147,19 +166,18 @@ function MarketingFooterDesktop({
 
 function MarketingFooterMobile({
   orgHref,
+  brandName,
+  initials,
 }: {
   orgHref: CustomerOrganizationContextValue["orgHref"];
+  brandName: string;
+  initials: string;
 }) {
   const sections = marketingSections(orgHref);
   return (
     <footer className="border-t border-border bg-muted/30 lg:hidden">
       <div className="px-6 py-8">
-        <Link to={orgHref("")} className="flex items-center gap-2">
-          <div className="flex size-7 items-center justify-center rounded-lg bg-[#E7AE59]">
-            <span className="text-xs font-bold text-white">P</span>
-          </div>
-          <span className="text-sm font-semibold text-foreground">PropManager</span>
-        </Link>
+        <BrandLogo homeTo={orgHref("")} brandName={brandName} initials={initials} />
 
         <div className="mt-6 divide-y divide-border">
           {sections.map((section) => (
@@ -187,7 +205,7 @@ function MarketingFooterMobile({
         </div>
 
         <p className="mt-6 text-[11px] text-muted-foreground">
-          © {new Date().getFullYear()} PropManager Co., Ltd.
+          © {new Date().getFullYear()} {brandName}.
         </p>
       </div>
     </footer>
@@ -196,15 +214,17 @@ function MarketingFooterMobile({
 
 function AppFooter({
   orgHref,
+  brandName,
 }: {
   orgHref: CustomerOrganizationContextValue["orgHref"];
+  brandName: string;
 }) {
   return (
     <footer className="hidden border-t border-border bg-background lg:block">
       <div className="mx-auto max-w-7xl px-6 py-4 lg:px-8">
         <div className="flex items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>© {new Date().getFullYear()} PropManager</span>
+            <span>© {new Date().getFullYear()} {brandName}</span>
             <span className="hidden text-border sm:inline">·</span>
             <Link
               to={orgHref("terms")}
@@ -242,14 +262,27 @@ function AppFooter({
 }
 
 export function SiteFooter({ variant }: SiteFooterProps) {
-  const { orgHref } = useCustomerOrganization();
+  const { orgHref, organization, organizationCode } = useCustomerOrganization();
+  const brandName = customerOrganizationDisplayName(
+    organization,
+    organizationCode,
+  );
+  const initials = customerOrganizationInitials(brandName);
   if (variant === "app") {
-    return <AppFooter orgHref={orgHref} />;
+    return <AppFooter orgHref={orgHref} brandName={brandName} />;
   }
   return (
     <>
-      <MarketingFooterDesktop orgHref={orgHref} />
-      <MarketingFooterMobile orgHref={orgHref} />
+      <MarketingFooterDesktop
+        orgHref={orgHref}
+        brandName={brandName}
+        initials={initials}
+      />
+      <MarketingFooterMobile
+        orgHref={orgHref}
+        brandName={brandName}
+        initials={initials}
+      />
     </>
   );
 }

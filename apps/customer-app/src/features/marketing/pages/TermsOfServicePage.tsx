@@ -1,6 +1,11 @@
 import { MarketingDocument } from "@customer-app/features/marketing/components/MarketingDocument";
+import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+import { customerOrganizationDisplayName } from "@customer-app/shared/lib/customer-org-brand";
 
 export function TermsOfServicePage() {
+  const { organization, organizationCode } = useCustomerOrganization();
+  const brand = customerOrganizationDisplayName(organization, organizationCode);
+
   return (
     <MarketingDocument title="Terms of service">
       <p className="text-stone-500">
@@ -9,7 +14,7 @@ export function TermsOfServicePage() {
       </p>
       <h2 className="text-lg font-semibold text-stone-900">1. The service</h2>
       <p>
-        PropManager provides software that allows authorized users to view spaces, make
+        {brand} provides software that allows authorized users to view spaces, make
         bookings, and access related tenant workflows as enabled by your operator. Features
         available to you depend on your operator’s configuration and your account permissions.
       </p>

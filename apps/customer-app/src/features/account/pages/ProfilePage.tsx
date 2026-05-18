@@ -21,6 +21,7 @@ import { useMyCustomerBookings } from "@customer-app/shared/queries/customer-boo
 import { useCustomerHoldingDepositsPage } from "@customer-app/shared/queries/customer-holding-deposit.query";
 import { useCustomerLeaseContractsPage } from "@customer-app/shared/queries/customer-lease-contract.query";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+import { customerOrganizationDisplayName } from "@customer-app/shared/lib/customer-org-brand";
 import type { CustomerBooking } from "@repo/booking-reservation";
 
 type SettingsLinkProps = {
@@ -113,10 +114,15 @@ function isUpcomingBooking(b: CustomerBooking, today: string): boolean {
 }
 
 export function ProfilePage() {
-  const { orgHref } = useCustomerOrganization();
+  const { orgHref, organization, organizationCode } = useCustomerOrganization();
   const session = useAuthSession();
   const user = toCustomerUserView(session);
   const t = todayIso();
+
+  const orgBrandName = customerOrganizationDisplayName(
+    organization,
+    organizationCode,
+  );
 
   const bookingsQuery = useMyCustomerBookings();
   const holdsQuery = useCustomerHoldingDepositsPage({
@@ -219,7 +225,7 @@ export function ProfilePage() {
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
             <h2 className="text-base font-semibold text-foreground">Quick access</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Jump to the parts of PropManager you use most.
+              Jump to the parts of {orgBrandName} you use most.
             </p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               <QuickLink
