@@ -38,7 +38,7 @@ export function unitPayloadToCreateRequest(
     reservable: false,
     bookable: isFacility ? false : p.booking_mode === "bookable",
     rentable: isFacility ? false : p.booking_mode === "rentable",
-    needApproval: true,
+    needApproval: p.need_approval,
     facility: p.is_facility,
     status: p.status,
   };
@@ -72,7 +72,7 @@ export function unitPayloadToUpdateRequest(
     reservable: false,
     bookable: isFacility ? false : p.booking_mode === "bookable",
     rentable: isFacility ? false : p.booking_mode === "rentable",
-    needApproval: true,
+    needApproval: p.need_approval,
     facility: p.is_facility,
     status: p.status,
   };

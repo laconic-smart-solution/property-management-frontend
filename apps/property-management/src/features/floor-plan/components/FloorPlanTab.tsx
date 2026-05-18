@@ -115,7 +115,7 @@ export function FloorPlanTab({ floor, buildingId, units = [] }: FloorPlanTabProp
                 ? unit.depositPricePerDay
                 : base?.deposit_price_per_day,
             is_facility: unit.facility ?? base?.is_facility ?? false,
-            need_approval: true,
+            need_approval: unit.needApproval ?? base?.need_approval ?? true,
             status: (unit.status ?? base?.status ?? "AVAILABLE") as
               | "AVAILABLE"
               | "ON_HOLD"

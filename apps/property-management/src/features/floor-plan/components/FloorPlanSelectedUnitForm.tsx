@@ -1,4 +1,5 @@
 import {
+  Checkbox,
   Input,
   Label,
   RadioGroup,
@@ -410,6 +411,30 @@ export function FloorPlanSelectedUnitForm({
             Facility areas are not bookable or rentable as regular units.
           </p>
         )}
+        {!form.is_facility ? (
+          <div className="flex items-start gap-2.5 border-t border-stone-100 pt-3">
+            <Checkbox
+              id="fp-need-approval"
+              checked={form.need_approval}
+              onCheckedChange={(v) =>
+                updateGroupUnitData({ need_approval: v === true })
+              }
+              className="mt-0.5"
+            />
+            <div className="min-w-0 space-y-1">
+              <Label
+                htmlFor="fp-need-approval"
+                className="cursor-pointer text-sm font-normal text-stone-700"
+              >
+                Require admin approval for customer bookings
+              </Label>
+              <p className="text-[11px] leading-snug text-stone-500">
+                If unchecked, bookings are approved immediately and a tax invoice is generated. Customers need a
+                complete billing profile (13-digit tax ID, address) or the booking will be rejected.
+              </p>
+            </div>
+          </div>
+        ) : null}
         {!form.is_facility && form.booking_mode === "rentable" ? (
           <div className="space-y-3 border-t border-stone-100 pt-3">
             <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">

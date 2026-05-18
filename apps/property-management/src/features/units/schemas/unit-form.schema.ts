@@ -37,6 +37,8 @@ export const unitFormSchema = z.object({
   pricePerYear: optionalNumberField,
   depositPricePerDay: optionalNumberField,
   facility: z.boolean(),
+  /** When true, bookings await admin approval. When false, bookings auto-approve and trigger tax invoice (customer profile must be complete). */
+  needApproval: z.boolean(),
   status: z.enum(["AVAILABLE", "ON_HOLD", "OCCUPIED", "MAINTENANCE", "DISABLED"]),
 });
 

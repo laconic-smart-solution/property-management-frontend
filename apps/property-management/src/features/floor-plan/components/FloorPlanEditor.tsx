@@ -470,7 +470,7 @@ export function FloorPlanEditor({
         available_to_time: ud.available_to_time,
         booking_mode: ud.booking_mode,
         is_facility: ud.is_facility,
-        need_approval: true,
+        need_approval: ud.need_approval,
         status: ud.status,
         existing_unit_id: serverUnitId,
         blocks: remaining.map((b) => ({
@@ -662,7 +662,7 @@ export function FloorPlanEditor({
       price_per_year: ud.price_per_year,
       deposit_price_per_day: ud.deposit_price_per_day,
       is_facility: ud.is_facility,
-      need_approval: true,
+      need_approval: ud.need_approval,
       status: ud.status,
       existing_unit_id: canonicalId,
       blocks: codeBlocks.map((b) => ({

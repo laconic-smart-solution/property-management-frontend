@@ -9,6 +9,7 @@ import {
   type FormSelectOption,
   FormMessage,
   FormTextInput,
+  FormCheckbox,
   Input,
   Label,
   RadioGroup,
@@ -102,6 +103,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       pricePerYear: "",
       depositPricePerDay: "",
       facility: false,
+      needApproval: true,
       status: "AVAILABLE",
     },
   });
@@ -135,6 +137,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
         pricePerYear: optionalMoneyToForm(editing.pricePerYear),
         depositPricePerDay: optionalMoneyToForm(editing.depositPricePerDay),
         facility: editing.facility ?? false,
+        needApproval: editing.needApproval ?? true,
         status: (editing.status as UnitFormValues["status"]) ?? "AVAILABLE",
       });
       return;
@@ -155,6 +158,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       pricePerYear: "",
       depositPricePerDay: "",
       facility: false,
+      needApproval: true,
       status: "AVAILABLE",
     });
   }, [open, editing, form, typeOptions]);
@@ -192,7 +196,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       pricePerMonth: values.pricePerMonth ?? null,
       pricePerYear: values.pricePerYear ?? null,
       depositPricePerDay: values.depositPricePerDay ?? null,
-      needApproval: true,
+      needApproval: values.needApproval,
       facility: values.facility,
       status: values.status,
     };
@@ -333,6 +337,12 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
                   </FormControl>
                 </FormItem>
               )}
+            />
+            <FormCheckbox
+              form={formForFields}
+              name="needApproval"
+              label="Require admin approval for customer bookings"
+              description="If unchecked, bookings are approved immediately and a tax invoice is generated. Customers must have a complete billing profile (tax ID, address) or booking will fail."
             />
             {isFacility !== true ? (
               <FormField
