@@ -91,4 +91,10 @@ export const customerKeys = {
     page: (cursor: string) => [...customerKeys.holdingDeposits.all(), "page", cursor] as const,
     detail: (id: number) => [...customerKeys.holdingDeposits.all(), "detail", id] as const,
   },
+
+  /** Public directory at `/` (no org in URL yet). */
+  organizationDirectory: {
+    all: () => [...customerKeys.all, "organization-directory"] as const,
+    list: () => [...customerKeys.organizationDirectory.all(), "list"] as const,
+  },
 };

@@ -16,3 +16,19 @@ export type ApiResponseOrganizationDto = {
   data?: CustomerOrganizationDto;
   message?: string;
 };
+
+/** `POST /api/v1/organizations/pageable` envelope (list). */
+export type CustomerOrganizationPageMeta = {
+  page?: number;
+  size?: number;
+  totalElements?: number;
+  totalPages?: number;
+};
+
+export type ApiResponseOrganizationListDto = {
+  success?: boolean;
+  code?: number;
+  message?: string;
+  data?: CustomerOrganizationDto[];
+  meta?: CustomerOrganizationPageMeta;
+};
