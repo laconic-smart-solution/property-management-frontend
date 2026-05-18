@@ -85,6 +85,8 @@ export type TnntLeaseContractDto = {
   currencyCode?: string;
   /** When returned by the API (invoicing). ISO date string. */
   invoiceDueDate?: string;
+  /** Day of month (1-31) for recurring billing when returned by API. */
+  invoiceDueDayOfMonth?: number;
   status?: LeaseContractStatusDto;
   formDataJson?: string;
   isEnable?: number;

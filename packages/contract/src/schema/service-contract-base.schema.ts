@@ -55,7 +55,10 @@ const serviceContractCoreSchema = z.object({
     ),
     contractStartDate: z.string().min(1, "Start date is required"),
     contractEndDate: z.string().min(1, "End date is required"),
-    invoiceDueDate: z.string().min(1, "Payment due date is required"),
+    invoiceDueDayOfMonth: z.preprocess(
+      (val) => (val === "" || val == null ? undefined : val),
+      z.coerce.number().int().min(1).max(31).optional(),
+    ),
     renew: z.boolean(),
     billingCycle: z.enum(SERVICE_CONTRACT_BILLING_CYCLES),
     cancellationNoticePeriod: z.coerce.number().int().min(0),
@@ -129,6 +132,17 @@ export const serviceContractBaseSchema = serviceContractCoreSchema
         });
       }
     });
+
+    if (data.billingCycle !== "CUSTOM") {
+      const d = data.invoiceDueDayOfMonth;
+      if (d == null || !Number.isFinite(d) || d < 1 || d > 31) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Enter payment due day (1–31 of the month).",
+          path: ["invoiceDueDayOfMonth"],
+        });
+      }
+    }
 
     if (data.billingCycle === "CUSTOM") {
       const terms = data.paymentTerms ?? [];

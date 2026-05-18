@@ -121,6 +121,20 @@ function MetaRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+function paymentDueDayLabel(c: ServiceContractDto): string {
+  if (String(c.billingCycle) === "CUSTOM") {
+    return "—";
+  }
+  const d = c.invoiceDueDayOfMonth;
+  if (d != null && Number.isFinite(d) && d >= 1 && d <= 31) {
+    return `Day ${d} of each billing cycle`;
+  }
+  if (c.invoiceDueDate?.trim()) {
+    return c.invoiceDueDate;
+  }
+  return "—";
+}
+
 function groupPaymentTermsByService(
   terms: ServiceContractPaymentTerm[],
 ): Map<number | "other", ServiceContractPaymentTerm[]> {
@@ -139,7 +153,7 @@ function contractTermsLines(c: ServiceContractDto): { label: string; value: stri
   const lines: { label: string; value: string }[] = [
     { label: "Contract id", value: `#${c.id}` },
     { label: "Period", value: `${c.contractStartDate} → ${c.contractEndDate}` },
-    { label: "Payment due date", value: c.invoiceDueDate || "—" },
+    { label: "Payment due day", value: paymentDueDayLabel(c) },
     { label: "Billing cycle", value: String(c.billingCycle) },
     { label: "Renewable", value: c.renew ? "Yes" : "No" },
     {
@@ -623,7 +637,9 @@ export function ServiceOfferContractDetailPage() {
           entityId: c.entityId,
           contractStartDate: c.contractStartDate,
           contractEndDate: c.contractEndDate,
-          invoiceDueDate: c.invoiceDueDate,
+          ...(c.billingCycle !== "CUSTOM" && c.invoiceDueDayOfMonth != null
+            ? { invoiceDueDayOfMonth: c.invoiceDueDayOfMonth }
+            : {}),
           renew: c.renew,
           billingCycle: c.billingCycle,
           cancellationNoticePeriod: c.cancellationNoticePeriod,

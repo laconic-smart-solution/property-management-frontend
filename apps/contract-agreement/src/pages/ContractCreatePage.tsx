@@ -74,7 +74,9 @@ function toCreateContractBody(
     ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
-    invoiceDueDate: v.invoiceDueDate,
+    ...(v.billingCycle !== "CUSTOM"
+      ? { invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth) }
+      : {}),
     renew: v.renew,
     billingCycle: v.billingCycle,
     cancellationNoticePeriod: v.cancellationNoticePeriod,
@@ -151,9 +153,8 @@ const STEP1_FIELD_NAMES: (keyof ServiceContractBaseFormValues)[] = [
   "entityId",
   "contractStartDate",
   "contractEndDate",
-  "invoiceDueDate",
-  "cancellationNoticePeriod",
-  "renew",
+  "invoiceDueDayOfMonth",
+  "cancellationNoticePeriod",  "renew",
 ];
 
 export function ContractCreatePage() {
@@ -196,7 +197,7 @@ export function ContractCreatePage() {
       entityId: undefined,
       contractStartDate: "",
       contractEndDate: "",
-      invoiceDueDate: "",
+      invoiceDueDayOfMonth: 1,
       renew: true,
       billingCycle: "MONTHLY",
       cancellationNoticePeriod: 30,
@@ -605,13 +606,23 @@ export function ContractCreatePage() {
               type="date"
               required
             />
-            <FormTextInput
-              form={form}
-              name="invoiceDueDate"
-              label="Payment due date"
-              type="date"
-              required
-            />
+            {billingCycleWatch !== "CUSTOM" ? (
+              <FormTextInput
+                form={form}
+                name="invoiceDueDayOfMonth"
+                label="Payment due day (of month)"
+                type="number"
+                inputMode="numeric"
+                required
+                min={1}
+                max={31}
+                placeholder="e.g. 15"
+              />
+            ) : (
+              <p className="text-muted-foreground text-sm sm:col-span-2">
+                Custom billing uses payment milestones instead of a fixed day of the month.
+              </p>
+            )}
             <FormTextInput
               form={form}
               name="cancellationNoticePeriod"

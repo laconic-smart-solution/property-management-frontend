@@ -128,7 +128,10 @@ export type ServiceContractDto = {
   entityId?: number | null;
   contractStartDate: string;
   contractEndDate: string;
-  invoiceDueDate: string;
+  /** Day of month (1-31) for recurring billing; primary field when set. */
+  invoiceDueDayOfMonth?: number | null;
+  /** Legacy absolute due date; server may return null after migrate. */
+  invoiceDueDate?: string | null;
   renew: boolean;
   billingCycle: ServiceContractBillingCycle | string;
   cancellationNoticePeriod: number;
@@ -182,7 +185,10 @@ export type ServiceContractCreateBody = {
   entityId?: number | null;
   contractStartDate: string;
   contractEndDate: string;
-  invoiceDueDate: string;
+  /** Day of month (1-31) for recurring billing; primary field when set. */
+  invoiceDueDayOfMonth?: number | null;
+  /** Legacy absolute due date; server may return null after migrate. */
+  invoiceDueDate?: string | null;
   renew: boolean;
   billingCycle: ServiceContractBillingCycle | string;
   cancellationNoticePeriod: number;

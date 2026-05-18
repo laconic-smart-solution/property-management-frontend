@@ -230,7 +230,12 @@ export function LeaseDetailPage() {
     ? leaseIsoDateLabel(contract.agreementDate ?? null)
     : null;
   const invoiceDueLabel = contract
-    ? leaseIsoDateLabel(contract.invoiceDueDate ?? null)
+    ? contract.invoiceDueDayOfMonth != null &&
+        Number.isFinite(contract.invoiceDueDayOfMonth) &&
+        contract.invoiceDueDayOfMonth >= 1 &&
+        contract.invoiceDueDayOfMonth <= 31
+      ? `Day ${contract.invoiceDueDayOfMonth} of each billing cycle`
+      : leaseIsoDateLabel(contract.invoiceDueDate ?? null)
     : null;
 
   const cid = contract?.id;

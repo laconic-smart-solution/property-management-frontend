@@ -73,6 +73,14 @@ function parseId(param: string | undefined): number | undefined {
   return n;
 }
 
+function dayFromLegacyInvoiceDueDate(iso: string | null | undefined): number | undefined {
+  if (iso == null || typeof iso !== "string") return undefined;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return undefined;
+  const d = Number(m[3]);
+  return Number.isFinite(d) && d >= 1 && d <= 31 ? d : undefined;
+}
+
 function toSubmissionValue(raw: unknown): string | null {
   if (raw == null) {
     return null;
@@ -127,7 +135,9 @@ function toUpdateContractBody(
     ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
-    invoiceDueDate: v.invoiceDueDate,
+    ...(v.billingCycle !== "CUSTOM"
+      ? { invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth) }
+      : {}),
     renew: v.renew,
     billingCycle: v.billingCycle,
     cancellationNoticePeriod: v.cancellationNoticePeriod,
@@ -180,7 +190,7 @@ export function ServiceOfferContractEditPage() {
       entityId: undefined,
       contractStartDate: "",
       contractEndDate: "",
-      invoiceDueDate: "",
+      invoiceDueDayOfMonth: 1,
       renew: true,
       billingCycle: "MONTHLY",
       cancellationNoticePeriod: 30,
@@ -357,7 +367,10 @@ export function ServiceOfferContractEditPage() {
       entityId: hasEntity ? rawEid : undefined,
       contractStartDate: contractQ.data.contractStartDate ?? "",
       contractEndDate: contractQ.data.contractEndDate ?? "",
-      invoiceDueDate: contractQ.data.invoiceDueDate ?? "",
+      invoiceDueDayOfMonth:
+        contractQ.data.invoiceDueDayOfMonth ??
+        dayFromLegacyInvoiceDueDate(contractQ.data.invoiceDueDate) ??
+        1,
       renew: Boolean(contractQ.data.renew),
       billingCycle: (contractQ.data.billingCycle as ServiceContractBaseFormValues["billingCycle"]) ?? "MONTHLY",
       cancellationNoticePeriod: contractQ.data.cancellationNoticePeriod ?? 0,
@@ -621,13 +634,23 @@ export function ServiceOfferContractEditPage() {
             )}
             <FormTextInput form={form} name="contractStartDate" label="Start date" type="date" required />
             <FormTextInput form={form} name="contractEndDate" label="End date" type="date" required />
-            <FormTextInput
-              form={form}
-              name="invoiceDueDate"
-              label="Payment due date"
-              type="date"
-              required
-            />
+            {billingCycleWatch !== "CUSTOM" ? (
+              <FormTextInput
+                form={form}
+                name="invoiceDueDayOfMonth"
+                label="Payment due day (of month)"
+                type="number"
+                inputMode="numeric"
+                required
+                min={1}
+                max={31}
+                placeholder="e.g. 15"
+              />
+            ) : (
+              <p className="text-muted-foreground text-sm sm:col-span-2">
+                Custom billing uses payment milestones instead of a fixed day of the month.
+              </p>
+            )}
             <FormTextInput
               form={form}
               name="cancellationNoticePeriod"
