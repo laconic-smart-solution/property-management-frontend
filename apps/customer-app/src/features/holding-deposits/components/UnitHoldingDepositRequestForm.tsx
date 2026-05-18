@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
@@ -56,6 +56,7 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
   const { orgHref } = useCustomerOrganization();
   const navigate = useNavigate();
   const session = useAuthSession();
+  const [depositFormOpen, setDepositFormOpen] = useState(false);
   const signedIn = Boolean(session?.accessToken && session.user?.role === "customer");
   const user = toCustomerUserView(session);
   const unitNumericId = Number(unit.id);
@@ -96,6 +97,10 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
     defaultValues,
     mode: "onChange",
   });
+
+  useEffect(() => {
+    setDepositFormOpen(false);
+  }, [unit.id]);
 
   const holdStartDate = useWatch({ control: form.control, name: "holdStartDate" });
   const holdEndDate = useWatch({ control: form.control, name: "holdEndDate" });
@@ -190,14 +195,58 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
     );
   }
 
+  if (!depositFormOpen) {
+    return (
+      <section className="overflow-hidden rounded-2xl border border-sky-200/60 bg-card shadow-sm dark:border-sky-900/40">
+        <div className="h-1 w-full bg-sky-500/80" />
+        <div className="space-y-4 p-5">
+          <h2 className="text-base font-semibold leading-snug text-foreground">
+            Do you want to reserve this room?
+          </h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            You can place a short-term hold on {unit.name} with a holding deposit. We&apos;ll show
+            dates, amount, and payment details only when you&apos;re ready to proceed.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Button
+              type="button"
+              className="w-full gap-2 sm:w-auto"
+              onClick={() => setDepositFormOpen(true)}
+            >
+              <HandCoins className="size-4" aria-hidden />
+              Hold this deposit
+            </Button>
+            <Button type="button" variant="outline" asChild className="w-full gap-2 sm:w-auto">
+              <Link to={orgHref("messages")}>
+                <MessageSquare className="size-4" aria-hidden />
+                Contact admin first
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="overflow-hidden rounded-2xl border border-sky-200/60 bg-card shadow-sm dark:border-sky-900/40">
       <div className="h-1 w-full bg-sky-500/80" />
       <div className="space-y-4 px-5 pt-4 pb-2">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-          <HandCoins className="size-5 text-sky-600 dark:text-sky-400" aria-hidden />
-          Request a holding deposit
-        </h2>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <HandCoins className="size-5 text-sky-600 dark:text-sky-400" aria-hidden />
+            Request a holding deposit
+          </h2>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={() => setDepositFormOpen(false)}
+          >
+            Back
+          </Button>
+        </div>
         <p className="text-sm leading-relaxed text-muted-foreground">
           Reserve this unit for a limited period with a holding deposit. After payment details are
           submitted, the unit will be placed on hold until your hold end date.
