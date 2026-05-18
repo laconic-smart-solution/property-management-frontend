@@ -59,6 +59,7 @@ import {
   FileText,
   MoreVertical,
   Pencil,
+  Plus,
   RefreshCw,
   Stamp,
 } from "lucide-react";
@@ -734,6 +735,14 @@ export function BillingInvoicesPage() {
         breadcrumbs={[{ label: "Billing & Payment" }]}
         title="Tax invoices"
         description="Tax invoices linked to a customer booking, service offer, or maintenance request (entityType + entityId)."
+        actions={
+          <Button size="sm" className="gap-1.5" asChild>
+            <Link to="/billing/tax-invoice/new">
+              <Plus className="size-3.5" aria-hidden />
+              Create invoice
+            </Link>
+          </Button>
+        }
       />
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
