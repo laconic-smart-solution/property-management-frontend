@@ -12,13 +12,19 @@ import {
 } from "@repo/ui";
 import { getAccessToken } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
+import {
+  ALL_KNOWN_MODULES_FOR_ROUTING,
+  ModuleId,
+  useModuleAuthorization,
+} from "@/modules";
 import type { ReactNode } from "react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   ArrowLeft,
   Building2,
   CalendarCheck,
   ChevronRight,
+  FileSignature,
   FolderOpen,
   Layers,
   Loader2,
@@ -32,7 +38,12 @@ const PARAM_ENTITY_ID = "docEntityId";
 const IDS_PAGE_SIZE_OPTIONS = [12, 24, 48, 96] as const;
 
 /** URL values for {@link PARAM_DOMAIN}. */
-export type DocumentsExplorerDomain = "user" | "service-offer" | "booking" | "property";
+export type DocumentsExplorerDomain =
+  | "user"
+  | "service-offer"
+  | "booking"
+  | "property"
+  | "contract";
 
 /** URL values for {@link PARAM_SUBTYPE} when domain is property. */
 export type DocumentsExplorerPropertySubtype = "project" | "building" | "floor" | "unit";
@@ -44,6 +55,8 @@ const DOMAIN_OPTIONS: {
   entityType: EntityType | null;
   /** When set, navigating here requires subtype (property branch). */
   needsSubtype: boolean;
+  /** Sidebar / route module; used to show or hide this explorer card. */
+  moduleId: (typeof ModuleId)[keyof typeof ModuleId];
 }[] = [
   {
     domain: "user",
@@ -51,6 +64,7 @@ const DOMAIN_OPTIONS: {
     description: "Files linked to a person in your directory",
     entityType: "USER_DOCUMENT",
     needsSubtype: false,
+    moduleId: ModuleId.Tenants,
   },
   {
     domain: "service-offer",
@@ -58,6 +72,7 @@ const DOMAIN_OPTIONS: {
     description: "Files attached to a catalog service",
     entityType: "SERVICE_OFFER",
     needsSubtype: false,
+    moduleId: ModuleId.ServiceOffer,
   },
   {
     domain: "booking",
@@ -65,6 +80,7 @@ const DOMAIN_OPTIONS: {
     description: "Files attached to a customer booking",
     entityType: "CUSTOMER_BOOKING",
     needsSubtype: false,
+    moduleId: ModuleId.Bookings,
   },
   {
     domain: "property",
@@ -72,6 +88,15 @@ const DOMAIN_OPTIONS: {
     description: "Project, building, floor, or unit records",
     entityType: null,
     needsSubtype: true,
+    moduleId: ModuleId.PropertyManagement,
+  },
+  {
+    domain: "contract",
+    label: "Contracts & Agreements",
+    description: "Files attached to a service contract",
+    entityType: "CONTRACT",
+    needsSubtype: false,
+    moduleId: ModuleId.ContractAgreement,
   },
 ];
 
@@ -120,6 +145,8 @@ function idsListIntro(
       return "Services that already have uploads. Pick one to open that service’s documents.";
     case "booking":
       return "Bookings that already have uploads. Pick one to open that booking’s documents.";
+    case "contract":
+      return "Service contracts that already have uploads. Pick one to open the same documents panel as on the contract detail.";
     case "property":
       switch (st) {
         case "project":
@@ -160,6 +187,7 @@ function entityRowHeading(
   }
   if (dm === "user") return "User";
   if (dm === "service-offer") return "Service";
+  if (dm === "contract") return "Contract";
   return "Booking";
 }
 
@@ -174,13 +202,21 @@ function DomainChoiceIcon({ domain }: { domain: DocumentsExplorerDomain }) {
       return <CalendarCheck className={cls} aria-hidden />;
     case "property":
       return <Building2 className={cls} aria-hidden />;
+    case "contract":
+      return <FileSignature className={cls} aria-hidden />;
     default:
       return <FolderOpen className={cls} aria-hidden />;
   }
 }
 
 function parseDomain(raw: string | null): DocumentsExplorerDomain | null {
-  if (raw === "user" || raw === "service-offer" || raw === "booking" || raw === "property") {
+  if (
+    raw === "user" ||
+    raw === "service-offer" ||
+    raw === "booking" ||
+    raw === "property" ||
+    raw === "contract"
+  ) {
     return raw;
   }
   return null;
@@ -314,6 +350,34 @@ export function AdminStructuredDocumentsExplorer({
     });
   }
 
+  const { allowedModules, isLoading } = useModuleAuthorization();
+  const effectiveAllowed = isLoading ? ALL_KNOWN_MODULES_FOR_ROUTING : allowedModules;
+
+  const visibleDomainOptions = useMemo(
+    () => DOMAIN_OPTIONS.filter((o) => effectiveAllowed.has(o.moduleId)),
+    [effectiveAllowed],
+  );
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (domain == null) return;
+    const opt = DOMAIN_OPTIONS.find((x) => x.domain === domain);
+    if (opt != null && !allowedModules.has(opt.moduleId)) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete(PARAM_DOMAIN);
+          next.delete(PARAM_SUBTYPE);
+          next.delete(PARAM_ENTITY_ID);
+          next.delete("docIdsPage");
+          next.delete("docIdsPageSize");
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }, [isLoading, domain, allowedModules, setSearchParams]);
+
   const entityTypeResolved = resolveEntityType(domain, subtype);
 
   const needsSubtypeChoice = domain === "property" && subtype == null;
@@ -413,8 +477,18 @@ export function AdminStructuredDocumentsExplorer({
             document tools as on each screen in the app.
           </p>
         </div>
+        {visibleDomainOptions.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-stone-200 bg-stone-50/60 px-5 py-12 text-center">
+            <FolderOpen className="mx-auto size-10 text-stone-300" aria-hidden />
+            <p className="mt-3 text-sm font-medium text-stone-700">No areas available</p>
+            <p className="mt-1 text-sm text-stone-500">
+              Your role does not include any modules with file browse access here, or organization modules are still
+              loading.
+            </p>
+          </div>
+        ) : (
         <ul className="space-y-2.5" role="list">
-          {DOMAIN_OPTIONS.map((opt) => (
+          {visibleDomainOptions.map((opt) => (
             <li key={opt.domain}>
               <button
                 type="button"
@@ -445,6 +519,7 @@ export function AdminStructuredDocumentsExplorer({
             </li>
           ))}
         </ul>
+        )}
       </div>
     );
   }
