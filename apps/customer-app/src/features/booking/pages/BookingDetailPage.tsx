@@ -8,6 +8,7 @@ import {
   Hash,
   MapPin,
   Receipt,
+  Timer,
   XCircle,
 } from "lucide-react";
 import {
@@ -27,7 +28,11 @@ import { UnitImageHeroDialog } from "@customer-app/features/explore/components/U
 import {
   customerStatusLabel,
   formatBookingDateLabel,
+  formatCustomerBookingDurationLabel,
+  formatSlotHmAmPm,
   formatSlotsRangeAmPm,
+  resolveCustomerBookingTimeWindow,
+  unitMinimumReservationMinutes,
 } from "@customer-app/features/booking/lib/customer-booking-display";
 import {
   canCustomerModifyOrCancelBooking,
@@ -160,6 +165,17 @@ export function BookingDetailPage() {
   const unitImageStoredKeys = unitImagesQuery.data ?? [];
   const imagesLoading = unitImagesQuery.isPending;
   const spaceTitle = space?.name?.trim() || `Unit ${b.unit_id}`;
+  const slotLengthMinutes =
+    space != null
+      ? unitMinimumReservationMinutes(space.minimumReservationTimeHours)
+      : null;
+  const scheduleWindow = resolveCustomerBookingTimeWindow(
+    b.slots,
+    slotLengthMinutes,
+  );
+  const scheduleDurationLabel = scheduleWindow
+    ? formatCustomerBookingDurationLabel(scheduleWindow.durationMinutes)
+    : "";
 
   return (
     <div className="mx-auto space-y-6 pb-8">
@@ -308,16 +324,53 @@ export function BookingDetailPage() {
           </p>
         ) : null}
 
-        <div className="mt-5  overflow-hidden rounded-xl">
-          <div className="flex items-start gap-3  py-3 ">
-            <Clock className="mt-0.5 size-4 shrink-0 text-primary/80" />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-muted-foreground">Time</p>
-              <p className="mt-0.5 text-sm font-semibold text-foreground">
-                {b.slots.length > 0 ? formatSlotsRangeAmPm(b.slots) : "—"}
-              </p>
+        <div className="mt-5 overflow-hidden rounded-xl border border-border bg-muted/25">
+          <p className="border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Schedule
+          </p>
+          <div className="grid gap-0 sm:grid-cols-2 sm:divide-x sm:divide-border">
+            <div className="flex items-start gap-3 p-4">
+              <Clock className="mt-0.5 size-4 shrink-0 text-primary/80" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Start booking time
+                </p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
+                  {scheduleWindow
+                    ? formatSlotHmAmPm(scheduleWindow.startHm)
+                    : "—"}
+                </p>
+                <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                  When your reservation begins
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 border-t border-border p-4 sm:border-t-0">
+              <Timer className="mt-0.5 size-4 shrink-0 text-primary/80" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium text-muted-foreground">
+                  End booking time
+                </p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
+                  {scheduleWindow
+                    ? formatSlotHmAmPm(scheduleWindow.endHm)
+                    : "—"}
+                </p>
+                <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                  When the space should be vacated
+                </p>
+              </div>
             </div>
           </div>
+          {scheduleDurationLabel ? (
+            <p className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">Total duration:</span>{" "}
+              {scheduleDurationLabel}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="mt-5 overflow-hidden rounded-xl">
           <div className="flex items-start gap-3  py-3 ">
             <Calendar className="mt-0.5 size-4 shrink-0 text-primary/80" />
             <div className="min-w-0 flex-1">
@@ -361,7 +414,11 @@ export function BookingDetailPage() {
         title="Cancel this booking?"
         description={`This will cancel your reservation for unit ${b.unit_id} on ${formatBookingDateLabel(
           b.booking_date,
-        )} (${formatSlotsRangeAmPm(b.slots) || "selected times"}). This cannot be undone.`}
+        )} (${
+          scheduleWindow
+            ? `${formatSlotHmAmPm(scheduleWindow.startHm)} – ${formatSlotHmAmPm(scheduleWindow.endHm)}`
+            : formatSlotsRangeAmPm(b.slots) || "selected times"
+        }). This cannot be undone.`}
         confirmLabel="Yes, cancel"
         cancelLabel="Keep booking"
         destructive
