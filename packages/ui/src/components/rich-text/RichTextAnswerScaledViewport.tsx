@@ -65,6 +65,8 @@ export function RichTextAnswerScaledViewport({
     "[&_img[data-align='center']]:mx-auto [&_img[data-align='center']]:block",
     "[&_img[data-layout-mode='wrap-left']]:float-left [&_img[data-layout-mode='wrap-left']]:mr-3",
     "[&_img[data-layout-mode='wrap-right']]:float-right [&_img[data-layout-mode='wrap-right']]:ml-3",
+    "[&_img[data-block-align=right]]:mx-0 [&_img[data-block-align=right]]:ml-auto [&_img[data-block-align=right]]:mr-0 [&_img[data-block-align=right]]:block",
+    "[&_img[data-block-align=center]]:mx-auto [&_img[data-block-align=center]]:block",
     "[&_.rt-rich-layout-root]:relative",
   );
 

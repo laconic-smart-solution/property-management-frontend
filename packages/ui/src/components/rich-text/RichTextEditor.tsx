@@ -1,6 +1,7 @@
 import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import Highlight from "@tiptap/extension-highlight";
 import Placeholder from "@tiptap/extension-placeholder";
+import TextAlign from "@tiptap/extension-text-align";
 import type { Editor } from "@tiptap/react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -126,7 +127,7 @@ const EDITOR_STYLES = `
   .tiptap [data-contract-image-float]:active {
     cursor: grabbing;
   }
-  /* Built-in align toolbar conflicts with free-floating placement */
+  /* Image resize handles above body text; paragraph text-align is separate from image float */
   .tiptap [data-resize-image-ui="resize-handle"] {
     z-index: 5;
     box-sizing: border-box;
@@ -237,6 +238,11 @@ export function RichTextEditor({
           heading: { levels: [2] },
           bulletList: { HTMLAttributes: { class: "list-disc pl-5 my-1" } },
           orderedList: { HTMLAttributes: { class: "list-decimal pl-5 my-1" } },
+        }),
+        TextAlign.configure({
+          types: ["heading", "paragraph"],
+          alignments: ["left", "center", "right", "justify"],
+          defaultAlignment: null,
         }),
         TextStyle,
         FontFamily,

@@ -22,10 +22,20 @@ export interface SignUpRequest {
   firstName: string;
   lastName: string;
   phoneNumber: string | null;
+  /**
+   * Resolved on the server using {@code X-Organization-Id}. Defaults to {@link DEFAULT_CUSTOMER_SIGNUP_ROLE_NAME}
+   * or {@code import.meta.env.VITE_CUSTOMER_SIGNUP_ROLE_NAME}.
+   */
+  roleName?: string;
 }
 
+/** Must match lily-backend {@code OrganizationServiceImpl.CUSTOMER_ROLE_NAME}. */
+export const DEFAULT_CUSTOMER_SIGNUP_ROLE_NAME = "Customer";
+
 type UserAccountCreateRequest = {
-  roleId: number;
+  roleId?: number;
+  roleName?: string;
+  organizationId?: number;
   email: string;
   firstName: string;
   lastName: string;
@@ -133,9 +143,12 @@ export const authService = {
   },
 
   signUp: async (payload: SignUpRequest): Promise<ApiEnvelope<unknown>> => {
-    const tenantRoleId = 2;
+    const roleName =
+      payload.roleName?.trim() ||
+      (import.meta.env.VITE_CUSTOMER_SIGNUP_ROLE_NAME as string | undefined)?.trim() ||
+      DEFAULT_CUSTOMER_SIGNUP_ROLE_NAME;
     const request: UserAccountCreateRequest = {
-      roleId: Number.isFinite(tenantRoleId) ? tenantRoleId : 2,
+      roleName,
       email: payload.loginEmail,
       firstName: payload.firstName,
       lastName: payload.lastName,

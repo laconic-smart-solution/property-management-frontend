@@ -58,7 +58,11 @@ function inferMode(img: HTMLImageElement): ParsedLayoutMode {
   const explicit = parseLayoutMode(img.getAttribute("data-layout-mode"));
   if (explicit !== "block") return explicit;
 
-  const wrapper = (img.getAttribute("wrapperstyle") ?? "").toLowerCase();
+  const wrapper = (
+    img.getAttribute("wrapperstyle") ??
+    img.getAttribute("wrapperStyle") ??
+    ""
+  ).toLowerCase();
   if (wrapper.includes("position:absolute") || wrapper.includes("position: absolute")) {
     return "front";
   }
@@ -83,9 +87,34 @@ function estimateImageHeight(img: HTMLImageElement): number {
   return Math.round(w * 0.65);
 }
 
+function flattenImageLayoutAttrsOnImg(img: HTMLImageElement): void {
+  const wrapper =
+    img.getAttribute("wrapperstyle") ?? img.getAttribute("wrapperStyle") ?? "";
+  const container =
+    img.getAttribute("containerstyle") ?? img.getAttribute("containerStyle") ?? "";
+  let merged = img.style.cssText;
+  if (wrapper.trim()) merged = mergeStyle(merged, wrapper);
+  if (container.trim()) merged = mergeStyle(merged, container);
+  const wAttr = img.getAttribute("width")?.trim() ?? "";
+  if (/^\d+$/.test(wAttr) && !/\bwidth\s*:/i.test(merged)) {
+    merged = mergeStyle(merged, `width: ${wAttr}px;`);
+  }
+  if (merged.trim()) {
+    img.style.cssText = merged;
+  }
+  img.removeAttribute("wrapperstyle");
+  img.removeAttribute("wrapperStyle");
+  img.removeAttribute("containerstyle");
+  img.removeAttribute("containerStyle");
+}
+
 function applyLayoutToImage(img: HTMLImageElement): number {
   const mode = inferMode(img);
-  const wrapper = img.getAttribute("wrapperstyle") ?? "";
+  const wrapper = (
+    img.getAttribute("wrapperstyle") ??
+    img.getAttribute("wrapperStyle") ??
+    ""
+  ).toLowerCase();
 
   let maxBottom = 0;
 
@@ -158,6 +187,10 @@ export function normalizeRichTextLayoutHtml(
   root.querySelectorAll("img").forEach((node) => {
     if (!(node instanceof HTMLImageElement)) return;
     maxBottom = Math.max(maxBottom, applyLayoutToImage(node));
+  });
+  root.querySelectorAll("img").forEach((node) => {
+    if (!(node instanceof HTMLImageElement)) return;
+    flattenImageLayoutAttrsOnImg(node);
   });
 
   if (maxBottom > 0) {

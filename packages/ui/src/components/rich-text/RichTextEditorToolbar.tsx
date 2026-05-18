@@ -1,5 +1,10 @@
+import { NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
   Bold,
   Heading2,
   ImagePlus,
@@ -16,6 +21,7 @@ import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { RichTextToolbarColors } from "./RichTextToolbarColors";
 import { RichTextToolbarFont } from "./RichTextToolbarFont";
+import { parseBlockAlign, parseLayoutMode } from "./contract-image-layout";
 
 export function ToolbarButton({
   pressed,
@@ -56,12 +62,48 @@ export type RichTextEditorToolbarProps = {
   onUploadImage?: (file: File) => Promise<string>;
 };
 
+function currentTextAlign(editor: Editor): "left" | "center" | "right" | "justify" {
+  if (editor.isActive({ textAlign: "justify" })) return "justify";
+  if (editor.isActive({ textAlign: "right" })) return "right";
+  if (editor.isActive({ textAlign: "center" })) return "center";
+  return "left";
+}
+
+/** Block (“In line”) images are not inside paragraphs — paragraph text-align does not move them; use per-image alignment instead. */
+function currentToolbarTextAlign(editor: Editor): "left" | "center" | "right" | "justify" {
+  const { selection } = editor.state;
+  if (selection instanceof NodeSelection && selection.node.type.name === "imageResize") {
+    if (parseLayoutMode(selection.node.attrs.layoutMode) === "block") {
+      const h = parseBlockAlign(selection.node.attrs.blockAlign);
+      if (h === "center") return "center";
+      if (h === "right") return "right";
+      return "left";
+    }
+  }
+  return currentTextAlign(editor);
+}
+
+function applyTextAlign(editor: Editor, align: "left" | "center" | "right" | "justify") {
+  const { selection } = editor.state;
+  if (
+    selection instanceof NodeSelection &&
+    selection.node.type.name === "imageResize" &&
+    parseLayoutMode(selection.node.attrs.layoutMode) === "block"
+  ) {
+    if (editor.chain().focus().setImageBlockAlign(align).run()) {
+      return;
+    }
+  }
+  editor.chain().focus().setTextAlign(align).run();
+}
+
 export function RichTextEditorToolbar({
   editor,
   disabled = false,
   onUploadImage,
 }: RichTextEditorToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const align = currentToolbarTextAlign(editor);
 
   const insertImageFromFile = async (file: File) => {
     if (!onUploadImage) return;
@@ -108,14 +150,38 @@ export function RichTextEditorToolbar({
         <Strikethrough className="size-3.5" />
       </ToolbarButton>
       <RichTextToolbarFont editor={editor} disabled={disabled} />
-      <RichTextToolbarColors editor={editor} disabled={disabled} />
+      <RichTextToolbarColors editor={editor} disabled={disabled} />      
       <ToolbarButton
-        ariaLabel="Heading 2"
-        pressed={editor.isActive("heading", { level: 2 })}
+        ariaLabel="Align left"
+        pressed={align === "left"}
         disabled={disabled}
-        onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+        onClick={() => applyTextAlign(editor, "left")}
       >
-        <Heading2 className="size-3.5" />
+        <AlignLeft className="size-3.5" />
+      </ToolbarButton>
+      <ToolbarButton
+        ariaLabel="Align center"
+        pressed={align === "center"}
+        disabled={disabled}
+        onClick={() => applyTextAlign(editor, "center")}
+      >
+        <AlignCenter className="size-3.5" />
+      </ToolbarButton>
+      <ToolbarButton
+        ariaLabel="Align right"
+        pressed={align === "right"}
+        disabled={disabled}
+        onClick={() => applyTextAlign(editor, "right")}
+      >
+        <AlignRight className="size-3.5" />
+      </ToolbarButton>
+      <ToolbarButton
+        ariaLabel="Justify"
+        pressed={align === "justify"}
+        disabled={disabled}
+        onClick={() => applyTextAlign(editor, "justify")}
+      >
+        <AlignJustify className="size-3.5" />
       </ToolbarButton>
       <ToolbarButton
         ariaLabel="Bulleted list"

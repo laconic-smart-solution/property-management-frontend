@@ -424,6 +424,16 @@ export function ProjectCreateWithAiPage() {
       }));
   }, [unitTypesQ.data]);
 
+  const unitTypeLabel = useCallback(
+    (unitTypeId: number) => {
+      const t = unitTypesQ.data?.find((row) => row.id === unitTypeId);
+      if (t?.type?.trim()) return t.type.trim();
+      if (t?.id != null) return `Type #${t.id}`;
+      return unitTypeId > 0 ? `Type #${unitTypeId}` : "—";
+    },
+    [unitTypesQ.data],
+  );
+
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
     defaultValues: {
@@ -1294,23 +1304,96 @@ export function ProjectCreateWithAiPage() {
               <div className="mt-6 space-y-4 text-sm">
                 <div>
                   <p className="font-medium text-stone-800">Project</p>
-                  <p className="text-stone-600">{form.getValues("name")}</p>
+                  <p className="text-stone-600">{form.getValues("name") || "—"}</p>
                   <p className="text-stone-500">
-                    City #
-                    {form.getValues("cityId")} · {form.getValues("timezone")} ·{" "}
-                    {form.getValues("status")}
+                    {(() => {
+                      const cityId = form.getValues("cityId");
+                      const cityRow = (cities.data ?? []).find((c) => c.id === cityId);
+                      const cityLabel =
+                        cityRow != null
+                          ? [cityRow.name, cityRow.countryName].filter(Boolean).join(", ") ||
+                            `City #${cityId}`
+                          : cityId > 0
+                            ? `City #${cityId}`
+                            : "—";
+                      return `${cityLabel} · ${form.getValues("timezone")} · ${form.getValues("status")}`;
+                    })()}
                   </p>
                 </div>
                 <div>
                   <p className="font-medium text-stone-800">Buildings</p>
-                  <ul className="mt-1 list-inside list-disc text-stone-600">
-                    {buildings.map((b) => (
-                      <li key={b.id}>
-                        {b.code} — {b.name} ({b.floors.length} floors,{" "}
-                        {b.floors.reduce((n, f) => n + f.units.length, 0)} units)
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="mt-2 space-y-4">
+                    {buildings.map((b) => {
+                      const unitTotal = b.floors.reduce((n, f) => n + f.units.length, 0);
+                      return (
+                      <div
+                        key={b.id}
+                        className="rounded-lg border border-stone-100 bg-stone-50/60 p-3"
+                      >
+                        <p className="font-medium text-stone-700">
+                          {b.code?.trim() || "(no code)"} — {b.name?.trim() || "(no name)"}
+                        </p>
+                        <p className="text-xs text-stone-500">
+                          {b.status}
+                          {b.addressLine1?.trim() ? ` · ${b.addressLine1.trim()}` : ""}
+                          {b.addressLine2?.trim() ? ` · ${b.addressLine2.trim()}` : ""}
+                          <span className="text-stone-400">
+                            {" "}
+                            · {b.floors.length} floor{b.floors.length === 1 ? "" : "s"}, {unitTotal}{" "}
+                            unit{unitTotal === 1 ? "" : "s"}
+                          </span>
+                        </p>
+                        <div className="mt-3 space-y-3 border-t border-stone-200/80 pt-3">
+                          {b.floors.map((f, fi) => (
+                            <div key={f.id}>
+                              <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
+                                Floor{" "}
+                                <span className="normal-case text-stone-700">
+                                  {f.floorNumber?.trim() || String(fi + 1)}
+                                  {f.displayName?.trim() ? ` · ${f.displayName.trim()}` : ""}
+                                </span>
+                                <span className="font-normal normal-case text-stone-500">
+                                  {" "}
+                                  · {f.status}
+                                </span>
+                              </p>
+                              {f.units.length === 0 ? (
+                                <p className="mt-1 text-xs text-stone-400">No units</p>
+                              ) : (
+                                <ul className="mt-1.5 space-y-1 border-l-2 border-stone-200 pl-3 text-xs text-stone-600">
+                                  {f.units.map((u) => {
+                                    const flags = [
+                                      u.rentable ? "Rentable" : null,
+                                      u.bookable ? "Bookable" : null,
+                                      u.needApproval ? "Needs approval" : null,
+                                      u.facility ? "Facility" : null,
+                                    ].filter(Boolean) as string[];
+                                    return (
+                                      <li key={u.id}>
+                                        <span className="font-mono font-medium text-stone-800">
+                                          {u.code?.trim() || "—"}
+                                        </span>
+                                        <span className="text-stone-500"> · </span>
+                                        <span>{u.name?.trim() || "—"}</span>
+                                        <span className="text-stone-500"> · </span>
+                                        <span>{unitTypeLabel(u.unitTypeId)}</span>
+                                        <span className="text-stone-500"> · </span>
+                                        <span>{u.status}</span>
+                                        {flags.length > 0 ? (
+                                          <span className="text-stone-400"> · {flags.join(", ")}</span>
+                                        ) : null}
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
               <div className="mt-8 flex flex-wrap justify-between gap-2">

@@ -6,8 +6,12 @@ export type ContractImageLayoutMode =
   | "front"
   | "behind";
 
+/** Horizontal alignment for {@link ContractImageLayoutMode} `"block"` (in-flow / “In line”). Block images sit outside paragraphs, so paragraph `text-align` does not move them. */
+export type ContractImageBlockAlign = "left" | "center" | "right";
+
 export type ContractImageLayoutAttrs = {
   layoutMode?: ContractImageLayoutMode | string | null;
+  blockAlign?: ContractImageBlockAlign | string | null;
   posX?: number | null;
   posY?: number | null;
   zIndex?: number | null;
@@ -28,6 +32,12 @@ export function parseLayoutMode(raw: unknown): ContractImageLayoutMode {
     default:
       return "block";
   }
+}
+
+export function parseBlockAlign(raw: unknown): ContractImageBlockAlign {
+  const v = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  if (v === "center" || v === "right") return v;
+  return "left";
 }
 
 export function isFloatingLayout(mode: ContractImageLayoutMode): boolean {
@@ -105,10 +115,26 @@ export function computeImageLayoutStyles(attrs: ContractImageLayoutAttrs): {
         wrapperStyle: `position: absolute; left: ${x}px; top: ${y}px; z-index: ${z}; margin: 0;`,
         containerStyle: `position: relative; display: inline-block; opacity: 0.92; ${widthRule}`,
       };
-    default:
+    default: {
+      const horizontal = parseBlockAlign(attrs.blockAlign);
+      const baseWrapper = "display: block; margin: 8px 0; clear: both;";
+      const baseInner = `position: relative; display: block; ${widthRule}`;
+      if (horizontal === "center") {
+        return {
+          wrapperStyle: baseWrapper,
+          containerStyle: `${baseInner} margin: 8px auto;`,
+        };
+      }
+      if (horizontal === "right") {
+        return {
+          wrapperStyle: baseWrapper,
+          containerStyle: `${baseInner} margin: 8px 0 8px auto;`,
+        };
+      }
       return {
-        wrapperStyle: "display: block; margin: 8px 0; clear: both;",
-        containerStyle: `position: relative; display: block; ${widthRule}`,
+        wrapperStyle: baseWrapper,
+        containerStyle: `${baseInner} margin: 8px 0;`,
       };
+    }
   }
 }

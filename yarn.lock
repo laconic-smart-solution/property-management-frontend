@@ -2804,6 +2804,7 @@ __metadata:
     "@tiptap/extension-highlight": "npm:^3.22.5"
     "@tiptap/extension-image": "npm:^3.22.5"
     "@tiptap/extension-placeholder": "npm:^3.22.5"
+    "@tiptap/extension-text-align": "npm:^3.22.5"
     "@tiptap/extension-text-style": "npm:^3.22.5"
     "@tiptap/extensions": "npm:^3.22.5"
     "@tiptap/pm": "npm:^3.22.5"
@@ -3480,6 +3481,15 @@ __metadata:
   peerDependencies:
     "@tiptap/core": 3.22.5
   checksum: 10c0/9670f8758ccbcc9f2e1566851222bb3b684e8151be10ec95841918d747134146e47e9078cb8b1eaa014084b7e06eb91605ec850ba1eeccfa5a1c353f1e7f0767
+  languageName: node
+  linkType: hard
+
+"@tiptap/extension-text-align@npm:^3.22.5":
+  version: 3.23.4
+  resolution: "@tiptap/extension-text-align@npm:3.23.4"
+  peerDependencies:
+    "@tiptap/core": 3.23.4
+  checksum: 10c0/98494b673dcf06e1862f4dc45d613d8482a1dd498ee012235e3e79d9bc16b353e812997fbb191a603af0dc151049618438753598285e018b15ab555e4248bd3e
   languageName: node
   linkType: hard
 
