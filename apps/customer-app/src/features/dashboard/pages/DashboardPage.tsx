@@ -549,19 +549,21 @@ export function DashboardPage() {
 
       {/* Stats row */}
       <section className="grid gap-4 sm:grid-cols-2">
-        <div className="relative overflow-hidden rounded-2xl bg-foreground p-5 text-background shadow-sm">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-background/70">
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm transition-colors hover:border-primary/25">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
             Bookings this month
           </p>
           <div className="mt-2 flex items-end gap-2">
-            <p className="text-4xl font-semibold tabular-nums">
+            <p className="text-4xl font-semibold tabular-nums text-foreground">
               {bookingsThisMonth.length}
             </p>
             {monthDelta !== 0 ? (
               <span
                 className={cn(
                   "mb-1 text-xs font-medium",
-                  monthDelta > 0 ? "text-teal-300" : "text-red-300",
+                  monthDelta > 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-red-600 dark:text-red-400",
                 )}
               >
                 {monthDelta > 0 ? "+" : ""}
@@ -569,7 +571,7 @@ export function DashboardPage() {
               </span>
             ) : null}
           </div>
-          <p className="mt-2 max-w-[220px] text-xs leading-relaxed text-background/75">
+          <p className="mt-2 max-w-[220px] text-xs leading-relaxed text-muted-foreground">
             {bookingsThisMonth.length > 0
               ? `${bookingsThisMonth.length} reservation${bookingsThisMonth.length === 1 ? "" : "s"} on your calendar this month.`
               : "Book a space to start filling your calendar."}
