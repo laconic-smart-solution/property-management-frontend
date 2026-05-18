@@ -9,6 +9,7 @@ import { prtyKeys } from "@property-management/shared/queries/prty.query-keys";
 import { prtyProjectService } from "@property-management/shared/services/prty-project.service";
 import type {
   PrtyProjectCreateRequest,
+  PrtyProjectNestedCreateRequest,
   PrtyProjectPageRequest,
   PrtyProjectUpdateRequest,
 } from "@property-management/shared/types/prty-api.types";
@@ -64,6 +65,17 @@ export const useCreatePrtyProject = () => {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: prtyKeys.projects.all() });
       showToast.success({ title: "Project created" });
+    },
+  });
+};
+
+export const useCreatePrtyProjectNested = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: PrtyProjectNestedCreateRequest) => prtyProjectService.createNested(body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: prtyKeys.projects.all() });
+      showToast.success({ title: "Property created" });
     },
   });
 };

@@ -28,6 +28,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Sparkles,
   Table2,
   Trash2,
 } from "lucide-react";
@@ -361,6 +362,12 @@ export function ProjectListPage() {
               </Button>
             </RequirePermission>
             <RequirePermission code={PRTY_PERM.projectCreate}>
+              <Button type="button" variant="outline" asChild>
+                <Link to="/properties/create-with-ai">
+                  <Sparkles className="size-4" />
+                  Create property with AI
+                </Link>
+              </Button>
               <Button type="button" onClick={openCreate}>
                 <Plus className="size-4" />
                 Add Project
