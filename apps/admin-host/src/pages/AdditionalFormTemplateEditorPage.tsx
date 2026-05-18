@@ -109,7 +109,7 @@ export function AdditionalFormTemplateEditorPage() {
           { label: title },
         ]}
         title={title}
-        description="Define fields for contract additional forms. Machine names must be unique and stable (they map to stored answers)."
+        description="Define fields for contract additional forms. Each new field gets a stable internal key (field_1, field_2, …) used to store answers—no manual setup needed."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" className="gap-1.5" asChild>

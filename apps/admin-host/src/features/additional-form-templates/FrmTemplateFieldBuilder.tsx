@@ -1,14 +1,20 @@
 import type { FrmFormUpsertBody } from "@repo/contract";
-import type { Dispatch, SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import {
   Button,
   Checkbox,
   Input,
   Label,
+  normalizeEmptyRichHtml,
+  normalizeRichTextLayoutHtml,
+  RichTextAnswerDisplay,
+  RichTextEditor,
+  RichTextWorkspaceSheet,
   ScrollArea,
+  WORKSPACE_LAYOUT_CANVAS_WIDTH,
 } from "@repo/ui";
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
-import { defaultInputRow, inputNeedsOptions } from "./frm-template-mappers";
+import { ChevronDown, ChevronUp, Maximize2, Plus, Trash2 } from "lucide-react";
+import { defaultInputRow, inputNeedsOptions, nextAutoFieldName } from "./frm-template-mappers";
 
 type Props = {
   draft: FrmFormUpsertBody;
@@ -45,6 +51,94 @@ function patchInputDefault(
       j === fieldIndex ? { ...inp, defaultValue } : inp,
     ),
   }));
+}
+
+const LONG_HTML_CHAR_THRESHOLD = 800;
+
+function isLongRichHtml(html: string): boolean {
+  const t = (html ?? "").trim();
+  if (t.length >= LONG_HTML_CHAR_THRESHOLD) return true;
+  return /<img\b/i.test(t);
+}
+
+function commitTextareaTemplateDefault(
+  setDraft: Dispatch<SetStateAction<FrmFormUpsertBody>>,
+  fieldIndex: number,
+  html: string,
+) {
+  const collapsed = normalizeEmptyRichHtml(html);
+  patchInputDefault(setDraft, fieldIndex, collapsed === "" ? null : collapsed);
+}
+
+function TemplateTextareaDefaultEditor({
+  row,
+  fieldIndex,
+  setDraft,
+}: {
+  row: FrmFormUpsertBody["inputs"][number];
+  fieldIndex: number;
+  setDraft: Dispatch<SetStateAction<FrmFormUpsertBody>>;
+}) {
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const value = row.defaultValue ?? "";
+  const latestHtmlRef = useRef(value);
+  latestHtmlRef.current = value;
+  const hasContent = normalizeEmptyRichHtml(value) !== "";
+  const collapseInline = hasContent && isLongRichHtml(value);
+
+  return (
+    <div className="space-y-1.5 sm:col-span-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <Label className="text-xs">Rich text starting content</Label>
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="h-auto gap-1 px-0 text-xs font-medium"
+          onClick={() => setWorkspaceOpen(true)}
+        >
+          <Maximize2 className="size-3.5" aria-hidden />
+          Edit in workspace
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Edit here or in the <strong className="font-medium text-foreground">Live preview</strong>—defaults
+        stay in sync. Saved with the template as HTML.
+      </p>
+      {collapseInline ? (
+        <div className="mt-2 overflow-hidden rounded-lg border border-border bg-muted/30 px-3 py-2">
+          <RichTextAnswerDisplay content={value} mode="rich" />
+        </div>
+      ) : (
+        <RichTextEditor
+          value={value}
+          onChange={(html) => commitTextareaTemplateDefault(setDraft, fieldIndex, html)}
+          placeholder="Optional default answer…"
+          className="mt-2"
+        />
+      )}
+      <RichTextWorkspaceSheet
+        open={workspaceOpen}
+        onOpenChange={(open) => {
+          const v = latestHtmlRef.current;
+          if (!open && typeof v === "string" && v.trim()) {
+            commitTextareaTemplateDefault(
+              setDraft,
+              fieldIndex,
+              normalizeRichTextLayoutHtml(v, {
+                canvasWidth: WORKSPACE_LAYOUT_CANVAS_WIDTH,
+              }),
+            );
+          }
+          setWorkspaceOpen(open);
+        }}
+        title="Rich text starting content"
+        value={value}
+        onChange={(html) => commitTextareaTemplateDefault(setDraft, fieldIndex, html)}
+        placeholder="Optional default answer…"
+      />
+    </div>
+  );
 }
 
 function TemplateDefaultEditor({
@@ -120,13 +214,7 @@ function TemplateDefaultEditor({
 
   if (row.inputType === "textarea") {
     return (
-      <div className="space-y-1.5 sm:col-span-2">
-        <Label className="text-xs">Rich text starting content</Label>
-        <p className="text-xs text-muted-foreground">
-          Type the default answer in the <strong className="font-medium text-foreground">Live preview</strong> editor
-          on the right—it is saved on this field when you save the template (no HTML typing here).
-        </p>
-      </div>
+      <TemplateTextareaDefaultEditor row={row} fieldIndex={fieldIndex} setDraft={setDraft} />
     );
   }
 
@@ -344,10 +432,19 @@ export function FrmTemplateFieldBuilder({ draft, setDraft }: Props) {
             size="sm"
             className="gap-1"
             onClick={() =>
-              setDraft((d) => ({
-                ...d,
-                inputs: [...d.inputs, defaultInputRow(d.inputs.length)],
-              }))
+              setDraft((d) => {
+                const idx = d.inputs.length;
+                return {
+                  ...d,
+                  inputs: [
+                    ...d.inputs,
+                    {
+                      ...defaultInputRow(idx),
+                      fieldName: nextAutoFieldName(d.inputs),
+                    },
+                  ],
+                };
+              })
             }
           >
             <Plus className="size-3.5" aria-hidden />
@@ -482,23 +579,7 @@ export function FrmTemplateFieldBuilder({ draft, setDraft }: Props) {
                       </p>
                     ) : null}
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Machine name</Label>
-                    <Input
-                      value={row.fieldName}
-                      onChange={(e) =>
-                        setDraft((d) => ({
-                          ...d,
-                          inputs: d.inputs.map((inp, j) =>
-                            j === i ? { ...inp, fieldName: e.target.value } : inp,
-                          ),
-                        }))
-                      }
-                      placeholder="snake_case"
-                      className="font-mono text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 sm:col-span-2">
                     <Label className="text-xs">Label</Label>
                     <Input
                       value={row.label}
