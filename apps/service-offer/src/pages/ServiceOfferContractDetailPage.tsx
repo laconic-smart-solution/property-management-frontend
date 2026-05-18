@@ -990,8 +990,11 @@ export function ServiceOfferContractDetailPage() {
                         key={id}
                         className="flex min-h-0 min-w-0 flex-col rounded-lg border border-border bg-muted/30"
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border bg-background px-3 py-2.5 sm:px-4 sm:py-3">
-                          <p className="min-w-0 break-words text-base font-semibold leading-snug text-foreground">
+                        <div className="flex min-w-0 items-center gap-2 border-b border-border bg-background px-3 py-2.5 sm:px-4 sm:py-3">
+                          <p
+                            className="min-w-0 flex-1 truncate text-base font-semibold leading-none text-foreground"
+                            title={d.serviceName}
+                          >
                             {d.serviceName}
                           </p>
                           {canSeeServiceCatalog ? (

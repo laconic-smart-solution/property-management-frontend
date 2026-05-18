@@ -31,6 +31,10 @@ import {
 } from "@customer-app/shared/lib/auth-actions";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 import { UnitHoldingDepositRequestForm } from "@customer-app/features/holding-deposits/components/UnitHoldingDepositRequestForm";
+import {
+  exploreBookingTotalThb,
+  exploreListedHourlyThb,
+} from "@customer-app/features/explore/lib/explore-price-rounding";
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
@@ -181,9 +185,12 @@ export function SpaceDetailPage() {
     endMinutes > startMinutes ? endMinutes - startMinutes : 0;
   const startTime = selectedDuration > 0 ? toHm(startMinutes) : "";
   const endTime = selectedDuration > 0 ? toHm(endMinutes) : "";
-  const total = Number(
-    ((current?.pricePerMinute ?? 0) * selectedDuration).toFixed(2),
-  );
+  const total =
+    current != null
+      ? exploreBookingTotalThb(current.pricePerMinute, selectedDuration)
+      : 0;
+  const listedHourlyThb =
+    current != null ? exploreListedHourlyThb(current.pricePerMinute) : 0;
 
   const timeStepSeconds = minDurationMinutes * 60;
 
@@ -675,8 +682,10 @@ export function SpaceDetailPage() {
 
             <div className="flex items-center justify-between text-muted-foreground">
               <span>Rate</span>
-              <span className="text-xs text-muted-foreground">
-                ฿{current.pricePerMinute.toLocaleString()} / min
+              <span className="text-xs font-medium text-foreground">
+                {listedHourlyThb > 0
+                  ? `฿${listedHourlyThb.toLocaleString()} / hr`
+                  : "—"}
               </span>
             </div>
 

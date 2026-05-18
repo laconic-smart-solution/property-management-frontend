@@ -1,14 +1,17 @@
+import { usePermissionAuthorization } from "@repo/admin-access";
 import { readSessionFromCookies } from "@repo/auth-shared";
 import { DocumentManager } from "@repo/document-manager";
 import { DocumentTypesManageDialog } from "@property-management/features/document-types/components/DocumentTypesManageDialog";
+import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
 import { Button, ErrorState, Skeleton } from "@repo/ui";
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import { PageHeader } from "@property-management/components/PageHeader";
 import { StatusBadge } from "@property-management/components/StatusBadge";
+import { PRTY_PERM } from "@property-management/lib/prty-permission-codes";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
-import { minuteToHourPrice, minuteToHourPriceWhole } from "@property-management/lib/pricing";
+import { minuteToHourPriceWhole } from "@property-management/lib/pricing";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
 import { usePrtyBuilding } from "@property-management/shared/queries/prty-building.query";
 import { usePrtyFloor } from "@property-management/shared/queries/prty-floor.query";
@@ -41,7 +44,9 @@ export function UnitDetailPage() {
   const unitQuery = usePrtyUnit(unitId);
   const unitTypesQuery = usePrtyUnitTypes();
   const deleteUnit = useDeletePrtyUnit();
+  const { hasPermission } = usePermissionAuthorization();
   const [unitToDelete, setUnitToDelete] = useState(false);
+  const [unitFormOpen, setUnitFormOpen] = useState(false);
 
   if (projectId == null || buildingId == null || floorId == null || unitId == null) {
     return (
@@ -179,14 +184,22 @@ export function UnitDetailPage() {
           </span>
         }
         actions={
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => setUnitToDelete(true)}
-          >
-            <Trash2 className="size-4" />
-            Delete Unit
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {hasPermission(PRTY_PERM.unitUpdate) ? (
+              <Button type="button" variant="outline" onClick={() => setUnitFormOpen(true)}>
+                <Pencil className="size-4" />
+                Edit unit
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setUnitToDelete(true)}
+            >
+              <Trash2 className="size-4" />
+              Delete Unit
+            </Button>
+          </div>
         }
       />
 
@@ -212,7 +225,7 @@ export function UnitDetailPage() {
           <div>
             <dt className="text-xs uppercase tracking-wide text-stone-500">Price per hour</dt>
             <dd className="text-sm font-medium text-stone-900">
-              {minuteToHourPrice(unit.pricePerMinute)}
+              {minuteToHourPriceWhole(unit.pricePerMinute)}
             </dd>
           </div>
           <div>
@@ -268,6 +281,13 @@ export function UnitDetailPage() {
           )}
         />
       </div>
+
+      <UnitFormDialog
+        open={unitFormOpen}
+        onOpenChange={setUnitFormOpen}
+        floorId={fl.id}
+        editing={unitFormOpen ? unit : null}
+      />
 
       <ConfirmAlertDialog
         open={unitToDelete}

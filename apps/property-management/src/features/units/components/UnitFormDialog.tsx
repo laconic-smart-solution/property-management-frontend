@@ -29,7 +29,6 @@ import {
 } from "@property-management/features/units/schemas/unit-form.schema";
 import {
   hourToMinutePrice,
-  minuteToHourPrice,
   minuteToHourPriceWhole,
 } from "@property-management/lib/pricing";
 import type { z } from "zod";
@@ -121,7 +120,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             : firstTypeId,
         capacity: String(editing.capacity ?? 0),
         totalAreaSqm: String(editing.totalAreaSqm ?? 0),
-        pricePerHour: String(minuteToHourPrice(editing.pricePerMinute)),
+        pricePerHour: String(minuteToHourPriceWhole(editing.pricePerMinute)),
         promoPricePerHour:
           editing.promoPrice != null && editing.promoPrice > 0
             ? String(minuteToHourPriceWhole(editing.promoPrice))

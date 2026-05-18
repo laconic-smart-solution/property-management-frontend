@@ -7,6 +7,7 @@ import type {
   PrtyUnitTypeDto,
 } from "@property-management/shared/types/prty-api.types";
 import { loadCustomerExploreCatalogRelations } from "@customer-app/features/explore/lib/customer-explore-catalog-load";
+import { exploreListedHourlyThb } from "@customer-app/features/explore/lib/explore-price-rounding";
 import { prtyBuildingService } from "@property-management/shared/services/prty-building.service";
 import { prtyCityService } from "@property-management/shared/services/prty-city.service";
 import { prtyFloorService } from "@property-management/shared/services/prty-floor.service";
@@ -103,7 +104,7 @@ function mapSpace(
   const hourlyThb = hourlyThbFromUnit(unit);
   const listedBookHourlyThb =
     unit.pricePerMinute != null && unit.pricePerMinute > 0
-      ? Math.round(unit.pricePerMinute * 60 * 100) / 100
+      ? exploreListedHourlyThb(unit.pricePerMinute)
       : undefined;
   const listedRentMonthlyThb =
     unit.pricePerMonth != null && unit.pricePerMonth > 0
@@ -111,9 +112,12 @@ function mapSpace(
       : unit.pricePerYear != null && unit.pricePerYear > 0
         ? Math.round((unit.pricePerYear / 12) * 100) / 100
         : undefined;
-  const pricePerMinute = Number(
-    (unit.pricePerMinute ?? Math.max(1, hourlyThb / 60)).toFixed(2),
-  );
+  const pricePerMinute =
+    unit.pricePerMinute != null &&
+    Number.isFinite(unit.pricePerMinute) &&
+    unit.pricePerMinute > 0
+      ? unit.pricePerMinute
+      : Math.max(0, hourlyThb / 60);
   const minimumReservationTimeHoursRaw =
     unit.minimumReservationTimeHours ?? 1;
   const minimumReservationTimeHours =
