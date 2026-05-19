@@ -102,8 +102,15 @@ export function taxInvoiceEntityBadgeClass(entityType: string | null | undefined
   return "bg-stone-100 text-stone-700 ring-1 ring-stone-200";
 }
 
-/** Statuses that support edit in the tax-invoice wizard and list actions (edit / change status). */
+/** Statuses that support edit in the tax-invoice wizard (draft editor). */
 export function isTaxInvoiceEditableStatus(status: string | null | undefined): boolean {
   const s = (status ?? "").trim().toUpperCase();
   return s === "DRAFT" || s === "PENDING" || s === "ISSUED";
+}
+
+/** Admin may change tax invoice status from any current state (list + detail). */
+export function canAdminChangeTaxInvoiceStatus(
+  _status: string | null | undefined,
+): boolean {
+  return true;
 }

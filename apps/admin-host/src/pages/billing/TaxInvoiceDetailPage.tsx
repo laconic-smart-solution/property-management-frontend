@@ -72,6 +72,9 @@ function statusBadgeClass(status: string | null | undefined) {
   if (s === "DRAFT" || s === "PENDING") {
     return "bg-slate-50 text-slate-800 ring-1 ring-slate-200";
   }
+  if (s === "PAYMENT_PENDING") {
+    return "bg-sky-50 text-sky-800 ring-1 ring-sky-200";
+  }
   if (s === "OVERDUE") {
     return "bg-orange-50 text-orange-900 ring-1 ring-orange-200";
   }
@@ -123,7 +126,13 @@ type ManualPaymentFormValues = z.infer<typeof manualPaymentFormSchema>;
 
 function canRecordManualPayment(status: string | null | undefined): boolean {
   const s = (status ?? "").trim().toUpperCase();
-  return s === "ISSUED" || s === "OVERDUE" || s === "PENDING" || s === "PAID";
+  return (
+    s === "ISSUED" ||
+    s === "OVERDUE" ||
+    s === "PENDING" ||
+    s === "PAYMENT_PENDING" ||
+    s === "PAID"
+  );
 }
 
 const editPaymentProofSchema = z.object({
@@ -445,8 +454,8 @@ function TaxInvoiceManualPaymentForm({
             }
             const note = data.note?.trim() || undefined;
             await postTaxInvoiceImageNote(taxInvoiceId, { imageUrl, note });
-            if (statusUpper !== "PAID") {
-            await patchTaxInvoiceStatus(taxInvoiceId, "PENDING");
+            if (statusUpper === "ISSUED" || statusUpper === "OVERDUE") {
+              await patchTaxInvoiceStatus(taxInvoiceId, "PAYMENT_PENDING");
             }
             showToast.success(
               statusUpper === "PAID"
@@ -455,10 +464,16 @@ function TaxInvoiceManualPaymentForm({
                     description:
                       "Additional proof is saved. Invoice status stays PAID.",
                   }
-                : {
-              title: "Manual payment recorded",
-              description: "Invoice status is now PENDING for review.",
-                  },
+                : statusUpper === "ISSUED" || statusUpper === "OVERDUE"
+                  ? {
+                      title: "Manual payment recorded",
+                      description:
+                        "Invoice status is now PAYMENT_PENDING for review.",
+                    }
+                  : {
+                      title: "Payment proof saved",
+                      description: "Proof is attached to this invoice.",
+                    },
             );
             form.reset({ file: null, note: "" });
             await onDone();
@@ -655,23 +670,21 @@ export function TaxInvoiceDetailPage() {
               </Link>
             </Button>
           ) : null}
-          {isTaxInvoiceEditableStatus(detail.status) ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="shrink-0"
-              onClick={() => {
-                const cur = (detail.status ?? "DRAFT").trim().toUpperCase();
-                const safe = TAX_INVOICE_STATUS_OPTIONS.includes(cur as TaxInvoiceStatusValue)
-                  ? (cur as TaxInvoiceStatusValue)
-                  : "DRAFT";
-                setStatusDraft(safe);
-                setStatusDialogOpen(true);
-              }}
-            >
-              Change status
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            className="shrink-0"
+            onClick={() => {
+              const cur = (detail.status ?? "DRAFT").trim().toUpperCase();
+              const safe = TAX_INVOICE_STATUS_OPTIONS.includes(cur as TaxInvoiceStatusValue)
+                ? (cur as TaxInvoiceStatusValue)
+                : "DRAFT";
+              setStatusDraft(safe);
+              setStatusDialogOpen(true);
+            }}
+          >
+            Change status
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -812,7 +825,7 @@ export function TaxInvoiceDetailPage() {
                   <p className="text-xs text-stone-500">
                     {detail.status?.trim().toUpperCase() === "PAID"
                       ? "Upload another transfer slip or add a note. The invoice stays PAID."
-                      : "Upload a transfer slip (drag-and-drop or click) and/or a note. Status becomes PENDING for review."}
+                      : "Upload a transfer slip (drag-and-drop or click) and/or a note. Unpaid invoices move to PAYMENT_PENDING for review."}
                   </p>
                   <TaxInvoiceManualPaymentForm
                     taxInvoiceId={detail.id}
@@ -874,10 +887,11 @@ export function TaxInvoiceDetailPage() {
                 const sid = `tax-inv-detail-status-${s}`;
                 const selected = statusDraft === s;
                 return (
-                  <div
+                  <Label
                     key={s}
+                    htmlFor={sid}
                     className={cn(
-                      "flex gap-3 rounded-lg border bg-white p-3 transition-colors",
+                      "flex cursor-pointer gap-3 rounded-lg border bg-white p-3 transition-colors",
                       selected
                         ? "border-stone-400 bg-stone-50 ring-1 ring-stone-300/80"
                         : "border-stone-200 hover:border-stone-300",
@@ -885,17 +899,14 @@ export function TaxInvoiceDetailPage() {
                   >
                     <RadioGroupItem value={s} id={sid} className="mt-0.5 shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <Label
-                        htmlFor={sid}
-                        className="cursor-pointer text-sm font-semibold text-stone-900"
-                      >
+                      <span className="text-sm font-semibold text-stone-900">
                         {s}
-                      </Label>
+                      </span>
                       <p className="mt-0.5 text-xs leading-snug text-stone-600">
                         {TAX_INVOICE_STATUS_DESCRIPTIONS[s]}
                       </p>
                     </div>
-                  </div>
+                  </Label>
                 );
               })}
             </RadioGroup>

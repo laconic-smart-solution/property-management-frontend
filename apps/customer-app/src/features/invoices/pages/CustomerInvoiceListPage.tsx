@@ -3,15 +3,21 @@ import { Link } from "react-router-dom";
 import {
   Receipt,
   ExternalLink,
+  Upload,
 } from "lucide-react";
 import { Button, cn, Skeleton, showToast } from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
+import { CustomerManualPaymentDialog } from "@customer-app/features/invoices/components/CustomerManualPaymentDialog";
 import {
   useCheckoutMyInvoice,
   useCustomerInvoicesPage,
 } from "@customer-app/shared/queries/customer-invoice.query";
+import {
+  customerInvoiceStatusBadgeClass,
+  customerInvoiceStatusLabel,
+} from "@customer-app/shared/lib/customer-invoice-status-label";
 import {
   isCustomerTaxInvoiceUnpaidForModifyCancel,
 } from "@customer-app/shared/types/customer-invoice.types";
@@ -21,25 +27,6 @@ function formatBaht(amount: number): string {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
-}
-
-function statusBadgeClass(status: string): string {
-  switch (status) {
-    case "PAID":
-      return "bg-emerald-50 text-emerald-900 ring-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-100 dark:ring-emerald-800/60";
-    case "OVERDUE":
-      return "bg-red-50 text-red-900 ring-red-200/80 dark:bg-red-950/40 dark:text-red-100 dark:ring-red-800/60";
-    case "CANCELLED":
-    case "FAILED":
-      return "bg-muted text-muted-foreground ring-border";
-    default:
-      return "bg-amber-50 text-amber-900 ring-amber-200/80 dark:bg-amber-950/40 dark:text-amber-100 dark:ring-amber-800/60";
-  }
-}
-
-function statusLabel(status: string): string {
-  if (status === "ISSUED") return "Unpaid";
-  return status.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 }
 
 export function CustomerInvoiceListPage() {
@@ -57,6 +44,8 @@ export function CustomerInvoiceListPage() {
   });
 
   const checkoutMutation = useCheckoutMyInvoice();
+  const [manualPayInvoice, setManualPayInvoice] =
+    useState<CustomerTaxInvoiceListItem | null>(null);
 
   const rows = listQuery.data?.data ?? [];
   const totalPages = Math.max(1, listQuery.data?.totalPages ?? 1);
@@ -170,25 +159,38 @@ export function CustomerInvoiceListPage() {
                   <span
                     className={cn(
                       "rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset",
-                      statusBadgeClass(row.status),
+                      customerInvoiceStatusBadgeClass(row.status),
                     )}
                   >
-                    {statusLabel(row.status)}
+                    {customerInvoiceStatusLabel(row.status)}
                   </span>
                   <span className="tabular-nums text-sm font-semibold">
                     {formatBaht(row.amount)} {row.currencyCode}
                   </span>
                   {isCustomerTaxInvoiceUnpaidForModifyCancel(row.status) ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="gap-1.5"
-                      disabled={checkoutMutation.isPending}
-                      onClick={() => void payNow(row)}
-                    >
-                      <ExternalLink className="size-3.5" />
-                      Pay now
-                    </Button>
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="gap-1.5"
+                        disabled={checkoutMutation.isPending}
+                        onClick={() => setManualPayInvoice(row)}
+                      >
+                        <Upload className="size-3.5" />
+                        Manual pay
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="gap-1.5"
+                        disabled={checkoutMutation.isPending}
+                        onClick={() => void payNow(row)}
+                      >
+                        <ExternalLink className="size-3.5" />
+                        Pay now
+                      </Button>
+                    </>
                   ) : null}
                 </div>
               </li>
@@ -196,6 +198,19 @@ export function CustomerInvoiceListPage() {
           </ul>
         )}
       </div>
+
+      <CustomerManualPaymentDialog
+        open={manualPayInvoice != null}
+        onOpenChange={(open) => {
+          if (!open) setManualPayInvoice(null);
+        }}
+        invoiceId={manualPayInvoice?.id ?? null}
+        invoiceLabel={
+          manualPayInvoice?.invoiceNumber?.trim() ||
+          (manualPayInvoice ? `Invoice #${manualPayInvoice.id}` : undefined)
+        }
+        onSuccess={() => setManualPayInvoice(null)}
+      />
 
       {totalPages > 1 ? (
         <div className="flex items-center justify-center gap-3">

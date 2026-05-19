@@ -46,6 +46,7 @@ import {
   leaseAgreementTypeLabel,
   leaseContractHasMaintenanceEntity,
   leaseContractPeriodLabel,
+  leaseContractPaymentAmountLabel,
   leaseContractPrimaryRentLine,
   leaseContractStatusBadgeClass,
   leaseContractStatusLabel,
@@ -202,6 +203,8 @@ export function LeaseDetailPage() {
   const period = contract ? leaseContractPeriodLabel(contract, form) : "";
   const primaryRent =
     contract != null ? leaseContractPrimaryRentLine(contract, form) : null;
+  const paymentAmountLabel =
+    contract != null ? leaseContractPaymentAmountLabel(contract) : "Rent amount";
   const billingCycleHuman =
     contract != null ? humanizeBillingCycle(contract.billingCycle) : null;
   const deposit = contract ? leaseDepositLabel(contract, form) : null;
@@ -545,7 +548,7 @@ export function LeaseDetailPage() {
                     <div className="min-w-0 flex-1 space-y-4">
                       <div>
                         <DetailRow
-                          label="Rent amount"
+                          label={paymentAmountLabel}
                           value={
                             primaryRent ? (
                               <span className="text-base font-semibold tabular-nums text-foreground">
@@ -558,7 +561,7 @@ export function LeaseDetailPage() {
                         />
                         {!primaryRent && billingCycleHuman ? (
                           <p className="mt-2 text-xs leading-relaxed text-muted-foreground sm:pl-[calc(8.5rem+0.75rem)]">
-                            No fixed monthly amount is stored for this contract.
+                            No fixed payment amount is stored for this contract.
                             Amounts may follow your custom billing schedule or
                             invoices from your landlord.
                           </p>

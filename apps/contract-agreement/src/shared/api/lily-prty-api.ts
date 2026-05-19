@@ -154,9 +154,9 @@ export function postPrtyFloorsPageable(
 
 /** `POST /api/v1/prty/units/pageable` */
 export function postPrtyUnitsPageable(
-  body: PrtyPageBody<{ keyword?: string }>,
+  body: PrtyPageBody<{ keyword?: string; rentable?: boolean }>,
 ): Promise<{ items: PrtyUnitListRow[]; meta: LilySvoPageMeta | null }> {
-  return postPrtyPageable<PrtyUnitListRow, { keyword?: string }>(
+  return postPrtyPageable<PrtyUnitListRow, { keyword?: string; rentable?: boolean }>(
     "/prty/units/pageable",
     { ...body, sortBy: body.sortBy ?? "name" },
   );

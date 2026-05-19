@@ -101,12 +101,46 @@ export function leaseContractRentLabel(
   return "Billing not specified";
 }
 
-/** Monetary rent only (no billing-cycle fallback). */
+function billingAmountPeriodSuffix(raw?: string | null): string {
+  const u = raw?.trim().toUpperCase().replace(/\s+/g, "_");
+  switch (u) {
+    case "MONTHLY":
+      return " / month";
+    case "QUARTERLY":
+      return " / quarter";
+    case "SEMI_ANNUALLY":
+      return " / half-year";
+    case "ANNUALLY":
+      return " / year";
+    case "CUSTOM":
+      return " (per payment milestone)";
+    default:
+      return "";
+  }
+}
+
+export function leaseContractUsesAgreedPaymentAmount(contract: TnntLeaseContractDto): boolean {
+  const n = Number(contract.agreedPaymentAmountThb);
+  return Number.isFinite(n) && n > 0;
+}
+
+/** Customer-facing label for the main payment line in Key terms. */
+export function leaseContractPaymentAmountLabel(contract: TnntLeaseContractDto): string {
+  return leaseContractUsesAgreedPaymentAmount(contract)
+    ? "Agreed payment amount"
+    : "Rent amount";
+}
+
+/** Monetary rent / agreed payment only (no billing-cycle fallback). */
 export function leaseContractPrimaryRentLine(
   contract: TnntLeaseContractDto,
   form: CustLeaseFormDataPayload | null,
 ): string | null {
   const currency = contract.currencyCode ?? form?.rent.currency ?? "THB";
+  const agreed = contract.agreedPaymentAmountThb;
+  if (agreed != null && Number(agreed) > 0) {
+    return `${formatMoney(Number(agreed), currency)}${billingAmountPeriodSuffix(contract.billingCycle)}`;
+  }
   const fromDto = contract.monthlyRent;
   if (fromDto != null && Number.isFinite(fromDto)) {
     return `${formatMoney(fromDto, currency)} / month`;

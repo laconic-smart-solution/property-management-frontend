@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ChevronRight, ExternalLink } from "lucide-react";
+import { AlertTriangle, ChevronRight, ExternalLink, Upload } from "lucide-react";
 import { Button, cn, Skeleton } from "@repo/ui";
+import { CustomerManualPaymentDialog } from "@customer-app/features/invoices/components/CustomerManualPaymentDialog";
 import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
 
 function formatBaht(amount: number): string {
@@ -35,6 +37,7 @@ type DashboardUnpaidInvoicesAlertProps = {
   invoices: CustomerTaxInvoiceListItem[];
   isLoading: boolean;
   checkoutPending: boolean;
+  manualPaymentPending?: boolean;
   onPayNow: (inv: CustomerTaxInvoiceListItem) => void;
 };
 
@@ -45,8 +48,12 @@ export function DashboardUnpaidInvoicesAlert({
   invoices,
   isLoading,
   checkoutPending,
+  manualPaymentPending = false,
   onPayNow,
 }: DashboardUnpaidInvoicesAlertProps) {
+  const [manualPayInvoice, setManualPayInvoice] =
+    useState<CustomerTaxInvoiceListItem | null>(null);
+
   if (isLoading) {
     return (
       <div className="overflow-hidden rounded-2xl border border-amber-500/35 bg-amber-50/50 shadow-md dark:border-amber-500/25 dark:bg-amber-950/20">
@@ -66,6 +73,7 @@ export function DashboardUnpaidInvoicesAlert({
   const moreCount = invoices.length - visible.length;
 
   return (
+    <>
     <section
       className="overflow-hidden rounded-2xl border-2 border-amber-500/45 bg-linear-to-br from-amber-50 via-card to-orange-50/40 shadow-lg ring-1 ring-amber-500/20 dark:border-red-900/50 dark:from-red-950/45 dark:via-card dark:to-red-950/25 dark:ring-red-500/15"
       aria-labelledby="dashboard-unpaid-invoices-heading"
@@ -168,8 +176,19 @@ export function DashboardUnpaidInvoicesAlert({
               <Button
                 type="button"
                 size="sm"
+                variant="outline"
+                className="gap-1.5 font-semibold"
+                disabled={checkoutPending || manualPaymentPending}
+                onClick={() => setManualPayInvoice(inv)}
+              >
+                <Upload className="size-3.5" aria-hidden />
+                Manual pay
+              </Button>
+              <Button
+                type="button"
+                size="sm"
                 className="gap-1.5 bg-red-600 font-semibold text-white shadow-md hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-500"
-                disabled={checkoutPending}
+                disabled={checkoutPending || manualPaymentPending}
                 onClick={() => onPayNow(inv)}
               >
                 <ExternalLink className="size-3.5" aria-hidden />
@@ -191,5 +210,18 @@ export function DashboardUnpaidInvoicesAlert({
         </div>
       ) : null}
     </section>
+    <CustomerManualPaymentDialog
+      open={manualPayInvoice != null}
+      onOpenChange={(open) => {
+        if (!open) setManualPayInvoice(null);
+      }}
+      invoiceId={manualPayInvoice?.id ?? null}
+      invoiceLabel={
+        manualPayInvoice?.invoiceNumber?.trim() ||
+        (manualPayInvoice ? `Invoice #${manualPayInvoice.id}` : undefined)
+      }
+      onSuccess={() => setManualPayInvoice(null)}
+    />
+    </>
   );
 }

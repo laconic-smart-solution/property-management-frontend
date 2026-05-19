@@ -2,6 +2,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import { DateRangeSelector } from "./DateRangeSelector";
 import { ANALYTICS_TABS } from "../shared/lib/analytics.constants";
+import { getAnalyticsPresetRange } from "../shared/lib/analytics-date-range";
 
 export type AnalyticsFilterState = {
   activePreset: string;
@@ -16,19 +17,13 @@ type AnalyticsShellProps = {
 
 const AnalyticsFiltersContext = createContext<AnalyticsFilterState | null>(null);
 
-function toInputDate(date: Date) {
-  return date.toISOString().split("T")[0]!;
-}
-
 export function AnalyticsShell({ children }: AnalyticsShellProps) {
-  const today = new Date();
-  const start = new Date();
-  start.setDate(today.getDate() - 29);
+  const initialRange = getAnalyticsPresetRange("30 days");
 
   const [filters, setFilters] = useState<AnalyticsFilterState>({
     activePreset: "30 days",
-    startDate: toInputDate(start),
-    endDate: toInputDate(today),
+    startDate: initialRange.startDate,
+    endDate: initialRange.endDate,
     compareMode: true,
   });
 
@@ -68,7 +63,15 @@ export function AnalyticsShell({ children }: AnalyticsShellProps) {
           startDate={filters.startDate}
           endDate={filters.endDate}
           compareMode={filters.compareMode}
-          onPresetChange={(preset) => setFilters((prev) => ({ ...prev, activePreset: preset }))}
+          onPresetChange={(preset) => {
+            const range = getAnalyticsPresetRange(preset);
+            setFilters((prev) => ({
+              ...prev,
+              activePreset: preset,
+              startDate: range.startDate,
+              endDate: range.endDate,
+            }));
+          }}
           onStartDateChange={(startDate) =>
             setFilters((prev) => ({ ...prev, activePreset: "Custom", startDate }))
           }

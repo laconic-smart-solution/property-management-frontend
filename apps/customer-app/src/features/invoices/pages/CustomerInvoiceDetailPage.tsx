@@ -5,7 +5,6 @@ import { BookingInvoiceSection } from "@customer-app/features/booking/components
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 import {
   useCheckoutMyInvoice,
-  useConfirmMyInvoicePaid,
   useCustomerInvoiceMineSummary,
 } from "@customer-app/shared/queries/customer-invoice.query";
 
@@ -20,7 +19,6 @@ export function CustomerInvoiceDetailPage() {
 
   const invoiceQuery = useCustomerInvoiceMineSummary(id);
   const checkoutMutation = useCheckoutMyInvoice();
-  const confirmPaidMutation = useConfirmMyInvoicePaid();
 
   if (invoiceId != null && id == null) {
     return <Navigate to={orgHref("invoices")} replace />;
@@ -48,7 +46,6 @@ export function CustomerInvoiceDetailPage() {
         invoice={invoiceQuery.data ?? null}
         invoiceLoading={invoiceQuery.isPending}
         checkoutInvoiceMutation={checkoutMutation}
-        confirmInvoicePaidMutation={confirmPaidMutation}
       />
     </div>
   );

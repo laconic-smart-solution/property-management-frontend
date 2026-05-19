@@ -149,12 +149,38 @@ function groupPaymentTermsByService(
   return map;
 }
 
+function formatAgreedPaymentAmountDisplay(c: ServiceContractDto): string {
+  const raw = c.agreedPaymentAmountThb;
+  if (raw == null) return "—";
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  const cycle = String(c.billingCycle ?? "").trim();
+  const cycleNote =
+    cycle && cycle !== "CUSTOM"
+      ? ` (${humanizeBillingCycleForTerms(cycle)} billing cycle)`
+      : cycle === "CUSTOM"
+        ? " (custom milestones)"
+        : "";
+  return `${thb.format(n)}${cycleNote}`;
+}
+
+function humanizeBillingCycleForTerms(raw: string): string {
+  return raw
+    .replace(/_/g, " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 function contractTermsLines(c: ServiceContractDto): { label: string; value: string }[] {
   const lines: { label: string; value: string }[] = [
     { label: "Contract id", value: `#${c.id}` },
     { label: "Period", value: `${c.contractStartDate} → ${c.contractEndDate}` },
     { label: "Payment due day", value: paymentDueDayLabel(c) },
     { label: "Billing cycle", value: String(c.billingCycle) },
+    {
+      label: "Agreed payment amount",
+      value: formatAgreedPaymentAmountDisplay(c),
+    },
     { label: "Renewable", value: c.renew ? "Yes" : "No" },
     {
       label: "Cancellation notice (days)",
@@ -963,10 +989,31 @@ export function ServiceOfferContractDetailPage() {
             </DetailCard>
           </div>
 
+          <DetailCard
+            title="Billing"
+            description="Recurring charge and due timing for automated invoices."
+          >
+            <StatLine
+              label="Agreed payment amount"
+              value={formatAgreedPaymentAmountDisplay(contractQ.data)}
+            />
+            <StatLine
+              label="Billing cycle"
+              value={
+                humanizeBillingCycleForTerms(String(contractQ.data.billingCycle ?? "")) || "—"
+              }
+            />
+            <StatLine label="Payment due day" value={paymentDueDayLabel(contractQ.data)} />
+          </DetailCard>
+
           <div className="w-full min-w-0">
             <DetailCard
               title={bundledOfferIds.length > 1 ? "Services" : "Service"}
-              description="Catalog services included on this contract (billing lines use each service’s price)."
+              description={
+                formatAgreedPaymentAmountDisplay(contractQ.data) !== "—"
+                  ? "Catalog services on this contract; cycle invoices use the agreed payment amount above when set."
+                  : "Catalog services included on this contract (billing lines use each service’s price)."
+              }
               detailLink={serviceHeaderDetailLink}
               isLoading={anyBriefLoading}
               error={firstBriefError instanceof Error ? firstBriefError : null}

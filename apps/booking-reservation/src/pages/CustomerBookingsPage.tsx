@@ -497,10 +497,11 @@ export function CustomerBookingsPage() {
                 const sid = `cust-booking-status-${s}`;
                 const selected = statusModalValue === s;
                 return (
-                  <div
+                  <Label
                     key={s}
+                    htmlFor={sid}
                     className={cn(
-                      "flex gap-3 rounded-lg border bg-white p-3 transition-colors",
+                      "flex cursor-pointer gap-3 rounded-lg border bg-white p-3 transition-colors",
                       selected
                         ? "border-stone-400 bg-stone-50 ring-1 ring-stone-300/80"
                         : "border-stone-200 hover:border-stone-300",
@@ -508,17 +509,14 @@ export function CustomerBookingsPage() {
                   >
                     <RadioGroupItem value={s} id={sid} className="mt-0.5 shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <Label
-                        htmlFor={sid}
-                        className="cursor-pointer text-sm font-semibold text-stone-900"
-                      >
+                      <span className="text-sm font-semibold text-stone-900">
                         {formatCustomerStatus(s)}
-                      </Label>
+                      </span>
                       <p className="mt-0.5 text-xs leading-snug text-stone-600">
                         {CUSTOMER_BOOKING_STATUS_DESCRIPTIONS[s]}
                       </p>
                     </div>
-                  </div>
+                  </Label>
                 );
               })}
             </RadioGroup>

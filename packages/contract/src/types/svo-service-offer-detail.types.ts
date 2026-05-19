@@ -19,6 +19,8 @@ export type SvoServiceOfferDetailForContract = {
   id: number;
   serviceName: string;
   serviceCode: string;
+  /** Catalog standard unit price (THB). May be 0 when the contract specifies an agreed payment amount. */
+  standardPriceThb: number;
   billingCycle: SvoBillingCycle;
   paymentStructure: SvoPaymentStructure;
   defaultPaymentTerms: SvoServiceOfferPaymentTerm[];

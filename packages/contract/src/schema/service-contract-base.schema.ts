@@ -82,6 +82,10 @@ const serviceContractCoreSchema = z.object({
       )
       .default([]),
     paymentTerms: z.array(paymentTermRowSchema).default([]),
+    agreedPaymentAmountThb: z.preprocess(
+      (val) => (val === "" || val == null ? undefined : val),
+      z.number().min(0, "Must be zero or greater").optional(),
+    ),
 });
 
 /**

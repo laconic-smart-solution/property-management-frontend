@@ -15,7 +15,10 @@ import {
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@service-offer/lib/cn";
-import { usePrtyContractEntityInfiniteSearch } from "@service-offer/shared/queries/lily-prty-entity.query";
+import {
+  usePrtyContractEntityById,
+  usePrtyContractEntityInfiniteSearch,
+} from "@service-offer/shared/queries/lily-prty-entity.query";
 import type {
   PrtyBuildingListRow,
   PrtyFloorListRow,
@@ -129,25 +132,34 @@ export function ContractEntityCombobox({
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 320);
 
+  const selectedByIdQ = usePrtyContractEntityById(entityKind, value);
+
   const infinite = usePrtyContractEntityInfiniteSearch(entityKind, debouncedSearch, {
     enabled: open,
   });
 
-  const rows = useMemo(
-    () => infinite.data?.pages.flatMap((p) => p.items) ?? [],
-    [infinite.data],
-  );
+  const rows = useMemo(() => {
+    const fromSearch = infinite.data?.pages.flatMap((p) => p.items) ?? [];
+    const bound = selectedByIdQ.data;
+    if (bound != null && !fromSearch.some((r) => r.id === bound.id)) {
+      return [bound, ...fromSearch];
+    }
+    return fromSearch;
+  }, [infinite.data, selectedByIdQ.data]);
 
   useEffect(() => {
     if (!open) setSearch("");
   }, [open]);
 
-  const selectedRow = rows.find((r) => r.id === value);
+  const selectedRow =
+    rows.find((r) => r.id === value) ?? selectedByIdQ.data ?? null;
   const label =
     selectedRow != null
       ? primaryLabel(entityKind, selectedRow)
       : value != null && value > 0
-        ? `${entityKind} #${value}`
+        ? selectedByIdQ.isLoading
+          ? "Loading…"
+          : `${entityKind} #${value}`
         : null;
 
   return (

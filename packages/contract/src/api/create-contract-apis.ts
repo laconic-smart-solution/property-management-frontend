@@ -24,6 +24,7 @@ import type {
 } from "../types";
 import type { SvoServiceOfferDetailForContract } from "../types/svo-service-offer-detail.types";
 import { normalizeLilyImageFileUrl } from "../lib/lily-image-url";
+import { normalizeServiceContractDto } from "../lib/normalize-service-contract-dto";
 import { unwrapLilyFrmData } from "../lib/unwrap-envelope";
 
 export const CONTRACT_ADDITIONAL_FORM_IMAGE_FOLDER = "contracts/additional-form-answers";
@@ -208,14 +209,22 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
           filter: body.filter ?? {},
         },
       );
-      return unwrapLilyFrmPageable(res.data);
+      const page = unwrapLilyFrmPageable(res.data);
+      return {
+        ...page,
+        items: page.items.map((row) =>
+          normalizeServiceContractDto(row as ServiceContractDto & Record<string, unknown>),
+        ),
+      };
     },
 
     async getContract(id: number): Promise<ServiceContractDto> {
       const res = await client.get<LilyFrmEnvelope<ServiceContractDto>>(
         `/service-contracts/${id}`,
       );
-      return unwrapLilyFrmData(res.data);
+      return normalizeServiceContractDto(
+        unwrapLilyFrmData(res.data) as ServiceContractDto & Record<string, unknown>,
+      );
     },
 
     async createContract(body: ServiceContractCreateBody): Promise<ServiceContractDto> {
@@ -223,7 +232,9 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
         "/service-contracts",
         body,
       );
-      return unwrapLilyFrmData(res.data);
+      return normalizeServiceContractDto(
+        unwrapLilyFrmData(res.data) as ServiceContractDto & Record<string, unknown>,
+      );
     },
 
     /**
@@ -237,7 +248,9 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
         `/service-contracts/${id}/duplicate`,
         body ?? {},
       );
-      return unwrapLilyFrmData(res.data);
+      return normalizeServiceContractDto(
+        unwrapLilyFrmData(res.data) as ServiceContractDto & Record<string, unknown>,
+      );
     },
 
     async updateContract(
@@ -248,7 +261,9 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
         `/service-contracts/${id}`,
         body,
       );
-      return unwrapLilyFrmData(res.data);
+      return normalizeServiceContractDto(
+        unwrapLilyFrmData(res.data) as ServiceContractDto & Record<string, unknown>,
+      );
     },
 
     /**
@@ -262,7 +277,9 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
         `/service-contracts/${id}/additional-form`,
         body,
       );
-      return unwrapLilyFrmData(res.data);
+      return normalizeServiceContractDto(
+        unwrapLilyFrmData(res.data) as ServiceContractDto & Record<string, unknown>,
+      );
     },
 
     async deleteContract(id: number): Promise<void> {
@@ -289,6 +306,7 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
         id: Number(raw.id),
         serviceName: String(raw.serviceName ?? "").trim() || `Service #${raw.id}`,
         serviceCode: String(raw.serviceCode ?? "").trim(),
+        standardPriceThb: Number(raw.standardPriceThb ?? 0),
         billingCycle: String(raw.billingCycle ?? "MONTHLY") as SvoServiceOfferDetailForContract["billingCycle"],
         paymentStructure: String(raw.paymentStructure ?? "FULL") as SvoServiceOfferDetailForContract["paymentStructure"],
         defaultPaymentTerms,

@@ -12,6 +12,8 @@ import {
   useSvoServiceOffersDetails,
   useFrmFormQuery,
   useFrmFormsQuery,
+  parseAgreedPaymentAmountThb,
+  validateAgreedPaymentForZeroCatalog,
   type ServiceContractBaseFormValues,
   type ServiceContractCreateBody,
   type ServiceContractPropertyEntityType,
@@ -27,6 +29,7 @@ import {
   FormLabel,
   FormMessage,
   FormSelect,
+  FormMoneyInput,
   FormTextInput,
   showToast,
   useForm,
@@ -67,6 +70,7 @@ function toCreateContractBody(
 ): ServiceContractCreateBody {
   const hasEntity =
     v.entityType != null && v.entityId != null && v.entityId > 0;
+  const agreed = parseAgreedPaymentAmountThb(v.agreedPaymentAmountThb);
   return {
     customerUserId: v.customerUserId,
     serviceIds: v.serviceIds,
@@ -99,6 +103,7 @@ function toCreateContractBody(
             paymentPercent: Number(row.paymentPercent),
           }))
         : [],
+    ...(agreed != null ? { agreedPaymentAmountThb: agreed } : {}),
   };
 }
 
@@ -154,7 +159,9 @@ const STEP1_FIELD_NAMES: (keyof ServiceContractBaseFormValues)[] = [
   "contractStartDate",
   "contractEndDate",
   "invoiceDueDayOfMonth",
-  "cancellationNoticePeriod",  "renew",
+  "cancellationNoticePeriod",
+  "agreedPaymentAmountThb",
+  "renew",
 ];
 
 export function ContractCreatePage() {
@@ -204,6 +211,7 @@ export function ContractCreatePage() {
       additionalFormId: null,
       maintenanceRequestFees: [],
       paymentTerms: [],
+      agreedPaymentAmountThb: undefined,
       ...additionalFormDefaultValues(null),
     }),
     [],
@@ -228,10 +236,10 @@ export function ContractCreatePage() {
     onMismatchNote: setBillingCycleMismatch,
   });
 
-  const { offers: serviceOfferDetails } = useSvoServiceOffersDetails(
-    Array.isArray(serviceIdsWatch) ? serviceIdsWatch : [],
-    apis,
-  );
+  const {
+    offers: serviceOfferDetails,
+    isLoading: serviceOffersLoading,
+  } = useSvoServiceOffersDetails(Array.isArray(serviceIdsWatch) ? serviceIdsWatch : [], apis);
   const serviceLabels = useMemo(() => {
     const labels: Record<number, string> = {};
     for (const o of serviceOfferDetails) {
@@ -272,7 +280,7 @@ export function ContractCreatePage() {
     });
   }, [presetCustomerUserId, form]);
 
-  const { control, handleSubmit, reset, setValue } = form;
+  const { control, handleSubmit, reset, setValue, trigger } = form;
   const maintenanceFeeFields = useWatch({
     control,
     name: "maintenanceRequestFees",
@@ -386,6 +394,13 @@ export function ContractCreatePage() {
   }, [wizardStep]);
 
   const goNext = async () => {
+    if (serviceOffersLoading) {
+      showToast.error({
+        title: "Still loading services",
+        description: "Wait for catalog details to finish loading, then try again.",
+      });
+      return;
+    }
     const valid = await form.trigger(STEP1_FIELD_NAMES, { shouldFocus: true });
     if (!valid) {
       showToast.error({
@@ -394,11 +409,42 @@ export function ContractCreatePage() {
       });
       return;
     }
+    const ids = Array.isArray(serviceIdsWatch) ? serviceIdsWatch : [];
+    if (!validateAgreedPaymentForZeroCatalog(form, ids, serviceOfferDetails)) {
+      showToast.error({
+        title: "Agreed payment required",
+        description:
+          "Selected services have a ฿0 catalog price. Enter an agreed payment amount for billing.",
+      });
+      return;
+    }
     setWizardStep(2);
   };
 
   const submitContract = handleSubmit(
     async (values) => {
+      if (serviceOffersLoading) {
+        showToast.error({
+          title: "Still loading services",
+          description: "Wait for catalog details to finish loading, then try again.",
+        });
+        return;
+      }
+      if (
+        !validateAgreedPaymentForZeroCatalog(
+          form,
+          values.serviceIds ?? [],
+          serviceOfferDetails,
+        )
+      ) {
+        showToast.error({
+          title: "Agreed payment required",
+          description:
+            "Selected services have a ฿0 catalog price. Enter an agreed payment amount for billing.",
+        });
+        setWizardStep(1);
+        return;
+      }
       try {
         const aid = values.additionalFormId;
         const tmplForSubmission =
@@ -578,7 +624,10 @@ export function ContractCreatePage() {
                             ? field.value
                             : null
                         }
-                        onChange={(id) => field.onChange(id)}
+                        onChange={(id) => {
+                          field.onChange(id);
+                          void trigger("entityId");
+                        }}
                         invalid={Boolean(form.formState.errors.entityId)}
                       />
                     </FormControl>
@@ -631,6 +680,12 @@ export function ContractCreatePage() {
               inputMode="numeric"
               required
               min={0}
+            />
+            <FormMoneyInput
+              form={form}
+              name="agreedPaymentAmountThb"
+              label="Agreed payment amount"
+              allowEmpty
             />
 
             <div className="space-y-4 sm:col-span-2 rounded-xl border border-border bg-card p-4 sm:p-5">

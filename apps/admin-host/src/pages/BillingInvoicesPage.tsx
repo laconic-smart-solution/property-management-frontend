@@ -76,6 +76,9 @@ function statusBadgeClass(status: string | null | undefined) {
   if (s === "DRAFT" || s === "PENDING") {
     return "bg-slate-50 text-slate-700 ring-1 ring-slate-200";
   }
+  if (s === "PAYMENT_PENDING") {
+    return "bg-sky-50 text-sky-800 ring-1 ring-sky-200";
+  }
   if (s === "OVERDUE") {
     return "bg-orange-50 text-orange-800 ring-1 ring-orange-200";
   }
@@ -459,14 +462,6 @@ export function BillingInvoicesPage() {
     row: TaxInvoiceListItem,
     nextStatus: TaxInvoiceStatusValue,
   ) {
-    if (!isTaxInvoiceEditableStatus(row.status)) {
-      showToast.error({
-        title: "Cannot change status",
-        description:
-          "Only draft, pending, or issued invoices can be updated from the list.",
-      });
-      return;
-    }
     if (nextStatus === (row.status ?? "")) {
       return;
     }
@@ -520,9 +515,6 @@ export function BillingInvoicesPage() {
   }
 
   function openStatusModal(row: TaxInvoiceListItem) {
-    if (!isTaxInvoiceEditableStatus(row.status)) {
-      return;
-    }
     const current = (row.status ?? "DRAFT") as TaxInvoiceStatusValue;
     const safe = TAX_INVOICE_STATUS_OPTIONS.includes(current)
       ? current
@@ -753,12 +745,10 @@ export function BillingInvoicesPage() {
                           Approve receipt
                         </DropdownMenuItem>
                       ) : null}
-                      {isTaxInvoiceEditableStatus(row.status) ? (
-                        <DropdownMenuItem onSelect={() => openStatusModal(row)}>
-                          <RefreshCw className="size-4" />
-                          Change status
-                        </DropdownMenuItem>
-                      ) : null}
+                      <DropdownMenuItem onSelect={() => openStatusModal(row)}>
+                        <RefreshCw className="size-4" />
+                        Change status
+                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </td>
@@ -1017,10 +1007,11 @@ export function BillingInvoicesPage() {
                 const sid = `tax-inv-status-${s}`;
                 const selected = statusModalValue === s;
                 return (
-                  <div
+                  <Label
                     key={s}
+                    htmlFor={sid}
                     className={cn(
-                      "flex gap-3 rounded-lg border bg-white p-3 transition-colors",
+                      "flex cursor-pointer gap-3 rounded-lg border bg-white p-3 transition-colors",
                       selected
                         ? "border-stone-400 bg-stone-50 ring-1 ring-stone-300/80"
                         : "border-stone-200 hover:border-stone-300",
@@ -1032,17 +1023,14 @@ export function BillingInvoicesPage() {
                       className="mt-0.5 shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <Label
-                        htmlFor={sid}
-                        className="cursor-pointer text-sm font-semibold text-stone-900"
-                      >
+                      <span className="text-sm font-semibold text-stone-900">
                         {s}
-                      </Label>
+                      </span>
                       <p className="mt-0.5 text-xs leading-snug text-stone-600">
                         {TAX_INVOICE_STATUS_DESCRIPTIONS[s]}
                       </p>
                     </div>
-                  </div>
+                  </Label>
                 );
               })}
             </RadioGroup>

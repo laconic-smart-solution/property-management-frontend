@@ -5,6 +5,7 @@
 export type CustomerTaxInvoiceStatus =
   | "DRAFT"
   | "PENDING"
+  | "PAYMENT_PENDING"
   | "ISSUED"
   | "PAID"
   | "OVERDUE"
@@ -19,6 +20,7 @@ export type CustomerInvoiceStatus = CustomerTaxInvoiceStatus;
  */
 export const POST_ISSUE_TAX_INVOICE_STATUSES: ReadonlySet<string> = new Set([
   "PENDING",
+  "PAYMENT_PENDING",
   "ISSUED",
   "PAID",
   "OVERDUE",

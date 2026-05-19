@@ -145,6 +145,7 @@ export type TaxInvoiceDetail = {
 export const TAX_INVOICE_STATUS_OPTIONS = [
   "DRAFT",
   "PENDING",
+  "PAYMENT_PENDING",
   "ISSUED",
   "PAID",
   "OVERDUE",
@@ -158,7 +159,9 @@ export type TaxInvoiceStatusValue = (typeof TAX_INVOICE_STATUS_OPTIONS)[number];
 /** Short helper copy for status pickers (billing UI). */
 export const TAX_INVOICE_STATUS_DESCRIPTIONS: Record<TaxInvoiceStatusValue, string> = {
   DRAFT: "Still being edited; not finalized for issue.",
-  PENDING: "Waiting to be issued or for customer payment.",
+  PENDING: "Waiting to be issued or internal billing workflow.",
+  PAYMENT_PENDING:
+    "Customer submitted bank-transfer proof; awaiting admin approval.",
   ISSUED: "Invoice issued to the customer; payment may still be outstanding.",
   PAID: "Payment received; paid date is recorded when applicable.",
   OVERDUE: "Past the due date without full payment.",

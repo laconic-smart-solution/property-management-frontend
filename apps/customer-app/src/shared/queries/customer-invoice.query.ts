@@ -83,6 +83,26 @@ export function useCustomerInvoiceMineSummary(invoiceId: number | undefined) {
   });
 }
 
+export function useSubmitMyInvoiceManualPayment() {
+  const qc = useQueryClient();
+  return useMutation<
+    CustomerInvoice,
+    Error,
+    { invoiceId: number; imageUrl?: string; note?: string }
+  >({
+    mutationFn: ({ invoiceId, imageUrl, note }) =>
+      customerInvoiceService.submitManualPaymentMine(invoiceId, {
+        imageUrl,
+        note,
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: customerKeys.invoices.all() });
+      void qc.invalidateQueries({ queryKey: customerKeys.bookings.all() });
+      void qc.invalidateQueries({ queryKey: customerKeys.leases.all() });
+    },
+  });
+}
+
 /** Temporary: mark tax invoice paid via `PATCH .../status` while Payni is not wired. */
 export function useConfirmMyInvoicePaid() {
   const qc = useQueryClient();

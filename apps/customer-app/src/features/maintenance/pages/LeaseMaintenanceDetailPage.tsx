@@ -19,7 +19,6 @@ import { customerMaintenanceTicketService } from "@customer-app/shared/services/
 import { BookingInvoiceSection } from "@customer-app/features/booking/components/BookingInvoiceSection";
 import {
   useCheckoutMyInvoice,
-  useConfirmMyInvoicePaid,
   useMyMaintenanceTicketInvoice,
 } from "@customer-app/shared/queries/customer-invoice.query";
 
@@ -64,7 +63,6 @@ export function LeaseMaintenanceDetailPage() {
 
   const invoiceQuery = useMyMaintenanceTicketInvoice(resolvedTicketId);
   const checkoutInvoiceMutation = useCheckoutMyInvoice();
-  const confirmInvoicePaidMutation = useConfirmMyInvoicePaid();
 
   if (leaseId != null && contractId == null) {
     return <Navigate to={orgHref("leases")} replace />;
@@ -223,7 +221,6 @@ export function LeaseMaintenanceDetailPage() {
         invoice={invoiceQuery.data ?? null}
         invoiceLoading={invoiceQuery.isPending}
         checkoutInvoiceMutation={checkoutInvoiceMutation}
-        confirmInvoicePaidMutation={confirmInvoicePaidMutation}
       />
 
       {/* Description */}

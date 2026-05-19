@@ -45,6 +45,7 @@ import type { TnntLeaseContractDto } from "@customer-app/shared/types/cust-lease
 import {
   useCheckoutMyInvoice,
   useCustomerInvoicesPage,
+  useSubmitMyInvoiceManualPayment,
 } from "@customer-app/shared/queries/customer-invoice.query";
 import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
 import { isCustomerTaxInvoiceUnpaidForModifyCancel } from "@customer-app/shared/types/customer-invoice.types";
@@ -165,6 +166,7 @@ export function DashboardPage() {
     pageSize: 20,
   });
   const checkoutInvoiceMutation = useCheckoutMyInvoice();
+  const manualPaymentMutation = useSubmitMyInvoiceManualPayment();
   const bookings = (bookingsQuery.data ?? []) as CustomerBooking[];
   const announcements: CustomerAnnouncement[] = announcementsQuery.data ?? [];
 
@@ -275,6 +277,7 @@ export function DashboardPage() {
           invoices={unpaidIssuedInvoices}
           isLoading={invoicesPageQuery.isLoading}
           checkoutPending={checkoutInvoiceMutation.isPending}
+          manualPaymentPending={manualPaymentMutation.isPending}
           onPayNow={payNowInvoice}
         />
       ) : null}

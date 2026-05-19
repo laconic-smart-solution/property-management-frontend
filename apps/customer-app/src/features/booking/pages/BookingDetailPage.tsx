@@ -50,7 +50,6 @@ import {
 import { BookingInvoiceSection } from "@customer-app/features/booking/components/BookingInvoiceSection";
 import {
   useCheckoutMyInvoice,
-  useConfirmMyInvoicePaid,
   useMyBookingInvoice,
 } from "@customer-app/shared/queries/customer-invoice.query";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
@@ -100,7 +99,6 @@ export function BookingDetailPage() {
       : undefined;
   const invoiceQuery = useMyBookingInvoice(resolvedBookingId);
   const checkoutInvoiceMutation = useCheckoutMyInvoice();
-  const confirmInvoicePaidMutation = useConfirmMyInvoicePaid();
 
   if (loading) {
     return (
@@ -257,7 +255,6 @@ export function BookingDetailPage() {
                   invoice={invoice}
                   invoiceLoading={invoiceQuery.isPending}
                   checkoutInvoiceMutation={checkoutInvoiceMutation}
-                  confirmInvoicePaidMutation={confirmInvoicePaidMutation}
                   variant="popover"
                 />
               </PopoverContent>

@@ -46,9 +46,16 @@ export {
 } from "./lib/contract-payment-terms-prefill";
 export { useContractPaymentTermsPrefill } from "./hooks/use-contract-payment-terms-prefill";
 export { useSvoServiceOffersDetails, svoOfferDetailKeys } from "./hooks/use-svo-service-offer-details";
+export {
+  agreedPaymentRequiredForCatalog,
+  getCatalogPricingState,
+  parseAgreedPaymentAmountThb,
+  validateAgreedPaymentForZeroCatalog,
+} from "./lib/contract-agreed-payment-validation";
 export { contractQueryKeys } from "./lib/contract-query-keys";
 export { frmFormToDynamicFields, frmInputToDynamicField } from "./lib/frm-form-to-dynamic-fields";
 export { getFrmFormRevisionKey } from "./lib/frm-form-revision";
+export { normalizeServiceContractDto } from "./lib/normalize-service-contract-dto";
 export { unwrapLilyFrmData } from "./lib/unwrap-envelope";
 export {
   SERVICE_CONTRACT_BILLING_CYCLES,

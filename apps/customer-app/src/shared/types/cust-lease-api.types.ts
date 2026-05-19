@@ -65,6 +65,8 @@ export type TnntLeaseContractDto = {
   contractEndDate?: string;
   renew?: boolean;
   billingCycle?: string;
+  /** Negotiated recurring amount (THB) when catalog prices are zero or overridden. */
+  agreedPaymentAmountThb?: number | null;
   /** Milestone rows when billing is custom (deliverables + percent). */
   paymentTerms?: ServiceContractPaymentTermDto[];
   cancellationNoticePeriod?: number;

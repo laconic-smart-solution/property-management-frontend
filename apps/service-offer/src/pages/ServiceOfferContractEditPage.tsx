@@ -15,6 +15,8 @@ import {
   useServiceContractQuery,
   useUpdateContractAdditionalFormMutation,
   useUpdateServiceContractMutation,
+  parseAgreedPaymentAmountThb,
+  validateAgreedPaymentForZeroCatalog,
   type ServiceContractBaseFormValues,
   type ServiceContractPropertyEntityType,
   type ServiceContractUpdateBody,
@@ -31,6 +33,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormMoneyInput,
   FormSelect,
   FormTextInput,
   Skeleton,
@@ -71,6 +74,20 @@ function parseId(param: string | undefined): number | undefined {
   const n = Number(param);
   if (!Number.isFinite(n) || n < 1) return undefined;
   return n;
+}
+
+function parsePositiveEntityId(raw: unknown): number | undefined {
+  if (raw == null || raw === "") return undefined;
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n) || n < 1) return undefined;
+  return Math.trunc(n);
+}
+
+function normalizePropertyEntityType(
+  raw: string | null | undefined,
+): ServiceContractPropertyEntityType | undefined {
+  const upper = raw?.trim().toUpperCase();
+  return isPropertyEntityType(upper) ? upper : undefined;
 }
 
 function dayFromLegacyInvoiceDueDate(iso: string | null | undefined): number | undefined {
@@ -128,6 +145,7 @@ function toUpdateContractBody(
   const hasEntity =
     v.entityType != null && v.entityId != null && v.entityId > 0;
   const ids = v.serviceIds ?? [];
+  const agreed = parseAgreedPaymentAmountThb(v.agreedPaymentAmountThb);
   return {
     customerUserId: v.customerUserId,
     serviceIds: ids,
@@ -160,6 +178,7 @@ function toUpdateContractBody(
             paymentPercent: Number(row.paymentPercent),
           }))
         : [],
+    ...(agreed != null ? { agreedPaymentAmountThb: agreed } : {}),
   };
 }
 
@@ -197,6 +216,7 @@ export function ServiceOfferContractEditPage() {
       additionalFormId: null,
       maintenanceRequestFees: [],
       paymentTerms: [],
+      agreedPaymentAmountThb: undefined,
       ...additionalFormDefaultValues(null),
     }),
     [serviceOfferId],
@@ -231,10 +251,10 @@ export function ServiceOfferContractEditPage() {
     onMismatchNote: setBillingCycleMismatch,
   });
 
-  const { offers: serviceOfferDetails } = useSvoServiceOffersDetails(
-    Array.isArray(serviceIdsWatch) ? serviceIdsWatch : [],
-    apis,
-  );
+  const {
+    offers: serviceOfferDetails,
+    isLoading: serviceOffersLoading,
+  } = useSvoServiceOffersDetails(Array.isArray(serviceIdsWatch) ? serviceIdsWatch : [], apis);
   const serviceLabels = useMemo(() => {
     const labels: Record<number, string> = {};
     for (const o of serviceOfferDetails) {
@@ -248,9 +268,15 @@ export function ServiceOfferContractEditPage() {
     return labels;
   }, [serviceIdsWatch, serviceOfferDetails]);
   const prevEntityTypeRef = useRef(entityTypeWatch);
+  const skipEntityIdResetRef = useRef(false);
 
   useEffect(() => {
     if (prevEntityTypeRef.current !== entityTypeWatch) {
+      if (skipEntityIdResetRef.current) {
+        skipEntityIdResetRef.current = false;
+        prevEntityTypeRef.current = entityTypeWatch;
+        return;
+      }
       setValue("entityId", 0, { shouldValidate: true, shouldDirty: true });
       prevEntityTypeRef.current = entityTypeWatch;
     }
@@ -319,21 +345,11 @@ export function ServiceOfferContractEditPage() {
       return;
     }
     hydratedContractIdRef.current = contractQ.data.id;
-    const rawEt = contractQ.data.entityType?.trim();
-    const rawEid = contractQ.data.entityId;
-    const hasEntity =
-      Boolean(rawEt) &&
-      rawEid != null &&
-      typeof rawEid === "number" &&
-      Number.isFinite(rawEid) &&
-      rawEid > 0;
-    const normalizedEntityType: ServiceContractPropertyEntityType | undefined =
-      hasEntity
-        ? isPropertyEntityType(rawEt)
-          ? rawEt
-          : "PROJECT"
-        : undefined;
-    // Keep entity-type reset effect from wiping entityId during initial API hydration.
+    const parsedEntityId = parsePositiveEntityId(contractQ.data.entityId);
+    const normalizedEntityType = normalizePropertyEntityType(contractQ.data.entityType);
+    const hasLinkedProperty =
+      normalizedEntityType != null && parsedEntityId != null;
+    skipEntityIdResetRef.current = true;
     prevEntityTypeRef.current = normalizedEntityType;
     const dynamicDefaults = additionalFormDefaultValues(null);
     const dynamicFromSubmission = Object.fromEntries(
@@ -364,7 +380,7 @@ export function ServiceOfferContractEditPage() {
       customerUserId: contractQ.data.customerUserId ?? 0,
       serviceIds: resolvedServiceIds,
       entityType: normalizedEntityType,
-      entityId: hasEntity ? rawEid : undefined,
+      entityId: parsedEntityId,
       contractStartDate: contractQ.data.contractStartDate ?? "",
       contractEndDate: contractQ.data.contractEndDate ?? "",
       invoiceDueDayOfMonth:
@@ -374,6 +390,11 @@ export function ServiceOfferContractEditPage() {
       renew: Boolean(contractQ.data.renew),
       billingCycle: (contractQ.data.billingCycle as ServiceContractBaseFormValues["billingCycle"]) ?? "MONTHLY",
       cancellationNoticePeriod: contractQ.data.cancellationNoticePeriod ?? 0,
+      agreedPaymentAmountThb:
+        contractQ.data.agreedPaymentAmountThb != null &&
+        Number.isFinite(Number(contractQ.data.agreedPaymentAmountThb))
+          ? Number(contractQ.data.agreedPaymentAmountThb)
+          : undefined,
       additionalFormId: contractQ.data.additionalFormId ?? null,
       maintenanceRequestFees,
       paymentTerms: (contractQ.data.paymentTerms ?? []).map((row) => ({
@@ -384,7 +405,10 @@ export function ServiceOfferContractEditPage() {
       ...dynamicFromSubmission,
     });
     paymentTermsTouchedRef.current = true;
-  }, [buildDefaults, contractQ.data, reset, serviceOfferId]);
+    if (hasLinkedProperty) {
+      void form.trigger(["entityType", "entityId"]);
+    }
+  }, [buildDefaults, contractQ.data, form, reset, serviceOfferId]);
 
   const lastMergedFrmKey = useRef<string | null>(null);
   useEffect(() => {
@@ -455,6 +479,27 @@ export function ServiceOfferContractEditPage() {
     async (values) => {
       if (contractId == null) {
         showToast.error({ title: "Invalid route" });
+        return;
+      }
+      if (serviceOffersLoading) {
+        showToast.error({
+          title: "Still loading services",
+          description: "Wait for catalog details to finish loading, then try again.",
+        });
+        return;
+      }
+      if (
+        !validateAgreedPaymentForZeroCatalog(
+          form,
+          values.serviceIds ?? [],
+          serviceOfferDetails,
+        )
+      ) {
+        showToast.error({
+          title: "Agreed payment required",
+          description:
+            "Selected services have a ฿0 catalog price. Enter an agreed payment amount for billing.",
+        });
         return;
       }
       try {
@@ -618,7 +663,10 @@ export function ServiceOfferContractEditPage() {
                             ? field.value
                             : null
                         }
-                        onChange={(id) => field.onChange(id)}
+                        onChange={(id) => {
+                          field.onChange(id);
+                          void form.trigger("entityId");
+                        }}
                         invalid={Boolean(form.formState.errors.entityId)}
                       />
                     </FormControl>
@@ -659,6 +707,12 @@ export function ServiceOfferContractEditPage() {
               inputMode="numeric"
               required
               min={0}
+            />
+            <FormMoneyInput
+              form={form}
+              name="agreedPaymentAmountThb"
+              label="Agreed payment amount"
+              required
             />
             <div className="space-y-4 sm:col-span-2 rounded-xl border border-border bg-card p-4 sm:p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

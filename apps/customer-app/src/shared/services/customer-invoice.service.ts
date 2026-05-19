@@ -492,6 +492,25 @@ export const customerInvoiceService = {
   },
 
   /**
+   * Bank-transfer proof: `POST .../tax-invoices/mine/{id}/manual-payment`.
+   * Sets invoice status to PAYMENT_PENDING (transfer slip awaiting review).
+   */
+  submitManualPaymentMine: async (
+    invoiceId: number,
+    body: { imageUrl?: string; note?: string },
+  ): Promise<CustomerInvoice> => {
+    await customerInvoiceClient.post<InvoiceApiEnvelope<unknown>>(
+      `/billing/tax-invoices/mine/${invoiceId}/manual-payment`,
+      {
+        imageUrl: body.imageUrl?.trim() || undefined,
+        note: body.note?.trim() || undefined,
+      },
+    );
+    const detail = await getTaxInvoiceDetailMine(invoiceId);
+    return mapDetailToCustomerInvoice(detail);
+  },
+
+  /**
    * `PATCH /api/v1/billing/tax-invoices/{id}/status` with `UpdateTaxInvoiceStatusRequest`
    * (`status: "PAID"`). Temporary path until online payment (Payni) is integrated end-to-end.
    */

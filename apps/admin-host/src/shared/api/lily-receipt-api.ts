@@ -48,10 +48,10 @@ export type ReceiptDetail = {
 
 /** Defaults for admin “Generate receipt”: initial field values & placeholders (user may edit before POST `detail`). */
 export const RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE =
-  "ORIGINAL TAX INVOICE / RECEIPT (7% VAT)";
+  "ORIGINAL TAX INVOICE / RECEIPT";
 
 export const RECEIPT_GENERATE_FIXED_FOOTER_LABEL =
-  "Original tax invoice / Receipt · 7% VAT";
+  "Original tax invoice / Receipt";
 
 /** Request body matches Lily; `approveByUserId` is the receiving user in UI terms. */
 export type GenerateReceiptRequestBody = {
