@@ -70,3 +70,49 @@ export function slotsToRangeFields(slots: string[]): {
     evenlySpaced: false,
   };
 }
+
+/**
+ * Half-open window [start, end) from stored slot keys.
+ * Pass unit slot length (minutes) when slots are start-only (e.g. one key for a 2h minimum).
+ */
+export function resolveBookingSlotsTimeWindow(
+  slots: string[],
+  slotMinutes?: number | null,
+): { start: string; end: string; durationMinutes: number } | null {
+  const sorted = [...slots]
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .sort();
+  if (sorted.length === 0) return null;
+
+  const step =
+    slotMinutes != null && Number.isFinite(slotMinutes) && slotMinutes > 0
+      ? Math.round(slotMinutes)
+      : null;
+
+  if (step != null) {
+    const mins = sorted
+      .map((s) => slotToMinutes(s))
+      .filter((m): m is number => m != null)
+      .sort((a, b) => a - b);
+    if (mins.length === 0) return null;
+    const startMin = mins[0]!;
+    const lastStart = mins[mins.length - 1]!;
+    const endMin = lastStart + step;
+    return {
+      start: minutesToSlot(startMin),
+      end: minutesToSlot(endMin),
+      durationMinutes: endMin - startMin,
+    };
+  }
+
+  const r = slotsToRangeFields(sorted);
+  const startM = slotToMinutes(r.start);
+  const endM = slotToMinutes(r.end);
+  if (startM == null || endM == null) return null;
+  return {
+    start: r.start,
+    end: r.end,
+    durationMinutes: endM - startM,
+  };
+}

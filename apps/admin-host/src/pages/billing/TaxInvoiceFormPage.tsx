@@ -71,6 +71,7 @@ import {
 } from "./tax-invoice-form.schema";
 import { mapTaxInvoiceDetailToFormValues } from "./tax-invoice-detail-mapper";
 import {
+  applyBookingCustomerAddressFallback,
   fetchTaxInvoicePrefill,
   fetchTaxInvoicePrefillFromContract,
   mergeTaxInvoicePrefill,
@@ -387,9 +388,13 @@ export function TaxInvoiceFormPage({
     const merged = prefillPayload
       ? mergeTaxInvoicePrefill(base, prefillPayload)
       : base;
+    const withBookingAddress = applyBookingCustomerAddressFallback(
+      merged,
+      resolvedSource?.entityType,
+    );
     const withOrg = orgSellerProfile
-      ? mergeOrganizationSellerProfile(merged, orgSellerProfile)
-      : merged;
+      ? mergeOrganizationSellerProfile(withBookingAddress, orgSellerProfile)
+      : withBookingAddress;
     return applyLockedDocumentTitles(withOrg, documentKindProp);
   }, [
     editDetail,

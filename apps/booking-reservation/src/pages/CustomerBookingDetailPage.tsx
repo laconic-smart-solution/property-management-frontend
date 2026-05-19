@@ -20,13 +20,16 @@ import {
   showToast,
 } from "@repo/ui";
 import { Building2, FileText, Pencil, UserRound } from "lucide-react";
+import type { PrtyUnitDto } from "@repo/property-management/src/shared/types/prty-api.types";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import { getPrtyUnitById } from "../shared/api/prty-units-api";
 import { getBookingTaxInvoices, type TaxInvoiceListItem } from "../shared/api/lily-tax-invoice-api";
 import { bookingService } from "../shared/services/booking.service";
 import type { CustomerBooking, CustomerBookingStatus } from "../shared/types/booking.types";
 import { BookingTimeRangeSummary } from "../components/BookingTimeRangeSummary";
+import { adminMinBookingDurationMinutes } from "../shared/lib/booking-time-range-adjust";
 import { canAdminEditCustomerBookingStatus } from "../shared/lib/admin-customer-booking-edit";
 
 const CUSTOMER_BOOKING_STATUS_OPTIONS: CustomerBookingStatus[] = [
@@ -95,6 +98,7 @@ export function CustomerBookingDetailPage() {
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [statusDraft, setStatusDraft] = useState<CustomerBookingStatus>("PENDING_APPROVAL");
   const [statusSaving, setStatusSaving] = useState(false);
+  const [unitDetail, setUnitDetail] = useState<PrtyUnitDto | null>(null);
   const documentUploadedBy = useMemo(() => {
     const u = readSessionFromCookies()?.user;
     return u?.name?.trim() || u?.email?.trim() || "";
@@ -148,6 +152,31 @@ export function CustomerBookingDetailPage() {
       cancelled = true;
     };
   }, [bookingId]);
+
+  useEffect(() => {
+    const unitId = booking?.prty_unit_id;
+    if (unitId == null || !Number.isFinite(unitId)) {
+      setUnitDetail(null);
+      return;
+    }
+    let cancelled = false;
+    void getPrtyUnitById(unitId)
+      .then((unit) => {
+        if (!cancelled) setUnitDetail(unit);
+      })
+      .catch(() => {
+        if (!cancelled) setUnitDetail(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [booking?.prty_unit_id]);
+
+  const bookingSlotMinutes = useMemo(
+    () =>
+      unitDetail != null ? adminMinBookingDurationMinutes(unitDetail, 60) : null,
+    [unitDetail],
+  );
 
   if (loading) {
     return (
@@ -250,7 +279,10 @@ export function CustomerBookingDetailPage() {
             />
             <Info label="Created at" value={formatDateTime(booking.created_at || "")} />
             <div className="sm:col-span-2">
-              <BookingTimeRangeSummary slots={booking.slots} />
+              <BookingTimeRangeSummary
+                slots={booking.slots}
+                slotMinutes={bookingSlotMinutes}
+              />
             </div>
           </div>
         </section>

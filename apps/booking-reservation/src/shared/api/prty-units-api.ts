@@ -39,3 +39,13 @@ export async function postPrtyUnitsPageable(
   }
   return { data: rows, totalPages: totalPages ?? pageNumber };
 }
+
+/** `GET /api/v1/prty/units/{id}` */
+export async function getPrtyUnitById(id: number): Promise<PrtyUnitDto> {
+  const res = await prtyClient.get<ApiEnvelope<PrtyUnitDto>>(`/units/${id}`);
+  const envelope = res.data;
+  if (!envelope.data) {
+    throw new Error(envelope.message || "Unit not found");
+  }
+  return envelope.data;
+}

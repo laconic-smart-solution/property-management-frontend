@@ -1,10 +1,12 @@
 import { cn } from "@repo/ui";
 import { ArrowRight, Clock } from "lucide-react";
 import { useMemo } from "react";
-import { slotsToRangeFields } from "../shared/lib/customer-booking-slot-range";
+import { resolveBookingSlotsTimeWindow } from "../shared/lib/customer-booking-slot-range";
 
 export type BookingTimeRangeSummaryProps = {
   slots: string[];
+  /** Unit minimum slot length in minutes (from `minimumReservationTimeHours`). */
+  slotMinutes?: number | null;
   className?: string;
 };
 
@@ -28,11 +30,17 @@ function formatDurationMinutes(startHm: string, endHm: string): string | null {
   return `${m}m`;
 }
 
-export function BookingTimeRangeSummary({ slots, className }: BookingTimeRangeSummaryProps) {
+export function BookingTimeRangeSummary({
+  slots,
+  slotMinutes,
+  className,
+}: BookingTimeRangeSummaryProps) {
   const range = useMemo(() => {
     if (slots.length === 0) return null;
-    return slotsToRangeFields(slots);
-  }, [slots]);
+    const window = resolveBookingSlotsTimeWindow(slots, slotMinutes);
+    if (!window) return null;
+    return { start: window.start, end: window.end };
+  }, [slots, slotMinutes]);
 
   if (!range) {
     return (

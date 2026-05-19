@@ -43,9 +43,9 @@ function formatDisplayDate(raw: string | null | undefined): string {
 
 function MonoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-4 border-b border-dashed border-neutral-200 py-2">
-      <dt className="shrink-0 text-neutral-500">{label}</dt>
-      <dd className="text-right font-mono text-sm font-medium text-neutral-900">
+    <div className="flex justify-between gap-4 border-b border-dashed border-border py-2">
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="text-right font-mono text-sm font-medium text-foreground">
         {value}
       </dd>
     </div>
@@ -54,9 +54,9 @@ function MonoRow({ label, value }: { label: string; value: string }) {
 
 function TextRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-4 border-b border-dashed border-neutral-200 py-2">
-      <dt className="shrink-0 text-neutral-500">{label}</dt>
-      <dd className="max-w-[65%] text-right text-sm font-medium text-neutral-900">
+    <div className="flex justify-between gap-4 border-b border-dashed border-border py-2">
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="max-w-[65%] text-right text-sm font-medium text-foreground">
         {value}
       </dd>
     </div>
@@ -71,22 +71,22 @@ function PartyBlock({
   party: CustomerReceiptParty;
 }) {
   return (
-    <div className="rounded-lg border border-neutral-200 bg-neutral-50/80 p-4 text-sm">
-      <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+    <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {title}
       </p>
       {party.name ? (
-        <p className="mt-2 font-semibold text-neutral-900">{party.name}</p>
+        <p className="mt-2 font-semibold text-foreground">{party.name}</p>
       ) : null}
       {party.taxId ? (
-        <p className="mt-1 text-neutral-600">Tax ID · {party.taxId}</p>
+        <p className="mt-1 text-muted-foreground">Tax ID · {party.taxId}</p>
       ) : null}
       {party.address ? (
-        <p className="mt-2 whitespace-pre-line text-neutral-600">
+        <p className="mt-2 whitespace-pre-line text-muted-foreground">
           {party.address}
         </p>
       ) : null}
-      <div className="mt-2 space-y-0.5 text-neutral-600">
+      <div className="mt-2 space-y-0.5 text-muted-foreground">
         {party.phone ? <p>Tel · {party.phone}</p> : null}
         {party.email ? <p>{party.email}</p> : null}
       </div>
@@ -120,15 +120,15 @@ export function PaymentReceiptDocument({
       : null;
 
   return (
-    <div className="rounded-xl border border-neutral-200 bg-white p-6 text-neutral-900 shadow-sm sm:p-8">
-      <div className="border-b border-neutral-200 pb-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
+    <div className="rounded-xl border border-border bg-card p-6 text-foreground shadow-sm sm:p-8">
+      <div className="border-b border-border pb-6">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Payment receipt
         </p>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-neutral-900">
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">
           Thank you
         </h1>
-        <p className="mt-1 text-sm text-neutral-600">
+        <p className="mt-1 text-sm text-muted-foreground">
           {invoice.documentTitle?.trim() ||
             "Property management · Booking payment"}
         </p>
@@ -195,9 +195,9 @@ export function PaymentReceiptDocument({
       </dl>
 
       {hasLineItems ? (
-        <div className="mt-8 overflow-x-auto rounded-lg border border-neutral-200">
+        <div className="mt-8 overflow-x-auto rounded-lg border border-border">
           <table className="w-full min-w-[320px] text-left text-sm">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
+            <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 font-semibold">#</th>
                 <th className="px-3 py-2 font-semibold">Description</th>
@@ -210,31 +210,31 @@ export function PaymentReceiptDocument({
               {invoice.lineItems!.map((row, i) => (
                 <tr
                   key={`${row.lineNo ?? i}-${row.description}`}
-                  className="border-b border-neutral-100 last:border-b-0"
+                  className="border-b border-border/60 last:border-b-0"
                 >
-                  <td className="px-3 py-2.5 tabular-nums text-neutral-600">
+                  <td className="px-3 py-2.5 tabular-nums text-muted-foreground">
                     {row.lineNo ?? i + 1}
                   </td>
-                  <td className="px-3 py-2.5 text-neutral-900">
+                  <td className="px-3 py-2.5 text-foreground">
                     <span className="font-medium">{row.description}</span>
                     {row.descriptionDetail ? (
-                      <span className="mt-0.5 block text-xs text-neutral-600">
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
                         {row.descriptionDetail}
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-neutral-700">
+                  <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">
                     {row.quantity != null ? row.quantity : "—"}
                     {row.unit ? (
-                      <span className="text-neutral-500"> {row.unit}</span>
+                      <span className="text-muted-foreground/80"> {row.unit}</span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-neutral-700">
+                  <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">
                     {row.unitPrice != null
                       ? `฿${formatBaht(row.unitPrice)}`
                       : "—"}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-medium tabular-nums text-neutral-900">
+                  <td className="px-3 py-2.5 text-right font-medium tabular-nums text-foreground">
                     {row.amount != null ? `฿${formatBaht(row.amount)}` : "—"}
                   </td>
                 </tr>
@@ -244,68 +244,68 @@ export function PaymentReceiptDocument({
         </div>
       ) : null}
 
-      <div className="mt-8 space-y-0 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-4 text-sm">
-        <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+      <div className="mt-8 space-y-0 rounded-lg border border-border bg-muted/25 px-4 py-4 text-sm">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Amount summary
         </p>
         {showSubtotal ? (
           <div className="mt-3 flex justify-between gap-4">
-            <span className="text-neutral-600">Subtotal</span>
-            <span className="tabular-nums font-medium text-neutral-900">
+            <span className="text-muted-foreground">Subtotal</span>
+            <span className="tabular-nums font-medium text-foreground">
               ฿{formatBaht(invoice.subtotal!)}
             </span>
           </div>
         ) : null}
         {showDiscount ? (
           <div className="mt-2 flex justify-between gap-4">
-            <span className="text-neutral-600">Discount</span>
-            <span className="tabular-nums font-medium text-neutral-900">
+            <span className="text-muted-foreground">Discount</span>
+            <span className="tabular-nums font-medium text-foreground">
               −฿{formatBaht(Math.abs(invoice.discount!))}
             </span>
           </div>
         ) : null}
         {showBeforeVat ? (
           <div className="mt-2 flex justify-between gap-4">
-            <span className="text-neutral-600">Before VAT</span>
-            <span className="tabular-nums font-medium text-neutral-900">
+            <span className="text-muted-foreground">Before VAT</span>
+            <span className="tabular-nums font-medium text-foreground">
               ฿{formatBaht(invoice.beforeVat!)}
             </span>
           </div>
         ) : null}
         {showVatAmount ? (
           <div className="mt-2 flex justify-between gap-4">
-            <span className="text-neutral-600">
+            <span className="text-muted-foreground">
               VAT{vatPctLabel ? ` (${vatPctLabel})` : ""}
             </span>
-            <span className="tabular-nums font-medium text-neutral-900">
+            <span className="tabular-nums font-medium text-foreground">
               ฿{formatBaht(invoice.vatAmount!)}
             </span>
           </div>
         ) : null}
         {showMaintSplit ? (
           <>
-            <div className="mt-3 flex justify-between gap-4 border-t border-dashed border-neutral-300 pt-3">
-              <span className="text-neutral-600">Total maintenance work</span>
-              <span className="tabular-nums font-medium text-neutral-900">
+            <div className="mt-3 flex justify-between gap-4 border-t border-dashed border-border pt-3">
+              <span className="text-muted-foreground">Total maintenance work</span>
+              <span className="tabular-nums font-medium text-foreground">
                 ฿{formatBaht(invoice.maintenanceTotalThb!)}
               </span>
             </div>
             <div className="mt-2 flex justify-between gap-4">
-              <span className="text-neutral-600">Borne by management</span>
-              <span className="tabular-nums font-medium text-neutral-900">
+              <span className="text-muted-foreground">Borne by management</span>
+              <span className="tabular-nums font-medium text-foreground">
                 ฿{formatBaht(invoice.adminPayThb!)}
               </span>
             </div>
-            <p className="mt-2 text-xs text-neutral-500">
+            <p className="mt-2 text-xs text-muted-foreground">
               Your payment below is only the customer share; management covers the subsidy above.
             </p>
           </>
         ) : null}
-        <div className="mt-4 flex justify-between gap-4 border-t border-neutral-200 pt-3">
-          <span className="font-semibold text-neutral-900">Total paid</span>
-          <span className="text-lg font-bold tabular-nums text-neutral-900">
+        <div className="mt-4 flex justify-between gap-4 border-t border-border pt-3">
+          <span className="font-semibold text-foreground">Total paid</span>
+          <span className="text-lg font-bold tabular-nums text-foreground">
             ฿{formatBaht(invoice.amount ?? 0)}
-            <span className="ml-2 text-sm font-semibold text-neutral-600">
+            <span className="ml-2 text-sm font-semibold text-muted-foreground">
               {invoice.currencyCode || "THB"}
             </span>
           </span>
@@ -313,8 +313,8 @@ export function PaymentReceiptDocument({
       </div>
 
       {invoice.remarksLines != null && invoice.remarksLines.length > 0 ? (
-        <div className="mt-6 rounded-lg border border-dashed border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-600">
-          <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        <div className="mt-6 rounded-lg border border-dashed border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Notes
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-4">
@@ -327,7 +327,7 @@ export function PaymentReceiptDocument({
         </div>
       ) : null}
 
-      <p className="mt-8 text-center text-xs text-neutral-500">
+      <p className="mt-8 text-center text-xs text-muted-foreground">
         This receipt was generated for your records. For questions, contact
         property management.
       </p>
