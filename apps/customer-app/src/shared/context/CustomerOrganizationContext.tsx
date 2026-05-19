@@ -136,6 +136,9 @@ export function OrganizationRouteLayout() {
     );
   }
 
+  // Apply tenant header before child routes mount so first API calls are org-scoped.
+  setCustomerOrganizationId(String(orgQuery.data.id));
+
   const value: CustomerOrganizationContextValue = {
     organizationCode,
     organization: orgQuery.data,

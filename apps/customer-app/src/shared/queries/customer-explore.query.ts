@@ -16,12 +16,15 @@ import { prtyUnitTypeService } from "@property-management/shared/services/prty-u
 import { customerExploreService } from "@customer-app/shared/services/customer-explore.service";
 import { customerKeys } from "./customer.query-keys";
 
-export function useExploreSpaces(options: { enabled?: boolean } = {}) {
+export function useExploreSpaces(
+  organizationId: number | undefined,
+  options: { enabled?: boolean } = {},
+) {
   const { enabled = true } = options;
   return useQuery({
-    queryKey: customerKeys.explore.list(),
+    queryKey: customerKeys.explore.list(organizationId),
     queryFn: () => customerExploreService.listSpaces(),
-    enabled,
+    enabled: enabled && organizationId != null,
   });
 }
 

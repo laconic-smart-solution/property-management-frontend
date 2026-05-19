@@ -110,20 +110,20 @@ export function AnnouncementDetailDialog({
                   priority === "URGENT" &&
                     "border-destructive/25 bg-destructive/10",
                   priority === "IMPORTANT" &&
-                    "border-amber-200/90 bg-amber-50/90",
+                    "border-amber-500/30 bg-amber-500/10 dark:border-amber-900/50 dark:bg-amber-950/35",
                 )}
               >
                 {priority === "URGENT" ? (
                   <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
                 ) : (
-                  <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-700" />
+                  <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
                 )}
                 <p
                   className={cn(
                     "text-xs font-medium leading-relaxed",
                     priority === "URGENT"
                       ? "text-destructive"
-                      : "text-amber-950",
+                      : "text-amber-900 dark:text-amber-100",
                   )}
                 >
                   {priority === "URGENT"

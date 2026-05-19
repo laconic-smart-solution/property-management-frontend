@@ -64,11 +64,11 @@ function PriceHint({
 }
 
 export function DashboardPropertyExplorer() {
-  const { orgHref } = useCustomerOrganization();
+  const { orgHref, organization } = useCustomerOrganization();
   const session = useAuthSession();
   const [tab, setTab] = useState<CustomerExploreListingMode>("book");
 
-  const spacesQuery = useExploreSpaces({
+  const spacesQuery = useExploreSpaces(organization.id, {
     enabled: Boolean(session?.accessToken),
   });
 

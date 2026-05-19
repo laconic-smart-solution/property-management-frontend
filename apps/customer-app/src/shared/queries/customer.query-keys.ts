@@ -10,7 +10,8 @@ export const customerKeys = {
 
   explore: {
     all: () => [...customerKeys.all, "explore"] as const,
-    list: () => [...customerKeys.explore.all(), "list"] as const,
+    list: (organizationId?: number | null) =>
+      [...customerKeys.explore.all(), "list", organizationId ?? null] as const,
     detail: (unitId: string) => [...customerKeys.explore.all(), "detail", unitId] as const,
     unitImageStoredKeys: (unitId: string) =>
       [...customerKeys.explore.all(), "unit-image-stored-keys", unitId] as const,
