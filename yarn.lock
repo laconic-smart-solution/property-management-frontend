@@ -2573,6 +2573,7 @@ __metadata:
     "@repo/config": "workspace:*"
     "@repo/hooks": "workspace:*"
     "@repo/ui": "workspace:*"
+    "@repo/utils": "workspace:*"
     "@tanstack/react-query": "npm:^5.96.2"
     "@types/react": "npm:^19.0.0"
     axios: "npm:^1.14.0"
@@ -2663,6 +2664,7 @@ __metadata:
     "@repo/document-manager": "workspace:*"
     "@repo/hooks": "workspace:*"
     "@repo/ui": "workspace:*"
+    "@repo/utils": "workspace:*"
     "@tanstack/react-query": "npm:^5.96.2"
     "@types/react": "npm:^19.0.0"
     "@types/react-dom": "npm:^19.0.0"
@@ -2838,7 +2840,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@repo/utils@workspace:packages/utils":
+"@repo/utils@workspace:*, @repo/utils@workspace:packages/utils":
   version: 0.0.0-use.local
   resolution: "@repo/utils@workspace:packages/utils"
   dependencies:

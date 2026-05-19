@@ -53,6 +53,8 @@ export type TaxInvoiceListPageableBody = {
     status?: string;
     taxInvoiceNumber?: string;
     customerName?: string;
+    documentDateFrom?: string;
+    documentDateTo?: string;
     /** Server-side post-filter (max 2000 rows) — DUE_SOON or OVERDUE. */
     dueState?: "DUE_SOON" | "OVERDUE";
     recurringOnly?: boolean;

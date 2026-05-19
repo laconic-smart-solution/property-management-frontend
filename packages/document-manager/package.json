@@ -16,6 +16,7 @@
     "@repo/config": "workspace:*",
     "@repo/hooks": "workspace:*",
     "@repo/ui": "workspace:*",
+    "@repo/utils": "workspace:*",
     "@tanstack/react-query": "^5.96.2",
     "axios": "^1.14.0",
     "lucide-react": "^0.487.0"
