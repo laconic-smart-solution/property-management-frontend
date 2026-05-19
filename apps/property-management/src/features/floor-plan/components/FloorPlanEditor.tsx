@@ -1,4 +1,5 @@
 import { Button, showToast } from "@repo/ui";
+import { createRandomId } from "@repo/utils";
 import Konva from "konva";
 import { X } from "lucide-react";
 import {
@@ -60,7 +61,7 @@ const MAX_USER_ZOOM = 4;
 const ZOOM_STEP = 1.12;
 
 function newId(): string {
-  return crypto.randomUUID();
+  return createRandomId();
 }
 
 function emptyUnitData(): BlockUnitData {

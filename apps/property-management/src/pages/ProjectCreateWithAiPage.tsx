@@ -45,6 +45,7 @@ import type {
   PrtyUnitTypeDto,
   UnitStatusDto,
 } from "@property-management/shared/types/prty-api.types";
+import { createRandomId } from "@repo/utils";
 import { ArrowLeft, ChevronRight, Loader2, Send, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
@@ -123,7 +124,7 @@ type BuildingDraftRow = {
 };
 
 function newId(): string {
-  return crypto.randomUUID();
+  return createRandomId();
 }
 
 function defaultUnitRow(fallbackUnitTypeId: number): UnitDraftRow {
