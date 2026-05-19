@@ -26,6 +26,7 @@ import { extractApiErrorMessage } from "../shared/api/extract-api-error-message"
 import { getBookingTaxInvoices, type TaxInvoiceListItem } from "../shared/api/lily-tax-invoice-api";
 import { bookingService } from "../shared/services/booking.service";
 import type { CustomerBooking, CustomerBookingStatus } from "../shared/types/booking.types";
+import { BookingTimeRangeSummary } from "../components/BookingTimeRangeSummary";
 import { canAdminEditCustomerBookingStatus } from "../shared/lib/admin-customer-booking-edit";
 
 const CUSTOMER_BOOKING_STATUS_OPTIONS: CustomerBookingStatus[] = [
@@ -248,10 +249,9 @@ export function CustomerBookingDetailPage() {
               value={`฿${booking.total_price.toLocaleString()} ${booking.currency_code}`}
             />
             <Info label="Created at" value={formatDateTime(booking.created_at || "")} />
-            <Info
-              label="Slots"
-              value={booking.slots.length > 0 ? booking.slots.join(", ") : "-"}
-            />
+            <div className="sm:col-span-2">
+              <BookingTimeRangeSummary slots={booking.slots} />
+            </div>
           </div>
         </section>
 

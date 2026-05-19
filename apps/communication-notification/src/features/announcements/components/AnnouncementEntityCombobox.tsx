@@ -47,7 +47,7 @@ function entitySearchPlaceholder(kind: AnnouncementEntityType): string {
     case "FLOOR":
       return "Search by floor name…";
     case "UNIT":
-      return "Search units…";
+      return "Search by unit name or code…";
     default:
       return "Search…";
   }
@@ -70,10 +70,47 @@ function primaryLabel(
     }
     case "UNIT": {
       const u = row as PrtyUnitListRow;
-      return u.name?.trim() || u.code?.trim() || `Unit #${row.id}`;
+      const name = u.name?.trim();
+      const code = u.code?.trim();
+      if (name && code) return `${name} (${code})`;
+      return name || code || `Unit #${row.id}`;
     }
     default:
       return `#${row.id}`;
+  }
+}
+
+function subtitle(
+  kind: AnnouncementEntityType,
+  row: PrtyProjectListRow | PrtyBuildingListRow | PrtyFloorListRow | PrtyUnitListRow,
+): string | null {
+  switch (kind) {
+    case "PROJECT": {
+      const p = row as PrtyProjectListRow;
+      return p.cityName?.trim() || null;
+    }
+    case "BUILDING": {
+      const b = row as PrtyBuildingListRow;
+      const bits = [b.code?.trim(), b.projectName?.trim()].filter(Boolean);
+      return bits.length ? bits.join(" · ") : null;
+    }
+    case "FLOOR": {
+      const f = row as PrtyFloorListRow;
+      const bits = [
+        f.buildingCode?.trim(),
+        f.floorNumber != null ? `Fl ${f.floorNumber}` : "",
+      ].filter(Boolean);
+      return bits.length ? bits.join(" · ") : null;
+    }
+    case "UNIT": {
+      const u = row as PrtyUnitListRow;
+      const bits: string[] = [];
+      if (u.floorDisplayName?.trim()) bits.push(u.floorDisplayName.trim());
+      if (row.id) bits.push(`id ${row.id}`);
+      return bits.length ? bits.join(" · ") : null;
+    }
+    default:
+      return null;
   }
 }
 
@@ -146,6 +183,7 @@ export function AnnouncementEntityCombobox({
             <CommandGroup>
               {rows.map((row) => {
                 const checked = value === row.id;
+                const sub = subtitle(entityKind, row);
                 return (
                   <CommandItem
                     key={row.id}
@@ -158,7 +196,14 @@ export function AnnouncementEntityCombobox({
                     <Check
                       className={cn("size-4 shrink-0", checked ? "opacity-100" : "opacity-0")}
                     />
-                    <span className="truncate font-medium">{primaryLabel(entityKind, row)}</span>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="truncate font-medium">
+                        {primaryLabel(entityKind, row)}
+                      </span>
+                      {sub ? (
+                        <span className="truncate text-xs text-muted-foreground">{sub}</span>
+                      ) : null}
+                    </span>
                   </CommandItem>
                 );
               })}
