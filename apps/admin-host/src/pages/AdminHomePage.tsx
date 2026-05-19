@@ -19,7 +19,7 @@ export function AdminHomePage() {
             <Building2 className="size-7" aria-hidden />
           </div>
           <h1 className="mt-6 text-2xl font-semibold tracking-tight text-foreground">
-            Welcome to PropManager
+            Welcome to Ai PMS
           </h1>
           <p className="mt-3 text-pretty text-sm leading-relaxed text-muted-foreground">
             Admin workspace for operating properties, bookings, tenants,

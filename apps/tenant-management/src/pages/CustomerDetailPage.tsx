@@ -101,6 +101,11 @@ function languageLabel(l?: PreferredLanguageDto): string {
   return "—";
 }
 
+/** Tenant customer profile block applies only to organization members with the Customer role. */
+function isCustomerOrganizationRole(roleName: string | null | undefined): boolean {
+  return roleName?.trim().toLowerCase() === "customer";
+}
+
 function formatInstant(iso: string | undefined): string {
   if (!iso?.trim()) return "—";
   const d = new Date(iso);
@@ -456,6 +461,7 @@ export function CustomerDetailPage() {
   const serviceTotalPages = Math.max(1, Number(serviceMeta?.totalPages ?? 1));
   const serviceTotalCount = Number(serviceMeta?.totalElements ?? serviceRows.length);
   const hasLilyUserForContracts = customer.userId != null && customer.userId > 0;
+  const showCustomerRecord = isCustomerOrganizationRole(customer.roleName);
 
   const tabsTriggerCls =
     "rounded-md px-3 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:bg-white/80 hover:text-stone-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm";
@@ -586,33 +592,40 @@ export function CustomerDetailPage() {
             <DetailRow label="Last updated" value={formatInstant(customer.updatedAt)} />
           </ProfileSection>
 
-          <ProfileSection
-            title="Customer record"
-            description="Tenant customer profile used for contracts and billing (editable via Edit)."
-          >
-            <DetailRow
-              label="Company / display name"
-              value={formatOptional(customer.companyName)}
-              spanFull
-            />
-            <DetailRow label="Customer type" value={customerTypeLabel(customer.customerType)} />
-            <DetailRow label="Status" value={statusLabel(customer.status)} />
-            <DetailRow label="Preferred language" value={languageLabel(customer.preferredLanguage)} />
-            <DetailRow label="Phone" value={formatOptional(customer.phone)} />
-            <DetailRow label="Nationality" value={formatOptional(customer.nationality)} />
-            <DetailRow label="Tax ID" value={formatOptional(customer.taxId)} mono />
-            <DetailRow
-              label="Address"
-              value={
-                customer.address?.trim() ? (
-                  <span className="whitespace-pre-wrap font-normal">{customer.address.trim()}</span>
-                ) : (
-                  "—"
-                )
-              }
-              spanFull
-            />
-          </ProfileSection>
+          {showCustomerRecord ? (
+            <ProfileSection
+              title="Customer record"
+              description="Tenant customer profile used for contracts and billing (editable via Edit)."
+            >
+              <DetailRow
+                label="Company / display name"
+                value={formatOptional(customer.companyName)}
+                spanFull
+              />
+              <DetailRow label="Customer type" value={customerTypeLabel(customer.customerType)} />
+              <DetailRow label="Status" value={statusLabel(customer.status)} />
+              <DetailRow
+                label="Preferred language"
+                value={languageLabel(customer.preferredLanguage)}
+              />
+              <DetailRow label="Phone" value={formatOptional(customer.phone)} />
+              <DetailRow label="Nationality" value={formatOptional(customer.nationality)} />
+              <DetailRow label="Tax ID" value={formatOptional(customer.taxId)} mono />
+              <DetailRow
+                label="Address"
+                value={
+                  customer.address?.trim() ? (
+                    <span className="whitespace-pre-wrap font-normal">
+                      {customer.address.trim()}
+                    </span>
+                  ) : (
+                    "—"
+                  )
+                }
+                spanFull
+              />
+            </ProfileSection>
+          ) : null}
         </TabsContent>
 
         <TabsContent value="documents" className="mt-6 focus-visible:ring-0">

@@ -36,7 +36,7 @@ export function LoginPage() {
             <span className="text-lg font-bold">PM</span>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            PropManager
+            Ai PMS
           </h1>
           <p className="text-center text-sm text-muted-foreground">
             Sign in to continue to the admin console or tenant app.

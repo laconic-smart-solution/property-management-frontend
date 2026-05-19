@@ -48,6 +48,7 @@ import { useWatch } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
 import { ContractEntityCombobox } from "@service-offer/features/contracts/ContractEntityCombobox";
+import { ContractSelectedUnitPanel } from "@service-offer/features/contracts/ContractSelectedUnitPanel";
 import { LilyUserCombobox } from "@service-offer/features/contracts/LilyUserCombobox";
 import { ServiceOffersMultiCombobox } from "@service-offer/features/contracts/ServiceOffersMultiCombobox";
 
@@ -242,6 +243,7 @@ export function ServiceOfferContractEditPage() {
   const serviceIdsWatch = useWatch({ control, name: "serviceIds" }) ?? [];
   const billingCycleWatch = useWatch({ control, name: "billingCycle" });
   const entityTypeWatch = useWatch({ control, name: "entityType" });
+  const entityIdWatch = useWatch({ control, name: "entityId" });
 
   useContractPaymentTermsPrefill({
     form,
@@ -680,6 +682,12 @@ export function ServiceOfferContractEditPage() {
                 unit for bookings and maintenance scoped to that property.
               </p>
             )}
+            {entityTypeWatch === "UNIT" ? (
+              <ContractSelectedUnitPanel
+                unitId={typeof entityIdWatch === "number" ? entityIdWatch : null}
+                className="sm:col-span-2"
+              />
+            ) : null}
             <FormTextInput form={form} name="contractStartDate" label="Start date" type="date" required />
             <FormTextInput form={form} name="contractEndDate" label="End date" type="date" required />
             {billingCycleWatch !== "CUSTOM" ? (

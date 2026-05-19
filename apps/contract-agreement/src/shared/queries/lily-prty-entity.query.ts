@@ -29,7 +29,7 @@ export const lilyPrtyEntityQueryKeys = {
     [
       ...lilyPrtyEntityQueryKeys.root,
       kind,
-      kind === "UNIT" ? "rentable-only" : "all",
+      kind === "UNIT" ? "rentable-available" : "all",
       search,
     ] as const,
 };
@@ -47,9 +47,11 @@ function filterForKind(kind: ServiceContractPropertyEntityType, q: string): Cont
       return t ? { name: t } : {};
     case "FLOOR":
       return t ? { displayName: t } : {};
-    case "UNIT":
-      // Service contracts apply to lease-style units only (not hourly bookable-only spaces).
-      return t ? { keyword: t, rentable: true } : { rentable: true };
+    case "UNIT": {
+      // Lease-style units that are open for a new contract (not on hold / maintenance / occupied).
+      const base = { rentable: true, status: "AVAILABLE" };
+      return t ? { ...base, keyword: t } : base;
+    }
     default:
       return {};
   }

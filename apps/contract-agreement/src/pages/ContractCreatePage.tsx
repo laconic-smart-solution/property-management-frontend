@@ -42,6 +42,7 @@ import { useWatch } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
 import { ContractEntityCombobox } from "@contract-agreement/features/contracts/ContractEntityCombobox";
+import { ContractSelectedUnitPanel } from "@contract-agreement/features/contracts/ContractSelectedUnitPanel";
 import { LilyUserCombobox } from "@contract-agreement/features/contracts/LilyUserCombobox";
 import { ServiceOffersMultiCombobox } from "@contract-agreement/features/contracts/ServiceOffersMultiCombobox";
 
@@ -227,6 +228,7 @@ export function ContractCreatePage() {
 
   const serviceIdsWatch = useWatch({ control: form.control, name: "serviceIds" }) ?? [];
   const billingCycleWatch = useWatch({ control: form.control, name: "billingCycle" });
+  const entityIdWatch = useWatch({ control: form.control, name: "entityId" });
 
   useContractPaymentTermsPrefill({
     form,
@@ -640,6 +642,12 @@ export function ContractCreatePage() {
                 Optionally link this contract to a project, building, floor, or unit.
               </p>
             )}
+            {entityTypeWatch === "UNIT" ? (
+              <ContractSelectedUnitPanel
+                unitId={typeof entityIdWatch === "number" ? entityIdWatch : null}
+                className="sm:col-span-2"
+              />
+            ) : null}
 
             <FormTextInput
               form={form}

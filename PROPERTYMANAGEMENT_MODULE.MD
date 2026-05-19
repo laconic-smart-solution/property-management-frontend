@@ -40,7 +40,7 @@ This prompt covers **two deliverables**:
 
 ### Top Bar
 
-- Left: App logo + app name ("PropManager" or similar)
+- Left: App logo + app name ("Ai PMS" or similar)
 - Center: Global search input (placeholder only — not functional yet)
 - Right:
   - Notification bell icon with badge count

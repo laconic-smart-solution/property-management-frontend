@@ -70,6 +70,8 @@ export type PrtyUnitDetailDto = {
   floorDisplayName?: string | null;
   unitTypeId?: number | null;
   totalAreaSqm?: number | null;
+  pricePerMonth?: number | null;
+  status?: string | null;
 };
 
 type CodeValueTypeDto = {
@@ -154,9 +156,12 @@ export function postPrtyFloorsPageable(
 
 /** `POST /api/v1/prty/units/pageable` */
 export function postPrtyUnitsPageable(
-  body: PrtyPageBody<{ keyword?: string; rentable?: boolean }>,
+  body: PrtyPageBody<{ keyword?: string; rentable?: boolean; status?: string }>,
 ): Promise<{ items: PrtyUnitListRow[]; meta: LilySvoPageMeta | null }> {
-  return postPrtyPageable<PrtyUnitListRow, { keyword?: string; rentable?: boolean }>(
+  return postPrtyPageable<
+    PrtyUnitListRow,
+    { keyword?: string; rentable?: boolean; status?: string }
+  >(
     "/prty/units/pageable",
     { ...body, sortBy: body.sortBy ?? "name" },
   );

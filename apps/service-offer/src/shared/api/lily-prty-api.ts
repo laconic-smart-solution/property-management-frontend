@@ -77,6 +77,7 @@ export type PrtyUnitDetailDto = {
   floorDisplayName?: string | null;
   status?: string | null;
   totalAreaSqm?: number | null;
+  pricePerMonth?: number | null;
 };
 
 type PrtyPageBody<F> = {

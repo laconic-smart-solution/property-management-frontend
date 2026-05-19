@@ -16,6 +16,11 @@ export {
   type ContractPaymentTermsSectionProps,
 } from "./components/ContractPaymentTermsSection";
 export {
+  ContractUnitPropertySummary,
+  type ContractUnitPropertySummaryData,
+  type ContractUnitPropertySummaryProps,
+} from "./components/ContractUnitPropertySummary";
+export {
   useCreateFrmFormMutation,
   useDeleteFrmFormMutation,
   useFrmFormQuery,

@@ -31,7 +31,6 @@ export function buildCustomerExploreUnitFilter(
   };
   if (filters.listingMode === "rent") {
     f.rentable = true;
-    f.bookable = false;
   } else {
     f.bookable = true;
     f.rentable = false;
