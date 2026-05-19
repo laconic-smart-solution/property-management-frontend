@@ -36,6 +36,10 @@ type MaintenanceTicketsContextValue = {
     status: MaintenanceTicketStatus,
     options?: { customerChargeThb?: number; totalMaintenanceThb?: number },
   ) => Promise<void>;
+  proposeCharge: (
+    id: string,
+    options: { customerChargeThb: number; totalMaintenanceThb?: number },
+  ) => Promise<void>;
 };
 
 const MaintenanceTicketsContext = createContext<MaintenanceTicketsContextValue | null>(
@@ -86,9 +90,20 @@ export function MaintenanceTicketsProvider({ children }: { children: ReactNode }
     [invalidateAll],
   );
 
+  const proposeCharge = useCallback(
+    async (
+      id: string,
+      options: { customerChargeThb: number; totalMaintenanceThb?: number },
+    ) => {
+      await maintenanceTicketService.proposeCharge(id, options);
+      await invalidateAll();
+    },
+    [invalidateAll],
+  );
+
   const value = useMemo(
-    () => ({ refresh, createTicket, setTicketStatus }),
-    [refresh, createTicket, setTicketStatus],
+    () => ({ refresh, createTicket, setTicketStatus, proposeCharge }),
+    [refresh, createTicket, setTicketStatus, proposeCharge],
   );
 
   return (

@@ -28,6 +28,11 @@ type TicketRow = {
   status?: MaintenanceTicketStatus;
   updatedAt?: string;
   createdAt?: string;
+  proposedCustomerChargeThb?: number;
+  proposedTotalMaintenanceThb?: number;
+  customerConfirmedAt?: string;
+  unitStatusBeforeMaintenance?: string;
+  linkedUnitCurrentStatus?: string;
 };
 
 function toTicket(row: TicketRow): MaintenanceTicket {
@@ -47,6 +52,17 @@ function toTicket(row: TicketRow): MaintenanceTicket {
     status: row.status ?? "PENDING",
     submittedAt,
     updatedAt: row.updatedAt ?? submittedAt,
+    proposedCustomerChargeThb:
+      row.proposedCustomerChargeThb != null && Number.isFinite(row.proposedCustomerChargeThb)
+        ? row.proposedCustomerChargeThb
+        : undefined,
+    proposedTotalMaintenanceThb:
+      row.proposedTotalMaintenanceThb != null && Number.isFinite(row.proposedTotalMaintenanceThb)
+        ? row.proposedTotalMaintenanceThb
+        : undefined,
+    customerConfirmedAt: row.customerConfirmedAt,
+    unitStatusBeforeMaintenance: row.unitStatusBeforeMaintenance?.trim() || undefined,
+    linkedUnitCurrentStatus: row.linkedUnitCurrentStatus?.trim() || undefined,
   };
 }
 
@@ -110,6 +126,8 @@ export async function postMaintenanceTicketsSummary(body?: {
   return {
     total: Number(d.total) || 0,
     pending: Number(d.pending) || 0,
+    awaitingCustomerConfirmation: Number(d.awaitingCustomerConfirmation) || 0,
+    customerConfirmed: Number(d.customerConfirmed) || 0,
     approved: Number(d.approved) || 0,
     inProgress: Number(d.inProgress) || 0,
     resolved: Number(d.resolved) || 0,
@@ -174,6 +192,23 @@ export const maintenanceTicketService = {
     }
 
     const res = await maintenanceClient.post<ApiEnvelope<TicketRow>>("/maintenance-tickets", payload);
+    return toTicket(res.data.data ?? {});
+  },
+
+  proposeCharge: async (
+    id: string,
+    options: { customerChargeThb: number; totalMaintenanceThb?: number },
+  ): Promise<MaintenanceTicket> => {
+    const res = await maintenanceClient.post<ApiEnvelope<TicketRow>>(
+      `/maintenance-tickets/${encodeURIComponent(id)}/propose-charge`,
+      {
+        customerChargeThb: options.customerChargeThb,
+        ...(options.totalMaintenanceThb != null &&
+        Number.isFinite(options.totalMaintenanceThb)
+          ? { totalMaintenanceThb: options.totalMaintenanceThb }
+          : {}),
+      },
+    );
     return toTicket(res.data.data ?? {});
   },
 

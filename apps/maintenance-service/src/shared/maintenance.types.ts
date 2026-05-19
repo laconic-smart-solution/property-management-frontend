@@ -1,4 +1,10 @@
-export type MaintenanceTicketStatus = "PENDING" | "APPROVED" | "INPROGRESS" | "RESOLVED";
+export type MaintenanceTicketStatus =
+  | "PENDING"
+  | "AWAITING_CUSTOMER_CONFIRMATION"
+  | "CUSTOMER_CONFIRMED"
+  | "APPROVED"
+  | "INPROGRESS"
+  | "RESOLVED";
 export type MaintenanceTicketEntityType = "PROJECT" | "BUILDING" | "FLOOR" | "UNIT";
 
 export type MaintenanceTicket = {
@@ -14,12 +20,19 @@ export type MaintenanceTicket = {
   status: MaintenanceTicketStatus;
   submittedAt: string;
   updatedAt: string;
+  proposedCustomerChargeThb?: number;
+  proposedTotalMaintenanceThb?: number;
+  customerConfirmedAt?: string;
+  unitStatusBeforeMaintenance?: string;
+  linkedUnitCurrentStatus?: string;
 };
 
 /** `POST /maintenance-tickets/summary` — KPI buckets (filter.status ignored). */
 export type MaintenanceTicketSummary = {
   total: number;
   pending: number;
+  awaitingCustomerConfirmation: number;
+  customerConfirmed: number;
   approved: number;
   inProgress: number;
   resolved: number;

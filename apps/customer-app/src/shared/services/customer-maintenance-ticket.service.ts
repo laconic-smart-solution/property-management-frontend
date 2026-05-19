@@ -30,6 +30,9 @@ type MaintenanceTicketDto = {
   feeTypeId?: number;
   feeTypeName?: string;
   customerFeePercentageSnapshot?: number;
+  proposedCustomerChargeThb?: number;
+  proposedTotalMaintenanceThb?: number;
+  customerConfirmedAt?: string;
 };
 
 function normalizeStatus(raw: string | undefined): MaintenanceTicketStatus {
@@ -37,6 +40,12 @@ function normalizeStatus(raw: string | undefined): MaintenanceTicketStatus {
     .trim()
     .toUpperCase()
     .replace(/\s+/g, "_");
+  if (u === "AWAITING_CUSTOMER_CONFIRMATION" || u === "AWAITING_CUSTOMER") {
+    return "AWAITING_CUSTOMER_CONFIRMATION";
+  }
+  if (u === "CUSTOMER_CONFIRMED") {
+    return "CUSTOMER_CONFIRMED";
+  }
   if (u === "APPROVED") {
     return "APPROVED";
   }
@@ -93,6 +102,16 @@ function toTicket(row: MaintenanceTicketDto): MaintenanceTicket {
         : row.customerFeePercentageSnapshot != null
           ? Number(row.customerFeePercentageSnapshot)
           : undefined,
+    proposedCustomerChargeThb:
+      row.proposedCustomerChargeThb != null && Number.isFinite(Number(row.proposedCustomerChargeThb))
+        ? Number(row.proposedCustomerChargeThb)
+        : undefined,
+    proposedTotalMaintenanceThb:
+      row.proposedTotalMaintenanceThb != null &&
+      Number.isFinite(Number(row.proposedTotalMaintenanceThb))
+        ? Number(row.proposedTotalMaintenanceThb)
+        : undefined,
+    customerConfirmedAt: row.customerConfirmedAt,
   };
 }
 
@@ -139,6 +158,13 @@ export const customerMaintenanceTicketService = {
     const res = await customerMaintenanceClient.get<
       ApiEnvelope<MaintenanceTicketDto>
     >(`/maintenance-tickets/${encodeURIComponent(id)}`);
+    return toTicket(res.data.data ?? {});
+  },
+
+  confirmProposedChargeMine: async (id: string): Promise<MaintenanceTicket> => {
+    const res = await customerMaintenanceClient.post<
+      ApiEnvelope<MaintenanceTicketDto>
+    >(`/maintenance-tickets/${encodeURIComponent(id)}/confirm-proposed-charge`);
     return toTicket(res.data.data ?? {});
   },
 };

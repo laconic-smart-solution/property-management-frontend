@@ -1,7 +1,9 @@
 import { Link, Navigate, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { Button } from "@repo/ui";
-import { ArrowLeft, ClipboardList, Clock, Wrench } from "lucide-react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button, showToast } from "@repo/ui";
+import { ConfirmAlertDialog } from "@customer-app/components/ConfirmAlertDialog";
+import { ArrowLeft, ClipboardList, Clock, HandCoins, Wrench } from "lucide-react";
 import { isInactiveCustomerLeaseStatus } from "@customer-app/features/leases/lib/customer-lease-visibility";
 import { parseLeaseContractRouteId } from "@customer-app/features/leases/lib/parse-lease-route-id";
 import {
@@ -39,7 +41,9 @@ export function LeaseMaintenanceDetailPage() {
   const contractId = parseLeaseContractRouteId(leaseId);
   const leaseQuery = useCustomerLeaseContract(contractId);
   const contract = leaseQuery.data;
-  const { tickets, loading } = useMaintenanceTickets();
+  const { tickets, loading, refresh } = useMaintenanceTickets();
+  const queryClient = useQueryClient();
+  const [confirmChargeOpen, setConfirmChargeOpen] = useState(false);
 
   const ticketFromList =
     ticketId != null
@@ -63,6 +67,26 @@ export function LeaseMaintenanceDetailPage() {
 
   const invoiceQuery = useMyMaintenanceTicketInvoice(resolvedTicketId);
   const checkoutInvoiceMutation = useCheckoutMyInvoice();
+
+  const confirmChargeMutation = useMutation({
+    mutationFn: () => customerMaintenanceTicketService.confirmProposedChargeMine(ticketId ?? ""),
+    onSuccess: async () => {
+      await refresh();
+      await queryClient.invalidateQueries({
+        queryKey: ["customer-maintenance-ticket-detail", ticketId],
+      });
+      showToast.success({
+        title: "Charge confirmed",
+        description: "Property management can now issue your maintenance invoice.",
+      });
+    },
+    onError: (e: Error) => {
+      showToast.error({
+        title: "Could not confirm",
+        description: e.message || "Please try again.",
+      });
+    },
+  });
 
   if (leaseId != null && contractId == null) {
     return <Navigate to={orgHref("leases")} replace />;
@@ -211,6 +235,62 @@ export function LeaseMaintenanceDetailPage() {
           </span>
         </div>
       </header>
+
+      {ticket.status === "AWAITING_CUSTOMER_CONFIRMATION" &&
+      ticket.proposedCustomerChargeThb != null ? (
+        <section className="rounded-2xl border border-orange-200 bg-orange-50/60 p-6 shadow-sm">
+          <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-orange-950">
+            <HandCoins className="size-4 shrink-0" aria-hidden />
+            Confirm maintenance charge
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-orange-900/90">
+            Property management proposed a charge of{" "}
+            <span className="font-semibold text-orange-950">
+              ฿
+              {ticket.proposedCustomerChargeThb.toLocaleString(undefined, {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2,
+              })}{" "}
+              THB
+            </span>
+            {ticket.proposedTotalMaintenanceThb != null ? (
+              <>
+                {" "}
+                (total job cost ฿
+                {ticket.proposedTotalMaintenanceThb.toLocaleString(undefined, {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                THB)
+              </>
+            ) : null}
+            . Confirm only if you agree to pay this amount when the invoice is issued.
+          </p>
+          <Button
+            type="button"
+            className="mt-5"
+            disabled={confirmChargeMutation.isPending}
+            onClick={() => setConfirmChargeOpen(true)}
+          >
+            I agree — confirm charge
+          </Button>
+          <ConfirmAlertDialog
+            open={confirmChargeOpen}
+            onOpenChange={setConfirmChargeOpen}
+            title="Confirm maintenance charge?"
+            description={`Are you sure you want to agree to pay ฿${ticket.proposedCustomerChargeThb.toLocaleString(undefined, {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 2,
+            })} THB when the tax invoice is issued for request ${ticket.ticketNumber}? Property management will be notified and can proceed with billing.`}
+            confirmLabel="Yes, I agree"
+            cancelLabel="Not yet"
+            pending={confirmChargeMutation.isPending}
+            onConfirm={async () => {
+              await confirmChargeMutation.mutateAsync();
+            }}
+          />
+        </section>
+      ) : null}
 
       <BookingInvoiceSection
         bookingReferenceDisplay={ticket.ticketNumber}

@@ -143,6 +143,8 @@ export function MaintenanceInboxPage() {
     () => ({
       total: summary?.total ?? 0,
       pending: summary?.pending ?? 0,
+      awaitingCustomerConfirmation: summary?.awaitingCustomerConfirmation ?? 0,
+      customerConfirmed: summary?.customerConfirmed ?? 0,
       approved: summary?.approved ?? 0,
       inProgress: summary?.inProgress ?? 0,
       resolved: summary?.resolved ?? 0,
@@ -331,6 +333,8 @@ export function MaintenanceInboxPage() {
           >
             <option value="ALL">All statuses</option>
             <option value="PENDING">Pending</option>
+            <option value="AWAITING_CUSTOMER_CONFIRMATION">Awaiting customer</option>
+            <option value="CUSTOMER_CONFIRMED">Customer confirmed</option>
             <option value="APPROVED">Approved</option>
             <option value="INPROGRESS">Doing</option>
             <option value="RESOLVED">Resolved</option>

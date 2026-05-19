@@ -9,7 +9,10 @@ import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 export function useMyBookingInvoice(bookingId: number | undefined) {
   return useQuery({
     queryKey: customerKeys.invoices.byBooking(bookingId ?? 0),
-    queryFn: () => customerInvoiceService.getMineByBookingId(bookingId ?? 0),
+    queryFn: async (): Promise<CustomerInvoice | null> => {
+      const invoice = await customerInvoiceService.getMineByBookingId(bookingId ?? 0);
+      return invoice ?? null;
+    },
     enabled: typeof bookingId === "number" && bookingId > 0,
   });
 }
@@ -17,7 +20,10 @@ export function useMyBookingInvoice(bookingId: number | undefined) {
 export function useMyBookingReceipt(bookingId: number | undefined) {
   return useQuery({
     queryKey: [...customerKeys.invoices.byBooking(bookingId ?? 0), "receipt"] as const,
-    queryFn: () => customerInvoiceService.getMyReceiptByBookingId(bookingId ?? 0),
+    queryFn: async () => {
+      const receipt = await customerInvoiceService.getMyReceiptByBookingId(bookingId ?? 0);
+      return receipt ?? null;
+    },
     enabled: typeof bookingId === "number" && bookingId > 0,
   });
 }
@@ -25,8 +31,10 @@ export function useMyBookingReceipt(bookingId: number | undefined) {
 export function useMyMaintenanceTicketInvoice(ticketId: number | undefined) {
   return useQuery({
     queryKey: customerKeys.invoices.byMaintenanceTicket(ticketId ?? 0),
-    queryFn: () =>
-      customerInvoiceService.getMineByMaintenanceTicketId(ticketId ?? 0),
+    queryFn: async (): Promise<CustomerInvoice | null> => {
+      const invoice = await customerInvoiceService.getMineByMaintenanceTicketId(ticketId ?? 0);
+      return invoice ?? null;
+    },
     enabled: typeof ticketId === "number" && ticketId > 0,
   });
 }
@@ -34,8 +42,11 @@ export function useMyMaintenanceTicketInvoice(ticketId: number | undefined) {
 export function useMyMaintenanceTicketReceipt(ticketId: number | undefined) {
   return useQuery({
     queryKey: [...customerKeys.invoices.byMaintenanceTicket(ticketId ?? 0), "receipt"] as const,
-    queryFn: () =>
-      customerInvoiceService.getMyReceiptByMaintenanceTicketId(ticketId ?? 0),
+    queryFn: async () => {
+      const receipt =
+        await customerInvoiceService.getMyReceiptByMaintenanceTicketId(ticketId ?? 0);
+      return receipt ?? null;
+    },
     enabled: typeof ticketId === "number" && ticketId > 0,
   });
 }

@@ -1,5 +1,7 @@
 export type MaintenanceTicketStatus =
   | "PENDING"
+  | "AWAITING_CUSTOMER_CONFIRMATION"
+  | "CUSTOMER_CONFIRMED"
   | "APPROVED"
   | "IN_PROGRESS"
   | "RESOLVED";
@@ -18,4 +20,7 @@ export type MaintenanceTicket = {
   feeTypeId?: string;
   feeTypeName?: string;
   customerFeePercentageSnapshot?: number;
+  proposedCustomerChargeThb?: number;
+  proposedTotalMaintenanceThb?: number;
+  customerConfirmedAt?: string;
 };

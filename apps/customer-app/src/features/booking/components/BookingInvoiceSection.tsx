@@ -141,6 +141,8 @@ export function BookingInvoiceSection({
     variant === "popover"
       ? "w-full gap-2 min-h-9 sm:min-h-9 sm:flex-1"
       : "w-full gap-2 sm:min-h-11 sm:flex-1";
+  const payButtonClass =
+    variant === "popover" ? "w-full gap-2 min-h-9" : "w-full gap-2 min-h-11";
 
   const actionBlock = (
     <div
@@ -176,15 +178,16 @@ export function BookingInvoiceSection({
       ) : (
         <div
           className={cn(
-            "grid grid-cols-1 gap-2",
-            variant === "popover" ? "" : "sm:grid-cols-2 sm:gap-3",
+            "grid gap-2",
+            canPay ? "grid-cols-2" : "grid-cols-1",
+            variant === "popover" ? "" : "sm:gap-3",
           )}
         >
           {canPay ? (
-            <div className="space-y-2">
+            <>
               <Button
                 type="button"
-                className={buttonClass}
+                className={payButtonClass}
                 disabled={
                   checkoutInvoiceMutation.isPending ||
                   manualPaymentMutation.isPending
@@ -230,7 +233,7 @@ export function BookingInvoiceSection({
               <Button
                 type="button"
                 variant="outline"
-                className={buttonClass}
+                className={payButtonClass}
                 disabled={
                   checkoutInvoiceMutation.isPending ||
                   manualPaymentMutation.isPending
@@ -240,11 +243,15 @@ export function BookingInvoiceSection({
                 <Upload className="size-4" />
                 Manual pay
               </Button>
-            </div>
+            </>
           ) : null}
 
           {invoice?.invoicePdfUrl?.trim() ? (
-            <Button asChild variant="outline" className={buttonClass}>
+            <Button
+              asChild
+              variant="outline"
+              className={cn(payButtonClass, canPay && "sm:col-span-2")}
+            >
               <a href={invoice?.invoicePdfUrl} target="_blank" rel="noreferrer">
                 <Download className="size-4" />
                 Invoice PDF

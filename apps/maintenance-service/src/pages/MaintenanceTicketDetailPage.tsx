@@ -1,20 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  Button,
-  Input,
-  Label,
-  showToast,
-} from "@repo/ui";
+import { Button, showToast } from "@repo/ui";
 import { usePermissionAuthorization } from "@repo/admin-access";
 import { maintenanceTicketsQueryKeys, useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
 import { maintenanceTicketService } from "../shared/services/maintenance-ticket.service";
@@ -22,8 +9,14 @@ import { MAINT_PERM } from "../lib/maint-permission-codes";
 import {
   maintenanceStatusBadgeClass,
   maintenanceStatusLabel,
-  nextAdminStatus,
+  nextAdminAction,
 } from "../lib/maintenance-display";
+import { NegotiateMaintenanceChargeDialog } from "../features/components/NegotiateMaintenanceChargeDialog";
+import { IssueMaintenanceInvoiceDialog } from "../features/components/IssueMaintenanceInvoiceDialog";
+import { StartMaintenanceWorkDialog } from "../features/components/StartMaintenanceWorkDialog";
+import { ResolveMaintenanceTicketDialog } from "../features/components/ResolveMaintenanceTicketDialog";
+import { maintenanceBillingService } from "../shared/services/maintenance-billing.service";
+
 function formatLong(iso: string) {
   try {
     return new Date(iso).toLocaleString(undefined, {
@@ -35,10 +28,18 @@ function formatLong(iso: string) {
   }
 }
 
+function formatThb(amount: number | undefined) {
+  if (amount == null || !Number.isFinite(amount)) return "—";
+  return amount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
 export function MaintenanceTicketDetailPage() {
   const { ticketId } = useParams();
-  const { setTicketStatus } = useMaintenanceTickets();
+  const { setTicketStatus, proposeCharge } = useMaintenanceTickets();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [startWorkDialogOpen, setStartWorkDialogOpen] = useState(false);
+  const [negotiateDialogOpen, setNegotiateDialogOpen] = useState(false);
+  const [approveDialogOpen, setApproveDialogOpen] = useState(false);
   const [statusActionPending, setStatusActionPending] = useState(false);
   const [approveChargeThb, setApproveChargeThb] = useState("");
   const [approveTotalJobThb, setApproveTotalJobThb] = useState("");
@@ -61,6 +62,35 @@ export function MaintenanceTicketDetailPage() {
 
   const ticket = ticketQuery.data ?? null;
   const detailBusy = ticketQuery.isFetching || statusActionPending;
+
+  const ticketNumericId =
+    ticket?.id != null && /^\d+$/.test(ticket.id) ? Number(ticket.id) : undefined;
+
+  const maintenanceInvoiceQuery = useQuery({
+    queryKey: ["maintenance-ticket-tax-invoice", ticketNumericId],
+    queryFn: () =>
+      maintenanceBillingService.getLatestTaxInvoiceByTicketId(ticketNumericId!),
+    enabled:
+      ticket?.status === "APPROVED" &&
+      typeof ticketNumericId === "number" &&
+      ticketNumericId > 0,
+  });
+
+  const action = ticket ? nextAdminAction(ticket.status) : null;
+
+  useEffect(() => {
+    if (!ticket || !negotiateDialogOpen) return;
+    if (ticket.proposedCustomerChargeThb != null) {
+      setApproveChargeThb(String(ticket.proposedCustomerChargeThb));
+    } else {
+      setApproveChargeThb("");
+    }
+    if (ticket.proposedTotalMaintenanceThb != null) {
+      setApproveTotalJobThb(String(ticket.proposedTotalMaintenanceThb));
+    } else {
+      setApproveTotalJobThb("");
+    }
+  }, [ticket, negotiateDialogOpen]);
 
   if (permLoading) {
     return (
@@ -114,54 +144,99 @@ export function MaintenanceTicketDetailPage() {
     );
   }
 
-  const next = nextAdminStatus(ticket.status);
+  const parseChargeInputs = () => {
+    const n = Number(approveChargeThb);
+    if (!Number.isFinite(n) || n <= 0) {
+      showToast.error({
+        title: "Customer charge required",
+        description: "Enter a positive amount in THB.",
+      });
+      return null;
+    }
+    const totalRaw = approveTotalJobThb.trim();
+    let totalMaintenanceThb: number | undefined;
+    if (totalRaw !== "") {
+      const t = Number(totalRaw);
+      if (!Number.isFinite(t) || t <= 0) {
+        showToast.error({
+          title: "Total maintenance amount",
+          description: "Enter a positive total job cost in THB, or leave blank.",
+        });
+        return null;
+      }
+      if (t < n) {
+        showToast.error({
+          title: "Total must cover customer charge",
+          description: "Total maintenance (THB) cannot be less than the customer charge.",
+        });
+        return null;
+      }
+      totalMaintenanceThb = t;
+    }
+    return { customerChargeThb: n, totalMaintenanceThb };
+  };
 
-  const applyNext = async () => {
-    if (!next) return;
+  const applyNegotiateDialog = async () => {
+    const amounts = parseChargeInputs();
+    if (!amounts) return;
     setStatusActionPending(true);
     try {
-      if (next === "APPROVED") {
-        const n = Number(approveChargeThb);
-        if (!Number.isFinite(n) || n <= 0) {
-          showToast.error({
-            title: "Customer charge required",
-            description: "Enter a positive amount in THB for the tax invoice.",
-          });
-          return;
-        }
-        const totalRaw = approveTotalJobThb.trim();
-        let totalMaintenanceThb: number | undefined;
-        if (totalRaw !== "") {
-          const t = Number(totalRaw);
-          if (!Number.isFinite(t) || t <= 0) {
-            showToast.error({
-              title: "Total maintenance amount",
-              description: "Enter a positive total job cost in THB, or leave blank.",
-            });
-            return;
-          }
-          if (t < n) {
-            showToast.error({
-              title: "Total must cover customer charge",
-              description: "Total maintenance (THB) cannot be less than the customer charge.",
-            });
-            return;
-          }
-          totalMaintenanceThb = t;
-        }
-        await setTicketStatus(ticket.id, next, {
-          customerChargeThb: n,
-          ...(totalMaintenanceThb != null ? { totalMaintenanceThb } : {}),
-        });
-      } else {
-        await setTicketStatus(ticket.id, next);
-      }
+      await proposeCharge(ticket.id, amounts);
+      showToast.success({
+        title: "Proposal sent",
+        description: "The customer was notified to confirm the charge.",
+      });
       setApproveChargeThb("");
       setApproveTotalJobThb("");
+      setNegotiateDialogOpen(false);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Update failed.";
+      showToast.error({ title: "Could not update", description: msg });
+    } finally {
+      setStatusActionPending(false);
+    }
+  };
+
+  const applyApproveInvoice = async () => {
+    const charge = ticket.proposedCustomerChargeThb;
+    if (charge == null || !Number.isFinite(charge) || charge <= 0) {
+      showToast.error({
+        title: "Missing confirmed charge",
+        description: "No customer-confirmed amount is on this request.",
+      });
+      return;
+    }
+    setStatusActionPending(true);
+    try {
+      await setTicketStatus(ticket.id, "APPROVED", {
+        customerChargeThb: charge,
+        ...(ticket.proposedTotalMaintenanceThb != null &&
+        Number.isFinite(ticket.proposedTotalMaintenanceThb)
+          ? { totalMaintenanceThb: ticket.proposedTotalMaintenanceThb }
+          : {}),
+      });
+      showToast.success({
+        title: "Invoice issued",
+        description: maintenanceStatusLabel("APPROVED"),
+      });
+      setApproveDialogOpen(false);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Update failed.";
+      showToast.error({ title: "Could not issue invoice", description: msg });
+    } finally {
+      setStatusActionPending(false);
+    }
+  };
+
+  const applyStatusNext = async () => {
+    if (!action || action.kind !== "status") return;
+    setStatusActionPending(true);
+    try {
+      await setTicketStatus(ticket.id, action.status);
       setConfirmOpen(false);
       showToast.success({
         title: "Status updated",
-        description: maintenanceStatusLabel(next),
+        description: maintenanceStatusLabel(action.status),
       });
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Update failed.";
@@ -170,6 +245,24 @@ export function MaintenanceTicketDetailPage() {
       setStatusActionPending(false);
     }
   };
+
+  const entityLabel = ticket.entityLabel?.trim()
+    ? ticket.entityLabel
+    : `${ticket.entityType} #${ticket.entityId}`;
+
+  const primaryButtonLabel = () => {
+    if (!action) return null;
+    if (action.kind === "propose") {
+      return ticket.status === "AWAITING_CUSTOMER_CONFIRMATION"
+        ? "Update proposal"
+        : "Negotiate with customer";
+    }
+    if (action.kind === "approve") return "Approve & issue invoice";
+    return `Mark as ${maintenanceStatusLabel(action.status)}`;
+  };
+
+  const label = primaryButtonLabel();
+  const statusTransition = action?.kind === "status" ? action.status : null;
 
   return (
     <div className="mx-auto space-y-6">
@@ -192,6 +285,38 @@ export function MaintenanceTicketDetailPage() {
           {maintenanceStatusLabel(ticket.status)}
         </span>
       </div>
+
+      {(ticket.proposedCustomerChargeThb != null ||
+        ticket.status === "AWAITING_CUSTOMER_CONFIRMATION" ||
+        ticket.status === "CUSTOMER_CONFIRMED") && (
+        <section className="rounded-2xl border border-border bg-card p-4">
+          <h3 className="text-sm font-semibold">Proposed charge</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Customer charge:{" "}
+            <span className="font-medium text-foreground">
+              ฿{formatThb(ticket.proposedCustomerChargeThb)} THB
+            </span>
+            {ticket.proposedTotalMaintenanceThb != null ? (
+              <>
+                {" "}
+                · Total job:{" "}
+                <span className="font-medium text-foreground">
+                  ฿{formatThb(ticket.proposedTotalMaintenanceThb)} THB
+                </span>
+              </>
+            ) : null}
+          </p>
+          {ticket.customerConfirmedAt ? (
+            <p className="mt-1 text-xs text-teal-800">
+              Customer confirmed {formatLong(ticket.customerConfirmedAt)}
+            </p>
+          ) : ticket.status === "AWAITING_CUSTOMER_CONFIRMATION" ? (
+            <p className="mt-1 text-xs text-orange-800">
+              Waiting for the customer to confirm this amount.
+            </p>
+          ) : null}
+        </section>
+      )}
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <h3 className="text-sm font-semibold">Target entity</h3>
@@ -231,110 +356,98 @@ export function MaintenanceTicketDetailPage() {
         <section className="rounded-2xl border border-border bg-card p-4">
           <h3 className="text-sm font-semibold">Update status</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Pending → approve (invoice) → doing → resolved.
+            Pending → negotiate (customer confirms) → approve (invoice) → doing → resolved.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            {next ? (
+            {label && action ? (
               <>
                 <Button
                   type="button"
-                  onClick={() => setConfirmOpen(true)}
+                  onClick={() => {
+                    if (action.kind === "propose") {
+                      setNegotiateDialogOpen(true);
+                    } else if (action.kind === "approve") {
+                      setApproveDialogOpen(true);
+                    } else if (action.kind === "status" && action.status === "INPROGRESS") {
+                      setStartWorkDialogOpen(true);
+                    } else {
+                      setConfirmOpen(true);
+                    }
+                  }}
                   disabled={detailBusy}
                 >
-                  Mark as {maintenanceStatusLabel(next)}
+                  {label}
                 </Button>
-                <AlertDialog
-                  open={confirmOpen}
+
+                <NegotiateMaintenanceChargeDialog
+                  open={negotiateDialogOpen}
                   onOpenChange={(open) => {
-                    setConfirmOpen(open);
+                    setNegotiateDialogOpen(open);
                     if (!open) {
                       setApproveChargeThb("");
                       setApproveTotalJobThb("");
                     }
                   }}
-                >
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Change ticket status?</AlertDialogTitle>
-                      <AlertDialogDescription asChild>
-                        <div className="space-y-3 text-sm text-muted-foreground">
-                          {next === "APPROVED" ? (
-                            <>
-                              <p>
-                                This approves the request under your account, issues a
-                                tax invoice for the customer charge below, and notifies
-                                the customer to pay online. For admin-only billing
-                                (no customer PayNi step), create the ticket from Admin →
-                                New request with billing options instead.
-                              </p>
-                              <div className="space-y-2 text-foreground">
-                                <Label htmlFor="mt-approve-thb">
-                                  Customer charge (THB)
-                                </Label>
-                                <Input
-                                  id="mt-approve-thb"
-                                  type="number"
-                                  inputMode="decimal"
-                                  min={0}
-                                  step="0.01"
-                                  placeholder="e.g. 1500"
-                                  value={approveChargeThb}
-                                  onChange={(e) =>
-                                    setApproveChargeThb(e.target.value)
-                                  }
-                                  className="max-w-[220px]"
-                                />
-                                <Label htmlFor="mt-approve-total-thb">
-                                  Total maintenance work (THB, optional)
-                                </Label>
-                                <p className="text-xs text-muted-foreground">
-                                  Full job cost if higher than the customer charge; difference is
-                                  recorded as borne by management on the invoice PDF.
-                                </p>
-                                <Input
-                                  id="mt-approve-total-thb"
-                                  type="number"
-                                  inputMode="decimal"
-                                  min={0}
-                                  step="0.01"
-                                  placeholder="Same as charge if left blank"
-                                  value={approveTotalJobThb}
-                                  onChange={(e) =>
-                                    setApproveTotalJobThb(e.target.value)
-                                  }
-                                  className="max-w-[220px]"
-                                />
-                              </div>
-                            </>
-                          ) : null}
-                          {next === "INPROGRESS" ? (
-                            <p>
-                              This will set the ticket to Doing and change the
-                              linked unit to Maintenance status.
-                            </p>
-                          ) : null}
-                          {next === "RESOLVED" ? (
-                            <p>
-                              This will set the ticket to Resolved. You can still
-                              review ticket history afterward.
-                            </p>
-                          ) : null}
-                        </div>
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel disabled={detailBusy}>
-                        Cancel
-                      </AlertDialogCancel>
-                      <AlertDialogAction
-                        disabled={detailBusy}
-                        onClick={() => void applyNext()}
-                      >
-                        Confirm
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                  isUpdate={ticket.status === "AWAITING_CUSTOMER_CONFIRMATION"}
+                  busy={detailBusy}
+                  customerChargeThb={approveChargeThb}
+                  onCustomerChargeThbChange={setApproveChargeThb}
+                  totalJobThb={approveTotalJobThb}
+                  onTotalJobThbChange={setApproveTotalJobThb}
+                  onConfirm={() => void applyNegotiateDialog()}
+                />
+                {ticket.proposedCustomerChargeThb != null ? (
+                  <IssueMaintenanceInvoiceDialog
+                    open={approveDialogOpen}
+                    onOpenChange={setApproveDialogOpen}
+                    busy={detailBusy}
+                    ticketNumber={ticket.ticketNumber}
+                    title={ticket.title}
+                    entityLabel={entityLabel}
+                    customerChargeThb={ticket.proposedCustomerChargeThb}
+                    totalMaintenanceThb={ticket.proposedTotalMaintenanceThb}
+                    customerConfirmedAt={ticket.customerConfirmedAt}
+                    onConfirm={() => void applyApproveInvoice()}
+                  />
+                ) : null}
+                <StartMaintenanceWorkDialog
+                  open={startWorkDialogOpen}
+                  onOpenChange={setStartWorkDialogOpen}
+                  busy={detailBusy}
+                  ticketNumber={ticket.ticketNumber}
+                  title={ticket.title}
+                  entityLabel={entityLabel}
+                  invoice={maintenanceInvoiceQuery.data}
+                  invoiceLoading={maintenanceInvoiceQuery.isPending}
+                  onConfirm={async () => {
+                    if (!action || action.kind !== "status") return;
+                    setStatusActionPending(true);
+                    try {
+                      await setTicketStatus(ticket.id, "INPROGRESS");
+                      setStartWorkDialogOpen(false);
+                      showToast.success({
+                        title: "Work started",
+                        description: maintenanceStatusLabel("INPROGRESS"),
+                      });
+                    } catch (e: unknown) {
+                      const msg = e instanceof Error ? e.message : "Update failed.";
+                      showToast.error({ title: "Could not update status", description: msg });
+                    } finally {
+                      setStatusActionPending(false);
+                    }
+                  }}
+                />
+                <ResolveMaintenanceTicketDialog
+                  open={confirmOpen && statusTransition === "RESOLVED"}
+                  onOpenChange={setConfirmOpen}
+                  busy={detailBusy}
+                  entityType={ticket.entityType}
+                  entityId={ticket.entityId}
+                  entityLabel={entityLabel}
+                  unitStatusBeforeMaintenance={ticket.unitStatusBeforeMaintenance}
+                  linkedUnitCurrentStatus={ticket.linkedUnitCurrentStatus}
+                  onConfirm={() => void applyStatusNext()}
+                />
               </>
             ) : (
               <p className="text-sm text-muted-foreground">

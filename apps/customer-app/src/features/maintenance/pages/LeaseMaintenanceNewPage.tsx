@@ -190,6 +190,8 @@ export function LeaseMaintenanceNewPage() {
                           maximumFractionDigits: 2,
                         })
                       : "—";
+                    const isOthers =
+                      (row.feeTypeName?.trim() ?? "").toLowerCase() === "others";
                     return (
                       <li key={id}>
                         <label className="flex cursor-pointer gap-3 rounded-xl border border-border bg-muted/20 p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/[0.05]">
@@ -206,7 +208,9 @@ export function LeaseMaintenanceNewPage() {
                               {row.feeTypeName?.trim() || "Fee type"}
                             </span>
                             <span className="mt-0.5 block text-xs text-muted-foreground">
-                              Your share of maintenance costs (contract):{" "}
+                              {isOthers
+                                ? "General maintenance not listed above. Your share: "
+                                : "Your share of maintenance costs (contract): "}
                               <span className="font-medium text-foreground">
                                 {pctLabel}%
                               </span>
