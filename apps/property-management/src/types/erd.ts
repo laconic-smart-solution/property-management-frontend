@@ -89,7 +89,8 @@ export interface Unit {
   capacity: number;
   price_per_minute: number;
   total_area_sqm: number;
-  booking_mode: "bookable" | "rentable";
+  bookable: boolean;
+  rentable: boolean;
   /** Facility-style unit area (mirrors API `facility`). */
   is_facility: boolean;
   need_approval: boolean;

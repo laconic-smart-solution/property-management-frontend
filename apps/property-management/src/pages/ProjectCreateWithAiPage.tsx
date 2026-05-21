@@ -32,6 +32,7 @@ import {
   useCreatePrtyProjectNested,
 } from "@property-management/shared/queries/prty-project.query";
 import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-type.query";
+import { generateAiFloorLayout } from "@property-management/features/floor-plan/generate-ai-floor-layout";
 import { prtyProjectSetupAiService } from "@property-management/shared/services/prty-project-setup-ai.service";
 import type {
   BuildingStatusDto,
@@ -93,6 +94,9 @@ type UnitDraftRow = {
   capacity: string;
   totalAreaSqm: string;
   pricePerMinute: string;
+  pricePerMonth: string;
+  pricePerYear: string;
+  depositPricePerDay: string;
   rentable: boolean;
   bookable: boolean;
   needApproval: boolean;
@@ -137,12 +141,22 @@ function defaultUnitRow(fallbackUnitTypeId: number): UnitDraftRow {
     capacity: "",
     totalAreaSqm: "",
     pricePerMinute: "",
+    pricePerMonth: "",
+    pricePerYear: "",
+    depositPricePerDay: "",
     rentable: true,
     bookable: true,
     needApproval: false,
     facility: false,
     status: "AVAILABLE",
   };
+}
+
+function optionalMoneyPayload(value: string): number | undefined {
+  const trimmed = value.trim();
+  if (trimmed === "") return undefined;
+  const n = Number(trimmed);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 
 function defaultFloorRow(fallbackUnitTypeId: number): FloorDraftRow {
@@ -263,6 +277,9 @@ function structureFromAi(
                       capacity: u.capacity != null ? String(u.capacity) : "",
                       totalAreaSqm: "",
                       pricePerMinute: "",
+                      pricePerMonth: "",
+                      pricePerYear: "",
+                      depositPricePerDay: "",
                       rentable: true,
                       bookable: true,
                       needApproval: false,
@@ -319,6 +336,7 @@ function validateStructure(buildings: BuildingDraftRow[]): string | null {
 function toNestedPayload(
   basics: ProjectFormValues,
   buildings: BuildingDraftRow[],
+  unitTypes: PrtyUnitTypeDto[],
 ): PrtyProjectNestedCreateRequest {
   return {
     project: {
@@ -336,41 +354,78 @@ function toNestedPayload(
         totalAreaSqm:
           b.totalAreaSqm.trim() === "" ? undefined : Number(b.totalAreaSqm),
         status: b.status,
-        floors: b.floors.map((f) => ({
-          floorNumber: Number(f.floorNumber),
-          displayName: f.displayName.trim(),
-          layout: f.layout.trim() || undefined,
-          totalAreaSqm:
-            f.totalAreaSqm.trim() === "" ? undefined : Number(f.totalAreaSqm),
-          width: f.width.trim() === "" ? undefined : Number(f.width),
-          length: f.length.trim() === "" ? undefined : Number(f.length),
-          status: f.status,
-          units: f.units.map((u) => ({
-            unitTypeId: u.unitTypeId,
+        floors: b.floors.map((f) => {
+          const layoutUnits = f.units.map((u) => ({
             code: u.code.trim(),
             name: u.name.trim(),
-            layout: u.layout.trim() || undefined,
-            capacity: u.capacity.trim() === "" ? undefined : Number(u.capacity),
-            totalAreaSqm:
-              u.totalAreaSqm.trim() === "" ? undefined : Number(u.totalAreaSqm),
+            unitTypeId: u.unitTypeId,
+            capacity:
+              u.capacity.trim() === "" ? 1 : Math.max(1, Number(u.capacity) || 1),
             pricePerMinute:
               u.pricePerMinute.trim() === ""
                 ? undefined
                 : Number(u.pricePerMinute),
-            promoPrice: null,
-            pricePerMonth: undefined,
-            pricePerYear: undefined,
-            depositPricePerDay: undefined,
-            minimumReservationTimeHours: undefined,
-            availableFromTime: undefined,
-            availableToTime: undefined,
-            rentable: u.rentable,
+            pricePerMonth: optionalMoneyPayload(u.pricePerMonth),
+            pricePerYear: optionalMoneyPayload(u.pricePerYear),
+            depositPricePerDay: optionalMoneyPayload(u.depositPricePerDay),
             bookable: u.bookable,
+            rentable: u.rentable,
             needApproval: u.needApproval,
             facility: u.facility,
             status: u.status,
-          })),
-        })),
+          }));
+
+          const generated =
+            f.layout.trim() === "" && layoutUnits.length > 0
+              ? generateAiFloorLayout(layoutUnits, unitTypes, {
+                  shuffle: true,
+                  seed: `nested-${b.id}-${f.id}-${Date.now()}`,
+                })
+              : null;
+
+          return {
+            floorNumber: Number(f.floorNumber),
+            displayName: f.displayName.trim(),
+            layout: f.layout.trim() || generated?.layout,
+            totalAreaSqm:
+              f.totalAreaSqm.trim() === ""
+                ? generated?.totalAreaSqm
+                : Number(f.totalAreaSqm),
+            width:
+              f.width.trim() === "" ? generated?.width : Number(f.width),
+            length:
+              f.length.trim() === "" ? generated?.length : Number(f.length),
+            status: f.status,
+            units: f.units.map((u, unitIdx) => ({
+              unitTypeId: u.unitTypeId,
+              code: u.code.trim(),
+              name: u.name.trim(),
+              layout:
+                u.layout.trim() || generated?.units[unitIdx]?.layout || undefined,
+              capacity: u.capacity.trim() === "" ? undefined : Number(u.capacity),
+              totalAreaSqm:
+                u.totalAreaSqm.trim() === ""
+                  ? generated?.units[unitIdx]?.totalAreaSqm
+                  : Number(u.totalAreaSqm),
+              pricePerMinute:
+                u.pricePerMinute.trim() === ""
+                  ? undefined
+                  : Number(u.pricePerMinute),
+              promoPrice: null,
+              pricePerMonth: optionalMoneyPayload(u.pricePerMonth),
+              pricePerYear: optionalMoneyPayload(u.pricePerYear),
+              depositPricePerDay: optionalMoneyPayload(u.depositPricePerDay),
+              minimumReservationTimeHours: undefined,
+              availableFromTime: undefined,
+              availableToTime: undefined,
+              rentable: u.rentable,
+              bookable: u.bookable,
+              needApproval: u.needApproval,
+              facility: u.facility,
+              status: u.status,
+            })),
+          };
+        }),
       }),
     ),
   };
@@ -583,7 +638,7 @@ export function ProjectCreateWithAiPage() {
       setStep("structure");
       return;
     }
-    const payload = toNestedPayload(basics, buildings);
+    const payload = toNestedPayload(basics, buildings, unitTypesQ.data ?? []);
     try {
       const created = await nestedCreate.mutateAsync(payload);
       if (created.id != null) {
@@ -705,7 +760,7 @@ export function ProjectCreateWithAiPage() {
                 <div>
                   <h2 className="text-lg font-semibold text-stone-900">Buildings, floors & units</h2>
                   <p className="mt-1 text-sm text-stone-500">
-                    Edit the hierarchy before review. No floor plans or visuals—data only.
+                    Edit the hierarchy before review. Floor plan layouts are generated automatically when you create.
                   </p>
                 </div>
                 <Button
@@ -1243,6 +1298,124 @@ export function ProjectCreateWithAiPage() {
                                       Facility
                                     </label>
                                   </div>
+                                  {!u.facility && u.rentable ? (
+                                    <div className="grid gap-3 sm:grid-cols-3">
+                                      <div className="space-y-1">
+                                        <Label className="text-xs text-stone-600">
+                                          Price per month (THB)
+                                        </Label>
+                                        <Input
+                                          type="number"
+                                          min={0}
+                                          step="0.01"
+                                          placeholder="Optional"
+                                          className="h-9"
+                                          value={u.pricePerMonth}
+                                          onChange={(e) => {
+                                            const value = e.target.value;
+                                            setBuildings((prev) =>
+                                              prev.map((bx) =>
+                                                bx.id === b.id
+                                                  ? {
+                                                      ...bx,
+                                                      floors: bx.floors.map((fl) =>
+                                                        fl.id === f.id
+                                                          ? {
+                                                              ...fl,
+                                                              units: fl.units.map((ux) =>
+                                                                ux.id === u.id
+                                                                  ? { ...ux, pricePerMonth: value }
+                                                                  : ux,
+                                                              ),
+                                                            }
+                                                          : fl,
+                                                      ),
+                                                    }
+                                                  : bx,
+                                              ),
+                                            );
+                                          }}
+                                        />
+                                      </div>
+                                      <div className="space-y-1">
+                                        <Label className="text-xs text-stone-600">
+                                          Price per year (THB)
+                                        </Label>
+                                        <Input
+                                          type="number"
+                                          min={0}
+                                          step="0.01"
+                                          placeholder="Optional"
+                                          className="h-9"
+                                          value={u.pricePerYear}
+                                          onChange={(e) => {
+                                            const value = e.target.value;
+                                            setBuildings((prev) =>
+                                              prev.map((bx) =>
+                                                bx.id === b.id
+                                                  ? {
+                                                      ...bx,
+                                                      floors: bx.floors.map((fl) =>
+                                                        fl.id === f.id
+                                                          ? {
+                                                              ...fl,
+                                                              units: fl.units.map((ux) =>
+                                                                ux.id === u.id
+                                                                  ? { ...ux, pricePerYear: value }
+                                                                  : ux,
+                                                              ),
+                                                            }
+                                                          : fl,
+                                                      ),
+                                                    }
+                                                  : bx,
+                                              ),
+                                            );
+                                          }}
+                                        />
+                                      </div>
+                                      <div className="space-y-1">
+                                        <Label className="text-xs text-stone-600">
+                                          Holding deposit price per day (THB)
+                                        </Label>
+                                        <Input
+                                          type="number"
+                                          min={0}
+                                          step="0.01"
+                                          placeholder="Optional"
+                                          className="h-9"
+                                          value={u.depositPricePerDay}
+                                          onChange={(e) => {
+                                            const value = e.target.value;
+                                            setBuildings((prev) =>
+                                              prev.map((bx) =>
+                                                bx.id === b.id
+                                                  ? {
+                                                      ...bx,
+                                                      floors: bx.floors.map((fl) =>
+                                                        fl.id === f.id
+                                                          ? {
+                                                              ...fl,
+                                                              units: fl.units.map((ux) =>
+                                                                ux.id === u.id
+                                                                  ? {
+                                                                      ...ux,
+                                                                      depositPricePerDay: value,
+                                                                    }
+                                                                  : ux,
+                                                              ),
+                                                            }
+                                                          : fl,
+                                                      ),
+                                                    }
+                                                  : bx,
+                                              ),
+                                            );
+                                          }}
+                                        />
+                                      </div>
+                                    </div>
+                                  ) : null}
                                   <div className="flex justify-end">
                                     <Button
                                       type="button"
@@ -1300,7 +1473,7 @@ export function ProjectCreateWithAiPage() {
             <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
               <h2 className="text-lg font-semibold text-stone-900">Review</h2>
               <p className="mt-1 text-sm text-stone-500">
-                Confirm project and hierarchy before creating everything in one transaction.
+                Confirm project and hierarchy. A starter floor plan grid will be created for each floor.
               </p>
               <div className="mt-6 space-y-4 text-sm">
                 <div>

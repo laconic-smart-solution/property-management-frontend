@@ -590,7 +590,7 @@ export function SpaceDetailPage() {
       </section>
 
       {/* ── Rentable units: holding deposit + contact admin ─── */}
-      {current.usageKind === "rent" ? (
+      {current.rentable ? (
         <div className="space-y-4">
           <UnitHoldingDepositRequestForm unit={current} />
           <section className="rounded-2xl border border-border bg-muted/40 p-5 shadow-sm">
@@ -609,7 +609,7 @@ export function SpaceDetailPage() {
       ) : null}
 
       {/* ── Booking section (bookable units only) ─────────────── */}
-      {current.usageKind !== "rent" ? (
+      {current.bookable ? (
       <section className="overflow-hidden rounded-2xl border border-[#E7AE59]/30 bg-card shadow-sm">
         {/* Gold accent top */}
         <div className="h-1 w-full bg-[#E7AE59]" />

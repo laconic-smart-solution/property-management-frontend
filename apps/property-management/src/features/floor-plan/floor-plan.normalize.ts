@@ -3,7 +3,6 @@ import type {
   BlockData,
   BlockUnitData,
   LegacyUnitType,
-  UnitBookingMode,
 } from "./floor-plan.types";
 
 function toTimeInputValue(v: unknown): string | undefined {
@@ -17,13 +16,22 @@ function coerceBool(v: unknown, fallback: boolean): boolean {
   return typeof v === "boolean" ? v : fallback;
 }
 
-function coerceBookingMode(o: Record<string, unknown>): UnitBookingMode {
+function coerceBookableRentable(o: Record<string, unknown>): {
+  bookable: boolean;
+  rentable: boolean;
+} {
+  if (typeof o.bookable === "boolean" || typeof o.rentable === "boolean") {
+    return {
+      bookable: coerceBool(o.bookable, false),
+      rentable: coerceBool(o.rentable, false),
+    };
+  }
   const bm = o.booking_mode;
-  if (bm === "bookable" || bm === "rentable") return bm;
-  const rentableApi = coerceBool(o.rentable, false);
-  if (rentableApi) return "rentable";
-  if (coerceBool(o.is_bookable, false)) return "bookable";
-  return "rentable";
+  if (bm === "bookable") return { bookable: true, rentable: false };
+  if (bm === "rentable") return { bookable: false, rentable: true };
+  if (coerceBool(o.rentable, false)) return { bookable: false, rentable: true };
+  if (coerceBool(o.is_bookable, false)) return { bookable: true, rentable: false };
+  return { bookable: true, rentable: false };
 }
 
 function coerceStatus(v: unknown): BlockUnitData["status"] {
@@ -74,7 +82,7 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
   const available_to_time = toTimeInputValue(
     o.available_to_time ?? (o.availableToTime as string | undefined),
   );
-  const booking_mode = coerceBookingMode(o);
+  const { bookable, rentable } = coerceBookableRentable(o);
   const need_approval = coerceBool(o.need_approval, true);
   const is_facility = coerceFacility(o);
   const status = coerceStatus(o.status);
@@ -116,7 +124,8 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
       minimum_reservation_time_hours,
       available_from_time,
       available_to_time,
-      booking_mode,
+      bookable,
+      rentable,
       price_per_month,
       price_per_year,
       deposit_price_per_day,
@@ -141,7 +150,8 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
     minimum_reservation_time_hours,
     available_from_time: available_from_time ?? "",
     available_to_time: available_to_time ?? "",
-    booking_mode,
+    bookable,
+    rentable,
     price_per_month,
     price_per_year,
     deposit_price_per_day,
@@ -161,7 +171,8 @@ function emptyNormalizedUnitData(): BlockUnitData {
     minimum_reservation_time_hours: undefined,
     available_from_time: "",
     available_to_time: "",
-    booking_mode: "bookable",
+    bookable: true,
+    rentable: false,
     is_facility: false,
     need_approval: true,
     status: "AVAILABLE",

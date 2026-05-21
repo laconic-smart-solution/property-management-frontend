@@ -14,7 +14,7 @@ export type UnitStatus =
   | "MAINTENANCE"
   | "DISABLED";
 
-/** Exactly one applies when saving a unit (maps to API `bookable` / `rentable`). */
+/** @deprecated Legacy layout JSON; prefer {@link BlockUnitData.bookable} / {@link BlockUnitData.rentable}. */
 export type UnitBookingMode = "bookable" | "rentable";
 
 export interface BlockUnitData {
@@ -35,7 +35,8 @@ export interface BlockUnitData {
   minimum_reservation_time_hours?: number;
   available_from_time?: string;
   available_to_time?: string;
-  booking_mode: UnitBookingMode;
+  bookable: boolean;
+  rentable: boolean;
   price_per_month?: number;
   price_per_year?: number;
   deposit_price_per_day?: number;
@@ -81,7 +82,8 @@ export interface UnitPayload {
   available_from_time?: string;
   available_to_time?: string;
   total_area_sqm: number;
-  booking_mode: UnitBookingMode;
+  bookable: boolean;
+  rentable: boolean;
   price_per_month?: number;
   price_per_year?: number;
   deposit_price_per_day?: number;

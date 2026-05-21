@@ -30,8 +30,8 @@ function unitsForFloor(floorId: string, seed: number, count = 7): Unit[] {
       capacity: t === UnitType.MEETING_ROOM ? 8 : t === UnitType.PHONE_BOOTH ? 1 : t === UnitType.PRIVATE_OFFICE ? 4 : 1,
       price_per_minute: t === UnitType.EVENT_SPACE ? 10 : t === UnitType.MEETING_ROOM ? 6 : 2,
       total_area_sqm: t === UnitType.EVENT_SPACE ? 85 : t === UnitType.MEETING_ROOM ? 28 : t === UnitType.PRIVATE_OFFICE ? 22 : 6,
-      booking_mode:
-        t === UnitType.PHONE_BOOTH ? "rentable" : i % 4 === 0 ? "rentable" : "bookable",
+      bookable: t === UnitType.PHONE_BOOTH ? false : i % 4 !== 0,
+      rentable: t === UnitType.PHONE_BOOTH ? true : i % 4 === 0,
       is_facility: t === UnitType.EVENT_SPACE || i % 9 === 0,
       need_approval: true,
       status,

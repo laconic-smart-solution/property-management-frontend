@@ -492,7 +492,7 @@ export function ExploreUnitsPanel({
                     {av.label}
                   </span>
                   <span className="rounded-full bg-stone-900/75 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur-sm">
-                    {u.usageKind === "rent" ? "Rent" : "Book"}
+                    {listingMode === "rent" ? "Rent" : "Book"}
                   </span>
                 </div>
 
@@ -555,7 +555,7 @@ export function ExploreUnitsPanel({
                 {/* Bottom action row */}
                 <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-3">
                   <div className="min-w-0">
-                    {listingMode === "rent" || u.usageKind === "rent" ? (
+                    {listingMode === "rent" ? (
                       exploreSpaceListPrice(u, "rent") != null ? (
                         <p className="text-sm font-semibold text-foreground">
                           ฿{exploreSpaceListPrice(u, "rent")!.toLocaleString()}

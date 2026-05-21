@@ -17,8 +17,10 @@ import { prtyUnitService } from "@property-management/shared/services/prty-unit.
 
 export type ExploreSpace = {
   id: string;
-  /** From unit flags: bookable hourly booking vs rentable lease-style. */
+  /** Legacy primary label; listing mode drives browse UI when both flags are set. */
   usageKind: "book" | "rent";
+  bookable: boolean;
+  rentable: boolean;
   bookingUnitId: string;
   name: string;
   projectName: string;
@@ -87,12 +89,12 @@ function mapSpace(
   const id = unit.id != null ? String(unit.id) : "";
   if (!id) return null;
   if (unit.status != null && unit.status !== "AVAILABLE") return null;
+  const bookable = unit.bookable === true;
+  const rentable = unit.rentable === true;
   const usageKind: ExploreSpace["usageKind"] =
-    unit.rentable === true ? "rent" : "book";
+    rentable && !bookable ? "rent" : "book";
   const canOperate =
-    usageKind === "rent"
-      ? unit.reservable !== false
-      : unit.bookable !== false && unit.reservable !== false;
+    (bookable || rentable) && unit.reservable !== false;
   const availability: ExploreSpace["availability"] = canOperate
     ? "available"
     : "limited";
@@ -142,6 +144,8 @@ function mapSpace(
   return {
     id,
     usageKind,
+    bookable,
+    rentable,
     bookingUnitId: unit.code?.trim() || id,
     name: unit.name?.trim() || unit.code?.trim() || `Unit ${id}`,
     projectName:

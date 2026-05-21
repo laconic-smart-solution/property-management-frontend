@@ -7,7 +7,10 @@ import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components
 import {
   exploreSpaceListPrice,
 } from "@customer-app/features/explore/lib/explore-space-price";
-import type { CustomerExploreListingMode } from "@customer-app/features/explore/lib/customer-explore-unit-filter";
+import {
+  exploreSpaceMatchesListingMode,
+  type CustomerExploreListingMode,
+} from "@customer-app/features/explore/lib/customer-explore-unit-filter";
 import type { ExploreSpace } from "@customer-app/features/explore/lib/explore-spaces";
 import {
   parseHexColor,
@@ -77,7 +80,7 @@ export function DashboardPropertyExplorer() {
     return sortForExplorer(
       rows.filter(
         (s) =>
-          s.usageKind === tab &&
+          exploreSpaceMatchesListingMode(s, tab) &&
           s.availability !== "unavailable",
       ),
     );

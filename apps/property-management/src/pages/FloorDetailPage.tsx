@@ -437,11 +437,13 @@ export function FloorDetailPage() {
       header: "Booking",
       sortable: true,
       sortValue: (r) =>
-        r.rentable === true ? 2 : r.bookable === true ? 1 : 0,
+        (r.rentable === true ? 2 : 0) + (r.bookable === true ? 1 : 0),
       cell: (r) => {
-        if (r.rentable === true) return "Rentable";
-        if (r.bookable === true) return "Bookable";
-        return "—";
+        if (r.facility === true) return "Facility";
+        const parts: string[] = [];
+        if (r.bookable === true) parts.push("Bookable");
+        if (r.rentable === true) parts.push("Rentable");
+        return parts.length > 0 ? parts.join(", ") : "—";
       },
     },
     {
@@ -821,11 +823,14 @@ export function FloorDetailPage() {
                   }`}
                 >
                   Booking:{" "}
-                  {drawerUnit.rentable === true
-                    ? "Rentable"
-                    : drawerUnit.bookable === true
-                      ? "Bookable"
-                      : "—"}
+                  {drawerUnit.facility === true
+                    ? "Facility"
+                    : [
+                        drawerUnit.bookable === true ? "Bookable" : null,
+                        drawerUnit.rentable === true ? "Rentable" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ") || "—"}
                 </span>
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-medium ${

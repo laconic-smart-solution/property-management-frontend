@@ -8,6 +8,7 @@ import { loadCustomerExploreCatalogRelations } from "@customer-app/features/expl
 import {
   buildCustomerExploreUnitFilter,
   customerExploreUnitsPageSize,
+  exploreSpaceMatchesListingMode,
   type CustomerExploreUnitsFilters,
   type CustomerExploreUnitsScope,
 } from "@customer-app/features/explore/lib/customer-explore-unit-filter";
@@ -135,7 +136,9 @@ export function useExploreUnitsInfinite(
         filter,
       });
       let spaces = exploreSpacesFromUnits(result.data, ctx);
-      spaces = spaces.filter((s) => s.usageKind === filters.listingMode);
+      spaces = spaces.filter((s) =>
+        exploreSpaceMatchesListingMode(s, filters.listingMode),
+      );
       return {
         spaces,
         pageNumber: pageParam as number,
