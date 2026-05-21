@@ -2,6 +2,9 @@ import { Button, ConfirmAlertModal, Input, showToast } from "@repo/ui";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
+import {
+  buildCreateContractSearchParamsFromHda,
+} from "@contract-agreement/features/contracts/ContractHoldingDepositBanner";
 import { getHoldingDepositPdfBlob } from "@contract-agreement/shared/api/holding-deposit-api";
 import {
   useAddHoldingDepositExtension,
@@ -67,6 +70,19 @@ export function HoldingDepositDetailPage() {
   const canExportPdf = agreement != null && agreement.status === "ACTIVE";
   const canSubmit = agreement != null && agreement.status === "DRAFT";
   const canResolve = agreement != null && agreement.status === "ACTIVE";
+  const canCreateContract =
+    agreement != null &&
+    agreement.status === "ACTIVE" &&
+    agreement.customerUserId != null &&
+    agreement.customerUserId > 0 &&
+    agreement.entityType === "UNIT" &&
+    agreement.entityId != null &&
+    agreement.entityId > 0;
+
+  const onCreateContract = () => {
+    if (!agreement || !canCreateContract) return;
+    navigate(`/contracts/new?${buildCreateContractSearchParamsFromHda(agreement)}`);
+  };
 
   const [applyOnSign, setApplyOnSign] = useState<HoldingDepositApplyOnSign>("FIRST_MONTH_RENT");
   const [applyOnSignOther, setApplyOnSignOther] = useState("");
@@ -188,6 +204,11 @@ export function HoldingDepositDetailPage() {
             {canSubmit ? (
               <Button type="button" onClick={() => setConfirm("submit")} disabled={submitMut.isPending}>
                 {submitMut.isPending ? "Submitting…" : "Submit (Hold unit)"}
+              </Button>
+            ) : null}
+            {canCreateContract ? (
+              <Button type="button" variant="secondary" onClick={onCreateContract}>
+                Create contract
               </Button>
             ) : null}
             {canResolve ? (

@@ -38,8 +38,8 @@ const lineItemSchema = z.object({
   referenceInvoice: z.string().optional(),
   quantity: z.coerce.number().min(0.01, "Quantity must be greater than 0"),
   unit: z.string().min(1, "Select a unit"),
-  unitPrice: z.coerce.number().min(0, "Unit price must be 0 or more"),
-  amount: z.coerce.number().min(0),
+  unitPrice: z.coerce.number().finite("Enter a valid unit price"),
+  amount: z.coerce.number().finite("Enter a valid amount"),
 });
 
 const sellerSchema = z.object({

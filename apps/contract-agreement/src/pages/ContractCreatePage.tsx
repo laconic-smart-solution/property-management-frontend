@@ -42,9 +42,14 @@ import { useWatch } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
 import { ContractEntityCombobox } from "@contract-agreement/features/contracts/ContractEntityCombobox";
+import { ContractHoldingDepositBanner } from "@contract-agreement/features/contracts/ContractHoldingDepositBanner";
 import { ContractSelectedUnitPanel } from "@contract-agreement/features/contracts/ContractSelectedUnitPanel";
 import { LilyUserCombobox } from "@contract-agreement/features/contracts/LilyUserCombobox";
 import { ServiceOffersMultiCombobox } from "@contract-agreement/features/contracts/ServiceOffersMultiCombobox";
+import {
+  useActiveHoldingDepositForUnit,
+  useHoldingDepositDetail,
+} from "@contract-agreement/shared/queries/holding-deposit.query";
 
 function billingCycleLabel(c: string): string {
   return c
@@ -170,6 +175,18 @@ export function ContractCreatePage() {
   const [searchParams] = useSearchParams();
   const presetServiceId = parsePositiveIntParam(searchParams.get("serviceId"));
   const presetCustomerUserId = parsePositiveIntParam(searchParams.get("customerUserId"));
+  const presetEntityTypeRaw = searchParams.get("entityType");
+  const presetEntityId = parsePositiveIntParam(searchParams.get("entityId"));
+  const presetEntityType = isPropertyEntityType(presetEntityTypeRaw)
+    ? presetEntityTypeRaw
+    : null;
+  const presetHoldingDepositAgreementId = parsePositiveIntParam(
+    searchParams.get("holdingDepositAgreementId"),
+  );
+  const entityPrefillLocked =
+    presetHoldingDepositAgreementId != null &&
+    presetEntityType === "UNIT" &&
+    presetEntityId != null;
 
   const apis = useMemo(() => createContractApis(), []);
   const formsQ = useFrmFormsQuery(apis);
@@ -218,8 +235,29 @@ export function ContractCreatePage() {
     [],
   );
 
+  const initialFormValues = useMemo((): ServiceContractBaseFormValues => {
+    const base = buildDefaults();
+    if (presetServiceId != null) {
+      base.serviceIds = [presetServiceId];
+    }
+    if (presetCustomerUserId != null) {
+      base.customerUserId = presetCustomerUserId;
+    }
+    if (presetEntityType != null && presetEntityId != null) {
+      base.entityType = presetEntityType;
+      base.entityId = presetEntityId;
+    }
+    return base;
+  }, [
+    buildDefaults,
+    presetServiceId,
+    presetCustomerUserId,
+    presetEntityType,
+    presetEntityId,
+  ]);
+
   const form = useForm<ServiceContractBaseFormValues>({
-    defaultValues: buildDefaults(),
+    defaultValues: initialFormValues,
     resolver: zodResolver(
       serviceContractBaseSchema,
     ) as unknown as Resolver<ServiceContractBaseFormValues>,
@@ -289,20 +327,50 @@ export function ContractCreatePage() {
   }) ?? [];
   const additionalFormId = useWatch({ control, name: "additionalFormId" });
   const entityTypeWatch = useWatch({ control, name: "entityType" });
-  const prevEntityTypeRef = useRef(entityTypeWatch);
+  const customerUserIdWatch = useWatch({ control, name: "customerUserId" });
+  const prevEntityTypeRef = useRef(
+    presetEntityType != null && presetEntityId != null
+      ? presetEntityType
+      : entityTypeWatch,
+  );
 
   useEffect(() => {
+    if (entityPrefillLocked) {
+      return;
+    }
     if (prevEntityTypeRef.current !== entityTypeWatch) {
       setValue("entityId", 0, { shouldValidate: true, shouldDirty: true });
       prevEntityTypeRef.current = entityTypeWatch;
     }
-  }, [entityTypeWatch, setValue]);
+  }, [entityTypeWatch, setValue, entityPrefillLocked]);
 
   const propertyEntityKind: ServiceContractPropertyEntityType = isPropertyEntityType(
     entityTypeWatch,
   )
     ? entityTypeWatch
     : "PROJECT";
+
+  const linkedUnitId =
+    entityTypeWatch === "UNIT" &&
+    typeof entityIdWatch === "number" &&
+    entityIdWatch > 0
+      ? entityIdWatch
+      : entityPrefillLocked
+        ? presetEntityId
+        : null;
+  const presetHdaQ = useHoldingDepositDetail(presetHoldingDepositAgreementId);
+  const activeHdaQ = useActiveHoldingDepositForUnit(linkedUnitId, {
+    customerUserId:
+      typeof customerUserIdWatch === "number" && customerUserIdWatch > 0
+        ? customerUserIdWatch
+        : null,
+    enabled: presetHoldingDepositAgreementId == null,
+  });
+  const holdingDepositAgreement =
+    presetHoldingDepositAgreementId != null && presetHdaQ.data?.status === "ACTIVE"
+      ? presetHdaQ.data
+      : activeHdaQ.data ?? null;
+  const holdingDepositFromPreset = presetHoldingDepositAgreementId != null;
 
   const entityTypeSelectOptions = useMemo(
     () => [
@@ -481,7 +549,11 @@ export function ContractCreatePage() {
           { label: "New contract" },
         ]}
         title="New contract"
-        description="Create a Lily service contract in two steps: core terms first, then any template answers."
+        description={
+          holdingDepositFromPreset
+            ? "Customer and unit are prefilled from the holding deposit agreement. Review terms, then continue."
+            : "Create a Lily service contract in two steps: core terms first, then any template answers."
+        }
       />
 
       <nav
@@ -531,6 +603,13 @@ export function ContractCreatePage() {
           </li>
         </ol>
       </nav>
+
+      {wizardStep === 1 && holdingDepositAgreement ? (
+        <ContractHoldingDepositBanner
+          agreement={holdingDepositAgreement}
+          emphasized={holdingDepositFromPreset}
+        />
+      ) : null}
 
       <Form {...form}>
         <form
@@ -602,52 +681,69 @@ export function ContractCreatePage() {
                 paymentTermsTouchedRef.current = true;
               }}
             />
-            <FormSelect
-              form={form}
-              name="entityType"
-              label="Contract entity type"
-              options={entityTypeSelectOptions}
-            />
-            {entityTypeWatch ? (
-              <FormField
-                control={form.control}
-                name="entityId"
-                render={({ field }) => (
-                  <FormItem className="">
-                    <FormLabel className="text-foreground">
-                      {PROPERTY_ENTITY_LABEL[propertyEntityKind]}{" "}
-                      <span className="text-destructive">*</span>
-                    </FormLabel>
-                    <FormControl>
-                      <ContractEntityCombobox
-                        entityKind={propertyEntityKind}
-                        value={
-                          typeof field.value === "number" && field.value > 0
-                            ? field.value
-                            : null
-                        }
-                        onChange={(id) => {
-                          field.onChange(id);
-                          void trigger("entityId");
-                        }}
-                        invalid={Boolean(form.formState.errors.entityId)}
-                      />
-                    </FormControl>
-                    <FormMessage className="text-xs" />
-                  </FormItem>
-                )}
-              />
+            {entityPrefillLocked ? (
+              <div className="sm:col-span-2 space-y-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-foreground">
+                    Property unit <span className="text-destructive">*</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Linked from the holding deposit agreement — unit selection is fixed for this
+                    contract.
+                  </p>
+                </div>
+                <ContractSelectedUnitPanel unitId={presetEntityId} />
+              </div>
             ) : (
-              <p className="text-sm text-muted-foreground sm:col-span-2">
-                Optionally link this contract to a project, building, floor, or unit.
-              </p>
+              <>
+                <FormSelect
+                  form={form}
+                  name="entityType"
+                  label="Contract entity type"
+                  options={entityTypeSelectOptions}
+                />
+                {entityTypeWatch ? (
+                  <FormField
+                    control={form.control}
+                    name="entityId"
+                    render={({ field }) => (
+                      <FormItem className="">
+                        <FormLabel className="text-foreground">
+                          {PROPERTY_ENTITY_LABEL[propertyEntityKind]}{" "}
+                          <span className="text-destructive">*</span>
+                        </FormLabel>
+                        <FormControl>
+                          <ContractEntityCombobox
+                            entityKind={propertyEntityKind}
+                            value={
+                              typeof field.value === "number" && field.value > 0
+                                ? field.value
+                                : null
+                            }
+                            onChange={(id) => {
+                              field.onChange(id);
+                              void trigger("entityId");
+                            }}
+                            invalid={Boolean(form.formState.errors.entityId)}
+                          />
+                        </FormControl>
+                        <FormMessage className="text-xs" />
+                      </FormItem>
+                    )}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground sm:col-span-2">
+                    Optionally link this contract to a project, building, floor, or unit.
+                  </p>
+                )}
+                {entityTypeWatch === "UNIT" ? (
+                  <ContractSelectedUnitPanel
+                    unitId={typeof entityIdWatch === "number" ? entityIdWatch : null}
+                    className="sm:col-span-2"
+                  />
+                ) : null}
+              </>
             )}
-            {entityTypeWatch === "UNIT" ? (
-              <ContractSelectedUnitPanel
-                unitId={typeof entityIdWatch === "number" ? entityIdWatch : null}
-                className="sm:col-span-2"
-              />
-            ) : null}
 
             <FormTextInput
               form={form}

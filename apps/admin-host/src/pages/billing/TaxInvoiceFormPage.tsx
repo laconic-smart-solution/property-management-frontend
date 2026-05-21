@@ -1624,7 +1624,7 @@ export function TaxInvoiceFormPage({
                                     label="Unit price (THB)"
                                     placeholder="0.00"
                                     required
-                                    min={0}
+                                    allowNegative
                                   />
                                   <div>
                                     <p className="text-sm font-medium text-stone-800">
