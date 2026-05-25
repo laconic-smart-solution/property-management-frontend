@@ -21,8 +21,12 @@ import {
 } from "@customer-app/features/leases/lib/lease-contract-view";
 import { useMyCustomerBookings } from "@customer-app/shared/queries/customer-booking.query";
 import { useCustomerLeaseContractsPage } from "@customer-app/shared/queries/customer-lease-contract.query";
-import { useCustomerPublishedAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
-import { relativeTimeFromDate } from "@customer-app/shared/lib/customer-announcement.utils";
+import { useCustomerActiveAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
+import {
+  completedAnnouncementActionHeadline,
+  isAnnouncementActionCompleted,
+  relativeTimeFromDate,
+} from "@customer-app/shared/lib/customer-announcement.utils";
 import {
   formatBookingDateLabel,
   formatSlotsRange,
@@ -64,9 +68,9 @@ export function DashboardPage() {
   const user = toCustomerUserView(session);
   const bookingsQuery = useMyCustomerBookings();
   const leasesQuery = useCustomerLeaseContractsPage(1, 5);
-  const announcementsQuery = useCustomerPublishedAnnouncements();
+  const announcementsQuery = useCustomerActiveAnnouncements();
   const bookings = (bookingsQuery.data ?? []) as CustomerBooking[];
-  const announcements = announcementsQuery.data ?? [];
+  const announcements: CustomerAnnouncement[] = announcementsQuery.data ?? [];
 
   const t = todayIso();
   const todayBooking = useMemo(
@@ -98,8 +102,10 @@ export function DashboardPage() {
   const dashboardAnnouncements = useMemo(
     () =>
       announcements
-        .filter((a) => a.priority !== "URGENT")
-        .sort((a, b) => b.publishDate.localeCompare(a.publishDate))
+        .filter((a: CustomerAnnouncement) => a.priority !== "URGENT")
+        .sort((a: CustomerAnnouncement, b: CustomerAnnouncement) =>
+          b.publishDate.localeCompare(a.publishDate),
+        )
         .slice(0, 2),
     [announcements],
   );
@@ -229,7 +235,7 @@ export function DashboardPage() {
               <li key={a.id}>
                 <button
                   type="button"
-                  // onClick={() => setDetail(a)}
+                  onClick={() => setDetail(a)}
                   className="w-full overflow-hidden rounded-xl border border-stone-200 bg-white p-4 text-left transition-all hover:border-stone-300"
                 >
                   <div className="flex items-center gap-2 text-xs">
@@ -252,6 +258,13 @@ export function DashboardPage() {
                   <p className="mt-1 line-clamp-2 text-xs text-stone-500">
                     {a.body}
                   </p>
+                  {a.requiresAction === true ? (
+                    <p className="mt-2 text-[11px] font-semibold text-emerald-800">
+                      {isAnnouncementActionCompleted(a)
+                        ? completedAnnouncementActionHeadline(a.actionType)
+                        : "Action required"}
+                    </p>
+                  ) : null}
                 </button>
               </li>
             ))}

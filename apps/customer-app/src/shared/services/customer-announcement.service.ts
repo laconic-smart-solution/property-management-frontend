@@ -1,25 +1,21 @@
 import { customerCommClient } from "@customer-app/shared/api/customer-comm-client";
-import { isActivePublishedAnnouncement } from "@customer-app/shared/lib/customer-announcement.utils";
 import type {
   CommApiEnvelope,
   CustomerAnnouncement,
 } from "@customer-app/shared/types/customer-announcement.types";
 
 export const customerAnnouncementService = {
-  listPublished: async (): Promise<CustomerAnnouncement[]> => {
-    const res = await customerCommClient.post<
-      CommApiEnvelope<CustomerAnnouncement[]>
-    >(
-      "/announcements/pageable",
-      {
-        pageNumber: 1,
-        pageSize: 200,
-        sortBy: "publishDate",
-        sortOrder: "DESC",
-        filter: { status: "PUBLISHED" },
-      },
+  listActive: async (): Promise<CustomerAnnouncement[]> => {
+    const res = await customerCommClient.get<CommApiEnvelope<CustomerAnnouncement[]>>(
+      "/customer/announcements/active",
     );
+    return res.data.data ?? [];
+  },
 
-    return res.data.data.filter(isActivePublishedAnnouncement);
+  completeAction: async (
+    announcementId: number,
+    body: { selectedOptionId?: string } = {},
+  ): Promise<void> => {
+    await customerCommClient.post(`/customer/announcements/${announcementId}/action`, body);
   },
 };

@@ -3,7 +3,7 @@ import { Button } from "@repo/ui";
 import { usePermissionAuthorization } from "@repo/admin-access";
 import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
 import type { MaintenanceTicket } from "../shared/maintenance.types";
-import { MAINT_PERM } from "@maintenance-service/lib/maint-permission-codes";
+import { MAINT_PERM } from "../lib/maint-permission-codes";
 import { maintenanceStatusBadgeClass, maintenanceStatusLabel } from "../lib/maintenance-display";
 
 function formatShort(iso: string) {

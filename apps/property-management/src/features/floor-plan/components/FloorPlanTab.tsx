@@ -106,6 +106,8 @@ export function FloorPlanTab({ floor, buildingId, units = [] }: FloorPlanTabProp
             need_approval: true,
             status: (unit.status ?? base?.status ?? "AVAILABLE") as
               | "AVAILABLE"
+              | "ON_HOLD"
+              | "OCCUPIED"
               | "MAINTENANCE"
               | "DISABLED",
           },

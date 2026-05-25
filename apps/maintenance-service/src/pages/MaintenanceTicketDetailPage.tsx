@@ -14,7 +14,7 @@ import {
 } from "@repo/ui";
 import { usePermissionAuthorization } from "@repo/admin-access";
 import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
-import { MAINT_PERM } from "@maintenance-service/lib/maint-permission-codes";
+import { MAINT_PERM } from "../lib/maint-permission-codes";
 import {
   maintenanceStatusBadgeClass,
   maintenanceStatusLabel,

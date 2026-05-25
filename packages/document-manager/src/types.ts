@@ -105,7 +105,8 @@ export type DocuFolderDto = {
   accessType?: DocuFolderAccessType;
   roleIds?: number[];
   totalDocumentCount?: number;
-  createdBy?: string | null;
+  /** Lily user id of the creator (for edit affordance). */
+  createdBy?: number | null;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -129,7 +130,6 @@ export type UpdateDocuFolderRequest = {
   folderName: string;
   accessType?: DocuFolderAccessType;
   roleIds?: number[];
-  createdBy?: string;
 };
 
 export type RoleOption = {

@@ -33,3 +33,43 @@ export function formatFullDate(date: string): string {
     day: "numeric",
   });
 }
+
+/** Shown after the customer completes an announcement action (list + detail). */
+export function completedAnnouncementActionHeadline(
+  actionType: string | null | undefined,
+): string {
+  const t = String(actionType ?? "").trim().toUpperCase();
+  switch (t) {
+    case "POLL":
+      return "Your response was recorded";
+    case "PAYMENT":
+      return "Payment successful";
+    case "CTA":
+      return "Action completed";
+    case "ACK":
+      return "Acknowledged";
+    default:
+      return "Action taken";
+  }
+}
+
+export function announcementActionCompletedAtLabel(
+  actionCompletedAtIso: string | null | undefined,
+): string | null {
+  if (!actionCompletedAtIso?.trim()) return null;
+  const ms = new Date(actionCompletedAtIso).getTime();
+  if (Number.isNaN(ms)) return null;
+  return `Completed ${new Date(ms).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  })}`;
+}
+
+export function isAnnouncementActionCompleted(
+  row: CustomerAnnouncement,
+): boolean {
+  return (
+    row.requiresAction === true &&
+    String(row.actionStatus ?? "").toUpperCase() === "COMPLETED"
+  );
+}

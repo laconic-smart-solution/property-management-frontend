@@ -2,7 +2,9 @@ import { AxiosError } from "axios";
 import { lilyApiClient } from "@contract-agreement/shared/api/lily-http-client";
 import type {
   HoldingDepositAgreementDto,
+  HoldingDepositConvertBody,
   HoldingDepositExtensionCreateBody,
+  HoldingDepositForfeitBody,
   HoldingDepositPageRequest,
   HoldingDepositUpsertBody,
   LilyEnvelope,
@@ -93,6 +95,36 @@ export async function submitHoldingDeposit(id: number): Promise<HoldingDepositAg
     const res = await lilyApiClient.post<LilyEnvelope<HoldingDepositAgreementDto>>(
       `/holding-deposit-agreements/${id}/submit`,
       {},
+    );
+    return unwrap(res.data);
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
+  }
+}
+
+export async function convertHoldingDeposit(
+  id: number,
+  body: HoldingDepositConvertBody,
+): Promise<HoldingDepositAgreementDto> {
+  try {
+    const res = await lilyApiClient.post<LilyEnvelope<HoldingDepositAgreementDto>>(
+      `/holding-deposit-agreements/${id}/convert`,
+      body,
+    );
+    return unwrap(res.data);
+  } catch (e) {
+    throw new Error(axiosErrorMessage(e));
+  }
+}
+
+export async function forfeitHoldingDeposit(
+  id: number,
+  body: HoldingDepositForfeitBody = {},
+): Promise<HoldingDepositAgreementDto> {
+  try {
+    const res = await lilyApiClient.post<LilyEnvelope<HoldingDepositAgreementDto>>(
+      `/holding-deposit-agreements/${id}/forfeit`,
+      body,
     );
     return unwrap(res.data);
   } catch (e) {

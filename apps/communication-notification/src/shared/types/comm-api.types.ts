@@ -1,7 +1,7 @@
 export type AnnouncementPriority = "NORMAL" | "IMPORTANT" | "URGENT";
-export type AnnouncementAudience = "ALL_TENANTS" | "OWNERS" | "STAFF";
 export type AnnouncementStatus = "DRAFT" | "PUBLISHED" | "EXPIRED";
 export type AnnouncementEntityType = "PROJECT" | "BUILDING" | "FLOOR" | "UNIT";
+export type AnnouncementActionType = "POLL" | "ACK" | "PAYMENT" | "CTA";
 export type SortOrder = "ASC" | "DESC";
 
 export interface Announcement {
@@ -14,7 +14,10 @@ export interface Announcement {
   title: string;
   body: string;
   priority: AnnouncementPriority;
-  targetAudience: AnnouncementAudience;
+  sendEmail?: boolean;
+  requiresAction?: boolean;
+  actionType?: AnnouncementActionType | null;
+  actionConfigJson?: string | null;
   publishDate: string;
   publishTime: string;
   expiryDate?: string;
@@ -29,7 +32,10 @@ export interface CreateAnnouncementRequest {
   title: string;
   body: string;
   priority: AnnouncementPriority;
-  targetAudience: AnnouncementAudience;
+  sendEmail?: boolean;
+  requiresAction?: boolean;
+  actionType?: AnnouncementActionType | null;
+  actionConfigJson?: string | null;
   publishDate: string;
   publishTime: string;
   expiryDate?: string;
@@ -45,7 +51,6 @@ export interface AnnouncementFilter {
   createdBy?: number;
   title?: string;
   priority?: AnnouncementPriority;
-  targetAudience?: AnnouncementAudience;
   publishDate?: string;
   publishTime?: string;
   expiryDate?: string;
