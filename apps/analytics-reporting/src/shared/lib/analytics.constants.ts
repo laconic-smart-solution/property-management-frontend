@@ -19,6 +19,7 @@ export const ANALYTICS_TABS = [
   { to: "/analytics/revenue", label: "Revenue", end: false },
   { to: "/analytics/bookings", label: "Bookings", end: false },
   { to: "/analytics/billing", label: "Billing & Payment", end: false },
+  { to: "/analytics/room-availability", label: "Room Availability", end: false },
   { to: "/analytics/reports", label: "Reports", end: false },
 ] as const;
 
