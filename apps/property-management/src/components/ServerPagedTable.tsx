@@ -6,6 +6,17 @@ import type { Column, SortDir } from "@property-management/components/DataTable"
 
 export type { Column } from "@property-management/components/DataTable";
 
+function shouldIgnoreRowClickTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    Boolean(
+      target.closest(
+        "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+      ),
+    )
+  );
+}
+
 type ServerPagedTableProps<T> = {
   columns: Column<T>[];
   rows: T[];
@@ -20,6 +31,9 @@ type ServerPagedTableProps<T> = {
   pageSizeOptions?: number[];
   isLoading?: boolean;
   empty?: ReactNode;
+  /** Whole-row navigation (skips when click originated on links, buttons, or menus). */
+  onRowClick?: (row: T) => void;
+  getRowAriaLabel?: (row: T) => string;
 };
 
 export function ServerPagedTable<T>({
@@ -35,6 +49,8 @@ export function ServerPagedTable<T>({
   pageSizeOptions = [10, 25, 50],
   isLoading,
   empty,
+  onRowClick,
+  getRowAriaLabel,
 }: ServerPagedTableProps<T>) {
   const [sort, setSort] = useState<{ id: string; dir: SortDir } | null>(null);
 
@@ -114,7 +130,21 @@ export function ServerPagedTable<T>({
             {sorted.map((row) => (
               <tr
                 key={getRowKey(row)}
-                className="border-b border-stone-100 transition-colors hover:bg-stone-100"
+                aria-label={
+                  onRowClick ? (getRowAriaLabel?.(row) ?? undefined) : undefined
+                }
+                className={cn(
+                  "border-b border-stone-100 transition-colors hover:bg-stone-100",
+                  onRowClick && "cursor-pointer",
+                )}
+                onClick={
+                  onRowClick
+                    ? (e) => {
+                        if (shouldIgnoreRowClickTarget(e.target)) return;
+                        onRowClick(row);
+                      }
+                    : undefined
+                }
               >
                 {columns.map((c) => (
                   <td key={c.id} className={cn("px-4 py-3 text-stone-800", c.className)}>

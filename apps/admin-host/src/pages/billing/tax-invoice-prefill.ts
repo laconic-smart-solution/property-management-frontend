@@ -3,6 +3,7 @@ import { lilyBillingClient } from "@/shared/api/lily-billing-client";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import { normalizeLilyImageFileUrl } from "@/shared/api/lily-image-client";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
+import type { TaxInvoiceEntityType } from "./tax-invoice-entity";
 import { suggestTaxInvoiceNumber } from "./tax-invoice-number";
 import { lineAmount } from "./tax-invoice-form.totals";
 
@@ -145,6 +146,31 @@ export async function fetchTaxInvoicePrefill(params: {
   }
 }
 
+export async function fetchTaxInvoicePrefillFromContract(params: {
+  contractId: number;
+}): Promise<TaxInvoicePrefillPayload> {
+  try {
+    const { data: body } =
+      await lilyBillingClient.get<TaxInvoicePrefillApiEnvelope<TaxInvoicePrefillPayload>>(
+        "/tax-invoices/prefill/contract",
+        {
+          params: { contractId: params.contractId },
+        },
+      );
+    if (!body.success || !body.data) {
+      throw new Error(body.message || "Prefill response invalid");
+    }
+    return body.data;
+  } catch (e) {
+    if (isAxiosError(e)) {
+      throw new Error(
+        axiosErrorMessage(e, `Prefill failed (${e.response?.status ?? "error"})`),
+      );
+    }
+    throw e;
+  }
+}
+
 export function mergeTaxInvoicePrefill(
   base: TaxInvoiceFormValues,
   p: TaxInvoicePrefillPayload,
@@ -270,5 +296,27 @@ export function mergeTaxInvoicePrefill(
       bankAccountDetails: mergeNonEmpty(r.bankAccountDetails, base.remarks.bankAccountDetails),
     },
     templateRevision: mergeNonEmpty(p.templateRevision, base.templateRevision ?? ""),
+  };
+}
+
+/** Default buyer address when booking prefill has no customer address. */
+export const BOOKING_CUSTOMER_ADDRESS_FALLBACK = "Bangkok, Thailand";
+
+export function applyBookingCustomerAddressFallback(
+  values: TaxInvoiceFormValues,
+  entityType: TaxInvoiceEntityType | null | undefined,
+): TaxInvoiceFormValues {
+  if (entityType !== "CUSTOMER_BOOKING") {
+    return values;
+  }
+  if (values.customer.address?.trim()) {
+    return values;
+  }
+  return {
+    ...values,
+    customer: {
+      ...values.customer,
+      address: BOOKING_CUSTOMER_ADDRESS_FALLBACK,
+    },
   };
 }

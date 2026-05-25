@@ -7,6 +7,7 @@ import {
 } from "../shared/queries/auth.query";
 import { useAuthStore } from "../store/auth.store";
 import { useRouteOrganizationCode } from "./useRouteOrganizationCode";
+import { orgScopedAuthSegment } from "../lib/auth-path";
 
 export function useResetPassword() {
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ export function useResetPassword() {
         accessToken,
       });
       logout();
-      navigate(join(`/${routeOrgCode}/login`));
+      navigate(join(orgScopedAuthSegment(routeOrgCode, "login")));
     } catch (e: unknown) {
       throw new Error(
         getAuthErrorMessage(e, "Password reset failed. Please try again."),

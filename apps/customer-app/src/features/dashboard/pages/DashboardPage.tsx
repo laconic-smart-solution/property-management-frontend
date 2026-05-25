@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
 import {
   Calendar,
-  CreditCard,
+  ChevronRight,
+  FileText,
+  HandCoins,
+  MapPin,
   MessageSquare,
   Plus,
-  Wrench,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button } from "@repo/ui";
-import type { CustomerBooking } from "@repo/booking-reservation";
+import { Button, showToast } from "@repo/ui";
+import { extractApiErrorMessage, type CustomerBooking } from "@repo/booking-reservation";
 import { cn } from "@customer-app/lib/cn";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
@@ -21,82 +23,225 @@ import {
 } from "@customer-app/features/leases/lib/lease-contract-view";
 import { useMyCustomerBookings } from "@customer-app/shared/queries/customer-booking.query";
 import { useCustomerLeaseContractsPage } from "@customer-app/shared/queries/customer-lease-contract.query";
+import { useCustomerHoldingDepositsPage } from "@customer-app/shared/queries/customer-holding-deposit.query";
+import {
+  daysUntilHoldEnd,
+  formatHoldingDepositDate,
+  holdingDepositUnitTitle,
+} from "@customer-app/features/holding-deposits/lib/holding-deposit-view";
 import { useCustomerActiveAnnouncements } from "@customer-app/shared/queries/customer-announcement.query";
 import {
   completedAnnouncementActionHeadline,
   isAnnouncementActionCompleted,
   relativeTimeFromDate,
 } from "@customer-app/shared/lib/customer-announcement.utils";
-import {
-  formatBookingDateLabel,
-  formatSlotsRange,
-  customerStatusLabel,
-} from "@customer-app/features/booking/lib/customer-booking-display";
+import { formatSlotsRangeAmPm } from "@customer-app/features/booking/lib/customer-booking-display";
+import { DashboardPropertyExplorer } from "@customer-app/features/dashboard/components/DashboardPropertyExplorer";
+import { DashboardUpcomingBookingCard } from "@customer-app/features/dashboard/components/DashboardUpcomingBookingCard";
+import { DashboardUnpaidInvoicesAlert } from "@customer-app/features/dashboard/components/DashboardUnpaidInvoicesAlert";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+import type { TnntLeaseContractDto } from "@customer-app/shared/types/cust-lease-api.types";
+import {
+  useCheckoutMyInvoice,
+  useCustomerInvoicesPage,
+  useSubmitMyInvoiceManualPayment,
+} from "@customer-app/shared/queries/customer-invoice.query";
+import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
+import { isCustomerTaxInvoiceUnpaidForModifyCancel } from "@customer-app/shared/types/customer-invoice.types";
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function customerStatusBadgeClass(status: CustomerBooking["status"]): string {
-  switch (status) {
-    case "APPROVED":
-      return "bg-amber-50 text-amber-900 ring-1 ring-amber-200";
-    case "CONFIRMED":
-      return "bg-teal-50 text-[#115E59] ring-1 ring-teal-200";
-    case "PENDING_APPROVAL":
-      return "bg-orange-50 text-[#9A3412] ring-1 ring-orange-200";
-    case "CANCELLED":
-    case "REJECTED":
-      return "bg-red-50 text-[#991B1B] ring-1 ring-red-200";
-    default:
-      return "bg-muted text-muted-foreground";
+function currentYearMonth(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function previousYearMonth(): string {
+  const d = new Date();
+  d.setMonth(d.getMonth() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function isUpcomingBooking(b: CustomerBooking, today: string): boolean {
+  return (
+    b.booking_date >= today &&
+    (b.status === "CONFIRMED" ||
+      b.status === "APPROVED" ||
+      b.status === "PENDING_APPROVAL")
+  );
+}
+
+function bookingUnitLabel(booking: CustomerBooking): string {
+  const name = booking.unit_name?.trim();
+  if (name) return name;
+  return `Unit ${booking.unit_id}`;
+}
+
+function formatLeaseRenewalLine(contract: TnntLeaseContractDto): string | null {
+  const fd = leaseFormDataForContract(contract);
+  const end =
+    contract.contractEndDate?.trim() ||
+    contract.leaseEndDate?.trim() ||
+    fd?.leaseEnd?.trim();
+  if (!end) return null;
+  const d = new Date(end.includes("T") ? end : `${end}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return `Renewal date: ${end}`;
+  return `Renewal date: ${d.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  })}`;
+}
+
+function buildWelcomeSubtitle(
+  upcomingCount: number,
+  activeHolds: number,
+  actionAnnouncements: number,
+): string {
+  const parts: string[] = [];
+  if (upcomingCount > 0) {
+    parts.push(
+      `${upcomingCount} booking${upcomingCount === 1 ? "" : "s"} scheduled`,
+    );
   }
+  if (activeHolds > 0) {
+    parts.push(`${activeHolds} active unit hold${activeHolds === 1 ? "" : "s"}`);
+  }
+  if (actionAnnouncements > 0) {
+    parts.push(
+      `${actionAnnouncements} announcement${actionAnnouncements === 1 ? "" : "s"} needing attention`,
+    );
+  }
+  if (parts.length === 0) {
+    return "You're all caught up for today. Explore spaces or review your agreements anytime.";
+  }
+  return `Everything looks great today. You have ${parts.join(" and ")}.`;
 }
 
 export function DashboardPage() {
   const { orgHref } = useCustomerOrganization();
   const quickActions = [
-    { to: orgHref("explore/units"), label: "Book a space", icon: Plus },
-    { to: orgHref("bookings"), label: "My bookings", icon: Calendar },
-    { to: orgHref("leases"), label: "My contracts", icon: Wrench },
-    { to: orgHref("messages"), label: "Chat with support", icon: MessageSquare },
+    {
+      to: orgHref("explore/units"),
+      label: "Book a space",
+      icon: MapPin,
+      iconClass: "bg-primary/15 text-primary",
+    },
+    {
+      to: orgHref("bookings"),
+      label: "My bookings",
+      icon: Calendar,
+      iconClass: "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200",
+    },
+    {
+      to: orgHref("leases"),
+      label: "My contracts",
+      icon: FileText,
+      iconClass: "bg-muted text-muted-foreground",
+    },
+    {
+      to: orgHref("messages"),
+      label: "Chat with support",
+      icon: MessageSquare,
+      iconClass: "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200",
+    },
   ] as const;
+
   const [detail, setDetail] = useState<CustomerAnnouncement | null>(null);
   const session = useAuthSession();
   const user = toCustomerUserView(session);
   const bookingsQuery = useMyCustomerBookings();
   const leasesQuery = useCustomerLeaseContractsPage(1, 5);
+  const holdsQuery = useCustomerHoldingDepositsPage({
+    pageNumber: 1,
+    pageSize: 3,
+    filter: { status: "ACTIVE" },
+  });
   const announcementsQuery = useCustomerActiveAnnouncements();
+  const invoicesPageQuery = useCustomerInvoicesPage({
+    pageNumber: 1,
+    pageSize: 20,
+  });
+  const checkoutInvoiceMutation = useCheckoutMyInvoice();
+  const manualPaymentMutation = useSubmitMyInvoiceManualPayment();
   const bookings = (bookingsQuery.data ?? []) as CustomerBooking[];
   const announcements: CustomerAnnouncement[] = announcementsQuery.data ?? [];
 
+  const unpaidIssuedInvoices = useMemo(() => {
+    const rows = invoicesPageQuery.data?.data ?? [];
+    const unpaid = rows.filter((r) =>
+      isCustomerTaxInvoiceUnpaidForModifyCancel(r.status),
+    );
+    return [...unpaid].sort((a, b) => {
+      const ao = a.status === "OVERDUE" ? 0 : 1;
+      const bo = b.status === "OVERDUE" ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      const ad = a.documentDate?.trim() || "9999-12-31";
+      const bd = b.documentDate?.trim() || "9999-12-31";
+      return ad.localeCompare(bd);
+    });
+  }, [invoicesPageQuery.data?.data]);
+
+  async function payNowInvoice(inv: CustomerTaxInvoiceListItem) {
+    try {
+      const checkout = await checkoutInvoiceMutation.mutateAsync({
+        invoiceId: inv.id,
+      });
+      if (checkout.redirectUrl?.trim()) {
+        window.open(checkout.redirectUrl, "_blank");
+        showToast.success({ title: "Redirecting to payment" });
+      } else {
+        showToast.error({
+          title: "Payment link not ready",
+          description:
+            "We could not open the payment page. Try again shortly or contact support.",
+        });
+      }
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not start payment",
+        description: extractApiErrorMessage(e),
+      });
+    }
+  }
+
   const t = todayIso();
+  const ym = currentYearMonth();
+  const prevYm = previousYearMonth();
+
   const todayBooking = useMemo(
-    () =>
-      bookings.find(
-        (b) =>
-          b.booking_date === t &&
-          (b.status === "CONFIRMED" ||
-            b.status === "APPROVED" ||
-            b.status === "PENDING_APPROVAL"),
-      ),
+    () => bookings.find((b) => b.booking_date === t && isUpcomingBooking(b, t)),
     [bookings, t],
   );
 
-  const upcomingPreview = useMemo(
-    () =>
-      bookings
-        .filter(
-          (b) =>
-            b.booking_date >= t &&
-            (b.status === "CONFIRMED" ||
-              b.status === "APPROVED" ||
-              b.status === "PENDING_APPROVAL"),
-        )
-        .slice(0, 3),
+  const upcomingBookings = useMemo(
+    () => bookings.filter((b) => isUpcomingBooking(b, t)).slice(0, 6),
     [bookings, t],
+  );
+
+  const bookingsThisMonth = useMemo(
+    () => bookings.filter((b) => b.booking_date.startsWith(ym)),
+    [bookings, ym],
+  );
+
+  const bookingsLastMonth = useMemo(
+    () => bookings.filter((b) => b.booking_date.startsWith(prevYm)),
+    [bookings, prevYm],
+  );
+
+  const monthDelta = bookingsThisMonth.length - bookingsLastMonth.length;
+
+  const activeHolds = holdsQuery.data?.data ?? [];
+
+  const actionAnnouncements = useMemo(
+    () =>
+      announcements.filter(
+        (a) => a.requiresAction === true && !isAnnouncementActionCompleted(a),
+      ),
+    [announcements],
   );
 
   const dashboardAnnouncements = useMemo(
@@ -110,122 +255,260 @@ export function DashboardPage() {
     [announcements],
   );
 
+  const primaryContract = leasesQuery.data?.data?.[0];
+  const primaryContractForm = primaryContract
+    ? leaseFormDataForContract(primaryContract)
+    : null;
+  const renewalLine = primaryContract
+    ? formatLeaseRenewalLine(primaryContract)
+    : null;
+
+  const welcomeSubtitle = buildWelcomeSubtitle(
+    upcomingBookings.length,
+    activeHolds.length,
+    actionAnnouncements.length,
+  );
+
   return (
     <div className="space-y-8">
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-        <p className="text-sm text-muted-foreground">
-          {user.firstName}, here is what is happening today.
-        </p>
-        {todayBooking ? (
-          <div className="mt-4 rounded-xl border-l-4 border-primary bg-accent/60 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-              Today&apos;s booking
+      {invoicesPageQuery.isLoading || unpaidIssuedInvoices.length > 0 ? (
+        <DashboardUnpaidInvoicesAlert
+          orgHref={orgHref}
+          invoices={unpaidIssuedInvoices}
+          isLoading={invoicesPageQuery.isLoading}
+          checkoutPending={checkoutInvoiceMutation.isPending}
+          manualPaymentPending={manualPaymentMutation.isPending}
+          onPayNow={payNowInvoice}
+        />
+      ) : null}
+
+      {/* Welcome + today's summary */}
+      <section className="grid gap-4 lg:grid-cols-3">
+        <div className="relative overflow-hidden rounded-2xl bg-primary p-6 text-primary-foreground shadow-sm lg:col-span-2">
+          <div
+            className="pointer-events-none absolute inset-0 opacity-[0.12]"
+            aria-hidden
+            style={{
+              backgroundImage:
+                "repeating-linear-gradient(-12deg, transparent, transparent 18px, currentColor 18px, currentColor 19px)",
+            }}
+          />
+          <div className="relative">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              Welcome back, {user.firstName}
+            </h1>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-primary-foreground/90">
+              {welcomeSubtitle}
             </p>
-            <p className="mt-1 text-sm font-medium text-foreground">
-              {formatSlotsRange(todayBooking.slots)}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Unit {todayBooking.unit_id}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {formatBookingDateLabel(todayBooking.booking_date)}
-            </p>
-            <div className="mt-3 flex justify-end">
-              <Button asChild size="sm" variant="default">
-                <Link to={orgHref(`bookings/${todayBooking.id}`)}>
-                  View booking →
-                </Link>
-              </Button>
-            </div>
           </div>
-        ) : (
-          <p className="mt-4 text-sm text-muted-foreground">
-            No booking today —{" "}
-            <Link
-              to={orgHref("explore/floor-plan")}
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              Book a space
-            </Link>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            Today&apos;s summary
           </p>
-        )}
+          <ul className="mt-3 space-y-3">
+            {todayBooking ? (
+              <li>
+                <Link
+                  to={orgHref(`bookings/${todayBooking.id}`)}
+                  className="flex items-center gap-3 rounded-xl p-1 transition-colors hover:bg-accent/50"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                    <Calendar className="size-5" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {bookingUnitLabel(todayBooking)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatSlotsRangeAmPm(todayBooking.slots) || "Today"}
+                    </p>
+                  </span>
+                  <span className="shrink-0 rounded-full bg-primary/15 px-2.5 py-0.5 text-[10px] font-semibold text-accent-foreground">
+                    Active
+                  </span>
+                </Link>
+              </li>
+            ) : null}
+            {activeHolds[0] ? (
+              <li>
+                <Link
+                  to={orgHref(`holding-deposits/${activeHolds[0].id}`)}
+                  className="flex items-center gap-3 rounded-xl p-1 transition-colors hover:bg-accent/50"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200">
+                    <HandCoins className="size-5" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {holdingDepositUnitTitle(activeHolds[0])}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Hold until {formatHoldingDepositDate(activeHolds[0].holdEndDate)}
+                    </p>
+                  </span>
+                  <span className="shrink-0 rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:bg-sky-900/60 dark:text-sky-100">
+                    On hold
+                  </span>
+                </Link>
+              </li>
+            ) : null}
+            {actionAnnouncements[0] ? (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setDetail(actionAnnouncements[0]!)}
+                  className="flex w-full items-center gap-3 rounded-xl p-1 text-left transition-colors hover:bg-accent/50"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                    <MessageSquare className="size-5" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {actionAnnouncements[0].title}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {relativeTimeFromDate(actionAnnouncements[0].publishDate)}
+                    </p>
+                  </span>
+                  <span className="shrink-0 rounded-full bg-orange-50 px-2.5 py-0.5 text-[10px] font-semibold text-orange-800 ring-1 ring-orange-200">
+                    Action
+                  </span>
+                </button>
+              </li>
+            ) : null}
+            {!todayBooking && !activeHolds[0] && !actionAnnouncements[0] ? (
+              <li className="rounded-xl border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+                No activity for today yet.{" "}
+                <Link
+                  to={orgHref("explore/units")}
+                  className="font-medium text-primary hover:underline"
+                >
+                  Book a space
+                </Link>
+              </li>
+            ) : null}
+          </ul>
+        </div>
       </section>
 
+      <DashboardPropertyExplorer />
+
+      {/* Quick actions */}
       <section>
-        <h2 className="mb-3 text-sm font-semibold text-foreground">
-          Quick actions
-        </h2>
-        <div className="grid grid-cols-4 gap-3">
+        <h2 className="mb-3 text-base font-semibold text-foreground">Quick actions</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {quickActions.map((a) => (
             <Link
               key={a.to}
               to={a.to}
-              className="flex flex-col items-center gap-2 rounded-2xl p-2 text-center transition-shadow hover:ring-2 hover:ring-primary/40"
+              className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:border-primary/30 hover:bg-accent/20"
             >
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary">
-                <a.icon className="size-6 text-foreground" aria-hidden />
+              <span
+                className={cn(
+                  "flex h-10 w-10 items-center justify-center rounded-xl",
+                  a.iconClass,
+                )}
+              >
+                <a.icon className="size-5" aria-hidden />
               </span>
-              <span className="text-[11px] font-medium leading-tight text-muted-foreground">
-                {a.label}
-              </span>
+              <span className="text-sm font-medium text-foreground">{a.label}</span>
             </Link>
           ))}
         </div>
       </section>
 
+      {/* Upcoming bookings */}
       <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-foreground">
-            Upcoming bookings
-          </h2>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-foreground">Upcoming bookings</h2>
           <Link
             to={orgHref("bookings")}
-            className="text-xs font-medium text-primary hover:underline"
+            className="inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline"
           >
             See all
+            <ChevronRight className="size-3.5" aria-hidden />
           </Link>
         </div>
-        <div className="-mx-1 flex gap-3 overflow-x-auto pb-2">
-          {upcomingPreview.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No upcoming bookings.
-            </p>
-          ) : (
-            upcomingPreview.map((b) => (
-              <div
-                key={b.id}
-                className="min-w-[240px] shrink-0 rounded-2xl border border-border bg-card p-4 shadow-sm"
-              >
-                <p className="text-xs text-muted-foreground">
-                  {formatBookingDateLabel(b.booking_date)}
-                </p>
-                <p className="text-sm font-semibold text-foreground">
-                  {formatSlotsRange(b.slots)}
-                </p>
-                <p className="mt-1 text-sm font-medium">Unit {b.unit_id}</p>
-                <span
-                  className={cn(
-                    "mt-2 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium capitalize",
-                    customerStatusBadgeClass(b.status),
-                  )}
-                >
-                  {customerStatusLabel(b.status)}
-                </span>
-              </div>
-            ))
-          )}
+        <div className="-mx-1 flex gap-4 overflow-x-auto pb-2">
+          {upcomingBookings.map((b) => (
+            <DashboardUpcomingBookingCard
+              key={b.id}
+              booking={b}
+              bookingHref={orgHref(`bookings/${b.id}`)}
+            />
+          ))}
+          <Link
+            to={orgHref("explore/units")}
+            className="flex min-w-[200px] shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/50 p-6 text-center transition-colors hover:border-primary/40 hover:bg-accent/30"
+          >
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary">
+              <Plus className="size-6" aria-hidden />
+            </span>
+            <span className="text-sm font-semibold text-foreground">New booking</span>
+            <span className="text-xs text-muted-foreground">Check availability</span>
+          </Link>
         </div>
+        {upcomingBookings.length === 0 && !bookingsQuery.isPending ? (
+          <p className="mt-2 text-sm text-muted-foreground">
+            No upcoming bookings — use the card above to find a space.
+          </p>
+        ) : null}
       </section>
+
+      {activeHolds.length > 1 ? (
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-base font-semibold text-foreground">Active unit holds</h2>
+            <Link
+              to={orgHref("holding-deposits")}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              See all
+            </Link>
+          </div>
+          <ul className="space-y-3">
+            {activeHolds.slice(1).map((hold) => {
+              const daysLeft = daysUntilHoldEnd(hold.holdEndDate);
+              return (
+                <li key={hold.id}>
+                  <Link
+                    to={orgHref(`holding-deposits/${hold.id}`)}
+                    className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:border-primary/30 hover:bg-accent/20"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200">
+                      <HandCoins className="size-5" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-foreground">
+                        {holdingDepositUnitTitle(hold)}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Until {formatHoldingDepositDate(hold.holdEndDate)}
+                        {daysLeft != null && daysLeft >= 0
+                          ? ` · ${daysLeft === 0 ? "Ends today" : `${daysLeft} day(s) left`}`
+                          : null}
+                      </p>
+                    </span>
+                    <span className="shrink-0 text-xs font-medium text-primary">
+                      View →
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       {dashboardAnnouncements.length > 0 ? (
         <section>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-foreground">
-              Announcements
-            </h2>
+            <h2 className="text-base font-semibold text-foreground">Announcements</h2>
             <Link
               to={`${orgHref("notifications")}?tab=announcements`}
-              className="text-xs font-medium text-[#E7AE59] hover:underline"
+              className="text-xs font-medium text-primary hover:underline"
             >
               See all →
             </Link>
@@ -236,7 +519,7 @@ export function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => setDetail(a)}
-                  className="w-full overflow-hidden rounded-xl border border-stone-200 bg-white p-4 text-left transition-all hover:border-stone-300"
+                  className="w-full overflow-hidden rounded-xl border border-border bg-card p-4 text-left shadow-sm transition-all hover:border-primary/30"
                 >
                   <div className="flex items-center gap-2 text-xs">
                     {a.priority === "IMPORTANT" ? (
@@ -245,21 +528,19 @@ export function DashboardPage() {
                         <span className="font-medium">Important</span>
                       </span>
                     ) : (
-                      <span className="font-medium text-stone-400">Normal</span>
+                      <span className="font-medium text-muted-foreground">Normal</span>
                     )}
-                    <span className="text-stone-300">·</span>
-                    <span className="text-stone-400">
+                    <span className="text-muted-foreground/50">·</span>
+                    <span className="text-muted-foreground">
                       {relativeTimeFromDate(a.publishDate)}
                     </span>
                   </div>
-                  <h3 className="mt-1.5 line-clamp-1 text-sm font-semibold text-stone-900">
+                  <h3 className="mt-1.5 line-clamp-1 text-sm font-semibold text-foreground">
                     {a.title}
                   </h3>
-                  <p className="mt-1 line-clamp-2 text-xs text-stone-500">
-                    {a.body}
-                  </p>
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{a.body}</p>
                   {a.requiresAction === true ? (
-                    <p className="mt-2 text-[11px] font-semibold text-emerald-800">
+                    <p className="mt-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
                       {isAnnouncementActionCompleted(a)
                         ? completedAnnouncementActionHeadline(a.actionType)
                         : "Action required"}
@@ -272,44 +553,82 @@ export function DashboardPage() {
         </section>
       ) : null}
 
-      <section className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-xs text-muted-foreground">Bookings this month</p>
-          <p className="mt-1 text-2xl font-semibold">{bookings.length}</p>
+      {/* Stats row */}
+      <section className="grid gap-4 sm:grid-cols-2">
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm transition-colors hover:border-primary/25">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            Bookings this month
+          </p>
+          <div className="mt-2 flex items-end gap-2">
+            <p className="text-4xl font-semibold tabular-nums text-foreground">
+              {bookingsThisMonth.length}
+            </p>
+            {monthDelta !== 0 ? (
+              <span
+                className={cn(
+                  "mb-1 text-xs font-medium",
+                  monthDelta > 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-red-600 dark:text-red-400",
+                )}
+              >
+                {monthDelta > 0 ? "+" : ""}
+                {monthDelta} vs last mo
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-2 max-w-[220px] text-xs leading-relaxed text-muted-foreground">
+            {bookingsThisMonth.length > 0
+              ? `${bookingsThisMonth.length} reservation${bookingsThisMonth.length === 1 ? "" : "s"} on your calendar this month.`
+              : "Book a space to start filling your calendar."}
+          </p>
         </div>
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-xs text-muted-foreground">Contract</p>
+
+        <div className="relative overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-sm">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/80">
+            Contract status
+          </p>
           {leasesQuery.isPending ? (
-            <p className="mt-1 text-sm text-muted-foreground">Loading…</p>
-          ) : leasesQuery.data?.data?.[0] ? (
+            <p className="mt-3 text-sm text-primary-foreground/90">Loading…</p>
+          ) : primaryContract ? (
             <>
-              <p className="mt-1 line-clamp-2 text-sm font-medium">
-                {leaseListTitle(leasesQuery.data.data[0])}
+              <p className="mt-3 flex items-center gap-2 text-lg font-semibold">
+                <span className="size-2 rounded-full bg-primary-foreground" aria-hidden />
+                {primaryContract.status
+                  ? `${leaseContractStatusLabel(primaryContract.status)}: ${leaseListTitle(primaryContract)}`
+                  : leaseListTitle(primaryContract)}
               </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {(() => {
-                  const c = leasesQuery.data.data[0];
-                  const fd = leaseFormDataForContract(c);
-                  return [
-                    c.status ? leaseContractStatusLabel(c.status) : null,
-                    leaseListSubtitle(c, fd),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ");
-                })()}
+              <p className="mt-1 text-sm text-primary-foreground/90">
+                {renewalLine ??
+                  leaseListSubtitle(primaryContract, primaryContractForm)}
               </p>
+              <Button
+                asChild
+                size="sm"
+                variant="secondary"
+                className="mt-4 border-0 bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25"
+              >
+                <Link to={orgHref(`leases/${primaryContract.id}`)}>View agreement</Link>
+              </Button>
             </>
           ) : (
-            <p className="mt-1 text-sm text-muted-foreground">
-              No contract on file
-            </p>
+            <>
+              <p className="mt-3 text-sm text-primary-foreground/90">
+                No contract on file yet.
+              </p>
+              <Button
+                asChild
+                size="sm"
+                variant="secondary"
+                className="mt-4 border-0 bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25"
+              >
+                <Link to={orgHref("leases")}>View contracts</Link>
+              </Button>
+            </>
           )}
         </div>
-        {/* <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-          <p className="text-xs text-amber-900/80">Outstanding</p>
-          <p className="mt-1 text-2xl font-semibold text-amber-900">฿ 3,300</p>
-        </div> */}
       </section>
+
       <AnnouncementDetailDialog
         announcement={detail}
         open={!!detail}

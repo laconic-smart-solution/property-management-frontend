@@ -20,6 +20,7 @@ import {
   StepperSeparator,
   StepperTrigger,
   Skeleton,
+  Textarea,
 } from "@repo/ui";
 import { Building2, Check, Layers, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -27,6 +28,10 @@ import { organizationService } from "@/shared/services/organization.service";
 import { organizationModuleService } from "@/shared/services/organization-module.service";
 import type { RbacModuleDto } from "@/shared/types/rbac-module.types";
 import { emitOrganizationsDirectoryChanged } from "@/lib/admin-organizations-changed";
+import {
+  companyTaxIdFieldError,
+  companyTaxIdForApi,
+} from "@/lib/organization-company-tax-id";
 
 function errorMessage(e: unknown): string {
   if (e instanceof AxiosError) {
@@ -46,6 +51,10 @@ export function OrganizationCreatePage() {
   const [activeStep, setActiveStep] = useState(1);
   const [formName, setFormName] = useState("");
   const [formCode, setFormCode] = useState("");
+  const [formCompanyTaxId, setFormCompanyTaxId] = useState("");
+  const [formRegisteredAddress, setFormRegisteredAddress] = useState("");
+  const [formContactPhone, setFormContactPhone] = useState("");
+  const [formContactEmail, setFormContactEmail] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [modules, setModules] = useState<RbacModuleDto[]>([]);
@@ -118,6 +127,11 @@ export function OrganizationCreatePage() {
       showToast.error({ title: "Code is required" });
       return;
     }
+    const taxErr = companyTaxIdFieldError(formCompanyTaxId);
+    if (taxErr) {
+      showToast.error({ title: taxErr });
+      return;
+    }
     setActiveStep(2);
   };
 
@@ -137,12 +151,21 @@ export function OrganizationCreatePage() {
       showToast.error({ title: "Code is required" });
       return;
     }
+    const taxErr = companyTaxIdFieldError(formCompanyTaxId);
+    if (taxErr) {
+      showToast.error({ title: taxErr });
+      return;
+    }
 
     setSaving(true);
     try {
       const org = await organizationService.create({
         name,
         code,
+        companyTaxId: companyTaxIdForApi(formCompanyTaxId),
+        registeredAddress: formRegisteredAddress.trim() || null,
+        contactPhone: formContactPhone.trim() || null,
+        contactEmail: formContactEmail.trim() || null,
         moduleIds: selectedModuleIds,
       });
 
@@ -211,6 +234,11 @@ export function OrganizationCreatePage() {
                 }
                 if (!formCode.trim()) {
                   showToast.error({ title: "Code is required" });
+                  return;
+                }
+                const taxErr = companyTaxIdFieldError(formCompanyTaxId);
+                if (taxErr) {
+                  showToast.error({ title: taxErr });
                   return;
                 }
               }
@@ -292,6 +320,64 @@ export function OrganizationCreatePage() {
                     className="h-11"
                     disabled={saving}
                   />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-create-tax-id">Company tax ID</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Optional. When set, must be exactly 13 digits (e.g. Thai corporate tax ID).
+                  </p>
+                  <Input
+                    id="org-create-tax-id"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="13 digits"
+                    maxLength={13}
+                    value={formCompanyTaxId}
+                    onChange={(e) =>
+                      setFormCompanyTaxId(
+                        e.target.value.replace(/\D/g, "").slice(0, 13),
+                      )
+                    }
+                    className="h-11"
+                    disabled={saving}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-create-address">Registered address</Label>
+                  <Textarea
+                    id="org-create-address"
+                    value={formRegisteredAddress}
+                    onChange={(e) => setFormRegisteredAddress(e.target.value)}
+                    rows={3}
+                    className="min-h-0 resize-y"
+                    disabled={saving}
+                  />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="org-create-phone">Contact phone</Label>
+                    <Input
+                      id="org-create-phone"
+                      type="tel"
+                      value={formContactPhone}
+                      onChange={(e) => setFormContactPhone(e.target.value)}
+                      autoComplete="tel"
+                      className="h-11"
+                      disabled={saving}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="org-create-email">Contact email</Label>
+                    <Input
+                      id="org-create-email"
+                      type="email"
+                      value={formContactEmail}
+                      onChange={(e) => setFormContactEmail(e.target.value)}
+                      autoComplete="email"
+                      className="h-11"
+                      disabled={saving}
+                    />
+                  </div>
                 </div>
               </StepperContent>
 

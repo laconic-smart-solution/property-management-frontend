@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Wrench } from "lucide-react";
 import { Button, Input, Label, Textarea } from "@repo/ui";
@@ -30,6 +30,22 @@ export function LeaseMaintenanceNewPage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [feeTypeId, setFeeTypeId] = useState("");
+
+  const maintenanceFees = useMemo(
+    () =>
+      contract?.maintenanceRequestFees?.filter(
+        (row) => row.feeTypeId != null,
+      ) ?? [],
+    [contract?.maintenanceRequestFees],
+  );
+
+  useEffect(() => {
+    if (maintenanceFees.length === 1) {
+      const id = maintenanceFees[0]?.feeTypeId;
+      if (id != null) setFeeTypeId(String(id));
+    }
+  }, [maintenanceFees]);
 
   if (leaseId != null && contractId == null) {
     return <Navigate to={orgHref("leases")} replace />;
@@ -74,6 +90,7 @@ export function LeaseMaintenanceNewPage() {
     const t = title.trim();
     const d = description.trim();
     if (!t || !d) return;
+    if (maintenanceFees.length > 0 && !feeTypeId.trim()) return;
     const created = await createTicket({
       leaseId: String(contract.id),
       leaseLabel,
@@ -82,6 +99,9 @@ export function LeaseMaintenanceNewPage() {
       description: d,
       entityType: String(contract.entityType).trim(),
       entityId: contract.entityId as number,
+      ...(feeTypeId.trim()
+        ? { feeTypeId: Number(feeTypeId) }
+        : {}),
     });
     navigate(orgHref(`leases/${idStr}/maintenance/${created.id}`));
   };
@@ -147,6 +167,62 @@ export function LeaseMaintenanceNewPage() {
           </p>
 
           <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-6">
+            {maintenanceFees.length > 0 ? (
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-medium text-foreground">
+                  Fee category
+                </legend>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Your lease defines how costs are shared. After work is done,
+                  you will be invoiced for your share; the exact amount depends
+                  on the repair total.
+                </p>
+                <ul className="space-y-2">
+                  {maintenanceFees.map((row) => {
+                    const id = row.feeTypeId != null ? String(row.feeTypeId) : "";
+                    const pct =
+                      typeof row.customerFeePercentage === "number"
+                        ? row.customerFeePercentage
+                        : Number(row.customerFeePercentage ?? NaN);
+                    const pctLabel = Number.isFinite(pct)
+                      ? pct.toLocaleString(undefined, {
+                          minimumFractionDigits: 0,
+                          maximumFractionDigits: 2,
+                        })
+                      : "—";
+                    const isOthers =
+                      (row.feeTypeName?.trim() ?? "").toLowerCase() === "others";
+                    return (
+                      <li key={id}>
+                        <label className="flex cursor-pointer gap-3 rounded-xl border border-border bg-muted/20 p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/[0.05]">
+                          <input
+                            type="radio"
+                            name="mt-fee-type"
+                            value={id}
+                            checked={feeTypeId === id}
+                            onChange={() => setFeeTypeId(id)}
+                            className="mt-1 size-4 shrink-0 accent-primary"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-medium text-foreground">
+                              {row.feeTypeName?.trim() || "Fee type"}
+                            </span>
+                            <span className="mt-0.5 block text-xs text-muted-foreground">
+                              {isOthers
+                                ? "General maintenance not listed above. Your share: "
+                                : "Your share of maintenance costs (contract): "}
+                              <span className="font-medium text-foreground">
+                                {pctLabel}%
+                              </span>
+                            </span>
+                          </span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </fieldset>
+            ) : null}
             <div className="space-y-2">
               <Label htmlFor="mt-title">Title</Label>
               <Input
@@ -184,7 +260,10 @@ export function LeaseMaintenanceNewPage() {
               <Button
                 type="submit"
                 className="w-full shadow-sm sm:w-auto"
-                disabled={!contract}
+                disabled={
+                  !contract ||
+                  (maintenanceFees.length > 0 && !feeTypeId.trim())
+                }
               >
                 Submit request
               </Button>

@@ -43,12 +43,18 @@ export type TaxInvoiceListPageableBody = {
   sortOrder?: "ASC" | "DESC";
   filter?: {
     organizationId?: number;
-    /** Polymorphic source filter — `CUSTOMER_BOOKING` or `SERVICE_OFFER`. */
-    entityType?: "CUSTOMER_BOOKING" | "SERVICE_OFFER";
+    /** Polymorphic source filter — Lily `InvcTaxInvoiceEntityType` values. */
+    entityType?:
+      | "CUSTOMER_BOOKING"
+      | "SERVICE_OFFER"
+      | "SERVICE_CONTRACT"
+      | "MAINTENANCE_TICKET";
     entityId?: number;
     status?: string;
     taxInvoiceNumber?: string;
     customerName?: string;
+    documentDateFrom?: string;
+    documentDateTo?: string;
     /** Server-side post-filter (max 2000 rows) — DUE_SOON or OVERDUE. */
     dueState?: "DUE_SOON" | "OVERDUE";
     recurringOnly?: boolean;
@@ -123,6 +129,8 @@ export type TaxInvoiceDetail = {
   beforeVat: number | string | null;
   vatAmount: number | string | null;
   grandTotal: number | string | null;
+  maintenanceTotalThb?: number | string | null;
+  adminPayThb?: number | string | null;
   remarks: {
     withholdingTaxNoteTh?: string | null;
     withholdingTaxNoteEn?: string | null;
@@ -139,6 +147,7 @@ export type TaxInvoiceDetail = {
 export const TAX_INVOICE_STATUS_OPTIONS = [
   "DRAFT",
   "PENDING",
+  "PAYMENT_PENDING",
   "ISSUED",
   "PAID",
   "OVERDUE",
@@ -152,7 +161,9 @@ export type TaxInvoiceStatusValue = (typeof TAX_INVOICE_STATUS_OPTIONS)[number];
 /** Short helper copy for status pickers (billing UI). */
 export const TAX_INVOICE_STATUS_DESCRIPTIONS: Record<TaxInvoiceStatusValue, string> = {
   DRAFT: "Still being edited; not finalized for issue.",
-  PENDING: "Waiting to be issued or for customer payment.",
+  PENDING: "Waiting to be issued or internal billing workflow.",
+  PAYMENT_PENDING:
+    "Customer submitted bank-transfer proof; awaiting admin approval.",
   ISSUED: "Invoice issued to the customer; payment may still be outstanding.",
   PAID: "Payment received; paid date is recorded when applicable.",
   OVERDUE: "Past the due date without full payment.",
@@ -201,6 +212,46 @@ export async function postTaxInvoiceImageNote(
     throw new Error(payload.message || "Failed to save image / note");
   }
   return payload.data;
+}
+
+export type UpdateTaxInvoiceImageNoteBody = {
+  imageUrl?: string;
+  note?: string;
+};
+
+/**
+ * `PUT /api/v1/billing/tax-invoices/{taxInvoiceId}/image-notes/{id}` — partial update; omit a field to leave it unchanged. Use `imageUrl: ""` to clear the image.
+ */
+export async function putTaxInvoiceImageNote(
+  taxInvoiceId: number,
+  rowId: number,
+  body: UpdateTaxInvoiceImageNoteBody,
+): Promise<TaxInvoiceImageNote> {
+  const res = await lilyBillingClient.put<LilyBillingApiResponse<TaxInvoiceImageNote>>(
+    `/tax-invoices/${taxInvoiceId}/image-notes/${rowId}`,
+    body,
+  );
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to update payment proof");
+  }
+  return payload.data;
+}
+
+/**
+ * `DELETE /api/v1/billing/tax-invoices/{taxInvoiceId}/image-notes/{id}` — soft-delete (`is_enable = 0`).
+ */
+export async function deleteTaxInvoiceImageNote(
+  taxInvoiceId: number,
+  rowId: number,
+): Promise<void> {
+  const res = await lilyBillingClient.delete<LilyBillingApiResponse<unknown>>(
+    `/tax-invoices/${taxInvoiceId}/image-notes/${rowId}`,
+  );
+  const payload = res.data;
+  if (!payload.success) {
+    throw new Error(payload.message || "Failed to delete payment proof");
+  }
 }
 
 /**
@@ -257,6 +308,47 @@ export async function getTaxInvoiceById(id: number): Promise<TaxInvoiceDetail> {
     throw new Error(payload.message || "Failed to load tax invoice");
   }
   return payload.data;
+}
+
+/**
+ * `GET /api/v1/billing/tax-invoices/{id}/pdf` — opens a browser download (raw PDF, not JSON envelope).
+ */
+export async function downloadTaxInvoicePdf(invoiceId: number): Promise<void> {
+  const res = await lilyBillingClient.get<Blob>(`/tax-invoices/${invoiceId}/pdf`, {
+    responseType: "blob",
+    /** Default axios `Accept: application/json` makes Spring return 406 for `produces=application/pdf`. */
+    headers: {
+      Accept: "application/pdf",
+    },
+  });
+  const blob = res.data;
+  const dispositionRaw = res.headers["content-disposition"] ?? res.headers["Content-Disposition"];
+  const disposition = Array.isArray(dispositionRaw) ? dispositionRaw[0] : dispositionRaw;
+  let filename = `tax-invoice-${invoiceId}.pdf`;
+  if (typeof disposition === "string") {
+    const m =
+      /filename\*=UTF-8''([^;]+)|filename="([^"]+)"|filename=([^;]+)/i.exec(disposition);
+    const raw = m?.[1]?.trim() ?? m?.[2]?.trim() ?? m?.[3]?.trim();
+    if (raw) {
+      try {
+        filename = decodeURIComponent(raw.replace(/^"|"$/g, ""));
+      } catch {
+        filename = raw.replace(/^"|"$/g, "");
+      }
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 /**

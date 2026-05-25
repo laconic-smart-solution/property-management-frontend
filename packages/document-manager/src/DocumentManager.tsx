@@ -47,6 +47,7 @@ import { createDocumentApis } from "./api/create-document-apis";
 import { fetchDocumentTypeCodeValues } from "./api/document-type-code-values";
 import { DOCUMENT_TYPE_COLORS } from "./constants";
 import { DocumentCard } from "./components/DocumentCard";
+import { DocumentTypeFilterCombobox } from "./components/DocumentTypeFilterCombobox";
 import { DocumentPaginationBar } from "./components/DocumentPaginationBar";
 import { UploadDocumentsModal } from "./components/UploadDocumentsModal";
 import { extractStoredFileName } from "./lib/extract-stored-file-name";
@@ -510,8 +511,6 @@ export function DocumentManager({
     currentFolder != null &&
     (editFolderAccessType !== "SHARED" || editFolderRoleIds.length > 0);
 
-  const filterTypeSelectOptions = resolvedDocumentTypeOptions;
-
   const deleteFolderMutation = useMutation({
     mutationFn: (id: number) => apis.deleteFolder(id),
     onSuccess: async () => {
@@ -609,27 +608,19 @@ export function DocumentManager({
 
       <div className="space-y-2 pb-1">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Select value={filterType} onValueChange={setFilterType}>
-            <SelectTrigger className="w-full sm:w-[160px]">
-              <SelectValue placeholder="All types" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All types</SelectItem>
-              {filterTypeSelectOptions.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="inline-block size-2 rounded-sm"
-                      style={{
-                        backgroundColor: opt.color,
-                      }}
-                    />
-                    {opt.label}
-                  </div>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <DocumentTypeFilterCombobox
+            value={filterType}
+            onValueChange={setFilterType}
+            prtyApiOrigin={prtyOrigin}
+            getAccessToken={tokenGetter}
+            allowedTypes={allowedDocumentTypes}
+            manageDialog={documentTypeManageDialog}
+            onTypesChanged={() => {
+              void queryClient.invalidateQueries({
+                queryKey: documentManagerKeys.documentTypeCodes(prtyOrigin),
+              });
+            }}
+          />
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-stone-400" />
             <Input

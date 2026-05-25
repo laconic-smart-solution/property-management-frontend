@@ -17,6 +17,10 @@ export type LilyOrganizationDto = {
   code?: string | null;
   createdAt?: string;
   updatedAt?: string;
+  companyTaxId?: string | null;
+  registeredAddress?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
 };
 
 /** `GET /api/v1/organizations/{id}` */

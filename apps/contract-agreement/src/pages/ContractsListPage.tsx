@@ -27,11 +27,24 @@ import {
   tenantCustomerDetailPath,
 } from "@contract-agreement/shared/lib/admin-shell-paths";
 
+const thbFormat = new Intl.NumberFormat("en-TH", {
+  style: "currency",
+  currency: "THB",
+  maximumFractionDigits: 2,
+});
+
 function formatDate(iso: string | undefined): string {
   if (!iso?.trim()) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString();
+}
+
+function formatAgreedPriceThb(amount: number | null | undefined): string {
+  if (amount == null) return "—";
+  const n = Number(amount);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  return thbFormat.format(n);
 }
 
 function displayUserFullName(u: LilyUserDto): string {
@@ -278,7 +291,7 @@ export function ContractsListPage() {
       ) : (
         <div className="space-y-4">
           <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white shadow-sm">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[800px] text-left text-sm">
               <thead className="border-b border-stone-200 bg-stone-50/80">
                 <tr>
                   <th className="px-3 py-2 font-medium">ID</th>
@@ -287,6 +300,7 @@ export function ContractsListPage() {
                   <th className="px-3 py-2 font-medium">Entity</th>
                   <th className="px-3 py-2 font-medium">Period</th>
                   <th className="px-3 py-2 font-medium">Billing</th>
+                  <th className="px-3 py-2 font-medium text-right">Price</th>
                   <th className="px-3 py-2 font-medium">Updated</th>
                 </tr>
               </thead>
@@ -452,6 +466,12 @@ export function ContractsListPage() {
                         {formatDate(r.contractStartDate)} → {formatDate(r.contractEndDate)}
                       </td>
                       <td className="px-3 py-2 align-top text-xs">{r.billingCycle}</td>
+                      <td
+                        className="whitespace-nowrap px-3 py-2 align-top text-right text-xs tabular-nums"
+                        title="Agreed payment amount (THB)"
+                      >
+                        {formatAgreedPriceThb(r.agreedPaymentAmountThb)}
+                      </td>
                       <td className="whitespace-nowrap px-3 py-2 align-top text-xs text-muted-foreground">
                         {formatDate(r.updatedAt)}
                       </td>

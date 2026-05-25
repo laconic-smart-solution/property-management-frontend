@@ -164,8 +164,8 @@ export function NotificationsPage() {
           className={cn(
             "rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all",
             tab === "activity"
-              ? "bg-primary text-white"
-              : "bg-stone-100 text-stone-500 hover:bg-stone-200",
+              ? "bg-primary text-primary-foreground"
+              : "bg-muted text-muted-foreground hover:bg-muted/80",
           )}
         >
           Activity
@@ -176,8 +176,8 @@ export function NotificationsPage() {
           className={cn(
             "rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all",
             tab === "announcements"
-              ? "bg-primary text-white"
-              : "bg-stone-100 text-stone-500 hover:bg-stone-200",
+              ? "bg-primary text-primary-foreground"
+              : "bg-muted text-muted-foreground hover:bg-muted/80",
           )}
         >
           Announcements
@@ -211,15 +211,15 @@ export function NotificationsPage() {
               {syncError}
             </p>
           ) : activityRows.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-stone-300 py-16 text-center">
-              <div className="flex size-14 items-center justify-center rounded-2xl bg-stone-100">
-                <Megaphone className="size-6 text-stone-400" />
+            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
+              <div className="flex size-14 items-center justify-center rounded-2xl bg-muted">
+                <Megaphone className="size-6 text-muted-foreground" />
               </div>
               <div>
-                <p className="text-sm font-medium text-stone-700">
+                <p className="text-sm font-medium text-foreground">
                   No activity notifications
                 </p>
-                <p className="mt-1 text-xs text-stone-400">
+                <p className="mt-1 text-xs text-muted-foreground">
                   You're all caught up. Check back later for updates.
                 </p>
               </div>
@@ -290,8 +290,8 @@ export function NotificationsPage() {
                 className={cn(
                   "rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all",
                   priorityTab === t.key
-                    ? "bg-primary text-white"
-                    : "bg-stone-100 text-stone-500 hover:bg-stone-200",
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground hover:bg-muted/80",
                 )}
               >
                 {t.label}
@@ -300,8 +300,8 @@ export function NotificationsPage() {
                     className={cn(
                       "ml-1.5 text-[10px]",
                       priorityTab === t.key
-                        ? "text-white/80"
-                        : "text-stone-400",
+                        ? "text-primary-foreground/80"
+                        : "text-muted-foreground",
                     )}
                   >
                     {t.count}
@@ -323,15 +323,15 @@ export function NotificationsPage() {
               ))}
             </ul>
           ) : !showAnnouncementsLoading && filteredAnnouncements.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-stone-300 py-16 text-center">
-              <div className="flex size-14 items-center justify-center rounded-2xl bg-stone-100">
-                <Megaphone className="size-6 text-stone-400" />
+            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
+              <div className="flex size-14 items-center justify-center rounded-2xl bg-muted">
+                <Megaphone className="size-6 text-muted-foreground" />
               </div>
               <div>
-                <p className="text-sm font-medium text-stone-700">
+                <p className="text-sm font-medium text-foreground">
                   No announcements
                 </p>
-                <p className="mt-1 text-xs text-stone-400">
+                <p className="mt-1 text-xs text-muted-foreground">
                   You're all caught up. Check back later for updates.
                 </p>
               </div>
@@ -347,58 +347,58 @@ export function NotificationsPage() {
                       aria-label={`${a.priority} announcement: ${a.title}`}
                       onClick={() => setSelected(a)}
                       className={cn(
-                        "group w-full cursor-pointer overflow-hidden rounded-xl border bg-white p-5 text-left transition-all hover:border-stone-300 hover:shadow-sm",
-                        a.priority === "URGENT" && "border-red-200",
-                        a.priority === "IMPORTANT" && "border-orange-200",
-                        a.priority === "NORMAL" && "border-stone-200",
+                        "group w-full cursor-pointer overflow-hidden rounded-xl border bg-card p-5 text-left transition-all hover:border-border hover:shadow-sm",
+                        a.priority === "URGENT" && "border-destructive/30",
+                        a.priority === "IMPORTANT" && "border-amber-500/30",
+                        a.priority === "NORMAL" && "border-border",
                       )}
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           {a.priority === "URGENT" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
                               <AlertTriangle className="size-3" />
                               Urgent
                             </span>
                           ) : a.priority === "IMPORTANT" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-700">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
                               <AlertCircle className="size-3" />
                               Important
                             </span>
                           ) : (
-                            <span className="text-xs font-medium text-stone-400">
+                            <span className="text-xs font-medium text-muted-foreground">
                               General
                             </span>
                           )}
                         </div>
-                        <span className="text-xs text-stone-400">
+                        <span className="text-xs text-muted-foreground">
                           {relativeTimeFromDate(a.publishDate)}
                         </span>
                       </div>
-                      <h3 className="mt-3 line-clamp-1 text-base font-semibold text-stone-900">
+                      <h3 className="mt-3 line-clamp-1 text-base font-semibold text-foreground">
                         {a.title}
                       </h3>
-                      <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-stone-500">
+                      <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
                         {a.body}
                       </p>
                       {a.requiresAction === true ? (
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           {isAnnouncementActionCompleted(a) ? (
-                            <span className="inline-flex max-w-full items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                            <span className="inline-flex max-w-full items-center rounded-full border border-emerald-200/90 bg-emerald-50/90 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/35 dark:text-emerald-200">
                               {completedAnnouncementActionHeadline(a.actionType)}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                            <span className="inline-flex items-center rounded-full border border-amber-200/90 bg-amber-50/90 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/35 dark:text-amber-200">
                               Action required
                             </span>
                           )}
                         </div>
                       ) : null}
                       <div className="mt-3 flex items-center justify-between">
-                        <span className="text-xs text-stone-400">
+                        <span className="text-xs text-muted-foreground">
                           {formatFullDate(a.publishDate)}
                         </span>
-                        <span className="flex items-center gap-1 text-xs font-medium text-[#E7AE59] group-hover:underline">
+                        <span className="flex items-center gap-1 text-xs font-medium text-primary group-hover:underline">
                           Read more
                           <ChevronRight className="size-3" />
                         </span>

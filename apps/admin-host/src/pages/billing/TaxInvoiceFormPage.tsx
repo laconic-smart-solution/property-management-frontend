@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -45,6 +46,7 @@ import {
   PenLine,
   UserRound,
 } from "lucide-react";
+import { readOrganizationIdFromCookie } from "@repo/auth-shared";
 import { PageHeader } from "@/components/shell/PageHeader";
 import {
   InvoicePreview,
@@ -59,6 +61,8 @@ import {
   normalizeLilyImageFileUrl,
   uploadLilyImageFile,
 } from "@/shared/api/lily-image-client";
+import { organizationService } from "@/shared/services/organization.service";
+import type { OrganizationDto } from "@/shared/types/organization.types";
 import { getTaxInvoiceFormDefaults } from "./tax-invoice-form.defaults";
 import {
   INVOICE_UNIT_OPTIONS,
@@ -67,10 +71,13 @@ import {
 } from "./tax-invoice-form.schema";
 import { mapTaxInvoiceDetailToFormValues } from "./tax-invoice-detail-mapper";
 import {
+  applyBookingCustomerAddressFallback,
   fetchTaxInvoicePrefill,
+  fetchTaxInvoicePrefillFromContract,
   mergeTaxInvoicePrefill,
   type TaxInvoicePrefillPayload,
 } from "./tax-invoice-prefill";
+import { mergeOrganizationSellerProfile } from "./tax-invoice-org-seller";
 import {
   computeTaxInvoiceTotals,
   lineAmount,
@@ -87,7 +94,13 @@ import {
   isReceiptDocumentTitle,
   type TaxInvoiceDocumentKind,
 } from "./tax-invoice-document-kind";
+import {
+  accordionKeyForTaxInvoiceFieldPath,
+  formatTaxInvoiceValidationIssues,
+  getFirstTaxInvoiceErrorPath,
+} from "./tax-invoice-form.validation-feedback";
 import { LilyAuthenticatedFileImage } from "./LilyAuthenticatedFileImage";
+import { TaxInvoiceValidationIssuesDialog } from "./TaxInvoiceValidationIssuesDialog";
 
 /** Lily file URLs need authenticated blob load (same as unit gallery), not raw {@code img src}. */
 function taxInvoiceBrandingRemotePreview(url: string) {
@@ -135,6 +148,9 @@ export function TaxInvoiceFormPage({
   const [editDetail, setEditDetail] = useState<TaxInvoiceDetail | null>(null);
   const [editLoadError, setEditLoadError] = useState<string | null>(null);
   const [editLoading, setEditLoading] = useState(false);
+  const [orgSellerProfile, setOrgSellerProfile] = useState<OrganizationDto | null>(
+    null,
+  );
 
   const [accordionOpen, setAccordionOpen] = useState<string[]>(() => [
     "seller",
@@ -146,6 +162,11 @@ export function TaxInvoiceFormPage({
     "signatures",
     "template",
   ]);
+  const [validationIssueDialogOpen, setValidationIssueDialogOpen] =
+    useState(false);
+  const [validationIssueLines, setValidationIssueLines] = useState<string[]>(
+    [],
+  );
 
   const draftIdFromUrl = useMemo(() => {
     const raw = searchParams.get("draftId")?.trim();
@@ -200,6 +221,31 @@ export function TaxInvoiceFormPage({
   }, [draftIdFromUrl]);
 
   useEffect(() => {
+    if (editDetail != null || draftIdFromUrl != null) {
+      setOrgSellerProfile(null);
+      return;
+    }
+    const raw = readOrganizationIdFromCookie();
+    const id = raw ? Number(raw) : NaN;
+    if (!Number.isFinite(id) || id <= 0) {
+      setOrgSellerProfile(null);
+      return;
+    }
+    let cancelled = false;
+    void organizationService
+      .getById(id)
+      .then((o) => {
+        if (!cancelled) setOrgSellerProfile(o);
+      })
+      .catch(() => {
+        if (!cancelled) setOrgSellerProfile(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [editDetail, draftIdFromUrl]);
+
+  useEffect(() => {
     const id = prefillPayload?.existingTaxInvoiceDraftId;
     if (id == null || !Number.isFinite(id) || id <= 0) {
       return;
@@ -228,10 +274,50 @@ export function TaxInvoiceFormPage({
     [searchParams],
   );
 
+  const contractPrefillId = useMemo(() => {
+    const raw = searchParams.get("contractId")?.trim();
+    if (raw && /^\d+$/.test(raw)) {
+      const n = Number(raw);
+      if (n > 0) return n;
+    }
+    if (
+      resolvedSource?.entityType === "SERVICE_CONTRACT" &&
+      resolvedSource.entityId > 0
+    ) {
+      return resolvedSource.entityId;
+    }
+    return null;
+  }, [searchParams, resolvedSource]);
+
   useEffect(() => {
     if (draftIdFromUrl != null) {
       setPrefillPayload(null);
       return;
+    }
+    if (contractPrefillId != null) {
+      let cancelled = false;
+      void (async () => {
+        try {
+          const data = await fetchTaxInvoicePrefillFromContract({
+            contractId: contractPrefillId,
+          });
+          if (!cancelled) setPrefillPayload(data);
+        } catch (e) {
+          if (!cancelled) {
+            setPrefillPayload(null);
+            showToast.error({
+              title: "Prefill failed",
+              description:
+                e instanceof Error
+                  ? e.message
+                  : "Could not load contract prefill from Lily.",
+            });
+          }
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
     }
     if (resolvedSource?.entityType !== "CUSTOMER_BOOKING") {
       setPrefillPayload(null);
@@ -264,16 +350,16 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [draftIdFromUrl, resolvedSource, searchParams]);
+  }, [draftIdFromUrl, resolvedSource, searchParams, contractPrefillId]);
 
   const entityContextKey = useMemo(
     () =>
       editDetail != null
         ? `edit:${editDetail.id}|${editDetail.templateRevision ?? ""}|${editDetail.status ?? ""}`
         : resolvedSource
-          ? `${resolvedSource.entityType}:${resolvedSource.entityId}|${searchParams.get("bookingReference")?.trim() ?? ""}`
+          ? `${resolvedSource.entityType}:${resolvedSource.entityId}|${searchParams.get("bookingReference")?.trim() ?? ""}|sc:${contractPrefillId ?? ""}`
           : `manual|${searchParams.get("bookingReference")?.trim() ?? ""}`,
-    [editDetail, resolvedSource, searchParams],
+    [editDetail, resolvedSource, searchParams, contractPrefillId],
   );
 
   const resolvedDocumentKind = useMemo((): TaxInvoiceDocumentKind => {
@@ -302,11 +388,19 @@ export function TaxInvoiceFormPage({
     const merged = prefillPayload
       ? mergeTaxInvoicePrefill(base, prefillPayload)
       : base;
-    return applyLockedDocumentTitles(merged, documentKindProp);
+    const withBookingAddress = applyBookingCustomerAddressFallback(
+      merged,
+      resolvedSource?.entityType,
+    );
+    const withOrg = orgSellerProfile
+      ? mergeOrganizationSellerProfile(withBookingAddress, orgSellerProfile)
+      : withBookingAddress;
+    return applyLockedDocumentTitles(withOrg, documentKindProp);
   }, [
     editDetail,
     entityContextKey,
     prefillPayload,
+    orgSellerProfile,
     resolvedSource,
     searchParams,
     documentKindProp,
@@ -320,7 +414,8 @@ export function TaxInvoiceFormPage({
     mode: "onBlur",
   });
 
-  const { control, setValue, getValues, handleSubmit, reset, formState } = form;
+  const { control, setValue, getValues, handleSubmit, reset, formState, setFocus } =
+    form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
 
   const formSnapshot = useWatch({ control }) as TaxInvoiceFormValues;
@@ -444,6 +539,9 @@ export function TaxInvoiceFormPage({
           shouldDirty: true,
         });
       }
+      return;
+    }
+    if (entityTypeWatch === "SERVICE_CONTRACT") {
       return;
     }
     if (entityTypeWatch === "SERVICE_OFFER") {
@@ -679,10 +777,38 @@ export function TaxInvoiceFormPage({
         }
       }
     },
-    () => {
+    (errors) => {
+      const lines = formatTaxInvoiceValidationIssues(errors);
+      const display =
+        lines.length > 0
+          ? lines
+          : [
+              "Some required fields are missing or invalid. Scroll the form and look for red messages next to each field.",
+            ];
+      setValidationIssueLines(display);
+      setValidationIssueDialogOpen(true);
+
+      const firstPath = getFirstTaxInvoiceErrorPath(errors);
+      if (firstPath) {
+        const section = accordionKeyForTaxInvoiceFieldPath(firstPath);
+        setAccordionOpen((prev) =>
+          prev.includes(section) ? prev : [...prev, section],
+        );
+        window.setTimeout(() => {
+          setFocus(firstPath);
+        }, 150);
+      }
+
       showToast.error({
-        title: "Check required fields",
-        description: "Fix the highlighted fields in the form, then try again.",
+        title: "Fix the errors in the dialog",
+        description:
+          display.length > 0
+            ? display.slice(0, 3).join("\n") +
+              (display.length > 3
+                ? `\n… +${display.length - 3} more (full list in dialog)`
+                : "")
+            : "Complete the required fields, then try again.",
+        duration: 12_000,
       });
     },
   );
@@ -784,6 +910,8 @@ export function TaxInvoiceFormPage({
     setIssueDraftId(null);
   }, []);
 
+  const invoiceFormRef = useRef<HTMLFormElement>(null);
+
   if (draftIdFromUrl != null && editLoading) {
     return (
       <div className="space-y-6">
@@ -815,41 +943,74 @@ export function TaxInvoiceFormPage({
 
   return (
     <div className="space-y-6 h-full">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeader
-          breadcrumbs={[
-            { label: "Billing & Payment" },
-            {
-              label: isEditingExisting
-                ? resolvedDocumentKind === "receipt"
-                  ? "Edit receipt"
-                  : "Edit tax invoice"
-                : resolvedDocumentKind === "receipt"
-                  ? "Create receipt"
-                  : "Create tax invoice",
-            },
-          ]}
-          title={
-            isEditingExisting
+      <PageHeader
+        breadcrumbs={[
+          { label: "Billing & Payment" },
+          {
+            label: isEditingExisting
               ? resolvedDocumentKind === "receipt"
-                ? "Edit invoice & receipt"
+                ? "Edit receipt"
                 : "Edit tax invoice"
               : resolvedDocumentKind === "receipt"
-                ? "New invoice & receipt"
-                : "New tax invoice"
-          }
-          description={
-            isEditingExisting
-              ? isIssuedInvoice
-                ? `Lily document #${editDetail.id} is issued. Use View detail for the read-only document page, or update the draft and save.`
-                : `Updating Lily document #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
-              : "Thai B2B/B2C template with a live preview. Click areas on the preview to jump to the matching fields. Save anytime as a Lily draft."
-          }
-        />
-        <Button variant="outline" asChild className="shrink-0">
-          <Link to="/billing">Back to invoices</Link>
-        </Button>
-      </div>
+                ? "Create receipt"
+                : "Create tax invoice",
+          },
+        ]}
+        title={
+          isEditingExisting
+            ? resolvedDocumentKind === "receipt"
+              ? "Edit invoice & receipt"
+              : "Edit tax invoice"
+            : resolvedDocumentKind === "receipt"
+              ? "New invoice & receipt"
+              : "New tax invoice"
+        }
+        description={
+          isEditingExisting
+            ? isIssuedInvoice
+              ? `Lily document #${editDetail.id} is issued. Use View detail for the read-only document page, or update the draft and save.`
+              : `Updating Lily document #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
+            : "Thai B2B/B2C template with a live preview. Click areas on the preview to jump to the matching fields. Save anytime as a Lily draft."
+        }
+        actions={
+          <>
+            <Button variant="outline" asChild className="shrink-0">
+              <Link to="/billing">Back to invoices</Link>
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="shrink-0"
+              disabled={savingDraft}
+              onClick={() => void onSaveDraft()}
+            >
+              {savingDraft
+                ? "Saving…"
+                : savedDraftId
+                  ? "Update draft"
+                  : "Save draft"}
+            </Button>
+            {isIssuedInvoice && taxInvoiceDetailHref ? (
+              <Button
+                type="button"
+                asChild
+                className="shrink-0 bg-[#D49A42] text-white hover:bg-[#b8822f]"
+              >
+                <Link to={taxInvoiceDetailHref}>View detail</Link>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                disabled={submitDisabled}
+                className="shrink-0 bg-[#D49A42] text-white hover:bg-[#b8822f]"
+                onClick={() => invoiceFormRef.current?.requestSubmit()}
+              >
+                {formState.isSubmitting ? "Saving draft…" : "Review & issue"}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {editDetail ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
@@ -891,6 +1052,12 @@ export function TaxInvoiceFormPage({
               {" "}
               — customer and lines can be pre-filled from Lily when available.
             </span>
+          ) : resolvedSource.entityType === "SERVICE_CONTRACT" ? (
+            <span className="text-amber-900/90">
+              {" "}
+              — line items and parties are pre-filled from the service contract
+              when available.
+            </span>
           ) : (
             <span className="text-amber-900/90">
               {" "}
@@ -918,7 +1085,12 @@ export function TaxInvoiceFormPage({
       <div className="grid gap-6 xl:grid-cols-[minmax(260px,360px)_minmax(0,1fr)] xl:items-start xl:gap-8">
         <ScrollArea className="h-[calc(100vh-6.5rem)]">
           <Form {...form}>
-            <form className="space-y-6" onSubmit={handleFormSubmit} noValidate>
+            <form
+              ref={invoiceFormRef}
+              className="space-y-6"
+              onSubmit={handleFormSubmit}
+              noValidate
+            >
               <Accordion
                 type="multiple"
                 value={accordionOpen}
@@ -1134,7 +1306,6 @@ export function TaxInvoiceFormPage({
                           label="Customer tax ID"
                           // description="13 digits, Thai Revenue Department format."
                           placeholder="0105567015789"
-                          required
                         />
                         <FormTextInput
                           form={form}
@@ -1453,7 +1624,7 @@ export function TaxInvoiceFormPage({
                                     label="Unit price (THB)"
                                     placeholder="0.00"
                                     required
-                                    min={0}
+                                    allowNegative
                                   />
                                   <div>
                                     <p className="text-sm font-medium text-stone-800">
@@ -1966,6 +2137,12 @@ export function TaxInvoiceFormPage({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <TaxInvoiceValidationIssuesDialog
+        open={validationIssueDialogOpen}
+        onOpenChange={setValidationIssueDialogOpen}
+        lines={validationIssueLines}
+      />
     </div>
   );
 }

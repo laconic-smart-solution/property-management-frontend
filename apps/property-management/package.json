@@ -21,6 +21,7 @@
     "@repo/document-manager": "workspace:*",
     "@repo/hooks": "workspace:*",
     "@repo/ui": "workspace:*",
+    "@repo/utils": "workspace:*",
     "@tanstack/react-query": "^5.96.2",
     "axios": "^1.14.0",
     "clsx": "^2.1.1",

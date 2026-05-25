@@ -41,14 +41,14 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
           "flex shrink-0 items-center gap-2 border-b border-stone-800 px-3 py-3",
           collapsed ? "justify-center px-2" : "min-w-0",
         )}
-        title={collapsed ? "PropManager" : undefined}
+        title={collapsed ? "Ai PMS" : undefined}
       >
         <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground shadow-sm">
           P
         </div>
         {!collapsed ? (
           <span className="min-w-0 truncate font-semibold tracking-tight text-stone-100">
-            PropManager
+            Ai PMS
           </span>
         ) : null}
       </div>

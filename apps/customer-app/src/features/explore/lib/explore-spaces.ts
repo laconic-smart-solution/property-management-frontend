@@ -7,6 +7,7 @@ import type {
   PrtyUnitTypeDto,
 } from "@property-management/shared/types/prty-api.types";
 import { loadCustomerExploreCatalogRelations } from "@customer-app/features/explore/lib/customer-explore-catalog-load";
+import { exploreListedHourlyThb } from "@customer-app/features/explore/lib/explore-price-rounding";
 import { prtyBuildingService } from "@property-management/shared/services/prty-building.service";
 import { prtyCityService } from "@property-management/shared/services/prty-city.service";
 import { prtyFloorService } from "@property-management/shared/services/prty-floor.service";
@@ -16,8 +17,10 @@ import { prtyUnitService } from "@property-management/shared/services/prty-unit.
 
 export type ExploreSpace = {
   id: string;
-  /** From unit flags: bookable hourly booking vs rentable lease-style. */
+  /** Legacy primary label; listing mode drives browse UI when both flags are set. */
   usageKind: "book" | "rent";
+  bookable: boolean;
+  rentable: boolean;
   bookingUnitId: string;
   name: string;
   projectName: string;
@@ -33,6 +36,13 @@ export type ExploreSpace = {
   availability: "available" | "limited" | "unavailable";
   hourlyThb: number;
   pricePerMinute: number;
+  pricePerMonth?: number;
+  pricePerYear?: number;
+  depositPricePerDay?: number;
+  /** Set only when the unit has a configured hourly rate (not the display fallback). */
+  listedBookHourlyThb?: number;
+  /** Monthly THB for rent listings (from price per month, or yearly ÷ 12). */
+  listedRentMonthlyThb?: number;
   minimumReservationTimeHours: number;
   availableFromTime: string;
   availableToTime: string;
@@ -79,12 +89,12 @@ function mapSpace(
   const id = unit.id != null ? String(unit.id) : "";
   if (!id) return null;
   if (unit.status != null && unit.status !== "AVAILABLE") return null;
+  const bookable = unit.bookable === true;
+  const rentable = unit.rentable === true;
   const usageKind: ExploreSpace["usageKind"] =
-    unit.rentable === true ? "rent" : "book";
+    rentable && !bookable ? "rent" : "book";
   const canOperate =
-    usageKind === "rent"
-      ? unit.reservable !== false
-      : unit.bookable !== false && unit.reservable !== false;
+    (bookable || rentable) && unit.reservable !== false;
   const availability: ExploreSpace["availability"] = canOperate
     ? "available"
     : "limited";
@@ -94,9 +104,22 @@ function mapSpace(
     floor?.displayName?.trim() ||
     (floor?.floorNumber != null ? `Floor ${floor.floorNumber}` : "Floor");
   const hourlyThb = hourlyThbFromUnit(unit);
-  const pricePerMinute = Number(
-    (unit.pricePerMinute ?? Math.max(1, hourlyThb / 60)).toFixed(2),
-  );
+  const listedBookHourlyThb =
+    unit.pricePerMinute != null && unit.pricePerMinute > 0
+      ? exploreListedHourlyThb(unit.pricePerMinute)
+      : undefined;
+  const listedRentMonthlyThb =
+    unit.pricePerMonth != null && unit.pricePerMonth > 0
+      ? unit.pricePerMonth
+      : unit.pricePerYear != null && unit.pricePerYear > 0
+        ? Math.round((unit.pricePerYear / 12) * 100) / 100
+        : undefined;
+  const pricePerMinute =
+    unit.pricePerMinute != null &&
+    Number.isFinite(unit.pricePerMinute) &&
+    unit.pricePerMinute > 0
+      ? unit.pricePerMinute
+      : Math.max(0, hourlyThb / 60);
   const minimumReservationTimeHoursRaw =
     unit.minimumReservationTimeHours ?? 1;
   const minimumReservationTimeHours =
@@ -121,6 +144,8 @@ function mapSpace(
   return {
     id,
     usageKind,
+    bookable,
+    rentable,
     bookingUnitId: unit.code?.trim() || id,
     name: unit.name?.trim() || unit.code?.trim() || `Unit ${id}`,
     projectName:
@@ -139,6 +164,20 @@ function mapSpace(
     availability,
     hourlyThb,
     pricePerMinute,
+    pricePerMonth:
+      unit.pricePerMonth != null && unit.pricePerMonth > 0
+        ? unit.pricePerMonth
+        : undefined,
+    pricePerYear:
+      unit.pricePerYear != null && unit.pricePerYear > 0
+        ? unit.pricePerYear
+        : undefined,
+    depositPricePerDay:
+      unit.depositPricePerDay != null && unit.depositPricePerDay > 0
+        ? unit.depositPricePerDay
+        : undefined,
+    listedBookHourlyThb,
+    listedRentMonthlyThb,
     minimumReservationTimeHours,
     availableFromTime: unit.availableFromTime ?? "09:00:00",
     availableToTime: unit.availableToTime ?? "18:00:00",

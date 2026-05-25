@@ -3,15 +3,20 @@ import {
   useCallback,
   useContext,
   useMemo,
-  useState,
   type ReactNode,
 } from "react";
-import type { MaintenanceTicket, MaintenanceTicketStatus } from "../shared/maintenance.types";
+import { useQueryClient } from "@tanstack/react-query";
+import type { MaintenanceTicketStatus } from "../shared/maintenance.types";
 import { maintenanceTicketService } from "../shared/services/maintenance-ticket.service";
 
+export const maintenanceTicketsQueryKeys = {
+  inbox: (page: number, pageSize: number, status: "ALL" | MaintenanceTicketStatus) =>
+    ["maintenance-tickets", "inbox", { page, pageSize, status }] as const,
+  summary: () => ["maintenance-tickets", "summary"] as const,
+  detail: (id: string | undefined) => ["maintenance-ticket", id] as const,
+};
+
 type MaintenanceTicketsContextValue = {
-  tickets: MaintenanceTicket[];
-  loading: boolean;
   refresh: () => Promise<void>;
   createTicket: (args: {
     entityType: "PROJECT" | "BUILDING" | "FLOOR" | "UNIT";
@@ -19,8 +24,22 @@ type MaintenanceTicketsContextValue = {
     title: string;
     description: string;
     notifyAffectedBookingIds?: number[];
+    contractId?: number;
+    feeTypeId?: number;
+    autoApprove?: boolean;
+    billCustomerOnline?: boolean;
+    customerChargeThb?: number;
+    totalMaintenanceThb?: number;
   }) => Promise<void>;
-  setTicketStatus: (id: string, status: MaintenanceTicketStatus) => Promise<void>;
+  setTicketStatus: (
+    id: string,
+    status: MaintenanceTicketStatus,
+    options?: { customerChargeThb?: number; totalMaintenanceThb?: number },
+  ) => Promise<void>;
+  proposeCharge: (
+    id: string,
+    options: { customerChargeThb: number; totalMaintenanceThb?: number },
+  ) => Promise<void>;
 };
 
 const MaintenanceTicketsContext = createContext<MaintenanceTicketsContextValue | null>(
@@ -28,18 +47,16 @@ const MaintenanceTicketsContext = createContext<MaintenanceTicketsContextValue |
 );
 
 export function MaintenanceTicketsProvider({ children }: { children: ReactNode }) {
-  const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+
+  const invalidateAll = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: ["maintenance-tickets"] });
+    await queryClient.invalidateQueries({ queryKey: ["maintenance-ticket"] });
+  }, [queryClient]);
 
   const refresh = useCallback(async () => {
-    setLoading(true);
-    try {
-      const rows = await maintenanceTicketService.pageAdmin();
-      setTickets(rows);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    await invalidateAll();
+  }, [invalidateAll]);
 
   const createTicket = useCallback(
     async (args: {
@@ -48,21 +65,45 @@ export function MaintenanceTicketsProvider({ children }: { children: ReactNode }
       title: string;
       description: string;
       notifyAffectedBookingIds?: number[];
+      contractId?: number;
+      feeTypeId?: number;
+      autoApprove?: boolean;
+      billCustomerOnline?: boolean;
+      customerChargeThb?: number;
+      totalMaintenanceThb?: number;
     }) => {
-      const created = await maintenanceTicketService.createAdmin(args);
-      setTickets((prev) => [created, ...prev]);
+      await maintenanceTicketService.createAdmin(args);
+      await invalidateAll();
     },
-    [],
+    [invalidateAll],
   );
 
-  const setTicketStatus = useCallback(async (id: string, status: MaintenanceTicketStatus) => {
-    const updated = await maintenanceTicketService.changeStatus(id, status);
-    setTickets((prev) => prev.map((ticket) => (ticket.id === id ? updated : ticket)));
-  }, []);
+  const setTicketStatus = useCallback(
+    async (
+      id: string,
+      status: MaintenanceTicketStatus,
+      options?: { customerChargeThb?: number; totalMaintenanceThb?: number },
+    ) => {
+      await maintenanceTicketService.changeStatus(id, status, options);
+      await invalidateAll();
+    },
+    [invalidateAll],
+  );
+
+  const proposeCharge = useCallback(
+    async (
+      id: string,
+      options: { customerChargeThb: number; totalMaintenanceThb?: number },
+    ) => {
+      await maintenanceTicketService.proposeCharge(id, options);
+      await invalidateAll();
+    },
+    [invalidateAll],
+  );
 
   const value = useMemo(
-    () => ({ tickets, loading, refresh, createTicket, setTicketStatus }),
-    [tickets, loading, refresh, createTicket, setTicketStatus],
+    () => ({ refresh, createTicket, setTicketStatus, proposeCharge }),
+    [refresh, createTicket, setTicketStatus, proposeCharge],
   );
 
   return (

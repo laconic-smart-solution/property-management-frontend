@@ -7,7 +7,10 @@ import {
   FormLabel,
   FormSelect,
   type FormSelectOption,
+  FormMessage,
   FormTextInput,
+  FormCheckbox,
+  Input,
   Label,
   RadioGroup,
   RadioGroupItem,
@@ -26,7 +29,6 @@ import {
 } from "@property-management/features/units/schemas/unit-form.schema";
 import {
   hourToMinutePrice,
-  minuteToHourPrice,
   minuteToHourPriceWhole,
 } from "@property-management/lib/pricing";
 import type { z } from "zod";
@@ -36,10 +38,9 @@ import type { PrtyUnitDto } from "@property-management/shared/types/prty-api.typ
 
 export const UNIT_FORM_ID = "prty-unit-form";
 
-function dtoToUsageMode(u: PrtyUnitDto): UnitFormValues["usageMode"] {
-  if (u.rentable === true) return "rentable";
-  if (u.bookable === true) return "bookable";
-  return "bookable";
+function optionalMoneyToForm(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value) || value <= 0) return "";
+  return String(value);
 }
 
 const STATUS_OPTIONS = ["AVAILABLE", "ON_HOLD", "OCCUPIED", "MAINTENANCE", "DISABLED"].map((s) => ({
@@ -90,8 +91,13 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       minimumReservationTimeHours: "",
       availableFromTime: "",
       availableToTime: "",
-      usageMode: "bookable",
+      bookable: true,
+      rentable: false,
+      pricePerMonth: "",
+      pricePerYear: "",
+      depositPricePerDay: "",
       facility: false,
+      needApproval: true,
       status: "AVAILABLE",
     },
   });
@@ -109,7 +115,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             : firstTypeId,
         capacity: String(editing.capacity ?? 0),
         totalAreaSqm: String(editing.totalAreaSqm ?? 0),
-        pricePerHour: String(minuteToHourPrice(editing.pricePerMinute)),
+        pricePerHour: String(minuteToHourPriceWhole(editing.pricePerMinute)),
         promoPricePerHour:
           editing.promoPrice != null && editing.promoPrice > 0
             ? String(minuteToHourPriceWhole(editing.promoPrice))
@@ -120,8 +126,13 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             : "",
         availableFromTime: toTimeInputValue(editing.availableFromTime),
         availableToTime: toTimeInputValue(editing.availableToTime),
-        usageMode: dtoToUsageMode(editing),
+        bookable: editing.bookable ?? false,
+        rentable: editing.rentable ?? false,
+        pricePerMonth: optionalMoneyToForm(editing.pricePerMonth),
+        pricePerYear: optionalMoneyToForm(editing.pricePerYear),
+        depositPricePerDay: optionalMoneyToForm(editing.depositPricePerDay),
         facility: editing.facility ?? false,
+        needApproval: editing.needApproval ?? true,
         status: (editing.status as UnitFormValues["status"]) ?? "AVAILABLE",
       });
       return;
@@ -137,15 +148,25 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       minimumReservationTimeHours: "",
       availableFromTime: "",
       availableToTime: "",
-      usageMode: "bookable",
+      bookable: true,
+      rentable: false,
+      pricePerMonth: "",
+      pricePerYear: "",
+      depositPricePerDay: "",
       facility: false,
+      needApproval: true,
       status: "AVAILABLE",
     });
   }, [open, editing, form, typeOptions]);
 
+  const isBookable = useWatch({ control: form.control, name: "bookable" });
+  const isRentable = useWatch({ control: form.control, name: "rentable" });
   const isFacility = useWatch({ control: form.control, name: "facility" });
   useEffect(() => {
-    if (isFacility === true) form.setValue("usageMode", "bookable");
+    if (isFacility === true) {
+      form.setValue("bookable", false);
+      form.setValue("rentable", false);
+    }
   }, [isFacility, form]);
 
   const saving = update.isPending;
@@ -170,9 +191,12 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       availableFromTime: values.availableFromTime || undefined,
       availableToTime: values.availableToTime || undefined,
       reservable: false,
-      bookable: values.facility ? false : values.usageMode === "bookable",
-      rentable: values.facility ? false : values.usageMode === "rentable",
-      needApproval: true,
+      bookable: values.facility ? false : values.bookable,
+      rentable: values.facility ? false : values.rentable,
+      pricePerMonth: values.pricePerMonth ?? null,
+      pricePerYear: values.pricePerYear ?? null,
+      depositPricePerDay: values.depositPricePerDay ?? null,
+      needApproval: values.needApproval,
       facility: values.facility,
       status: values.status,
     };
@@ -235,37 +259,6 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             required
             type="number"
           />
-          <FormTextInput
-            form={formForFields}
-            name="pricePerHour"
-            label="Price per hour"
-            required
-            type="number"
-          />
-          <FormTextInput
-            form={formForFields}
-            name="promoPricePerHour"
-            label="Promo price per hour"
-            type="number"
-          />
-          <FormTextInput
-            form={formForFields}
-            name="minimumReservationTimeHours"
-            label="Minimum reservation time (hours)"
-            type="number"
-          />
-          <FormTextInput
-            form={formForFields}
-            name="availableFromTime"
-            label="Available from"
-            type="time"
-          />
-          <FormTextInput
-            form={formForFields}
-            name="availableToTime"
-            label="Available to"
-            type="time"
-          />
           <div className="space-y-3">
             <p className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
               Options
@@ -315,46 +308,125 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
               )}
             />
             {isFacility !== true ? (
-              <FormField
-                control={formForFields.control}
-                name="usageMode"
-                render={({ field }) => (
-                  <FormItem className="space-y-2">
-                    <FormControl>
-                      <RadioGroup
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        className="flex flex-col gap-2"
-                      >
-                        <div className="flex items-center gap-2">
-                          <RadioGroupItem value="bookable" id="unit-usage-bookable" />
-                          <Label
-                            htmlFor="unit-usage-bookable"
-                            className="cursor-pointer font-normal"
-                          >
-                            Bookable
-                          </Label>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <RadioGroupItem value="rentable" id="unit-usage-rentable" />
-                          <Label
-                            htmlFor="unit-usage-rentable"
-                            className="cursor-pointer font-normal"
-                          >
-                            Rentable
-                          </Label>
-                        </div>
-                      </RadioGroup>
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
+              <div className="flex flex-col gap-2">
+                <FormCheckbox form={formForFields} name="bookable" label="Bookable" />
+                <FormCheckbox form={formForFields} name="rentable" label="Rentable" />
+              </div>
             ) : (
               <p className="text-muted-foreground text-xs">
                 Facility areas are not bookable or rentable as regular units.
               </p>
             )}
+            <FormCheckbox
+              form={formForFields}
+              name="needApproval"
+              label="Require admin approval for customer bookings"
+              description="If unchecked, bookings are approved immediately and a tax invoice is generated. Customers must have a complete billing profile (tax ID, address) or booking will fail."
+            />
           </div>
+          {isFacility !== true && isBookable === true ? (
+            <div className="space-y-3 border-t pt-4">
+              <p className="text-sm font-medium">Hourly booking</p>
+              <FormTextInput
+                form={formForFields}
+                name="pricePerHour"
+                label="Price per hour"
+                required
+                type="number"
+              />
+              <FormTextInput
+                form={formForFields}
+                name="promoPricePerHour"
+                label="Promo price per hour"
+                type="number"
+              />
+              <FormTextInput
+                form={formForFields}
+                name="minimumReservationTimeHours"
+                label="Minimum reservation time (hours)"
+                type="number"
+              />
+              <FormTextInput
+                form={formForFields}
+                name="availableFromTime"
+                label="Available from"
+                type="time"
+              />
+              <FormTextInput
+                form={formForFields}
+                name="availableToTime"
+                label="Available to"
+                type="time"
+              />
+            </div>
+          ) : null}
+          {isFacility !== true && isRentable === true ? (
+            <div className="space-y-3 border-t pt-4">
+              <p className="text-sm font-medium">Rental pricing</p>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <FormField
+                  control={formForFields.control}
+                  name="pricePerMonth"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Price per month (THB)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          placeholder="Optional"
+                          {...field}
+                          value={field.value ?? ""}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={formForFields.control}
+                  name="pricePerYear"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Price per year (THB)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          placeholder="Optional"
+                          {...field}
+                          value={field.value ?? ""}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={formForFields.control}
+                  name="depositPricePerDay"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Holding Deposit price per day (THB)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          placeholder="Optional"
+                          {...field}
+                          value={field.value ?? ""}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </div>
+          ) : null}
         </form>
       </Form>
     </AppDialog>

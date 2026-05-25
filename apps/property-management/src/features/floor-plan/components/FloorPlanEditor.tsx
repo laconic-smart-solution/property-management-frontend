@@ -1,4 +1,5 @@
 import { Button, showToast } from "@repo/ui";
+import { createRandomId } from "@repo/utils";
 import Konva from "konva";
 import { X } from "lucide-react";
 import {
@@ -60,7 +61,7 @@ const MAX_USER_ZOOM = 4;
 const ZOOM_STEP = 1.12;
 
 function newId(): string {
-  return crypto.randomUUID();
+  return createRandomId();
 }
 
 function emptyUnitData(): BlockUnitData {
@@ -73,7 +74,8 @@ function emptyUnitData(): BlockUnitData {
     minimum_reservation_time_hours: undefined,
     available_from_time: "",
     available_to_time: "",
-    booking_mode: "bookable",
+    bookable: true,
+    rentable: false,
     is_facility: false,
     need_approval: true,
     status: "AVAILABLE",
@@ -468,9 +470,10 @@ export function FloorPlanEditor({
         minimum_reservation_time_hours: ud.minimum_reservation_time_hours,
         available_from_time: ud.available_from_time,
         available_to_time: ud.available_to_time,
-        booking_mode: ud.booking_mode,
+        bookable: ud.bookable,
+        rentable: ud.rentable,
         is_facility: ud.is_facility,
-        need_approval: true,
+        need_approval: ud.need_approval,
         status: ud.status,
         existing_unit_id: serverUnitId,
         blocks: remaining.map((b) => ({
@@ -657,9 +660,13 @@ export function FloorPlanEditor({
       minimum_reservation_time_hours: ud.minimum_reservation_time_hours,
       available_from_time: ud.available_from_time,
       available_to_time: ud.available_to_time,
-      booking_mode: ud.booking_mode,
+      bookable: ud.bookable,
+      rentable: ud.rentable,
+      price_per_month: ud.price_per_month,
+      price_per_year: ud.price_per_year,
+      deposit_price_per_day: ud.deposit_price_per_day,
       is_facility: ud.is_facility,
-      need_approval: true,
+      need_approval: ud.need_approval,
       status: ud.status,
       existing_unit_id: canonicalId,
       blocks: codeBlocks.map((b) => ({

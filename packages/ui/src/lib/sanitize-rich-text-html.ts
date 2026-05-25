@@ -20,7 +20,26 @@ export function sanitizeRichTextHtml(dirty: string): string {
   }
   return DOMPurify.sanitize(dirty, {
     USE_PROFILES: { html: true },
-    ADD_TAGS: ["mark"],
-    ADD_ATTR: ["data-color"],
+    ADD_TAGS: ["mark", "img"],
+    ADD_ATTR: [
+      "data-color",
+      "src",
+      "alt",
+      "width",
+      "height",
+      "class",
+      "style",
+      "loading",
+      "data-align",
+      "data-width",
+      "data-layout-mode",
+      "data-pos-x",
+      "data-pos-y",
+      "data-z-index",
+      "data-layout-canvas-width",
+      "data-block-align",
+      "containerstyle",
+      "wrapperstyle",
+    ],
   });
 }

@@ -11,6 +11,7 @@ import {
   type ResetPasswordFormValues,
 } from "../schemas/reset-password-form.schema";
 import { useRouteOrganizationCode } from "../hooks/useRouteOrganizationCode";
+import { orgScopedAuthSegment } from "../lib/auth-path";
 
 export function ResetPasswordPage() {
   const join = useAuthJoinPath();
@@ -98,7 +99,7 @@ export function ResetPasswordPage() {
           Back to{" "}
           <Link
             className="text-primary underline underline-offset-2"
-            to={join(`/${routeOrgCode}/login`)}
+            to={join(orgScopedAuthSegment(routeOrgCode, "login"))}
           >
             Sign in
           </Link>

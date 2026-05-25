@@ -67,6 +67,32 @@ export function useSubmitCustomerBooking() {
       void qc.setQueryData(customerKeys.bookings.detail(created.id), created);
     },
     onError: (error: unknown) => {
+      if (axios.isAxiosError(error) && error.response?.status === 400) {
+        const msg = extractApiErrorMessage(error);
+        if (
+          msg.includes("Complete your billing profile") ||
+          msg.includes("taxpayer ID") ||
+          msg.includes("billing or mailing address") ||
+          msg.includes("legal name or company name")
+        ) {
+          showToast.error({
+            title: "Profile required for instant booking",
+            description: `${msg} Open Account and choose Edit profile to add your billing details.`,
+          });
+          return;
+        }
+        if (
+          msg.includes("organization") ||
+          msg.includes("Ask an admin") ||
+          msg.includes("admin to complete")
+        ) {
+          showToast.error({
+            title: "This space cannot be booked instantly",
+            description: msg,
+          });
+          return;
+        }
+      }
       if (axios.isAxiosError(error) && error.response?.status === 409) {
         showToast.error({
           title: "Booking conflict",

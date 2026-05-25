@@ -30,3 +30,5 @@ export type { LeaseAgreementPreviewScreenProps } from "./LeaseAgreementPreviewSc
 export { LeaseAgreementPreviewScreen } from "./LeaseAgreementPreviewScreen";
 
 export { parseLeaseFormJsonForPdf } from "./parse-lease-form-json";
+
+export { formatPaymentMethodsLine } from "./lease-payment-html";

@@ -15,13 +15,14 @@ import {
   Skeleton,
 } from "@repo/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   MAINT_PERM,
   PRTY_PERM_VIEW_HIERARCHY,
 } from "../lib/maint-permission-codes";
 
 export function MaintenanceUnitsPage() {
+  const navigate = useNavigate();
   const { hasPermission, isLoading: permLoading } = usePermissionAuthorization();
   const canViewUnits =
     !permLoading && hasPermission(MAINT_PERM.viewUnits);
@@ -133,10 +134,49 @@ export function MaintenanceUnitsPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((u) => (
+                {rows.map((u) => {
+                  const unitId = u.id;
+                  const canOpenUnitDetail =
+                    unitId != null && Number.isFinite(unitId) && unitId > 0;
+                  return (
                   <tr
                     key={u.id ?? `${u.code}-${u.floorId}`}
-                    className="border-b border-border/80 transition-colors hover:bg-muted/80"
+                    tabIndex={canOpenUnitDetail ? 0 : undefined}
+                    aria-label={
+                      canOpenUnitDetail
+                        ? `Open unit ${(u.code ?? "").trim() || `#${unitId}`} in Property management`
+                        : undefined
+                    }
+                    className={
+                      canOpenUnitDetail
+                        ? "cursor-pointer border-b border-border/80 transition-colors hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                        : "border-b border-border/80 transition-colors hover:bg-muted/80"
+                    }
+                    onClick={
+                      canOpenUnitDetail
+                        ? (e) => {
+                            if (!(e.target instanceof HTMLElement)) return;
+                            if (
+                              e.target.closest(
+                                "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+                              )
+                            ) {
+                              return;
+                            }
+                            navigate(`/properties/units/${unitId}`);
+                          }
+                        : undefined
+                    }
+                    onKeyDown={
+                      canOpenUnitDetail
+                        ? (e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              navigate(`/properties/units/${unitId}`);
+                            }
+                          }
+                        : undefined
+                    }
                   >
                     <td className="px-3 py-2 font-mono text-xs">{u.code ?? "—"}</td>
                     <td className="px-3 py-2">{u.name ?? "—"}</td>
@@ -147,7 +187,8 @@ export function MaintenanceUnitsPage() {
                       {u.type?.replaceAll("_", " ") ?? "—"}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

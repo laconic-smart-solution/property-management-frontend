@@ -10,3 +10,17 @@ export function joinAuthPath(prefix: string, path: string): string {
   }
   return normPrefix ? `/${normPrefix}/${normPath}` : `/${normPath}`;
 }
+
+/**
+ * Auth path segment for flat admin routes (`login`) vs customer `/:organizationCode/login`.
+ * Use with {@link joinAuthPath} via `useAuthJoinPath`'s `join` callback (pass segment only).
+ */
+export function orgScopedAuthSegment(
+  orgCode: string | undefined,
+  segment: string,
+): string {
+  const s = segment.replace(/^\/+|\/+$/g, "").trim();
+  if (!s) return "";
+  const o = orgCode?.trim();
+  return o ? `${o}/${s}` : s;
+}

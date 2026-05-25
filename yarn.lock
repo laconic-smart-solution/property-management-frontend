@@ -2335,6 +2335,7 @@ __metadata:
     "@repo/contract": "workspace:*"
     "@repo/contract-agreement": "workspace:*"
     "@repo/document-manager": "workspace:*"
+    "@repo/lease-pdf": "workspace:*"
     "@repo/maintenance-service": "workspace:*"
     "@repo/property-management": "workspace:*"
     "@repo/role-and-permission": "workspace:*"
@@ -2519,6 +2520,7 @@ __metadata:
     "@types/react": "npm:^19.0.0"
     "@types/react-dom": "npm:^19.0.0"
     axios: "npm:^1.14.0"
+    lucide-react: "npm:^0.487.0"
     react: "npm:^19.0.0"
     react-dom: "npm:^19.0.0"
     react-hook-form: "npm:^7.72.1"
@@ -2571,6 +2573,7 @@ __metadata:
     "@repo/config": "workspace:*"
     "@repo/hooks": "workspace:*"
     "@repo/ui": "workspace:*"
+    "@repo/utils": "workspace:*"
     "@tanstack/react-query": "npm:^5.96.2"
     "@types/react": "npm:^19.0.0"
     axios: "npm:^1.14.0"
@@ -2661,6 +2664,7 @@ __metadata:
     "@repo/document-manager": "workspace:*"
     "@repo/hooks": "workspace:*"
     "@repo/ui": "workspace:*"
+    "@repo/utils": "workspace:*"
     "@tanstack/react-query": "npm:^5.96.2"
     "@types/react": "npm:^19.0.0"
     "@types/react-dom": "npm:^19.0.0"
@@ -2800,7 +2804,9 @@ __metadata:
     "@repo/types": "npm:*"
     "@tiptap/core": "npm:^3.22.5"
     "@tiptap/extension-highlight": "npm:^3.22.5"
+    "@tiptap/extension-image": "npm:^3.22.5"
     "@tiptap/extension-placeholder": "npm:^3.22.5"
+    "@tiptap/extension-text-align": "npm:^3.22.5"
     "@tiptap/extension-text-style": "npm:^3.22.5"
     "@tiptap/extensions": "npm:^3.22.5"
     "@tiptap/pm": "npm:^3.22.5"
@@ -2834,7 +2840,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@repo/utils@workspace:packages/utils":
+"@repo/utils@workspace:*, @repo/utils@workspace:packages/utils":
   version: 0.0.0-use.local
   resolution: "@repo/utils@workspace:packages/utils"
   dependencies:
@@ -3386,6 +3392,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@tiptap/extension-image@npm:^3.22.5":
+  version: 3.23.4
+  resolution: "@tiptap/extension-image@npm:3.23.4"
+  peerDependencies:
+    "@tiptap/core": 3.23.4
+  checksum: 10c0/97a6820b60c05d6034cdb16a7c548ab65aad4ec897700459ddc066c207d46eb7bb6f727c1e1c4d5271b1cf49feb8e0dac1a38327c1a59a6f8b90486d50f4aa2c
+  languageName: node
+  linkType: hard
+
 "@tiptap/extension-italic@npm:^3.22.5":
   version: 3.22.5
   resolution: "@tiptap/extension-italic@npm:3.22.5"
@@ -3468,6 +3483,15 @@ __metadata:
   peerDependencies:
     "@tiptap/core": 3.22.5
   checksum: 10c0/9670f8758ccbcc9f2e1566851222bb3b684e8151be10ec95841918d747134146e47e9078cb8b1eaa014084b7e06eb91605ec850ba1eeccfa5a1c353f1e7f0767
+  languageName: node
+  linkType: hard
+
+"@tiptap/extension-text-align@npm:^3.22.5":
+  version: 3.23.4
+  resolution: "@tiptap/extension-text-align@npm:3.23.4"
+  peerDependencies:
+    "@tiptap/core": 3.23.4
+  checksum: 10c0/98494b673dcf06e1862f4dc45d613d8482a1dd498ee012235e3e79d9bc16b353e812997fbb191a603af0dc151049618438753598285e018b15ab555e4248bd3e
   languageName: node
   linkType: hard
 

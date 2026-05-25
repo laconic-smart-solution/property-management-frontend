@@ -5,6 +5,7 @@
 export type CustomerTaxInvoiceStatus =
   | "DRAFT"
   | "PENDING"
+  | "PAYMENT_PENDING"
   | "ISSUED"
   | "PAID"
   | "OVERDUE"
@@ -19,6 +20,7 @@ export type CustomerInvoiceStatus = CustomerTaxInvoiceStatus;
  */
 export const POST_ISSUE_TAX_INVOICE_STATUSES: ReadonlySet<string> = new Set([
   "PENDING",
+  "PAYMENT_PENDING",
   "ISSUED",
   "PAID",
   "OVERDUE",
@@ -51,6 +53,8 @@ export type CustomerInvoice = {
   invoiceNumber: string;
   bookingId: number;
   bookingReference: string;
+  /** Set when the tax invoice is linked to a maintenance ticket. */
+  maintenanceTicketId?: number;
   authServerUserId: string;
   unitRef: string;
   bookingDate: string;
@@ -98,6 +102,10 @@ export type CustomerPaymentReceipt = CustomerInvoice & {
   remarksLines?: string[];
   entityType?: string;
   entityId?: number;
+  /** Maintenance invoice: full job cost (THB) when split billing is recorded. */
+  maintenanceTotalThb?: number;
+  /** Management / internal share of the job (THB). */
+  adminPayThb?: number;
 };
 
 export type CustomerInvoiceCheckoutResponse = {

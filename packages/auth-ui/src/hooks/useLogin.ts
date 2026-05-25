@@ -8,6 +8,7 @@ import {
   useAuthSignInMutation,
 } from "../shared/queries/auth.query";
 import { resolvePostLoginRedirect } from "../lib/redirect";
+import { orgScopedAuthSegment } from "../lib/auth-path";
 import { useAuthStore } from "../store/auth.store";
 import { useRouteOrganizationCode } from "./useRouteOrganizationCode";
 
@@ -52,8 +53,11 @@ export function useLogin() {
         password: credentials.password,
       });
       if (!res.otpVerified) {
+        const qs = new URLSearchParams();
+        qs.set("email", res.email);
+        if (returnUrl) qs.set("returnUrl", returnUrl);
         navigate(
-          `${join(`/${routeOrgCode}/verify-otp`)}?email=${encodeURIComponent(res.email)}`,
+          `${join(orgScopedAuthSegment(routeOrgCode, "verify-otp"))}?${qs.toString()}`,
         );
         return;
       }

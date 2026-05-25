@@ -1,4 +1,5 @@
 import {
+  Checkbox,
   Input,
   Label,
   RadioGroup,
@@ -15,7 +16,6 @@ import type { MutableRefObject } from "react";
 import type {
   BlockData,
   BlockUnitData,
-  UnitBookingMode,
   UnitStatus,
 } from "../floor-plan.types";
 import { FloorPlanUnitTypeCombobox } from "./FloorPlanUnitTypeCombobox";
@@ -227,84 +227,6 @@ export function FloorPlanSelectedUnitForm({
             }
           />
         </div>
-        <div className="space-y-1">
-          <Label htmlFor="fp-price-per-hour" className="text-xs">
-            Price per hour
-          </Label>
-          <Input
-            id="fp-price-per-hour"
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            value={hourPriceDraft}
-            onChange={(e) => setHourPriceDraft(e.target.value)}
-            onBlur={() => commitHourPriceDraft()}
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="fp-promo-price-per-hour" className="text-xs">
-            Promo price per hour
-          </Label>
-          <Input
-            id="fp-promo-price-per-hour"
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="Optional"
-            value={promoHourPriceDraft}
-            onChange={(e) => setPromoHourPriceDraft(e.target.value)}
-            onBlur={() => commitPromoHourPriceDraft()}
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="fp-min-res-hours" className="text-xs">
-            Minimum reservation time (hours)
-          </Label>
-          <Input
-            id="fp-min-res-hours"
-            type="number"
-            min={0}
-            step="0.25"
-            value={form.minimum_reservation_time_hours ?? ""}
-            onChange={(e) => {
-              const raw = e.target.value;
-              updateGroupUnitData({
-                minimum_reservation_time_hours:
-                  raw === "" ? undefined : Math.max(0, Number(raw) || 0),
-              });
-            }}
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="fp-available-from" className="text-xs">
-            Available from
-          </Label>
-          <Input
-            id="fp-available-from"
-            type="time"
-            value={toTimeInputValue(form.available_from_time)}
-            onChange={(e) =>
-              updateGroupUnitData({
-                available_from_time: e.target.value,
-              })
-            }
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="fp-available-to" className="text-xs">
-            Available to
-          </Label>
-          <Input
-            id="fp-available-to"
-            type="time"
-            value={toTimeInputValue(form.available_to_time)}
-            onChange={(e) =>
-              updateGroupUnitData({
-                available_to_time: e.target.value,
-              })
-            }
-          />
-        </div>
       </div>
 
       <div className="mx-4 border-t border-stone-100" />
@@ -352,7 +274,10 @@ export function FloorPlanSelectedUnitForm({
           <RadioGroup
             value={form.is_facility ? "yes" : "no"}
             onValueChange={(value) =>
-              updateGroupUnitData({ is_facility: value === "yes" })
+              updateGroupUnitData({
+                is_facility: value === "yes",
+                ...(value === "yes" ? { bookable: false, rentable: false } : {}),
+              })
             }
             className="flex flex-row flex-wrap gap-4"
           >
@@ -377,40 +302,226 @@ export function FloorPlanSelectedUnitForm({
           </RadioGroup>
         </div>
         {!form.is_facility ? (
-          <RadioGroup
-            value={form.booking_mode}
-            onValueChange={(value) =>
-              updateGroupUnitData({
-                booking_mode: value as UnitBookingMode,
-              })
-            }
-            className="flex flex-col gap-2.5"
-          >
+          <div className="flex flex-col gap-2.5">
             <div className="flex items-center gap-2.5">
-              <RadioGroupItem value="bookable" id="fp-booking-bookable" />
+              <Checkbox
+                id="fp-bookable"
+                checked={form.bookable}
+                onCheckedChange={(v) =>
+                  updateGroupUnitData({ bookable: v === true })
+                }
+              />
               <Label
-                htmlFor="fp-booking-bookable"
+                htmlFor="fp-bookable"
                 className="cursor-pointer font-normal text-sm text-stone-700"
               >
                 Bookable
               </Label>
             </div>
             <div className="flex items-center gap-2.5">
-              <RadioGroupItem value="rentable" id="fp-booking-rentable" />
+              <Checkbox
+                id="fp-rentable"
+                checked={form.rentable}
+                onCheckedChange={(v) =>
+                  updateGroupUnitData({ rentable: v === true })
+                }
+              />
               <Label
-                htmlFor="fp-booking-rentable"
+                htmlFor="fp-rentable"
                 className="cursor-pointer font-normal text-sm text-stone-700"
               >
                 Rentable
               </Label>
             </div>
-          </RadioGroup>
+          </div>
         ) : (
           <p className="text-[11px] text-stone-500">
             Facility areas are not bookable or rentable as regular units.
           </p>
         )}
+        {!form.is_facility ? (
+          <div className="flex items-start gap-2.5 border-t border-stone-100 pt-3">
+            <Checkbox
+              id="fp-need-approval"
+              checked={form.need_approval}
+              onCheckedChange={(v) =>
+                updateGroupUnitData({ need_approval: v === true })
+              }
+              className="mt-0.5"
+            />
+            <div className="min-w-0 space-y-1">
+              <Label
+                htmlFor="fp-need-approval"
+                className="cursor-pointer text-sm font-normal text-stone-700"
+              >
+                Require admin approval for customer bookings
+              </Label>
+              <p className="text-[11px] leading-snug text-stone-500">
+                If unchecked, bookings are approved immediately and a tax invoice is generated. Customers need a
+                complete billing profile (13-digit tax ID, address) or the booking will be rejected.
+              </p>
+            </div>
+          </div>
+        ) : null}
+        {!form.is_facility && form.rentable ? (
+          <div className="space-y-3 border-t border-stone-100 pt-3">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
+              Rental pricing
+            </p>
+            <div className="grid gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="fp-price-per-month" className="text-xs">
+                  Price per month (THB)
+                </Label>
+                <Input
+                  id="fp-price-per-month"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="Optional"
+                  value={form.price_per_month ?? ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    updateGroupUnitData({
+                      price_per_month:
+                        raw === "" ? undefined : Math.max(0, Number(raw) || 0),
+                    });
+                  }}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="fp-price-per-year" className="text-xs">
+                  Price per year (THB)
+                </Label>
+                <Input
+                  id="fp-price-per-year"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="Optional"
+                  value={form.price_per_year ?? ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    updateGroupUnitData({
+                      price_per_year:
+                        raw === "" ? undefined : Math.max(0, Number(raw) || 0),
+                    });
+                  }}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="fp-deposit-per-day" className="text-xs">
+                  Holding Deposit price per day (THB)
+                </Label>
+                <Input
+                  id="fp-deposit-per-day"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="Optional"
+                  value={form.deposit_price_per_day ?? ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    updateGroupUnitData({
+                      deposit_price_per_day:
+                        raw === "" ? undefined : Math.max(0, Number(raw) || 0),
+                    });
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
+
+      {!form.is_facility && form.bookable ? (
+        <>
+          <div className="mx-4 border-t border-stone-100" />
+          <div className="space-y-3 px-4 py-4">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
+              Hourly booking
+            </p>
+            <div className="space-y-1">
+              <Label htmlFor="fp-price-per-hour" className="text-xs">
+                Price per hour
+              </Label>
+              <Input
+                id="fp-price-per-hour"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={hourPriceDraft}
+                onChange={(e) => setHourPriceDraft(e.target.value)}
+                onBlur={() => commitHourPriceDraft()}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="fp-promo-price-per-hour" className="text-xs">
+                Promo price per hour
+              </Label>
+              <Input
+                id="fp-promo-price-per-hour"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="Optional"
+                value={promoHourPriceDraft}
+                onChange={(e) => setPromoHourPriceDraft(e.target.value)}
+                onBlur={() => commitPromoHourPriceDraft()}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="fp-min-res-hours" className="text-xs">
+                Minimum reservation time (hours)
+              </Label>
+              <Input
+                id="fp-min-res-hours"
+                type="number"
+                min={0}
+                step="0.25"
+                value={form.minimum_reservation_time_hours ?? ""}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  updateGroupUnitData({
+                    minimum_reservation_time_hours:
+                      raw === "" ? undefined : Math.max(0, Number(raw) || 0),
+                  });
+                }}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="fp-available-from" className="text-xs">
+                Available from
+              </Label>
+              <Input
+                id="fp-available-from"
+                type="time"
+                value={toTimeInputValue(form.available_from_time)}
+                onChange={(e) =>
+                  updateGroupUnitData({
+                    available_from_time: e.target.value,
+                  })
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="fp-available-to" className="text-xs">
+                Available to
+              </Label>
+              <Input
+                id="fp-available-to"
+                type="time"
+                value={toTimeInputValue(form.available_to_time)}
+                onChange={(e) =>
+                  updateGroupUnitData({
+                    available_to_time: e.target.value,
+                  })
+                }
+              />
+            </div>
+          </div>
+        </>
+      ) : null}
 
       <div className="mx-4 border-t border-stone-100" />
 

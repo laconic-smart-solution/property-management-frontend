@@ -3,7 +3,6 @@ import type {
   BlockData,
   BlockUnitData,
   LegacyUnitType,
-  UnitBookingMode,
 } from "./floor-plan.types";
 
 function toTimeInputValue(v: unknown): string | undefined {
@@ -17,13 +16,22 @@ function coerceBool(v: unknown, fallback: boolean): boolean {
   return typeof v === "boolean" ? v : fallback;
 }
 
-function coerceBookingMode(o: Record<string, unknown>): UnitBookingMode {
+function coerceBookableRentable(o: Record<string, unknown>): {
+  bookable: boolean;
+  rentable: boolean;
+} {
+  if (typeof o.bookable === "boolean" || typeof o.rentable === "boolean") {
+    return {
+      bookable: coerceBool(o.bookable, false),
+      rentable: coerceBool(o.rentable, false),
+    };
+  }
   const bm = o.booking_mode;
-  if (bm === "bookable" || bm === "rentable") return bm;
-  const rentableApi = coerceBool(o.rentable, false);
-  if (rentableApi) return "rentable";
-  if (coerceBool(o.is_bookable, false)) return "bookable";
-  return "rentable";
+  if (bm === "bookable") return { bookable: true, rentable: false };
+  if (bm === "rentable") return { bookable: false, rentable: true };
+  if (coerceBool(o.rentable, false)) return { bookable: false, rentable: true };
+  if (coerceBool(o.is_bookable, false)) return { bookable: true, rentable: false };
+  return { bookable: true, rentable: false };
 }
 
 function coerceStatus(v: unknown): BlockUnitData["status"] {
@@ -42,6 +50,13 @@ function coerceFacility(o: Record<string, unknown>): boolean {
   if (typeof o.is_facility === "boolean") return o.is_facility;
   if (typeof o.facility === "boolean") return o.facility;
   return false;
+}
+
+function coerceOptionalMoney(v: unknown): number | undefined {
+  if (v == null || v === "") return undefined;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return n;
 }
 
 /**
@@ -67,10 +82,17 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
   const available_to_time = toTimeInputValue(
     o.available_to_time ?? (o.availableToTime as string | undefined),
   );
-  const booking_mode = coerceBookingMode(o);
+  const { bookable, rentable } = coerceBookableRentable(o);
   const need_approval = coerceBool(o.need_approval, true);
   const is_facility = coerceFacility(o);
   const status = coerceStatus(o.status);
+  const price_per_month = coerceOptionalMoney(
+    o.price_per_month ?? o.pricePerMonth,
+  );
+  const price_per_year = coerceOptionalMoney(o.price_per_year ?? o.pricePerYear);
+  const deposit_price_per_day = coerceOptionalMoney(
+    o.deposit_price_per_day ?? o.depositPricePerDay,
+  );
 
   const unitTypeIdRaw = o.unitTypeId;
   let unitTypeId: number | null =
@@ -102,7 +124,11 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
       minimum_reservation_time_hours,
       available_from_time,
       available_to_time,
-      booking_mode,
+      bookable,
+      rentable,
+      price_per_month,
+      price_per_year,
+      deposit_price_per_day,
       is_facility,
       need_approval,
       status,
@@ -124,7 +150,11 @@ export function normalizeBlockUnitData(raw: unknown): BlockUnitData {
     minimum_reservation_time_hours,
     available_from_time: available_from_time ?? "",
     available_to_time: available_to_time ?? "",
-    booking_mode,
+    bookable,
+    rentable,
+    price_per_month,
+    price_per_year,
+    deposit_price_per_day,
     is_facility,
     need_approval,
     status,
@@ -141,7 +171,8 @@ function emptyNormalizedUnitData(): BlockUnitData {
     minimum_reservation_time_hours: undefined,
     available_from_time: "",
     available_to_time: "",
-    booking_mode: "bookable",
+    bookable: true,
+    rentable: false,
     is_facility: false,
     need_approval: true,
     status: "AVAILABLE",

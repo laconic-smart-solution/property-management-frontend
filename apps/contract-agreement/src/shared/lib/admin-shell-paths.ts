@@ -13,6 +13,11 @@ export function lilyServiceContractAdminDetailPath(contractId: number): string {
   return `/contracts/${contractId}`;
 }
 
+/** Edit Lily service contract (additional form answers and core fields). */
+export function lilyServiceContractAdminEditPath(contractId: number): string {
+  return `/contracts/${contractId}/edit`;
+}
+
 /** @deprecated Prefer {@link lilyServiceContractAdminDetailPath}; kept for deep links that still point at service-offer. */
 export function lilyServiceContractDetailPath(serviceOfferId: number, contractId: number): string {
   return `/service-offer/${serviceOfferId}/contracts/${contractId}`;

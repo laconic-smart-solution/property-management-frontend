@@ -1,21 +1,35 @@
-import { Calendar, Check, Clock, Copy, Hash, MapPin } from "lucide-react";
+import { Calendar, Check, Clock, Copy, Hash, MapPin, Timer } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Button } from "@repo/ui";
+import { Button, cn } from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 import {
   customerStatusLabel,
   formatBookingDateLabel,
-  formatSlotsRange,
+  formatCustomerBookingDurationLabel,
+  formatSlotHmAmPm,
+  resolveCustomerBookingTimeWindow,
+  unitMinimumReservationMinutes,
 } from "@customer-app/features/booking/lib/customer-booking-display";
+import { exploreUnitRouteId } from "@customer-app/features/booking/lib/booking-explore-unit-id";
+import { useExploreSpace } from "@customer-app/shared/queries/customer-explore.query";
 import { useMyCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
+function statusBadgeClass(confirmed: boolean): string {
+  return confirmed
+    ? "bg-emerald-500/15 text-emerald-800 ring-emerald-500/25 dark:text-emerald-300"
+    : "bg-orange-500/15 text-orange-800 ring-orange-500/25 dark:text-orange-300";
+}
 
 export function BookingConfirmationPage() {
   const { orgHref } = useCustomerOrganization();
   const { bookingId } = useParams();
   const bookingQuery = useMyCustomerBooking(bookingId);
   const booking = bookingQuery.data ?? null;
+  const { key: exploreUnitKey, enabled: exploreEnabled } = exploreUnitRouteId(booking);
+  const spaceQuery = useExploreSpace(exploreUnitKey, { enabled: exploreEnabled });
+  const space = spaceQuery.data ?? null;
   const loading = bookingQuery.isPending;
   const error = bookingQuery.isError
     ? extractApiErrorMessage(bookingQuery.error)
@@ -26,9 +40,9 @@ export function BookingConfirmationPage() {
   if (loading) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4">
-        <div className="size-12 animate-pulse rounded-full bg-stone-200" />
-        <div className="mt-6 h-5 w-48 animate-pulse rounded bg-stone-200" />
-        <div className="mt-3 h-3 w-32 animate-pulse rounded bg-stone-100" />
+        <div className="size-12 animate-pulse rounded-full bg-muted" />
+        <div className="mt-6 h-5 w-48 animate-pulse rounded bg-muted" />
+        <div className="mt-3 h-3 w-32 animate-pulse rounded bg-muted/70" />
       </div>
     );
   }
@@ -36,13 +50,13 @@ export function BookingConfirmationPage() {
   if (!booking) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 text-center">
-        <div className="flex size-14 items-center justify-center rounded-full bg-stone-100">
-          <Hash className="size-6 text-stone-400" />
+        <div className="flex size-14 items-center justify-center rounded-full bg-muted">
+          <Hash className="size-6 text-muted-foreground" />
         </div>
-        <h2 className="mt-4 text-base font-semibold text-stone-900">
+        <h2 className="mt-4 text-base font-semibold text-foreground">
           Booking not found
         </h2>
-        <p className="mt-1 text-sm text-stone-500">
+        <p className="mt-1 text-sm text-muted-foreground">
           {error ?? "We couldn't load this booking."}
         </p>
         <Button asChild className="mt-6">
@@ -53,9 +67,46 @@ export function BookingConfirmationPage() {
   }
 
   const ref = booking.booking_reference || booking.id;
-  const pending =
-    booking.status === "PENDING_APPROVAL" || booking.status === "APPROVED";
+  const awaitingManagerApproval = booking.status === "PENDING_APPROVAL";
+  const isApproved = booking.status === "APPROVED";
+  const isConfirmed = booking.status === "CONFIRMED";
+  /** Orange hero / accent until booking is confirmed (payment may still be due). */
+  const needsActionOrPayment = awaitingManagerApproval || isApproved;
   const statusLabel = customerStatusLabel(booking.status);
+
+  const scheduleWindow = resolveCustomerBookingTimeWindow(
+    booking.slots,
+    space != null
+      ? unitMinimumReservationMinutes(space.minimumReservationTimeHours)
+      : null,
+  );
+  const scheduleDurationLabel = scheduleWindow
+    ? formatCustomerBookingDurationLabel(scheduleWindow.durationMinutes)
+    : "";
+
+  const heroTitle = awaitingManagerApproval
+    ? "Booking submitted"
+    : isApproved
+      ? "Booking approved"
+      : isConfirmed
+        ? "You're all set!"
+        : "Booking update";
+
+  const heroSubtitle = awaitingManagerApproval
+    ? "Waiting for property management to approve your booking. We'll notify you soon."
+    : isApproved
+      ? "Your booking is approved. Open your booking to pay if an invoice is available. If payment is not made within 2 hours, this booking may be cancelled automatically."
+      : isConfirmed
+        ? "Your space is reserved. See you there!"
+        : "See your bookings list for the latest status.";
+
+  const footerTip = awaitingManagerApproval
+    ? "You'll receive a notification once your booking is approved."
+    : isApproved
+      ? "View my bookings for your invoice, payment link, and full schedule."
+      : isConfirmed
+        ? "A confirmation has been sent to your inbox."
+        : "Open your bookings list for the latest status.";
 
   const copyReference = async () => {
     await navigator.clipboard.writeText(String(ref));
@@ -67,30 +118,30 @@ export function BookingConfirmationPage() {
     <div className="mx-auto max-w-md px-4 py-8 sm:py-12">
       {/* Hero status section */}
       <div className="flex flex-col items-center text-center">
-        {/* Animated icon */}
         <div className="relative">
-          {/* Outer ring animation */}
           <div
-            className={`absolute inset-0 animate-ping rounded-full opacity-20 ${
-              pending ? "bg-orange-400" : "bg-[#E7AE59]"
-            }`}
+            className={cn(
+              "absolute inset-0 animate-ping rounded-full opacity-20",
+              needsActionOrPayment ? "bg-orange-400" : "bg-[#E7AE59]",
+            )}
             style={{ animationDuration: "2s", animationIterationCount: "2" }}
           />
 
-          {/* Icon circle */}
           <div
-            className={`relative flex size-20 items-center justify-center rounded-full ${
-              pending
-                ? "bg-gradient-to-br from-orange-100 to-orange-50"
-                : "bg-gradient-to-br from-[#FDF6EB] to-[#FAE8C8]"
-            }`}
+            className={cn(
+              "relative flex size-20 items-center justify-center rounded-full",
+              needsActionOrPayment
+                ? "bg-gradient-to-br from-orange-100 to-orange-50 dark:from-orange-950/50 dark:to-orange-900/30"
+                : "bg-gradient-to-br from-[#FDF6EB] to-[#FAE8C8] dark:from-[#E7AE59]/25 dark:to-[#E7AE59]/10",
+            )}
           >
             <div
-              className={`flex size-14 items-center justify-center rounded-full ${
-                pending ? "bg-orange-500" : "bg-[#E7AE59]"
-              }`}
+              className={cn(
+                "flex size-14 items-center justify-center rounded-full",
+                needsActionOrPayment ? "bg-orange-500" : "bg-[#E7AE59]",
+              )}
             >
-              {pending ? (
+              {awaitingManagerApproval ? (
                 <Clock className="size-7 text-white" strokeWidth={2.5} />
               ) : (
                 <Check className="size-8 text-white" strokeWidth={3} />
@@ -99,31 +150,28 @@ export function BookingConfirmationPage() {
           </div>
         </div>
 
-        {/* Title & message */}
-        <h1 className="mt-6 text-2xl font-bold tracking-tight text-stone-900">
-          {pending ? "Booking submitted" : "You're all set!"}
+        <h1 className="mt-6 text-2xl font-bold tracking-tight text-foreground">
+          {heroTitle}
         </h1>
-        <p className="mt-2 max-w-sm text-sm leading-relaxed text-stone-500">
-          {pending
-            ? "Waiting for property management to approve your booking. We'll notify you soon."
-            : "Your space is reserved. See you there!"}
+        <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+          {heroSubtitle}
         </p>
 
-        {/* Reference number — clickable to copy */}
         <button
-          onClick={copyReference}
-          className="mt-5 inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-600 transition-all hover:border-stone-300 hover:bg-stone-50 active:scale-95"
+          type="button"
+          onClick={() => void copyReference()}
+          className="mt-5 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground transition-all hover:border-primary/30 hover:bg-accent active:scale-95"
         >
-          <Hash className="size-3 text-stone-400" />
-          <span className="font-mono">{ref}</span>
-          <span className="h-3 w-px bg-stone-200" />
+          <Hash className="size-3 text-muted-foreground" />
+          <span className="font-mono text-foreground">{ref}</span>
+          <span className="h-3 w-px bg-border" />
           {copied ? (
-            <span className="flex items-center gap-1 text-[#8B6520]">
+            <span className="flex items-center gap-1 text-[#B07D2E] dark:text-[#E7AE59]">
               <Check className="size-3" />
               Copied
             </span>
           ) : (
-            <span className="flex items-center gap-1 text-stone-400">
+            <span className="flex items-center gap-1 text-muted-foreground">
               <Copy className="size-3" />
               Copy
             </span>
@@ -132,83 +180,97 @@ export function BookingConfirmationPage() {
       </div>
 
       {/* Booking details card */}
-      <div className="mt-8 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
-        {/* Top accent strip */}
+      <div className="mt-8 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
         <div
-          className={`h-1 w-full ${pending ? "bg-orange-400" : "bg-[#E7AE59]"}`}
+          className={cn(
+            "h-1 w-full",
+            needsActionOrPayment ? "bg-orange-400" : "bg-[#E7AE59]",
+          )}
         />
 
         <div className="space-y-4 p-5">
-          {/* Status badge */}
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
               Booking details
             </span>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-medium ${
-                pending
-                  ? "bg-orange-50 text-orange-700"
-                  : "bg-teal-50 text-teal-700"
-              }`}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-medium ring-1 ring-inset",
+                statusBadgeClass(isConfirmed),
+              )}
             >
               <span
-                className={`size-1.5 rounded-full ${
-                  pending ? "bg-orange-500" : "bg-teal-500"
-                }`}
+                className={cn(
+                  "size-1.5 rounded-full",
+                  isConfirmed ? "bg-emerald-500" : "bg-orange-500",
+                )}
               />
               {statusLabel}
             </span>
           </div>
 
           <div className="space-y-3">
-            {/* Unit */}
             <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-stone-50">
-                <MapPin className="size-4 text-stone-500" />
+              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+                <MapPin className="size-4 text-muted-foreground" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] text-stone-400">Unit</p>
-                <p className="mt-0.5 text-sm font-semibold text-stone-900">
-                  Unit {booking.unit_id}
+                <p className="text-[11px] text-muted-foreground">Unit</p>
+                <p className="mt-0.5 text-sm font-semibold text-foreground">
+                  {space?.name?.trim() || `Unit ${booking.unit_id}`}
                 </p>
               </div>
             </div>
 
-            {/* Date */}
             <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-stone-50">
-                <Calendar className="size-4 text-stone-500" />
+              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+                <Calendar className="size-4 text-muted-foreground" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] text-stone-400">Date</p>
-                <p className="mt-0.5 text-sm font-semibold text-stone-900">
+                <p className="text-[11px] text-muted-foreground">Date</p>
+                <p className="mt-0.5 text-sm font-semibold text-foreground">
                   {formatBookingDateLabel(booking.booking_date)}
                 </p>
               </div>
             </div>
 
-            {/* Time */}
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-stone-50">
-                <Clock className="size-4 text-stone-500" />
+            <div className="overflow-hidden rounded-xl border border-border bg-muted/25">
+              <div className="grid gap-0 sm:grid-cols-2 sm:divide-x sm:divide-border">
+                <div className="flex items-start gap-2.5 p-3">
+                  <Clock className="mt-0.5 size-4 shrink-0 text-primary/80" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] text-muted-foreground">Start booking time</p>
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
+                      {scheduleWindow ? formatSlotHmAmPm(scheduleWindow.startHm) : "—"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5 border-t border-border p-3 sm:border-t-0">
+                  <Timer className="mt-0.5 size-4 shrink-0 text-primary/80" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] text-muted-foreground">End booking time</p>
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
+                      {scheduleWindow ? formatSlotHmAmPm(scheduleWindow.endHm) : "—"}
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] text-stone-400">Time</p>
-                <p className="mt-0.5 text-sm font-semibold text-stone-900">
-                  {formatSlotsRange(booking.slots) || "—"}
+              {scheduleDurationLabel ? (
+                <p className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+                  <span className="font-medium text-foreground">Total duration:</span>{" "}
+                  {scheduleDurationLabel}
                 </p>
-              </div>
+              ) : null}
             </div>
           </div>
 
-          {/* Total price */}
-          <div className="mt-5 flex items-baseline justify-between border-t border-dashed border-stone-200 pt-4">
-            <span className="text-xs text-stone-500">Total amount</span>
+          <div className="mt-5 flex items-baseline justify-between border-t border-dashed border-border pt-4">
+            <span className="text-xs text-muted-foreground">Total amount</span>
             <div className="text-right">
-              <span className="text-xl font-bold text-stone-900">
+              <span className="text-xl font-bold text-foreground">
                 ฿{booking.total_price.toLocaleString()}
               </span>
-              <span className="ml-1.5 text-[11px] font-medium text-stone-400">
+              <span className="ml-1.5 text-[11px] font-medium text-muted-foreground">
                 {booking.currency_code}
               </span>
             </div>
@@ -216,7 +278,6 @@ export function BookingConfirmationPage() {
         </div>
       </div>
 
-      {/* Action buttons */}
       <div className="mt-6 space-y-2">
         <Button
           asChild
@@ -229,12 +290,7 @@ export function BookingConfirmationPage() {
         </Button>
       </div>
 
-      {/* Footer tip */}
-      <p className="mt-6 text-center text-[11px] text-stone-400">
-        {pending
-          ? "You'll receive a notification once your booking is approved."
-          : "A confirmation has been sent to your inbox."}
-      </p>
+      <p className="mt-6 text-center text-[11px] text-muted-foreground">{footerTip}</p>
     </div>
   );
 }

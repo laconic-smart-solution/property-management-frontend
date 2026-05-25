@@ -92,6 +92,18 @@ export function frmTemplatePreviewStructuralKey(body: FrmFormUpsertBody): string
   );
 }
 
+export function nextAutoFieldName(inputs: FrmFormUpsertBody["inputs"]): string {
+  let max = 0;
+  for (const inp of inputs) {
+    const m = /^field_(\d+)$/i.exec(inp.fieldName.trim());
+    if (m) {
+      const n = Number(m[1]);
+      if (Number.isFinite(n)) max = Math.max(max, n);
+    }
+  }
+  return `field_${max + 1}`;
+}
+
 export function defaultInputRow(index: number): FrmFormInputUpsert {
   return {
     inputType: "text",

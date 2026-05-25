@@ -14,7 +14,15 @@ import {
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import type { PrtyUnitTypeDto } from "@property-management/shared/types/prty-api.types";
 import { ExploreUnitImageFromStoredKey } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
+import { ExploreSpacePriceToolbar } from "@customer-app/features/explore/components/ExploreSpacePriceToolbar";
 import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
+import {
+  applyExploreSpacePriceFilters,
+  exploreSpaceListPrice,
+  isExploreSpacePriceFilterActive,
+  priceFilterSummary,
+  type ExploreSpacePriceFilter,
+} from "@customer-app/features/explore/lib/explore-space-price";
 import type {
   CustomerExploreListingMode,
   CustomerExploreUnitsScope,
@@ -73,6 +81,9 @@ export function ExploreUnitsPanel({
   const [countryId, setCountryId] = useState<number | "all">("all");
   const [cityId, setCityId] = useState<number | "all">("all");
   const [unitTypeId, setUnitTypeId] = useState<number | undefined>(undefined);
+  const [priceFilter, setPriceFilter] = useState<ExploreSpacePriceFilter>({
+    sort: "relevance",
+  });
 
   const resolvedEmptyHint =
     emptyHint ??
@@ -87,6 +98,10 @@ export function ExploreUnitsPanel({
     );
     return () => window.clearTimeout(id);
   }, [searchDraft]);
+
+  useEffect(() => {
+    setPriceFilter({ sort: "relevance", min: undefined, max: undefined });
+  }, [listingMode]);
 
   const filters = useMemo(
     () => ({
@@ -104,9 +119,14 @@ export function ExploreUnitsPanel({
     enabled: catalog.isSuccess,
   });
 
-  const spaces = useMemo(
+  const loadedSpaces = useMemo(
     () => unitsQ.data?.pages.flatMap((p) => p.spaces) ?? [],
     [unitsQ.data],
+  );
+
+  const spaces = useMemo(
+    () => applyExploreSpacePriceFilters(loadedSpaces, listingMode, priceFilter),
+    [loadedSpaces, listingMode, priceFilter],
   );
 
   const unitIds = useMemo(() => spaces.map((s) => s.id), [spaces]);
@@ -168,6 +188,12 @@ export function ExploreUnitsPanel({
     if (t) filterSummaryParts.push(t);
   }
   if (debouncedSearch) filterSummaryParts.push(`“${debouncedSearch}”`);
+  const priceSummary = priceFilterSummary(priceFilter, listingMode);
+  if (priceSummary) filterSummaryParts.push(priceSummary);
+
+  const priceFilterActive = isExploreSpacePriceFilterActive(priceFilter);
+  const hiddenByPrice =
+    priceFilterActive && loadedSpaces.length > 0 && spaces.length < loadedSpaces.length;
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,17.5rem)_1fr] lg:items-start lg:gap-10">
@@ -355,8 +381,8 @@ export function ExploreUnitsPanel({
 
       {/* ── Results ───────────────────────────────────────────── */}
       <div className="min-w-0 space-y-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
             <h2 className="text-lg font-semibold tracking-tight text-foreground">
               {listingMode === "book" ? "Bookable spaces" : "Rentable spaces"}
             </h2>
@@ -364,8 +390,14 @@ export function ExploreUnitsPanel({
               {loading
                 ? "Fetching the latest list…"
                 : spaces.length === 0
-                  ? "Try widening your search or switching mode."
-                  : `${spaces.length} shown${unitsQ.hasNextPage ? " · more below" : ""}`}
+                  ? priceFilterActive
+                    ? "No spaces match this price range — try adjusting filters or load more results."
+                    : "Try widening your search or switching mode."
+                  : `${spaces.length} shown${
+                      hiddenByPrice
+                        ? ` (${loadedSpaces.length - spaces.length} hidden by price)`
+                        : ""
+                    }${unitsQ.hasNextPage ? " · scroll for more" : ""}`}
               {!loading && filterSummaryParts.length > 0 ? (
                 <span className="mt-1 block text-[11px] text-muted-foreground/90">
                   Filters: {filterSummaryParts.join(" · ")}
@@ -373,8 +405,13 @@ export function ExploreUnitsPanel({
               ) : null}
             </p>
           </div>
+          <ExploreSpacePriceToolbar
+            listingMode={listingMode}
+            filter={priceFilter}
+            onFilterChange={setPriceFilter}
+            className="sm:shrink-0"
+          />
         </div>
-
         {loading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -455,7 +492,7 @@ export function ExploreUnitsPanel({
                     {av.label}
                   </span>
                   <span className="rounded-full bg-stone-900/75 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white backdrop-blur-sm">
-                    {u.usageKind === "rent" ? "Rent" : "Book"}
+                    {listingMode === "rent" ? "Rent" : "Book"}
                   </span>
                 </div>
 
@@ -518,13 +555,23 @@ export function ExploreUnitsPanel({
                 {/* Bottom action row */}
                 <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-3">
                   <div className="min-w-0">
-                    {listingMode === "rent" || u.usageKind === "rent" ? (
-                      <p className="text-xs font-medium text-muted-foreground">
-                        Lease · see details for terms
-                      </p>
-                    ) : u.pricePerMinute ? (
+                    {listingMode === "rent" ? (
+                      exploreSpaceListPrice(u, "rent") != null ? (
+                        <p className="text-sm font-semibold text-foreground">
+                          ฿{exploreSpaceListPrice(u, "rent")!.toLocaleString()}
+                          <span className="text-[10px] font-normal text-muted-foreground">
+                            {" "}
+                            /month
+                          </span>
+                        </p>
+                      ) : (
+                        <p className="text-xs font-medium text-muted-foreground">
+                          Lease · see details for terms
+                        </p>
+                      )
+                    ) : exploreSpaceListPrice(u, "book") != null ? (
                       <p className="text-sm font-semibold text-foreground">
-                        ฿{(u.pricePerMinute * 60).toLocaleString()}
+                        ฿{exploreSpaceListPrice(u, "book")!.toLocaleString()}
                         <span className="text-[10px] font-normal text-muted-foreground">
                           {" "}
                           /hr

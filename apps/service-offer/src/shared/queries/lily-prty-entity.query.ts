@@ -1,24 +1,44 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ServiceContractPropertyEntityType } from "@repo/contract";
 import {
+  getPrtyBuildingById,
+  getPrtyFloorById,
+  getPrtyProjectById,
+  getPrtyUnitById,
   postPrtyBuildingsPageable,
   postPrtyFloorsPageable,
   postPrtyProjectsPageable,
   postPrtyUnitsPageable,
+  type PrtyBuildingListRow,
+  type PrtyFloorListRow,
+  type PrtyProjectListRow,
+  type PrtyUnitListRow,
 } from "@service-offer/shared/api/lily-prty-api";
+
+export type PrtyContractEntityListRow =
+  | PrtyProjectListRow
+  | PrtyBuildingListRow
+  | PrtyFloorListRow
+  | PrtyUnitListRow;
 
 export const lilyPrtyEntityQueryKeys = {
   root: ["lily", "prty", "contract-entity"] as const,
+  byId: (kind: ServiceContractPropertyEntityType, id: number) =>
+    [...lilyPrtyEntityQueryKeys.root, "by-id", kind, id] as const,
   infinite: (kind: ServiceContractPropertyEntityType, search: string) =>
-    [...lilyPrtyEntityQueryKeys.root, kind, search] as const,
+    [
+      ...lilyPrtyEntityQueryKeys.root,
+      kind,
+      kind === "UNIT" ? "rentable-only" : "all",
+      search,
+    ] as const,
 };
 
 const PAGE_SIZE = 20;
 
-function filterForKind(
-  kind: ServiceContractPropertyEntityType,
-  q: string,
-): Record<string, string | undefined> {
+type ContractEntityFilter = Record<string, string | boolean | undefined>;
+
+function filterForKind(kind: ServiceContractPropertyEntityType, q: string): ContractEntityFilter {
   const t = q.trim();
   switch (kind) {
     case "PROJECT":
@@ -28,10 +48,64 @@ function filterForKind(
     case "FLOOR":
       return t ? { displayName: t } : {};
     case "UNIT":
-      return t ? { keyword: t } : {};
+      return t ? { keyword: t, rentable: true } : { rentable: true };
     default:
       return {};
   }
+}
+
+/** Resolves a saved contract `entityId` to a display row (works even when the unit is not in rentable search). */
+export function usePrtyContractEntityById(
+  kind: ServiceContractPropertyEntityType,
+  id: number | null | undefined,
+) {
+  const entityId = id != null && id > 0 ? id : null;
+  return useQuery({
+    queryKey:
+      entityId != null ? lilyPrtyEntityQueryKeys.byId(kind, entityId) : lilyPrtyEntityQueryKeys.root,
+    queryFn: async (): Promise<PrtyContractEntityListRow> => {
+      switch (kind) {
+        case "PROJECT": {
+          const d = await getPrtyProjectById(entityId!);
+          return { id: d.id, name: d.name, cityName: d.cityName };
+        }
+        case "BUILDING": {
+          const d = await getPrtyBuildingById(entityId!);
+          return {
+            id: d.id,
+            name: d.name,
+            code: d.code,
+            projectId: d.projectId,
+            projectName: d.projectName,
+          };
+        }
+        case "FLOOR": {
+          const d = await getPrtyFloorById(entityId!);
+          return {
+            id: d.id,
+            displayName: d.displayName,
+            buildingId: d.buildingId,
+            buildingCode: d.buildingCode,
+            floorNumber: d.floorNumber,
+          };
+        }
+        case "UNIT": {
+          const d = await getPrtyUnitById(entityId!);
+          return {
+            id: d.id,
+            name: d.name,
+            code: d.code,
+            floorId: d.floorId,
+            floorDisplayName: d.floorDisplayName,
+          };
+        }
+        default:
+          throw new Error(`Unsupported entity kind: ${kind}`);
+      }
+    },
+    enabled: entityId != null,
+    staleTime: 60_000,
+  });
 }
 
 export function usePrtyContractEntityInfiniteSearch(

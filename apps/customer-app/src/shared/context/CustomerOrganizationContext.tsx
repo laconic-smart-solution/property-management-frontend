@@ -9,6 +9,7 @@ import {
 import { fetchCustomerOrganizationByCode } from "@customer-app/shared/services/customer-organization.service";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 import { setCustomerOrganizationId } from "@customer-app/shared/lib/customer-org-header";
+import { customerOrganizationDisplayName } from "@customer-app/shared/lib/customer-org-brand";
 import type { CustomerOrganizationDto } from "@customer-app/shared/types/customer-organization.types";
 
 export type CustomerOrganizationContextValue = {
@@ -34,6 +35,27 @@ export function useCustomerOrganization(): CustomerOrganizationContextValue {
 /** Optional hook for components that render both inside and outside org routes (prefer requiring org routes only). */
 export function useCustomerOrganizationNullable(): CustomerOrganizationContextValue | null {
   return useContext(CustomerOrganizationContext);
+}
+
+function OrganizationDocumentTitle({
+  organization,
+  organizationCode,
+}: {
+  organization: CustomerOrganizationDto;
+  organizationCode: string;
+}) {
+  useEffect(() => {
+    const name = customerOrganizationDisplayName(
+      organization,
+      organizationCode,
+    );
+    const previous = document.title;
+    document.title = `${name} — Customer`;
+    return () => {
+      document.title = previous;
+    };
+  }, [organization.id, organization.name, organizationCode]);
+  return null;
 }
 
 /**
@@ -114,6 +136,9 @@ export function OrganizationRouteLayout() {
     );
   }
 
+  // Apply tenant header before child routes mount so first API calls are org-scoped.
+  setCustomerOrganizationId(String(orgQuery.data.id));
+
   const value: CustomerOrganizationContextValue = {
     organizationCode,
     organization: orgQuery.data,
@@ -122,6 +147,10 @@ export function OrganizationRouteLayout() {
 
   return (
     <CustomerOrganizationContext.Provider value={value}>
+      <OrganizationDocumentTitle
+        organization={orgQuery.data}
+        organizationCode={organizationCode}
+      />
       <Outlet />
     </CustomerOrganizationContext.Provider>
   );

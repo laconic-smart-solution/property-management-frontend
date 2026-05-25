@@ -1,14 +1,17 @@
+import { usePermissionAuthorization } from "@repo/admin-access";
 import { readSessionFromCookies } from "@repo/auth-shared";
 import { DocumentManager } from "@repo/document-manager";
 import { DocumentTypesManageDialog } from "@property-management/features/document-types/components/DocumentTypesManageDialog";
+import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
 import { Button, ErrorState, Skeleton } from "@repo/ui";
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import { PageHeader } from "@property-management/components/PageHeader";
 import { StatusBadge } from "@property-management/components/StatusBadge";
+import { PRTY_PERM } from "@property-management/lib/prty-permission-codes";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
-import { minuteToHourPrice, minuteToHourPriceWhole } from "@property-management/lib/pricing";
+import { minuteToHourPriceWhole } from "@property-management/lib/pricing";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
 import { usePrtyBuilding } from "@property-management/shared/queries/prty-building.query";
 import { usePrtyFloor } from "@property-management/shared/queries/prty-floor.query";
@@ -20,6 +23,18 @@ import {
 import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-type.query";
 import { UnitImageGallery } from "@property-management/features/units/components/UnitImageGallery";
 import { useState } from "react";
+
+function formatUnitUsageFlags(unit: {
+  facility?: boolean;
+  bookable?: boolean;
+  rentable?: boolean;
+}): string {
+  if (unit.facility === true) return "Facility";
+  const parts: string[] = [];
+  if (unit.bookable === true) parts.push("Bookable");
+  if (unit.rentable === true) parts.push("Rentable");
+  return parts.length > 0 ? parts.join(", ") : "—";
+}
 
 export function UnitDetailPage() {
   const navigate = useNavigate();
@@ -41,7 +56,9 @@ export function UnitDetailPage() {
   const unitQuery = usePrtyUnit(unitId);
   const unitTypesQuery = usePrtyUnitTypes();
   const deleteUnit = useDeletePrtyUnit();
+  const { hasPermission } = usePermissionAuthorization();
   const [unitToDelete, setUnitToDelete] = useState(false);
+  const [unitFormOpen, setUnitFormOpen] = useState(false);
 
   if (projectId == null || buildingId == null || floorId == null || unitId == null) {
     return (
@@ -179,14 +196,22 @@ export function UnitDetailPage() {
           </span>
         }
         actions={
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => setUnitToDelete(true)}
-          >
-            <Trash2 className="size-4" />
-            Delete Unit
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {hasPermission(PRTY_PERM.unitUpdate) ? (
+              <Button type="button" variant="outline" onClick={() => setUnitFormOpen(true)}>
+                <Pencil className="size-4" />
+                Edit unit
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setUnitToDelete(true)}
+            >
+              <Trash2 className="size-4" />
+              Delete Unit
+            </Button>
+          </div>
         }
       />
 
@@ -212,41 +237,87 @@ export function UnitDetailPage() {
           <div>
             <dt className="text-xs uppercase tracking-wide text-stone-500">Price per hour</dt>
             <dd className="text-sm font-medium text-stone-900">
-              {minuteToHourPrice(unit.pricePerMinute)}
+              {unit.bookable === true ? minuteToHourPriceWhole(unit.pricePerMinute) : "—"}
             </dd>
           </div>
+          {unit.bookable === true ? (
+            <>
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-stone-500">Promo price per hour</dt>
+                <dd className="text-sm font-medium text-stone-900">
+                  {unit.promoPrice != null && unit.promoPrice > 0
+                    ? minuteToHourPriceWhole(unit.promoPrice)
+                    : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-stone-500">Available from</dt>
+                <dd className="text-sm font-medium text-stone-900">
+                  {unit.availableFromTime ? unit.availableFromTime.slice(0, 5) : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-stone-500">Available to</dt>
+                <dd className="text-sm font-medium text-stone-900">
+                  {unit.availableToTime ? unit.availableToTime.slice(0, 5) : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs uppercase tracking-wide text-stone-500">
+                  Minimum reservation time
+                </dt>
+                <dd className="text-sm font-medium text-stone-900">
+                  {unit.minimumReservationTimeHours != null
+                    ? `${unit.minimumReservationTimeHours} hour(s)`
+                    : "—"}
+                </dd>
+              </div>
+            </>
+          ) : null}
           <div>
-            <dt className="text-xs uppercase tracking-wide text-stone-500">Promo price per hour</dt>
-            <dd className="text-sm font-medium text-stone-900">
-              {unit.promoPrice != null && unit.promoPrice > 0
-                ? minuteToHourPriceWhole(unit.promoPrice)
-                : "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-stone-500">Available from</dt>
-            <dd className="text-sm font-medium text-stone-900">
-              {unit.availableFromTime ? unit.availableFromTime.slice(0, 5) : "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-stone-500">Available to</dt>
-            <dd className="text-sm font-medium text-stone-900">
-              {unit.availableToTime ? unit.availableToTime.slice(0, 5) : "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-stone-500">
-              Minimum reservation time
-            </dt>
-            <dd className="text-sm font-medium text-stone-900">
-              {unit.minimumReservationTimeHours != null
-                ? `${unit.minimumReservationTimeHours} hour(s)`
-                : "—"}
-            </dd>
+            <dt className="text-xs uppercase tracking-wide text-stone-500">Usage</dt>
+            <dd className="text-sm font-medium text-stone-900">{formatUnitUsageFlags(unit)}</dd>
           </div>
         </dl>
       </div>
+
+      {unit.rentable === true ? (
+        <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+          <h3 className="text-sm font-semibold text-stone-900">Rental pricing</h3>
+          <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-stone-500">
+                Price per month (THB)
+              </dt>
+              <dd className="text-sm font-medium text-stone-900">
+                {unit.pricePerMonth != null && unit.pricePerMonth > 0
+                  ? unit.pricePerMonth.toLocaleString()
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-stone-500">
+                Price per year (THB)
+              </dt>
+              <dd className="text-sm font-medium text-stone-900">
+                {unit.pricePerYear != null && unit.pricePerYear > 0
+                  ? unit.pricePerYear.toLocaleString()
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-stone-500">
+                Holding deposit price per day (THB)
+              </dt>
+              <dd className="text-sm font-medium text-stone-900">
+                {unit.depositPricePerDay != null && unit.depositPricePerDay > 0
+                  ? unit.depositPricePerDay.toLocaleString()
+                  : "—"}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      ) : null}
 
       <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
         <UnitImageGallery unitId={unit.id} uploadedBy={documentUploadedBy} />
@@ -268,6 +339,13 @@ export function UnitDetailPage() {
           )}
         />
       </div>
+
+      <UnitFormDialog
+        open={unitFormOpen}
+        onOpenChange={setUnitFormOpen}
+        floorId={fl.id}
+        editing={unitFormOpen ? unit : null}
+      />
 
       <ConfirmAlertDialog
         open={unitToDelete}

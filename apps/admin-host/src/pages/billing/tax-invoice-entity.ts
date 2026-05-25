@@ -1,15 +1,27 @@
 /** Lily tax invoice polymorphic source — matches `TaxInvoiceListPageFilter.entityType`. */
-export const TAX_INVOICE_ENTITY_TYPES = ["CUSTOMER_BOOKING", "SERVICE_OFFER"] as const;
+export const TAX_INVOICE_ENTITY_TYPES = [
+  "CUSTOMER_BOOKING",
+  "SERVICE_OFFER",
+  "SERVICE_CONTRACT",
+  "MAINTENANCE_TICKET",
+] as const;
 
 export type TaxInvoiceEntityType = (typeof TAX_INVOICE_ENTITY_TYPES)[number];
 
 export function isTaxInvoiceEntityType(s: string | null | undefined): s is TaxInvoiceEntityType {
-  return s === "CUSTOMER_BOOKING" || s === "SERVICE_OFFER";
+  return (
+    s === "CUSTOMER_BOOKING" ||
+    s === "SERVICE_OFFER" ||
+    s === "SERVICE_CONTRACT" ||
+    s === "MAINTENANCE_TICKET"
+  );
 }
 
 export const TAX_INVOICE_ENTITY_TYPE_LABEL: Record<TaxInvoiceEntityType, string> = {
   CUSTOMER_BOOKING: "Customer booking",
   SERVICE_OFFER: "Service",
+  SERVICE_CONTRACT: "Service contract",
+  MAINTENANCE_TICKET: "Maintenance request",
 };
 
 export const TAX_INVOICE_ENTITY_FORM_OPTIONS: { value: TaxInvoiceEntityType; label: string }[] =
@@ -40,6 +52,12 @@ export function formatTaxInvoiceEntitySummary(
   }
   if (entityType === "CUSTOMER_BOOKING") {
     return opts?.linkedBookingReference?.trim() || `Booking #${entityId}`;
+  }
+  if (entityType === "MAINTENANCE_TICKET") {
+    return opts?.linkedBookingReference?.trim() || `Maintenance request #${entityId}`;
+  }
+  if (entityType === "SERVICE_CONTRACT") {
+    return `Contract #${entityId}`;
   }
   return `Service #${entityId}`;
 }
@@ -72,14 +90,27 @@ export function taxInvoiceEntityBadgeClass(entityType: string | null | undefined
   if (entityType === "SERVICE_OFFER") {
     return "bg-violet-50 text-violet-800 ring-1 ring-violet-200";
   }
+  if (entityType === "SERVICE_CONTRACT") {
+    return "bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200";
+  }
   if (entityType === "CUSTOMER_BOOKING") {
     return "bg-sky-50 text-sky-800 ring-1 ring-sky-200";
+  }
+  if (entityType === "MAINTENANCE_TICKET") {
+    return "bg-amber-50 text-amber-900 ring-1 ring-amber-200";
   }
   return "bg-stone-100 text-stone-700 ring-1 ring-stone-200";
 }
 
-/** Statuses that support edit in the tax-invoice wizard and list actions (edit / change status). */
+/** Statuses that support edit in the tax-invoice wizard (draft editor). */
 export function isTaxInvoiceEditableStatus(status: string | null | undefined): boolean {
   const s = (status ?? "").trim().toUpperCase();
   return s === "DRAFT" || s === "PENDING" || s === "ISSUED";
+}
+
+/** Admin may change tax invoice status from any current state (list + detail). */
+export function canAdminChangeTaxInvoiceStatus(
+  _status: string | null | undefined,
+): boolean {
+  return true;
 }

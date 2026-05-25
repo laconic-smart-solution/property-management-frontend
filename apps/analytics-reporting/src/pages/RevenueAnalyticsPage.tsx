@@ -1,10 +1,15 @@
-import { Bar, Doughnut, Line, Scatter } from "react-chartjs-2";
-import "../lib/chartjs";
+import { Wallet } from "lucide-react";
 import { ChartCard } from "../components/ChartCard";
 import { KpiCard } from "../components/KpiCard";
 import { useAnalyticsFilters } from "../components/AnalyticsShell";
+import {
+  combinedRevenueThb,
+  percentChange,
+  summaryRevenueThb,
+} from "../shared/lib/billing-analytics";
+import { formatMoneyThb } from "../shared/lib/analytics-formatters";
 import { useBookAnalyticsDashboard } from "../shared/queries/use-book-analytics-dashboard";
-import { CHART_COLORS } from "../shared/lib/analytics.constants";
+import { useTaxInvoiceSummary } from "../shared/queries/use-tax-invoice-summary";
 
 function toNumber(value: unknown, fallback = 0): number {
   const n = Number(value);
@@ -18,24 +23,51 @@ export function RevenueAnalyticsPage() {
     filters.endDate,
     filters.compareMode,
   );
-  const overview = data?.overview;
+  const billingSummary = useTaxInvoiceSummary(
+    filters.startDate,
+    filters.endDate,
+    filters.compareMode,
+  );
+
   const revenue = data?.revenue;
-  const trend = overview?.revenueTrend ?? [];
-  const totalRevenue = toNumber(revenue?.totalRevenue);
-  const totalRevenueChange = toNumber(revenue?.totalRevenueChange);
-  const avgPerUnit = toNumber(revenue?.averagePerUnit);
-  const outstanding = toNumber(revenue?.outstanding);
-  const ytdGrowth = toNumber(revenue?.ytdGrowth);
-  const revenueByProjectData = revenue?.revenueByProject ?? [];
-  const revenueScatterData = revenue?.revenueScatter ?? [];
-  const outstandingPaymentBuckets = revenue?.outstandingBuckets ?? [];
+  const bookingRevenue = toNumber(revenue?.totalRevenue);
+  const bookingRevenuePrevious =
+    filters.compareMode && revenue?.totalRevenueChange !== undefined
+      ? (() => {
+          const change = toNumber(revenue.totalRevenueChange);
+          if (change === 0) return bookingRevenue;
+          return bookingRevenue / (1 + change / 100);
+        })()
+      : 0;
+
+  const invoiceRevenue = summaryRevenueThb(billingSummary.current);
+  const prevInvoiceRevenue = summaryRevenueThb(billingSummary.previous);
+
+  const totalRevenue = combinedRevenueThb(bookingRevenue, billingSummary.current);
+  const prevTotalRevenue = combinedRevenueThb(
+    bookingRevenuePrevious,
+    billingSummary.previous,
+  );
+
+  const projectCount = Math.max(1, revenue?.revenueByProject?.length ?? 0);
+  const avgPerProperty = totalRevenue / projectCount;
+  const prevAvgPerProperty = prevTotalRevenue / projectCount;
+
+  const openInvoices =
+    (billingSummary.current?.pending ?? 0) + (billingSummary.current?.overdue ?? 0);
+  const prevOpenInvoices =
+    (billingSummary.previous?.pending ?? 0) + (billingSummary.previous?.overdue ?? 0);
+
+  const compareLabel = filters.compareMode ? "vs previous period" : undefined;
+  const loading = isLoading || billingSummary.isLoading;
+  const loadError = error ?? billingSummary.error;
 
   return (
     <div className="space-y-4 pb-8">
       <div>
         <h2 className="text-xl font-semibold text-stone-900">Revenue</h2>
         <p className="mt-0.5 text-sm text-stone-500">
-          Financial performance deep dive
+          Combined booking and tax invoice revenue · {filters.startDate} — {filters.endDate}
         </p>
       </div>
 
@@ -44,60 +76,88 @@ export function RevenueAnalyticsPage() {
           label="Total revenue"
           value={totalRevenue}
           unit="฿"
-          change={totalRevenueChange}
+          change={
+            filters.compareMode ? percentChange(totalRevenue, prevTotalRevenue) : undefined
+          }
+          changeLabel={compareLabel}
+          icon={Wallet}
         />
         <KpiCard
-          label="Avg per unit"
-          value={avgPerUnit}
+          label="Booking revenue"
+          value={bookingRevenue}
           unit="฿"
-          change={3.1}
+          change={
+            filters.compareMode
+              ? percentChange(bookingRevenue, bookingRevenuePrevious)
+              : undefined
+          }
+          changeLabel={compareLabel}
         />
         <KpiCard
-          label="Outstanding"
-          value={outstanding}
+          label="Invoice revenue"
+          value={invoiceRevenue}
           unit="฿"
-          change={-2.2}
+          change={
+            filters.compareMode ? percentChange(invoiceRevenue, prevInvoiceRevenue) : undefined
+          }
+          changeLabel={compareLabel}
         />
-        <KpiCard label="YTD growth" value={ytdGrowth} unit="%" change={4.8} />
+        <KpiCard
+          label="Avg per property"
+          value={avgPerProperty}
+          unit="฿"
+          change={
+            filters.compareMode ? percentChange(avgPerProperty, prevAvgPerProperty) : undefined
+          }
+          changeLabel={compareLabel}
+        />
       </div>
-      {isLoading ? (
-        <p className="text-xs text-stone-500">Loading analytics...</p>
-      ) : null}
-      {error ? <p className="text-xs text-red-600">{error}</p> : null}
 
-      {/* <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ChartCard
-          title="Outstanding payments breakdown"
-          subtitle="Current / 30 / 60 / 90+ days"
-        >
-          <div className="h-[260px]">
-            <Doughnut
-              data={{
-                labels: outstandingPaymentBuckets.map((item) => item.label),
-                datasets: [
-                  {
-                    data: outstandingPaymentBuckets.map((item) =>
-                      toNumber(item.value),
-                    ),
-                    backgroundColor: [
-                      CHART_COLORS.teal,
-                      CHART_COLORS.orange,
-                      CHART_COLORS.red,
-                      CHART_COLORS.stone400,
-                    ],
-                    borderWidth: 0,
-                  },
-                ],
-              }}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { position: "bottom" } },
-              }}
-            />
+      {loading ? <p className="text-xs text-stone-500">Loading revenue…</p> : null}
+      {loadError ? <p className="text-xs text-red-600">{loadError}</p> : null}
+
+      <ChartCard
+        title="Revenue breakdown"
+        subtitle="How total revenue splits between bookings and billing"
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-lg border border-stone-200 bg-stone-50/50 px-4 py-3">
+            <p className="text-xs font-medium text-stone-500">Bookings</p>
+            <p className="mt-1 text-lg font-semibold text-stone-900">
+              {formatMoneyThb(bookingRevenue)}
+            </p>
+            <p className="mt-0.5 text-[11px] text-stone-400">
+              {totalRevenue > 0
+                ? `${((bookingRevenue / totalRevenue) * 100).toFixed(0)}% of total`
+                : "—"}
+            </p>
           </div>
-        </ChartCard>
-      </div> */}
+          <div className="rounded-lg border border-[#E7AE59]/30 bg-[#FDF6EB]/50 px-4 py-3">
+            <p className="text-xs font-medium text-[#8B6520]">Tax invoices (issued + paid)</p>
+            <p className="mt-1 text-lg font-semibold text-[#8B6520]">
+              {formatMoneyThb(invoiceRevenue)}
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#8B6520]/70">
+              {totalRevenue > 0
+                ? `${((invoiceRevenue / totalRevenue) * 100).toFixed(0)}% of total`
+                : "—"}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 text-sm">
+          <span className="font-medium text-stone-800">Total</span>
+          <span className="font-semibold text-stone-900">{formatMoneyThb(totalRevenue)}</span>
+        </div>
+        {openInvoices > 0 ? (
+          <p className="mt-2 text-xs text-stone-500">
+            {openInvoices} open invoice{openInvoices === 1 ? "" : "s"} (pending + overdue) in this
+            period
+            {filters.compareMode && prevOpenInvoices !== openInvoices
+              ? ` · ${percentChange(openInvoices, prevOpenInvoices)?.toFixed(1) ?? "0"}% vs previous`
+              : ""}
+          </p>
+        ) : null}
+      </ChartCard>
     </div>
   );
 }
