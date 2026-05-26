@@ -34,9 +34,10 @@ import type {
 } from "../floor-plan.types";
 import {
   blocksInSameCodeUnit,
+  cloneBlocksSnapshot,
+  detectPendingCodeMerge,
   parseServerUnitId,
   reconcileCodeUnits,
-  unitCodeGroupKey,
 } from "../floor-plan.code-unit";
 import { normalizeEditorBlocks } from "../floor-plan.normalize";
 import { FloorPlanSelectedUnitForm } from "./FloorPlanSelectedUnitForm";
@@ -205,6 +206,12 @@ export function FloorPlanEditor({
   const [overlapFlash, setOverlapFlash] = useState<string | null>(null);
   const [saveLayoutPending, setSaveLayoutPending] = useState(false);
   const [deletePending, setDeletePending] = useState(false);
+  /** Block ids for the unit being edited — fixed until selection changes or successful save. */
+  const [editingGroupBlockIds, setEditingGroupBlockIds] = useState<string[]>([]);
+  /** Canvas snapshot when the current block was selected (discard restores this). */
+  const [blocksSnapshotBeforeEdit, setBlocksSnapshotBeforeEdit] = useState<
+    BlockData[] | null
+  >(null);
 
   const stageRef = useRef<Konva.Stage | null>(null);
   const rectRefs = useRef<Record<string, Konva.Rect | null>>({});
@@ -222,6 +229,8 @@ export function FloorPlanEditor({
   const futureRef = useRef<BlockData[][]>([]);
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
+  const blocksRef = useRef(blocks);
+  blocksRef.current = blocks;
 
   const pushHistory = useCallback(() => {
     pastRef.current.push(blocks.map((b) => ({ ...b })));
@@ -247,10 +256,25 @@ export function FloorPlanEditor({
     [blocks, selectedId],
   );
 
+  useLayoutEffect(() => {
+    if (!selectedId) {
+      setEditingGroupBlockIds([]);
+      setBlocksSnapshotBeforeEdit(null);
+      return;
+    }
+    const current = blocksRef.current;
+    const sel = current.find((b) => b.block_id === selectedId);
+    if (!sel) return;
+    const group = blocksInSameCodeUnit(sel, current);
+    setEditingGroupBlockIds(group.map((b) => b.block_id));
+    setBlocksSnapshotBeforeEdit(cloneBlocksSnapshot(current));
+  }, [selectedId]);
+
   const selectedGroupBlocks = useMemo(() => {
-    if (!selectedBlock) return [];
-    return blocksInSameCodeUnit(selectedBlock, blocks);
-  }, [blocks, selectedBlock]);
+    if (!selectedBlock || editingGroupBlockIds.length === 0) return [];
+    const idSet = new Set(editingGroupBlockIds);
+    return blocks.filter((b) => idSet.has(b.block_id));
+  }, [blocks, selectedBlock, editingGroupBlockIds]);
 
   const lockTypeAndStatus = useMemo(() => {
     if (selectedGroupBlocks.length < 2) return false;
@@ -721,28 +745,45 @@ export function FloorPlanEditor({
     }
 
     setBlocks(nextBlocks);
+    const selAfter = nextBlocks.find((b) => b.block_id === selectedId);
+    if (selAfter) {
+      const group = blocksInSameCodeUnit(selAfter, nextBlocks);
+      setEditingGroupBlockIds(group.map((b) => b.block_id));
+      setBlocksSnapshotBeforeEdit(cloneBlocksSnapshot(nextBlocks));
+    }
   }
 
   function updateGroupUnitData(patch: Partial<BlockUnitData>) {
-    if (!selectedBlock) return;
-    const key = unitCodeGroupKey(selectedBlock);
-    setBlocks((prev) => {
-      const next = prev.map((b) => {
-        if (unitCodeGroupKey(b) !== key) return b;
+    if (!selectedBlock || editingGroupBlockIds.length === 0) return;
+    const idSet = new Set(editingGroupBlockIds);
+    setBlocks((prev) =>
+      prev.map((b) => {
+        if (!idSet.has(b.block_id)) return b;
         const base = b.unit_data ?? emptyUnitData();
         return { ...b, unit_data: { ...base, ...patch } };
-      });
-      return reconcileCodeUnits(next);
-    });
+      }),
+    );
+  }
+
+  function discardUnitEdits() {
+    if (!blocksSnapshotBeforeEdit) return;
+    pushHistory();
+    const restored = blocksSnapshotBeforeEdit;
+    setBlocks(restored);
+    const sel = restored.find((b) => b.block_id === selectedId);
+    if (sel) {
+      const group = blocksInSameCodeUnit(sel, restored);
+      setEditingGroupBlockIds(group.map((b) => b.block_id));
+    }
   }
 
   function applyGroupRotation(deg: number) {
-    if (!selectedBlock) return;
+    if (!selectedBlock || editingGroupBlockIds.length === 0) return;
     const next = normalizeRotationDeg(deg);
-    const key = unitCodeGroupKey(selectedBlock);
+    const idSet = new Set(editingGroupBlockIds);
     setBlocks((prev) =>
       prev.map((b) =>
-        unitCodeGroupKey(b) === key ? { ...b, rotation: next } : b,
+        idSet.has(b.block_id) ? { ...b, rotation: next } : b,
       ),
     );
   }
@@ -855,6 +896,11 @@ export function FloorPlanEditor({
     selectedGroupBlocks[0]?.unit_data ??
     null;
   const form = ud ?? emptyUnitData();
+
+  const pendingCodeMerge = useMemo(
+    () => detectPendingCodeMerge(blocks, editingGroupBlockIds, form.code),
+    [blocks, editingGroupBlockIds, form.code],
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -1349,6 +1395,32 @@ export function FloorPlanEditor({
 
           {selectedBlock && (
             <div className="space-y-2 border-t border-stone-200 bg-white px-4 py-3">
+              {pendingCodeMerge ? (
+                <div
+                  className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-950"
+                  role="status"
+                >
+                  <p className="font-medium">Code matches another unit</p>
+                  <p className="mt-1 leading-snug text-amber-900/90">
+                    Code &quot;{pendingCodeMerge.code}&quot; is used by{" "}
+                    {pendingCodeMerge.otherLabel}
+                    {pendingCodeMerge.otherBlockCount > 1
+                      ? ` (${pendingCodeMerge.otherBlockCount} blocks)`
+                      : ""}
+                    . Units combine only when you save. Discard to undo your
+                    edits.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2 w-full border-amber-300 bg-white hover:bg-amber-100/60"
+                    onClick={discardUnitEdits}
+                  >
+                    Discard edits
+                  </Button>
+                </div>
+              ) : null}
               <Button
                 type="button"
                 variant="outline"
@@ -1370,7 +1442,7 @@ export function FloorPlanEditor({
                 }
                 onClick={() => void handleSaveUnit()}
               >
-                Save unit
+                {pendingCodeMerge ? "Save & combine units" : "Save unit"}
               </Button>
             </div>
           )}
