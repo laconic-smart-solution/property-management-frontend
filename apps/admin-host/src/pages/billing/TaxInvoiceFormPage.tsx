@@ -21,8 +21,13 @@ import {
   DialogHeader,
   DialogTitle,
   Form,
+  FormControl,
   FormDmyDateInput,
+  FormField,
   FormImageInput,
+  FormItem,
+  FormLabel,
+  FormMessage,
   FormMoneyInput,
   FormTextInput,
   FormTextarea,
@@ -47,7 +52,9 @@ import {
   UserRound,
 } from "lucide-react";
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
+import { LilyUserCombobox } from "@/features/billing/LilyUserCombobox";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { lilyUserLegalName } from "@/shared/lib/lily-user-display";
 import {
   InvoicePreview,
   type TaxInvoicePreviewNavTarget,
@@ -151,6 +158,12 @@ export function TaxInvoiceFormPage({
   const [orgSellerProfile, setOrgSellerProfile] = useState<OrganizationDto | null>(
     null,
   );
+
+  const organizationId = useMemo(() => {
+    const raw = readOrganizationIdFromCookie();
+    const n = raw ? Number(raw) : NaN;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }, []);
 
   const [accordionOpen, setAccordionOpen] = useState<string[]>(() => [
     "seller",
@@ -1277,9 +1290,12 @@ export function TaxInvoiceFormPage({
                   </AccordionTrigger>
                   <AccordionContent className="[&>div]:border-none [&>div]:px-4 [&>div]:pb-5 [&>div]:pt-1">
                     <p className="mb-6 max-w-xl text-sm text-stone-600">
-                      Legal name, tax ID, and address should match the buyer’s
-                      tax invoice / receipt registration. Use the same details
-                      as on their company affidavit or ID card.
+                      Link a Lily customer user (saved as{" "}
+                      <code className="rounded bg-stone-100 px-1 font-mono text-xs">
+                        customer_user_id
+                      </code>
+                      ), then confirm legal name, tax ID, and address match the buyer’s tax
+                      registration.
                     </p>
 
                     <section
@@ -1292,6 +1308,46 @@ export function TaxInvoiceFormPage({
                       >
                         Customer identity
                       </h4>
+                      <FormField
+                        control={control}
+                        name="customer.customerUserId"
+                        render={({ field, fieldState }) => (
+                          <FormItem>
+                            <FormLabel className="text-foreground">
+                              Customer user
+                              <span className="text-destructive"> *</span>
+                            </FormLabel>
+                            <FormControl>
+                              <LilyUserCombobox
+                                value={
+                                  typeof field.value === "number" && field.value > 0
+                                    ? field.value
+                                    : null
+                                }
+                                organizationId={organizationId}
+                                invalid={Boolean(fieldState.error)}
+                                onChange={(userId, user) => {
+                                  field.onChange(userId);
+                                  if (user) {
+                                    const legal = lilyUserLegalName(user);
+                                    if (legal) {
+                                      setValue("customer.name", legal, {
+                                        shouldDirty: true,
+                                        shouldValidate: true,
+                                      });
+                                    }
+                                  }
+                                }}
+                              />
+                            </FormControl>
+                            <p className="text-muted-foreground text-xs">
+                              Search by name, email, or @username. Prefilled bookings may
+                              already select the guest user.
+                            </p>
+                            <FormMessage className="text-xs" />
+                          </FormItem>
+                        )}
+                      />
                       <FormTextInput
                         form={form}
                         name="customer.name"

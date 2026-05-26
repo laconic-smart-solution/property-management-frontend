@@ -118,6 +118,10 @@ export {
   type RichTextWorkspacePdfPreview,
   type RichTextWorkspaceSheetProps,
 } from "./components/rich-text/RichTextWorkspaceSheet";
+export type {
+  MentionVariable,
+  MentionSuggestionItem,
+} from "./components/rich-text/mention/types";
 export { FormTextarea, type FormTextareaProps } from "./components/form/FormTextarea";
 export { FormImageInput, type FormImageInputProps } from "./components/form/FormImageInput";
 export { FormTextInput, type FormTextInputProps } from "./components/form/FormTextInput";

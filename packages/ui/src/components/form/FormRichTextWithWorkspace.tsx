@@ -9,6 +9,8 @@ import {
 import { normalizeEmptyRichHtml } from "../../lib/sanitize-rich-text-html";
 import { RichTextAnswerDisplay } from "../rich-text/RichTextAnswerDisplay";
 import { RichTextEditor } from "../rich-text/RichTextEditor";
+import { dismissActiveMentionSuggestion } from "../rich-text/mention/createMentionSuggestion";
+import type { MentionVariable } from "../rich-text/mention/types";
 import {
   RichTextWorkspaceSheet,
   type RichTextWorkspacePdfPreview,
@@ -42,6 +44,8 @@ export type FormRichTextWithWorkspaceProps<T extends FieldValues> = {
   onUploadImage?: (file: File) => Promise<string>;
   /** When set, workspace header shows “Preview PDF” (e.g. contract additional-form export). */
   workspacePdfPreview?: RichTextWorkspacePdfPreview;
+  /** @-mention variables available inside the inline editor and full-screen workspace. */
+  mentionVariables?: MentionVariable[];
 };
 
 /** Rich HTML field with compact editor and full-screen workspace sheet. */
@@ -56,6 +60,7 @@ export function FormRichTextWithWorkspace<T extends FieldValues>({
   disabled,
   onUploadImage,
   workspacePdfPreview,
+  mentionVariables,
 }: FormRichTextWithWorkspaceProps<T>) {
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
 
@@ -111,6 +116,7 @@ export function FormRichTextWithWorkspace<T extends FieldValues>({
                   placeholder={placeholder}
                   onUploadImage={onUploadImage}
                   className="mt-2"
+                  mentionVariables={workspaceOpen ? undefined : mentionVariables}
                 />
               )}
             </FormControl>
@@ -118,6 +124,9 @@ export function FormRichTextWithWorkspace<T extends FieldValues>({
             <RichTextWorkspaceSheet
               open={workspaceOpen}
               onOpenChange={(open) => {
+                if (!open) {
+                  dismissActiveMentionSuggestion();
+                }
                 if (!open && typeof field.value === "string" && field.value.trim()) {
                   field.onChange(
                     normalizeRichTextLayoutHtml(field.value, {
@@ -133,6 +142,7 @@ export function FormRichTextWithWorkspace<T extends FieldValues>({
               onUploadImage={onUploadImage}
               disabled={disabled}
               placeholder={placeholder}
+              mentionVariables={mentionVariables}
               pdfPreview={
                 workspacePdfPreview
                   ? {

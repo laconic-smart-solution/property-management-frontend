@@ -49,7 +49,7 @@ export function getTaxInvoiceFormDefaults(overrides?: {
       taxId: "",
       address: "",
       phone: "",
-      customerUserId: undefined,
+      customerUserId: 0,
     },
     document: {
       documentTitleTh: docTitles.documentTitleTh,

@@ -92,7 +92,7 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
     customerUserId:
       detail.customer?.customerUserId != null && Number.isFinite(detail.customer.customerUserId)
         ? detail.customer.customerUserId
-        : undefined,
+        : 0,
   };
 
   const docDateRaw = str(detail.document?.documentDate);

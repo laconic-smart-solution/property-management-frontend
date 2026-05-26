@@ -9,7 +9,11 @@ import { ContractImageResize } from "./contract-image-extension";
 import { useContractImageFreeDrag } from "./use-contract-image-free-drag";
 import { useContractImageLayoutDomSync } from "./use-contract-image-layout-dom-sync";
 import { RichTextImageLayoutPanel } from "./RichTextImageLayoutPanel";
-import { useCallback, useEffect, useRef, type CSSProperties } from "react";
+import { PluginKey } from "@tiptap/pm/state";
+import { ContractMention } from "./mention/ContractMentionExtension";
+import { createMentionSuggestion } from "./mention/createMentionSuggestion";
+import type { MentionVariable } from "./mention/types";
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties } from "react";
 import {
   extractImageFileFromFileList,
   extractImageFromClipboard,
@@ -60,6 +64,12 @@ export type RichTextEditorProps = {
    * page size so every pixel placed here lands on the same pixel in the printed PDF.
    */
   pageSize?: RichTextEditorPageSize;
+  /**
+   * When provided, typing `@` opens a picker offering these variables. The selected
+   * variable is inserted as a non-editable chip; the backend PDF exporter resolves
+   * the token to the live contract value at render time.
+   */
+  mentionVariables?: MentionVariable[];
 };
 
 /**
@@ -87,6 +97,27 @@ const EDITOR_STYLES = `
   .tiptap {
     position: relative;
     overflow: visible;
+  }
+  .tiptap .mention-chip {
+    display: inline;
+    vertical-align: baseline;
+    background-color: hsl(var(--primary) / 0.12);
+    color: hsl(var(--primary));
+    padding: 0 0.2em;
+    border-radius: 0.25rem;
+    border: 1px solid hsl(var(--primary) / 0.25);
+    font-weight: 500;
+    font-size: 0.92em;
+    line-height: inherit;
+    margin: 0;
+    white-space: nowrap;
+    user-select: all;
+    cursor: default;
+  }
+  .tiptap .mention-chip[data-selected="true"],
+  .tiptap .mention-chip.ProseMirror-selectednode {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 1px;
   }
   .tiptap .image-resize-wrapper,
   .tiptap [data-node-view-wrapper] {
@@ -179,6 +210,7 @@ export function RichTextEditor({
   onUploadImage,
   showToolbar = true,
   pageSize,
+  mentionVariables,
 }: RichTextEditorProps) {
   const pageCanvasWidth =
     variant === "workspace" && pageSize ? WORKSPACE_PAGE_CANVAS_WIDTHS[pageSize] : null;
@@ -188,6 +220,30 @@ export function RichTextEditor({
       : null;
   const onUploadImageRef = useRef(onUploadImage);
   onUploadImageRef.current = onUploadImage;
+
+  // Stable ref so the suggestion plugin always reads the latest list without re-creating extensions on every render.
+  const mentionVariablesRef = useRef<MentionVariable[]>(mentionVariables ?? []);
+  mentionVariablesRef.current = mentionVariables ?? [];
+  const mentionsEnabled = (mentionVariables?.length ?? 0) > 0;
+  const mentionExtension = useMemo(() => {
+    if (!mentionsEnabled) return null;
+    // Per-editor PluginKey so multiple RichTextEditor instances (e.g. inline + workspace)
+    // do not share suggestion state — otherwise both popups can appear at once.
+    const pluginKey = new PluginKey(
+      `contractMention-${Math.random().toString(36).slice(2, 10)}`,
+    );
+    return ContractMention.configure({
+      HTMLAttributes: {
+        class: "mention-chip",
+        "data-type": "mention",
+      },
+      suggestion: {
+        ...createMentionSuggestion(() => mentionVariablesRef.current),
+        pluginKey,
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mentionsEnabled]);
 
   const editorRef = useRef<Editor | null>(null);
 
@@ -263,6 +319,7 @@ export function RichTextEditor({
           showOnlyWhenEditable: true,
           showOnlyCurrent: true,
         }),
+        ...(mentionExtension ? [mentionExtension] : []),
       ],
       content: value || "",
       onUpdate: ({ editor: ed }) => {
@@ -299,7 +356,7 @@ export function RichTextEditor({
         },
       },
     },
-    [placeholder, variant, insertImageFromFile, pageCanvasWidth],
+    [placeholder, variant, insertImageFromFile, pageCanvasWidth, mentionExtension],
   );
 
   useEffect(() => {

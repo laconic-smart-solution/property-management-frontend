@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button, Input, cn } from "@repo/ui";
+import { AvailabilityFloorPlanPanel } from "../features/room-availability-floor-plan/AvailabilityFloorPlanPanel";
 import { usePrtyAvailability } from "../shared/queries/use-prty-availability";
 import type {
   AvailabilityBuildingDto,
@@ -258,54 +259,6 @@ function StatPill({
       </div>
       <p className={`mt-1 text-2xl font-semibold ${p.text}`}>{value}</p>
     </div>
-  );
-}
-
-function UnitTile({
-  unit,
-  onClick,
-  selected,
-}: {
-  unit: AvailabilityUnitDto;
-  onClick: () => void;
-  selected: boolean;
-}) {
-  const meta = STATE_META[unit.availabilityState] ?? STATE_META.AVAILABLE;
-  const aspectRatio =
-    unit.width && unit.length && unit.width > 0 && unit.length > 0
-      ? unit.width / unit.length
-      : 1;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`group relative flex flex-col justify-between rounded-lg border ${meta.bg} px-2.5 py-2 text-left transition-all hover:shadow-md focus:outline-none ${
-        selected
-          ? "border-[#E7AE59] ring-2 ring-[#E7AE59]/40"
-          : "border-stone-200 hover:border-stone-300"
-      }`}
-      style={{ minHeight: 84, aspectRatio: aspectRatio > 0.3 && aspectRatio < 4 ? aspectRatio : 1 }}
-    >
-      <div className="flex items-start justify-between gap-1">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-stone-900">
-            {unit.code || unit.name || `#${unit.unitId}`}
-          </p>
-          {unit.unitType ? (
-            <p className="truncate text-[10px] text-stone-500">{unit.unitType}</p>
-          ) : null}
-        </div>
-        <span className={`mt-0.5 size-2 rounded-full ${meta.dot}`} />
-      </div>
-      <div className="mt-1 flex items-center justify-between gap-1">
-        <span className={`text-[10px] font-medium ${meta.text}`}>{meta.label}</span>
-        {unit.bookings.length > 0 ? (
-          <span className="rounded-full bg-white/60 px-1.5 py-0.5 text-[10px] font-medium text-stone-700">
-            {unit.bookings.length} slot{unit.bookings.length === 1 ? "" : "s"}
-          </span>
-        ) : null}
-      </div>
-    </button>
   );
 }
 
@@ -795,23 +748,22 @@ export function RoomAvailabilityPage() {
 
               {/* Floor plan + calendar in one row */}
               <div className="grid grid-cols-1 gap-3 px-4 pb-4 lg:grid-cols-2">
-                {/* Floor plan */}
-                <div className="min-w-0 rounded-lg border border-stone-200 bg-stone-50/40 p-3">
+                {/* Floor plan — canvas layout from Property Management */}
+                <div className="min-w-0">
                   <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-stone-500">
                     Floor plan
                   </p>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-                    {floor.units.map((unit) => (
-                      <UnitTile
-                        key={unit.unitId}
-                        unit={unit}
-                        selected={selectedUnitId === unit.unitId}
-                        onClick={() =>
-                          setSelectedUnitId((prev) => (prev === unit.unitId ? null : unit.unitId))
-                        }
-                      />
-                    ))}
-                  </div>
+                  <AvailabilityFloorPlanPanel
+                    floorId={floor.floorId}
+                    units={floor.units}
+                    selectedUnitId={selectedUnitId}
+                    onSelectUnitId={(id) =>
+                      setSelectedUnitId((prev) => (prev === id ? null : id))
+                    }
+                  />
+                  <p className="mt-2 text-[11px] text-stone-500">
+                    Click a room on the map to see details below. Colors match the legend above.
+                  </p>
                 </div>
 
                 {/* Calendar / timeline — one horizontal scroll; page scrolls vertically */}

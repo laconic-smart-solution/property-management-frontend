@@ -62,8 +62,11 @@ const customerSchema = z.object({
   taxId: thaiTaxIdOptionalCustomer,
   address: z.string().min(1, "Address is required"),
   phone: z.string().optional(),
-  /** Lily `user.id` when the customer is a linked app user. */
-  customerUserId: z.coerce.number().int().positive().optional(),
+  /** Lily `user.id` — persisted as `customer_user_id` on the tax invoice. */
+  customerUserId: z.coerce
+    .number({ message: "Select a customer user" })
+    .int()
+    .positive({ message: "Select a customer user" }),
 });
 
 const documentSchema = z.object({

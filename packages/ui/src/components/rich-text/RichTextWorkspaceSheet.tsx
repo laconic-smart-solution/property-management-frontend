@@ -18,6 +18,11 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { RichTextEditor } from "./RichTextEditor";
+import {
+  dismissActiveMentionSuggestion,
+  isMentionSuggestionInteraction,
+} from "./mention/createMentionSuggestion";
+import type { MentionVariable } from "./mention/types";
 
 const PDF_PAGE_LAYOUT_STORAGE_KEY = "lcn.additional-form.pdf-page-layout";
 
@@ -66,10 +71,18 @@ export type RichTextWorkspaceSheetProps = {
   placeholder?: string;
   /** Optional: open inline PDF preview using backend (contract additional-form export). */
   pdfPreview?: RichTextWorkspacePdfPreview;
+  /** @-mention variables available inside the workspace editor. */
+  mentionVariables?: MentionVariable[];
 };
 
 function revokeBlobUrl(url: string | null) {
   if (url) URL.revokeObjectURL(url);
+}
+
+function preventWorkspaceCloseOnMentionMenu(event: Event) {
+  if (isMentionSuggestionInteraction(event.target)) {
+    event.preventDefault();
+  }
 }
 
 /**
@@ -85,6 +98,7 @@ export function RichTextWorkspaceSheet({
   disabled = false,
   placeholder,
   pdfPreview,
+  mentionVariables,
 }: RichTextWorkspaceSheetProps) {
   const [pdfPageLayout, setPdfPageLayout] = useState<RichTextPdfPageLayout>(() => readStoredPdfPageLayout());
   const [pdfOpen, setPdfOpen] = useState(false);
@@ -94,6 +108,7 @@ export function RichTextWorkspaceSheet({
   useEffect(() => {
     if (!open) {
       setPdfOpen(false);
+      dismissActiveMentionSuggestion();
       setPdfUrl((old) => {
         revokeBlobUrl(old);
         return null;
@@ -138,6 +153,9 @@ export function RichTextWorkspaceSheet({
         <DialogContent
           className="fixed inset-0 left-0 top-0 z-50 flex h-screen w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 shadow-none duration-200 sm:rounded-none"
           aria-describedby={undefined}
+          onPointerDownOutside={preventWorkspaceCloseOnMentionMenu}
+          onInteractOutside={preventWorkspaceCloseOnMentionMenu}
+          onFocusOutside={preventWorkspaceCloseOnMentionMenu}
         >
           <DialogTitle className="sr-only">{title}</DialogTitle>
           <DialogDescription className="sr-only">
@@ -232,16 +250,19 @@ export function RichTextWorkspaceSheet({
           ) : (
             <div className="flex min-h-0 flex-1 flex-col items-center overflow-auto bg-muted/20 p-4 sm:p-6">
               <div className="relative w-full min-w-0 flex-1 overflow-visible">
-                <RichTextEditor
-                  value={value}
-                  onChange={onChange}
-                  disabled={disabled}
-                  variant="workspace"
-                  onUploadImage={onUploadImage}
-                  placeholder={placeholder}
-                  pageSize={pdfPageLayout}
-                  className="h-full"
-                />
+                {open ? (
+                  <RichTextEditor
+                    value={value}
+                    onChange={onChange}
+                    disabled={disabled}
+                    variant="workspace"
+                    onUploadImage={onUploadImage}
+                    placeholder={placeholder}
+                    pageSize={pdfPageLayout}
+                    className="h-full"
+                    mentionVariables={mentionVariables}
+                  />
+                ) : null}
               </div>
             </div>
           )}

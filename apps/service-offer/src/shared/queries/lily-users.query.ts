@@ -1,11 +1,23 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { postLilyUsersPageable } from "@service-offer/shared/api/lily-users-api";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { getLilyUserById, postLilyUsersPageable } from "@service-offer/shared/api/lily-users-api";
 
 export const lilyUsersQueryKeys = {
   root: ["lily", "users"] as const,
   infiniteSearch: (trimmedQuery: string) =>
     [...lilyUsersQueryKeys.root, "pageable-infinite", trimmedQuery] as const,
+  byId: (id: number) => [...lilyUsersQueryKeys.root, "by-id", id] as const,
 };
+
+/** Fetch a single Lily user by id (for contract mention previews). */
+export function useLilyUserById(userId: number | null | undefined) {
+  const id = userId != null && userId > 0 ? userId : null;
+  return useQuery({
+    queryKey: id != null ? lilyUsersQueryKeys.byId(id) : [...lilyUsersQueryKeys.root, "by-id", null],
+    queryFn: () => getLilyUserById(id!),
+    enabled: id != null,
+    staleTime: 60_000,
+  });
+}
 
 const PAGE_SIZE = 20;
 

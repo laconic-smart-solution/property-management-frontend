@@ -1,5 +1,6 @@
 import {
   additionalFormDefaultValues,
+  buildContractMentionVariables,
   createContractApis,
   DynamicAdditionalFormSection,
   getFrmFormRevisionKey,
@@ -51,6 +52,8 @@ import { ContractEntityCombobox } from "@service-offer/features/contracts/Contra
 import { ContractSelectedUnitPanel } from "@service-offer/features/contracts/ContractSelectedUnitPanel";
 import { LilyUserCombobox } from "@service-offer/features/contracts/LilyUserCombobox";
 import { ServiceOffersMultiCombobox } from "@service-offer/features/contracts/ServiceOffersMultiCombobox";
+import { useLilyUserById } from "@service-offer/shared/queries/lily-users.query";
+import { usePrtyUnitDetail } from "@service-offer/shared/queries/prty-unit-detail.query";
 
 function billingCycleLabel(c: string): string {
   return c
@@ -244,6 +247,12 @@ export function ServiceOfferContractEditPage() {
   const billingCycleWatch = useWatch({ control, name: "billingCycle" });
   const entityTypeWatch = useWatch({ control, name: "entityType" });
   const entityIdWatch = useWatch({ control, name: "entityId" });
+  const customerUserIdWatch = useWatch({ control, name: "customerUserId" });
+  const startDateWatch = useWatch({ control, name: "contractStartDate" });
+  const endDateWatch = useWatch({ control, name: "contractEndDate" });
+  const invoiceDueDayWatch = useWatch({ control, name: "invoiceDueDayOfMonth" });
+  const cancellationNoticeWatch = useWatch({ control, name: "cancellationNoticePeriod" });
+  const agreedPaymentAmountWatch = useWatch({ control, name: "agreedPaymentAmountThb" });
 
   useContractPaymentTermsPrefill({
     form,
@@ -286,6 +295,62 @@ export function ServiceOfferContractEditPage() {
 
   const propertyEntityKind: ServiceContractPropertyEntityType =
     isPropertyEntityType(entityTypeWatch) ? entityTypeWatch : "PROJECT";
+
+  const linkedUnitId =
+    entityTypeWatch === "UNIT" && typeof entityIdWatch === "number" && entityIdWatch > 0
+      ? entityIdWatch
+      : null;
+  const customerUserQ = useLilyUserById(
+    typeof customerUserIdWatch === "number" && customerUserIdWatch > 0
+      ? customerUserIdWatch
+      : null,
+  );
+  const linkedUnitQ = usePrtyUnitDetail(linkedUnitId);
+  const mentionVariables = useMemo(
+    () =>
+      buildContractMentionVariables({
+        customer: customerUserQ.data
+          ? {
+              firstName: customerUserQ.data.firstName,
+              lastName: customerUserQ.data.lastName,
+              email: customerUserQ.data.email,
+              username: customerUserQ.data.username,
+            }
+          : null,
+        services: serviceOfferDetails.map((o) => ({ id: o.id, serviceName: o.serviceName })),
+        agreedPaymentAmountThb: parseAgreedPaymentAmountThb(agreedPaymentAmountWatch),
+        billingCycle: billingCycleWatch,
+        contractStartDate: typeof startDateWatch === "string" ? startDateWatch : null,
+        contractEndDate: typeof endDateWatch === "string" ? endDateWatch : null,
+        invoiceDueDayOfMonth:
+          typeof invoiceDueDayWatch === "number" ? invoiceDueDayWatch : null,
+        cancellationNoticePeriod:
+          typeof cancellationNoticeWatch === "number" ? cancellationNoticeWatch : null,
+        contractId: contractId ?? null,
+        propertyEntityType: entityTypeWatch ?? null,
+        unit: linkedUnitQ.data
+          ? {
+              name: linkedUnitQ.data.name,
+              code: linkedUnitQ.data.code,
+              pricePerMonth: linkedUnitQ.data.pricePerMonth,
+              floorDisplayName: linkedUnitQ.data.floorDisplayName,
+            }
+          : null,
+      }),
+    [
+      customerUserQ.data,
+      serviceOfferDetails,
+      agreedPaymentAmountWatch,
+      billingCycleWatch,
+      startDateWatch,
+      endDateWatch,
+      invoiceDueDayWatch,
+      cancellationNoticeWatch,
+      contractId,
+      entityTypeWatch,
+      linkedUnitQ.data,
+    ],
+  );
 
   const entityTypeSelectOptions = useMemo(
     () => [
@@ -872,9 +937,10 @@ export function ServiceOfferContractEditPage() {
               form={form}
               frmForm={frmTemplate}
               title="Additional form answers"
-              description="Save answers only with the button below, or save the whole contract at the bottom."
+              description="Save answers only with the button below, or save the whole contract at the bottom. Type @ inside any rich-text field to insert a contract variable."
               apis={apis}
               contractIdForPdfPreview={contractId ?? null}
+              mentionVariables={mentionVariables}
             />
             {additionalFormId != null && additionalFormId > 0 ? (
               <div className="mt-3">
