@@ -4,7 +4,7 @@ import { LayoutGrid } from "lucide-react";
 import { cn } from "@repo/ui";
 import type { AvailabilityUnitDto } from "@analytics-reporting/shared/types/prty-availability-api.types";
 import { prtyFloorService } from "@analytics-reporting/shared/services/prty-floor.service";
-import { AvailabilityFloorPlanSvg } from "./AvailabilityFloorPlanSvg";
+import { AvailabilityFloorPlanViewer } from "./AvailabilityFloorPlanViewer";
 import { buildAvailabilityUnitLookup } from "./lib/unit-lookup";
 import { parseFloorLayout } from "./lib/parse-floor-layout";
 
@@ -13,18 +13,25 @@ type Props = {
   units: AvailabilityUnitDto[];
   selectedUnitId: number | null;
   onSelectUnitId: (unitId: number | null) => void;
+  /** When set, units NOT in this set are dimmed on the plan (free-time filter highlight). */
+  highlightedUnitIds?: Set<number> | null;
   className?: string;
+  /** Pixel height of the floor plan viewport. */
+  height?: number;
 };
 
 /**
- * Canvas floor plan for room availability (same layout JSON as property floor detail).
+ * Canvas floor plan for room availability (same layout JSON as property floor detail),
+ * wrapped in a zoom + pan viewer.
  */
 export function AvailabilityFloorPlanPanel({
   floorId,
   units,
   selectedUnitId,
   onSelectUnitId,
+  highlightedUnitIds,
   className,
+  height = 480,
 }: Props) {
   const [layout, setLayout] = useState<LayoutJSON | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,9 +74,10 @@ export function AvailabilityFloorPlanPanel({
     return (
       <div
         className={cn(
-          "flex min-h-[280px] items-center justify-center rounded-lg border border-stone-200 bg-stone-50/60",
+          "flex items-center justify-center rounded-lg border border-stone-200 bg-stone-50/60",
           className,
         )}
+        style={{ minHeight: height, height }}
       >
         <p className="text-sm text-stone-500">Loading floor plan…</p>
       </div>
@@ -80,9 +88,10 @@ export function AvailabilityFloorPlanPanel({
     return (
       <div
         className={cn(
-          "flex min-h-[200px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-stone-300 bg-stone-50/80 p-6 text-center",
+          "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-stone-300 bg-stone-50/80 p-6 text-center",
           className,
         )}
+        style={{ minHeight: height }}
       >
         <LayoutGrid className="size-8 text-stone-300" aria-hidden />
         <p className="text-sm font-medium text-stone-700">
@@ -97,19 +106,14 @@ export function AvailabilityFloorPlanPanel({
   }
 
   return (
-    <div
-      className={cn(
-        "max-h-[min(520px,55vh)] min-h-[280px] overflow-auto rounded-lg border border-stone-200 bg-card",
-        className,
-      )}
-    >
-      <AvailabilityFloorPlanSvg
-        layout={layout}
-        unitLookup={unitLookup}
-        selectedUnitId={selectedUnitId}
-        onSelectUnitId={onSelectUnitId}
-        onBackgroundClick={() => onSelectUnitId(null)}
-      />
-    </div>
+    <AvailabilityFloorPlanViewer
+      layout={layout}
+      unitLookup={unitLookup}
+      selectedUnitId={selectedUnitId}
+      onSelectUnitId={onSelectUnitId}
+      highlightedUnitIds={highlightedUnitIds ?? null}
+      className={className}
+      minHeight={height}
+    />
   );
 }

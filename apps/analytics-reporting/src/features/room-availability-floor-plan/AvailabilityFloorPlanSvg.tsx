@@ -1,4 +1,4 @@
-import { memo, useCallback, useId, useMemo } from "react";
+import { forwardRef, memo, useCallback, useId, useMemo } from "react";
 import type { BlockData, LayoutJSON } from "@property-management/features/floor-plan/floor-plan.types";
 import { cn } from "@repo/ui";
 import type { AvailabilityUnitDto } from "@analytics-reporting/shared/types/prty-availability-api.types";
@@ -12,12 +12,22 @@ import { resolveUnitFromClusterKey } from "./lib/unit-lookup";
 
 const PIXELS_PER_METER = 30;
 
+export type ViewBoxRect = { x: number; y: number; w: number; h: number };
+
 type Props = {
   layout: LayoutJSON;
   unitLookup: Map<string, AvailabilityUnitDto>;
   selectedUnitId: number | null;
   onSelectUnitId: (unitId: number | null) => void;
   onBackgroundClick: () => void;
+  /** Optional override for SVG viewBox — used by zoom/pan wrapper. */
+  viewBox?: ViewBoxRect;
+  /** When set, units not in this set are dimmed (e.g. don't match the free-time filter). */
+  highlightedUnitIds?: Set<number> | null;
+  /** Natural canvas pixel size emitted to parent so it can fit-to-container. */
+  onNaturalSize?: (size: { w: number; h: number }) => void;
+  /** Forwarded to the root <svg>; required for drag-pan handlers. */
+  svgProps?: React.SVGProps<SVGSVGElement>;
 };
 
 const UnitCluster = memo(function UnitCluster({
@@ -28,6 +38,7 @@ const UnitCluster = memo(function UnitCluster({
   selectedUnitId,
   clusterKey,
   onSelect,
+  dimmed,
 }: {
   blocks: BlockData[];
   ppm: number;
@@ -36,6 +47,7 @@ const UnitCluster = memo(function UnitCluster({
   selectedUnitId: number | null;
   clusterKey: string | null;
   onSelect: (unitId: number | null) => void;
+  dimmed: boolean;
 }) {
   const ud = blocks[0]?.unit_data;
   const state = unit?.availabilityState ?? "AVAILABLE";
@@ -72,14 +84,17 @@ const UnitCluster = memo(function UnitCluster({
       className={cn(
         "unit-block transition-opacity duration-150",
         hasUnit && "cursor-pointer hover:opacity-90",
+        dimmed && "pointer-events-none",
       )}
+      style={dimmed ? { opacity: 0.18 } : undefined}
       role={hasUnit ? "button" : undefined}
-      tabIndex={hasUnit ? 0 : undefined}
+      tabIndex={hasUnit && !dimmed ? 0 : undefined}
       aria-label={
         hasUnit
           ? `${code || label}, ${sc.label}${unit?.bookings.length ? `, ${unit.bookings.length} booking(s)` : ""}`
           : "Non-room area"
       }
+      aria-hidden={dimmed || undefined}
       onClick={handleClick}
       onKeyDown={handleKey}
     >
@@ -89,7 +104,9 @@ const UnitCluster = memo(function UnitCluster({
         const w = b.width_m * ppm;
         const h = b.length_m * ppm;
         const stroke = isSelected ? "#E7AE59" : sc.stroke;
-        const sw = isSelected ? 2.5 : 1;
+        const sw = isSelected ? 3 : 1.25;
+        const showFullLabels = w >= 70 && h >= 44;
+        const showCodeOnly = !showFullLabels && w >= 36 && h >= 22;
         return (
           <g key={`${b.block_id}-${idx}`}>
             <rect
@@ -102,6 +119,22 @@ const UnitCluster = memo(function UnitCluster({
               stroke={hasUnit ? stroke : "#d6d3d1"}
               strokeWidth={sw}
             />
+            {/* Outer ring on selected block — easier to spot at any zoom level. */}
+            {isSelected && hasUnit && idx === 0 ? (
+              <rect
+                x={x - 3}
+                y={y - 3}
+                width={w + 6}
+                height={h + 6}
+                rx={9}
+                fill="none"
+                stroke="#E7AE59"
+                strokeWidth={1.5}
+                strokeDasharray="4 3"
+                opacity={0.85}
+                pointerEvents="none"
+              />
+            ) : null}
             {bookedOrBlocked && hasUnit ? (
               <rect
                 x={x}
@@ -114,48 +147,81 @@ const UnitCluster = memo(function UnitCluster({
                 pointerEvents="none"
               />
             ) : null}
-            {idx === 0 && ud && hasUnit ? (
+            {idx === 0 && ud && hasUnit && showFullLabels ? (
               <>
                 <text
-                  x={x + 8}
-                  y={y + 16}
-                  fontSize={11}
-                  fontWeight={600}
+                  x={x + 9}
+                  y={y + 18}
+                  fontSize={12}
+                  fontWeight={700}
                   fill={sc.text}
                   pointerEvents="none"
                 >
                   {code || `#${unit?.unitId}`}
                 </text>
                 <text
-                  x={x + 8}
-                  y={y + 30}
-                  fontSize={9}
+                  x={x + 9}
+                  y={y + 32}
+                  fontSize={10}
                   fill={sc.text}
                   opacity={0.85}
                   pointerEvents="none"
                 >
-                  {(label.length > 16 ? `${label.slice(0, 16)}…` : label) || "Room"}
+                  {(label.length > 18 ? `${label.slice(0, 18)}…` : label) || "Room"}
                 </text>
-                {minH > 48 ? (
+                {minH > 56 ? (
                   <text
-                    x={x + 8}
+                    x={x + 9}
                     y={y + h - 10}
-                    fontSize={9}
+                    fontSize={9.5}
+                    fontWeight={600}
                     fill={sc.text}
-                    opacity={0.65}
+                    opacity={0.75}
                     pointerEvents="none"
                   >
                     {sc.label}
                   </text>
                 ) : null}
                 <circle
-                  cx={x + w - 10}
-                  cy={y + 10}
-                  r={4}
+                  cx={x + w - 11}
+                  cy={y + 11}
+                  r={4.5}
                   fill={sc.dot}
                   pointerEvents="none"
                 />
               </>
+            ) : null}
+            {idx === 0 && ud && hasUnit && showCodeOnly ? (
+              <>
+                <text
+                  x={x + w / 2}
+                  y={y + h / 2 + 4}
+                  fontSize={Math.min(11, Math.max(8, Math.min(w, h) * 0.22))}
+                  fontWeight={700}
+                  fill={sc.text}
+                  textAnchor="middle"
+                  pointerEvents="none"
+                >
+                  {code || `#${unit?.unitId}`}
+                </text>
+                <circle
+                  cx={x + w - 7}
+                  cy={y + 7}
+                  r={2.5}
+                  fill={sc.dot}
+                  pointerEvents="none"
+                />
+              </>
+            ) : null}
+            {idx === 0 && ud && hasUnit && !showFullLabels && !showCodeOnly ? (
+              <circle
+                cx={x + w / 2}
+                cy={y + h / 2}
+                r={Math.max(2, Math.min(w, h) / 3)}
+                fill={sc.dot}
+                opacity={0.85}
+                pointerEvents="none"
+              />
             ) : null}
             {idx === 0 && isStructuralBlock(primary) ? (
               <text x={x + 8} y={y + 16} fontSize={10} fill="#78716c" pointerEvents="none">
@@ -165,6 +231,15 @@ const UnitCluster = memo(function UnitCluster({
           </g>
         );
       })}
+      {hasUnit && unit ? (
+        <title>
+          {`${code || label} · ${sc.label}${
+            unit.bookings.length
+              ? ` · ${unit.bookings.length} booking${unit.bookings.length === 1 ? "" : "s"}`
+              : ""
+          }${unit.capacity ? ` · capacity ${unit.capacity}` : ""}`}
+        </title>
+      ) : null}
       {!unit && clusterKey && ud ? (
         <title>Unmapped on this date — {ud.code}</title>
       ) : null}
@@ -172,18 +247,26 @@ const UnitCluster = memo(function UnitCluster({
   );
 });
 
-export function AvailabilityFloorPlanSvg({
-  layout,
-  unitLookup,
-  selectedUnitId,
-  onSelectUnitId,
-  onBackgroundClick,
-}: Props) {
+export const AvailabilityFloorPlanSvg = forwardRef<SVGSVGElement, Props>(
+  function AvailabilityFloorPlanSvgImpl(
+    {
+      layout,
+      unitLookup,
+      selectedUnitId,
+      onSelectUnitId,
+      onBackgroundClick,
+      viewBox,
+      highlightedUnitIds,
+      svgProps,
+    },
+    ref,
+  ) {
   const ppm = PIXELS_PER_METER;
   const w = layout.canvas.width_m * ppm;
   const h = layout.canvas.height_m * ppm;
   const grid = layout.canvas.grid_size;
   const hatchId = `hatch-${useId().replace(/:/g, "")}`;
+  const vb = viewBox ?? { x: 0, y: 0, w, h };
 
   const clusters = useMemo(() => {
     const m = clusterBlocksByUnit(layout);
@@ -237,14 +320,19 @@ export function AvailabilityFloorPlanSvg({
 
   return (
     <svg
-      viewBox={`0 0 ${w} ${h}`}
+      ref={ref}
+      viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
       width="100%"
       height="100%"
-      className="min-h-[280px] touch-pan-x touch-pan-y select-none"
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label="Floor plan — room availability"
       onClick={onBackgroundClick}
+      {...svgProps}
+      className={cn(
+        "block h-full w-full select-none touch-none",
+        svgProps?.className,
+      )}
     >
       <defs>
         <pattern id={hatchId} patternUnits="userSpaceOnUse" width={8} height={8}>
@@ -253,18 +341,32 @@ export function AvailabilityFloorPlanSvg({
       </defs>
       <rect width={w} height={h} rx={8} fill="#fafaf9" stroke="#e7e5e4" strokeWidth={0.5} />
       <g opacity={0.15}>{gridLines}</g>
-      {clusters.map((c) => (
-        <UnitCluster
-          key={c.key}
-          blocks={c.blocks}
-          ppm={ppm}
-          hatchId={hatchId}
-          unit={c.unit}
-          selectedUnitId={selectedUnitId}
-          clusterKey={c.clusterKey}
-          onSelect={onSelectUnitId}
-        />
-      ))}
+      {clusters.map((c) => {
+        const dimmed =
+          highlightedUnitIds != null &&
+          (c.unit == null || !highlightedUnitIds.has(c.unit.unitId));
+        return (
+          <UnitCluster
+            key={c.key}
+            blocks={c.blocks}
+            ppm={ppm}
+            hatchId={hatchId}
+            unit={c.unit}
+            selectedUnitId={selectedUnitId}
+            clusterKey={c.clusterKey}
+            onSelect={onSelectUnitId}
+            dimmed={dimmed}
+          />
+        );
+      })}
     </svg>
   );
+});
+
+/** Natural pixel size of the SVG canvas — useful for fit-to-container math. */
+export function getFloorPlanNaturalSize(layout: LayoutJSON): { w: number; h: number } {
+  return {
+    w: layout.canvas.width_m * PIXELS_PER_METER,
+    h: layout.canvas.height_m * PIXELS_PER_METER,
+  };
 }

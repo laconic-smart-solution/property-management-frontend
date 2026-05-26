@@ -1,14 +1,17 @@
-import { useMemo, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 import {
   Building2,
   CalendarDays,
   CheckCircle2,
   Clock,
+  Eye,
   Filter,
   LayoutGrid,
   Search,
+  Sparkles,
   Users,
   Wrench,
+  X,
   XCircle,
 } from "lucide-react";
 import { Button, Input, cn } from "@repo/ui";
@@ -27,13 +30,20 @@ const HOURS = Array.from(
   { length: TIMELINE_END_HOUR - TIMELINE_START_HOUR + 1 },
   (_, i) => TIMELINE_START_HOUR + i,
 );
-/** Minimum width per hour column — keeps labels readable; timeline scrolls horizontally when needed. */
+/** Minimum width per hour column — timeline scrolls horizontally when needed. */
 const HOUR_COL_MIN_PX = 52;
 const TIMELINE_MIN_WIDTH_PX = HOURS.length * HOUR_COL_MIN_PX;
-const ROOM_LABEL_WIDTH_PX = 160;
-const CALENDAR_ROW_GAP_PX = 12;
-const CALENDAR_ROW_MIN_WIDTH_PX =
-  ROOM_LABEL_WIDTH_PX + CALENDAR_ROW_GAP_PX + TIMELINE_MIN_WIDTH_PX;
+const ROOM_LABEL_WIDTH_PX = 152;
+const CALENDAR_GRID_MIN_WIDTH_PX = ROOM_LABEL_WIDTH_PX + TIMELINE_MIN_WIDTH_PX;
+const CALENDAR_ROW_MIN_HEIGHT_PX = 48;
+
+const calendarGridStyle: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: `${ROOM_LABEL_WIDTH_PX}px repeat(${HOURS.length}, minmax(${HOUR_COL_MIN_PX}px, 1fr))`,
+  minWidth: CALENDAR_GRID_MIN_WIDTH_PX,
+};
+
+type ViewMode = "split" | "plan" | "calendar";
 
 const STATE_META: Record<
   AvailabilityState,
@@ -120,7 +130,6 @@ function formatHour(h: number): string {
   return `${String(h).padStart(2, "0")}:00`;
 }
 
-/** Normalize API time strings to HH:mm for display. */
 function normalizeTimeHHmm(value: string | null | undefined): string | null {
   if (!value) return null;
   const m = /^(\d{1,2}):(\d{2})/.exec(value.trim());
@@ -131,6 +140,10 @@ function normalizeTimeHHmm(value: string | null | undefined): string | null {
     return null;
   }
   return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}
+
+function toTimeHHmm(value: string | null | undefined): string {
+  return normalizeTimeHHmm(value) ?? "—";
 }
 
 function addOneHourHHmm(hhmm: string): string {
@@ -167,16 +180,24 @@ function formatBookingTimeRange(
   };
 }
 
-const timelineGridStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: `repeat(${HOURS.length}, minmax(${HOUR_COL_MIN_PX}px, 1fr))`,
-  minWidth: TIMELINE_MIN_WIDTH_PX,
-};
-
-function TimelineHourGrid({ children }: { children: ReactNode }) {
+function TimelineHourLines({ className }: { className?: string }) {
   return (
-    <div className="grid w-full" style={timelineGridStyle} role="presentation">
-      {children}
+    <div
+      className={cn("pointer-events-none absolute inset-0 grid", className)}
+      style={{
+        gridTemplateColumns: `repeat(${HOURS.length}, minmax(${HOUR_COL_MIN_PX}px, 1fr))`,
+      }}
+      aria-hidden
+    >
+      {HOURS.map((h, i) => (
+        <div
+          key={h}
+          className={cn(
+            "h-full",
+            i < HOURS.length - 1 && "border-r border-stone-200/90",
+          )}
+        />
+      ))}
     </div>
   );
 }
@@ -262,12 +283,90 @@ function StatPill({
   );
 }
 
-function UnitTimelineRow({
+/**
+ * Returns the set of unit IDs whose state permits booking AND whose existing bookings
+ * do not overlap [windowStart, windowEnd]. Null when no window is active.
+ */
+function computeFreeUnitIdsInWindow(
+  units: AvailabilityUnitDto[],
+  windowStart: number | null,
+  windowEnd: number | null,
+): Set<number> | null {
+  if (windowStart == null || windowEnd == null || windowEnd <= windowStart) return null;
+  const free = new Set<number>();
+  for (const u of units) {
+    if (
+      u.availabilityState === "OCCUPIED" ||
+      u.availabilityState === "MAINTENANCE" ||
+      u.availabilityState === "ON_HOLD" ||
+      u.availabilityState === "DISABLED"
+    ) {
+      continue;
+    }
+    let conflict = false;
+    for (const b of u.bookings) {
+      const bs = parseHHmm(b.startTime);
+      const be = parseHHmm(b.endTime) ?? (bs != null ? bs + 1 : null);
+      if (bs == null || be == null) continue;
+      // overlap test: [bs, be) ∩ [windowStart, windowEnd) ≠ ∅
+      if (bs < windowEnd && be > windowStart) {
+        conflict = true;
+        break;
+      }
+    }
+    if (!conflict) free.add(u.unitId);
+  }
+  return free;
+}
+
+function RoomLabelCell({
   unit,
-  stickyRoomLabel = false,
+  isSelected,
 }: {
   unit: AvailabilityUnitDto;
-  stickyRoomLabel?: boolean;
+  isSelected: boolean;
+}) {
+  const meta = STATE_META[unit.availabilityState] ?? STATE_META.AVAILABLE;
+  const roomName = unit.code || unit.name || `Unit ${unit.unitId}`;
+  const bookingCount = unit.bookings.length;
+
+  return (
+    <div
+      className={cn(
+        "sticky left-0 z-10 flex min-h-[var(--calendar-row-h)] flex-col justify-center border-r border-stone-200 bg-white px-2.5 py-1.5 shadow-[4px_0_10px_-6px_rgba(0,0,0,0.12)]",
+        isSelected && "border-l-[3px] border-l-[#E7AE59] bg-[#FDF6EB] pl-[calc(0.625rem-3px)]",
+      )}
+    >
+      <p className="truncate text-sm font-semibold leading-tight text-stone-900">{roomName}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-1">
+        <span
+          className={cn(
+            "inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium",
+            meta.bg,
+            meta.text,
+            "ring-1 ring-inset",
+            meta.ring,
+          )}
+        >
+          <span className={cn("size-1.5 shrink-0 rounded-full", meta.dot)} aria-hidden />
+          <span className="truncate">{meta.label}</span>
+        </span>
+        {bookingCount > 0 ? (
+          <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">
+            {bookingCount} booking{bookingCount === 1 ? "" : "s"}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function TimelineTrackCell({
+  unit,
+  windowHighlight,
+}: {
+  unit: AvailabilityUnitDto;
+  windowHighlight?: { left: number; width: number } | null;
 }) {
   const meta = STATE_META[unit.availabilityState] ?? STATE_META.AVAILABLE;
   const segments = unit.bookings
@@ -282,106 +381,150 @@ function UnitTimelineRow({
     })
     .filter((s): s is NonNullable<typeof s> => s != null);
 
+  const isBlocked =
+    unit.availabilityState === "OCCUPIED" ||
+    unit.availabilityState === "MAINTENANCE" ||
+    unit.availabilityState === "ON_HOLD" ||
+    unit.availabilityState === "DISABLED";
+
   return (
     <div
-      className="flex items-center gap-3 border-b border-stone-100 py-2 last:border-b-0"
-      style={{ minWidth: CALENDAR_ROW_MIN_WIDTH_PX }}
+      className="relative min-h-[var(--calendar-row-h)] min-w-0 border-b border-stone-100 bg-stone-50/80"
+      style={{ gridColumn: `2 / ${HOURS.length + 2}` }}
     >
-      <div
-        className={cn(
-          "w-40 shrink-0",
-          stickyRoomLabel &&
-            "sticky left-0 z-10 border-r border-stone-100 bg-white py-0.5 pr-2 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.06)]",
-        )}
-      >
-        <p className="truncate text-sm font-semibold text-stone-900">
-          {unit.code || unit.name || `#${unit.unitId}`}
-        </p>
-        <p className={`truncate text-[10px] font-medium ${meta.text}`}>{meta.label}</p>
-      </div>
-      <div
-        className="relative h-10 shrink-0 overflow-hidden rounded-md border border-stone-200 bg-stone-50"
-        style={{ width: TIMELINE_MIN_WIDTH_PX }}
-      >
-        <div className="pointer-events-none absolute inset-0">
-          <TimelineHourGrid>
-            {HOURS.map((h, i) => (
-              <div
-                key={h}
-                className={`h-full ${i < HOURS.length - 1 ? "border-r border-dashed border-stone-200/80" : ""}`}
-              />
-            ))}
-          </TimelineHourGrid>
+      <TimelineHourLines />
+      {windowHighlight ? (
+        <div
+          className="pointer-events-none absolute inset-y-0 z-[1] bg-[#FDF6EB]/90 ring-1 ring-inset ring-[#E7AE59]/50"
+          style={{ left: `${windowHighlight.left}%`, width: `${windowHighlight.width}%` }}
+          aria-hidden
+        />
+      ) : null}
+      {isBlocked ? (
+        <div
+          className={cn(
+            "absolute inset-y-1.5 inset-x-1 z-[2] flex items-center justify-center rounded-md px-2",
+            meta.bg,
+            "ring-1 ring-inset",
+            meta.ring,
+          )}
+        >
+          <span className={cn("truncate text-xs font-medium", meta.text)}>{meta.label}</span>
         </div>
-        {unit.availabilityState === "OCCUPIED" || unit.availabilityState === "MAINTENANCE" ? (
+      ) : null}
+      {!isBlocked && segments.length === 0 ? (
+        <div
+          className="absolute inset-y-1.5 inset-x-1 z-[2] flex items-center justify-center rounded-md border border-dashed border-emerald-200/80 bg-emerald-50/50"
+          aria-hidden
+        >
+          <span className="text-xs font-medium text-emerald-800/80">Available</span>
+        </div>
+      ) : null}
+      {segments.map((seg, idx) => {
+        const label = seg.timeRange?.display ?? "Booked";
+        const customer = seg.booking.customerName?.trim();
+        const ref = seg.booking.bookingReference?.trim();
+        const tip = [ref ?? "Booking", customer ?? "", label].filter(Boolean).join(" · ");
+        const showLabel = seg.width >= 10;
+        const showCustomer = seg.width >= 18 && customer;
+
+        return (
           <div
-            className={`absolute inset-y-1 inset-x-1 rounded ${meta.bg} ring-1 ${meta.ring}`}
-          />
-        ) : null}
-        {segments.length === 0 && unit.availabilityState === "AVAILABLE" ? (
-          <div className="absolute inset-y-1.5 inset-x-1.5 flex items-center justify-center rounded text-[10px] font-medium text-emerald-700">
-            Open all day
+            key={`${seg.booking.bookingId ?? "b"}-${idx}`}
+            className="absolute top-1.5 bottom-1.5 z-[3] flex min-w-[2px] flex-col justify-center overflow-hidden rounded-md border border-amber-500/50 bg-amber-400 px-1.5 shadow-sm"
+            style={{ left: `${seg.left}%`, width: `${Math.max(seg.width, 2)}%` }}
+            title={tip}
+          >
+            {showLabel ? (
+              <span className="truncate text-xs font-semibold tabular-nums text-amber-950">
+                {label}
+              </span>
+            ) : (
+              <span className="sr-only">{tip}</span>
+            )}
+            {showCustomer ? (
+              <span className="truncate text-[11px] font-medium text-amber-950/90">{customer}</span>
+            ) : null}
           </div>
-        ) : null}
-        {segments.map((seg, idx) => {
-          const label = seg.timeRange?.display ?? "Booked";
-          const tip = [
-            seg.booking.bookingReference ?? "Booking",
-            seg.booking.customerName ?? "",
-            label,
-          ]
-            .filter(Boolean)
-            .join(" · ");
-          return (
-            <div
-              key={`${seg.booking.bookingId ?? "b"}-${idx}`}
-              className="absolute top-1 bottom-1 flex items-center justify-center overflow-hidden rounded bg-amber-300/90 px-1 text-[10px] font-semibold text-amber-950 ring-1 ring-amber-500/60"
-              style={{ left: `${seg.left}%`, width: `${Math.max(seg.width, 2.5)}%` }}
-              title={tip}
-              aria-label={seg.timeRange?.ariaLabel ?? tip}
-            >
-              {seg.width >= 8 ? (
-                <span className="truncate px-0.5 tabular-nums">{label}</span>
-              ) : (
-                <span className="sr-only">{label}</span>
-              )}
-            </div>
-          );
-        })}
-      </div>
+        );
+      })}
     </div>
   );
 }
 
-function CalendarHeader({ stickyRoomLabel = false }: { stickyRoomLabel?: boolean }) {
+function UnitTimelineRow({
+  unit,
+  windowHighlight,
+  isSelected,
+  onSelect,
+  rowIndex,
+}: {
+  unit: AvailabilityUnitDto;
+  windowHighlight?: { left: number; width: number } | null;
+  isSelected: boolean;
+  onSelect: (id: number) => void;
+  rowIndex: number;
+}) {
+  const meta = STATE_META[unit.availabilityState] ?? STATE_META.AVAILABLE;
+  const roomName = unit.code || unit.name || `Unit ${unit.unitId}`;
+  const bookingCount = unit.bookings.length;
+
   return (
     <div
-      className="flex items-end gap-3 border-b border-stone-200 bg-white pb-2"
-      style={{ minWidth: CALENDAR_ROW_MIN_WIDTH_PX }}
+      role="row"
+      aria-rowindex={rowIndex + 2}
+      aria-selected={isSelected}
+      className={cn(
+        "contents",
+        isSelected && "[&_.timeline-track>div]:bg-[#FDF6EB]/30",
+      )}
     >
-      <div
+      <button
+        type="button"
         className={cn(
-          "w-40 shrink-0 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-stone-400",
-          stickyRoomLabel &&
-            "sticky left-0 z-20 border-r border-stone-100 bg-white pr-2 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.06)]",
+          "contents cursor-pointer text-left focus-visible:outline-none",
+          "focus-visible:[&_.room-label>div]:ring-2 focus-visible:[&_.room-label>div]:ring-[#E7AE59] focus-visible:[&_.room-label>div]:ring-offset-1",
         )}
+        onClick={() => onSelect(unit.unitId)}
+        aria-label={`${roomName}, ${meta.label}${bookingCount > 0 ? `, ${bookingCount} booking${bookingCount === 1 ? "" : "s"}` : ", no bookings"}. Select to highlight on floor plan.`}
+      >
+        <div className="room-label">
+          <RoomLabelCell unit={unit} isSelected={isSelected} />
+        </div>
+        <div className="timeline-track">
+          <TimelineTrackCell unit={unit} windowHighlight={windowHighlight} />
+        </div>
+      </button>
+    </div>
+  );
+}
+
+function CalendarGridHeader() {
+  return (
+    <div role="row" className="contents" aria-rowindex={1}>
+      <div
+        role="columnheader"
+        className="sticky left-0 top-0 z-30 flex items-end border-b border-r border-stone-200 bg-stone-50 px-2.5 pb-2 pt-2 text-xs font-semibold uppercase tracking-wide text-stone-600 shadow-[4px_0_10px_-6px_rgba(0,0,0,0.08)]"
       >
         Room
       </div>
-      <div className="shrink-0" style={{ width: TIMELINE_MIN_WIDTH_PX }}>
-        <TimelineHourGrid>
-          {HOURS.map((h, i) => (
-            <div
-              key={h}
-              className={`pb-0.5 ${i < HOURS.length - 1 ? "border-r border-stone-200" : ""}`}
-            >
-              <span className="block text-center text-[10px] font-medium tabular-nums leading-tight text-stone-500">
-                {formatHour(h)}
-              </span>
-            </div>
-          ))}
-        </TimelineHourGrid>
-      </div>
+      {HOURS.map((h, i) => (
+        <div
+          key={h}
+          role="columnheader"
+          className={cn(
+            "sticky top-0 z-20 border-b border-stone-200 bg-stone-50 px-0.5 pb-2 pt-2 text-center",
+            i < HOURS.length - 1 && "border-r border-stone-200",
+          )}
+        >
+          <time
+            className="block text-xs font-semibold tabular-nums text-stone-700"
+            dateTime={`1970-01-01T${formatHour(h)}:00`}
+          >
+            {formatHour(h)}
+          </time>
+        </div>
+      ))}
     </div>
   );
 }
@@ -389,42 +532,341 @@ function CalendarHeader({ stickyRoomLabel = false }: { stickyRoomLabel?: boolean
 function HourlyCalendarPanel({
   date,
   units,
+  windowHighlight,
+  selectedUnitId,
+  onSelectUnit,
+  onClearSelection,
+  emptyWhenNoSelection = false,
+  emptyHint,
 }: {
   date: string;
   units: AvailabilityUnitDto[];
+  windowHighlight?: { left: number; width: number } | null;
+  selectedUnitId: number | null;
+  onSelectUnit: (id: number) => void;
+  onClearSelection: () => void;
+  emptyWhenNoSelection?: boolean;
+  emptyHint?: string;
 }) {
   const titleId = useId();
   const hintId = useId();
+  const scrollHintId = useId();
+  const selectedUnit = useMemo(
+    () => units.find((u) => u.unitId === selectedUnitId) ?? null,
+    [selectedUnitId, units],
+  );
+
+  const hourRows = useMemo(() => {
+    if (!selectedUnit) return [];
+
+    const state = selectedUnit.availabilityState;
+    const blocked =
+      state === "OCCUPIED" ||
+      state === "MAINTENANCE" ||
+      state === "ON_HOLD" ||
+      state === "DISABLED";
+
+    const from = parseHHmm(selectedUnit.availableFromTime) ?? TIMELINE_START_HOUR;
+    const to = parseHHmm(selectedUnit.availableToTime) ?? TIMELINE_END_HOUR + 1;
+
+    const rows: {
+      hour: number;
+      label: string;
+      status: "BOOKED" | "FREE" | "CLOSED" | "BLOCKED";
+      detail?: string;
+      bookingRef?: string;
+      customer?: string;
+    }[] = [];
+
+    for (let h = TIMELINE_START_HOUR; h <= TIMELINE_END_HOUR; h += 1) {
+      const start = h;
+      const end = h + 1;
+      const label = `${formatHour(h)} – ${formatHour(h + 1)}`;
+
+      if (blocked) {
+        rows.push({
+          hour: h,
+          label,
+          status: "BLOCKED",
+          detail: STATE_META[state]?.label ?? state,
+        });
+        continue;
+      }
+
+      // Outside operating window
+      if (end <= from || start >= to) {
+        rows.push({ hour: h, label, status: "CLOSED" });
+        continue;
+      }
+
+      const booking = selectedUnit.bookings.find((b) => {
+        const bs = parseHHmm(b.startTime);
+        const be = parseHHmm(b.endTime) ?? (bs != null ? bs + 1 : null);
+        if (bs == null || be == null) return false;
+        return bs < end && be > start;
+      });
+
+      if (booking) {
+        const tr = formatBookingTimeRange(booking.startTime, booking.endTime);
+        rows.push({
+          hour: h,
+          label,
+          status: "BOOKED",
+          detail: tr?.display ?? "Booked",
+          bookingRef: booking.bookingReference ?? undefined,
+          customer: booking.customerName ?? undefined,
+        });
+      } else {
+        rows.push({ hour: h, label, status: "FREE" });
+      }
+    }
+
+    return rows;
+  }, [selectedUnit]);
 
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-3">
-      <p
-        id={titleId}
-        className="mb-2 text-[11px] font-medium uppercase tracking-wide text-stone-500"
-      >
-        Hourly calendar — {date}
-      </p>
+    <section
+      className="flex min-h-[280px] flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm"
+      aria-labelledby={titleId}
+    >
+      <header className="shrink-0 border-b border-stone-100 px-3 py-2.5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h4 id={titleId} className="text-sm font-semibold text-stone-900">
+              {selectedUnit ? "Room schedule" : "Hourly calendar"}
+            </h4>
+            <p className="mt-0.5 text-xs text-stone-500">
+              <time dateTime={date}>{date}</time>
+              <span aria-hidden="true"> · </span>
+              {formatHour(TIMELINE_START_HOUR)}–{formatHour(TIMELINE_END_HOUR)}
+            </p>
+          </div>
+          {selectedUnit ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onClearSelection}
+            >
+              <X className="mr-1.5 size-4" /> All rooms
+            </Button>
+          ) : (
+            <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-600">
+              {units.length} room{units.length === 1 ? "" : "s"}
+            </span>
+          )}
+        </div>
+        {selectedUnit ? (
+          <div className="mt-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-stone-900">
+                  {selectedUnit.code || selectedUnit.name || `Unit ${selectedUnit.unitId}`}
+                </p>
+                <p className="mt-0.5 text-xs text-stone-600">
+                  <span className="font-medium text-stone-700">Available:</span>{" "}
+                  {toTimeHHmm(selectedUnit.availableFromTime)}{" "}
+                  –{" "}
+                  {toTimeHHmm(selectedUnit.availableToTime)}
+                </p>
+              </div>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset",
+                  STATE_META[selectedUnit.availabilityState]?.bg ?? "bg-stone-100",
+                  STATE_META[selectedUnit.availabilityState]?.text ?? "text-stone-700",
+                  STATE_META[selectedUnit.availabilityState]?.ring ?? "ring-stone-200",
+                )}
+              >
+                <span
+                  className={cn(
+                    "size-2 rounded-full",
+                    STATE_META[selectedUnit.availabilityState]?.dot ?? "bg-stone-400",
+                  )}
+                  aria-hidden
+                />
+                {STATE_META[selectedUnit.availabilityState]?.label ?? selectedUnit.availabilityState}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <ul
+            className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-600"
+            aria-label="Timeline legend"
+          >
+            <li className="inline-flex items-center gap-1.5">
+              <span
+                className="h-2.5 w-5 rounded border border-dashed border-emerald-300 bg-emerald-50"
+                aria-hidden
+              />
+              Available
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <span
+                className="h-2.5 w-5 rounded bg-amber-400 ring-1 ring-amber-500/50"
+                aria-hidden
+              />
+              Booked slot
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <span
+                className="h-2.5 w-5 rounded bg-indigo-100 ring-1 ring-indigo-200"
+                aria-hidden
+              />
+              Occupied / blocked
+            </li>
+          </ul>
+        )}
+      </header>
+
       <p id={hintId} className="sr-only">
-        Scroll sideways to see all hours from {formatHour(TIMELINE_START_HOUR)} to{" "}
-        {formatHour(TIMELINE_END_HOUR)}. Room names stay fixed on the left while scrolling.
+        Interactive schedule grid. Room names stay fixed on the left when scrolling horizontally.
+        Press a row to select that room on the floor plan.
       </p>
+      <p id={scrollHintId} className="sr-only">
+        Hours run from {formatHour(TIMELINE_START_HOUR)} through {formatHour(TIMELINE_END_HOUR)}.
+      </p>
+
       <div
-        className="overflow-x-auto overscroll-x-contain rounded-md border border-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E7AE59]/50"
+        className="min-h-0 flex-1 overflow-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E7AE59]/60"
         tabIndex={0}
         role="region"
         aria-labelledby={titleId}
-        aria-describedby={hintId}
+        aria-describedby={`${hintId} ${scrollHintId}`}
+        style={
+          {
+            "--calendar-row-h": `${CALENDAR_ROW_MIN_HEIGHT_PX}px`,
+          } as CSSProperties
+        }
       >
-        <div>
-          <CalendarHeader stickyRoomLabel />
-          <div className="mt-1">
-            {units.map((unit) => (
-              <UnitTimelineRow key={unit.unitId} unit={unit} stickyRoomLabel />
+        {selectedUnit ? (
+          <div className="p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+              Hour-by-hour
+            </p>
+            <ol className="mt-2 space-y-2" role="list">
+              {hourRows.map((r) => {
+                const tone =
+                  r.status === "BOOKED"
+                    ? "border-amber-200 bg-amber-50 text-amber-900"
+                    : r.status === "FREE"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                      : r.status === "BLOCKED"
+                        ? "border-indigo-200 bg-indigo-50 text-indigo-900"
+                        : "border-stone-200 bg-white text-stone-700";
+                const dot =
+                  r.status === "BOOKED"
+                    ? "bg-amber-500"
+                    : r.status === "FREE"
+                      ? "bg-emerald-500"
+                      : r.status === "BLOCKED"
+                        ? "bg-indigo-500"
+                        : "bg-stone-300";
+
+                return (
+                  <li
+                    key={r.hour}
+                    className={cn(
+                      "flex items-start justify-between gap-3 rounded-lg border px-3 py-2",
+                      tone,
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className={cn("mt-1 size-2 rounded-full", dot)} aria-hidden />
+                        <p className="font-mono text-sm font-semibold tabular-nums">
+                          {r.label}
+                        </p>
+                      </div>
+                      {r.status === "BOOKED" ? (
+                        <p className="mt-1 text-xs leading-snug text-amber-900/90">
+                          {r.detail}
+                          {r.customer ? ` · ${r.customer}` : ""}
+                          {r.bookingRef ? ` · ${r.bookingRef}` : ""}
+                        </p>
+                      ) : r.status === "BLOCKED" ? (
+                        <p className="mt-1 text-xs text-indigo-900/90">{r.detail}</p>
+                      ) : r.status === "CLOSED" ? (
+                        <p className="mt-1 text-xs text-stone-500">Outside available hours</p>
+                      ) : (
+                        <p className="mt-1 text-xs text-emerald-800/80">Free</p>
+                      )}
+                    </div>
+                    <span className="shrink-0 rounded-full bg-white/70 px-2 py-1 text-[11px] font-semibold">
+                      {r.status === "BOOKED"
+                        ? "Booked"
+                        : r.status === "FREE"
+                          ? "Free"
+                          : r.status === "BLOCKED"
+                            ? "Blocked"
+                            : "Closed"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        ) : emptyWhenNoSelection ? (
+          <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-3 px-6 py-10 text-center">
+            <div className="flex size-12 items-center justify-center rounded-xl bg-stone-100">
+              <LayoutGrid className="size-5 text-stone-400" aria-hidden />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-stone-800">
+                No room selected
+              </p>
+              <p className="mt-1 text-xs leading-snug text-stone-500">
+                Click a room on the floor plan to see its available hours and
+                hour-by-hour bookings.
+              </p>
+            </div>
+          </div>
+        ) : units.length === 0 ? (
+          <p className="px-4 py-10 text-center text-sm text-stone-500">
+            {emptyHint ?? "No rooms to show."}
+          </p>
+        ) : (
+          <div
+            role="grid"
+            aria-rowcount={units.length + 1}
+            aria-colcount={HOURS.length + 1}
+            className="w-max min-w-full"
+            style={calendarGridStyle}
+          >
+            <CalendarGridHeader />
+            {units.map((unit, index) => (
+              <UnitTimelineRow
+                key={`${unit.unitId}-${unit.code ?? index}`}
+                unit={unit}
+                rowIndex={index}
+                windowHighlight={windowHighlight}
+                isSelected={selectedUnitId === unit.unitId}
+                onSelect={onSelectUnit}
+              />
             ))}
           </div>
-        </div>
+        )}
       </div>
-    </div>
+
+      <footer className="shrink-0 border-t border-stone-100 bg-stone-50/80 px-3 py-2 text-xs text-stone-600">
+        {selectedUnit ? (
+          <span>
+            <span className="font-medium text-stone-700">Tip:</span> Use the list to quickly see
+            free vs booked hours, and click “All rooms” to go back.
+          </span>
+        ) : emptyWhenNoSelection ? (
+          <span>
+            <span className="font-medium text-stone-700">Tip:</span> Select a room on the floor
+            plan to open its schedule.
+          </span>
+        ) : (
+          <span>
+            <span className="font-medium text-stone-700">Tip:</span> Scroll sideways for all hours ·
+            click a row to sync with the floor plan
+          </span>
+        )}
+      </footer>
+    </section>
   );
 }
 
@@ -435,6 +877,10 @@ export function RoomAvailabilityPage() {
   const [floorId, setFloorId] = useState<string>("");
   const [status, setStatus] = useState<string>("ALL");
   const [search, setSearch] = useState<string>("");
+  /** Optional "show me rooms free between X and Y" filter (HH:mm strings). */
+  const [freeFrom, setFreeFrom] = useState<string>("");
+  const [freeTo, setFreeTo] = useState<string>("");
+  const [viewMode, setViewMode] = useState<ViewMode>("split");
   const [selectedUnitId, setSelectedUnitId] = useState<number | null>(null);
 
   const params = useMemo(
@@ -474,34 +920,61 @@ export function RoomAvailabilityPage() {
     return floors;
   }, [buildings, buildingId]);
 
+  const windowStart = freeFrom ? parseHHmm(freeFrom) : null;
+  const windowEnd = freeTo ? parseHHmm(freeTo) : null;
+  const hasTimeWindow =
+    windowStart != null && windowEnd != null && windowEnd > windowStart;
+
+  /** Time-range highlight on the calendar (percentage of timeline span). */
+  const windowHighlight = useMemo(() => {
+    if (!hasTimeWindow) return null;
+    return clampToTimeline(windowStart, windowEnd);
+  }, [hasTimeWindow, windowStart, windowEnd]);
+
   const filteredBuildings = useMemo<AvailabilityBuildingDto[]>(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return buildings;
     return buildings
       .map((b) => ({
         ...b,
         floors: b.floors
-          .map((f) => ({
-            ...f,
-            units: f.units.filter((u) => {
-              const haystack = [
-                u.code,
-                u.name,
-                u.displayName,
-                u.unitType,
-                ...u.bookings.map((bk) => bk.customerName ?? ""),
-                ...u.bookings.map((bk) => bk.bookingReference ?? ""),
-              ]
-                .filter(Boolean)
-                .join(" ")
-                .toLowerCase();
-              return haystack.includes(term);
-            }),
-          }))
+          .map((f) => {
+            const freeSet = computeFreeUnitIdsInWindow(f.units, windowStart, windowEnd);
+            const units = f.units.filter((u) => {
+              if (term) {
+                const haystack = [
+                  u.code,
+                  u.name,
+                  u.displayName,
+                  u.unitType,
+                  ...u.bookings.map((bk) => bk.customerName ?? ""),
+                  ...u.bookings.map((bk) => bk.bookingReference ?? ""),
+                ]
+                  .filter(Boolean)
+                  .join(" ")
+                  .toLowerCase();
+                if (!haystack.includes(term)) return false;
+              }
+              if (freeSet && !freeSet.has(u.unitId)) return false;
+              return true;
+            });
+            return { ...f, units };
+          })
           .filter((f) => f.units.length > 0),
       }))
       .filter((b) => b.floors.length > 0);
-  }, [buildings, search]);
+  }, [buildings, search, windowStart, windowEnd]);
+
+  /** Per-floor highlight set: when the time-window filter is active, every visible unit is "matched". */
+  const floorHighlight = useMemo(() => {
+    if (!hasTimeWindow) return new Map<number, Set<number>>();
+    const m = new Map<number, Set<number>>();
+    for (const b of filteredBuildings) {
+      for (const f of b.floors) {
+        m.set(f.floorId, new Set(f.units.map((u) => u.unitId)));
+      }
+    }
+    return m;
+  }, [filteredBuildings, hasTimeWindow]);
 
   const summary = data?.summary;
 
@@ -516,6 +989,14 @@ export function RoomAvailabilityPage() {
       return out;
     }, [filteredBuildings]);
 
+  /** Auto-clear selection if the selected unit was filtered out. */
+  useEffect(() => {
+    if (selectedUnitId == null) return;
+    if (!allUnitsFlat.some((row) => row.unit.unitId === selectedUnitId)) {
+      setSelectedUnitId(null);
+    }
+  }, [allUnitsFlat, selectedUnitId]);
+
   const selectedDetail = useMemo(
     () => allUnitsFlat.find((row) => row.unit.unitId === selectedUnitId) ?? null,
     [allUnitsFlat, selectedUnitId],
@@ -527,7 +1008,18 @@ export function RoomAvailabilityPage() {
     setFloorId("");
     setStatus("ALL");
     setSearch("");
+    setFreeFrom("");
+    setFreeTo("");
   }
+
+  const visibleUnitCount = allUnitsFlat.length;
+  const hasActiveFilters =
+    Boolean(projectId) ||
+    Boolean(buildingId) ||
+    Boolean(floorId) ||
+    status !== "ALL" ||
+    Boolean(search) ||
+    hasTimeWindow;
 
   return (
     <div className="space-y-4 pb-8">
@@ -539,6 +1031,7 @@ export function RoomAvailabilityPage() {
             booked vs free at a glance.
           </p>
         </div>
+        <ViewModeToggle value={viewMode} onChange={setViewMode} />
       </div>
 
       {/* Filter row */}
@@ -555,6 +1048,7 @@ export function RoomAvailabilityPage() {
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="border-0 bg-transparent text-sm text-stone-900 outline-none"
+                aria-label="Date"
               />
             </div>
           </div>
@@ -648,13 +1142,91 @@ export function RoomAvailabilityPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Room code, customer, or booking ref…"
                 className="h-8 border-0 bg-transparent px-1 text-sm shadow-none focus-visible:ring-0"
+                aria-label="Search rooms, customers, or booking references"
               />
             </div>
           </div>
 
-          <Button variant="outline" size="sm" onClick={resetFilters}>
+          <Button variant="outline" size="sm" onClick={resetFilters} disabled={!hasActiveFilters}>
             <Filter className="mr-1.5 size-3.5" /> Reset
           </Button>
+        </div>
+
+        {/* Free-time-range filter — promoted to a clear callout so it's the obvious tool for "which rooms are free between X and Y". */}
+        <div className="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-[#E7AE59]/40 bg-[#FDF6EB]/60 px-3 py-2">
+          <div className="flex items-center gap-2 text-[#8a5a14]">
+            <Sparkles className="size-4" aria-hidden />
+            <p className="text-[11px] font-semibold uppercase tracking-wide">
+              Show rooms free between
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="flex flex-col gap-0.5">
+              <span className="sr-only">From time</span>
+              <input
+                type="time"
+                value={freeFrom}
+                onChange={(e) => setFreeFrom(e.target.value)}
+                step={900}
+                className="h-8 rounded-md border border-stone-200 bg-white px-2 text-sm tabular-nums text-stone-900 outline-none focus:border-[#E7AE59]"
+                aria-label="Free from time"
+              />
+            </label>
+            <span className="text-xs font-medium text-stone-500">–</span>
+            <label className="flex flex-col gap-0.5">
+              <span className="sr-only">To time</span>
+              <input
+                type="time"
+                value={freeTo}
+                onChange={(e) => setFreeTo(e.target.value)}
+                step={900}
+                className="h-8 rounded-md border border-stone-200 bg-white px-2 text-sm tabular-nums text-stone-900 outline-none focus:border-[#E7AE59]"
+                aria-label="Free to time"
+              />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            {[
+              { label: "Morning · 09–12", from: "09:00", to: "12:00" },
+              { label: "Afternoon · 13–17", from: "13:00", to: "17:00" },
+              { label: "Evening · 18–21", from: "18:00", to: "21:00" },
+            ].map((q) => (
+              <button
+                key={q.label}
+                type="button"
+                onClick={() => {
+                  setFreeFrom(q.from);
+                  setFreeTo(q.to);
+                }}
+                className="rounded-full border border-stone-200 bg-white px-2.5 py-1 font-medium text-stone-600 transition-colors hover:border-[#E7AE59] hover:text-[#8a5a14]"
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+          {hasTimeWindow ? (
+            <button
+              type="button"
+              onClick={() => {
+                setFreeFrom("");
+                setFreeTo("");
+              }}
+              className="ml-auto inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-600 transition-colors hover:bg-stone-50"
+            >
+              <X className="size-3" /> Clear time range
+            </button>
+          ) : null}
+          {hasTimeWindow ? (
+            <p className="basis-full text-[11px] text-[#8a5a14]">
+              Showing only rooms that are <strong>free the entire span</strong> {freeFrom}–{freeTo}.
+              Matching rooms stay vivid on the floor plan; others fade out.
+            </p>
+          ) : (
+            <p className="basis-full text-[11px] text-stone-500">
+              Pick a time window to see only rooms that are free for the whole span — and watch the
+              floor plan dim everything else.
+            </p>
+          )}
         </div>
 
         {/* Legend */}
@@ -682,6 +1254,13 @@ export function RoomAvailabilityPage() {
         </div>
       ) : null}
 
+      {hasActiveFilters ? (
+        <p className="text-xs text-stone-500" aria-live="polite">
+          <strong className="font-semibold text-stone-700">{visibleUnitCount}</strong> room
+          {visibleUnitCount === 1 ? "" : "s"} match your current filters.
+        </p>
+      ) : null}
+
       {isLoading ? (
         <p className="rounded-xl border border-stone-200 bg-white p-6 text-center text-sm text-stone-500">
           Loading availability…
@@ -697,7 +1276,9 @@ export function RoomAvailabilityPage() {
           <Building2 className="mx-auto size-8 text-stone-300" />
           <p className="mt-2 text-sm font-medium text-stone-700">No rooms match your filters</p>
           <p className="mt-1 text-xs text-stone-500">
-            Try resetting filters or picking a different date.
+            {hasTimeWindow
+              ? "No room is free for the entire selected time window. Try a shorter window or reset filters."
+              : "Try resetting filters or picking a different date."}
           </p>
         </div>
       ) : null}
@@ -734,45 +1315,27 @@ export function RoomAvailabilityPage() {
             </div>
           </div>
 
-          {building.floors.map((floor) => (
-            <div key={floor.floorId} className="border-b border-stone-100 last:border-b-0">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
-                <div className="flex items-center gap-2">
-                  <LayoutGrid className="size-3.5 text-stone-400" />
-                  <p className="text-sm font-medium text-stone-800">{floor.floorName}</p>
-                  <span className="text-[11px] text-stone-400">
-                    {floor.totalUnits} room{floor.totalUnits === 1 ? "" : "s"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Floor plan + calendar in one row */}
-              <div className="grid grid-cols-1 gap-3 px-4 pb-4 lg:grid-cols-2">
-                {/* Floor plan — canvas layout from Property Management */}
-                <div className="min-w-0">
-                  <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                    Floor plan
-                  </p>
-                  <AvailabilityFloorPlanPanel
-                    floorId={floor.floorId}
-                    units={floor.units}
-                    selectedUnitId={selectedUnitId}
-                    onSelectUnitId={(id) =>
-                      setSelectedUnitId((prev) => (prev === id ? null : id))
-                    }
-                  />
-                  <p className="mt-2 text-[11px] text-stone-500">
-                    Click a room on the map to see details below. Colors match the legend above.
-                  </p>
-                </div>
-
-                {/* Calendar / timeline — one horizontal scroll; page scrolls vertically */}
-                <div className="min-w-0">
-                  <HourlyCalendarPanel date={date} units={floor.units} />
-                </div>
-              </div>
-            </div>
-          ))}
+          {building.floors.map((floor) => {
+            const highlight = floorHighlight.get(floor.floorId) ?? null;
+            return (
+              <FloorSection
+                key={floor.floorId}
+                floor={floor}
+                date={date}
+                viewMode={viewMode}
+                windowHighlight={windowHighlight}
+                hasTimeWindow={hasTimeWindow}
+                highlightedUnitIds={highlight}
+                selectedUnitId={selectedUnitId}
+                onSelectUnitPlan={(id) =>
+                  setSelectedUnitId((prev) => (id == null ? null : prev === id ? null : id))
+                }
+                onSelectUnitRow={(id) =>
+                  setSelectedUnitId((prev) => (prev === id ? null : id))
+                }
+              />
+            );
+          })}
         </div>
       ))}
 
@@ -825,42 +1388,357 @@ export function RoomAvailabilityPage() {
             </div>
           </div>
 
-          {selectedDetail.unit.bookings.length > 0 ? (
-            <div className="mt-3 rounded-md border border-stone-200 bg-white p-3">
-              <p className="mb-3 text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                Bookings on {date}
-              </p>
-              <ul className="space-y-2" role="list">
-                {selectedDetail.unit.bookings.map((b, i) => (
-                  <li
-                    key={`${b.bookingId ?? "b"}-${i}`}
-                    className="flex flex-col gap-3 rounded-lg border border-stone-200 bg-stone-50/80 p-3 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <BookingTimeRange
-                      startTime={b.startTime}
-                      endTime={b.endTime}
-                      dateIso={date}
-                    />
-                    <div className="min-w-0 flex-1 sm:px-2">
-                      <p className="truncate text-sm font-medium text-stone-900">
-                        {b.customerName ?? "Guest"}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-stone-500">
-                        {b.bookingReference ?? `#${b.bookingId ?? ""}`}
-                        {b.status ? ` · ${b.status}` : ""}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <p className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
-              No bookings on this date — room is open for booking.
-            </p>
-          )}
+          <SelectedRoomAvailability unit={selectedDetail.unit} date={date} />
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Status-aware "what can I do with this room today?" card.
+ *
+ * The previous version always rendered "no bookings → open for booking", which is
+ * actively wrong for rented/maintenance/on-hold rooms (they have empty `bookings`
+ * but are not available). This branches on `availabilityState` so each state shows
+ * a faithful message, and adds an explicit "Free windows" list for bookable rooms.
+ */
+function SelectedRoomAvailability({
+  unit,
+  date,
+}: {
+  unit: AvailabilityUnitDto;
+  date: string;
+}) {
+  const state = unit.availabilityState;
+
+  const sortedBookings = useMemo(() => {
+    return [...unit.bookings]
+      .map((b) => {
+        const s = parseHHmm(b.startTime);
+        const e = parseHHmm(b.endTime) ?? (s != null ? s + 1 : null);
+        return { b, s, e };
+      })
+      .filter((x): x is { b: typeof x.b; s: number; e: number } => x.s != null && x.e != null)
+      .sort((a, b) => a.s - b.s);
+  }, [unit.bookings]);
+
+  /** Free intervals between bookings (within the building's operating window if known, else the timeline span). */
+  const freeWindows = useMemo(() => {
+    const fromHour =
+      parseHHmm(unit.availableFromTime) ?? TIMELINE_START_HOUR;
+    const toHour =
+      parseHHmm(unit.availableToTime) ?? TIMELINE_END_HOUR + 1;
+    if (toHour <= fromHour) return [];
+    const blocks = sortedBookings.map((x) => ({ s: x.s, e: x.e }));
+    const out: { start: string; end: string }[] = [];
+    let cursor = fromHour;
+    for (const blk of blocks) {
+      const s = Math.max(blk.s, fromHour);
+      const e = Math.min(blk.e, toHour);
+      if (e <= cursor) continue;
+      if (s > cursor) {
+        out.push({ start: hourToHHmm(cursor), end: hourToHHmm(s) });
+      }
+      cursor = Math.max(cursor, e);
+    }
+    if (cursor < toHour) {
+      out.push({ start: hourToHHmm(cursor), end: hourToHHmm(toHour) });
+    }
+    return out;
+  }, [sortedBookings, unit.availableFromTime, unit.availableToTime]);
+
+  if (state === "OCCUPIED") {
+    return (
+      <div className="mt-3 rounded-md border border-indigo-200 bg-indigo-50/80 p-3">
+        <div className="flex items-center gap-2 text-indigo-800">
+          <Users className="size-4" aria-hidden />
+          <p className="text-sm font-semibold">Room is currently rented</p>
+        </div>
+        <p className="mt-1 text-xs text-indigo-700/90">
+          This unit is rented out on {date} and is not available for hourly booking. Check the
+          rental contract in Property Management for the tenant and end date.
+        </p>
+      </div>
+    );
+  }
+
+  if (state === "MAINTENANCE") {
+    return (
+      <div className="mt-3 rounded-md border border-rose-200 bg-rose-50/80 p-3">
+        <div className="flex items-center gap-2 text-rose-800">
+          <Wrench className="size-4" aria-hidden />
+          <p className="text-sm font-semibold">Under maintenance</p>
+        </div>
+        <p className="mt-1 text-xs text-rose-700/90">
+          This room is flagged for maintenance on {date}. Free it up in Property Management once
+          the work is done.
+        </p>
+      </div>
+    );
+  }
+
+  if (state === "ON_HOLD") {
+    return (
+      <div className="mt-3 rounded-md border border-stone-300 bg-stone-50 p-3">
+        <div className="flex items-center gap-2 text-stone-700">
+          <Clock className="size-4" aria-hidden />
+          <p className="text-sm font-semibold">On hold</p>
+        </div>
+        <p className="mt-1 text-xs text-stone-600">
+          The room is on hold on {date}. Bookings are paused until the hold is released.
+        </p>
+      </div>
+    );
+  }
+
+  if (state === "DISABLED") {
+    return (
+      <div className="mt-3 rounded-md border border-stone-300 bg-stone-100 p-3">
+        <div className="flex items-center gap-2 text-stone-700">
+          <XCircle className="size-4" aria-hidden />
+          <p className="text-sm font-semibold">Disabled</p>
+        </div>
+        <p className="mt-1 text-xs text-stone-600">
+          This unit is disabled and cannot be booked. Re-enable it in Property Management.
+        </p>
+      </div>
+    );
+  }
+
+  // AVAILABLE or BOOKED — show bookings and free windows.
+  const hasBookings = sortedBookings.length > 0;
+  return (
+    <div className="mt-3 space-y-2">
+      {hasBookings ? (
+        <div className="rounded-md border border-stone-200 bg-white p-3">
+          <p className="mb-3 text-[11px] font-medium uppercase tracking-wide text-stone-500">
+            Bookings on {date}
+          </p>
+          <ul className="space-y-2" role="list">
+            {sortedBookings.map(({ b }, i) => (
+              <li
+                key={`${b.bookingId ?? "b"}-${i}`}
+                className="flex flex-col gap-3 rounded-lg border border-stone-200 bg-stone-50/80 p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <BookingTimeRange startTime={b.startTime} endTime={b.endTime} dateIso={date} />
+                <div className="min-w-0 flex-1 sm:px-2">
+                  <p className="truncate text-sm font-medium text-stone-900">
+                    {b.customerName ?? "Guest"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-stone-500">
+                    {b.bookingReference ?? `#${b.bookingId ?? ""}`}
+                    {b.status ? ` · ${b.status}` : ""}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {freeWindows.length > 0 ? (
+        <div className="rounded-md border border-emerald-200 bg-emerald-50/80 p-3">
+          <div className="flex items-center gap-2 text-emerald-800">
+            <CheckCircle2 className="size-4" aria-hidden />
+            <p className="text-sm font-semibold">
+              {hasBookings ? "Free windows on this date" : "Open all day"}
+            </p>
+          </div>
+          <ul className="mt-2 flex flex-wrap gap-1.5" role="list">
+            {freeWindows.map((w, i) => (
+              <li
+                key={`${w.start}-${w.end}-${i}`}
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-white px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-emerald-800"
+              >
+                {w.start} – {w.end}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          Fully booked on {date} during operating hours.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Decimal hours (e.g. 13.5) → "HH:mm". */
+function hourToHHmm(hour: number): string {
+  const safe = Math.max(0, Math.min(24, hour));
+  const h = Math.floor(safe);
+  const m = Math.round((safe - h) * 60);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function FloorSection({
+  floor,
+  date,
+  viewMode,
+  windowHighlight,
+  hasTimeWindow,
+  highlightedUnitIds,
+  selectedUnitId,
+  onSelectUnitPlan,
+  onSelectUnitRow,
+}: {
+  floor: AvailabilityFloorDto;
+  date: string;
+  viewMode: ViewMode;
+  windowHighlight: { left: number; width: number } | null;
+  hasTimeWindow: boolean;
+  highlightedUnitIds: Set<number> | null;
+  selectedUnitId: number | null;
+  /** Called from the floor plan (null = background click). */
+  onSelectUnitPlan: (id: number | null) => void;
+  /** Called from calendar row click. */
+  onSelectUnitRow: (id: number) => void;
+}) {
+  const showPlan = viewMode !== "calendar";
+  const showCalendar = viewMode !== "plan";
+  const splitHorizontally = viewMode === "split";
+  const splitContainerHeightPx = 560;
+  const floorPlanCanvasHeightPx = splitHorizontally ? 504 : viewMode === "plan" ? 640 : 460;
+
+  const freeNow = floor.units.filter((u) => u.availabilityState === "AVAILABLE").length;
+  const bookedNow = floor.units.filter((u) => u.availabilityState === "BOOKED").length;
+
+  return (
+    <div className="border-b border-stone-100 last:border-b-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+        <div className="flex items-center gap-2">
+          <LayoutGrid className="size-3.5 text-stone-400" aria-hidden />
+          <p className="text-sm font-medium text-stone-800">{floor.floorName}</p>
+          <span className="text-[11px] text-stone-400">
+            {floor.units.length} room{floor.units.length === 1 ? "" : "s"} shown
+          </span>
+          {hasTimeWindow ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+              <Sparkles className="size-3" /> {floor.units.length} match time window
+            </span>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                {freeNow} free
+              </span>
+              {bookedNow > 0 ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                  {bookedNow} booked
+                </span>
+              ) : null}
+            </>
+          )}
+        </div>
+      </div>
+
+      <div
+        className={cn(
+          "grid gap-3 px-4 pb-4",
+          splitHorizontally ? "grid-cols-1 lg:grid-cols-12" : "grid-cols-1",
+        )}
+      >
+        {showPlan ? (
+          <div
+            className={cn(
+              "min-w-0",
+              splitHorizontally ? "lg:col-span-7" : "",
+            )}
+            style={splitHorizontally ? { height: splitContainerHeightPx } : undefined}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
+                Floor plan
+              </p>
+              <p
+                className="hidden text-[10px] text-stone-400 md:block"
+                title="Scroll wheel zooms, drag pans. Use the toolbar in the top-right for keyboard or button control."
+              >
+                Click a room to select · scroll to zoom · drag empty space to pan
+              </p>
+            </div>
+            <AvailabilityFloorPlanPanel
+              floorId={floor.floorId}
+              units={floor.units}
+              selectedUnitId={selectedUnitId}
+              onSelectUnitId={onSelectUnitPlan}
+              highlightedUnitIds={highlightedUnitIds}
+              height={floorPlanCanvasHeightPx}
+            />
+          </div>
+        ) : null}
+
+        {showCalendar ? (
+          <div
+            className={cn(
+              "flex min-h-0 min-w-0 flex-col",
+              splitHorizontally ? "lg:col-span-5" : "",
+            )}
+            style={splitHorizontally ? { height: splitContainerHeightPx } : undefined}
+          >
+            <HourlyCalendarPanel
+              date={date}
+              units={floor.units}
+              windowHighlight={windowHighlight}
+              selectedUnitId={selectedUnitId}
+              onSelectUnit={onSelectUnitRow}
+              onClearSelection={() => onSelectUnitPlan(null)}
+              emptyWhenNoSelection={splitHorizontally}
+              emptyHint={
+                hasTimeWindow
+                  ? "No rooms free for the selected window on this floor."
+                  : undefined
+              }
+            />
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ViewModeToggle({
+  value,
+  onChange,
+}: {
+  value: ViewMode;
+  onChange: (next: ViewMode) => void;
+}) {
+  const options: { value: ViewMode; label: string; hint: string }[] = [
+    { value: "split", label: "Both", hint: "Plan and calendar side-by-side" },
+    { value: "plan", label: "Plan", hint: "Floor plan only" },
+    { value: "calendar", label: "Calendar", hint: "Hourly calendar only" },
+  ];
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label="View mode"
+      className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white p-1"
+    >
+      <Eye className="ml-1 size-3.5 text-stone-400" aria-hidden />
+      {options.map((opt) => {
+        const active = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            role="radio"
+            aria-checked={active}
+            type="button"
+            className={cn(
+              "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+              active
+                ? "bg-[#E7AE59] text-white shadow-sm"
+                : "text-stone-600 hover:bg-stone-100 hover:text-stone-900",
+            )}
+            title={opt.hint}
+            onClick={() => onChange(opt.value)}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

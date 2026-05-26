@@ -1,7 +1,7 @@
 import { Button, showToast } from "@repo/ui";
 import { createRandomId } from "@repo/utils";
 import Konva from "konva";
-import { X } from "lucide-react";
+import { Move, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -344,6 +344,69 @@ export function FloorPlanEditor({
     setUserZoom((z) => clampUserZoom(dy > 0 ? z / ZOOM_STEP : z * ZOOM_STEP));
   }
 
+  /** Drag-to-pan state — moves the surrounding viewport's scroll, not the Konva stage. */
+  const [isPanning, setIsPanning] = useState(false);
+  const panRef = useRef<{
+    startClientX: number;
+    startClientY: number;
+    startScrollLeft: number;
+    startScrollTop: number;
+    moved: boolean;
+    wasModifierGesture: boolean;
+  } | null>(null);
+
+  const startPan = useCallback(
+    (evt: MouseEvent, wasModifierGesture: boolean) => {
+      const viewport = stageViewportRef.current;
+      if (!viewport) return;
+      panRef.current = {
+        startClientX: evt.clientX,
+        startClientY: evt.clientY,
+        startScrollLeft: viewport.scrollLeft,
+        startScrollTop: viewport.scrollTop,
+        moved: false,
+        wasModifierGesture,
+      };
+      setIsPanning(true);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!isPanning) return;
+    const onMove = (e: MouseEvent) => {
+      const st = panRef.current;
+      const viewport = stageViewportRef.current;
+      if (!st || !viewport) return;
+      const dx = e.clientX - st.startClientX;
+      const dy = e.clientY - st.startClientY;
+      if (!st.moved && Math.hypot(dx, dy) > 3) st.moved = true;
+      viewport.scrollLeft = st.startScrollLeft - dx;
+      viewport.scrollTop = st.startScrollTop - dy;
+    };
+    const onUp = () => {
+      const st = panRef.current;
+      panRef.current = null;
+      setIsPanning(false);
+      // Plain click on empty canvas (no drag) still clears selection — preserves the
+      // old single-click behavior for select/move tools.
+      if (
+        st &&
+        !st.moved &&
+        !st.wasModifierGesture &&
+        (tool === "select" || tool === "move")
+      ) {
+        setSelectedId(null);
+      }
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [isPanning, tool]);
+
   function handleStageMouseMove() {
     const m = metersFromStagePointer();
     if (m) setCursorM(m);
@@ -359,6 +422,26 @@ export function FloorPlanEditor({
     const isCanvas =
       e.target === stage ||
       (e.target instanceof Konva.Rect && e.target.name() === "floor-bg");
+
+    /**
+     * Pan-gesture rules:
+     *  - Middle mouse OR Alt/Meta + left mouse → always pan, in any tool.
+     *  - Left mouse on empty canvas in select/move tool → pan; plain click without
+     *    drag still clears selection (handled in the document mouseup handler).
+     *  - Left mouse in draw tool stays "draw" so existing block creation works.
+     */
+    const isModifierPan =
+      e.evt.button === 1 || (e.evt.button === 0 && (e.evt.altKey || e.evt.metaKey));
+    const isCanvasPan =
+      isCanvas && e.evt.button === 0 && (tool === "select" || tool === "move");
+    if (isModifierPan || isCanvasPan) {
+      if (tool !== "draw" || isModifierPan) {
+        e.evt.preventDefault();
+        startPan(e.evt, isModifierPan);
+        return;
+      }
+    }
+
     if (!isCanvas) return;
     const m = metersFromStagePointer();
     if (!m) return;
@@ -991,7 +1074,11 @@ export function FloorPlanEditor({
               </div>
             </div>
 
-            <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+              {/* Pan/zoom hint badge — overlays the canvas, doesn't reserve layout space. */}
+              <div className="pointer-events-none absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white/90 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-stone-500 shadow-sm backdrop-blur">
+                <Move className="size-3" aria-hidden /> Drag to pan · Scroll to zoom
+              </div>
               <div className="flex w-7 shrink-0 flex-col self-stretch overflow-hidden border-r border-stone-200 bg-stone-50">
                 {Array.from(
                   { length: Math.ceil(canvasHeight / gridSize) + 1 },
@@ -1025,7 +1112,13 @@ export function FloorPlanEditor({
 
               <div
                 ref={stageViewportRef}
-                className="relative min-h-0 min-w-0 flex-1 overflow-auto"
+                className={`relative min-h-0 min-w-0 flex-1 overflow-auto ${
+                  isPanning
+                    ? "cursor-grabbing"
+                    : tool === "select" || tool === "move"
+                      ? "cursor-grab"
+                      : ""
+                }`}
                 onScroll={(e) =>
                   syncHorizontalScrollFromViewport(e.currentTarget.scrollLeft)
                 }
