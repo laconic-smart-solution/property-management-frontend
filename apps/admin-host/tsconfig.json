@@ -4,6 +4,7 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
+      "@analytics-reporting/*": ["../analytics-reporting/src/*"],
       "@property-management/*": ["../property-management/src/*"],
       "@tenant-management/*": ["../tenant-management/src/*"],
       "@communication-notification/*": ["../communication-notification/src/*"],
