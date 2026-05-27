@@ -1,7 +1,9 @@
-import { Button, ConfirmAlertModal, Input, showToast } from "@repo/ui";
+import { usePermissionAuthorization } from "@repo/admin-access";
+import { Button, ConfirmAlertModal, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, showToast } from "@repo/ui";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
+import { holdingDepositPermissionCodesFor } from "@contract-agreement/lib/holding-deposit-permissions";
 import {
   buildCreateContractSearchParamsFromHda,
 } from "@contract-agreement/features/contracts/ContractHoldingDepositBanner";
@@ -18,6 +20,10 @@ import type {
   HoldingDepositLedgerEntryDto,
   HoldingDepositPaymentMethod,
 } from "@contract-agreement/shared/types/holding-deposit.types";
+import {
+  holdingDepositEditPath,
+  holdingDepositListPath,
+} from "@contract-agreement/lib/holding-deposit-paths";
 
 function parseId(s: string | undefined): number | null {
   if (!s) return null;
@@ -49,9 +55,19 @@ function DetailItem({ label, value }: { label: string; value?: string | number |
 
 export function HoldingDepositDetailPage() {
   const navigate = useNavigate();
+  const { hasSomePermission, isLoading: permsLoading } = usePermissionAuthorization();
   const { agreementId: agreementIdParam } = useParams<{ agreementId: string }>();
   const agreementId = parseId(agreementIdParam);
-  const detailQ = useHoldingDepositDetail(agreementId);
+  const canRead = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("read"));
+  const canUpdate = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("update"));
+  const canSubmit = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("submit"));
+  const canAddExtension =
+    !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("extensionCreate"));
+  const canCreateServiceContract =
+    !permsLoading && hasSomePermission(["contract-agreement.service-contract.create"]);
+  const canCreateRentalContract =
+    !permsLoading && hasSomePermission(["rental-service.rental-contract.create"]);
+  const detailQ = useHoldingDepositDetail(agreementId, { enabled: canRead });
   const addExtensionMut = useAddHoldingDepositExtension();
   const submitMut = useSubmitHoldingDeposit();
   const convertMut = useConvertHoldingDeposit();
@@ -64,12 +80,16 @@ export function HoldingDepositDetailPage() {
 
   const agreement = detailQ.data;
   const canExtend = useMemo(
-    () => agreement != null && agreement.status !== "CANCELLED" && agreement.status !== "FORFEITED",
-    [agreement],
+    () =>
+      canAddExtension &&
+      agreement != null &&
+      agreement.status !== "CANCELLED" &&
+      agreement.status !== "FORFEITED",
+    [agreement, canAddExtension],
   );
-  const canExportPdf = agreement != null && agreement.status === "ACTIVE";
-  const canSubmit = agreement != null && agreement.status === "DRAFT";
-  const canResolve = agreement != null && agreement.status === "ACTIVE";
+  const canExportPdf = canRead && agreement != null && agreement.status === "ACTIVE";
+  const canSubmitDraft = canSubmit && agreement != null && agreement.status === "DRAFT";
+  const canResolve = canUpdate && agreement != null && agreement.status === "ACTIVE";
   const canCreateContract =
     agreement != null &&
     agreement.status === "ACTIVE" &&
@@ -77,11 +97,24 @@ export function HoldingDepositDetailPage() {
     agreement.customerUserId > 0 &&
     agreement.entityType === "UNIT" &&
     agreement.entityId != null &&
-    agreement.entityId > 0;
+    agreement.entityId > 0 &&
+    (canCreateServiceContract || canCreateRentalContract);
 
-  const onCreateContract = () => {
-    if (!agreement || !canCreateContract) return;
-    navigate(`/contracts/new?${buildCreateContractSearchParamsFromHda(agreement)}`);
+  const [createContractDialogOpen, setCreateContractDialogOpen] = useState(false);
+
+  const createContractSearchParams = useMemo(() => {
+    if (!agreement || !canCreateContract) return "";
+    return buildCreateContractSearchParamsFromHda(agreement);
+  }, [agreement, canCreateContract]);
+
+  const onCreateServiceContract = () => {
+    if (!createContractSearchParams) return;
+    navigate(`/contracts/new?${createContractSearchParams}`);
+  };
+
+  const onCreateRentalContract = () => {
+    if (!createContractSearchParams) return;
+    navigate(`/rental-service/new?${createContractSearchParams}`);
   };
 
   const [applyOnSign, setApplyOnSign] = useState<HoldingDepositApplyOnSign>("FIRST_MONTH_RENT");
@@ -188,26 +221,25 @@ export function HoldingDepositDetailPage() {
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
       <PageHeader
         breadcrumbs={[
-          { label: "Contracts & agreements", to: "/contracts" },
-          { label: "Holding deposit agreements", to: "/contracts/holding-deposits" },
+          { label: "Holding deposit agreements", to: holdingDepositListPath() },
           { label: agreement?.documentRef || "Detail" },
         ]}
         title={agreement?.documentRef || "Holding Deposit Agreement"}
         description="Legal snapshot and extension history."
         actions={
           <div className="flex flex-wrap gap-2">
-            {agreementId ? (
-              <Button type="button" variant="outline" onClick={() => navigate(`/contracts/holding-deposits/${agreementId}/edit`)}>
+            {agreementId && canUpdate ? (
+              <Button type="button" variant="outline" onClick={() => navigate(holdingDepositEditPath(agreementId))}>
                 Edit
               </Button>
             ) : null}
-            {canSubmit ? (
+            {canSubmitDraft ? (
               <Button type="button" onClick={() => setConfirm("submit")} disabled={submitMut.isPending}>
                 {submitMut.isPending ? "Submitting…" : "Submit (Hold unit)"}
               </Button>
             ) : null}
             {canCreateContract ? (
-              <Button type="button" variant="secondary" onClick={onCreateContract}>
+              <Button type="button" variant="secondary" onClick={() => setCreateContractDialogOpen(true)}>
                 Create contract
               </Button>
             ) : null}
@@ -232,12 +264,17 @@ export function HoldingDepositDetailPage() {
               </>
             ) : null}
             <Button type="button" variant="outline" asChild>
-              <Link to="/contracts/holding-deposits">Back to list</Link>
+              <Link to={holdingDepositListPath()}>Back to list</Link>
             </Button>
           </div>
         }
       />
 
+      {!permsLoading && !canRead ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          You do not have permission to view this holding deposit agreement.
+        </div>
+      ) : null}
       {detailQ.isLoading ? <p className="text-sm text-muted-foreground">Loading agreement…</p> : null}
       {detailQ.isError ? (
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
@@ -476,6 +513,30 @@ export function HoldingDepositDetailPage() {
           if (confirm === "addExtension") await onAddExtension();
         }}
       />
+
+      <Dialog open={createContractDialogOpen} onOpenChange={setCreateContractDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create contract from holding deposit</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Choose whether to create a service contract or a rental service contract. Customer, unit, and holding
+            deposit agreement will be prefilled.
+          </p>
+          <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-start">
+            {canCreateServiceContract ? (
+              <Button type="button" onClick={onCreateServiceContract}>
+                Create service contract
+              </Button>
+            ) : null}
+            {canCreateRentalContract ? (
+              <Button type="button" variant="secondary" onClick={onCreateRentalContract}>
+                Create rental service contract
+              </Button>
+            ) : null}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

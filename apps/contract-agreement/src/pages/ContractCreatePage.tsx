@@ -20,6 +20,7 @@ import {
   type ServiceContractPropertyEntityType,
 } from "@repo/contract";
 import { readSessionFromCookies } from "@repo/auth-shared";
+import { usePermissionAuthorization } from "@repo/admin-access";
 import {
   Button,
   Form,
@@ -51,6 +52,7 @@ import {
   useActiveHoldingDepositForUnit,
   useHoldingDepositDetail,
 } from "@contract-agreement/shared/queries/holding-deposit.query";
+import { holdingDepositPermissionCodesFor } from "@contract-agreement/lib/holding-deposit-permissions";
 import { useLilyUserById } from "@contract-agreement/shared/queries/lily-users.query";
 import { usePrtyUnitDetail } from "@contract-agreement/shared/queries/prty-unit-detail.query";
 
@@ -175,6 +177,9 @@ const STEP1_FIELD_NAMES: (keyof ServiceContractBaseFormValues)[] = [
 
 export function ContractCreatePage() {
   const navigate = useNavigate();
+  const { hasSomePermission, isLoading: permsLoading } = usePermissionAuthorization();
+  const canReadHoldingDeposit =
+    !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("read"));
   const [searchParams] = useSearchParams();
   const presetServiceId = parsePositiveIntParam(searchParams.get("serviceId"));
   const presetCustomerUserId = parsePositiveIntParam(searchParams.get("customerUserId"));
@@ -416,13 +421,15 @@ export function ContractCreatePage() {
       linkedUnitQ.data,
     ],
   );
-  const presetHdaQ = useHoldingDepositDetail(presetHoldingDepositAgreementId);
+  const presetHdaQ = useHoldingDepositDetail(presetHoldingDepositAgreementId, {
+    enabled: canReadHoldingDeposit,
+  });
   const activeHdaQ = useActiveHoldingDepositForUnit(linkedUnitId, {
     customerUserId:
       typeof customerUserIdWatch === "number" && customerUserIdWatch > 0
         ? customerUserIdWatch
         : null,
-    enabled: presetHoldingDepositAgreementId == null,
+    enabled: canReadHoldingDeposit && presetHoldingDepositAgreementId == null,
   });
   const holdingDepositAgreement =
     presetHoldingDepositAgreementId != null && presetHdaQ.data?.status === "ACTIVE"

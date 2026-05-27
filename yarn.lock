@@ -2338,6 +2338,8 @@ __metadata:
     "@repo/lease-pdf": "workspace:*"
     "@repo/maintenance-service": "workspace:*"
     "@repo/property-management": "workspace:*"
+    "@repo/rental-contract": "workspace:*"
+    "@repo/rental-service": "workspace:*"
     "@repo/role-and-permission": "workspace:*"
     "@repo/service-offer": "workspace:*"
     "@repo/tenant-management": "workspace:*"
@@ -2683,6 +2685,65 @@ __metadata:
     tailwind-merge: "npm:^3.0.2"
     typescript: "npm:^5.7.3"
     vaul: "npm:^1.1.2"
+    vite: "npm:^6.2.5"
+    zod: "npm:^4.3.6"
+  languageName: unknown
+  linkType: soft
+
+"@repo/rental-contract@workspace:*, @repo/rental-contract@workspace:packages/rental-contract":
+  version: 0.0.0-use.local
+  resolution: "@repo/rental-contract@workspace:packages/rental-contract"
+  dependencies:
+    "@repo/auth-shared": "workspace:*"
+    "@repo/auth-ui": "workspace:*"
+    "@repo/config": "workspace:*"
+    "@repo/contract": "workspace:*"
+    "@repo/ui": "workspace:*"
+    "@tanstack/react-query": "npm:^5.96.2"
+    "@types/react": "npm:^19.0.0"
+    "@types/react-dom": "npm:^19.0.0"
+    axios: "npm:^1.14.0"
+    lucide-react: "npm:^0.487.0"
+    react: "npm:^19.0.0"
+    react-dom: "npm:^19.0.0"
+    react-hook-form: "npm:^7.72.1"
+    typescript: "npm:^5.7.3"
+    zod: "npm:^4.3.6"
+  peerDependencies:
+    react: ^19.0.0
+    react-dom: ^19.0.0
+    react-hook-form: ^7.0.0
+  languageName: unknown
+  linkType: soft
+
+"@repo/rental-service@workspace:*, @repo/rental-service@workspace:apps/rental-service":
+  version: 0.0.0-use.local
+  resolution: "@repo/rental-service@workspace:apps/rental-service"
+  dependencies:
+    "@hookform/resolvers": "npm:^5.2.2"
+    "@repo/admin-access": "workspace:*"
+    "@repo/auth-shared": "workspace:*"
+    "@repo/auth-ui": "workspace:*"
+    "@repo/config": "workspace:*"
+    "@repo/contract": "workspace:*"
+    "@repo/contract-agreement": "workspace:*"
+    "@repo/document-manager": "workspace:*"
+    "@repo/hooks": "workspace:*"
+    "@repo/rental-contract": "workspace:*"
+    "@repo/ui": "workspace:*"
+    "@tanstack/react-query": "npm:^5.96.2"
+    "@types/react": "npm:^19.0.0"
+    "@types/react-dom": "npm:^19.0.0"
+    "@vitejs/plugin-react": "npm:^4.4.1"
+    axios: "npm:^1.14.0"
+    clsx: "npm:^2.1.1"
+    lucide-react: "npm:^0.487.0"
+    react: "npm:^19.0.0"
+    react-dom: "npm:^19.0.0"
+    react-hook-form: "npm:^7.72.1"
+    react-router-dom: "npm:^6.30.1"
+    tailwind-merge: "npm:^3.0.2"
+    typescript: "npm:^5.7.3"
     vite: "npm:^6.2.5"
     zod: "npm:^4.3.6"
   languageName: unknown

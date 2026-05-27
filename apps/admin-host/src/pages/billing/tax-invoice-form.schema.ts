@@ -107,7 +107,13 @@ const maintenanceBreakdownSchema = z.object({
 
 const taxInvoiceFormBaseSchema = z.object({
   /** Polymorphic link sent on draft/submit (`TaxInvoiceDraftSaveRequest`). */
-  entityType: z.enum(["CUSTOMER_BOOKING", "SERVICE_OFFER", "SERVICE_CONTRACT", "MAINTENANCE_TICKET"]),
+  entityType: z.enum([
+    "CUSTOMER_BOOKING",
+    "SERVICE_OFFER",
+    "SERVICE_CONTRACT",
+    "RENTAL_CONTRACT",
+    "MAINTENANCE_TICKET",
+  ]),
   entityId: z.coerce
     .number()
     .int()

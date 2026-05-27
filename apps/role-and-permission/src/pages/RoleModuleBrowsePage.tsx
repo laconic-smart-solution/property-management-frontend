@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { readOrganizationIdFromCookie } from "@repo/auth-shared";
 import { Button, Checkbox, cn, showToast } from "@repo/ui";
 import { RbacPageHeader } from "@role-and-permission/components/RbacPageHeader";
 import { rbacPath } from "@role-and-permission/lib/routes.paths";
@@ -39,16 +40,29 @@ export function RoleModuleBrowsePage() {
     }
     setLoading(true);
     try {
-      const d = await getRoleDetail(roleId, 1, 100);
+      const d = await getRoleDetail(roleId, 1, 200);
       setDetail(d);
       setSelected(new Set(d.permissionIds ?? []));
-      let mods = d.modules ?? [];
-      if (mods.length === 0) {
+      const cookieOrgRaw = readOrganizationIdFromCookie();
+      const cookieOrgId =
+        cookieOrgRaw != null && cookieOrgRaw.trim() !== ""
+          ? Number(cookieOrgRaw)
+          : NaN;
+      const organizationId =
+        d.organizationId != null && d.organizationId > 0
+          ? d.organizationId
+          : Number.isFinite(cookieOrgId)
+            ? cookieOrgId
+            : null;
+
+      let mods = (d.modules ?? []).filter((m) => m.associated !== false);
+      if (organizationId != null) {
         const { data } = await postModulesPageable({
           pageNumber: 1,
           pageSize: 200,
+          filter: { organizationId },
         });
-        mods = data;
+        mods = data.filter((m) => m.associated === true);
       }
       setModules(mods);
       setActiveModuleId((cur) => {
@@ -248,8 +262,8 @@ export function RoleModuleBrowsePage() {
     return (
       <div className="space-y-4">
         <RbacPageHeader
-          title="No modules"
-          description="Create modules and permissions in Lily, then reload this page."
+          title="No modules for this organization"
+          description="Enable modules on the organization detail page (Module access), then return here to assign permissions."
         />
         <Link
           to={rbacPath.roleList()}
@@ -269,7 +283,7 @@ export function RoleModuleBrowsePage() {
           { label: detail.name },
         ]}
         title="Module & permissions"
-        description="Pick a module, toggle permissions, then save to Lily."
+        description="Pick a module, toggle permissions, then save."
       />
 
       <div

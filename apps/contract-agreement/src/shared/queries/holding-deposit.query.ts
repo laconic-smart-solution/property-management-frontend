@@ -45,11 +45,15 @@ export function useHoldingDepositPage(body: HoldingDepositPageRequest) {
   });
 }
 
-export function useHoldingDepositDetail(id: number | null | undefined) {
+export function useHoldingDepositDetail(
+  id: number | null | undefined,
+  options: { enabled?: boolean } = {},
+) {
+  const { enabled = true } = options;
   return useQuery({
     queryKey: holdingDepositQueryKeys.detail(id),
     queryFn: () => getHoldingDepositById(id!),
-    enabled: id != null && id > 0,
+    enabled: enabled && id != null && id > 0,
   });
 }
 

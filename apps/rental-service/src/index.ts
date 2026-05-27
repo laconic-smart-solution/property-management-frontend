@@ -1,0 +1,1 @@
+export { rentalServiceRoutes } from "./routes";

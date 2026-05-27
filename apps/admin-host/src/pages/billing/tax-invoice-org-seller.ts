@@ -14,13 +14,19 @@ export function mergeOrganizationSellerProfile(
   values: TaxInvoiceFormValues,
   org: OrganizationDto,
 ): TaxInvoiceFormValues {
+  const isEmptyDisplay = (s: string | undefined): boolean => {
+    const t = (s ?? "").trim();
+    return t === "" || t === "—" || t === "-";
+  };
+
   const preferOrg = (
     orgVal: string | null | undefined,
     current: string | undefined,
   ): string => {
     const o = (orgVal ?? "").trim();
     if (o) return o;
-    return (current ?? "").trim();
+    const c = (current ?? "").trim();
+    return isEmptyDisplay(c) ? "" : c;
   };
 
   const orgTaxDigits = companyTaxIdDigitsOnly(org.companyTaxId);

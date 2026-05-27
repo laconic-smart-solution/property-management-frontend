@@ -53,6 +53,8 @@ const API_MODULE_NAME_TO_SLUG: Record<string, ModuleSlug> = {
   organizations: ModuleId.Organizations,
   "contracts & agreements": ModuleId.ContractAgreement,
   "contract & agreement": ModuleId.ContractAgreement,
+  "holding deposit agreements": ModuleId.HoldingDepositAgreement,
+  "holding deposit agreement": ModuleId.HoldingDepositAgreement,
 };
 
 /** Resolved lazily so this module can load during `module-registry` init (circular import). */

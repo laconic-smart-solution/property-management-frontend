@@ -3,6 +3,7 @@ export const TAX_INVOICE_ENTITY_TYPES = [
   "CUSTOMER_BOOKING",
   "SERVICE_OFFER",
   "SERVICE_CONTRACT",
+  "RENTAL_CONTRACT",
   "MAINTENANCE_TICKET",
 ] as const;
 
@@ -13,6 +14,7 @@ export function isTaxInvoiceEntityType(s: string | null | undefined): s is TaxIn
     s === "CUSTOMER_BOOKING" ||
     s === "SERVICE_OFFER" ||
     s === "SERVICE_CONTRACT" ||
+    s === "RENTAL_CONTRACT" ||
     s === "MAINTENANCE_TICKET"
   );
 }
@@ -21,6 +23,7 @@ export const TAX_INVOICE_ENTITY_TYPE_LABEL: Record<TaxInvoiceEntityType, string>
   CUSTOMER_BOOKING: "Customer booking",
   SERVICE_OFFER: "Service",
   SERVICE_CONTRACT: "Service contract",
+  RENTAL_CONTRACT: "Rental contract",
   MAINTENANCE_TICKET: "Maintenance request",
 };
 
@@ -57,7 +60,10 @@ export function formatTaxInvoiceEntitySummary(
     return opts?.linkedBookingReference?.trim() || `Maintenance request #${entityId}`;
   }
   if (entityType === "SERVICE_CONTRACT") {
-    return `Contract #${entityId}`;
+    return `Service contract #${entityId}`;
+  }
+  if (entityType === "RENTAL_CONTRACT") {
+    return `Rental contract #${entityId}`;
   }
   return `Service #${entityId}`;
 }
@@ -92,6 +98,9 @@ export function taxInvoiceEntityBadgeClass(entityType: string | null | undefined
   }
   if (entityType === "SERVICE_CONTRACT") {
     return "bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200";
+  }
+  if (entityType === "RENTAL_CONTRACT") {
+    return "bg-amber-50 text-amber-950 ring-1 ring-amber-200";
   }
   if (entityType === "CUSTOMER_BOOKING") {
     return "bg-sky-50 text-sky-800 ring-1 ring-sky-200";

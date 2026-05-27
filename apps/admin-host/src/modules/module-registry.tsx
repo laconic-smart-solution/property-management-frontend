@@ -7,19 +7,22 @@ import {
   ClipboardList,
   FileSignature,
   FileText,
+  KeyRound,
+  Landmark,
   MessageSquare,
   Package,
   Shield,
   Users,
   Wrench,
-  Landmark,
+  Vault,
 } from "lucide-react";
 import type { RouteObject } from "react-router-dom";
 import { Navigate } from "react-router-dom";
 import { authShellRoutesAdminHost } from "@repo/auth-ui";
 import { analyticsReportingRoutes } from "@repo/analytics-reporting";
 import { bookingReservationRoutes } from "@repo/booking-reservation";
-import { contractAgreementRoutes } from "@repo/contract-agreement";
+import { contractAgreementRoutes, holdingDepositAgreementRoutes } from "@repo/contract-agreement";
+import { rentalServiceRoutes } from "@repo/rental-service";
 import { communicationNotificationRoutes } from "@repo/communication-notification";
 import { maintenanceServiceRoutes } from "@repo/maintenance-service";
 import { propertyManagementRoutes } from "@repo/property-management";
@@ -121,6 +124,20 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
     section: "main",
   },
   {
+    moduleId: ModuleId.HoldingDepositAgreement,
+    to: "/holding-deposit-agreements",
+    label: "Holding Deposit Agreements",
+    icon: Vault,
+    section: "main",
+  },
+  {
+    moduleId: ModuleId.RentalService,
+    to: "/rental-service",
+    label: "Rental Service",
+    icon: KeyRound,
+    section: "main",
+  },
+  {
     moduleId: ModuleId.Billing,
     to: "/billing",
     label: "Billing & Payment",
@@ -164,8 +181,15 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
   },
 ];
 
-function isAllowed(allowed: ReadonlySet<string>, moduleId: ModuleId): boolean {
+export function isModuleAllowed(
+  allowed: ReadonlySet<string>,
+  moduleId: ModuleId,
+): boolean {
   return moduleId === ModuleId.Core || allowed.has(moduleId);
+}
+
+function isAllowed(allowed: ReadonlySet<string>, moduleId: ModuleId): boolean {
+  return isModuleAllowed(allowed, moduleId);
 }
 
 export function filterNavItemsForAllowedModules(allowed: ReadonlySet<string>): {
@@ -227,6 +251,12 @@ export function createAdminRouteObjects(
   }
   if (isAllowed(allowed, ModuleId.ContractAgreement)) {
     children.push(contractAgreementRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.HoldingDepositAgreement)) {
+    children.push(holdingDepositAgreementRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.RentalService)) {
+    children.push(rentalServiceRoutes);
   }
   if (isAllowed(allowed, ModuleId.Billing)) {
     children.push({

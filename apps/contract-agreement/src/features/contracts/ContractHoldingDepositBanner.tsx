@@ -1,6 +1,7 @@
 import { Button } from "@repo/ui";
 import { Banknote, CalendarDays, ExternalLink, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
+import { holdingDepositDetailPath } from "@contract-agreement/lib/holding-deposit-paths";
 import type { HoldingDepositAgreementDto } from "@contract-agreement/shared/types/holding-deposit.types";
 import { cn } from "@contract-agreement/lib/cn";
 
@@ -118,7 +119,7 @@ export function ContractHoldingDepositBanner({
 
         {agreement.id > 0 ? (
           <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5 self-start" asChild>
-            <Link to={`/contracts/holding-deposits/${agreement.id}`}>
+            <Link to={holdingDepositDetailPath(agreement.id)}>
               View agreement
               <ExternalLink className="size-3.5" aria-hidden />
             </Link>

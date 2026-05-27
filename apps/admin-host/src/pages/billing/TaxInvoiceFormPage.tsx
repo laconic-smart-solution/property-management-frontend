@@ -234,13 +234,16 @@ export function TaxInvoiceFormPage({
   }, [draftIdFromUrl]);
 
   useEffect(() => {
-    if (editDetail != null || draftIdFromUrl != null) {
-      setOrgSellerProfile(null);
-      return;
-    }
+    const fromInvoice =
+      editDetail?.organizationId != null && editDetail.organizationId > 0
+        ? editDetail.organizationId
+        : null;
     const raw = readOrganizationIdFromCookie();
-    const id = raw ? Number(raw) : NaN;
-    if (!Number.isFinite(id) || id <= 0) {
+    const fromCookie = raw ? Number(raw) : NaN;
+    const id =
+      fromInvoice ??
+      (Number.isFinite(fromCookie) && fromCookie > 0 ? fromCookie : null);
+    if (id == null) {
       setOrgSellerProfile(null);
       return;
     }
@@ -256,31 +259,7 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [editDetail, draftIdFromUrl]);
-
-  useEffect(() => {
-    const id = prefillPayload?.existingTaxInvoiceDraftId;
-    if (id == null || !Number.isFinite(id) || id <= 0) {
-      return;
-    }
-    setSavedDraftId(id);
-    const cur = searchParams.get("draftId");
-    if (cur === String(id)) {
-      return;
-    }
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set("draftId", String(id));
-        return next;
-      },
-      { replace: true },
-    );
-  }, [
-    prefillPayload?.existingTaxInvoiceDraftId,
-    searchParams,
-    setSearchParams,
-  ]);
+  }, [editDetail?.organizationId]);
 
   const resolvedSource = useMemo(
     () => parseTaxInvoiceSourceFromSearchParams(searchParams),
@@ -294,12 +273,20 @@ export function TaxInvoiceFormPage({
       if (n > 0) return n;
     }
     if (
-      resolvedSource?.entityType === "SERVICE_CONTRACT" &&
+      (resolvedSource?.entityType === "SERVICE_CONTRACT" ||
+        resolvedSource?.entityType === "RENTAL_CONTRACT") &&
       resolvedSource.entityId > 0
     ) {
       return resolvedSource.entityId;
     }
     return null;
+  }, [searchParams, resolvedSource]);
+
+  const contractPrefillEntityType = useMemo((): "SERVICE_CONTRACT" | "RENTAL_CONTRACT" => {
+    const fromUrl = searchParams.get("entityType")?.trim();
+    if (fromUrl === "RENTAL_CONTRACT") return "RENTAL_CONTRACT";
+    if (resolvedSource?.entityType === "RENTAL_CONTRACT") return "RENTAL_CONTRACT";
+    return "SERVICE_CONTRACT";
   }, [searchParams, resolvedSource]);
 
   useEffect(() => {
@@ -313,6 +300,7 @@ export function TaxInvoiceFormPage({
         try {
           const data = await fetchTaxInvoicePrefillFromContract({
             contractId: contractPrefillId,
+            entityType: contractPrefillEntityType,
           });
           if (!cancelled) setPrefillPayload(data);
         } catch (e) {
@@ -363,7 +351,7 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [draftIdFromUrl, resolvedSource, searchParams, contractPrefillId]);
+  }, [draftIdFromUrl, resolvedSource, searchParams, contractPrefillId, contractPrefillEntityType]);
 
   const entityContextKey = useMemo(
     () =>
@@ -386,7 +374,10 @@ export function TaxInvoiceFormPage({
 
   const defaultValues = useMemo(() => {
     if (editDetail != null) {
-      return mapTaxInvoiceDetailToFormValues(editDetail);
+      const mapped = mapTaxInvoiceDetailToFormValues(editDetail);
+      return orgSellerProfile
+        ? mergeOrganizationSellerProfile(mapped, orgSellerProfile)
+        : mapped;
     }
     const base = getTaxInvoiceFormDefaults({
       linkedBookingReference: searchParams.get("bookingReference"),
@@ -554,7 +545,7 @@ export function TaxInvoiceFormPage({
       }
       return;
     }
-    if (entityTypeWatch === "SERVICE_CONTRACT") {
+    if (entityTypeWatch === "SERVICE_CONTRACT" || entityTypeWatch === "RENTAL_CONTRACT") {
       return;
     }
     if (entityTypeWatch === "SERVICE_OFFER") {
@@ -1070,6 +1061,12 @@ export function TaxInvoiceFormPage({
               {" "}
               — line items and parties are pre-filled from the service contract
               when available.
+            </span>
+          ) : resolvedSource.entityType === "RENTAL_CONTRACT" ? (
+            <span className="text-amber-900/90">
+              {" "}
+              — line items and parties are pre-filled from the rental contract
+              (agreed rent and customer) when available.
             </span>
           ) : (
             <span className="text-amber-900/90">

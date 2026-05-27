@@ -1,39 +1,41 @@
 import { useMemo } from "react";
-import { NavLink } from "react-router-dom";
-import { cn, ScrollArea } from "@repo/ui";
+import { cn } from "@repo/ui";
 import { readSessionFromCookies } from "@repo/auth-shared";
-import {
-  filterNavItemsForAllowedModules,
-  ModuleId,
-  useModuleAuthorization,
-} from "@/modules";
+import { ModuleId, useModuleAuthorization } from "@/modules";
+import { buildSidebarNavEntries } from "@/modules/sidebar-nav-structure";
 import { OrganizationSidebarSection } from "@/components/shell/OrganizationSidebarSection";
+import { SidebarNavEntryRow } from "@/components/shell/SidebarNavEntry";
 
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
   const { allowedModules } = useModuleAuthorization();
-  const authNav = useMemo(
-    () => filterNavItemsForAllowedModules(allowedModules),
-    [allowedModules],
-  );
 
   const session = useMemo(() => readSessionFromCookies(), []);
   const isAdmin = session?.user?.role === "admin";
 
   const { main: mainNav, lower: lowerNav } = useMemo(() => {
-    if (isAdmin) return authNav;
+    const built = buildSidebarNavEntries(allowedModules);
+    if (isAdmin) return built;
 
     return {
-      main: authNav.main.filter((i) => i.moduleId !== ModuleId.Organizations),
-      lower: authNav.lower.filter((i) => i.moduleId !== ModuleId.Organizations),
+      main: built.main.filter(
+        (entry) =>
+          entry.kind === "group" ||
+          entry.item.moduleId !== ModuleId.Organizations,
+      ),
+      lower: built.lower.filter(
+        (entry) =>
+          entry.kind === "group" ||
+          entry.item.moduleId !== ModuleId.Organizations,
+      ),
     };
-  }, [isAdmin, authNav]);
+  }, [allowedModules, isAdmin]);
 
   return (
     <aside
       id="admin-app-sidebar"
       className={cn(
         "flex h-full shrink-0 flex-col border-r border-stone-700 bg-stone-900 text-stone-300 transition-[width] duration-200 ease-out",
-        collapsed ? "w-[72px]" : "w-64",
+        collapsed ? "w-[72px]" : "w-[19rem] sm:w-80",
       )}
     >
       <div
@@ -55,28 +57,26 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
 
       <OrganizationSidebarSection collapsed={collapsed} />
 
-      <ScrollArea className="min-h-0 flex-1">
-        <nav className="space-y-1 px-2 py-3">
-          {mainNav.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === "/"}
-              title={collapsed ? item.label : undefined}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-3 rounded-md px-2 py-3 text-sm font-medium transition-colors duration-200",
-                  isActive
-                    ? "border-l-2 border-primary bg-primary/12 text-primary"
-                    : "border-l-2 border-transparent text-stone-400 hover:bg-stone-800 hover:text-stone-100",
-                )
-              }
-            >
-              <item.icon className="size-5 shrink-0" aria-hidden />
-              {!collapsed ? (
-                <span className="truncate">{item.label}</span>
-              ) : null}
-            </NavLink>
+      <nav
+        className={cn(
+          "sidebar-nav-scroll min-h-0 flex-1 space-y-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-2.5 py-2",
+          "[scrollbar-gutter:stable]",
+          "[scrollbar-width:thin]",
+          "[scrollbar-color:rgb(68_64_60)_transparent]",
+          "[&::-webkit-scrollbar]:w-1.5",
+          "[&::-webkit-scrollbar-track]:bg-transparent",
+          "[&::-webkit-scrollbar-thumb]:rounded-full",
+          "[&::-webkit-scrollbar-thumb]:bg-stone-600/80",
+          "hover:[&::-webkit-scrollbar-thumb]:bg-stone-500/90",
+        )}
+        aria-label="Main navigation"
+      >
+          {mainNav.map((entry) => (
+            <SidebarNavEntryRow
+              key={entry.kind === "group" ? entry.id : entry.item.to}
+              entry={entry}
+              collapsed={collapsed}
+            />
           ))}
           {lowerNav.length > 0 ? (
             <div
@@ -84,28 +84,14 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
               role="separator"
             />
           ) : null}
-          {lowerNav.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              title={collapsed ? item.label : undefined}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-3 rounded-md px-2 py-3 text-sm font-medium transition-colors duration-200",
-                  isActive
-                    ? "border-l-2 border-primary bg-primary/12 text-primary"
-                    : "border-l-2 border-transparent text-stone-400 hover:bg-stone-800 hover:text-stone-100",
-                )
-              }
-            >
-              <item.icon className="size-5 shrink-0" aria-hidden />
-              {!collapsed ? (
-                <span className="truncate">{item.label}</span>
-              ) : null}
-            </NavLink>
+          {lowerNav.map((entry) => (
+            <SidebarNavEntryRow
+              key={entry.kind === "group" ? entry.id : entry.item.to}
+              entry={entry}
+              collapsed={collapsed}
+            />
           ))}
-        </nav>
-      </ScrollArea>
+      </nav>
     </aside>
   );
 }

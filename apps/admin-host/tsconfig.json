@@ -10,7 +10,8 @@
       "@communication-notification/*": ["../communication-notification/src/*"],
       "@role-and-permission/*": ["../role-and-permission/src/*"],
       "@service-offer/*": ["../service-offer/src/*"],
-      "@contract-agreement/*": ["../contract-agreement/src/*"]
+      "@contract-agreement/*": ["../contract-agreement/src/*"],
+      "@rental-service/*": ["../rental-service/src/*"]
     }
   },
   "include": ["src/**/*"]

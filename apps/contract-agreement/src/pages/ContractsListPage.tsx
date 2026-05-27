@@ -3,15 +3,11 @@ import {
   useServiceContractsPageableQuery,
   type ServiceContractDto,
 } from "@repo/contract";
-import {
-  RequireAnyPermission,
-  RequirePermission,
-  usePermissionAuthorization,
-} from "@repo/admin-access";
+import { RequirePermission, usePermissionAuthorization } from "@repo/admin-access";
 import { usePagination } from "@repo/hooks";
 import { Button, EmptyState, Input } from "@repo/ui";
 import { useQueries } from "@tanstack/react-query";
-import { FileSignature, Loader2, Plus, RefreshCw } from "lucide-react";
+import { Loader2, Plus, RefreshCw } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -76,8 +72,6 @@ const P = {
   contractRead: "contract-agreement.service-contract.read",
   contractCreate: "contract-agreement.service-contract.create",
   contractDuplicate: "contract-agreement.service-contract.duplicate",
-  holdingDepositList: "contract-agreement.holding-deposit.list",
-  holdingDepositManage: "contract-agreement.holding-deposit.manage",
   tenantCustomerRead: "tenants.customer.read",
   serviceOfferRead: "service-offer.service-offer.read",
 } as const;
@@ -204,31 +198,16 @@ export function ContractsListPage() {
         title="Contracts & agreements"
         description="Service contracts from Lily (POST /service-contracts/pageable)."
         actions={
-          <div className="flex flex-wrap gap-2">
-            <RequireAnyPermission
-              codes={[P.holdingDepositList, P.holdingDepositManage]}
+          <RequirePermission code={P.contractCreate}>
+            <Button
+              type="button"
+              className="gap-2"
+              onClick={() => navigate("new", { relative: "path" })}
             >
-              <Button
-                type="button"
-                variant="outline"
-                className="gap-2"
-                onClick={() => navigate("holding-deposits", { relative: "path" })}
-              >
-                <FileSignature className="size-4" />
-                Holding Deposit Agreements
-              </Button>
-            </RequireAnyPermission>
-            <RequirePermission code={P.contractCreate}>
-              <Button
-                type="button"
-                className="gap-2"
-                onClick={() => navigate("new", { relative: "path" })}
-              >
-                <Plus className="size-4" />
-                New Contract
-              </Button>
-            </RequirePermission>
-          </div>
+              <Plus className="size-4" />
+              New Contract
+            </Button>
+          </RequirePermission>
         }
       />
 
