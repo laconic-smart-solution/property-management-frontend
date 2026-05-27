@@ -38,6 +38,12 @@ export function unitPayloadToCreateRequest(
     reservable: false,
     bookable: isFacility ? false : p.bookable,
     rentable: isFacility ? false : p.rentable,
+    virtualOffice:
+      !isFacility && p.rentable && p.virtual_office ? true : false,
+    virtualOfficeMaxSlots:
+      !isFacility && p.rentable && p.virtual_office && p.virtual_office_max_slots != null
+        ? p.virtual_office_max_slots
+        : null,
     needApproval: p.need_approval,
     facility: p.is_facility,
     status: p.status,
@@ -72,6 +78,12 @@ export function unitPayloadToUpdateRequest(
     reservable: false,
     bookable: isFacility ? false : p.bookable,
     rentable: isFacility ? false : p.rentable,
+    virtualOffice:
+      !isFacility && p.rentable && p.virtual_office ? true : false,
+    virtualOfficeMaxSlots:
+      !isFacility && p.rentable && p.virtual_office && p.virtual_office_max_slots != null
+        ? p.virtual_office_max_slots
+        : null,
     needApproval: p.need_approval,
     facility: p.is_facility,
     status: p.status,

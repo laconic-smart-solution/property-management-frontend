@@ -366,6 +366,63 @@ export function FloorPlanSelectedUnitForm({
         {!form.is_facility && form.rentable ? (
           <div className="space-y-3 border-t border-stone-100 pt-3">
             <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
+              Virtual office
+            </p>
+            <div className="space-y-2">
+              <Label className="text-sm font-normal text-stone-700">
+                Is this a virtual office unit?
+              </Label>
+              <RadioGroup
+                value={form.virtual_office ? "yes" : "no"}
+                onValueChange={(value) =>
+                  updateGroupUnitData({
+                    virtual_office: value === "yes",
+                    ...(value !== "yes" ? { virtual_office_max_slots: undefined } : {}),
+                  })
+                }
+                className="flex flex-row flex-wrap gap-4"
+              >
+                <div className="flex items-center gap-2">
+                  <RadioGroupItem value="yes" id="fp-virtual-office-yes" />
+                  <Label htmlFor="fp-virtual-office-yes" className="cursor-pointer font-normal text-sm">
+                    Yes
+                  </Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <RadioGroupItem value="no" id="fp-virtual-office-no" />
+                  <Label htmlFor="fp-virtual-office-no" className="cursor-pointer font-normal text-sm">
+                    No
+                  </Label>
+                </div>
+              </RadioGroup>
+            </div>
+            {form.virtual_office ? (
+              <div className="space-y-1">
+                <Label htmlFor="fp-virtual-office-max" className="text-xs">
+                  Maximum virtual addresses (slots)
+                </Label>
+                <Input
+                  id="fp-virtual-office-max"
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder="e.g. 50"
+                  value={form.virtual_office_max_slots ?? ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    updateGroupUnitData({
+                      virtual_office_max_slots:
+                        raw === "" ? undefined : Math.max(1, Math.floor(Number(raw) || 0)),
+                    });
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {!form.is_facility && form.rentable ? (
+          <div className="space-y-3 border-t border-stone-100 pt-3">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
               Rental pricing
             </p>
             <div className="grid gap-2">

@@ -2726,7 +2726,6 @@ __metadata:
     "@repo/auth-ui": "workspace:*"
     "@repo/config": "workspace:*"
     "@repo/contract": "workspace:*"
-    "@repo/contract-agreement": "workspace:*"
     "@repo/document-manager": "workspace:*"
     "@repo/hooks": "workspace:*"
     "@repo/rental-contract": "workspace:*"

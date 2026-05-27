@@ -37,6 +37,8 @@ export interface BlockUnitData {
   available_to_time?: string;
   bookable: boolean;
   rentable: boolean;
+  virtual_office?: boolean;
+  virtual_office_max_slots?: number;
   price_per_month?: number;
   price_per_year?: number;
   deposit_price_per_day?: number;
@@ -84,6 +86,8 @@ export interface UnitPayload {
   total_area_sqm: number;
   bookable: boolean;
   rentable: boolean;
+  virtual_office?: boolean;
+  virtual_office_max_slots?: number;
   price_per_month?: number;
   price_per_year?: number;
   deposit_price_per_day?: number;

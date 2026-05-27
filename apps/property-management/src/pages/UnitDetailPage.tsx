@@ -5,7 +5,7 @@ import { DocumentTypesManageDialog } from "@property-management/features/documen
 import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
 import { UnitLocationFloorPlan } from "@property-management/features/floor-plan/components/UnitLocationFloorPlan";
 import { Button, ErrorState, Skeleton } from "@repo/ui";
-import { LayoutGrid, Pencil, Trash2 } from "lucide-react";
+import { Building2, LayoutGrid, Pencil, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import { PageHeader } from "@property-management/components/PageHeader";
@@ -29,12 +29,29 @@ function formatUnitUsageFlags(unit: {
   facility?: boolean;
   bookable?: boolean;
   rentable?: boolean;
+  virtualOffice?: boolean;
 }): string {
   if (unit.facility === true) return "Facility";
   const parts: string[] = [];
   if (unit.bookable === true) parts.push("Bookable");
   if (unit.rentable === true) parts.push("Rentable");
+  if (unit.virtualOffice === true) parts.push("Virtual office");
   return parts.length > 0 ? parts.join(", ") : "—";
+}
+
+function virtualOfficeSlotSummary(unit: {
+  virtualOfficeMaxSlots?: number | null;
+  virtualOfficeOccupiedSlots?: number | null;
+  virtualOfficeAvailableSlots?: number | null;
+}): { max: number; occupied: number; available: number } | null {
+  const max = unit.virtualOfficeMaxSlots;
+  if (max == null || max < 1) return null;
+  const occupied = unit.virtualOfficeOccupiedSlots ?? 0;
+  const available =
+    unit.virtualOfficeAvailableSlots != null
+      ? unit.virtualOfficeAvailableSlots
+      : Math.max(0, max - occupied);
+  return { max, occupied, available };
 }
 
 /**
@@ -190,6 +207,8 @@ export function UnitDetailPage() {
   const sessionUser = readSessionFromCookies()?.user;
   const documentUploadedBy = sessionUser?.name ?? sessionUser?.email ?? "";
   const uid = unit.id!;
+  const isVirtualOffice = unit.virtualOffice === true;
+  const virtualSlots = isVirtualOffice ? virtualOfficeSlotSummary(unit) : null;
 
   return (
     <div className="space-y-6">
@@ -211,6 +230,12 @@ export function UnitDetailPage() {
           <span className="inline-flex flex-wrap items-center gap-3">
             {unit.name ?? unit.code}
             <StatusBadge>{unit.status}</StatusBadge>
+            {isVirtualOffice ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-800">
+                <Building2 className="size-3.5 shrink-0" aria-hidden />
+                Virtual office
+              </span>
+            ) : null}
           </span>
         }
         actions={
@@ -296,8 +321,97 @@ export function UnitDetailPage() {
             <dt className="text-xs uppercase tracking-wide text-stone-500">Usage</dt>
             <dd className="text-sm font-medium text-stone-900">{formatUnitUsageFlags(unit)}</dd>
           </div>
+          {isVirtualOffice ? (
+            <div className="sm:col-span-2">
+              <dt className="text-xs uppercase tracking-wide text-stone-500">Virtual office</dt>
+              <dd className="text-sm font-medium text-stone-900">
+                Yes
+                {virtualSlots
+                  ? ` · ${virtualSlots.available} of ${virtualSlots.max} addresses available`
+                  : unit.virtualOfficeMaxSlots != null
+                    ? ` · max ${unit.virtualOfficeMaxSlots} addresses`
+                    : " · maximum slots not configured"}
+              </dd>
+            </div>
+          ) : null}
         </dl>
       </div>
+
+      {isVirtualOffice ? (
+        <div className="overflow-hidden rounded-lg border border-sky-200/80 bg-white shadow-sm">
+          <div className="border-b border-sky-100 bg-sky-50/80 px-5 py-3">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-sky-950">
+              <Building2 className="size-4 text-sky-700" aria-hidden />
+              Virtual office capacity
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-sky-900/80">
+              Multiple customers can hold or rent virtual addresses on this unit at the same time.
+              Each active holding deposit or rental contract uses one slot.
+            </p>
+          </div>
+          <div className="p-5">
+            {virtualSlots ? (
+              <>
+                <dl className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <dt className="text-xs uppercase tracking-wide text-stone-500">Maximum</dt>
+                    <dd className="mt-0.5 text-2xl font-semibold tabular-nums text-stone-900">
+                      {virtualSlots.max}
+                    </dd>
+                    <dd className="text-xs text-stone-500">virtual addresses</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs uppercase tracking-wide text-stone-500">In use</dt>
+                    <dd className="mt-0.5 text-2xl font-semibold tabular-nums text-stone-900">
+                      {virtualSlots.occupied}
+                    </dd>
+                    <dd className="text-xs text-stone-500">holds + active contracts</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs uppercase tracking-wide text-stone-500">Available</dt>
+                    <dd
+                      className={`mt-0.5 text-2xl font-semibold tabular-nums ${
+                        virtualSlots.available > 0 ? "text-teal-700" : "text-red-600"
+                      }`}
+                    >
+                      {virtualSlots.available}
+                    </dd>
+                    <dd className="text-xs text-stone-500">open for new customers</dd>
+                  </div>
+                </dl>
+                <div className="mt-5">
+                  <div className="mb-1.5 flex justify-between text-xs text-stone-600">
+                    <span>Utilization</span>
+                    <span className="font-medium tabular-nums">
+                      {virtualSlots.occupied} / {virtualSlots.max}
+                    </span>
+                  </div>
+                  <div
+                    className="h-2.5 overflow-hidden rounded-full bg-stone-100"
+                    role="progressbar"
+                    aria-valuenow={virtualSlots.occupied}
+                    aria-valuemin={0}
+                    aria-valuemax={virtualSlots.max}
+                    aria-label={`${virtualSlots.occupied} of ${virtualSlots.max} virtual office slots in use`}
+                  >
+                    <div
+                      className="h-full rounded-full bg-sky-500 transition-all"
+                      style={{
+                        width: `${Math.min(100, (virtualSlots.occupied / virtualSlots.max) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-amber-800">
+                Virtual office is enabled but no maximum slot limit is set. Edit the unit and enter
+                the maximum number of virtual addresses.
+              </p>
+            )}
+          </div>
+        </div>
+      ) : null}
 
       {unit.rentable === true ? (
         <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
