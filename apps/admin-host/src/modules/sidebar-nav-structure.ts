@@ -44,14 +44,14 @@ export const SIDEBAR_NAV_GROUPS: SidebarNavGroupDef[] = [
     id: "services",
     label: "Services",
     icon: Package,
-    moduleIds: [ModuleId.ServiceOffer, ModuleId.RentalService, ModuleId.Maintenance],
+    moduleIds: [ModuleId.ServiceOffer, ModuleId.Maintenance],
     anchorModuleId: ModuleId.ServiceOffer,
   },
   {
     id: "contracts",
     label: "Contracts",
     icon: FileSignature,
-    moduleIds: [ModuleId.ContractAgreement, ModuleId.HoldingDepositAgreement],
+    moduleIds: [ModuleId.ContractAgreement, ModuleId.HoldingDepositAgreement, ModuleId.RentalService],
     anchorModuleId: ModuleId.ContractAgreement,
   },
 ];

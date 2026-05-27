@@ -133,7 +133,7 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
   {
     moduleId: ModuleId.RentalService,
     to: "/rental-service",
-    label: "Rental Service",
+    label: "Rental Contracts",
     icon: KeyRound,
     section: "main",
   },
