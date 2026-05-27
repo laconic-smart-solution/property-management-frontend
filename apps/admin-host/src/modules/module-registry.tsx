@@ -27,7 +27,7 @@ import { communicationNotificationRoutes } from "@repo/communication-notificatio
 import { maintenanceServiceRoutes } from "@repo/maintenance-service";
 import { propertyManagementRoutes } from "@repo/property-management";
 import { roleAndPermissionRoutes } from "@repo/role-and-permission";
-import { serviceOfferRoutes } from "@repo/service-offer";
+import { COMPANY_SERVICES_MODULE_LABEL, serviceOfferRoutes } from "@repo/service-offer";
 import { tenantManagementRoutes } from "@repo/tenant-management";
 import { AdminLayout } from "@/components/shell/AdminLayout";
 import { BillingLayout } from "@/pages/billing/BillingLayout";
@@ -112,7 +112,7 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
   {
     moduleId: ModuleId.ServiceOffer,
     to: "/service-offer",
-    label: "Services",
+    label: COMPANY_SERVICES_MODULE_LABEL,
     icon: Package,
     section: "main",
   },

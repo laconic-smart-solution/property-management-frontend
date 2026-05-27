@@ -60,6 +60,10 @@ const GROUPED_MODULE_IDS = new Set<ModuleSlug>(
   SIDEBAR_NAV_GROUPS.flatMap((g) => g.moduleIds),
 );
 
+function groupDefForModule(moduleId: ModuleSlug): SidebarNavGroupDef | undefined {
+  return SIDEBAR_NAV_GROUPS.find((g) => g.moduleIds.includes(moduleId));
+}
+
 function resolveGroup(
   group: SidebarNavGroupDef,
   allowed: ReadonlySet<string>,
@@ -96,19 +100,18 @@ export function buildSidebarNavEntries(allowed: ReadonlySet<string>): {
   const lower: SidebarNavEntry[] = [];
 
   for (const item of MODULE_NAV_ITEMS) {
-    if (!isModuleAllowed(allowed, item.moduleId)) continue;
-
-    const groupDef = SIDEBAR_NAV_GROUPS.find(
-      (g) => g.anchorModuleId === item.moduleId,
-    );
+    const groupDef = groupDefForModule(item.moduleId);
     if (groupDef && !insertedGroupIds.has(groupDef.id)) {
       const group = resolveGroup(groupDef, allowed, itemByModuleId);
       if (group) {
-        main.push(group);
+        const anchor = itemByModuleId.get(groupDef.anchorModuleId);
+        const target = anchor?.section === "lower" ? lower : main;
+        target.push(group);
         insertedGroupIds.add(groupDef.id);
       }
-      continue;
     }
+
+    if (!isModuleAllowed(allowed, item.moduleId)) continue;
 
     if (GROUPED_MODULE_IDS.has(item.moduleId)) continue;
 
