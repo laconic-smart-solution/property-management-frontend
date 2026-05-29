@@ -1,5 +1,6 @@
 import {
   additionalFormDefaultValues,
+  buildContractMentionVariables,
   createContractApis,
   DynamicAdditionalFormSection,
   MaintenanceRequestFeeTypeCombobox,
@@ -19,6 +20,7 @@ import {
   type ServiceContractPropertyEntityType,
 } from "@repo/contract";
 import { readSessionFromCookies } from "@repo/auth-shared";
+import { usePermissionAuthorization } from "@repo/admin-access";
 import {
   Button,
   Form,
@@ -50,6 +52,9 @@ import {
   useActiveHoldingDepositForUnit,
   useHoldingDepositDetail,
 } from "@contract-agreement/shared/queries/holding-deposit.query";
+import { holdingDepositPermissionCodesFor } from "@contract-agreement/lib/holding-deposit-permissions";
+import { useLilyUserById } from "@contract-agreement/shared/queries/lily-users.query";
+import { usePrtyUnitDetail } from "@contract-agreement/shared/queries/prty-unit-detail.query";
 
 function billingCycleLabel(c: string): string {
   return c
@@ -172,6 +177,9 @@ const STEP1_FIELD_NAMES: (keyof ServiceContractBaseFormValues)[] = [
 
 export function ContractCreatePage() {
   const navigate = useNavigate();
+  const { hasSomePermission, isLoading: permsLoading } = usePermissionAuthorization();
+  const canReadHoldingDeposit =
+    !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("read"));
   const [searchParams] = useSearchParams();
   const presetServiceId = parsePositiveIntParam(searchParams.get("serviceId"));
   const presetCustomerUserId = parsePositiveIntParam(searchParams.get("customerUserId"));
@@ -358,13 +366,70 @@ export function ContractCreatePage() {
       : entityPrefillLocked
         ? presetEntityId
         : null;
-  const presetHdaQ = useHoldingDepositDetail(presetHoldingDepositAgreementId);
+  const customerUserQ = useLilyUserById(
+    typeof customerUserIdWatch === "number" && customerUserIdWatch > 0
+      ? customerUserIdWatch
+      : null,
+  );
+  const linkedUnitQ = usePrtyUnitDetail(linkedUnitId);
+  const startDateWatch = useWatch({ control, name: "contractStartDate" });
+  const endDateWatch = useWatch({ control, name: "contractEndDate" });
+  const invoiceDueDayWatch = useWatch({ control, name: "invoiceDueDayOfMonth" });
+  const cancellationNoticeWatch = useWatch({ control, name: "cancellationNoticePeriod" });
+  const agreedPaymentAmountWatch = useWatch({ control, name: "agreedPaymentAmountThb" });
+  const mentionVariables = useMemo(
+    () =>
+      buildContractMentionVariables({
+        customer: customerUserQ.data
+          ? {
+              firstName: customerUserQ.data.firstName,
+              lastName: customerUserQ.data.lastName,
+              email: customerUserQ.data.email,
+              username: customerUserQ.data.username,
+            }
+          : null,
+        services: serviceOfferDetails.map((o) => ({ id: o.id, serviceName: o.serviceName })),
+        agreedPaymentAmountThb: parseAgreedPaymentAmountThb(agreedPaymentAmountWatch),
+        billingCycle: billingCycleWatch,
+        contractStartDate: typeof startDateWatch === "string" ? startDateWatch : null,
+        contractEndDate: typeof endDateWatch === "string" ? endDateWatch : null,
+        invoiceDueDayOfMonth:
+          typeof invoiceDueDayWatch === "number" ? invoiceDueDayWatch : null,
+        cancellationNoticePeriod:
+          typeof cancellationNoticeWatch === "number" ? cancellationNoticeWatch : null,
+        contractId: null,
+        propertyEntityType: entityTypeWatch ?? null,
+        unit: linkedUnitQ.data
+          ? {
+              name: linkedUnitQ.data.name,
+              code: linkedUnitQ.data.code,
+              pricePerMonth: linkedUnitQ.data.pricePerMonth,
+              floorDisplayName: linkedUnitQ.data.floorDisplayName,
+            }
+          : null,
+      }),
+    [
+      customerUserQ.data,
+      serviceOfferDetails,
+      agreedPaymentAmountWatch,
+      billingCycleWatch,
+      startDateWatch,
+      endDateWatch,
+      invoiceDueDayWatch,
+      cancellationNoticeWatch,
+      entityTypeWatch,
+      linkedUnitQ.data,
+    ],
+  );
+  const presetHdaQ = useHoldingDepositDetail(presetHoldingDepositAgreementId, {
+    enabled: canReadHoldingDeposit,
+  });
   const activeHdaQ = useActiveHoldingDepositForUnit(linkedUnitId, {
     customerUserId:
       typeof customerUserIdWatch === "number" && customerUserIdWatch > 0
         ? customerUserIdWatch
         : null,
-    enabled: presetHoldingDepositAgreementId == null,
+    enabled: canReadHoldingDeposit && presetHoldingDepositAgreementId == null,
   });
   const holdingDepositAgreement =
     presetHoldingDepositAgreementId != null && presetHdaQ.data?.status === "ACTIVE"
@@ -979,8 +1044,9 @@ export function ContractCreatePage() {
                   form={form}
                   frmForm={renderableFrmTemplate}
                   title="Additional form"
-                  description="These answers are saved with your contract when you create it."
+                  description="These answers are saved with your contract when you create it. Type @ inside any rich-text field to insert a contract variable."
                   apis={apis}
+                  mentionVariables={mentionVariables}
                 />
               ) : (
                 <div className="border-border bg-muted/30 rounded-xl border border-dashed p-8">

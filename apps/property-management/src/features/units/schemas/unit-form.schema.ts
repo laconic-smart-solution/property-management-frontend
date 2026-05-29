@@ -33,6 +33,15 @@ export const unitFormSchema = z.object({
   availableToTime: z.string().trim().optional(),
   bookable: z.boolean(),
   rentable: z.boolean(),
+  virtualOffice: z.boolean(),
+  virtualOfficeMaxSlots: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => v == null || v === "" || (Number.isFinite(Number(v)) && Number(v) >= 1), {
+      message: "Must be an integer >= 1",
+    })
+    .transform((v) => (v == null || v === "" ? undefined : Number(v))),
   pricePerMonth: optionalNumberField,
   pricePerYear: optionalNumberField,
   depositPricePerDay: optionalNumberField,
@@ -43,3 +52,15 @@ export const unitFormSchema = z.object({
 });
 
 export type UnitFormValues = z.infer<typeof unitFormSchema>;
+
+export const unitFormSchemaWithVirtualOffice = unitFormSchema.superRefine((data, ctx) => {
+  if (data.rentable && data.virtualOffice) {
+    if (data.virtualOfficeMaxSlots == null || data.virtualOfficeMaxSlots < 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Maximum slots is required for virtual office units",
+        path: ["virtualOfficeMaxSlots"],
+      });
+    }
+  }
+});

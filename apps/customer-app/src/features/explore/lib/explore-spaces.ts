@@ -47,6 +47,10 @@ export type ExploreSpace = {
   availableFromTime: string;
   availableToTime: string;
   needApproval: boolean;
+  virtualOffice?: boolean;
+  virtualOfficeMaxSlots?: number;
+  virtualOfficeOccupiedSlots?: number;
+  virtualOfficeAvailableSlots?: number;
   projectId?: number;
   buildingId?: number;
   floorId?: number;
@@ -93,11 +97,17 @@ function mapSpace(
   const rentable = unit.rentable === true;
   const usageKind: ExploreSpace["usageKind"] =
     rentable && !bookable ? "rent" : "book";
+  const isVirtualOffice = unit.virtualOffice === true;
+  const virtualAvailable = unit.virtualOfficeAvailableSlots;
   const canOperate =
-    (bookable || rentable) && unit.reservable !== false;
-  const availability: ExploreSpace["availability"] = canOperate
-    ? "available"
-    : "limited";
+    (bookable || rentable) &&
+    unit.reservable !== false &&
+    (!isVirtualOffice || virtualAvailable == null || virtualAvailable > 0);
+  const availability: ExploreSpace["availability"] = !canOperate
+    ? "unavailable"
+    : isVirtualOffice && virtualAvailable != null && virtualAvailable <= 5
+      ? "limited"
+      : "available";
 
   const floorLabel =
     unit.floorDisplayName?.trim() ||
@@ -182,6 +192,13 @@ function mapSpace(
     availableFromTime: unit.availableFromTime ?? "09:00:00",
     availableToTime: unit.availableToTime ?? "18:00:00",
     needApproval: unit.needApproval ?? false,
+    virtualOffice: isVirtualOffice || undefined,
+    virtualOfficeMaxSlots:
+      unit.virtualOfficeMaxSlots != null && unit.virtualOfficeMaxSlots > 0
+        ? unit.virtualOfficeMaxSlots
+        : undefined,
+    virtualOfficeOccupiedSlots: unit.virtualOfficeOccupiedSlots ?? undefined,
+    virtualOfficeAvailableSlots: virtualAvailable ?? undefined,
     projectId:
       projectId != null && Number.isFinite(projectId) ? projectId : undefined,
     buildingId:

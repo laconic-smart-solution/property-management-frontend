@@ -6,6 +6,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
+import { COMPANY_SERVICES_MODULE_LABEL } from "@service-offer/lib/company-services-label";
 import { useSvoDeleteServiceOffer, useSvoServiceOffer } from "@service-offer/shared/queries/svo-service-offer.query";
 import { SVO_BILLING_CYCLE_LABEL } from "@service-offer/shared/lib/svo-billing-labels";
 import {
@@ -109,7 +110,7 @@ export function ServiceOfferDetailPage() {
     <div className="mx-auto max-w-6xl space-y-6 p-4 pb-10 sm:p-6 lg:p-8">
       <PageHeader
         breadcrumbs={[
-          { label: "Services", to: "/service-offer" },
+          { label: COMPANY_SERVICES_MODULE_LABEL, to: "/service-offer" },
           { label: service.serviceName },
         ]}
         title={

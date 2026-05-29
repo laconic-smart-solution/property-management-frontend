@@ -97,6 +97,8 @@ function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
     reservable: false,
     bookable: u.bookable ?? false,
     rentable: u.rentable ?? false,
+    virtualOffice: u.virtualOffice ?? false,
+    virtualOfficeMaxSlots: u.virtualOfficeMaxSlots ?? null,
     needApproval: true,
     facility: u.facility ?? false,
     status: (u.status ?? "AVAILABLE") as UnitStatusDto,

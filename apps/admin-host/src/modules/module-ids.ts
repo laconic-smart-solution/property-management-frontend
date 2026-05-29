@@ -18,6 +18,8 @@ export const ModuleId = {
   ServiceOffer: "service-offer",
   Organizations: "organizations",
   ContractAgreement: "contract-agreement",
+  HoldingDepositAgreement: "holding-deposit-agreement",
+  RentalService: "rental-service",
 } as const;
 
 export type ModuleId = (typeof ModuleId)[keyof typeof ModuleId];
@@ -37,6 +39,8 @@ export const ALL_GATED_MODULE_IDS: ModuleId[] = [
   ModuleId.ServiceOffer,
   ModuleId.Organizations,
   ModuleId.ContractAgreement,
+  ModuleId.HoldingDepositAgreement,
+  ModuleId.RentalService,
 ];
 
 /**

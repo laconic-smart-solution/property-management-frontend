@@ -42,6 +42,12 @@ export {
 } from "./hooks/use-service-contract-queries";
 export { additionalFormDefaultValues } from "./lib/contract-defaults";
 export {
+  buildContractMentionVariables,
+  CONTRACT_MENTION_IDS,
+  type ContractMentionContext,
+  type ContractMentionId,
+} from "./lib/contract-mention-variables";
+export {
   billingCycleMismatchNote,
   buildContractPaymentTermsFromOffer,
   mapSvoBillingCycleToContract,

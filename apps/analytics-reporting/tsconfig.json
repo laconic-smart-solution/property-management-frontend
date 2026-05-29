@@ -3,7 +3,8 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@analytics-reporting/*": ["./src/*"]
+      "@analytics-reporting/*": ["./src/*"],
+      "@property-management/*": ["../property-management/src/*"]
     }
   },
   "include": ["src/**/*"]

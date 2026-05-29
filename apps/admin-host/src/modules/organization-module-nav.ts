@@ -50,9 +50,15 @@ const API_MODULE_NAME_TO_SLUG: Record<string, ModuleSlug> = {
   "integration & api": ModuleId.Integrations,
   core: ModuleId.Core,
   "service offer": ModuleId.ServiceOffer,
+  /** Lily RBAC catalog module name (`permissions.json`) */
+  services: ModuleId.ServiceOffer,
+  "company services": ModuleId.ServiceOffer,
+  "rental service": ModuleId.RentalService,
   organizations: ModuleId.Organizations,
   "contracts & agreements": ModuleId.ContractAgreement,
   "contract & agreement": ModuleId.ContractAgreement,
+  "holding deposit agreements": ModuleId.HoldingDepositAgreement,
+  "holding deposit agreement": ModuleId.HoldingDepositAgreement,
 };
 
 /** Resolved lazily so this module can load during `module-registry` init (circular import). */

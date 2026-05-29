@@ -125,6 +125,10 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
   }, [autoDepositAmount, form]);
 
   const activeHold = activeHoldQ.data?.data?.[0];
+  const virtualOfficeFull =
+    unit.virtualOffice === true &&
+    unit.virtualOfficeMaxSlots != null &&
+    (unit.virtualOfficeAvailableSlots ?? 0) <= 0;
 
   async function onSubmit(values: UnitHoldingDepositRequestFormValues) {
     if (!signedIn) {
@@ -133,6 +137,13 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
     }
     if (!Number.isFinite(unitNumericId)) {
       showToast.error({ title: "Invalid unit" });
+      return;
+    }
+    if (virtualOfficeFull) {
+      showToast.error({
+        title: "No slots available",
+        description: "All virtual office addresses on this unit are currently taken.",
+      });
       return;
     }
     try {
@@ -151,7 +162,9 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
       });
       showToast.success({
         title: "Holding deposit submitted",
-        description: "This unit is now on hold for the dates you selected.",
+        description: unit.virtualOffice
+          ? "Your virtual office hold has been recorded for the dates you selected."
+          : "This unit is now on hold for the dates you selected.",
       });
       if (created?.id) {
         navigate(orgHref(`holding-deposits/${created.id}`));
@@ -195,17 +208,45 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
     );
   }
 
+  if (virtualOfficeFull) {
+    return (
+      <section className="overflow-hidden rounded-2xl border border-border bg-muted/30 p-5 shadow-sm">
+        <h2 className="text-base font-semibold text-foreground">Virtual office full</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          All {unit.virtualOfficeMaxSlots} virtual addresses on {unit.name} are currently taken.
+          Check back later or contact the property team.
+        </p>
+        <Button type="button" variant="outline" asChild className="mt-4 gap-2">
+          <Link to={orgHref("messages")}>
+            <MessageSquare className="size-4" aria-hidden />
+            Contact admin
+          </Link>
+        </Button>
+      </section>
+    );
+  }
+
   if (!depositFormOpen) {
     return (
       <section className="overflow-hidden rounded-2xl border border-sky-200/60 bg-card shadow-sm dark:border-sky-900/40">
         <div className="h-1 w-full bg-sky-500/80" />
         <div className="space-y-4 p-5">
           <h2 className="text-base font-semibold leading-snug text-foreground">
-            Do you want to reserve this room?
+            {unit.virtualOffice ? "Reserve a virtual address" : "Do you want to reserve this room?"}
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            You can place a short-term hold on {unit.name} with a holding deposit. We&apos;ll show
-            dates, amount, and payment details only when you&apos;re ready to proceed.
+            {unit.virtualOffice && unit.virtualOfficeMaxSlots != null ? (
+              <>
+                {unit.virtualOfficeAvailableSlots ?? 0} of {unit.virtualOfficeMaxSlots} virtual
+                addresses available on {unit.name}. Place a holding deposit to secure yours — we&apos;ll
+                show dates, amount, and payment details when you proceed.
+              </>
+            ) : (
+              <>
+                You can place a short-term hold on {unit.name} with a holding deposit. We&apos;ll show
+                dates, amount, and payment details only when you&apos;re ready to proceed.
+              </>
+            )}
           </p>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <Button
@@ -248,8 +289,18 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
           </Button>
         </div>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Reserve this unit for a limited period with a holding deposit. After payment details are
-          submitted, the unit will be placed on hold until your hold end date.
+          {unit.virtualOffice && unit.virtualOfficeMaxSlots != null ? (
+            <>
+              {unit.virtualOfficeAvailableSlots ?? 0} of {unit.virtualOfficeMaxSlots} virtual
+              addresses available. After payment details are submitted, your hold is recorded until
+              the hold end date.
+            </>
+          ) : (
+            <>
+              Reserve this unit for a limited period with a holding deposit. After payment details are
+              submitted, the unit will be placed on hold until your hold end date.
+            </>
+          )}
         </p>
       </div>
 
@@ -414,7 +465,7 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
             <Button
               type="submit"
               className="w-full gap-2 sm:w-auto"
-              disabled={createMut.isPending}
+              disabled={createMut.isPending || virtualOfficeFull}
             >
               <HandCoins className="size-4" aria-hidden />
               {createMut.isPending

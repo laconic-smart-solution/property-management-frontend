@@ -2,6 +2,7 @@ import {
   cn,
   FormInputRenderer,
   type FormInputRendererProps,
+  type MentionVariable,
   type RichTextWorkspacePdfPreview,
 } from "@repo/ui";
 import type { ReactNode } from "react";
@@ -33,6 +34,11 @@ export type DynamicAdditionalFormSectionProps<T extends FieldValues> = {
    * plus this field’s current draft.
    */
   contractIdForPdfPreview?: number | null;
+  /**
+   * @-mention variables available in textarea fields. Selecting a variable inserts a
+   * non-editable chip that the backend resolves to a live contract value at PDF time.
+   */
+  mentionVariables?: MentionVariable[];
 };
 
 /**
@@ -50,6 +56,7 @@ export function DynamicAdditionalFormSection<T extends FieldValues>({
   apis,
   onUploadImage: onUploadImageProp,
   contractIdForPdfPreview,
+  mentionVariables,
 }: DynamicAdditionalFormSectionProps<T>) {
   const headingId = useId();
   const fields = useMemo(
@@ -122,6 +129,9 @@ export function DynamicAdditionalFormSection<T extends FieldValues>({
                 : undefined
             }
             richTextWorkspacePdfPreview={pdfPreview}
+            mentionVariables={
+              richTextWorkspace && field.type === "textarea" ? mentionVariables : undefined
+            }
           />
           );
         })}

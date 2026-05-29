@@ -552,6 +552,18 @@ export function ExploreUnitsPanel({
                   </span>
                 </div>
 
+                {listingMode === "rent" &&
+                u.virtualOffice &&
+                u.virtualOfficeMaxSlots != null ? (
+                  <p className="mt-2 text-xs font-medium text-muted-foreground">
+                    Virtual office:{" "}
+                    <span className="text-foreground">
+                      {u.virtualOfficeAvailableSlots ?? 0}
+                    </span>{" "}
+                    of {u.virtualOfficeMaxSlots} available
+                  </p>
+                ) : null}
+
                 {/* Bottom action row */}
                 <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-3">
                   <div className="min-w-0">

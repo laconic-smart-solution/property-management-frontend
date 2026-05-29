@@ -1,9 +1,15 @@
+import { RequireAnyPermission, usePermissionAuthorization } from "@repo/admin-access";
 import { usePagination } from "@repo/hooks";
 import { Button, EmptyState, Input } from "@repo/ui";
 import { Plus, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
+import { holdingDepositPermissionCodesFor } from "@contract-agreement/lib/holding-deposit-permissions";
+import {
+  holdingDepositDetailPath,
+  holdingDepositNewPath,
+} from "@contract-agreement/lib/holding-deposit-paths";
 import { useHoldingDepositPage } from "@contract-agreement/shared/queries/holding-deposit.query";
 import type { HoldingDepositAgreementStatus } from "@contract-agreement/shared/types/holding-deposit.types";
 
@@ -33,6 +39,9 @@ function statusClass(status: HoldingDepositAgreementStatus | null | undefined): 
 
 export function HoldingDepositListPage() {
   const navigate = useNavigate();
+  const { hasSomePermission, isLoading: permsLoading } = usePermissionAuthorization();
+  const canOpenDetail =
+    !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("read"));
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
     defaultPageSize: 10,
@@ -69,14 +78,16 @@ export function HoldingDepositListPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
       <PageHeader
-        breadcrumbs={[{ label: "Contracts & agreements", to: "/contracts" }, { label: "Holding deposit agreements" }]}
+        breadcrumbs={[{ label: "Holding deposit agreements" }]}
         title="Holding deposit agreements"
         description="Create and manage holding deposits with draft lifecycle, legal snapshots, and extension addendums."
         actions={
-          <Button type="button" className="gap-2" onClick={() => navigate("/contracts/holding-deposit/new")}>
-            <Plus className="size-4" />
-            New Holding Deposit Agreement
-          </Button>
+          <RequireAnyPermission codes={holdingDepositPermissionCodesFor("create")}>
+            <Button type="button" className="gap-2" onClick={() => navigate(holdingDepositNewPath())}>
+              <Plus className="size-4" />
+              New Holding Deposit Agreement
+            </Button>
+          </RequireAnyPermission>
         }
       />
 
@@ -159,8 +170,14 @@ export function HoldingDepositListPage() {
                 {rows.map((row) => (
                   <tr
                     key={row.id}
-                    className="cursor-pointer border-b border-stone-100 transition-colors last:border-0 hover:bg-stone-100"
-                    onClick={() => navigate(`/contracts/holding-deposits/${row.id}`)}
+                    className={`border-b border-stone-100 transition-colors last:border-0 ${
+                      canOpenDetail ? "cursor-pointer hover:bg-stone-100" : ""
+                    }`}
+                    onClick={
+                      canOpenDetail
+                        ? () => navigate(holdingDepositDetailPath(row.id))
+                        : undefined
+                    }
                   >
                     <td className="px-3 py-2 font-mono text-xs">{row.documentRef || `HDA-${row.id}`}</td>
                     <td className="px-3 py-2">{row.customerFullName || (row.customerUserId ? `User #${row.customerUserId}` : "—")}</td>

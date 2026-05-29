@@ -21,8 +21,13 @@ import {
   DialogHeader,
   DialogTitle,
   Form,
+  FormControl,
   FormDmyDateInput,
+  FormField,
   FormImageInput,
+  FormItem,
+  FormLabel,
+  FormMessage,
   FormMoneyInput,
   FormTextInput,
   FormTextarea,
@@ -47,7 +52,9 @@ import {
   UserRound,
 } from "lucide-react";
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
+import { LilyUserCombobox } from "@/features/billing/LilyUserCombobox";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { lilyUserLegalName } from "@/shared/lib/lily-user-display";
 import {
   InvoicePreview,
   type TaxInvoicePreviewNavTarget,
@@ -152,6 +159,12 @@ export function TaxInvoiceFormPage({
     null,
   );
 
+  const organizationId = useMemo(() => {
+    const raw = readOrganizationIdFromCookie();
+    const n = raw ? Number(raw) : NaN;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }, []);
+
   const [accordionOpen, setAccordionOpen] = useState<string[]>(() => [
     "seller",
     "customer",
@@ -221,13 +234,16 @@ export function TaxInvoiceFormPage({
   }, [draftIdFromUrl]);
 
   useEffect(() => {
-    if (editDetail != null || draftIdFromUrl != null) {
-      setOrgSellerProfile(null);
-      return;
-    }
+    const fromInvoice =
+      editDetail?.organizationId != null && editDetail.organizationId > 0
+        ? editDetail.organizationId
+        : null;
     const raw = readOrganizationIdFromCookie();
-    const id = raw ? Number(raw) : NaN;
-    if (!Number.isFinite(id) || id <= 0) {
+    const fromCookie = raw ? Number(raw) : NaN;
+    const id =
+      fromInvoice ??
+      (Number.isFinite(fromCookie) && fromCookie > 0 ? fromCookie : null);
+    if (id == null) {
       setOrgSellerProfile(null);
       return;
     }
@@ -243,31 +259,7 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [editDetail, draftIdFromUrl]);
-
-  useEffect(() => {
-    const id = prefillPayload?.existingTaxInvoiceDraftId;
-    if (id == null || !Number.isFinite(id) || id <= 0) {
-      return;
-    }
-    setSavedDraftId(id);
-    const cur = searchParams.get("draftId");
-    if (cur === String(id)) {
-      return;
-    }
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set("draftId", String(id));
-        return next;
-      },
-      { replace: true },
-    );
-  }, [
-    prefillPayload?.existingTaxInvoiceDraftId,
-    searchParams,
-    setSearchParams,
-  ]);
+  }, [editDetail?.organizationId]);
 
   const resolvedSource = useMemo(
     () => parseTaxInvoiceSourceFromSearchParams(searchParams),
@@ -281,12 +273,20 @@ export function TaxInvoiceFormPage({
       if (n > 0) return n;
     }
     if (
-      resolvedSource?.entityType === "SERVICE_CONTRACT" &&
+      (resolvedSource?.entityType === "SERVICE_CONTRACT" ||
+        resolvedSource?.entityType === "RENTAL_CONTRACT") &&
       resolvedSource.entityId > 0
     ) {
       return resolvedSource.entityId;
     }
     return null;
+  }, [searchParams, resolvedSource]);
+
+  const contractPrefillEntityType = useMemo((): "SERVICE_CONTRACT" | "RENTAL_CONTRACT" => {
+    const fromUrl = searchParams.get("entityType")?.trim();
+    if (fromUrl === "RENTAL_CONTRACT") return "RENTAL_CONTRACT";
+    if (resolvedSource?.entityType === "RENTAL_CONTRACT") return "RENTAL_CONTRACT";
+    return "SERVICE_CONTRACT";
   }, [searchParams, resolvedSource]);
 
   useEffect(() => {
@@ -300,6 +300,7 @@ export function TaxInvoiceFormPage({
         try {
           const data = await fetchTaxInvoicePrefillFromContract({
             contractId: contractPrefillId,
+            entityType: contractPrefillEntityType,
           });
           if (!cancelled) setPrefillPayload(data);
         } catch (e) {
@@ -350,7 +351,7 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [draftIdFromUrl, resolvedSource, searchParams, contractPrefillId]);
+  }, [draftIdFromUrl, resolvedSource, searchParams, contractPrefillId, contractPrefillEntityType]);
 
   const entityContextKey = useMemo(
     () =>
@@ -373,7 +374,10 @@ export function TaxInvoiceFormPage({
 
   const defaultValues = useMemo(() => {
     if (editDetail != null) {
-      return mapTaxInvoiceDetailToFormValues(editDetail);
+      const mapped = mapTaxInvoiceDetailToFormValues(editDetail);
+      return orgSellerProfile
+        ? mergeOrganizationSellerProfile(mapped, orgSellerProfile)
+        : mapped;
     }
     const base = getTaxInvoiceFormDefaults({
       linkedBookingReference: searchParams.get("bookingReference"),
@@ -541,7 +545,7 @@ export function TaxInvoiceFormPage({
       }
       return;
     }
-    if (entityTypeWatch === "SERVICE_CONTRACT") {
+    if (entityTypeWatch === "SERVICE_CONTRACT" || entityTypeWatch === "RENTAL_CONTRACT") {
       return;
     }
     if (entityTypeWatch === "SERVICE_OFFER") {
@@ -1058,6 +1062,12 @@ export function TaxInvoiceFormPage({
               — line items and parties are pre-filled from the service contract
               when available.
             </span>
+          ) : resolvedSource.entityType === "RENTAL_CONTRACT" ? (
+            <span className="text-amber-900/90">
+              {" "}
+              — line items and parties are pre-filled from the rental contract
+              (agreed rent and customer) when available.
+            </span>
           ) : (
             <span className="text-amber-900/90">
               {" "}
@@ -1277,9 +1287,12 @@ export function TaxInvoiceFormPage({
                   </AccordionTrigger>
                   <AccordionContent className="[&>div]:border-none [&>div]:px-4 [&>div]:pb-5 [&>div]:pt-1">
                     <p className="mb-6 max-w-xl text-sm text-stone-600">
-                      Legal name, tax ID, and address should match the buyer’s
-                      tax invoice / receipt registration. Use the same details
-                      as on their company affidavit or ID card.
+                      Link a Lily customer user (saved as{" "}
+                      <code className="rounded bg-stone-100 px-1 font-mono text-xs">
+                        customer_user_id
+                      </code>
+                      ), then confirm legal name, tax ID, and address match the buyer’s tax
+                      registration.
                     </p>
 
                     <section
@@ -1292,6 +1305,46 @@ export function TaxInvoiceFormPage({
                       >
                         Customer identity
                       </h4>
+                      <FormField
+                        control={control}
+                        name="customer.customerUserId"
+                        render={({ field, fieldState }) => (
+                          <FormItem>
+                            <FormLabel className="text-foreground">
+                              Customer user
+                              <span className="text-destructive"> *</span>
+                            </FormLabel>
+                            <FormControl>
+                              <LilyUserCombobox
+                                value={
+                                  typeof field.value === "number" && field.value > 0
+                                    ? field.value
+                                    : null
+                                }
+                                organizationId={organizationId}
+                                invalid={Boolean(fieldState.error)}
+                                onChange={(userId, user) => {
+                                  field.onChange(userId);
+                                  if (user) {
+                                    const legal = lilyUserLegalName(user);
+                                    if (legal) {
+                                      setValue("customer.name", legal, {
+                                        shouldDirty: true,
+                                        shouldValidate: true,
+                                      });
+                                    }
+                                  }
+                                }}
+                              />
+                            </FormControl>
+                            <p className="text-muted-foreground text-xs">
+                              Search by name, email, or @username. Prefilled bookings may
+                              already select the guest user.
+                            </p>
+                            <FormMessage className="text-xs" />
+                          </FormItem>
+                        )}
+                      />
                       <FormTextInput
                         form={form}
                         name="customer.name"

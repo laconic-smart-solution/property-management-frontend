@@ -43,7 +43,7 @@ import {
   type SvoServiceOfferFormValues,
 } from "@service-offer/features/service-offer/schemas/service-offer-form.schema";
 import type { SvoFormScalarPayload } from "@service-offer/shared/services/svo-service-offer-payload";
-import { FileUp, Plus, Trash2, X } from "lucide-react";
+import { FileUp, Plus, Trash2 } from "lucide-react";
 
 const BILLING_OPTIONS = [
   { value: "ONE_TIME", label: "One-time" },
@@ -233,10 +233,7 @@ export function ServiceOfferForm({
     defaultValues: emptyDefaults,
   });
 
-  const [linkedCreate, setLinkedCreate] = useState<File[]>([]);
   const [replaceAgreement, setReplaceAgreement] = useState<File | null>(null);
-  const [newLinked, setNewLinked] = useState<File[]>([]);
-  const [keepLinkedIds, setKeepLinkedIds] = useState<string[]>([]);
   const [fileHint, setFileHint] = useState<string | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importDragging, setImportDragging] = useState(false);
@@ -281,16 +278,10 @@ export function ServiceOfferForm({
     setFileHint(null);
     if (mode === "edit" && service) {
       form.reset(formDefaultsFromService(service));
-      setKeepLinkedIds((service.linkedDocuments ?? []).map((d) => d.id));
       setReplaceAgreement(null);
-      setNewLinked([]);
-      setLinkedCreate([]);
     } else if (mode === "create") {
       form.reset(emptyDefaults);
-      setLinkedCreate([]);
       setReplaceAgreement(null);
-      setNewLinked([]);
-      setKeepLinkedIds([]);
     }
     setImportFile(null);
     setImportErr(null);
@@ -309,27 +300,6 @@ export function ServiceOfferForm({
       });
     }
   }, [billingCycle, form]);
-
-  const handleLinkedPick = (e: React.ChangeEvent<HTMLInputElement>, forCreate: boolean) => {
-    const list = e.target.files;
-    if (!list?.length) return;
-    const next: File[] = [];
-    const skipped: string[] = [];
-    for (let i = 0; i < list.length; i++) {
-      const f = list[i]!;
-      if (!isAllowedAgreementMime(f.type, f.name)) {
-        skipped.push(f.name);
-        continue;
-      }
-      next.push(f);
-    }
-    if (skipped.length > 0) {
-      setFileHint(`Only PDF and DOCX are allowed. Not added: ${skipped.join(", ")}`);
-    }
-    if (forCreate) setLinkedCreate((p) => [...p, ...next]);
-    else setNewLinked((p) => [...p, ...next]);
-    e.target.value = "";
-  };
 
   function pickImportFile(file: File | null) {
     setImportErr(null);
@@ -408,7 +378,7 @@ export function ServiceOfferForm({
       await createMut.mutateAsync({
         values: buildValuePayload(v),
         agreement: null,
-        linked: linkedCreate,
+        linked: [],
       });
     } else if (mode === "edit" && service) {
       if (replaceAgreement && !isAllowedAgreementMime(replaceAgreement.type, replaceAgreement.name)) {
@@ -420,8 +390,8 @@ export function ServiceOfferForm({
         id: service.id,
         values: buildValuePayload(v),
         agreementFile: replaceAgreement,
-        keepLinkedIds,
-        newLinkedFiles: newLinked,
+        keepLinkedIds: (service.linkedDocuments ?? []).map((d) => d.id),
+        newLinkedFiles: [],
       });
     }
     onSuccess();
@@ -688,93 +658,6 @@ export function ServiceOfferForm({
               />
             </div>
           ) : null}
-
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-foreground">Linked documents / templates (optional)</p>
-            <p className="text-xs text-muted-foreground">Onboarding checklists, process guides, etc. PDF or DOCX only.</p>
-            {mode === "edit" && service ? (
-              <ul className="space-y-1.5">
-                {(service.linkedDocuments ?? [])
-                  .filter((d) => keepLinkedIds.includes(d.id))
-                  .map((d) => (
-                    <li
-                      key={d.id}
-                      className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/30 px-2 py-1.5 text-sm"
-                    >
-                      <span className="min-w-0 truncate">{d.name}</span>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 px-2"
-                          onClick={() => void downloadSvoPersistedFile(d)}
-                        >
-                          Get
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="size-7"
-                          aria-label={`Remove ${d.name}`}
-                          onClick={() => setKeepLinkedIds((ids) => ids.filter((x) => x !== d.id))}
-                        >
-                          <X className="size-3.5" />
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                {newLinked.map((f, i) => (
-                  <li
-                    key={`new-${f.name}-${i}`}
-                    className="flex items-center justify-between gap-2 rounded-md border border-dashed border-border px-2 py-1.5 text-sm"
-                  >
-                    <span className="min-w-0 truncate">{f.name} (new)</span>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="size-7"
-                      onClick={() => setNewLinked((a) => a.filter((_, j) => j !== i))}
-                    >
-                      <X className="size-3.5" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {mode === "create" ? (
-              <ul className="space-y-1.5">
-                {linkedCreate.map((f, i) => (
-                  <li
-                    key={`${f.name}-${i}`}
-                    className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5 text-sm"
-                  >
-                    <span className="min-w-0 truncate">{f.name}</span>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="size-7"
-                      onClick={() => setLinkedCreate((a) => a.filter((_, j) => j !== i))}
-                    >
-                      <X className="size-3.5" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <div>
-              <input
-                type="file"
-                className="text-sm file:mr-2 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-primary-foreground"
-                accept={FILE_ACCEPT}
-                multiple
-                onChange={(e) => handleLinkedPick(e, mode === "create")}
-              />
-            </div>
-          </div>
 
           <FormTextInput
             form={form}

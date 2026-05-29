@@ -778,7 +778,17 @@ export function TaxInvoiceDetailPage() {
                 to={`/contracts/${detail.entityId}`}
                 className="inline-block text-sm font-medium text-primary hover:underline"
               >
-                Open contract
+                Open service contract
+              </Link>
+            ) : null}
+            {detail.entityType === "RENTAL_CONTRACT" &&
+            detail.entityId != null &&
+            detail.entityId > 0 ? (
+              <Link
+                to={`/rental-service/${detail.entityId}`}
+                className="inline-block text-sm font-medium text-primary hover:underline"
+              >
+                Open rental contract
               </Link>
             ) : null}
             {detail.entityType === "SERVICE_OFFER" &&

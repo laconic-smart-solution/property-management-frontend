@@ -24,7 +24,7 @@ import {
 } from "react-hook-form";
 import { AppDialog, DialogActions } from "@property-management/components/AppDialog";
 import {
-  unitFormSchema,
+  unitFormSchemaWithVirtualOffice,
   type UnitFormValues,
 } from "@property-management/features/units/schemas/unit-form.schema";
 import {
@@ -74,9 +74,9 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
     return v.length >= 5 ? v.slice(0, 5) : v;
   }
 
-  const form = useForm<z.input<typeof unitFormSchema>, unknown, UnitFormValues>({
-    resolver: zodResolver(unitFormSchema) as Resolver<
-      z.input<typeof unitFormSchema>,
+  const form = useForm<z.input<typeof unitFormSchemaWithVirtualOffice>, unknown, UnitFormValues>({
+    resolver: zodResolver(unitFormSchemaWithVirtualOffice) as Resolver<
+      z.input<typeof unitFormSchemaWithVirtualOffice>,
       unknown,
       UnitFormValues
     >,
@@ -93,6 +93,8 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       availableToTime: "",
       bookable: true,
       rentable: false,
+      virtualOffice: false,
+      virtualOfficeMaxSlots: "",
       pricePerMonth: "",
       pricePerYear: "",
       depositPricePerDay: "",
@@ -128,6 +130,11 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
         availableToTime: toTimeInputValue(editing.availableToTime),
         bookable: editing.bookable ?? false,
         rentable: editing.rentable ?? false,
+        virtualOffice: editing.virtualOffice ?? false,
+        virtualOfficeMaxSlots:
+          editing.virtualOfficeMaxSlots != null && editing.virtualOfficeMaxSlots > 0
+            ? String(editing.virtualOfficeMaxSlots)
+            : "",
         pricePerMonth: optionalMoneyToForm(editing.pricePerMonth),
         pricePerYear: optionalMoneyToForm(editing.pricePerYear),
         depositPricePerDay: optionalMoneyToForm(editing.depositPricePerDay),
@@ -150,6 +157,8 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       availableToTime: "",
       bookable: true,
       rentable: false,
+      virtualOffice: false,
+      virtualOfficeMaxSlots: "",
       pricePerMonth: "",
       pricePerYear: "",
       depositPricePerDay: "",
@@ -161,17 +170,32 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
 
   const isBookable = useWatch({ control: form.control, name: "bookable" });
   const isRentable = useWatch({ control: form.control, name: "rentable" });
+  const isVirtualOffice = useWatch({ control: form.control, name: "virtualOffice" });
   const isFacility = useWatch({ control: form.control, name: "facility" });
   useEffect(() => {
     if (isFacility === true) {
       form.setValue("bookable", false);
       form.setValue("rentable", false);
+      form.setValue("virtualOffice", false);
     }
   }, [isFacility, form]);
+  useEffect(() => {
+    if (isRentable !== true) {
+      form.setValue("virtualOffice", false);
+      form.setValue("virtualOfficeMaxSlots", "");
+    }
+  }, [isRentable, form]);
+  useEffect(() => {
+    if (isVirtualOffice !== true) {
+      form.setValue("virtualOfficeMaxSlots", "");
+    }
+  }, [isVirtualOffice, form]);
 
   const saving = update.isPending;
 
-  const formForFields = form as unknown as UseFormReturn<z.input<typeof unitFormSchema>>;
+  const formForFields = form as unknown as UseFormReturn<
+    z.input<typeof unitFormSchemaWithVirtualOffice>
+  >;
 
   async function onSubmit(values: UnitFormValues) {
     if (editing?.id == null) return;
@@ -193,6 +217,12 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       reservable: false,
       bookable: values.facility ? false : values.bookable,
       rentable: values.facility ? false : values.rentable,
+      virtualOffice:
+        !values.facility && values.rentable && values.virtualOffice ? true : false,
+      virtualOfficeMaxSlots:
+        !values.facility && values.rentable && values.virtualOffice
+          ? (values.virtualOfficeMaxSlots ?? null)
+          : null,
       pricePerMonth: values.pricePerMonth ?? null,
       pricePerYear: values.pricePerYear ?? null,
       depositPricePerDay: values.depositPricePerDay ?? null,
@@ -358,6 +388,62 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
                 label="Available to"
                 type="time"
               />
+            </div>
+          ) : null}
+          {isFacility !== true && isRentable === true ? (
+            <div className="space-y-3 border-t pt-4">
+              <p className="text-sm font-medium">Virtual office</p>
+              <FormField
+                control={formForFields.control}
+                name="virtualOffice"
+                render={({ field }) => (
+                  <FormItem className="space-y-2">
+                    <FormLabel className="font-normal leading-snug">
+                      Is this a virtual office unit?
+                    </FormLabel>
+                    <FormControl>
+                      <RadioGroup
+                        value={field.value ? "yes" : "no"}
+                        onValueChange={(v) => field.onChange(v === "yes")}
+                        className="flex flex-row flex-wrap gap-4"
+                      >
+                        <div className="flex items-center gap-2">
+                          <RadioGroupItem value="yes" id="unit-virtual-office-yes" />
+                          <Label
+                            htmlFor="unit-virtual-office-yes"
+                            className="cursor-pointer font-normal"
+                          >
+                            Yes
+                          </Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <RadioGroupItem value="no" id="unit-virtual-office-no" />
+                          <Label
+                            htmlFor="unit-virtual-office-no"
+                            className="cursor-pointer font-normal"
+                          >
+                            No
+                          </Label>
+                        </div>
+                      </RadioGroup>
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+              {isVirtualOffice === true ? (
+                <>
+                  <FormTextInput
+                    form={formForFields}
+                    name="virtualOfficeMaxSlots"
+                    label="Maximum virtual addresses (slots)"
+                    required
+                    type="number"
+                  />
+                  <p className="text-muted-foreground text-xs">
+                    How many customers can hold or rent this unit at the same time.
+                  </p>
+                </>
+              ) : null}
             </div>
           ) : null}
           {isFacility !== true && isRentable === true ? (

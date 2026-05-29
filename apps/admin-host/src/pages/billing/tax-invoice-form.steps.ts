@@ -43,7 +43,13 @@ export const TAX_INVOICE_STEP_FIELD_PATHS: readonly FieldPath<TaxInvoiceFormValu
     "seller.signatoryName",
     "seller.signatoryNameEn",
   ],
-  ["customer.name", "customer.taxId", "customer.address", "customer.phone"],
+  [
+    "customer.customerUserId",
+    "customer.name",
+    "customer.taxId",
+    "customer.address",
+    "customer.phone",
+  ],
   [
     "entityType",
     "entityId",

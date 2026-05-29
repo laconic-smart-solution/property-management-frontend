@@ -488,7 +488,9 @@ export function SpaceDetailPage() {
             />
             {current.availability === "unavailable"
               ? "Unavailable"
-              : "Available"}
+              : current.availability === "limited"
+                ? "Limited"
+                : "Available"}
           </span>
         </div>
 
@@ -534,6 +536,21 @@ export function SpaceDetailPage() {
           </div>
         </div>
       </div>
+
+      {current.rentable && current.virtualOffice && current.virtualOfficeMaxSlots != null ? (
+        <section className="rounded-2xl border border-sky-200/60 bg-card p-5 shadow-sm dark:border-sky-900/40">
+          <h2 className="text-sm font-semibold text-foreground">Virtual office availability</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            This unit supports up to{" "}
+            <span className="font-medium text-foreground">{current.virtualOfficeMaxSlots}</span>{" "}
+            concurrent virtual addresses.{" "}
+            <span className="font-medium text-foreground">
+              {current.virtualOfficeAvailableSlots ?? 0}
+            </span>{" "}
+            {current.virtualOfficeAvailableSlots === 1 ? "is" : "are"} available now.
+          </p>
+        </section>
+      ) : null}
 
       {/* ── Location details (collapsible or subtle) ──────────── */}
       <section className="rounded-2xl border border-border bg-card shadow-sm">

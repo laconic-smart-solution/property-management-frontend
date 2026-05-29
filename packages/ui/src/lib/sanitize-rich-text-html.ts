@@ -40,6 +40,11 @@ export function sanitizeRichTextHtml(dirty: string): string {
       "data-block-align",
       "containerstyle",
       "wrapperstyle",
+      // Contract mention tokens (resolved server-side at PDF time).
+      "data-type",
+      "data-mention-id",
+      "data-mention-label",
+      "data-mention-suggestion-char",
     ],
   });
 }

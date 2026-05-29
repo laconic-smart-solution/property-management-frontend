@@ -25,6 +25,8 @@ export type RbacModuleDto = {
   id: number;
   name: string;
   description: string | null;
+  /** Set when listing modules scoped to an organization. */
+  associated?: boolean;
 };
 
 export type RbacPermissionDto = {
@@ -39,6 +41,7 @@ export type RoleDetailDto = {
   id: number;
   name: string;
   systemRole: boolean;
+  organizationId?: number | null;
   permissionIds: number[];
   modules: RbacModuleDto[];
   modulesPage: PageMeta | null;

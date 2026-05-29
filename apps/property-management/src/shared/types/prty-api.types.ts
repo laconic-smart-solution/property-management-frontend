@@ -140,6 +140,12 @@ export type PrtyUnitDto = {
   needApproval?: boolean;
   /** Mutually exclusive with {@link bookable} in normal use; persisted by API. */
   rentable?: boolean;
+  /** Multiple concurrent lease-style holds/contracts on one physical unit. */
+  virtualOffice?: boolean;
+  virtualOfficeMaxSlots?: number | null;
+  /** Active holds + active rental contracts (read-only). */
+  virtualOfficeOccupiedSlots?: number | null;
+  virtualOfficeAvailableSlots?: number | null;
   /** When true, this unit represents a facility area (vs standard bookable/rentable space). */
   facility?: boolean;
   status?: UnitStatusDto;
@@ -369,6 +375,8 @@ export type PrtyUnitCreateRequest = {
   reservable: boolean;
   bookable: boolean;
   rentable: boolean;
+  virtualOffice?: boolean;
+  virtualOfficeMaxSlots?: number | null;
   needApproval: boolean;
   facility: boolean;
   status: UnitStatusDto;
@@ -393,6 +401,8 @@ export type PrtyUnitUpdateRequest = {
   reservable: boolean;
   bookable: boolean;
   rentable: boolean;
+  virtualOffice?: boolean;
+  virtualOfficeMaxSlots?: number | null;
   needApproval: boolean;
   facility: boolean;
   status: UnitStatusDto;

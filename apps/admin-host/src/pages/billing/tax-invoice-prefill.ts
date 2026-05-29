@@ -148,13 +148,17 @@ export async function fetchTaxInvoicePrefill(params: {
 
 export async function fetchTaxInvoicePrefillFromContract(params: {
   contractId: number;
+  entityType?: "SERVICE_CONTRACT" | "RENTAL_CONTRACT";
 }): Promise<TaxInvoicePrefillPayload> {
   try {
     const { data: body } =
       await lilyBillingClient.get<TaxInvoicePrefillApiEnvelope<TaxInvoicePrefillPayload>>(
         "/tax-invoices/prefill/contract",
         {
-          params: { contractId: params.contractId },
+          params: {
+            contractId: params.contractId,
+            ...(params.entityType ? { entityType: params.entityType } : {}),
+          },
         },
       );
     if (!body.success || !body.data) {
