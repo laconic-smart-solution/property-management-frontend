@@ -8,27 +8,26 @@ import { ModuleId, type ModuleId as ModuleSlug } from "./module-ids";
 
 /**
  * Numeric `RbacModuleDto.id` from Lily ↔ admin-host {@link ModuleId} slug.
- * Align with RBAC catalog (`POST /module/pageable`).
- * Add e.g. `24: ModuleId.ContractAgreement` when the Contracts & Agreements catalog row exists.
+ * Fallback when {@link inferSlugFromCatalogModule} cannot resolve by API `name`.
+ * Align with `POST /module/pageable` rows from your environment (ids may differ per DB).
  */
 export const RBAC_MODULE_ID_TO_SLUG: Partial<Record<number, ModuleSlug>> = {
   1: ModuleId.PropertyManagement,
   2: ModuleId.Bookings,
-  /** Legacy / alternate catalog id */
-  3: ModuleId.Tenants,
-  4: ModuleId.Maintenance,
-  5: ModuleId.Communications,
-  6: ModuleId.Analytics,
-  7: ModuleId.Billing,
-  8: ModuleId.Documents,
-  /** Users — members & directory (`/tenants`), Lily module name "Users" */
-  9: ModuleId.Tenants,
-  10: ModuleId.Integrations,
-  11: ModuleId.Core,
-  21: ModuleId.ServiceOffer,
-  22: ModuleId.AdditionalForms,
-  /** User Access Control — roles & permissions (`/users/roles`) */
-  23: ModuleId.Users,
+  3: ModuleId.Maintenance,
+  4: ModuleId.Communications,
+  5: ModuleId.Analytics,
+  6: ModuleId.Billing,
+  7: ModuleId.Documents,
+  9: ModuleId.Organizations,
+  11: ModuleId.AdditionalForms,
+  12: ModuleId.Users,
+  21: ModuleId.Tenants,
+  22: ModuleId.ServiceOffer,
+  23: ModuleId.ContractAgreement,
+  81: ModuleId.HoldingDepositAgreement,
+  82: ModuleId.RentalService,
+  83: ModuleId.Integrations,
 };
 
 /** API `name` (lowercase) when it does not match a {@link ModuleNavItem} label. */
@@ -68,16 +67,15 @@ function moduleNavOrderIndex(slug: ModuleSlug): number {
 }
 
 function inferSlugFromCatalogModule(m: RbacModuleDto): ModuleSlug | undefined {
-  const byId = RBAC_MODULE_ID_TO_SLUG[m.id];
-  if (byId) return byId;
-
   const key = m.name?.trim().toLowerCase() ?? "";
   if (key && API_MODULE_NAME_TO_SLUG[key]) return API_MODULE_NAME_TO_SLUG[key];
 
   const byLabel = MODULE_NAV_ITEMS.find(
     (i) => i.label.toLowerCase() === key,
   )?.moduleId;
-  return byLabel;
+  if (byLabel) return byLabel;
+
+  return RBAC_MODULE_ID_TO_SLUG[m.id];
 }
 
 /**
