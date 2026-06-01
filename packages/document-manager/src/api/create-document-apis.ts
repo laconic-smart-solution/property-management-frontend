@@ -259,7 +259,7 @@ export function createDocumentApis(options: {
     },
 
     async downloadFileBlob(storedFileName) {
-      const res = await fileClient.get(`http://113.53.62.172:4001/api/file/v1/file`, {
+      const res = await fileClient.get(`http://113.53.62.172:4002/api/file/v1/file`, {
         params: { relativePath: storedFileName },
         responseType: "blob",
       });
