@@ -5,7 +5,9 @@ import { extractApiErrorMessage } from "@property-management/shared/api/extract-
 import { useCustomerLeaseContractsPage } from "@customer-app/shared/queries/customer-lease-contract.query";
 import { useCustomerRentalContractsPage } from "@customer-app/shared/queries/customer-rental-contract.query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
+import { useLeaseListEnrichment } from "../hooks/use-lease-list-enrichment";
 import {
+  contractLinkedUnitId,
   leaseContractPeriodLabel,
   leaseContractRentLabel,
   leaseContractStatusBadgeClass,
@@ -16,6 +18,7 @@ import {
 } from "../lib/lease-contract-view";
 import {
   rentalContractLifecycleStatus,
+  rentalContractLinkedUnitId,
   rentalContractListSubtitle,
   rentalContractListTitle,
   rentalContractPeriodLabel,
@@ -64,6 +67,7 @@ export function LeaseListPage() {
 
   const rentalRows = rentalQ.data?.data ?? [];
   const otherRows = otherQ.data?.data ?? [];
+  const { unitById, serviceNameById } = useLeaseListEnrichment(rentalRows, otherRows);
 
   const rentalLoading = rentalQ.isPending;
   const otherLoading = otherQ.isPending;
@@ -114,6 +118,9 @@ export function LeaseListPage() {
                   const id = contract.id;
                   if (id == null) return null;
                   const status = rentalContractLifecycleStatus(contract);
+                  const unitId = rentalContractLinkedUnitId(contract);
+                  const unit = unitId != null ? unitById[unitId] : undefined;
+                  const labelOptions = { unit };
                   return (
                     <li key={id}>
                       <Link
@@ -122,11 +129,14 @@ export function LeaseListPage() {
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0 flex-1">
-                            <p className="font-semibold text-foreground">
-                              {rentalContractListTitle(contract)}
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                              Rental
+                            </p>
+                            <p className="mt-1 font-semibold text-foreground">
+                              {rentalContractListTitle(contract, labelOptions)}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                              {rentalContractListSubtitle(contract)}
+                              {rentalContractListSubtitle(contract, labelOptions)}
                             </p>
                             <p className="mt-2 text-xs text-muted-foreground">
                               {rentalContractPeriodLabel(contract)}
@@ -170,6 +180,9 @@ export function LeaseListPage() {
                   const id = contract.id;
                   if (id == null) return null;
                   const form = leaseFormDataForContract(contract);
+                  const unitId = contractLinkedUnitId(contract, form);
+                  const unit = unitId != null ? unitById[unitId] : undefined;
+                  const labelOptions = { unit, serviceNameById };
                   return (
                     <li key={id}>
                       <Link
@@ -178,11 +191,14 @@ export function LeaseListPage() {
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0 flex-1">
-                            <p className="font-semibold text-foreground">
-                              {leaseListTitle(contract)}
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                              Service agreement
+                            </p>
+                            <p className="mt-1 font-semibold text-foreground">
+                              {leaseListTitle(contract, labelOptions)}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                              {leaseListSubtitle(contract, form)}
+                              {leaseListSubtitle(contract, form, labelOptions)}
                             </p>
                             <p className="mt-2 text-xs text-muted-foreground">
                               {leaseContractPeriodLabel(contract, form)}

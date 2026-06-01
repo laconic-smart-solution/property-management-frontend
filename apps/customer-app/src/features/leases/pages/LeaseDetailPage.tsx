@@ -32,13 +32,17 @@ import {
 } from "lucide-react";
 import { useCustomerLeaseContract } from "@customer-app/shared/queries/customer-lease-contract.query";
 import { useCustomerContractLinkedServiceOffers } from "@customer-app/shared/queries/customer-svo-service-offer.query";
+import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 import { customerLeaseContractService } from "@customer-app/shared/services/customer-lease-contract.service";
 import type { CustomerSvoServiceOfferDetail } from "@customer-app/shared/services/customer-svo-service-offer.service";
+import { useQuery } from "@tanstack/react-query";
+import { prtyUnitService } from "@property-management/shared/services/prty-unit.service";
 import { parseLeaseContractRouteId } from "../lib/parse-lease-route-id";
 import { isInactiveCustomerLeaseStatus } from "../lib/customer-lease-visibility";
 import {
   billingCycleNarration,
   contractBundledServiceOfferIds,
+  contractLinkedUnitId,
   formatServiceContractPaymentPercent,
   humanizeAdditionalFormFieldLabel,
   humanizeBillingCycle,
@@ -126,26 +130,17 @@ function DetailRow({ label, value }: { label: string; value: ReactNode }) {
 }
 
 function ReferenceChips({
-  serviceId,
-  entityType,
-  entityId,
+  serviceLabel,
+  locationLabel,
 }: {
-  serviceId?: number;
-  entityType?: string;
-  entityId?: number;
+  serviceLabel?: string | null;
+  locationLabel?: string | null;
 }) {
   const parts: { key: string; label: string }[] = [];
-  if (serviceId != null && Number.isFinite(serviceId)) {
-    parts.push({ key: "svc", label: `Service #${serviceId}` });
-  }
-  const et = entityType?.trim();
-  if (et && entityId != null && Number.isFinite(entityId)) {
-    parts.push({ key: "ent", label: `${et} #${entityId}` });
-  } else if (et) {
-    parts.push({ key: "entt", label: et });
-  } else if (entityId != null) {
-    parts.push({ key: "eid", label: `Reference #${entityId}` });
-  }
+  const svc = serviceLabel?.trim();
+  const loc = locationLabel?.trim();
+  if (svc) parts.push({ key: "svc", label: svc });
+  if (loc) parts.push({ key: "loc", label: loc });
   if (parts.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-2 pt-1">
@@ -180,6 +175,31 @@ export function LeaseDetailPage() {
   );
   const serviceOfferQueries = useCustomerContractLinkedServiceOffers(
     bundledOfferIds.length > 0 ? bundledOfferIds : undefined,
+  );
+  const serviceNameById = useMemo(() => {
+    const map: Record<number, string> = {};
+    bundledOfferIds.forEach((id, index) => {
+      const name = serviceOfferQueries[index]?.data?.serviceName?.trim();
+      if (name) map[id] = name;
+    });
+    return map;
+  }, [bundledOfferIds, serviceOfferQueries]);
+
+  const formForLabels = contract ? leaseFormDataForContract(contract) : null;
+  const linkedUnitId =
+    contract != null ? contractLinkedUnitId(contract, formForLabels) : null;
+  const linkedUnitQ = useQuery({
+    queryKey: customerKeys.explore.detail(String(linkedUnitId ?? "")),
+    queryFn: () => prtyUnitService.getById(linkedUnitId!),
+    enabled: linkedUnitId != null,
+    staleTime: 60_000,
+  });
+  const listLabelOptions = useMemo(
+    () => ({
+      serviceNameById,
+      unit: linkedUnitQ.data ?? null,
+    }),
+    [serviceNameById, linkedUnitQ.data],
   );
 
   if (leaseId != null && contractId == null) {
@@ -311,15 +331,18 @@ export function LeaseDetailPage() {
                     </span>
                   </p>
                   <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                    {leaseListTitle(contract)}
+                    {leaseListTitle(contract, listLabelOptions)}
                   </h1>
                   <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                    {leaseListSubtitle(contract, form)}
+                    {leaseListSubtitle(contract, form, listLabelOptions)}
                   </p>
                   <ReferenceChips
-                    serviceId={contract.serviceId}
-                    entityType={contract.entityType}
-                    entityId={contract.entityId ?? contract.unitId}
+                    serviceLabel={Object.values(serviceNameById)[0] ?? null}
+                    locationLabel={
+                      linkedUnitQ.data?.floorDisplayName?.trim() ??
+                      linkedUnitQ.data?.name?.trim() ??
+                      null
+                    }
                   />
                 </div>
                 <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">

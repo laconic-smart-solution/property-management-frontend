@@ -1,8 +1,11 @@
 import { useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { prtyUnitService } from "@property-management/shared/services/prty-unit.service";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import { useCustomerRentalContract } from "@customer-app/shared/queries/customer-rental-contract.query";
 import { customerRentalContractService } from "@customer-app/shared/services/customer-rental-contract.service";
+import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 import {
   Button,
@@ -14,6 +17,7 @@ import { ArrowLeft, CalendarDays, FileDown, FileText, RefreshCw } from "lucide-r
 import {
   humanizeRentalBillingCycle,
   rentalContractLifecycleStatus,
+  rentalContractLinkedUnitId,
   rentalContractListSubtitle,
   rentalContractListTitle,
   rentalContractPeriodLabel,
@@ -36,6 +40,17 @@ export function RentalContractDetailPage() {
   const [pdfLoading, setPdfLoading] = useState(false);
 
   const contract = contractQ.data;
+  const unitId = contract ? rentalContractLinkedUnitId(contract) : null;
+  const unitQ = useQuery({
+    queryKey: customerKeys.explore.detail(String(unitId ?? "")),
+    queryFn: () => prtyUnitService.getById(unitId!),
+    enabled: unitId != null,
+    staleTime: 60_000,
+  });
+  const labelOptions = useMemo(
+    () => ({ unit: unitQ.data ?? null }),
+    [unitQ.data],
+  );
   const status = useMemo(
     () => (contract ? rentalContractLifecycleStatus(contract) : null),
     [contract],
@@ -111,9 +126,11 @@ export function RentalContractDetailPage() {
       <div className="rounded-2xl border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight">{rentalContractListTitle(contract)}</h1>
+            <h1 className="text-xl font-bold tracking-tight">
+              {rentalContractListTitle(contract, labelOptions)}
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {rentalContractListSubtitle(contract)}
+              {rentalContractListSubtitle(contract, labelOptions)}
             </p>
           </div>
           {status ? (

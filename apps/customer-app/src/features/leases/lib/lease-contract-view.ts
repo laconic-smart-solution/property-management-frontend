@@ -5,6 +5,13 @@ import type {
   TnntLeaseContractDto,
 } from "@customer-app/shared/types/cust-lease-api.types";
 import { formatPaymentMethodsLine } from "@repo/lease-pdf";
+import {
+  formatPropertyUnitListTitle,
+  formatPropertyUnitLocationLine,
+  formatServiceListTitle,
+  resolveServiceOfferNames,
+  type PropertyUnitListHint,
+} from "./contract-list-labels";
 
 export function parseLeaseFormDataJson(
   raw?: string | null,
@@ -37,6 +44,27 @@ export function contractBundledServiceOfferIds(contract: TnntLeaseContractDto): 
   if (legacy != null && Number.isFinite(legacy) && legacy > 0) return [legacy];
   return [];
 }
+
+/** Linked property unit id when the contract scope is a unit (or legacy unitId on form). */
+export function contractLinkedUnitId(
+  contract: TnntLeaseContractDto,
+  form: CustLeaseFormDataPayload | null,
+): number | null {
+  const entityType = contract.entityType?.trim().toUpperCase();
+  const entityId = contract.entityId ?? contract.unitId ?? form?.premises?.unitId;
+  if (typeof entityId !== "number" || !Number.isFinite(entityId) || entityId <= 0) {
+    return null;
+  }
+  if (entityType === "UNIT" || entityType == null || entityType === "") {
+    return entityId;
+  }
+  return null;
+}
+
+export type LeaseListLabelOptions = {
+  serviceNameById?: Readonly<Record<number, string | undefined>>;
+  unit?: PropertyUnitListHint | null;
+};
 
 function formatDate(iso?: string): string | undefined {
   if (!iso?.trim()) return undefined;
@@ -366,29 +394,55 @@ export function leaseContractStatusBadgeClass(status?: LeaseContractStatusDto): 
   }
 }
 
-/** Primary line for list cards: contract number or fallback id. */
-export function leaseListTitle(contract: TnntLeaseContractDto): string {
-  const n = contract.contractNumber?.trim();
-  if (n) return n;
-  if (contract.id != null) return `Service contract #${contract.id}`;
-  return "Service contract";
+/** Primary line for list cards: service name(s), contract number, or neutral fallback. */
+export function leaseListTitle(
+  contract: TnntLeaseContractDto,
+  options?: LeaseListLabelOptions,
+): string {
+  const contractNumber = contract.contractNumber?.trim();
+  if (contractNumber) return contractNumber;
+
+  const serviceNames = resolveServiceOfferNames(
+    contractBundledServiceOfferIds(contract),
+    options?.serviceNameById ?? {},
+  );
+  const fromServices = formatServiceListTitle(serviceNames);
+  if (fromServices) return fromServices;
+
+  const unitTitle = formatPropertyUnitListTitle(options?.unit);
+  if (unitTitle) return unitTitle;
+
+  return "Service agreement";
 }
 
-/** Secondary line: scope hint (service contract API has no tenant name on DTO). */
-export function leaseListSubtitle(contract: TnntLeaseContractDto, form: CustLeaseFormDataPayload | null): string {
+/** Secondary line: location, billing, and use — never raw internal ids. */
+export function leaseListSubtitle(
+  contract: TnntLeaseContractDto,
+  form: CustLeaseFormDataPayload | null,
+  options?: LeaseListLabelOptions,
+): string {
   const parts: string[] = [];
-  const entityType = contract.entityType?.trim();
-  const entityId = contract.entityId ?? contract.unitId ?? form?.premises?.unitId;
-  if (entityType && entityId != null) {
-    parts.push(`${entityType} #${entityId}`);
-  } else if (entityType) {
-    parts.push(entityType);
-  } else if (entityId != null) {
-    parts.push(`Reference #${entityId}`);
+
+  const unitLocation = formatPropertyUnitLocationLine(options?.unit);
+  if (unitLocation) {
+    parts.push(unitLocation);
+  } else {
+    const unitTitle = formatPropertyUnitListTitle(options?.unit);
+    if (unitTitle) parts.push(unitTitle);
   }
+
+  const cycle = humanizeBillingCycle(contract.billingCycle);
+  if (cycle) parts.push(cycle);
+
+  if (contract.renew === true) parts.push("Renewable");
+  else if (contract.renew === false) parts.push("Non-renewable");
+
   const purpose = form?.premises?.usePurpose;
-  if (purpose) parts.push(purpose === "COMMERCIAL" ? "Commercial" : "Residential");
-  return parts.length > 0 ? parts.join(" · ") : "Read-only summary";
+  if (purpose) {
+    parts.push(purpose === "COMMERCIAL" ? "Commercial use" : "Residential use");
+  }
+
+  return parts.length > 0 ? parts.join(" · ") : "Service agreement";
 }
 
 export function premisesLines(form: CustLeaseFormDataPayload | null): string[] {

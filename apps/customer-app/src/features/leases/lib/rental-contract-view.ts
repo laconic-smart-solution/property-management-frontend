@@ -1,4 +1,9 @@
 import type { CustRentalContractDto } from "@customer-app/shared/types/cust-rental-api.types";
+import {
+  formatPropertyUnitListTitle,
+  formatPropertyUnitLocationLine,
+  type PropertyUnitListHint,
+} from "./contract-list-labels";
 
 function formatDate(iso?: string | null): string | undefined {
   if (!iso?.trim()) return undefined;
@@ -105,16 +110,43 @@ export function rentalContractRentLabel(contract: CustRentalContractDto): string
   return "Billing not specified";
 }
 
-export function rentalContractListTitle(contract: CustRentalContractDto): string {
-  if (contract.entityType === "UNIT" && contract.entityId != null) {
-    return `Rental contract · Unit #${contract.entityId}`;
+export function rentalContractLinkedUnitId(contract: CustRentalContractDto): number | null {
+  if (
+    contract.entityType?.trim().toUpperCase() === "UNIT" &&
+    contract.entityId != null &&
+    contract.entityId > 0
+  ) {
+    return contract.entityId;
   }
-  return `Rental contract #${contract.id}`;
+  return null;
 }
 
-export function rentalContractListSubtitle(contract: CustRentalContractDto): string {
+export type RentalListLabelOptions = {
+  unit?: PropertyUnitListHint | null;
+};
+
+export function rentalContractListTitle(
+  contract: CustRentalContractDto,
+  options?: RentalListLabelOptions,
+): string {
+  const unitTitle = formatPropertyUnitListTitle(options?.unit);
+  if (unitTitle) return unitTitle;
+  return "Rental agreement";
+}
+
+export function rentalContractListSubtitle(
+  contract: CustRentalContractDto,
+  options?: RentalListLabelOptions,
+): string {
+  const parts: string[] = [];
+
+  const location = formatPropertyUnitLocationLine(options?.unit);
+  if (location) parts.push(location);
+
   const cycle = humanizeRentalBillingCycle(contract.billingCycle);
-  const renew = contract.renew ? "Renewable" : "Non-renewable";
-  if (cycle) return `${cycle} · ${renew}`;
-  return renew;
+  if (cycle) parts.push(cycle);
+
+  parts.push(contract.renew ? "Renewable" : "Non-renewable");
+
+  return parts.join(" · ");
 }
