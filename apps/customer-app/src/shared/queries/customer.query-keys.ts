@@ -68,6 +68,8 @@ export const customerKeys = {
       [...customerKeys.invoices.all(), "maintenance-ticket", ticketId] as const,
     minePage: (cursor: string) => [...customerKeys.invoices.all(), "mine-page", cursor] as const,
     mineDetail: (invoiceId: number) => [...customerKeys.invoices.all(), "mine-detail", invoiceId] as const,
+    enrichment: (entityType: string, entityId: number) =>
+      [...customerKeys.invoices.all(), "enrichment", entityType, entityId] as const,
   },
 
   assistant: {
@@ -80,6 +82,14 @@ export const customerKeys = {
     list: (params: { pageNumber: number; pageSize: number; customerUserId?: number }) =>
       [...customerKeys.leases.all(), "list", params] as const,
     detail: (contractId: number) => [...customerKeys.leases.all(), "detail", contractId] as const,
+  },
+
+  rentalContracts: {
+    all: () => [...customerKeys.all, "rental-contracts"] as const,
+    list: (params: { pageNumber: number; pageSize: number; customerUserId?: number }) =>
+      [...customerKeys.rentalContracts.all(), "list", params] as const,
+    detail: (contractId: number) =>
+      [...customerKeys.rentalContracts.all(), "detail", contractId] as const,
   },
 
   svo: {

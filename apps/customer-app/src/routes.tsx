@@ -23,6 +23,7 @@ import { TermsOfServicePage } from "@customer-app/features/marketing/pages/Terms
 import { LeaseAgreementPreviewPage } from "@customer-app/features/leases/pages/LeaseAgreementPreviewPage";
 import { LeaseDetailPage } from "@customer-app/features/leases/pages/LeaseDetailPage";
 import { LeaseListPage } from "@customer-app/features/leases/pages/LeaseListPage";
+import { RentalContractDetailPage } from "@customer-app/features/leases/pages/RentalContractDetailPage";
 import { LeaseMaintenanceDetailPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceDetailPage";
 import { LeaseMaintenanceListPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceListPage";
 import { LeaseMaintenanceNewPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceNewPage";
@@ -110,6 +111,7 @@ export const customerRoutes: RouteObject[] = [
             element: <HoldingDepositDetailPage />,
           },
           { path: "leases", element: <LeaseListPage /> },
+          { path: "leases/rental/:rentalContractId", element: <RentalContractDetailPage /> },
           {
             path: "leases/:leaseId/agreement-preview",
             element: <LeaseAgreementPreviewPage />,

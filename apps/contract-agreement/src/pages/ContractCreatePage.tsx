@@ -2,10 +2,10 @@ import {
   additionalFormDefaultValues,
   buildContractMentionVariables,
   createContractApis,
+  ContractTermDateFields,
   DynamicAdditionalFormSection,
   MaintenanceRequestFeeTypeCombobox,
   SERVICE_CONTRACT_BILLING_CYCLES,
-  SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES,
   ContractPaymentTermsSection,
   serviceContractBaseSchema,
   useContractPaymentTermsPrefill,
@@ -17,7 +17,6 @@ import {
   validateAgreedPaymentForZeroCatalog,
   type ServiceContractBaseFormValues,
   type ServiceContractCreateBody,
-  type ServiceContractPropertyEntityType,
 } from "@repo/contract";
 import { readSessionFromCookies } from "@repo/auth-shared";
 import { usePermissionAuthorization } from "@repo/admin-access";
@@ -43,18 +42,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useWatch } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
-import { ContractEntityCombobox } from "@contract-agreement/features/contracts/ContractEntityCombobox";
 import { ContractHoldingDepositBanner } from "@contract-agreement/features/contracts/ContractHoldingDepositBanner";
 import { ContractSelectedUnitPanel } from "@contract-agreement/features/contracts/ContractSelectedUnitPanel";
 import { LilyUserCombobox } from "@contract-agreement/features/contracts/LilyUserCombobox";
 import { ServiceOffersMultiCombobox } from "@contract-agreement/features/contracts/ServiceOffersMultiCombobox";
 import {
-  useActiveHoldingDepositForUnit,
   useHoldingDepositDetail,
 } from "@contract-agreement/shared/queries/holding-deposit.query";
 import { holdingDepositPermissionCodesFor } from "@contract-agreement/lib/holding-deposit-permissions";
 import { useLilyUserById } from "@contract-agreement/shared/queries/lily-users.query";
-import { usePrtyUnitDetail } from "@contract-agreement/shared/queries/prty-unit-detail.query";
 
 function billingCycleLabel(c: string): string {
   return c
@@ -63,14 +59,20 @@ function billingCycleLabel(c: string): string {
     .replace(/\b\w/g, (x) => x.toUpperCase());
 }
 
-const PROPERTY_ENTITY_LABEL: Record<ServiceContractPropertyEntityType, string> = {
-  PROJECT: "Project",
-  BUILDING: "Building",
-  FLOOR: "Floor",
-  UNIT: "Unit",
-};
+const STEP1_FIELD_NAMES: (keyof ServiceContractBaseFormValues)[] = [
+  "customerUserId",
+  "serviceIds",
+  "billingCycle",
+  "contractStartDate",
+  "contractTermMonths",
+  "contractEndDate",
+  "invoiceDueDayOfMonth",
+  "cancellationNoticePeriod",
+  "agreedPaymentAmountThb",
+  "renew",
+];
 
-function isPropertyEntityType(s: unknown): s is ServiceContractPropertyEntityType {
+function isPropertyEntityType(s: unknown): s is "PROJECT" | "BUILDING" | "FLOOR" | "UNIT" {
   return s === "PROJECT" || s === "BUILDING" || s === "FLOOR" || s === "UNIT";
 }
 
@@ -89,6 +91,7 @@ function toCreateContractBody(
     ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
+    contractTermMonths: v.contractTermMonths,
     ...(v.billingCycle !== "CUSTOM"
       ? { invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth) }
       : {}),
@@ -160,21 +163,6 @@ function parsePositiveIntParam(raw: string | null): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/** Fields validated before showing the optional additional-form step. */
-const STEP1_FIELD_NAMES: (keyof ServiceContractBaseFormValues)[] = [
-  "customerUserId",
-  "serviceIds",
-  "billingCycle",
-  "entityType",
-  "entityId",
-  "contractStartDate",
-  "contractEndDate",
-  "invoiceDueDayOfMonth",
-  "cancellationNoticePeriod",
-  "agreedPaymentAmountThb",
-  "renew",
-];
-
 export function ContractCreatePage() {
   const navigate = useNavigate();
   const { hasSomePermission, isLoading: permsLoading } = usePermissionAuthorization();
@@ -229,6 +217,7 @@ export function ContractCreatePage() {
       entityType: undefined,
       entityId: undefined,
       contractStartDate: "",
+      contractTermMonths: 12,
       contractEndDate: "",
       invoiceDueDayOfMonth: 1,
       renew: true,
@@ -274,7 +263,6 @@ export function ContractCreatePage() {
 
   const serviceIdsWatch = useWatch({ control: form.control, name: "serviceIds" }) ?? [];
   const billingCycleWatch = useWatch({ control: form.control, name: "billingCycle" });
-  const entityIdWatch = useWatch({ control: form.control, name: "entityId" });
 
   useContractPaymentTermsPrefill({
     form,
@@ -328,50 +316,18 @@ export function ContractCreatePage() {
     });
   }, [presetCustomerUserId, form]);
 
-  const { control, handleSubmit, reset, setValue, trigger } = form;
+  const { control, handleSubmit, reset } = form;
   const maintenanceFeeFields = useWatch({
     control,
     name: "maintenanceRequestFees",
   }) ?? [];
   const additionalFormId = useWatch({ control, name: "additionalFormId" });
-  const entityTypeWatch = useWatch({ control, name: "entityType" });
   const customerUserIdWatch = useWatch({ control, name: "customerUserId" });
-  const prevEntityTypeRef = useRef(
-    presetEntityType != null && presetEntityId != null
-      ? presetEntityType
-      : entityTypeWatch,
-  );
-
-  useEffect(() => {
-    if (entityPrefillLocked) {
-      return;
-    }
-    if (prevEntityTypeRef.current !== entityTypeWatch) {
-      setValue("entityId", 0, { shouldValidate: true, shouldDirty: true });
-      prevEntityTypeRef.current = entityTypeWatch;
-    }
-  }, [entityTypeWatch, setValue, entityPrefillLocked]);
-
-  const propertyEntityKind: ServiceContractPropertyEntityType = isPropertyEntityType(
-    entityTypeWatch,
-  )
-    ? entityTypeWatch
-    : "PROJECT";
-
-  const linkedUnitId =
-    entityTypeWatch === "UNIT" &&
-    typeof entityIdWatch === "number" &&
-    entityIdWatch > 0
-      ? entityIdWatch
-      : entityPrefillLocked
-        ? presetEntityId
-        : null;
   const customerUserQ = useLilyUserById(
     typeof customerUserIdWatch === "number" && customerUserIdWatch > 0
       ? customerUserIdWatch
       : null,
   );
-  const linkedUnitQ = usePrtyUnitDetail(linkedUnitId);
   const startDateWatch = useWatch({ control, name: "contractStartDate" });
   const endDateWatch = useWatch({ control, name: "contractEndDate" });
   const invoiceDueDayWatch = useWatch({ control, name: "invoiceDueDayOfMonth" });
@@ -398,15 +354,8 @@ export function ContractCreatePage() {
         cancellationNoticePeriod:
           typeof cancellationNoticeWatch === "number" ? cancellationNoticeWatch : null,
         contractId: null,
-        propertyEntityType: entityTypeWatch ?? null,
-        unit: linkedUnitQ.data
-          ? {
-              name: linkedUnitQ.data.name,
-              code: linkedUnitQ.data.code,
-              pricePerMonth: linkedUnitQ.data.pricePerMonth,
-              floorDisplayName: linkedUnitQ.data.floorDisplayName,
-            }
-          : null,
+        propertyEntityType: entityPrefillLocked ? "UNIT" : null,
+        unit: null,
       }),
     [
       customerUserQ.data,
@@ -417,36 +366,17 @@ export function ContractCreatePage() {
       endDateWatch,
       invoiceDueDayWatch,
       cancellationNoticeWatch,
-      entityTypeWatch,
-      linkedUnitQ.data,
+      entityPrefillLocked,
     ],
   );
   const presetHdaQ = useHoldingDepositDetail(presetHoldingDepositAgreementId, {
     enabled: canReadHoldingDeposit,
   });
-  const activeHdaQ = useActiveHoldingDepositForUnit(linkedUnitId, {
-    customerUserId:
-      typeof customerUserIdWatch === "number" && customerUserIdWatch > 0
-        ? customerUserIdWatch
-        : null,
-    enabled: canReadHoldingDeposit && presetHoldingDepositAgreementId == null,
-  });
   const holdingDepositAgreement =
     presetHoldingDepositAgreementId != null && presetHdaQ.data?.status === "ACTIVE"
       ? presetHdaQ.data
-      : activeHdaQ.data ?? null;
+      : null;
   const holdingDepositFromPreset = presetHoldingDepositAgreementId != null;
-
-  const entityTypeSelectOptions = useMemo(
-    () => [
-      { value: "", label: "None (optional)" },
-      ...SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES.map((v) => ({
-        value: v,
-        label: PROPERTY_ENTITY_LABEL[v],
-      })),
-    ],
-    [],
-  );
   const appendMaintenanceFee = () => {
     const current = form.getValues("maintenanceRequestFees") ?? [];
     form.setValue(
@@ -759,71 +689,9 @@ export function ContractCreatePage() {
                 </div>
                 <ContractSelectedUnitPanel unitId={presetEntityId} />
               </div>
-            ) : (
-              <>
-                <FormSelect
-                  form={form}
-                  name="entityType"
-                  label="Contract entity type"
-                  options={entityTypeSelectOptions}
-                />
-                {entityTypeWatch ? (
-                  <FormField
-                    control={form.control}
-                    name="entityId"
-                    render={({ field }) => (
-                      <FormItem className="">
-                        <FormLabel className="text-foreground">
-                          {PROPERTY_ENTITY_LABEL[propertyEntityKind]}{" "}
-                          <span className="text-destructive">*</span>
-                        </FormLabel>
-                        <FormControl>
-                          <ContractEntityCombobox
-                            entityKind={propertyEntityKind}
-                            value={
-                              typeof field.value === "number" && field.value > 0
-                                ? field.value
-                                : null
-                            }
-                            onChange={(id) => {
-                              field.onChange(id);
-                              void trigger("entityId");
-                            }}
-                            invalid={Boolean(form.formState.errors.entityId)}
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs" />
-                      </FormItem>
-                    )}
-                  />
-                ) : (
-                  <p className="text-sm text-muted-foreground sm:col-span-2">
-                    Optionally link this contract to a project, building, floor, or unit.
-                  </p>
-                )}
-                {entityTypeWatch === "UNIT" ? (
-                  <ContractSelectedUnitPanel
-                    unitId={typeof entityIdWatch === "number" ? entityIdWatch : null}
-                    className="sm:col-span-2"
-                  />
-                ) : null}
-              </>
-            )}
+            ) : null}
 
-            <FormTextInput
-              form={form}
-              name="contractStartDate"
-              label="Start date"
-              type="date"
-              required
-            />
-            <FormTextInput
-              form={form}
-              name="contractEndDate"
-              label="End date"
-              type="date"
-              required
-            />
+            <ContractTermDateFields form={form} />
             {billingCycleWatch !== "CUSTOM" ? (
               <FormTextInput
                 form={form}

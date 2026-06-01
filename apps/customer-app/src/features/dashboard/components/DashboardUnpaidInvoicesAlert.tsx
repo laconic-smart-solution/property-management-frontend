@@ -3,6 +3,9 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, ChevronRight, ExternalLink, Upload } from "lucide-react";
 import { Button, cn, Skeleton } from "@repo/ui";
 import { CustomerManualPaymentDialog } from "@customer-app/features/invoices/components/CustomerManualPaymentDialog";
+import { CustomerInvoiceListItemPrimary } from "@customer-app/features/invoices/components/CustomerInvoiceListItemPrimary";
+import { useInvoiceListEnrichment } from "@customer-app/features/invoices/hooks/use-invoice-list-enrichment";
+import { invoiceDisplayLabel } from "@customer-app/features/invoices/lib/invoice-list-labels";
 import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
 
 function formatBaht(amount: number): string {
@@ -53,6 +56,7 @@ export function DashboardUnpaidInvoicesAlert({
 }: DashboardUnpaidInvoicesAlertProps) {
   const [manualPayInvoice, setManualPayInvoice] =
     useState<CustomerTaxInvoiceListItem | null>(null);
+  const { labelsForRow } = useInvoiceListEnrichment(invoices);
 
   if (isLoading) {
     return (
@@ -125,7 +129,9 @@ export function DashboardUnpaidInvoicesAlert({
       </div>
 
       <ul className="divide-y divide-amber-800/10 dark:divide-red-500/15">
-        {visible.map((inv) => (
+        {visible.map((inv) => {
+          const labels = labelsForRow(inv);
+          return (
           <li
             key={inv.id}
             className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"
@@ -135,31 +141,12 @@ export function DashboardUnpaidInvoicesAlert({
                 className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", statusStripeClass(inv.status))}
                 aria-hidden
               />
-              <div className="min-w-0">
-                <Link
-                  to={orgHref(`invoices/${inv.id}`)}
-                  className="font-semibold text-foreground underline-offset-2 hover:underline"
-                >
-                  {inv.invoiceNumber?.trim() || `Invoice #${inv.id}`}
-                </Link>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  <span>
-                    {inv.documentDate
-                      ? new Date(inv.documentDate).toLocaleDateString(undefined, {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                        })
-                      : "—"}
-                  </span>
-                  {inv.bookingReference ? (
-                    <>
-                      <span className="text-muted-foreground/50">·</span>
-                      <span className="truncate">Ref {inv.bookingReference}</span>
-                    </>
-                  ) : null}
-                </div>
-              </div>
+              <CustomerInvoiceListItemPrimary
+                row={inv}
+                labels={labels}
+                detailHref={orgHref(`invoices/${inv.id}`)}
+                className="min-w-0"
+              />
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
               <span
@@ -196,7 +183,8 @@ export function DashboardUnpaidInvoicesAlert({
               </Button>
             </div>
           </li>
-        ))}
+          );
+        })}
       </ul>
 
       {moreCount > 0 ? (
@@ -217,8 +205,9 @@ export function DashboardUnpaidInvoicesAlert({
       }}
       invoiceId={manualPayInvoice?.id ?? null}
       invoiceLabel={
-        manualPayInvoice?.invoiceNumber?.trim() ||
-        (manualPayInvoice ? `Invoice #${manualPayInvoice.id}` : undefined)
+        manualPayInvoice
+          ? invoiceDisplayLabel(labelsForRow(manualPayInvoice))
+          : undefined
       }
       onSuccess={() => setManualPayInvoice(null)}
     />

@@ -77,6 +77,19 @@ export {
   type ServiceContractPaymentTermFormRow,
   type ServiceContractPropertyEntityType,
 } from "./schema/service-contract-base.schema";
+export {
+  calculateContractEndDate,
+  inferServiceContractTermMonths,
+  isServiceContractTermMonths,
+  SERVICE_CONTRACT_TERM_MONTHS,
+  SERVICE_CONTRACT_TERM_OPTIONS,
+  serviceContractTermLabel,
+  type ServiceContractTermMonths,
+} from "./lib/contract-term";
+export {
+  ContractTermDateFields,
+  type ContractTermDateFieldsProps,
+} from "./components/ContractTermDateFields";
 export type {
   FrmFormDto,
   FrmFormFilter,
