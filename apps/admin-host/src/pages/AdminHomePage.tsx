@@ -1,18 +1,14 @@
 import { useMemo } from "react";
-import { Link } from "react-router-dom";
-import { Building2, LayoutDashboard, LogOut } from "lucide-react";
-import { Button, cn } from "@repo/ui";
+import { Building2 } from "lucide-react";
+import { cn } from "@repo/ui";
 import { readSessionFromCookies } from "@repo/auth-shared";
-import { signOutAndRedirect } from "@/lib/auth-actions";
 
 export function AdminHomePage() {
-  const session = useMemo(() => readSessionFromCookies(), []);
-  const user = session?.user;
-  const displayName = user?.name?.trim() || "Admin";
+  useMemo(() => readSessionFromCookies(), []);
 
   return (
-    <div className="flex min-h-[80vh] flex-col bg-background">
-      <main className="flex flex-1 items-center justify-center p-6">
+    <div className="flex flex-col py-12">
+      <div className="flex items-center justify-center">
         <div
           className={cn(
             "w-full max-w-lg rounded-xl border border-border bg-card p-8 shadow-sm",
@@ -23,7 +19,7 @@ export function AdminHomePage() {
             <Building2 className="size-7" aria-hidden />
           </div>
           <h1 className="mt-6 text-2xl font-semibold tracking-tight text-foreground">
-            Welcome to PropManager
+            Welcome to Ai PMS
           </h1>
           <p className="mt-3 text-pretty text-sm leading-relaxed text-muted-foreground">
             Admin workspace for operating properties, bookings, tenants,
@@ -35,7 +31,7 @@ export function AdminHomePage() {
             module navigation.
           </p>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

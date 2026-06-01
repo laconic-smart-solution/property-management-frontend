@@ -1,6 +1,7 @@
 import { Button, showToast } from "@repo/ui";
+import { createRandomId } from "@repo/utils";
 import Konva from "konva";
-import { X } from "lucide-react";
+import { Move, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -33,9 +34,10 @@ import type {
 } from "../floor-plan.types";
 import {
   blocksInSameCodeUnit,
+  cloneBlocksSnapshot,
+  detectPendingCodeMerge,
   parseServerUnitId,
   reconcileCodeUnits,
-  unitCodeGroupKey,
 } from "../floor-plan.code-unit";
 import { normalizeEditorBlocks } from "../floor-plan.normalize";
 import { FloorPlanSelectedUnitForm } from "./FloorPlanSelectedUnitForm";
@@ -60,7 +62,7 @@ const MAX_USER_ZOOM = 4;
 const ZOOM_STEP = 1.12;
 
 function newId(): string {
-  return crypto.randomUUID();
+  return createRandomId();
 }
 
 function emptyUnitData(): BlockUnitData {
@@ -73,7 +75,9 @@ function emptyUnitData(): BlockUnitData {
     minimum_reservation_time_hours: undefined,
     available_from_time: "",
     available_to_time: "",
-    booking_mode: "bookable",
+    bookable: true,
+    rentable: false,
+    virtual_office: false,
     is_facility: false,
     need_approval: true,
     status: "AVAILABLE",
@@ -203,6 +207,12 @@ export function FloorPlanEditor({
   const [overlapFlash, setOverlapFlash] = useState<string | null>(null);
   const [saveLayoutPending, setSaveLayoutPending] = useState(false);
   const [deletePending, setDeletePending] = useState(false);
+  /** Block ids for the unit being edited — fixed until selection changes or successful save. */
+  const [editingGroupBlockIds, setEditingGroupBlockIds] = useState<string[]>([]);
+  /** Canvas snapshot when the current block was selected (discard restores this). */
+  const [blocksSnapshotBeforeEdit, setBlocksSnapshotBeforeEdit] = useState<
+    BlockData[] | null
+  >(null);
 
   const stageRef = useRef<Konva.Stage | null>(null);
   const rectRefs = useRef<Record<string, Konva.Rect | null>>({});
@@ -220,6 +230,8 @@ export function FloorPlanEditor({
   const futureRef = useRef<BlockData[][]>([]);
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
+  const blocksRef = useRef(blocks);
+  blocksRef.current = blocks;
 
   const pushHistory = useCallback(() => {
     pastRef.current.push(blocks.map((b) => ({ ...b })));
@@ -245,10 +257,25 @@ export function FloorPlanEditor({
     [blocks, selectedId],
   );
 
+  useLayoutEffect(() => {
+    if (!selectedId) {
+      setEditingGroupBlockIds([]);
+      setBlocksSnapshotBeforeEdit(null);
+      return;
+    }
+    const current = blocksRef.current;
+    const sel = current.find((b) => b.block_id === selectedId);
+    if (!sel) return;
+    const group = blocksInSameCodeUnit(sel, current);
+    setEditingGroupBlockIds(group.map((b) => b.block_id));
+    setBlocksSnapshotBeforeEdit(cloneBlocksSnapshot(current));
+  }, [selectedId]);
+
   const selectedGroupBlocks = useMemo(() => {
-    if (!selectedBlock) return [];
-    return blocksInSameCodeUnit(selectedBlock, blocks);
-  }, [blocks, selectedBlock]);
+    if (!selectedBlock || editingGroupBlockIds.length === 0) return [];
+    const idSet = new Set(editingGroupBlockIds);
+    return blocks.filter((b) => idSet.has(b.block_id));
+  }, [blocks, selectedBlock, editingGroupBlockIds]);
 
   const lockTypeAndStatus = useMemo(() => {
     if (selectedGroupBlocks.length < 2) return false;
@@ -318,6 +345,69 @@ export function FloorPlanEditor({
     setUserZoom((z) => clampUserZoom(dy > 0 ? z / ZOOM_STEP : z * ZOOM_STEP));
   }
 
+  /** Drag-to-pan state — moves the surrounding viewport's scroll, not the Konva stage. */
+  const [isPanning, setIsPanning] = useState(false);
+  const panRef = useRef<{
+    startClientX: number;
+    startClientY: number;
+    startScrollLeft: number;
+    startScrollTop: number;
+    moved: boolean;
+    wasModifierGesture: boolean;
+  } | null>(null);
+
+  const startPan = useCallback(
+    (evt: MouseEvent, wasModifierGesture: boolean) => {
+      const viewport = stageViewportRef.current;
+      if (!viewport) return;
+      panRef.current = {
+        startClientX: evt.clientX,
+        startClientY: evt.clientY,
+        startScrollLeft: viewport.scrollLeft,
+        startScrollTop: viewport.scrollTop,
+        moved: false,
+        wasModifierGesture,
+      };
+      setIsPanning(true);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!isPanning) return;
+    const onMove = (e: MouseEvent) => {
+      const st = panRef.current;
+      const viewport = stageViewportRef.current;
+      if (!st || !viewport) return;
+      const dx = e.clientX - st.startClientX;
+      const dy = e.clientY - st.startClientY;
+      if (!st.moved && Math.hypot(dx, dy) > 3) st.moved = true;
+      viewport.scrollLeft = st.startScrollLeft - dx;
+      viewport.scrollTop = st.startScrollTop - dy;
+    };
+    const onUp = () => {
+      const st = panRef.current;
+      panRef.current = null;
+      setIsPanning(false);
+      // Plain click on empty canvas (no drag) still clears selection — preserves the
+      // old single-click behavior for select/move tools.
+      if (
+        st &&
+        !st.moved &&
+        !st.wasModifierGesture &&
+        (tool === "select" || tool === "move")
+      ) {
+        setSelectedId(null);
+      }
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [isPanning, tool]);
+
   function handleStageMouseMove() {
     const m = metersFromStagePointer();
     if (m) setCursorM(m);
@@ -333,6 +423,26 @@ export function FloorPlanEditor({
     const isCanvas =
       e.target === stage ||
       (e.target instanceof Konva.Rect && e.target.name() === "floor-bg");
+
+    /**
+     * Pan-gesture rules:
+     *  - Middle mouse OR Alt/Meta + left mouse → always pan, in any tool.
+     *  - Left mouse on empty canvas in select/move tool → pan; plain click without
+     *    drag still clears selection (handled in the document mouseup handler).
+     *  - Left mouse in draw tool stays "draw" so existing block creation works.
+     */
+    const isModifierPan =
+      e.evt.button === 1 || (e.evt.button === 0 && (e.evt.altKey || e.evt.metaKey));
+    const isCanvasPan =
+      isCanvas && e.evt.button === 0 && (tool === "select" || tool === "move");
+    if (isModifierPan || isCanvasPan) {
+      if (tool !== "draw" || isModifierPan) {
+        e.evt.preventDefault();
+        startPan(e.evt, isModifierPan);
+        return;
+      }
+    }
+
     if (!isCanvas) return;
     const m = metersFromStagePointer();
     if (!m) return;
@@ -468,9 +578,12 @@ export function FloorPlanEditor({
         minimum_reservation_time_hours: ud.minimum_reservation_time_hours,
         available_from_time: ud.available_from_time,
         available_to_time: ud.available_to_time,
-        booking_mode: ud.booking_mode,
+        bookable: ud.bookable,
+        rentable: ud.rentable,
+        virtual_office: ud.virtual_office,
+        virtual_office_max_slots: ud.virtual_office_max_slots,
         is_facility: ud.is_facility,
-        need_approval: true,
+        need_approval: ud.need_approval,
         status: ud.status,
         existing_unit_id: serverUnitId,
         blocks: remaining.map((b) => ({
@@ -657,9 +770,15 @@ export function FloorPlanEditor({
       minimum_reservation_time_hours: ud.minimum_reservation_time_hours,
       available_from_time: ud.available_from_time,
       available_to_time: ud.available_to_time,
-      booking_mode: ud.booking_mode,
+      bookable: ud.bookable,
+      rentable: ud.rentable,
+      virtual_office: ud.virtual_office,
+      virtual_office_max_slots: ud.virtual_office_max_slots,
+      price_per_month: ud.price_per_month,
+      price_per_year: ud.price_per_year,
+      deposit_price_per_day: ud.deposit_price_per_day,
       is_facility: ud.is_facility,
-      need_approval: true,
+      need_approval: ud.need_approval,
       status: ud.status,
       existing_unit_id: canonicalId,
       blocks: codeBlocks.map((b) => ({
@@ -714,28 +833,45 @@ export function FloorPlanEditor({
     }
 
     setBlocks(nextBlocks);
+    const selAfter = nextBlocks.find((b) => b.block_id === selectedId);
+    if (selAfter) {
+      const group = blocksInSameCodeUnit(selAfter, nextBlocks);
+      setEditingGroupBlockIds(group.map((b) => b.block_id));
+      setBlocksSnapshotBeforeEdit(cloneBlocksSnapshot(nextBlocks));
+    }
   }
 
   function updateGroupUnitData(patch: Partial<BlockUnitData>) {
-    if (!selectedBlock) return;
-    const key = unitCodeGroupKey(selectedBlock);
-    setBlocks((prev) => {
-      const next = prev.map((b) => {
-        if (unitCodeGroupKey(b) !== key) return b;
+    if (!selectedBlock || editingGroupBlockIds.length === 0) return;
+    const idSet = new Set(editingGroupBlockIds);
+    setBlocks((prev) =>
+      prev.map((b) => {
+        if (!idSet.has(b.block_id)) return b;
         const base = b.unit_data ?? emptyUnitData();
         return { ...b, unit_data: { ...base, ...patch } };
-      });
-      return reconcileCodeUnits(next);
-    });
+      }),
+    );
+  }
+
+  function discardUnitEdits() {
+    if (!blocksSnapshotBeforeEdit) return;
+    pushHistory();
+    const restored = blocksSnapshotBeforeEdit;
+    setBlocks(restored);
+    const sel = restored.find((b) => b.block_id === selectedId);
+    if (sel) {
+      const group = blocksInSameCodeUnit(sel, restored);
+      setEditingGroupBlockIds(group.map((b) => b.block_id));
+    }
   }
 
   function applyGroupRotation(deg: number) {
-    if (!selectedBlock) return;
+    if (!selectedBlock || editingGroupBlockIds.length === 0) return;
     const next = normalizeRotationDeg(deg);
-    const key = unitCodeGroupKey(selectedBlock);
+    const idSet = new Set(editingGroupBlockIds);
     setBlocks((prev) =>
       prev.map((b) =>
-        unitCodeGroupKey(b) === key ? { ...b, rotation: next } : b,
+        idSet.has(b.block_id) ? { ...b, rotation: next } : b,
       ),
     );
   }
@@ -849,6 +985,11 @@ export function FloorPlanEditor({
     null;
   const form = ud ?? emptyUnitData();
 
+  const pendingCodeMerge = useMemo(
+    () => detectPendingCodeMerge(blocks, editingGroupBlockIds, form.code),
+    [blocks, editingGroupBlockIds, form.code],
+  );
+
   return (
     <div className="flex flex-col gap-2">
       <FloorPlanToolbar
@@ -938,7 +1079,11 @@ export function FloorPlanEditor({
               </div>
             </div>
 
-            <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+              {/* Pan/zoom hint badge — overlays the canvas, doesn't reserve layout space. */}
+              <div className="pointer-events-none absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white/90 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-stone-500 shadow-sm backdrop-blur">
+                <Move className="size-3" aria-hidden /> Drag to pan · Scroll to zoom
+              </div>
               <div className="flex w-7 shrink-0 flex-col self-stretch overflow-hidden border-r border-stone-200 bg-stone-50">
                 {Array.from(
                   { length: Math.ceil(canvasHeight / gridSize) + 1 },
@@ -972,7 +1117,13 @@ export function FloorPlanEditor({
 
               <div
                 ref={stageViewportRef}
-                className="relative min-h-0 min-w-0 flex-1 overflow-auto"
+                className={`relative min-h-0 min-w-0 flex-1 overflow-auto ${
+                  isPanning
+                    ? "cursor-grabbing"
+                    : tool === "select" || tool === "move"
+                      ? "cursor-grab"
+                      : ""
+                }`}
                 onScroll={(e) =>
                   syncHorizontalScrollFromViewport(e.currentTarget.scrollLeft)
                 }
@@ -1342,6 +1493,32 @@ export function FloorPlanEditor({
 
           {selectedBlock && (
             <div className="space-y-2 border-t border-stone-200 bg-white px-4 py-3">
+              {pendingCodeMerge ? (
+                <div
+                  className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-950"
+                  role="status"
+                >
+                  <p className="font-medium">Code matches another unit</p>
+                  <p className="mt-1 leading-snug text-amber-900/90">
+                    Code &quot;{pendingCodeMerge.code}&quot; is used by{" "}
+                    {pendingCodeMerge.otherLabel}
+                    {pendingCodeMerge.otherBlockCount > 1
+                      ? ` (${pendingCodeMerge.otherBlockCount} blocks)`
+                      : ""}
+                    . Units combine only when you save. Discard to undo your
+                    edits.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2 w-full border-amber-300 bg-white hover:bg-amber-100/60"
+                    onClick={discardUnitEdits}
+                  >
+                    Discard edits
+                  </Button>
+                </div>
+              ) : null}
               <Button
                 type="button"
                 variant="outline"
@@ -1363,7 +1540,7 @@ export function FloorPlanEditor({
                 }
                 onClick={() => void handleSaveUnit()}
               >
-                Save unit
+                {pendingCodeMerge ? "Save & combine units" : "Save unit"}
               </Button>
             </div>
           )}

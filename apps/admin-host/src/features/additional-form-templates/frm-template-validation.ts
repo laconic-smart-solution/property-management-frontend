@@ -17,7 +17,7 @@ export function validateFrmTemplateUpsert(body: FrmFormUpsertBody): string | nul
   if (!body.name) return "Template name is required.";
   const names = new Set<string>();
   for (const inp of body.inputs) {
-    if (!inp.fieldName) return "Each field needs a machine name (field name).";
+    if (!inp.fieldName) return "Each field needs an internal field name.";
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(inp.fieldName)) {
       return `Field name "${inp.fieldName}" must start with a letter or underscore and contain only letters, numbers, and underscores.`;
     }

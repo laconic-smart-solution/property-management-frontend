@@ -5,12 +5,20 @@ export type OrganizationDto = {
   updatedAt?: string;
   name: string;
   code?: string;
+  companyTaxId?: string | null;
+  registeredAddress?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
 };
 
 /** `POST /api/v1/organizations` — see OpenAPI `OrganizationCreateRequest`. */
 export type OrganizationCreateRequest = {
   name: string;
   code: string;
+  companyTaxId?: string | null;
+  registeredAddress?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
   /** Module ids to auto-map after the organization is created (may be empty). */
   moduleIds?: number[];
 };
@@ -19,6 +27,10 @@ export type OrganizationCreateRequest = {
 export type OrganizationUpdateRequest = {
   name: string;
   code: string;
+  companyTaxId?: string | null;
+  registeredAddress?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
 };
 
 export type OrganizationFilter = {

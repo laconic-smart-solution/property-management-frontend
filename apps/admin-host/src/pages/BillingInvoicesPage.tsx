@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getSessionUserNumericId } from "@/shared/auth/session-user-id";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
@@ -23,6 +23,7 @@ import {
   formatTaxInvoiceEntitySummary,
   isTaxInvoiceEditableStatus,
   isTaxInvoiceEntityType,
+  TAX_INVOICE_ENTITY_FORM_OPTIONS,
   TAX_INVOICE_ENTITY_TYPE_LABEL,
   taxInvoiceEntityBadgeClass,
   type TaxInvoiceEntityType,
@@ -58,6 +59,7 @@ import {
   FileText,
   MoreVertical,
   Pencil,
+  Plus,
   RefreshCw,
   Stamp,
 } from "lucide-react";
@@ -73,6 +75,9 @@ function statusBadgeClass(status: string | null | undefined) {
   }
   if (s === "DRAFT" || s === "PENDING") {
     return "bg-slate-50 text-slate-700 ring-1 ring-slate-200";
+  }
+  if (s === "PAYMENT_PENDING") {
+    return "bg-sky-50 text-sky-800 ring-1 ring-sky-200";
   }
   if (s === "OVERDUE") {
     return "bg-orange-50 text-orange-800 ring-1 ring-orange-200";
@@ -169,6 +174,7 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
 }
 
 export function BillingInvoicesPage() {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<TaxInvoiceListItem[]>([]);
   const [summary, setSummary] = useState<TaxInvoiceSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -205,6 +211,17 @@ export function BillingInvoicesPage() {
     useState(false);
   const [generateReceiptDocumentDate, setGenerateReceiptDocumentDate] =
     useState("");
+  const [generateReceiptDocumentTitle, setGenerateReceiptDocumentTitle] =
+    useState("");
+  const [generateReceiptFooterLabel, setGenerateReceiptFooterLabel] =
+    useState("");
+
+  const closeGenerateReceiptDialog = useCallback(() => {
+    setGenerateReceiptRow(null);
+    setGenerateReceiptDocumentDate("");
+    setGenerateReceiptDocumentTitle("");
+    setGenerateReceiptFooterLabel("");
+  }, []);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -335,6 +352,18 @@ export function BillingInvoicesPage() {
         setGenerateReceiptDocumentDate(
           fromDetail ?? fromList ?? todayDmyString(),
         );
+        const existingTitle = existing?.detail?.documentTitle?.trim();
+        const existingFooter = existing?.detail?.footerDocumentLabel?.trim();
+        setGenerateReceiptDocumentTitle(
+          existingTitle && existingTitle.length > 0
+            ? existingTitle
+            : RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE,
+        );
+        setGenerateReceiptFooterLabel(
+          existingFooter && existingFooter.length > 0
+            ? existingFooter
+            : RECEIPT_GENERATE_FIXED_FOOTER_LABEL,
+        );
       } catch (e: unknown) {
         showToast.error({
           title: "Could not load receipt defaults",
@@ -343,6 +372,8 @@ export function BillingInvoicesPage() {
         setGenerateReceiptDocumentDate(
           taxInvoiceListDocumentDateToDmy(row.documentDate) ?? todayDmyString(),
         );
+        setGenerateReceiptDocumentTitle(RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE);
+        setGenerateReceiptFooterLabel(RECEIPT_GENERATE_FIXED_FOOTER_LABEL);
       } finally {
         setGenerateReceiptPrefillLoading(false);
       }
@@ -369,6 +400,22 @@ export function BillingInvoicesPage() {
       });
       return;
     }
+    const docTitle = generateReceiptDocumentTitle.trim();
+    const footerLbl = generateReceiptFooterLabel.trim();
+    if (!docTitle) {
+      showToast.error({
+        title: "Document title required",
+        description: "Enter a document title for the receipt.",
+      });
+      return;
+    }
+    if (!footerLbl) {
+      showToast.error({
+        title: "Footer label required",
+        description: "Enter a footer document label for the receipt.",
+      });
+      return;
+    }
     setSavingId(generateReceiptRow.id);
     try {
       const created = await postGenerateReceipt({
@@ -376,9 +423,9 @@ export function BillingInvoicesPage() {
         approveByUserId: receiveByUserId,
         approvedDate: new Date().toISOString(),
         detail: {
-          documentTitle: RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE,
+          documentTitle: docTitle,
           documentDate: dmy,
-          footerDocumentLabel: RECEIPT_GENERATE_FIXED_FOOTER_LABEL,
+          footerDocumentLabel: footerLbl,
         },
       });
       const rid = receiptDetailNumericId(created);
@@ -392,7 +439,7 @@ export function BillingInvoicesPage() {
         title: "Receipt generated",
         description: `${generateReceiptRow.taxInvoiceNumber ?? `#${generateReceiptRow.id}`} — recorded as received by you.`,
       });
-      setGenerateReceiptRow(null);
+      closeGenerateReceiptDialog();
       await loadInvoices({ silent: true });
     } catch (e: unknown) {
       showToast.error({
@@ -402,20 +449,19 @@ export function BillingInvoicesPage() {
     } finally {
       setSavingId(null);
     }
-  }, [generateReceiptDocumentDate, generateReceiptRow, loadInvoices]);
+  }, [
+    closeGenerateReceiptDialog,
+    generateReceiptDocumentDate,
+    generateReceiptDocumentTitle,
+    generateReceiptFooterLabel,
+    generateReceiptRow,
+    loadInvoices,
+  ]);
 
   async function saveStatus(
     row: TaxInvoiceListItem,
     nextStatus: TaxInvoiceStatusValue,
   ) {
-    if (!isTaxInvoiceEditableStatus(row.status)) {
-      showToast.error({
-        title: "Cannot change status",
-        description:
-          "Only draft, pending, or issued invoices can be updated from the list.",
-      });
-      return;
-    }
     if (nextStatus === (row.status ?? "")) {
       return;
     }
@@ -469,9 +515,6 @@ export function BillingInvoicesPage() {
   }
 
   function openStatusModal(row: TaxInvoiceListItem) {
-    if (!isTaxInvoiceEditableStatus(row.status)) {
-      return;
-    }
     const current = (row.status ?? "DRAFT") as TaxInvoiceStatusValue;
     const safe = TAX_INVOICE_STATUS_OPTIONS.includes(current)
       ? current
@@ -519,7 +562,22 @@ export function BillingInvoicesPage() {
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="border-b transition-colors hover:bg-muted/80">
+              <tr
+                key={row.id}
+                aria-label={`Open tax invoice ${row.taxInvoiceNumber?.trim() || String(row.id)}`}
+                className="cursor-pointer border-b transition-colors hover:bg-muted/80"
+                onClick={(e) => {
+                  if (!(e.target instanceof HTMLElement)) return;
+                  if (
+                    e.target.closest(
+                      "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+                    )
+                  ) {
+                    return;
+                  }
+                  navigate(`/billing/tax-invoice/${row.id}`);
+                }}
+              >
                 <td className="px-3 py-2 font-medium">
                   {row.taxInvoiceNumber?.trim() || "—"}
                 </td>
@@ -687,12 +745,10 @@ export function BillingInvoicesPage() {
                           Approve receipt
                         </DropdownMenuItem>
                       ) : null}
-                      {isTaxInvoiceEditableStatus(row.status) ? (
-                        <DropdownMenuItem onSelect={() => openStatusModal(row)}>
-                          <RefreshCw className="size-4" />
-                          Change status
-                        </DropdownMenuItem>
-                      ) : null}
+                      <DropdownMenuItem onSelect={() => openStatusModal(row)}>
+                        <RefreshCw className="size-4" />
+                        Change status
+                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </td>
@@ -716,7 +772,15 @@ export function BillingInvoicesPage() {
       <PageHeader
         breadcrumbs={[{ label: "Billing & Payment" }]}
         title="Tax invoices"
-        description="Tax invoices linked to a customer booking or a service offer (entityType + entityId)."
+        description="Tax invoices linked to a customer booking, service offer, or maintenance request (entityType + entityId)."
+        actions={
+          <Button size="sm" className="gap-1.5" asChild>
+            <Link to="/billing/tax-invoice/new">
+              <Plus className="size-3.5" aria-hidden />
+              Create invoice
+            </Link>
+          </Button>
+        }
       />
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
@@ -864,8 +928,11 @@ export function BillingInvoicesPage() {
             aria-label="Filter by invoice source"
           >
             <option value="all">All sources</option>
-            <option value="CUSTOMER_BOOKING">Customer booking</option>
-            <option value="SERVICE_OFFER">Service</option>
+            {TAX_INVOICE_ENTITY_FORM_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
           <span className="ml-3 text-sm text-muted-foreground">Status:</span>
           <select
@@ -940,10 +1007,11 @@ export function BillingInvoicesPage() {
                 const sid = `tax-inv-status-${s}`;
                 const selected = statusModalValue === s;
                 return (
-                  <div
+                  <Label
                     key={s}
+                    htmlFor={sid}
                     className={cn(
-                      "flex gap-3 rounded-lg border bg-white p-3 transition-colors",
+                      "flex cursor-pointer gap-3 rounded-lg border bg-white p-3 transition-colors",
                       selected
                         ? "border-stone-400 bg-stone-50 ring-1 ring-stone-300/80"
                         : "border-stone-200 hover:border-stone-300",
@@ -955,17 +1023,14 @@ export function BillingInvoicesPage() {
                       className="mt-0.5 shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <Label
-                        htmlFor={sid}
-                        className="cursor-pointer text-sm font-semibold text-stone-900"
-                      >
+                      <span className="text-sm font-semibold text-stone-900">
                         {s}
-                      </Label>
+                      </span>
                       <p className="mt-0.5 text-xs leading-snug text-stone-600">
                         {TAX_INVOICE_STATUS_DESCRIPTIONS[s]}
                       </p>
                     </div>
-                  </div>
+                  </Label>
                 );
               })}
             </RadioGroup>
@@ -993,8 +1058,7 @@ export function BillingInvoicesPage() {
         open={generateReceiptRow != null}
         onOpenChange={(open) => {
           if (!open) {
-            setGenerateReceiptRow(null);
-            setGenerateReceiptDocumentDate("");
+            closeGenerateReceiptDialog();
           }
         }}
       >
@@ -1004,13 +1068,14 @@ export function BillingInvoicesPage() {
             <DialogDescription>
               {generateReceiptRow?.taxInvoiceNumber?.trim() ||
                 (generateReceiptRow ? `Invoice #${generateReceiptRow.id}` : "")}
-              . Document title and footer are fixed; date is prefilled from{" "}
-              <span className="font-medium">GET /receipts/by-invoice</span> when
-              available.
+              . Title, footer, and date are editable. Values prefilled from{" "}
+              <span className="font-medium">GET /receipts/by-invoice</span> and
+              invoice date when available.
             </DialogDescription>
           </DialogHeader>
           {generateReceiptPrefillLoading ? (
             <div className="space-y-2 py-2">
+              <Skeleton className="h-9 w-full" />
               <Skeleton className="h-9 w-full" />
               <Skeleton className="h-9 w-full" />
             </div>
@@ -1020,9 +1085,12 @@ export function BillingInvoicesPage() {
                 <Label htmlFor="gen-receipt-doc-title">Document title</Label>
                 <Input
                   id="gen-receipt-doc-title"
-                  readOnly
-                  className="bg-stone-50 text-stone-800"
-                  value={RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE}
+                  value={generateReceiptDocumentTitle}
+                  onChange={(e) =>
+                    setGenerateReceiptDocumentTitle(e.target.value)
+                  }
+                  placeholder={RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE}
+                  autoComplete="off"
                 />
               </div>
               <div className="space-y-2">
@@ -1044,9 +1112,12 @@ export function BillingInvoicesPage() {
                 </Label>
                 <Input
                   id="gen-receipt-footer"
-                  readOnly
-                  className="bg-stone-50 text-stone-800"
-                  value={RECEIPT_GENERATE_FIXED_FOOTER_LABEL}
+                  value={generateReceiptFooterLabel}
+                  onChange={(e) =>
+                    setGenerateReceiptFooterLabel(e.target.value)
+                  }
+                  placeholder={RECEIPT_GENERATE_FIXED_FOOTER_LABEL}
+                  autoComplete="off"
                 />
               </div>
             </div>
@@ -1055,8 +1126,7 @@ export function BillingInvoicesPage() {
             <Button
               variant="outline"
               onClick={() => {
-                setGenerateReceiptRow(null);
-                setGenerateReceiptDocumentDate("");
+                closeGenerateReceiptDialog();
               }}
             >
               Cancel

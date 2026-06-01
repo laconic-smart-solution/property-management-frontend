@@ -21,6 +21,7 @@ type Value = {
     description: string;
     entityType: string;
     entityId: number;
+    feeTypeId?: number;
   }) => Promise<MaintenanceTicket>;
 };
 
@@ -48,6 +49,7 @@ export function MaintenanceTicketsProvider({ children }: { children: ReactNode }
     description: string;
     entityType: string;
     entityId: number;
+    feeTypeId?: number;
   }) => {
     const created = await customerMaintenanceTicketService.createMine({
       leaseContractId: Number(input.leaseId),
@@ -55,6 +57,7 @@ export function MaintenanceTicketsProvider({ children }: { children: ReactNode }
       description: input.description,
       entityType: input.entityType,
       entityId: input.entityId,
+      ...(input.feeTypeId != null ? { feeTypeId: input.feeTypeId } : {}),
     });
     setTickets((prev) => [created, ...prev]);
     return created;

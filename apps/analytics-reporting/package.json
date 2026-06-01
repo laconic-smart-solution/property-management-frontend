@@ -17,6 +17,7 @@
     "@repo/auth-ui": "workspace:*",
     "@repo/booking-reservation": "workspace:*",
     "@repo/config": "workspace:*",
+    "@repo/property-management": "workspace:*",
     "@repo/ui": "workspace:*",
     "axios": "^1.14.0",
     "chart.js": "^4.5.0",

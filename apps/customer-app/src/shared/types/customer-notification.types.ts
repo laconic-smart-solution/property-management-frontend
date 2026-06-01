@@ -5,7 +5,15 @@ export type CustomerNotificationStatus =
   | "DELIVERED"
   | "PENDING"
   | "FAILED";
-export type CustomerNotificationType = "BOOKING_STATUS" | "ANNOUNCEMENT";
+export type CustomerNotificationType =
+  | "BOOKING_STATUS"
+  | "ANNOUNCEMENT"
+  | "BOOKING"
+  | "INVOICE"
+  | "MAINTENANCE"
+  | "INFO"
+  | "SUCCESS"
+  | string;
 export type CustomerNotificationSortOrder = "ASC" | "DESC";
 
 export type CustomerNotification = {
@@ -19,9 +27,10 @@ export type CustomerNotification = {
   status?: CustomerNotificationStatus;
   sourceService?: string;
   eventType?: string;
-  referenceId?: string;
+  /** REST may return string; WebSocket payloads often use number. */
+  referenceId?: string | number;
   relatedEntityType?: string;
-  relatedEntityId?: number;
+  relatedEntityId?: string | number;
   payloadJson?: string;
   websocketPushed?: boolean;
 };

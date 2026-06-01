@@ -6,6 +6,7 @@ import { BuildingDetailRedirectPage } from "@property-management/pages/BuildingD
 import { FloorDetailPage } from "@property-management/pages/FloorDetailPage";
 import { FloorDetailRedirectPage } from "@property-management/pages/FloorDetailRedirectPage";
 import { PropertyHierarchyPage } from "@property-management/pages/PropertyHierarchyPage";
+import { ProjectCreateWithAiPage } from "@property-management/pages/ProjectCreateWithAiPage";
 import { ProjectDetailPage } from "@property-management/pages/ProjectDetailPage";
 import { ProjectListPage } from "@property-management/pages/ProjectListPage";
 import { UnitDetailRedirectPage } from "@property-management/pages/UnitDetailRedirectPage";
@@ -16,6 +17,7 @@ export const propertyManagementRoutes: RouteObject = {
   element: <PropertyModuleLayout />,
   children: [
     { index: true, element: <ProjectListPage /> },
+    { path: "create-with-ai", element: <ProjectCreateWithAiPage /> },
     { path: "overall", element: <PropertyHierarchyPage /> },
     { path: "buildings/:buildingId", element: <BuildingDetailRedirectPage /> },
     { path: "floors/:floorId", element: <FloorDetailRedirectPage /> },

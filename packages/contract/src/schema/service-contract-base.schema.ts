@@ -25,12 +25,18 @@ export const SERVICE_CONTRACT_BILLING_CYCLES = [
   "CUSTOM",
 ] as const;
 
-/**
- * Base service-contract fields (`POST/PUT /service-contracts`).
- * `.passthrough()` keeps dynamic `frm` answers on the same RHF object for submit.
- */
-export const serviceContractBaseSchema = z
-  .object({
+const paymentTermRowSchema = z.object({
+  serviceOfferId: z.preprocess(
+    (val) => (val === "" || val == null || val === 0 ? undefined : val),
+    z.coerce.number().int().positive().optional(),
+  ),
+  deliverables: z.string().max(2000),
+  paymentPercent: z.coerce.number().min(0).max(100),
+});
+
+export type ServiceContractPaymentTermFormRow = z.infer<typeof paymentTermRowSchema>;
+
+const serviceContractCoreSchema = z.object({
     customerUserId: z.coerce
       .number()
       .int()
@@ -49,7 +55,10 @@ export const serviceContractBaseSchema = z
     ),
     contractStartDate: z.string().min(1, "Start date is required"),
     contractEndDate: z.string().min(1, "End date is required"),
-    invoiceDueDate: z.string().min(1, "Payment due date is required"),
+    invoiceDueDayOfMonth: z.preprocess(
+      (val) => (val === "" || val == null ? undefined : val),
+      z.coerce.number().int().min(1).max(31).optional(),
+    ),
     renew: z.boolean(),
     billingCycle: z.enum(SERVICE_CONTRACT_BILLING_CYCLES),
     cancellationNoticePeriod: z.coerce.number().int().min(0),
@@ -72,7 +81,18 @@ export const serviceContractBaseSchema = z
         }),
       )
       .default([]),
-  })
+    paymentTerms: z.array(paymentTermRowSchema).default([]),
+    agreedPaymentAmountThb: z.preprocess(
+      (val) => (val === "" || val == null ? undefined : val),
+      z.number().min(0, "Must be zero or greater").optional(),
+    ),
+});
+
+/**
+ * Base service-contract fields (`POST/PUT /service-contracts`).
+ * `.passthrough()` keeps dynamic `frm` answers on the same RHF object for submit.
+ */
+export const serviceContractBaseSchema = serviceContractCoreSchema
   .passthrough()
   .superRefine((data, ctx) => {
     const hasType = data.entityType != null;
@@ -116,6 +136,57 @@ export const serviceContractBaseSchema = z
         });
       }
     });
+
+    if (data.billingCycle !== "CUSTOM") {
+      const d = data.invoiceDueDayOfMonth;
+      if (d == null || !Number.isFinite(d) || d < 1 || d > 31) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Enter payment due day (1–31 of the month).",
+          path: ["invoiceDueDayOfMonth"],
+        });
+      }
+    }
+
+    if (data.billingCycle === "CUSTOM") {
+      const terms = data.paymentTerms ?? [];
+      if (terms.length < 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Add at least one payment milestone when billing cycle is Custom.",
+          path: ["paymentTerms"],
+        });
+        return;
+      }
+      const sums = new Map<string, number>();
+      terms.forEach((row, index) => {
+        if (!row.deliverables?.trim()) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Describe deliverables for this milestone",
+            path: ["paymentTerms", index, "deliverables"],
+          });
+        }
+        const key =
+          row.serviceOfferId != null && row.serviceOfferId > 0
+            ? String(row.serviceOfferId)
+            : "_ungrouped";
+        sums.set(key, (sums.get(key) ?? 0) + Number(row.paymentPercent));
+      });
+      for (const [key, sum] of sums) {
+        if (Math.abs(sum - 100) > 0.01) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message:
+              key === "_ungrouped"
+                ? `Payment amount percentages must sum to 100% (currently ${sum.toFixed(2)}%).`
+                : `Payment amounts for this service must sum to 100% (currently ${sum.toFixed(2)}%).`,
+            path: ["paymentTerms"],
+          });
+        }
+      }
+    }
   });
 
-export type ServiceContractBaseFormValues = z.infer<typeof serviceContractBaseSchema>;
+/** Known contract fields; dynamic `frm` answers use bracket access + passthrough validation on submit. */
+export type ServiceContractBaseFormValues = z.infer<typeof serviceContractCoreSchema>;

@@ -10,6 +10,7 @@ import {
   type SignUpFormValues,
 } from "../schemas/sign-up-form.schema";
 import { useRouteOrganizationCode } from "../hooks/useRouteOrganizationCode";
+import { orgScopedAuthSegment } from "../lib/auth-path";
 
 export function SignUpPage() {
   const join = useAuthJoinPath();
@@ -126,7 +127,7 @@ export function SignUpPage() {
           Already have an account?{" "}
           <Link
             className="text-primary underline underline-offset-2"
-            to={join(`/${routeOrgCode}/login`)}
+            to={join(orgScopedAuthSegment(routeOrgCode, "login"))}
           >
             Sign in
           </Link>

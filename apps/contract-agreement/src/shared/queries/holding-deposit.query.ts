@@ -45,11 +45,50 @@ export function useHoldingDepositPage(body: HoldingDepositPageRequest) {
   });
 }
 
-export function useHoldingDepositDetail(id: number | null | undefined) {
+export function useHoldingDepositDetail(
+  id: number | null | undefined,
+  options: { enabled?: boolean } = {},
+) {
+  const { enabled = true } = options;
   return useQuery({
     queryKey: holdingDepositQueryKeys.detail(id),
     queryFn: () => getHoldingDepositById(id!),
-    enabled: id != null && id > 0,
+    enabled: enabled && id != null && id > 0,
+  });
+}
+
+export function useActiveHoldingDepositForUnit(
+  unitId: number | null | undefined,
+  options: { customerUserId?: number | null; enabled?: boolean } = {},
+) {
+  const { customerUserId, enabled = true } = options;
+  const id = unitId != null && unitId > 0 ? unitId : null;
+  return useQuery({
+    queryKey: [
+      ...holdingDepositQueryKeys.root,
+      "active-unit",
+      id,
+      customerUserId ?? null,
+    ] as const,
+    queryFn: async () => {
+      const { items } = await pageHoldingDeposits({
+        pageNumber: 1,
+        pageSize: 1,
+        sortBy: "id",
+        sortOrder: "DESC",
+        filter: {
+          entityType: "UNIT",
+          entityId: id!,
+          status: "ACTIVE",
+          ...(customerUserId != null && customerUserId > 0
+            ? { customerUserId }
+            : {}),
+        },
+      });
+      return items[0] ?? null;
+    },
+    enabled: enabled && id != null,
+    staleTime: 30_000,
   });
 }
 

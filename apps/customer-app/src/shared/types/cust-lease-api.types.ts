@@ -22,12 +22,30 @@ export type LeaseContractStatusDto =
 
 export type TnntSortOrderDto = "ASC" | "DESC";
 
+/** OpenAPI `ServiceContractDto.MaintenanceRequestFeeDto` */
+export type ServiceContractMaintenanceRequestFeeDto = {
+  id?: number;
+  feeTypeId?: number;
+  feeTypeName?: string;
+  customerFeePercentage?: number;
+  ownerFeePercentage?: number;
+};
+
 /** OpenAPI `AdditionalFormValueDto` on service contracts. */
 export type ServiceContractAdditionalFormValueDto = {
   id?: number;
   inputId?: number;
   fieldName?: string;
   valueText?: string;
+};
+
+/** OpenAPI `ServiceContractPaymentTerm` — used when {@link TnntLeaseContractDto.billingCycle} is `CUSTOM`. */
+export type ServiceContractPaymentTermDto = {
+  id?: number;
+  serviceOfferId?: number;
+  deliverables?: string;
+  /** Percent of total (0–100) for this milestone. */
+  paymentPercent?: number;
 };
 
 /** OpenAPI `ServiceContractDto` plus optional legacy / extended fields. */
@@ -37,16 +55,25 @@ export type TnntLeaseContractDto = {
   updatedAt?: string;
   organizationId?: number;
   customerUserId?: number;
+  /** Legacy primary offer id; mirrors first {@link serviceIds} when links exist. */
   serviceId?: number;
+  /** Bundled catalog offers in display order (when returned by API). */
+  serviceIds?: number[];
   entityType?: string;
   entityId?: number;
   contractStartDate?: string;
   contractEndDate?: string;
   renew?: boolean;
   billingCycle?: string;
+  /** Negotiated recurring amount (THB) when catalog prices are zero or overridden. */
+  agreedPaymentAmountThb?: number | null;
+  /** Milestone rows when billing is custom (deliverables + percent). */
+  paymentTerms?: ServiceContractPaymentTermDto[];
   cancellationNoticePeriod?: number;
   additionalFormId?: number;
   additionalFormValues?: ServiceContractAdditionalFormValueDto[];
+  /** OpenAPI `MaintenanceRequestFeeDto[]` on service contracts (when returned by API). */
+  maintenanceRequestFees?: ServiceContractMaintenanceRequestFeeDto[];
   /** Legacy or extended (not in base OpenAPI schema). */
   customerId?: number;
   unitId?: number;
@@ -58,6 +85,10 @@ export type TnntLeaseContractDto = {
   monthlyRent?: number;
   securityDeposit?: number;
   currencyCode?: string;
+  /** When returned by the API (invoicing). ISO date string. */
+  invoiceDueDate?: string;
+  /** Day of month (1-31) for recurring billing when returned by API. */
+  invoiceDueDayOfMonth?: number;
   status?: LeaseContractStatusDto;
   formDataJson?: string;
   isEnable?: number;

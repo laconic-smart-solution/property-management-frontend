@@ -25,6 +25,7 @@ export default defineConfig({
         "../communication-notification/src",
       ),
       "@contract-agreement": path.resolve(__dirname, "../contract-agreement/src"),
+      "@rental-service": path.resolve(__dirname, "../rental-service/src"),
       "@tenant-management": path.resolve(__dirname, "../tenant-management/src"),
       "@maintenance-service": path.resolve(
         __dirname,

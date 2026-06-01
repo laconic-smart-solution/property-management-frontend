@@ -19,13 +19,18 @@ import {
   cn,
   showToast,
 } from "@repo/ui";
-import { Building2, FileText, UserRound } from "lucide-react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Building2, FileText, Pencil, UserRound } from "lucide-react";
+import type { PrtyUnitDto } from "@repo/property-management/src/shared/types/prty-api.types";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import { getPrtyUnitById } from "../shared/api/prty-units-api";
 import { getBookingTaxInvoices, type TaxInvoiceListItem } from "../shared/api/lily-tax-invoice-api";
 import { bookingService } from "../shared/services/booking.service";
 import type { CustomerBooking, CustomerBookingStatus } from "../shared/types/booking.types";
+import { BookingTimeRangeSummary } from "../components/BookingTimeRangeSummary";
+import { adminMinBookingDurationMinutes } from "../shared/lib/booking-time-range-adjust";
+import { canAdminEditCustomerBookingStatus } from "../shared/lib/admin-customer-booking-edit";
 
 const CUSTOMER_BOOKING_STATUS_OPTIONS: CustomerBookingStatus[] = [
   "PENDING_APPROVAL",
@@ -82,6 +87,7 @@ function Info({ label, value }: { label: string; value: string }) {
 export function CustomerBookingDetailPage() {
   const { bookingId = "" } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const stateBooking = (location.state as { booking?: CustomerBooking } | null)?.booking ?? null;
   const [booking, setBooking] = useState<CustomerBooking | null>(stateBooking);
   const [loading, setLoading] = useState(stateBooking == null);
@@ -92,6 +98,7 @@ export function CustomerBookingDetailPage() {
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [statusDraft, setStatusDraft] = useState<CustomerBookingStatus>("PENDING_APPROVAL");
   const [statusSaving, setStatusSaving] = useState(false);
+  const [unitDetail, setUnitDetail] = useState<PrtyUnitDto | null>(null);
   const documentUploadedBy = useMemo(() => {
     const u = readSessionFromCookies()?.user;
     return u?.name?.trim() || u?.email?.trim() || "";
@@ -146,6 +153,31 @@ export function CustomerBookingDetailPage() {
     };
   }, [bookingId]);
 
+  useEffect(() => {
+    const unitId = booking?.prty_unit_id;
+    if (unitId == null || !Number.isFinite(unitId)) {
+      setUnitDetail(null);
+      return;
+    }
+    let cancelled = false;
+    void getPrtyUnitById(unitId)
+      .then((unit) => {
+        if (!cancelled) setUnitDetail(unit);
+      })
+      .catch(() => {
+        if (!cancelled) setUnitDetail(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [booking?.prty_unit_id]);
+
+  const bookingSlotMinutes = useMemo(
+    () =>
+      unitDetail != null ? adminMinBookingDurationMinutes(unitDetail, 60) : null,
+    [unitDetail],
+  );
+
   if (loading) {
     return (
       <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-6">
@@ -199,6 +231,14 @@ export function CustomerBookingDetailPage() {
           <Button variant="outline" size="sm" asChild>
             <Link to="/bookings/customer-bookings">Back</Link>
           </Button>
+          {canAdminEditCustomerBookingStatus(booking.status) ? (
+            <Button variant="default" size="sm" asChild>
+              <Link to={`/bookings/customer-bookings/${booking.id}/edit`}>
+                <Pencil className="size-3.5" />
+                Edit booking
+              </Link>
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="outline"
@@ -238,10 +278,12 @@ export function CustomerBookingDetailPage() {
               value={`฿${booking.total_price.toLocaleString()} ${booking.currency_code}`}
             />
             <Info label="Created at" value={formatDateTime(booking.created_at || "")} />
-            <Info
-              label="Slots"
-              value={booking.slots.length > 0 ? booking.slots.join(", ") : "-"}
-            />
+            <div className="sm:col-span-2">
+              <BookingTimeRangeSummary
+                slots={booking.slots}
+                slotMinutes={bookingSlotMinutes}
+              />
+            </div>
           </div>
         </section>
 
@@ -340,7 +382,22 @@ export function CustomerBookingDetailPage() {
                   </thead>
                   <tbody>
                     {invoiceRows.map((row) => (
-                      <tr key={row.id} className="border-b transition-colors hover:bg-muted/80">
+                      <tr
+                        key={row.id}
+                        aria-label={`Open tax invoice ${row.taxInvoiceNumber?.trim() || `#${row.id}`}`}
+                        className="cursor-pointer border-b transition-colors hover:bg-muted/80"
+                        onClick={(e) => {
+                          if (!(e.target instanceof HTMLElement)) return;
+                          if (
+                            e.target.closest(
+                              "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+                            )
+                          ) {
+                            return;
+                          }
+                          navigate(`/billing/tax-invoice/${row.id}`);
+                        }}
+                      >
                         <td className="px-3 py-2 font-medium">
                           {row.taxInvoiceNumber?.trim() || `#${row.id}`}
                         </td>
@@ -389,10 +446,11 @@ export function CustomerBookingDetailPage() {
                 const sid = `booking-detail-status-${s}`;
                 const selected = statusDraft === s;
                 return (
-                  <div
+                  <Label
                     key={s}
+                    htmlFor={sid}
                     className={cn(
-                      "flex gap-3 rounded-lg border bg-white p-3 transition-colors",
+                      "flex cursor-pointer gap-3 rounded-lg border bg-white p-3 transition-colors",
                       selected
                         ? "border-stone-400 bg-stone-50 ring-1 ring-stone-300/80"
                         : "border-stone-200 hover:border-stone-300",
@@ -400,17 +458,14 @@ export function CustomerBookingDetailPage() {
                   >
                     <RadioGroupItem value={s} id={sid} className="mt-0.5 shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <Label
-                        htmlFor={sid}
-                        className="cursor-pointer text-sm font-semibold text-stone-900"
-                      >
+                      <span className="text-sm font-semibold text-stone-900">
                         {formatCustomerStatus(s)}
-                      </Label>
+                      </span>
                       <p className="mt-0.5 text-xs leading-snug text-stone-600">
                         {CUSTOMER_BOOKING_STATUS_DESCRIPTIONS[s]}
                       </p>
                     </div>
-                  </div>
+                  </Label>
                 );
               })}
             </RadioGroup>

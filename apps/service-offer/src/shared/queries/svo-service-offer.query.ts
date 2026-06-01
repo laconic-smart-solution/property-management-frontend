@@ -40,8 +40,8 @@ export function useSvoServiceOffer(id: string | undefined) {
 export function useSvoCreateServiceOffer() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (args: { values: SvoFormScalarPayload; agreement: File; linked: File[] }) => {
-      if (!isAllowedAgreementMime(args.agreement.type, args.agreement.name)) {
+    mutationFn: async (args: { values: SvoFormScalarPayload; agreement: File | null; linked: File[] }) => {
+      if (args.agreement && !isAllowedAgreementMime(args.agreement.type, args.agreement.name)) {
         throw new Error("Service agreement must be a PDF or DOCX file.");
       }
       for (const f of args.linked) {

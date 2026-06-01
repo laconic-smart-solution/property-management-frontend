@@ -19,10 +19,6 @@ export function resolvePostLoginRedirect(
   const admin = adminOrigin();
   const customer = customerOrigin();
 
-  if (!options?.orgCode) {
-    return "/home";
-  }
-
   if (
     returnUrl &&
     isTrustedReturnUrl(returnUrl, trusted) &&
@@ -31,7 +27,11 @@ export function resolvePostLoginRedirect(
     return returnUrl;
   }
 
-  if (user.role === "customer" && options?.orgCode) {
+  if (!options?.orgCode) {
+    return "/home";
+  }
+
+  if (user.role === "customer" && options.orgCode) {
     const path = `/${encodeURIComponent(options.orgCode)}/dashboard`;
     const customerBase = customer;
     if (customerBase) {

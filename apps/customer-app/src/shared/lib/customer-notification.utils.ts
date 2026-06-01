@@ -1,27 +1,66 @@
 import type { CustomerNotification } from "@customer-app/shared/types/customer-notification.types";
 
+/** API / WebSocket may send numeric ids as numbers; normalize for routing. */
+function parsePositiveId(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    return Math.trunc(value);
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const n = Number.parseInt(trimmed, 10);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }
+  }
+  return null;
+}
+
 /** Path segments after `/:organizationCode` for router `Link`s. */
 export function toNotificationTargetPath(n: CustomerNotification): string {
   const type = String(n.type ?? "").toUpperCase();
   const relatedType = (n.relatedEntityType ?? "").toUpperCase();
+  const referenceId = parsePositiveId(n.referenceId);
+  const relatedEntityId = parsePositiveId(n.relatedEntityId);
+
   if (relatedType === "ANNOUNCEMENT" || type === "ANNOUNCEMENT") {
-    const ref =
-      typeof n.relatedEntityId === "number" && Number.isFinite(n.relatedEntityId)
-        ? n.relatedEntityId
-        : n.referenceId?.trim() && /^\d+$/.test(n.referenceId.trim())
-          ? Number.parseInt(n.referenceId.trim(), 10)
-          : null;
+    const ref = relatedEntityId ?? referenceId;
     if (ref != null) {
       return `notifications?tab=announcements&openAnnouncement=${ref}`;
     }
   }
   if (relatedType.includes("BOOKING")) {
-    const relatedId = n.relatedEntityId;
-    if (typeof relatedId === "number" && Number.isFinite(relatedId)) {
-      return `bookings/${relatedId}`;
+    if (relatedEntityId != null) {
+      return `bookings/${relatedEntityId}`;
     }
-    if (n.referenceId?.trim()) {
-      return `bookings/${n.referenceId.trim()}`;
+    if (referenceId != null) {
+      return `bookings/${referenceId}`;
+    }
+  }
+  if (relatedType === "TAX_INVOICE") {
+    if (relatedEntityId != null) {
+      return `invoices/${relatedEntityId}`;
+    }
+    if (referenceId != null) {
+      return `invoices/${referenceId}`;
+    }
+  }
+  if (type === "INVOICE") {
+    if (relatedEntityId != null) {
+      return `invoices/${relatedEntityId}`;
+    }
+    if (referenceId != null) {
+      return `invoices/${referenceId}`;
+    }
+  }
+  const eventType = String(n.eventType ?? "").toUpperCase();
+  if (
+    eventType === "MAINTENANCE_CHARGE_PROPOSED" ||
+    (type === "MAINTENANCE" && relatedType === "MAINTENANCE_TICKET")
+  ) {
+    const ticketId = relatedEntityId;
+    const contractId = referenceId;
+    if (ticketId != null && contractId != null) {
+      return `leases/${contractId}/maintenance/${ticketId}`;
     }
   }
   return "notifications";

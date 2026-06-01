@@ -5,9 +5,11 @@ import {
   Banknote,
   Calendar,
   Clock,
+  ExternalLink,
   Hash,
   MapPin,
   Receipt,
+  Timer,
   XCircle,
 } from "lucide-react";
 import {
@@ -22,11 +24,16 @@ import {
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 import type { CustomerBooking } from "@repo/booking-reservation";
 import { ConfirmAlertDialog } from "@customer-app/components/ConfirmAlertDialog";
+import { exploreUnitRouteId } from "@customer-app/features/booking/lib/booking-explore-unit-id";
 import { UnitImageHeroDialog } from "@customer-app/features/explore/components/UnitImageHeroDialog";
 import {
   customerStatusLabel,
   formatBookingDateLabel,
+  formatCustomerBookingDurationLabel,
+  formatSlotHmAmPm,
   formatSlotsRangeAmPm,
+  resolveCustomerBookingTimeWindow,
+  unitMinimumReservationMinutes,
 } from "@customer-app/features/booking/lib/customer-booking-display";
 import {
   canCustomerModifyOrCancelBooking,
@@ -43,7 +50,6 @@ import {
 import { BookingInvoiceSection } from "@customer-app/features/booking/components/BookingInvoiceSection";
 import {
   useCheckoutMyInvoice,
-  useConfirmMyInvoicePaid,
   useMyBookingInvoice,
 } from "@customer-app/shared/queries/customer-invoice.query";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
@@ -63,21 +69,6 @@ function statusBadgeClass(status: CustomerBooking["status"]): string {
     default:
       return "bg-muted text-foreground ring-border";
   }
-}
-
-/** Property unit id for explore APIs: prefer API `prtyUnitId`, else numeric `unitId` string. */
-function exploreUnitRouteId(booking: CustomerBooking | null): {
-  key: string;
-  enabled: boolean;
-} {
-  if (!booking) return { key: "", enabled: false };
-  if (booking.prty_unit_id != null) {
-    return { key: String(booking.prty_unit_id), enabled: true };
-  }
-  const u = booking.unit_id?.trim() ?? "";
-  if (!u) return { key: "", enabled: false };
-  const numericUnitOnly = /^\d+$/.test(u);
-  return { key: u, enabled: numericUnitOnly };
 }
 
 export function BookingDetailPage() {
@@ -108,7 +99,6 @@ export function BookingDetailPage() {
       : undefined;
   const invoiceQuery = useMyBookingInvoice(resolvedBookingId);
   const checkoutInvoiceMutation = useCheckoutMyInvoice();
-  const confirmInvoicePaidMutation = useConfirmMyInvoicePaid();
 
   if (loading) {
     return (
@@ -174,6 +164,17 @@ export function BookingDetailPage() {
   const unitImageStoredKeys = unitImagesQuery.data ?? [];
   const imagesLoading = unitImagesQuery.isPending;
   const spaceTitle = space?.name?.trim() || `Unit ${b.unit_id}`;
+  const slotLengthMinutes =
+    space != null
+      ? unitMinimumReservationMinutes(space.minimumReservationTimeHours)
+      : null;
+  const scheduleWindow = resolveCustomerBookingTimeWindow(
+    b.slots,
+    slotLengthMinutes,
+  );
+  const scheduleDurationLabel = scheduleWindow
+    ? formatCustomerBookingDurationLabel(scheduleWindow.durationMinutes)
+    : "";
 
   return (
     <div className="mx-auto space-y-6 pb-8">
@@ -219,15 +220,30 @@ export function BookingDetailPage() {
           {b.status === "APPROVED" || b.status === "CONFIRMED" ? (
             <Popover>
               <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 gap-1.5"
-                >
-                  <Receipt className="size-3.5" />
-                  {b.status === "APPROVED" ? "Payment required" : "Payment Details"}
-                </Button>
+                {b.status === "APPROVED" ? (
+                  <Button
+                    type="button"
+                    className={cn(
+                      "h-11 w-full shrink-0 gap-2 bg-[#E7AE59] px-6 text-base font-semibold text-white shadow-md",
+                      "transition-[box-shadow,background-color,transform] hover:bg-[#D49A42] hover:shadow-lg",
+                      "focus-visible:ring-2 focus-visible:ring-[#C5A373]/45 focus-visible:ring-offset-2",
+                      "active:scale-[0.98] sm:w-auto",
+                    )}
+                  >
+                    <ExternalLink className="size-4 shrink-0 opacity-95" aria-hidden />
+                    Pay now
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 gap-1.5"
+                  >
+                    <Receipt className="size-3.5" />
+                    Payment details
+                  </Button>
+                )}
               </PopoverTrigger>
               <PopoverContent
                 align="end"
@@ -239,7 +255,6 @@ export function BookingDetailPage() {
                   invoice={invoice}
                   invoiceLoading={invoiceQuery.isPending}
                   checkoutInvoiceMutation={checkoutInvoiceMutation}
-                  confirmInvoicePaidMutation={confirmInvoicePaidMutation}
                   variant="popover"
                 />
               </PopoverContent>
@@ -322,16 +337,53 @@ export function BookingDetailPage() {
           </p>
         ) : null}
 
-        <div className="mt-5  overflow-hidden rounded-xl">
-          <div className="flex items-start gap-3  py-3 ">
-            <Clock className="mt-0.5 size-4 shrink-0 text-primary/80" />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-muted-foreground">Time</p>
-              <p className="mt-0.5 text-sm font-semibold text-foreground">
-                {b.slots.length > 0 ? formatSlotsRangeAmPm(b.slots) : "—"}
-              </p>
+        <div className="mt-5 overflow-hidden rounded-xl border border-border bg-muted/25">
+          <p className="border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Schedule
+          </p>
+          <div className="grid gap-0 sm:grid-cols-2 sm:divide-x sm:divide-border">
+            <div className="flex items-start gap-3 p-4">
+              <Clock className="mt-0.5 size-4 shrink-0 text-primary/80" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Start booking time
+                </p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
+                  {scheduleWindow
+                    ? formatSlotHmAmPm(scheduleWindow.startHm)
+                    : "—"}
+                </p>
+                <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                  When your reservation begins
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 border-t border-border p-4 sm:border-t-0">
+              <Timer className="mt-0.5 size-4 shrink-0 text-primary/80" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium text-muted-foreground">
+                  End booking time
+                </p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
+                  {scheduleWindow
+                    ? formatSlotHmAmPm(scheduleWindow.endHm)
+                    : "—"}
+                </p>
+                <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                  When the space should be vacated
+                </p>
+              </div>
             </div>
           </div>
+          {scheduleDurationLabel ? (
+            <p className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">Total duration:</span>{" "}
+              {scheduleDurationLabel}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="mt-5 overflow-hidden rounded-xl">
           <div className="flex items-start gap-3  py-3 ">
             <Calendar className="mt-0.5 size-4 shrink-0 text-primary/80" />
             <div className="min-w-0 flex-1">
@@ -375,7 +427,11 @@ export function BookingDetailPage() {
         title="Cancel this booking?"
         description={`This will cancel your reservation for unit ${b.unit_id} on ${formatBookingDateLabel(
           b.booking_date,
-        )} (${formatSlotsRangeAmPm(b.slots) || "selected times"}). This cannot be undone.`}
+        )} (${
+          scheduleWindow
+            ? `${formatSlotHmAmPm(scheduleWindow.startHm)} – ${formatSlotHmAmPm(scheduleWindow.endHm)}`
+            : formatSlotsRangeAmPm(b.slots) || "selected times"
+        }). This cannot be undone.`}
         confirmLabel="Yes, cancel"
         cancelLabel="Keep booking"
         destructive

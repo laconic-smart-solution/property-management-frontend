@@ -3,6 +3,7 @@ import { bookingsClient } from "../api/bookings-client";
 import type {
   ApiEnvelope,
   BlackoutDto,
+  CustomerBookingAdminCreateRequest,
   CustomerBookingAdminSummaryRequest,
   CustomerBookingEditRequest,
   CustomerBookingPageRequestDto,
@@ -458,6 +459,73 @@ export const bookingService = {
       pageNumber: meta.pageNumber ?? req.pageNumber,
       pageSize: meta.pageSize ?? req.pageSize,
     };
+  },
+
+  /** All customer bookings on a calendar day (admin / org-scoped) for slot collision checks. */
+  async listCustomerBookingsForDate(isoDate: string): Promise<CustomerBooking[]> {
+    const day = isoDate.trim().slice(0, 10);
+    if (!day) return [];
+    const pageSize = 200;
+    const out: CustomerBooking[] = [];
+    let pageNum = 1;
+    for (;;) {
+      const req: CustomerBookingPageRequestDto = {
+        pageNumber: pageNum,
+        pageSize,
+        sortBy: "id",
+        sortOrder: "ASC",
+        filter: { bookingDate: day },
+      };
+      const res = await bookingsClient.post<ApiEnvelope<CustomerBookingDto[]>>(
+        "/customer-bookings/pageable",
+        req,
+      );
+      const rows = (res.data.data ?? []).map(mapCustomerBooking);
+      out.push(...rows);
+      if (rows.length < pageSize) break;
+      if (pageNum >= 100) break;
+      pageNum += 1;
+    }
+    return out;
+  },
+
+  /** Admin: create booking for org member (`POST /customer-bookings`). */
+  async createCustomerBookingAdmin(
+    body: CustomerBookingAdminCreateRequest,
+  ): Promise<CustomerBooking> {
+    const res = await bookingsClient.post<ApiEnvelope<CustomerBookingDto>>("/customer-bookings", {
+      customerUserId: body.customerUserId,
+      unitId: body.unitId,
+      date: body.date,
+      slots: body.slots,
+      totalPrice: body.totalPrice,
+      needApproval: body.needApproval,
+      currencyCode: body.currencyCode ?? "THB",
+    });
+    return mapCustomerBooking(res.data.data);
+  },
+
+  /** Admin: patch date/slots (`PATCH /customer-bookings/{id}`; `PMS-Time-Zone` on client). */
+  async updateCustomerBookingAdmin(
+    id: string,
+    body: CustomerBookingEditRequest,
+  ): Promise<CustomerBooking | undefined> {
+    const numericId = parsePositiveInt(id);
+    if (numericId == null) return undefined;
+    const res = await bookingsClient.patch<ApiEnvelope<CustomerBookingDto>>(
+      `/customer-bookings/${numericId}`,
+      {
+        date: body.date,
+        slots: body.slots,
+        ...(body.totalPrice !== undefined ? { totalPrice: body.totalPrice } : {}),
+        ...(body.currencyCode != null && body.currencyCode !== ""
+          ? { currencyCode: body.currencyCode }
+          : {}),
+      },
+    );
+    const data = res.data.data;
+    if (data == null) return undefined;
+    return mapCustomerBooking(data);
   },
 
   /** Admin: one booking detail (`GET /customer-bookings/{id}`). */

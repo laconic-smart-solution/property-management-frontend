@@ -5,6 +5,7 @@ import type {
   PrtyPageResult,
   PrtyProjectCreateRequest,
   PrtyProjectDto,
+  PrtyProjectNestedCreateRequest,
   PrtyProjectPageRequest,
   PrtyProjectSummaryDto,
   PrtyProjectUpdateRequest,
@@ -50,6 +51,11 @@ export const prtyProjectService = {
 
   create: async (body: PrtyProjectCreateRequest): Promise<PrtyProjectDto> => {
     const res = await prtyClient.post<ApiEnvelope<PrtyProjectDto>>("/projects", body);
+    return res.data.data;
+  },
+
+  createNested: async (body: PrtyProjectNestedCreateRequest): Promise<PrtyProjectDto> => {
+    const res = await prtyClient.post<ApiEnvelope<PrtyProjectDto>>("/projects/nested", body);
     return res.data.data;
   },
 

@@ -10,7 +10,8 @@ export const customerKeys = {
 
   explore: {
     all: () => [...customerKeys.all, "explore"] as const,
-    list: () => [...customerKeys.explore.all(), "list"] as const,
+    list: (organizationId?: number | null) =>
+      [...customerKeys.explore.all(), "list", organizationId ?? null] as const,
     detail: (unitId: string) => [...customerKeys.explore.all(), "detail", unitId] as const,
     unitImageStoredKeys: (unitId: string) =>
       [...customerKeys.explore.all(), "unit-image-stored-keys", unitId] as const,
@@ -63,6 +64,10 @@ export const customerKeys = {
     all: () => [...customerKeys.all, "invoices"] as const,
     byBooking: (bookingId: number) =>
       [...customerKeys.invoices.all(), "booking", bookingId] as const,
+    byMaintenanceTicket: (ticketId: number) =>
+      [...customerKeys.invoices.all(), "maintenance-ticket", ticketId] as const,
+    minePage: (cursor: string) => [...customerKeys.invoices.all(), "mine-page", cursor] as const,
+    mineDetail: (invoiceId: number) => [...customerKeys.invoices.all(), "mine-detail", invoiceId] as const,
   },
 
   assistant: {
@@ -75,5 +80,22 @@ export const customerKeys = {
     list: (params: { pageNumber: number; pageSize: number; customerUserId?: number }) =>
       [...customerKeys.leases.all(), "list", params] as const,
     detail: (contractId: number) => [...customerKeys.leases.all(), "detail", contractId] as const,
+  },
+
+  svo: {
+    all: () => [...customerKeys.all, "svo"] as const,
+    serviceOffer: (id: number) => [...customerKeys.svo.all(), "service-offer", id] as const,
+  },
+
+  holdingDeposits: {
+    all: () => [...customerKeys.all, "holding-deposits"] as const,
+    page: (cursor: string) => [...customerKeys.holdingDeposits.all(), "page", cursor] as const,
+    detail: (id: number) => [...customerKeys.holdingDeposits.all(), "detail", id] as const,
+  },
+
+  /** Public directory at `/` (no org in URL yet). */
+  organizationDirectory: {
+    all: () => [...customerKeys.all, "organization-directory"] as const,
+    list: () => [...customerKeys.organizationDirectory.all(), "list"] as const,
   },
 };

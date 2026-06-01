@@ -1,19 +1,26 @@
 import {
   additionalFormDefaultValues,
+  buildContractMentionVariables,
   createContractApis,
   DynamicAdditionalFormSection,
   MaintenanceRequestFeeTypeCombobox,
   SERVICE_CONTRACT_BILLING_CYCLES,
   SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES,
+  ContractPaymentTermsSection,
   serviceContractBaseSchema,
+  useContractPaymentTermsPrefill,
   useCreateServiceContractMutation,
+  useSvoServiceOffersDetails,
   useFrmFormQuery,
   useFrmFormsQuery,
+  parseAgreedPaymentAmountThb,
+  validateAgreedPaymentForZeroCatalog,
   type ServiceContractBaseFormValues,
   type ServiceContractCreateBody,
   type ServiceContractPropertyEntityType,
 } from "@repo/contract";
 import { readSessionFromCookies } from "@repo/auth-shared";
+import { usePermissionAuthorization } from "@repo/admin-access";
 import {
   Button,
   Form,
@@ -24,6 +31,7 @@ import {
   FormLabel,
   FormMessage,
   FormSelect,
+  FormMoneyInput,
   FormTextInput,
   showToast,
   useForm,
@@ -36,8 +44,17 @@ import { useWatch } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
 import { ContractEntityCombobox } from "@contract-agreement/features/contracts/ContractEntityCombobox";
+import { ContractHoldingDepositBanner } from "@contract-agreement/features/contracts/ContractHoldingDepositBanner";
+import { ContractSelectedUnitPanel } from "@contract-agreement/features/contracts/ContractSelectedUnitPanel";
 import { LilyUserCombobox } from "@contract-agreement/features/contracts/LilyUserCombobox";
 import { ServiceOffersMultiCombobox } from "@contract-agreement/features/contracts/ServiceOffersMultiCombobox";
+import {
+  useActiveHoldingDepositForUnit,
+  useHoldingDepositDetail,
+} from "@contract-agreement/shared/queries/holding-deposit.query";
+import { holdingDepositPermissionCodesFor } from "@contract-agreement/lib/holding-deposit-permissions";
+import { useLilyUserById } from "@contract-agreement/shared/queries/lily-users.query";
+import { usePrtyUnitDetail } from "@contract-agreement/shared/queries/prty-unit-detail.query";
 
 function billingCycleLabel(c: string): string {
   return c
@@ -64,6 +81,7 @@ function toCreateContractBody(
 ): ServiceContractCreateBody {
   const hasEntity =
     v.entityType != null && v.entityId != null && v.entityId > 0;
+  const agreed = parseAgreedPaymentAmountThb(v.agreedPaymentAmountThb);
   return {
     customerUserId: v.customerUserId,
     serviceIds: v.serviceIds,
@@ -71,7 +89,9 @@ function toCreateContractBody(
     ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
-    invoiceDueDate: v.invoiceDueDate,
+    ...(v.billingCycle !== "CUSTOM"
+      ? { invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth) }
+      : {}),
     renew: v.renew,
     billingCycle: v.billingCycle,
     cancellationNoticePeriod: v.cancellationNoticePeriod,
@@ -83,6 +103,18 @@ function toCreateContractBody(
       customerFeePercentage: Number(row.customerFeePercentage),
       ownerFeePercentage: Number(row.ownerFeePercentage),
     })),
+    paymentTerms:
+      v.billingCycle === "CUSTOM"
+        ? (v.paymentTerms ?? []).map((row) => ({
+            serviceOfferId:
+              row.serviceOfferId != null && row.serviceOfferId > 0
+                ? row.serviceOfferId
+                : undefined,
+            deliverables: row.deliverables.trim(),
+            paymentPercent: Number(row.paymentPercent),
+          }))
+        : [],
+    ...(agreed != null ? { agreedPaymentAmountThb: agreed } : {}),
   };
 }
 
@@ -137,22 +169,40 @@ const STEP1_FIELD_NAMES: (keyof ServiceContractBaseFormValues)[] = [
   "entityId",
   "contractStartDate",
   "contractEndDate",
-  "invoiceDueDate",
+  "invoiceDueDayOfMonth",
   "cancellationNoticePeriod",
+  "agreedPaymentAmountThb",
   "renew",
 ];
 
 export function ContractCreatePage() {
   const navigate = useNavigate();
+  const { hasSomePermission, isLoading: permsLoading } = usePermissionAuthorization();
+  const canReadHoldingDeposit =
+    !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("read"));
   const [searchParams] = useSearchParams();
   const presetServiceId = parsePositiveIntParam(searchParams.get("serviceId"));
   const presetCustomerUserId = parsePositiveIntParam(searchParams.get("customerUserId"));
+  const presetEntityTypeRaw = searchParams.get("entityType");
+  const presetEntityId = parsePositiveIntParam(searchParams.get("entityId"));
+  const presetEntityType = isPropertyEntityType(presetEntityTypeRaw)
+    ? presetEntityTypeRaw
+    : null;
+  const presetHoldingDepositAgreementId = parsePositiveIntParam(
+    searchParams.get("holdingDepositAgreementId"),
+  );
+  const entityPrefillLocked =
+    presetHoldingDepositAgreementId != null &&
+    presetEntityType === "UNIT" &&
+    presetEntityId != null;
 
   const apis = useMemo(() => createContractApis(), []);
   const formsQ = useFrmFormsQuery(apis);
   const createMut = useCreateServiceContractMutation(apis);
 
   const [wizardStep, setWizardStep] = useState<1 | 2>(1);
+  const [billingCycleMismatch, setBillingCycleMismatch] = useState<string | null>(null);
+  const paymentTermsTouchedRef = useRef(false);
 
   const formOptions = useMemo(
     () =>
@@ -180,24 +230,76 @@ export function ContractCreatePage() {
       entityId: undefined,
       contractStartDate: "",
       contractEndDate: "",
-      invoiceDueDate: "",
+      invoiceDueDayOfMonth: 1,
       renew: true,
       billingCycle: "MONTHLY",
       cancellationNoticePeriod: 30,
       additionalFormId: null,
       maintenanceRequestFees: [],
+      paymentTerms: [],
+      agreedPaymentAmountThb: undefined,
       ...additionalFormDefaultValues(null),
     }),
     [],
   );
 
+  const initialFormValues = useMemo((): ServiceContractBaseFormValues => {
+    const base = buildDefaults();
+    if (presetServiceId != null) {
+      base.serviceIds = [presetServiceId];
+    }
+    if (presetCustomerUserId != null) {
+      base.customerUserId = presetCustomerUserId;
+    }
+    if (presetEntityType != null && presetEntityId != null) {
+      base.entityType = presetEntityType;
+      base.entityId = presetEntityId;
+    }
+    return base;
+  }, [
+    buildDefaults,
+    presetServiceId,
+    presetCustomerUserId,
+    presetEntityType,
+    presetEntityId,
+  ]);
+
   const form = useForm<ServiceContractBaseFormValues>({
-    defaultValues: buildDefaults(),
+    defaultValues: initialFormValues,
     resolver: zodResolver(
       serviceContractBaseSchema,
     ) as unknown as Resolver<ServiceContractBaseFormValues>,
     mode: "onBlur",
   });
+
+  const serviceIdsWatch = useWatch({ control: form.control, name: "serviceIds" }) ?? [];
+  const billingCycleWatch = useWatch({ control: form.control, name: "billingCycle" });
+  const entityIdWatch = useWatch({ control: form.control, name: "entityId" });
+
+  useContractPaymentTermsPrefill({
+    form,
+    serviceIds: Array.isArray(serviceIdsWatch) ? serviceIdsWatch : [],
+    paymentTermsTouchedRef,
+    apis,
+    onMismatchNote: setBillingCycleMismatch,
+  });
+
+  const {
+    offers: serviceOfferDetails,
+    isLoading: serviceOffersLoading,
+  } = useSvoServiceOffersDetails(Array.isArray(serviceIdsWatch) ? serviceIdsWatch : [], apis);
+  const serviceLabels = useMemo(() => {
+    const labels: Record<number, string> = {};
+    for (const o of serviceOfferDetails) {
+      labels[o.id] = o.serviceName || `Service #${o.id}`;
+    }
+    for (const id of Array.isArray(serviceIdsWatch) ? serviceIdsWatch : []) {
+      if (id > 0 && !labels[id]) {
+        labels[id] = `Service #${id}`;
+      }
+    }
+    return labels;
+  }, [serviceIdsWatch, serviceOfferDetails]);
 
   const presetServiceApplied = useRef<number | null>(null);
   useEffect(() => {
@@ -226,27 +328,114 @@ export function ContractCreatePage() {
     });
   }, [presetCustomerUserId, form]);
 
-  const { control, handleSubmit, reset, setValue } = form;
+  const { control, handleSubmit, reset, setValue, trigger } = form;
   const maintenanceFeeFields = useWatch({
     control,
     name: "maintenanceRequestFees",
   }) ?? [];
   const additionalFormId = useWatch({ control, name: "additionalFormId" });
   const entityTypeWatch = useWatch({ control, name: "entityType" });
-  const prevEntityTypeRef = useRef(entityTypeWatch);
+  const customerUserIdWatch = useWatch({ control, name: "customerUserId" });
+  const prevEntityTypeRef = useRef(
+    presetEntityType != null && presetEntityId != null
+      ? presetEntityType
+      : entityTypeWatch,
+  );
 
   useEffect(() => {
+    if (entityPrefillLocked) {
+      return;
+    }
     if (prevEntityTypeRef.current !== entityTypeWatch) {
       setValue("entityId", 0, { shouldValidate: true, shouldDirty: true });
       prevEntityTypeRef.current = entityTypeWatch;
     }
-  }, [entityTypeWatch, setValue]);
+  }, [entityTypeWatch, setValue, entityPrefillLocked]);
 
   const propertyEntityKind: ServiceContractPropertyEntityType = isPropertyEntityType(
     entityTypeWatch,
   )
     ? entityTypeWatch
     : "PROJECT";
+
+  const linkedUnitId =
+    entityTypeWatch === "UNIT" &&
+    typeof entityIdWatch === "number" &&
+    entityIdWatch > 0
+      ? entityIdWatch
+      : entityPrefillLocked
+        ? presetEntityId
+        : null;
+  const customerUserQ = useLilyUserById(
+    typeof customerUserIdWatch === "number" && customerUserIdWatch > 0
+      ? customerUserIdWatch
+      : null,
+  );
+  const linkedUnitQ = usePrtyUnitDetail(linkedUnitId);
+  const startDateWatch = useWatch({ control, name: "contractStartDate" });
+  const endDateWatch = useWatch({ control, name: "contractEndDate" });
+  const invoiceDueDayWatch = useWatch({ control, name: "invoiceDueDayOfMonth" });
+  const cancellationNoticeWatch = useWatch({ control, name: "cancellationNoticePeriod" });
+  const agreedPaymentAmountWatch = useWatch({ control, name: "agreedPaymentAmountThb" });
+  const mentionVariables = useMemo(
+    () =>
+      buildContractMentionVariables({
+        customer: customerUserQ.data
+          ? {
+              firstName: customerUserQ.data.firstName,
+              lastName: customerUserQ.data.lastName,
+              email: customerUserQ.data.email,
+              username: customerUserQ.data.username,
+            }
+          : null,
+        services: serviceOfferDetails.map((o) => ({ id: o.id, serviceName: o.serviceName })),
+        agreedPaymentAmountThb: parseAgreedPaymentAmountThb(agreedPaymentAmountWatch),
+        billingCycle: billingCycleWatch,
+        contractStartDate: typeof startDateWatch === "string" ? startDateWatch : null,
+        contractEndDate: typeof endDateWatch === "string" ? endDateWatch : null,
+        invoiceDueDayOfMonth:
+          typeof invoiceDueDayWatch === "number" ? invoiceDueDayWatch : null,
+        cancellationNoticePeriod:
+          typeof cancellationNoticeWatch === "number" ? cancellationNoticeWatch : null,
+        contractId: null,
+        propertyEntityType: entityTypeWatch ?? null,
+        unit: linkedUnitQ.data
+          ? {
+              name: linkedUnitQ.data.name,
+              code: linkedUnitQ.data.code,
+              pricePerMonth: linkedUnitQ.data.pricePerMonth,
+              floorDisplayName: linkedUnitQ.data.floorDisplayName,
+            }
+          : null,
+      }),
+    [
+      customerUserQ.data,
+      serviceOfferDetails,
+      agreedPaymentAmountWatch,
+      billingCycleWatch,
+      startDateWatch,
+      endDateWatch,
+      invoiceDueDayWatch,
+      cancellationNoticeWatch,
+      entityTypeWatch,
+      linkedUnitQ.data,
+    ],
+  );
+  const presetHdaQ = useHoldingDepositDetail(presetHoldingDepositAgreementId, {
+    enabled: canReadHoldingDeposit,
+  });
+  const activeHdaQ = useActiveHoldingDepositForUnit(linkedUnitId, {
+    customerUserId:
+      typeof customerUserIdWatch === "number" && customerUserIdWatch > 0
+        ? customerUserIdWatch
+        : null,
+    enabled: canReadHoldingDeposit && presetHoldingDepositAgreementId == null,
+  });
+  const holdingDepositAgreement =
+    presetHoldingDepositAgreementId != null && presetHdaQ.data?.status === "ACTIVE"
+      ? presetHdaQ.data
+      : activeHdaQ.data ?? null;
+  const holdingDepositFromPreset = presetHoldingDepositAgreementId != null;
 
   const entityTypeSelectOptions = useMemo(
     () => [
@@ -336,10 +525,17 @@ export function ContractCreatePage() {
     (frmQ.isLoading || frmQ.isFetching || Boolean(frmTemplate && !renderableFrmTemplate));
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
   }, [wizardStep]);
 
   const goNext = async () => {
+    if (serviceOffersLoading) {
+      showToast.error({
+        title: "Still loading services",
+        description: "Wait for catalog details to finish loading, then try again.",
+      });
+      return;
+    }
     const valid = await form.trigger(STEP1_FIELD_NAMES, { shouldFocus: true });
     if (!valid) {
       showToast.error({
@@ -348,11 +544,42 @@ export function ContractCreatePage() {
       });
       return;
     }
+    const ids = Array.isArray(serviceIdsWatch) ? serviceIdsWatch : [];
+    if (!validateAgreedPaymentForZeroCatalog(form, ids, serviceOfferDetails)) {
+      showToast.error({
+        title: "Agreed payment required",
+        description:
+          "Selected services have a ฿0 catalog price. Enter an agreed payment amount for billing.",
+      });
+      return;
+    }
     setWizardStep(2);
   };
 
   const submitContract = handleSubmit(
     async (values) => {
+      if (serviceOffersLoading) {
+        showToast.error({
+          title: "Still loading services",
+          description: "Wait for catalog details to finish loading, then try again.",
+        });
+        return;
+      }
+      if (
+        !validateAgreedPaymentForZeroCatalog(
+          form,
+          values.serviceIds ?? [],
+          serviceOfferDetails,
+        )
+      ) {
+        showToast.error({
+          title: "Agreed payment required",
+          description:
+            "Selected services have a ฿0 catalog price. Enter an agreed payment amount for billing.",
+        });
+        setWizardStep(1);
+        return;
+      }
       try {
         const aid = values.additionalFormId;
         const tmplForSubmission =
@@ -387,7 +614,11 @@ export function ContractCreatePage() {
           { label: "New contract" },
         ]}
         title="New contract"
-        description="Create a Lily service contract in two steps: core terms first, then any template answers."
+        description={
+          holdingDepositFromPreset
+            ? "Customer and unit are prefilled from the holding deposit agreement. Review terms, then continue."
+            : "Create a Lily service contract in two steps: core terms first, then any template answers."
+        }
       />
 
       <nav
@@ -437,6 +668,13 @@ export function ContractCreatePage() {
           </li>
         </ol>
       </nav>
+
+      {wizardStep === 1 && holdingDepositAgreement ? (
+        <ContractHoldingDepositBanner
+          agreement={holdingDepositAgreement}
+          emphasized={holdingDepositFromPreset}
+        />
+      ) : null}
 
       <Form {...form}>
         <form
@@ -495,42 +733,81 @@ export function ContractCreatePage() {
               options={billingOptions}
               required
             />
-            <FormSelect
+            {billingCycleMismatch ? (
+              <p className="text-xs text-amber-700 sm:col-span-2">{billingCycleMismatch}</p>
+            ) : null}
+            <ContractPaymentTermsSection
               form={form}
-              name="entityType"
-              label="Contract entity type"
-              options={entityTypeSelectOptions}
+              billingCycle={billingCycleWatch ?? "MONTHLY"}
+              serviceIds={Array.isArray(serviceIdsWatch) ? serviceIdsWatch : []}
+              serviceLabels={serviceLabels}
+              showPrefillBanner={!paymentTermsTouchedRef.current}
+              onTermsEdited={() => {
+                paymentTermsTouchedRef.current = true;
+              }}
             />
-            {entityTypeWatch ? (
-              <FormField
-                control={form.control}
-                name="entityId"
-                render={({ field }) => (
-                  <FormItem className="">
-                    <FormLabel className="text-foreground">
-                      {PROPERTY_ENTITY_LABEL[propertyEntityKind]}{" "}
-                      <span className="text-destructive">*</span>
-                    </FormLabel>
-                    <FormControl>
-                      <ContractEntityCombobox
-                        entityKind={propertyEntityKind}
-                        value={
-                          typeof field.value === "number" && field.value > 0
-                            ? field.value
-                            : null
-                        }
-                        onChange={(id) => field.onChange(id)}
-                        invalid={Boolean(form.formState.errors.entityId)}
-                      />
-                    </FormControl>
-                    <FormMessage className="text-xs" />
-                  </FormItem>
-                )}
-              />
+            {entityPrefillLocked ? (
+              <div className="sm:col-span-2 space-y-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-foreground">
+                    Property unit <span className="text-destructive">*</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Linked from the holding deposit agreement — unit selection is fixed for this
+                    contract.
+                  </p>
+                </div>
+                <ContractSelectedUnitPanel unitId={presetEntityId} />
+              </div>
             ) : (
-              <p className="text-sm text-muted-foreground sm:col-span-2">
-                Optionally link this contract to a project, building, floor, or unit.
-              </p>
+              <>
+                <FormSelect
+                  form={form}
+                  name="entityType"
+                  label="Contract entity type"
+                  options={entityTypeSelectOptions}
+                />
+                {entityTypeWatch ? (
+                  <FormField
+                    control={form.control}
+                    name="entityId"
+                    render={({ field }) => (
+                      <FormItem className="">
+                        <FormLabel className="text-foreground">
+                          {PROPERTY_ENTITY_LABEL[propertyEntityKind]}{" "}
+                          <span className="text-destructive">*</span>
+                        </FormLabel>
+                        <FormControl>
+                          <ContractEntityCombobox
+                            entityKind={propertyEntityKind}
+                            value={
+                              typeof field.value === "number" && field.value > 0
+                                ? field.value
+                                : null
+                            }
+                            onChange={(id) => {
+                              field.onChange(id);
+                              void trigger("entityId");
+                            }}
+                            invalid={Boolean(form.formState.errors.entityId)}
+                          />
+                        </FormControl>
+                        <FormMessage className="text-xs" />
+                      </FormItem>
+                    )}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground sm:col-span-2">
+                    Optionally link this contract to a project, building, floor, or unit.
+                  </p>
+                )}
+                {entityTypeWatch === "UNIT" ? (
+                  <ContractSelectedUnitPanel
+                    unitId={typeof entityIdWatch === "number" ? entityIdWatch : null}
+                    className="sm:col-span-2"
+                  />
+                ) : null}
+              </>
             )}
 
             <FormTextInput
@@ -547,13 +824,23 @@ export function ContractCreatePage() {
               type="date"
               required
             />
-            <FormTextInput
-              form={form}
-              name="invoiceDueDate"
-              label="Payment due date"
-              type="date"
-              required
-            />
+            {billingCycleWatch !== "CUSTOM" ? (
+              <FormTextInput
+                form={form}
+                name="invoiceDueDayOfMonth"
+                label="Payment due day (of month)"
+                type="number"
+                inputMode="numeric"
+                required
+                min={1}
+                max={31}
+                placeholder="e.g. 15"
+              />
+            ) : (
+              <p className="text-muted-foreground text-sm sm:col-span-2">
+                Custom billing uses payment milestones instead of a fixed day of the month.
+              </p>
+            )}
             <FormTextInput
               form={form}
               name="cancellationNoticePeriod"
@@ -563,111 +850,144 @@ export function ContractCreatePage() {
               required
               min={0}
             />
+            <FormMoneyInput
+              form={form}
+              name="agreedPaymentAmountThb"
+              label="Agreed payment amount"
+              allowEmpty
+            />
 
-            <div className="space-y-3 sm:col-span-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-foreground">Maintenance request fees</p>
-                  <p className="text-xs text-muted-foreground">
-                    Add fee split per maintenance request type.
+            <div className="space-y-4 sm:col-span-2 rounded-xl border border-border bg-card p-4 sm:p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm font-semibold text-foreground">Maintenance request fees</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    For each maintenance category, choose the type and how costs split between
+                    customer and owner (must total 100%).
                   </p>
                 </div>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="gap-1.5"
+                  className="shrink-0 gap-1.5 self-start sm:self-auto"
                   onClick={appendMaintenanceFee}
                 >
                   <Plus className="size-4" />
-                  Add maintenance request
+                  Add fee row
                 </Button>
               </div>
 
               {maintenanceFeeFields.length === 0 ? (
-                <p className="rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
-                  No maintenance request fee rows added.
-                </p>
+                <div className="rounded-lg border border-dashed border-border bg-muted/30 px-4 py-8 text-center">
+                  <p className="text-sm text-foreground">No maintenance fee rows yet</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Add a row for each request type you bill on this contract (e.g. plumbing,
+                    HVAC).
+                  </p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="mt-4 gap-1.5"
+                    onClick={appendMaintenanceFee}
+                  >
+                    <Plus className="size-4" />
+                    Add maintenance fee
+                  </Button>
+                </div>
               ) : null}
 
-              {maintenanceFeeFields.map((field, idx) => (
-                <div
-                  key={idx}
-                  className="grid gap-3 rounded-lg border border-border bg-muted/20 p-3 grid-cols-12"
-                >
-                  <div className="col-span-5">
+              <div className="space-y-4">
+                {maintenanceFeeFields.map((field, idx) => (
+                  <div
+                    key={idx}
+                    className="space-y-4 rounded-lg border border-border bg-muted/20 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
+                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        Fee row {idx + 1}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 gap-1.5 text-destructive hover:text-destructive"
+                        onClick={() => removeMaintenanceFee(idx)}
+                      >
+                        <Trash2 className="size-4" />
+                        Remove
+                      </Button>
+                    </div>
+
                     <FormField
                       control={form.control}
                       name={`maintenanceRequestFees.${idx}.feeTypeId`}
                       render={({ field }) => (
-                        <FormItem>
+                        <FormItem className="w-full min-w-0 space-y-2">
                           <FormLabel className="text-foreground">
                             Maintenance request type <span className="text-destructive">*</span>
                           </FormLabel>
                           <FormControl>
-                            <MaintenanceRequestFeeTypeCombobox
-                              apis={apis}
-                              value={
-                                typeof field.value === "number" && field.value > 0
-                                  ? field.value
-                                  : null
-                              }
-                              onSelect={(row) => {
-                                form.setValue(
-                                  `maintenanceRequestFees.${idx}.feeTypeId`,
-                                  row.id,
-                                  {
-                                    shouldDirty: true,
-                                    shouldTouch: true,
-                                    shouldValidate: true,
-                                  },
-                                );
-                                form.clearErrors(
-                                  `maintenanceRequestFees.${idx}.feeTypeId`,
-                                );
-                              }}
-                            />
+                            <div className="w-full min-w-0 max-w-full">
+                              <MaintenanceRequestFeeTypeCombobox
+                                apis={apis}
+                                value={
+                                  typeof field.value === "number" && field.value > 0
+                                    ? field.value
+                                    : null
+                                }
+                                onSelect={(row) => {
+                                  form.setValue(
+                                    `maintenanceRequestFees.${idx}.feeTypeId`,
+                                    row.id,
+                                    {
+                                      shouldDirty: true,
+                                      shouldTouch: true,
+                                      shouldValidate: true,
+                                    },
+                                  );
+                                  form.clearErrors(
+                                    `maintenanceRequestFees.${idx}.feeTypeId`,
+                                  );
+                                }}
+                              />
+                            </div>
                           </FormControl>
                           <FormMessage className="text-xs" />
                         </FormItem>
                       )}
                     />
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div className="min-w-0">
+                        <FormTextInput
+                          form={form}
+                          name={`maintenanceRequestFees.${idx}.customerFeePercentage`}
+                          label="Customer fee %"
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          max={100}
+                          required
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <FormTextInput
+                          form={form}
+                          name={`maintenanceRequestFees.${idx}.ownerFeePercentage`}
+                          label="Owner fee %"
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          max={100}
+                          required
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div className="col-span-6 grid grid-cols-2 gap-3">
-                    <FormTextInput
-                      form={form}
-                      name={`maintenanceRequestFees.${idx}.customerFeePercentage`}
-                      label="Customer fee %"
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      max={100}
-                      required
-                    />
-                    <FormTextInput
-                      form={form}
-                      name={`maintenanceRequestFees.${idx}.ownerFeePercentage`}
-                      label="Owner fee %"
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      max={100}
-                      required
-                    />
-                  </div>
-                  <div className="col-span-1 flex items-end">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={() => removeMaintenanceFee(idx)}
-                      aria-label="Remove maintenance fee row"
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
 
@@ -724,7 +1044,9 @@ export function ContractCreatePage() {
                   form={form}
                   frmForm={renderableFrmTemplate}
                   title="Additional form"
-                  description="These answers are saved with your contract when you create it."
+                  description="These answers are saved with your contract when you create it. Type @ inside any rich-text field to insert a contract variable."
+                  apis={apis}
+                  mentionVariables={mentionVariables}
                 />
               ) : (
                 <div className="border-border bg-muted/30 rounded-xl border border-dashed p-8">

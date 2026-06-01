@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -13,7 +14,7 @@ type ConfirmAlertDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  description?: string;
+  description?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   onConfirm: () => void | Promise<void>;
@@ -47,8 +48,14 @@ export function ConfirmAlertDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          {description ? (
-            <AlertDialogDescription>{description}</AlertDialogDescription>
+          {description != null && description !== "" ? (
+            typeof description === "string" ? (
+              <AlertDialogDescription>{description}</AlertDialogDescription>
+            ) : (
+              <AlertDialogDescription asChild>
+                <div className="space-y-4 text-left">{description}</div>
+              </AlertDialogDescription>
+            )
           ) : null}
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -34,7 +34,8 @@ function emptyUnitData(): BlockUnitData {
     promo_price_per_minute: 0,
     available_from_time: "",
     available_to_time: "",
-    booking_mode: "bookable",
+    bookable: true,
+    rentable: false,
     is_facility: false,
     need_approval: true,
     status: "AVAILABLE",
@@ -112,4 +113,41 @@ export function syncUnitDataForSameCode(blocks: BlockData[]): BlockData[] {
 
 export function reconcileCodeUnits(blocks: BlockData[]): BlockData[] {
   return syncUnitDataForSameCode(normalizeSameCodeGroups(blocks));
+}
+
+export function cloneBlocksSnapshot(blocks: BlockData[]): BlockData[] {
+  return blocks.map((b) => ({
+    ...b,
+    unit_data: b.unit_data ? { ...b.unit_data } : null,
+  }));
+}
+
+export type PendingCodeMergeInfo = {
+  code: string;
+  otherBlockCount: number;
+  otherLabel: string;
+};
+
+/**
+ * True when `draftCode` matches another unit on the canvas (blocks outside `editingGroupBlockIds`).
+ * Used to warn before save — canvas state must not auto-merge until the user saves.
+ */
+export function detectPendingCodeMerge(
+  blocks: BlockData[],
+  editingGroupBlockIds: readonly string[],
+  draftCode: string,
+): PendingCodeMergeInfo | null {
+  const code = draftCode.trim();
+  if (!code || editingGroupBlockIds.length === 0) return null;
+  const editSet = new Set(editingGroupBlockIds);
+  const outsider = blocks.find(
+    (b) => !editSet.has(b.block_id) && b.unit_data?.code?.trim() === code,
+  );
+  if (!outsider) return null;
+  const otherGroup = blocksInSameCodeUnit(outsider, blocks);
+  const otherLabel =
+    otherGroup[0]?.unit_data?.name?.trim() ||
+    otherGroup[0]?.unit_data?.code?.trim() ||
+    code;
+  return { code, otherBlockCount: otherGroup.length, otherLabel };
 }

@@ -28,11 +28,12 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  Sparkles,
   Table2,
   Trash2,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import {
   FilterBar,
@@ -86,6 +87,7 @@ function cityLabel(
 }
 
 export function ProjectListPage() {
+  const navigate = useNavigate();
   const { hasPermission, hasSomePermission } = usePermissionAuthorization();
   const canCountryMenu = hasSomePermission([
     PRTY_PERM.geoCountryCreate,
@@ -360,6 +362,12 @@ export function ProjectListPage() {
               </Button>
             </RequirePermission>
             <RequirePermission code={PRTY_PERM.projectCreate}>
+              <Button type="button" variant="outline" asChild>
+                <Link to="/properties/create-with-ai">
+                  <Sparkles className="size-4" />
+                  Create property with AI
+                </Link>
+              </Button>
               <Button type="button" onClick={openCreate}>
                 <Plus className="size-4" />
                 Add Project
@@ -485,6 +493,11 @@ export function ProjectListPage() {
           columns={columns}
           rows={rows}
           getRowKey={(r) => String(r.id)}
+          onRowClick={(r) => {
+            if (r.id == null) return;
+            navigate(`/properties/${String(r.id)}`);
+          }}
+          getRowAriaLabel={(r) => `Open project ${r.name ?? String(r.id)}`}
           pageNumber={page}
           pageSize={pageSize}
           totalPages={totalPages}

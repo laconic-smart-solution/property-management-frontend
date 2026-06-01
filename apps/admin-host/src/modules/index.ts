@@ -8,7 +8,17 @@ export {
   MODULE_NAV_ITEMS,
   filterNavItemsForAllowedModules,
   createAdminRouteObjects,
+  isModuleAllowed,
 } from "./module-registry";
+export {
+  buildSidebarNavEntries,
+  SIDEBAR_NAV_GROUPS,
+} from "./sidebar-nav-structure";
+export type {
+  SidebarNavEntry,
+  SidebarNavGroup,
+  SidebarNavLink,
+} from "./sidebar-nav-structure";
 export type { ModuleNavItem } from "./module-registry";
 export {
   ModuleAuthorizationProvider,

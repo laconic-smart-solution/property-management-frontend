@@ -38,9 +38,10 @@ function unitData(
   type: string,
   capacity: number,
   unitTypeId: number,
-  opts?: { bookable?: boolean },
+  opts?: { bookable?: boolean; rentable?: boolean },
 ): BlockUnitData {
   const bookable = opts?.bookable !== false;
+  const rentable = opts?.rentable ?? !bookable;
   return {
     code,
     name,
@@ -49,7 +50,8 @@ function unitData(
     type: type as BlockUnitData["type"],
     capacity,
     price_per_minute: 3,
-    booking_mode: bookable ? "bookable" : "rentable",
+    bookable,
+    rentable,
     is_facility: false,
     need_approval: true,
     status: "AVAILABLE",

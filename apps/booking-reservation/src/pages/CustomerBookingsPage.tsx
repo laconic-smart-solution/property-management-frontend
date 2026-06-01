@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { usePagination } from "@repo/hooks";
 import {
   Button,
@@ -21,9 +21,10 @@ import {
   showToast,
   cn,
 } from "@repo/ui";
-import { CheckCircle2, Eye, MoreHorizontal, RefreshCw, Search, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, MoreHorizontal, Pencil, Plus, RefreshCw, Search, XCircle } from "lucide-react";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import { canAdminEditCustomerBookingStatus } from "../shared/lib/admin-customer-booking-edit";
 import { bookingService } from "../shared/services/booking.service";
 import type {
   CustomerBooking,
@@ -63,6 +64,7 @@ function formatCustomerStatus(status: CustomerBookingStatus): string {
 }
 
 export function CustomerBookingsPage() {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<CustomerBooking[]>([]);
   const [summary, setSummary] = useState<ReservationSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -269,8 +271,8 @@ export function CustomerBookingsPage() {
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-3 rounded-lg border border-stone-200 bg-stone-50/50 px-3 py-2 md:flex-row md:items-center">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-3 rounded-lg border border-stone-200 bg-stone-50/50 px-3 py-2 md:flex-row md:items-center md:flex-wrap">
+        <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
           <input
             value={query}
@@ -291,6 +293,12 @@ export function CustomerBookingsPage() {
           <option value="REJECTED">Rejected</option>
           <option value="CANCELLED">Cancelled</option>
         </select>
+        <Button variant="default" size="sm" className="shrink-0 md:ml-auto" asChild>
+          <Link to="/bookings/customer-bookings/new">
+            <Plus className="size-4" />
+            New booking
+          </Link>
+        </Button>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
@@ -321,7 +329,24 @@ export function CustomerBookingsPage() {
               </tr>
             ) : (
               rows.map((r) => (
-                <tr key={r.id} className="transition-colors hover:bg-stone-100">
+                <tr
+                  key={r.id}
+                  aria-label={`Open booking ${r.booking_reference || r.id}`}
+                  className="cursor-pointer transition-colors hover:bg-stone-100"
+                  onClick={(e) => {
+                    if (!(e.target instanceof HTMLElement)) return;
+                    if (
+                      e.target.closest(
+                        "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+                      )
+                    ) {
+                      return;
+                    }
+                    navigate(`/bookings/customer-bookings/${r.id}`, {
+                      state: { booking: r },
+                    });
+                  }}
+                >
                   <td className="px-4 py-3">
                     <Link
                       to={`/bookings/customer-bookings/${r.id}`}
@@ -365,6 +390,14 @@ export function CustomerBookingsPage() {
                             View detail
                           </Link>
                         </DropdownMenuItem>
+                        {canAdminEditCustomerBookingStatus(r.status) ? (
+                          <DropdownMenuItem asChild>
+                            <Link to={`/bookings/customer-bookings/${r.id}/edit`}>
+                              <Pencil className="size-4" />
+                              Edit booking
+                            </Link>
+                          </DropdownMenuItem>
+                        ) : null}
                         <DropdownMenuItem onSelect={() => openStatusModal(r)}>
                           <RefreshCw className="size-4" />
                           Change status
@@ -464,10 +497,11 @@ export function CustomerBookingsPage() {
                 const sid = `cust-booking-status-${s}`;
                 const selected = statusModalValue === s;
                 return (
-                  <div
+                  <Label
                     key={s}
+                    htmlFor={sid}
                     className={cn(
-                      "flex gap-3 rounded-lg border bg-white p-3 transition-colors",
+                      "flex cursor-pointer gap-3 rounded-lg border bg-white p-3 transition-colors",
                       selected
                         ? "border-stone-400 bg-stone-50 ring-1 ring-stone-300/80"
                         : "border-stone-200 hover:border-stone-300",
@@ -475,17 +509,14 @@ export function CustomerBookingsPage() {
                   >
                     <RadioGroupItem value={s} id={sid} className="mt-0.5 shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <Label
-                        htmlFor={sid}
-                        className="cursor-pointer text-sm font-semibold text-stone-900"
-                      >
+                      <span className="text-sm font-semibold text-stone-900">
                         {formatCustomerStatus(s)}
-                      </Label>
+                      </span>
                       <p className="mt-0.5 text-xs leading-snug text-stone-600">
                         {CUSTOMER_BOOKING_STATUS_DESCRIPTIONS[s]}
                       </p>
                     </div>
-                  </div>
+                  </Label>
                 );
               })}
             </RadioGroup>

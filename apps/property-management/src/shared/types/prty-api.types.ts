@@ -128,6 +128,10 @@ export type PrtyUnitDto = {
   pricePerMinute?: number;
   /** Promotional rate per minute (same unit as {@link pricePerMinute}). */
   promoPrice?: number | null;
+  /** Lease-style rental pricing (THB). */
+  pricePerMonth?: number | null;
+  pricePerYear?: number | null;
+  depositPricePerDay?: number | null;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
   availableToTime?: string;
@@ -136,6 +140,12 @@ export type PrtyUnitDto = {
   needApproval?: boolean;
   /** Mutually exclusive with {@link bookable} in normal use; persisted by API. */
   rentable?: boolean;
+  /** Multiple concurrent lease-style holds/contracts on one physical unit. */
+  virtualOffice?: boolean;
+  virtualOfficeMaxSlots?: number | null;
+  /** Active holds + active rental contracts (read-only). */
+  virtualOfficeOccupiedSlots?: number | null;
+  virtualOfficeAvailableSlots?: number | null;
   /** When true, this unit represents a facility area (vs standard bookable/rentable space). */
   facility?: boolean;
   status?: UnitStatusDto;
@@ -356,12 +366,17 @@ export type PrtyUnitCreateRequest = {
   totalAreaSqm?: number;
   pricePerMinute?: number;
   promoPrice?: number | null;
+  pricePerMonth?: number | null;
+  pricePerYear?: number | null;
+  depositPricePerDay?: number | null;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
   availableToTime?: string;
   reservable: boolean;
   bookable: boolean;
   rentable: boolean;
+  virtualOffice?: boolean;
+  virtualOfficeMaxSlots?: number | null;
   needApproval: boolean;
   facility: boolean;
   status: UnitStatusDto;
@@ -377,12 +392,17 @@ export type PrtyUnitUpdateRequest = {
   totalAreaSqm?: number;
   pricePerMinute?: number;
   promoPrice?: number | null;
+  pricePerMonth?: number | null;
+  pricePerYear?: number | null;
+  depositPricePerDay?: number | null;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
   availableToTime?: string;
   reservable: boolean;
   bookable: boolean;
   rentable: boolean;
+  virtualOffice?: boolean;
+  virtualOfficeMaxSlots?: number | null;
   needApproval: boolean;
   facility: boolean;
   status: UnitStatusDto;
@@ -545,4 +565,113 @@ export type PrtyUnitImagePageRequest = {
   sortBy?: string;
   sortOrder?: PrtySortOrderDto;
   filter?: PrtyUnitImageFilter;
+};
+
+/** Admin AI project-setup chat (`POST /ai/project-setup/chat`). */
+export type PrtyProjectSetupAiChatMessage = {
+  role: string;
+  content: string;
+};
+
+export type PrtyProjectSetupAiChatRequest = {
+  messages: PrtyProjectSetupAiChatMessage[];
+  clientContext?: string | null;
+};
+
+export type PrtyProjectSetupSuggestedBasics = {
+  name?: string | null;
+  cityId?: number | null;
+  cityName?: string | null;
+  timezone?: string | null;
+  /** ACTIVE | MAINTENANCE | CLOSED */
+  status?: string | null;
+};
+
+export type PrtyProjectSetupUnitDraft = {
+  unitType?: string | null;
+  code?: string | null;
+  name?: string | null;
+  capacity?: number | null;
+  status?: string | null;
+};
+
+export type PrtyProjectSetupFloorDraft = {
+  floorNumber?: number | null;
+  displayName?: string | null;
+  status?: string | null;
+  units?: PrtyProjectSetupUnitDraft[];
+};
+
+export type PrtyProjectSetupBuildingDraft = {
+  code?: string | null;
+  name?: string | null;
+  addressLine1?: string | null;
+  addressLine2?: string | null;
+  status?: string | null;
+  floors?: PrtyProjectSetupFloorDraft[];
+};
+
+export type PrtyProjectSetupSuggestedStructure = {
+  buildings?: PrtyProjectSetupBuildingDraft[];
+};
+
+export type PrtyProjectSetupAiChatResponse = {
+  reply: string;
+  suggestedBasics?: PrtyProjectSetupSuggestedBasics | null;
+  suggestedStructure?: PrtyProjectSetupSuggestedStructure | null;
+  quickReplies: string[];
+  /** True when this turn is apply-only (no suggestion chips). */
+  applyOnly?: boolean;
+};
+
+/**
+ * Transactional create project + buildings + floors + units (`POST /projects/nested`).
+ * Matches lily-backend {@code PrtyProjectNestedCreateRequest}.
+ */
+export type PrtyNestedUnitPayload = {
+  unitTypeId: number;
+  code: string;
+  name: string;
+  layout?: string;
+  capacity?: number;
+  totalAreaSqm?: number;
+  pricePerMinute?: number;
+  promoPrice?: number | null;
+  pricePerMonth?: number | null;
+  pricePerYear?: number | null;
+  depositPricePerDay?: number | null;
+  minimumReservationTimeHours?: number;
+  availableFromTime?: string;
+  availableToTime?: string;
+  rentable: boolean;
+  bookable: boolean;
+  needApproval: boolean;
+  facility: boolean;
+  status: UnitStatusDto;
+};
+
+export type PrtyNestedFloorPayload = {
+  floorNumber: number;
+  displayName: string;
+  layout?: string;
+  totalAreaSqm?: number;
+  width?: number;
+  length?: number;
+  status: FloorStatusDto;
+  units: PrtyNestedUnitPayload[];
+};
+
+export type PrtyNestedBuildingPayload = {
+  code: string;
+  name: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  totalAreaSqm?: number;
+  status: BuildingStatusDto;
+  floors: PrtyNestedFloorPayload[];
+};
+
+export type PrtyProjectNestedCreateRequest = {
+  project: PrtyProjectCreateRequest;
+  buildings: PrtyNestedBuildingPayload[];
 };

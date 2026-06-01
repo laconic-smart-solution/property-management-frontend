@@ -5,6 +5,15 @@ const thaiTaxIdRequired = z
   .string()
   .regex(/^\d{13}$/, { message: "Thai tax ID must be exactly 13 digits" });
 
+/** Buyer tax ID: omit or 13 digits (non-digits ignored when checking length). */
+const thaiTaxIdOptionalCustomer = z.string().refine(
+  (val) => {
+    const d = val.replace(/\D/g, "");
+    return d.length === 0 || d.length === 13;
+  },
+  { message: "Thai tax ID must be empty or exactly 13 digits" },
+);
+
 const dmy = z
   .string()
   .regex(/^\d{2}\/\d{2}\/\d{4}$/, { message: "Use DD/MM/YYYY" });
@@ -29,8 +38,8 @@ const lineItemSchema = z.object({
   referenceInvoice: z.string().optional(),
   quantity: z.coerce.number().min(0.01, "Quantity must be greater than 0"),
   unit: z.string().min(1, "Select a unit"),
-  unitPrice: z.coerce.number().min(0, "Unit price must be 0 or more"),
-  amount: z.coerce.number().min(0),
+  unitPrice: z.coerce.number().finite("Enter a valid unit price"),
+  amount: z.coerce.number().finite("Enter a valid amount"),
 });
 
 const sellerSchema = z.object({
@@ -50,11 +59,14 @@ const sellerSchema = z.object({
 /** Matches Lily {@code POST /tax-invoices/submit} validation (draft save still posts partial JSON without client checks). */
 const customerSchema = z.object({
   name: z.string().min(1, "Customer / legal name is required"),
-  taxId: thaiTaxIdRequired,
+  taxId: thaiTaxIdOptionalCustomer,
   address: z.string().min(1, "Address is required"),
   phone: z.string().optional(),
-  /** Lily `user.id` when the customer is a linked app user. */
-  customerUserId: z.coerce.number().int().positive().optional(),
+  /** Lily `user.id` — persisted as `customer_user_id` on the tax invoice. */
+  customerUserId: z.coerce
+    .number({ message: "Select a customer user" })
+    .int()
+    .positive({ message: "Select a customer user" }),
 });
 
 const documentSchema = z.object({
@@ -88,9 +100,20 @@ const signaturesSchema = z.object({
   approvedByDate: dmy,
 });
 
+const maintenanceBreakdownSchema = z.object({
+  totalMaintenanceThb: z.coerce.number().min(0),
+  adminPayThb: z.coerce.number().min(0),
+});
+
 const taxInvoiceFormBaseSchema = z.object({
   /** Polymorphic link sent on draft/submit (`TaxInvoiceDraftSaveRequest`). */
-  entityType: z.enum(["CUSTOMER_BOOKING", "SERVICE_OFFER"]),
+  entityType: z.enum([
+    "CUSTOMER_BOOKING",
+    "SERVICE_OFFER",
+    "SERVICE_CONTRACT",
+    "RENTAL_CONTRACT",
+    "MAINTENANCE_TICKET",
+  ]),
   entityId: z.coerce
     .number()
     .int()
@@ -110,6 +133,8 @@ const taxInvoiceFormBaseSchema = z.object({
   beforeVat: z.coerce.number().min(0),
   vatAmount: z.coerce.number().min(0),
   grandTotal: z.coerce.number().min(0),
+  /** Shown on maintenance invoices when Lily returns job total vs management share. */
+  maintenanceBreakdown: maintenanceBreakdownSchema.optional(),
   remarks: remarksSchema,
   signatures: signaturesSchema,
   templateRevision: z.string().min(1, "Template revision is required"),

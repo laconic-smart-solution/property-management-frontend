@@ -13,6 +13,7 @@ import {
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { useCustomerSupportChatMessages } from "@customer-app/shared/queries/customer-support-chat.query";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+import { customerOrganizationDisplayName } from "@customer-app/shared/lib/customer-org-brand";
 
 function userIdToNumeric(userId: string | undefined): number {
   if (!userId) return 0;
@@ -26,7 +27,11 @@ function userIdToNumeric(userId: string | undefined): number {
 }
 
 export function ChatThreadPage() {
-  const { orgHref } = useCustomerOrganization();
+  const { orgHref, organization, organizationCode } = useCustomerOrganization();
+  const orgBrandName = customerOrganizationDisplayName(
+    organization,
+    organizationCode,
+  );
   const { conversationId } = useParams();
   const roomId = conversationId?.trim() ?? "";
   const session = useAuthSession();
@@ -97,7 +102,12 @@ export function ChatThreadPage() {
           </Link>
         </Button>
         <div className="min-w-0">
-          <p className="font-semibold">Property support</p>
+          <p
+            className="truncate font-semibold text-foreground"
+            title={`${orgBrandName} Property support`}
+          >
+            {orgBrandName} Property support
+          </p>
           <p className="truncate text-xs text-muted-foreground">
             Chat with your admin team
           </p>

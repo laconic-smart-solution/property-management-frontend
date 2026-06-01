@@ -1,3 +1,15 @@
+export function formatMoneyThb(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "฿0.00";
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return "฿0.00";
+  return new Intl.NumberFormat("th-TH", {
+    style: "currency",
+    currency: "THB",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(n);
+}
+
 export function formatCurrency(value: number): string {
   if (value >= 1_000_000) return `฿${(value / 1_000_000).toFixed(1)}M`;
   if (value >= 1_000) return `฿${(value / 1_000).toFixed(1)}k`;

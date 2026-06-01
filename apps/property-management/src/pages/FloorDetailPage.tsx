@@ -42,7 +42,7 @@ import { FloorFormDialog } from "@property-management/features/floors/components
 import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
-import { minuteToHourPrice, minuteToHourPriceWhole } from "@property-management/lib/pricing";
+import { minuteToHourPriceWhole } from "@property-management/lib/pricing";
 import { usePrtyBuilding } from "@property-management/shared/queries/prty-building.query";
 import {
   useDeletePrtyFloor,
@@ -97,6 +97,8 @@ function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
     reservable: false,
     bookable: u.bookable ?? false,
     rentable: u.rentable ?? false,
+    virtualOffice: u.virtualOffice ?? false,
+    virtualOfficeMaxSlots: u.virtualOfficeMaxSlots ?? null,
     needApproval: true,
     facility: u.facility ?? false,
     status: (u.status ?? "AVAILABLE") as UnitStatusDto,
@@ -420,7 +422,7 @@ export function FloorDetailPage() {
       header: "Price/hour",
       sortable: true,
       sortValue: (r) => r.pricePerMinute ?? 0,
-      cell: (r) => minuteToHourPrice(r.pricePerMinute),
+      cell: (r) => minuteToHourPriceWhole(r.pricePerMinute),
     },
     {
       id: "promoPrice",
@@ -437,11 +439,13 @@ export function FloorDetailPage() {
       header: "Booking",
       sortable: true,
       sortValue: (r) =>
-        r.rentable === true ? 2 : r.bookable === true ? 1 : 0,
+        (r.rentable === true ? 2 : 0) + (r.bookable === true ? 1 : 0),
       cell: (r) => {
-        if (r.rentable === true) return "Rentable";
-        if (r.bookable === true) return "Bookable";
-        return "—";
+        if (r.facility === true) return "Facility";
+        const parts: string[] = [];
+        if (r.bookable === true) parts.push("Bookable");
+        if (r.rentable === true) parts.push("Rentable");
+        return parts.length > 0 ? parts.join(", ") : "—";
       },
     },
     {
@@ -642,6 +646,13 @@ export function FloorDetailPage() {
         columns={columns}
         rows={pagedUnits}
         getRowKey={(r) => String(r.id)}
+        onRowClick={(r) => {
+          if (r.id == null) return;
+          navigate(
+            `/properties/${String(pid)}/buildings/${String(bid)}/floors/${String(fid)}/units/${String(r.id)}`,
+          );
+        }}
+        getRowAriaLabel={(r) => `Open unit ${r.name ?? r.code ?? String(r.id)}`}
         pageNumber={unitPage}
         pageSize={unitPageSize}
         totalPages={unitsPageQuery.data?.totalPages ?? 1}
@@ -752,7 +763,7 @@ export function FloorDetailPage() {
                 <div className="flex justify-between gap-4">
                   <dt className="text-stone-500">Price per hour</dt>
                   <dd className="font-medium text-stone-900">
-                    {minuteToHourPrice(drawerUnit.pricePerMinute)}
+                    {minuteToHourPriceWhole(drawerUnit.pricePerMinute)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
@@ -814,11 +825,14 @@ export function FloorDetailPage() {
                   }`}
                 >
                   Booking:{" "}
-                  {drawerUnit.rentable === true
-                    ? "Rentable"
-                    : drawerUnit.bookable === true
-                      ? "Bookable"
-                      : "—"}
+                  {drawerUnit.facility === true
+                    ? "Facility"
+                    : [
+                        drawerUnit.bookable === true ? "Bookable" : null,
+                        drawerUnit.rentable === true ? "Rentable" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ") || "—"}
                 </span>
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-medium ${

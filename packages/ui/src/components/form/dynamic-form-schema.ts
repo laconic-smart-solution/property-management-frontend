@@ -10,6 +10,8 @@ export type DynamicFormFieldCommon = {
   required?: boolean;
   disabled?: boolean;
   wrapperClassName?: string;
+  /** Backend `frm_input.id` when mapped from Lily (e.g. additional-form PDF preview). */
+  frmInputId?: number;
 };
 
 /**

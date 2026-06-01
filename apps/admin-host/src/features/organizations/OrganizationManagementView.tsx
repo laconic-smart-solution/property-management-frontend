@@ -20,6 +20,7 @@ import {
   Label,
   showToast,
   Skeleton,
+  Textarea,
   cn,
 } from "@repo/ui";
 import {
@@ -41,6 +42,11 @@ import {
 import type { OrganizationDto } from "@/shared/types/organization.types";
 import { organizationService } from "@/shared/services/organization.service";
 import { emitOrganizationsDirectoryChanged } from "@/lib/admin-organizations-changed";
+import {
+  companyTaxIdDigitsOnly,
+  companyTaxIdFieldError,
+  companyTaxIdForApi,
+} from "@/lib/organization-company-tax-id";
 
 const PAGE_SIZE = 12;
 
@@ -87,6 +93,10 @@ export function OrganizationManagementView({
   const [deleting, setDeleting] = useState(false);
   const [formName, setFormName] = useState("");
   const [formCode, setFormCode] = useState("");
+  const [formCompanyTaxId, setFormCompanyTaxId] = useState("");
+  const [formRegisteredAddress, setFormRegisteredAddress] = useState("");
+  const [formContactPhone, setFormContactPhone] = useState("");
+  const [formContactEmail, setFormContactEmail] = useState("");
   const [removeTarget, setRemoveTarget] = useState<OrganizationDto | null>(
     null,
   );
@@ -148,6 +158,10 @@ export function OrganizationManagementView({
   const startEdit = (org: OrganizationDto) => {
     setFormName(org.name);
     setFormCode(org.code ?? "");
+    setFormCompanyTaxId(companyTaxIdDigitsOnly(org.companyTaxId));
+    setFormRegisteredAddress(org.registeredAddress?.trim() ?? "");
+    setFormContactPhone(org.contactPhone?.trim() ?? "");
+    setFormContactEmail(org.contactEmail?.trim() ?? "");
     setEditingOrg(org);
     setEditDrawerOpen(true);
   };
@@ -172,9 +186,21 @@ export function OrganizationManagementView({
       showToast.error({ title: "Code is required" });
       return;
     }
+    const taxErr = companyTaxIdFieldError(formCompanyTaxId);
+    if (taxErr) {
+      showToast.error({ title: taxErr });
+      return;
+    }
     setSaving(true);
     try {
-      await organizationService.update(editingOrg.id, { name, code });
+      await organizationService.update(editingOrg.id, {
+        name,
+        code,
+        companyTaxId: companyTaxIdForApi(formCompanyTaxId),
+        registeredAddress: formRegisteredAddress.trim() || null,
+        contactPhone: formContactPhone.trim() || null,
+        contactEmail: formContactEmail.trim() || null,
+      });
       showToast.success({ title: "Organization updated" });
       onOrganizationsChanged?.();
       await load();
@@ -488,6 +514,60 @@ export function OrganizationManagementView({
                 autoComplete="off"
                 className="h-11"
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="org-tax-drawer">Company tax ID</Label>
+              <p className="text-xs text-muted-foreground">
+                Optional. When set, exactly 13 digits.
+              </p>
+              <Input
+                id="org-tax-drawer"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="13 digits"
+                maxLength={13}
+                value={formCompanyTaxId}
+                onChange={(e) =>
+                  setFormCompanyTaxId(
+                    e.target.value.replace(/\D/g, "").slice(0, 13),
+                  )
+                }
+                className="h-11"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="org-address-drawer">Registered address</Label>
+              <Textarea
+                id="org-address-drawer"
+                value={formRegisteredAddress}
+                onChange={(e) => setFormRegisteredAddress(e.target.value)}
+                rows={3}
+                className="min-h-0 resize-y"
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-1">
+              <div className="space-y-2">
+                <Label htmlFor="org-phone-drawer">Contact phone</Label>
+                <Input
+                  id="org-phone-drawer"
+                  type="tel"
+                  value={formContactPhone}
+                  onChange={(e) => setFormContactPhone(e.target.value)}
+                  className="h-11"
+                  autoComplete="tel"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="org-email-drawer">Contact email</Label>
+                <Input
+                  id="org-email-drawer"
+                  type="email"
+                  value={formContactEmail}
+                  onChange={(e) => setFormContactEmail(e.target.value)}
+                  className="h-11"
+                  autoComplete="email"
+                />
+              </div>
             </div>
           </div>
           <DrawerFooter className="border-border">

@@ -9,13 +9,19 @@ import { MoreHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@service-offer/lib/cn";
 import type { SvoServiceOffer } from "@service-offer/shared/types/svo-api.types";
+import { SVO_BILLING_CYCLE_LABEL } from "@service-offer/shared/lib/svo-billing-labels";
 import { SvoPaginationBar } from "./SvoPaginationBar";
 
-const BILLING_LABEL: Record<string, string> = {
-  ONE_TIME: "One-time",
-  MONTHLY: "Monthly",
-  ANNUAL: "Annual",
-};
+function shouldIgnoreRowClickTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    Boolean(
+      target.closest(
+        "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+      ),
+    )
+  );
+}
 
 const PAYMENT_LABEL: Record<string, string> = {
   FULL: "Full Payment",
@@ -101,7 +107,12 @@ export function ServiceOffersPagedTable({
               return (
                 <tr
                   key={s.id}
-                  className="border-b border-stone-100 transition-colors hover:bg-stone-100"
+                  aria-label={`Open service ${s.serviceName}`}
+                  className="cursor-pointer border-b border-stone-100 transition-colors hover:bg-stone-100"
+                  onClick={(e) => {
+                    if (shouldIgnoreRowClickTarget(e.target)) return;
+                    onView(s);
+                  }}
                 >
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
                     {s.serviceCode}
@@ -118,7 +129,7 @@ export function ServiceOffersPagedTable({
                     ฿{formatThb(s.standardPriceThb)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                    THB · {BILLING_LABEL[s.billingCycle] ?? s.billingCycle}
+                    THB · {SVO_BILLING_CYCLE_LABEL[s.billingCycle] ?? s.billingCycle}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <span className="inline-flex rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium">

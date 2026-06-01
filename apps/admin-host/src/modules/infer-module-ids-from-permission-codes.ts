@@ -19,6 +19,8 @@ const PERMISSION_PREFIX_TO_MODULE: Record<string, ModuleSlug> = {
   integrations: ModuleId.Integrations,
   "service-offer": ModuleId.ServiceOffer,
   "contract-agreement": ModuleId.ContractAgreement,
+  "holding-deposit-agreement": ModuleId.HoldingDepositAgreement,
+  "rental-service": ModuleId.RentalService,
   "additional-form": ModuleId.AdditionalForms,
   /** Lily "User Access Control" — roles at `/users/roles`. */
   "user-access-control": ModuleId.Users,
@@ -32,6 +34,13 @@ export function inferModuleIdsFromPermissionCodes(
 ): Set<ModuleSlug> {
   const out = new Set<ModuleSlug>();
   for (const code of codes) {
+    if (
+      code.startsWith("holding-deposit-agreement.") ||
+      code.startsWith("contract-agreement.holding-deposit.")
+    ) {
+      out.add(ModuleId.HoldingDepositAgreement);
+      continue;
+    }
     const i = code.indexOf(".");
     const prefix = (i === -1 ? code : code.slice(0, i)).trim();
     if (!prefix) continue;

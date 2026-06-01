@@ -8,6 +8,7 @@ import { loadCustomerExploreCatalogRelations } from "@customer-app/features/expl
 import {
   buildCustomerExploreUnitFilter,
   customerExploreUnitsPageSize,
+  exploreSpaceMatchesListingMode,
   type CustomerExploreUnitsFilters,
   type CustomerExploreUnitsScope,
 } from "@customer-app/features/explore/lib/customer-explore-unit-filter";
@@ -16,12 +17,15 @@ import { prtyUnitTypeService } from "@property-management/shared/services/prty-u
 import { customerExploreService } from "@customer-app/shared/services/customer-explore.service";
 import { customerKeys } from "./customer.query-keys";
 
-export function useExploreSpaces(options: { enabled?: boolean } = {}) {
+export function useExploreSpaces(
+  organizationId: number | undefined,
+  options: { enabled?: boolean } = {},
+) {
   const { enabled = true } = options;
   return useQuery({
-    queryKey: customerKeys.explore.list(),
+    queryKey: customerKeys.explore.list(organizationId),
     queryFn: () => customerExploreService.listSpaces(),
-    enabled,
+    enabled: enabled && organizationId != null,
   });
 }
 
@@ -132,7 +136,9 @@ export function useExploreUnitsInfinite(
         filter,
       });
       let spaces = exploreSpacesFromUnits(result.data, ctx);
-      spaces = spaces.filter((s) => s.usageKind === filters.listingMode);
+      spaces = spaces.filter((s) =>
+        exploreSpaceMatchesListingMode(s, filters.listingMode),
+      );
       return {
         spaces,
         pageNumber: pageParam as number,

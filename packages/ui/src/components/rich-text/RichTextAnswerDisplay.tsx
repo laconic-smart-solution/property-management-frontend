@@ -1,5 +1,10 @@
 import { cn } from "../../lib/utils";
+import {
+  normalizeRichTextLayoutHtml,
+  WORKSPACE_LAYOUT_CANVAS_WIDTH,
+} from "../../lib/rich-text-layout-html";
 import { sanitizeRichTextHtml } from "../../lib/sanitize-rich-text-html";
+import { RichTextAnswerScaledViewport } from "./RichTextAnswerScaledViewport";
 
 export type RichTextAnswerDisplayProps = {
   content: string | null | undefined;
@@ -10,10 +15,15 @@ export type RichTextAnswerDisplayProps = {
    */
   mode?: "rich" | "plain" | "auto";
   className?: string;
+  /**
+   * - `scaled` (default) — fit workspace layout into narrow panels (detail / form preview).
+   * - `full` — render at saved canvas width (wide areas only).
+   */
+  layout?: "scaled" | "full";
 };
 
 function looksLikeHtmlFragment(s: string): boolean {
-  return /<(?:p|div|span|br|ul|ol|li|h[1-6]|blockquote|strong|em|b|i|u|a\s)[\s/>]/i.test(
+  return /<(?:p|div|span|br|ul|ol|li|h[1-6]|blockquote|strong|em|b|i|u|img|a\s)[\s/>]/i.test(
     s,
   );
 }
@@ -26,6 +36,7 @@ export function RichTextAnswerDisplay({
   content,
   mode = "auto",
   className,
+  layout = "scaled",
 }: RichTextAnswerDisplayProps) {
   const raw = content ?? "";
   const t = raw.trim();
@@ -40,7 +51,6 @@ export function RichTextAnswerDisplay({
   }
 
   const htmlLike = looksLikeHtmlFragment(t);
-  /** `rich` = field is a textarea/RTE; still show legacy non-HTML answers as plain text. */
   const treatAsHtml =
     (mode === "auto" && htmlLike) ||
     (mode === "rich" && htmlLike);
@@ -51,18 +61,15 @@ export function RichTextAnswerDisplay({
     );
   }
 
-  const safe = sanitizeRichTextHtml(t);
+  const safe = normalizeRichTextLayoutHtml(sanitizeRichTextHtml(t), {
+    canvasWidth: WORKSPACE_LAYOUT_CANVAS_WIDTH,
+  });
 
   return (
-    <div
-      className={cn(
-        "text-sm text-foreground [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic",
-        "[&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold",
-        "[&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:my-0.5",
-        "[&_p]:my-1 [&_mark]:rounded-[2px] [&_mark]:px-0.5",
-        className,
-      )}
-      dangerouslySetInnerHTML={{ __html: safe }}
+    <RichTextAnswerScaledViewport
+      html={safe}
+      className={className}
+      scaleToFit={layout === "scaled"}
     />
   );
 }

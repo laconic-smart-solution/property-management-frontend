@@ -1,4 +1,4 @@
-import type { LayoutJSON } from "@property-management/features/floor-plan/floor-plan.types";
+import type { BlockUnitData, LayoutJSON } from "@property-management/features/floor-plan/floor-plan.types";
 import type {
   PrtyBuildingDto,
   PrtyFacilityDto,
@@ -10,8 +10,8 @@ import {
   clusterBlocksByUnit,
   clusterUnitId,
   isBookableCluster,
+  layoutUnitIsOffered,
 } from "./group-units";
-import type { BlockUnitData } from "@property-management/features/floor-plan/floor-plan.types";
 import { buildDaySlots } from "./slots";
 import type { UnitAvailability } from "../types";
 
@@ -65,14 +65,6 @@ function resolvePrtyUnit(uid: string | null, units: PrtyUnitDto[]): PrtyUnitDto 
   return units.find((u) => u.code === uid || String(u.id) === uid);
 }
 
-function legacyLayoutOffersBooking(ud: BlockUnitData): boolean {
-  const raw = ud as unknown as { is_bookable?: boolean; is_reservable?: boolean };
-  if (typeof raw.is_bookable !== "boolean" && typeof raw.is_reservable !== "boolean") {
-    return false;
-  }
-  return raw.is_bookable !== false && raw.is_reservable !== false;
-}
-
 function mapUnitStatusToAvailability(
   u: PrtyUnitDto | undefined,
   ud: BlockUnitData | null | undefined,
@@ -90,11 +82,7 @@ function mapUnitStatusToAvailability(
   }
 
   if (ud != null) {
-    const layoutOffered =
-      ud.booking_mode === "bookable" ||
-      ud.booking_mode === "rentable" ||
-      legacyLayoutOffersBooking(ud);
-    if (!layoutOffered) return "booked";
+    if (!layoutUnitIsOffered(ud)) return "booked";
     return "available";
   }
 

@@ -1,3 +1,4 @@
+import { usePermissionAuthorization } from "@repo/admin-access";
 import { Button, Input, Textarea, showToast } from "@repo/ui";
 import type {
   PrtyBuildingListRow,
@@ -29,6 +30,11 @@ import type {
   HoldingDepositPaymentMethod,
   HoldingDepositUpsertBody,
 } from "@contract-agreement/shared/types/holding-deposit.types";
+import {
+  holdingDepositDetailPath,
+  holdingDepositListPath,
+} from "@contract-agreement/lib/holding-deposit-paths";
+import { holdingDepositPermissionCodesFor } from "@contract-agreement/lib/holding-deposit-permissions";
 import type { ServiceContractPropertyEntityType } from "@repo/contract";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -128,12 +134,19 @@ function SnapshotValue({ value, multiline = false }: { value?: string | number |
 
 export function HoldingDepositFormPage() {
   const navigate = useNavigate();
+  const { hasSomePermission, isLoading: permsLoading } = usePermissionAuthorization();
   const { agreementId: agreementIdParam } = useParams<{ agreementId: string }>();
   const agreementId = parseId(agreementIdParam);
   const isEdit = agreementId != null;
+  const canCreate = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("create"));
+  const canUpdate = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("update"));
+  const canSubmitAgreement =
+    !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("submit"));
+  const canRead = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("read"));
+  const mayEditForm = isEdit ? canUpdate : canCreate;
 
-  const detailQ = useHoldingDepositDetail(agreementId);
-  const docRefQ = useSuggestedHoldingDepositDocumentRef({ enabled: !isEdit });
+  const detailQ = useHoldingDepositDetail(agreementId, { enabled: isEdit && canRead });
+  const docRefQ = useSuggestedHoldingDepositDocumentRef({ enabled: !isEdit && canCreate });
   const createMut = useCreateHoldingDeposit();
   const updateMut = useUpdateHoldingDeposit();
   const submitMut = useSubmitHoldingDeposit();
@@ -330,7 +343,7 @@ export function HoldingDepositFormPage() {
         ? await updateMut.mutateAsync({ id: agreementId, body: payload })
         : await createMut.mutateAsync(payload);
       showToast.success({ title: "Draft saved" });
-      navigate(`/contracts/holding-deposits/${saved.id}`, { replace: true });
+      navigate(holdingDepositDetailPath(saved.id), { replace: true });
     } catch (e) {
       showToast.error({ title: "Could not save draft", description: e instanceof Error ? e.message : "Unknown error" });
     } finally {
@@ -351,7 +364,7 @@ export function HoldingDepositFormPage() {
         : await createMut.mutateAsync(payload);
       await submitMut.mutateAsync(saved.id);
       showToast.success({ title: "Agreement submitted" });
-      navigate(`/contracts/holding-deposits/${saved.id}`, { replace: true });
+      navigate(holdingDepositDetailPath(saved.id), { replace: true });
     } catch (e) {
       showToast.error({ title: "Could not submit agreement", description: e instanceof Error ? e.message : "Unknown error" });
     } finally {
@@ -414,14 +427,18 @@ export function HoldingDepositFormPage() {
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
       <PageHeader
         breadcrumbs={[
-          { label: "Contracts & agreements", to: "/contracts" },
-          { label: "Holding deposit agreements", to: "/contracts/holding-deposits" },
+          { label: "Holding deposit agreements", to: holdingDepositListPath() },
           { label: isEdit ? "Edit" : "New" },
         ]}
         title={title}
         description="Use customer/unit selectors to auto-fill agreement snapshots. Save as draft anytime, then submit when legal details are complete."
       />
 
+      {!permsLoading && !mayEditForm ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          You do not have permission to {isEdit ? "edit" : "create"} holding deposit agreements.
+        </div>
+      ) : null}
       {detailQ.isError ? (
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
           Could not load agreement details.
@@ -766,18 +783,22 @@ export function HoldingDepositFormPage() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" disabled={isBusy} onClick={() => void onSaveDraft()}>
-          {savingMode === "draft" ? "Saving draft…" : "Save draft"}
-        </Button>
-        <Button type="button" disabled={isBusy} onClick={() => void onSubmit()}>
-          {savingMode === "submit" ? "Submitting…" : "Submit agreement"}
-        </Button>
-        {isEdit && agreementId ? (
-          <Button type="button" variant="outline" asChild>
-            <Link to={`/contracts/holding-deposits/${agreementId}`}>View detail</Link>
+        {mayEditForm ? (
+          <Button type="button" variant="outline" disabled={isBusy} onClick={() => void onSaveDraft()}>
+            {savingMode === "draft" ? "Saving draft…" : "Save draft"}
           </Button>
         ) : null}
-        {isEdit && agreementId && form.status === "ACTIVE" ? (
+        {mayEditForm && canSubmitAgreement ? (
+          <Button type="button" disabled={isBusy} onClick={() => void onSubmit()}>
+            {savingMode === "submit" ? "Submitting…" : "Submit agreement"}
+          </Button>
+        ) : null}
+        {isEdit && agreementId && canRead ? (
+          <Button type="button" variant="outline" asChild>
+            <Link to={holdingDepositDetailPath(agreementId)}>View detail</Link>
+          </Button>
+        ) : null}
+        {isEdit && agreementId && form.status === "ACTIVE" && canRead ? (
           <>
             <Button type="button" variant="outline" onClick={() => void onPreviewPdf()}>
               Preview PDF
@@ -788,7 +809,7 @@ export function HoldingDepositFormPage() {
           </>
         ) : null}
         <Button type="button" variant="outline" asChild>
-          <Link to="/contracts/holding-deposits">Back to list</Link>
+          <Link to={holdingDepositListPath()}>Back to list</Link>
         </Button>
       </div>
     </div>

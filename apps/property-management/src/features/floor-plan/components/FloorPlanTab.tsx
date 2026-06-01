@@ -1,4 +1,9 @@
+import { Button } from "@repo/ui";
+import { Sparkles } from "lucide-react";
+import { useMemo } from "react";
 import { FloorPlanEditor } from "./FloorPlanEditor";
+import { floorNeedsStarterLayout } from "../apply-starter-floor-layout";
+import { useGenerateStarterFloorLayout } from "../hooks/use-generate-starter-floor-layout";
 import { parseFloorLayoutJson } from "../layout-json";
 import type { LayoutJSON } from "../floor-plan.types";
 import {
@@ -9,6 +14,7 @@ import type { UnitPayload } from "../floor-plan.types";
 import type {
   PrtyFloorDto,
   PrtyUnitDto,
+  PrtyUnitTypeDto,
 } from "@property-management/shared/types/prty-api.types";
 import {
   useCreatePrtyUnit,
@@ -16,7 +22,7 @@ import {
   useUpdatePrtyUnit,
 } from "@property-management/shared/queries/prty-unit.query";
 import { useUpdatePrtyFloor } from "@property-management/shared/queries/prty-floor.query";
-import { useMemo } from "react";
+import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-type.query";
 
 export interface FloorPlanTabProps {
   floor: PrtyFloorDto;
@@ -34,6 +40,13 @@ export function FloorPlanTab({ floor, buildingId, units = [] }: FloorPlanTabProp
   const createUnit = useCreatePrtyUnit();
   const updateUnit = useUpdatePrtyUnit();
   const deleteUnit = useDeletePrtyUnit();
+  const unitTypesQ = usePrtyUnitTypes();
+  const generateLayout = useGenerateStarterFloorLayout();
+
+  const needsStarterLayout = useMemo(
+    () => floorNeedsStarterLayout(floor) && units.length > 0,
+    [floor, units.length],
+  );
 
   const widthM = floor.width ?? 40;
   const lengthM = floor.length ?? 30;
@@ -96,14 +109,27 @@ export function FloorPlanTab({ floor, buildingId, units = [] }: FloorPlanTabProp
               base?.minimum_reservation_time_hours,
             available_from_time: fromTime || base?.available_from_time || "",
             available_to_time: toTime || base?.available_to_time || "",
-            booking_mode:
-              unit.rentable === true
-                ? "rentable"
-                : unit.bookable === true
-                  ? "bookable"
-                  : base?.booking_mode ?? "bookable",
+            bookable: unit.bookable ?? base?.bookable ?? true,
+            rentable: unit.rentable ?? base?.rentable ?? false,
+            virtual_office: unit.virtualOffice ?? base?.virtual_office ?? false,
+            virtual_office_max_slots:
+              unit.virtualOfficeMaxSlots != null && unit.virtualOfficeMaxSlots > 0
+                ? unit.virtualOfficeMaxSlots
+                : base?.virtual_office_max_slots,
+            price_per_month:
+              unit.pricePerMonth != null && unit.pricePerMonth > 0
+                ? unit.pricePerMonth
+                : base?.price_per_month,
+            price_per_year:
+              unit.pricePerYear != null && unit.pricePerYear > 0
+                ? unit.pricePerYear
+                : base?.price_per_year,
+            deposit_price_per_day:
+              unit.depositPricePerDay != null && unit.depositPricePerDay > 0
+                ? unit.depositPricePerDay
+                : base?.deposit_price_per_day,
             is_facility: unit.facility ?? base?.is_facility ?? false,
-            need_approval: true,
+            need_approval: unit.needApproval ?? base?.need_approval ?? true,
             status: (unit.status ?? base?.status ?? "AVAILABLE") as
               | "AVAILABLE"
               | "ON_HOLD"
@@ -150,14 +176,60 @@ export function FloorPlanTab({ floor, buildingId, units = [] }: FloorPlanTabProp
     return { unitId: id };
   }
 
+  async function onGenerateStarterLayout() {
+    await generateLayout.mutateAsync({
+      floor,
+      units,
+      unitTypes: (unitTypesQ.data ?? []) as PrtyUnitTypeDto[],
+      options: { seed: `floor-${floor.id ?? 0}-${Date.now()}` },
+    });
+  }
+
   return (
     <div className="space-y-4">
+      {needsStarterLayout ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-dashed border-amber-300 bg-amber-50/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-medium text-amber-950">
+              No floor plan yet
+            </p>
+            <p className="mt-1 text-sm text-amber-900/80">
+              This floor has {units.length} unit(s) but no canvas layout. Generate a
+              starter grid to place them automatically, then refine in the editor.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="shrink-0 border-amber-400 bg-white hover:bg-amber-50"
+            disabled={generateLayout.isPending || unitTypesQ.isPending}
+            onClick={() => void onGenerateStarterLayout()}
+          >
+            <Sparkles className="size-4" />
+            {generateLayout.isPending ? "Generating…" : "Generate starter layout"}
+          </Button>
+        </div>
+      ) : null}
       <p className="text-sm text-stone-600">
         Draw blocks and use Save layout to persist the canvas, or select a
         group, fill in unit details, and Save unit to create or update the unit
         and the layout together. Deleting a block updates the layout; if it was
         the last block for a saved unit, that unit is removed on the server too.
       </p>
+      {!needsStarterLayout ? (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={generateLayout.isPending || units.length === 0}
+            onClick={() => void onGenerateStarterLayout()}
+          >
+            <Sparkles className="size-4" />
+            {generateLayout.isPending ? "Regenerating…" : "Regenerate layout"}
+          </Button>
+        </div>
+      ) : null}
       <FloorPlanEditor
         canvasWidth={widthM}
         canvasHeight={lengthM}
@@ -170,3 +242,4 @@ export function FloorPlanTab({ floor, buildingId, units = [] }: FloorPlanTabProp
     </div>
   );
 }
+

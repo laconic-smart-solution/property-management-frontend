@@ -77,6 +77,17 @@ export type ReservationSummaryDto = {
   revenue?: number | string;
 };
 
+/** Staff create on behalf of org member (`POST /customer-bookings`). */
+export type CustomerBookingAdminCreateRequest = {
+  customerUserId: number;
+  unitId: string;
+  date: string;
+  slots: string[];
+  totalPrice: number;
+  needApproval?: boolean;
+  currencyCode?: string;
+};
+
 export type CustomerBookingSubmitRequest = {
   unitId: string;
   date: string;
@@ -90,6 +101,9 @@ export type CustomerBookingSubmitRequest = {
 export type CustomerBookingEditRequest = {
   date: string;
   slots: string[];
+  /** Sent only on admin PATCH; ignored by backend for customer self-edit. */
+  totalPrice?: number;
+  currencyCode?: string;
 };
 
 /** PATCH `/api/bookings/v1/customer-bookings/{id}/status`. */

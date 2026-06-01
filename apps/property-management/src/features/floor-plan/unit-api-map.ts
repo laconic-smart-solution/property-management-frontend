@@ -5,6 +5,11 @@ import type {
 import type { UnitPayload } from "./floor-plan.types";
 import { unitPayloadToLayoutJson } from "./layout-json";
 
+function optionalMoneyField(value: number | undefined): number | null | undefined {
+  if (value == null || !Number.isFinite(value) || value <= 0) return null;
+  return value;
+}
+
 export function unitPayloadToCreateRequest(
   floorId: number,
   payload: UnitPayload,
@@ -23,14 +28,23 @@ export function unitPayloadToCreateRequest(
       p.promo_price_per_minute != null && p.promo_price_per_minute > 0
         ? p.promo_price_per_minute
         : null,
+    pricePerMonth: optionalMoneyField(p.price_per_month),
+    pricePerYear: optionalMoneyField(p.price_per_year),
+    depositPricePerDay: optionalMoneyField(p.deposit_price_per_day),
     minimumReservationTimeHours: p.minimum_reservation_time_hours,
     availableFromTime: p.available_from_time || undefined,
     availableToTime: p.available_to_time || undefined,
     totalAreaSqm: p.total_area_sqm,
     reservable: false,
-    bookable: isFacility ? false : p.booking_mode === "bookable",
-    rentable: isFacility ? false : p.booking_mode === "rentable",
-    needApproval: true,
+    bookable: isFacility ? false : p.bookable,
+    rentable: isFacility ? false : p.rentable,
+    virtualOffice:
+      !isFacility && p.rentable && p.virtual_office ? true : false,
+    virtualOfficeMaxSlots:
+      !isFacility && p.rentable && p.virtual_office && p.virtual_office_max_slots != null
+        ? p.virtual_office_max_slots
+        : null,
+    needApproval: p.need_approval,
     facility: p.is_facility,
     status: p.status,
   };
@@ -54,14 +68,23 @@ export function unitPayloadToUpdateRequest(
       p.promo_price_per_minute != null && p.promo_price_per_minute > 0
         ? p.promo_price_per_minute
         : null,
+    pricePerMonth: optionalMoneyField(p.price_per_month),
+    pricePerYear: optionalMoneyField(p.price_per_year),
+    depositPricePerDay: optionalMoneyField(p.deposit_price_per_day),
     minimumReservationTimeHours: p.minimum_reservation_time_hours,
     availableFromTime: p.available_from_time || undefined,
     availableToTime: p.available_to_time || undefined,
     totalAreaSqm: p.total_area_sqm,
     reservable: false,
-    bookable: isFacility ? false : p.booking_mode === "bookable",
-    rentable: isFacility ? false : p.booking_mode === "rentable",
-    needApproval: true,
+    bookable: isFacility ? false : p.bookable,
+    rentable: isFacility ? false : p.rentable,
+    virtualOffice:
+      !isFacility && p.rentable && p.virtual_office ? true : false,
+    virtualOfficeMaxSlots:
+      !isFacility && p.rentable && p.virtual_office && p.virtual_office_max_slots != null
+        ? p.virtual_office_max_slots
+        : null,
+    needApproval: p.need_approval,
     facility: p.is_facility,
     status: p.status,
   };

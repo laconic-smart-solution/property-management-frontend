@@ -49,7 +49,7 @@ export function getTaxInvoiceFormDefaults(overrides?: {
       taxId: "",
       address: "",
       phone: "",
-      customerUserId: undefined,
+      customerUserId: 0,
     },
     document: {
       documentTitleTh: docTitles.documentTitleTh,
@@ -86,6 +86,7 @@ export function getTaxInvoiceFormDefaults(overrides?: {
     beforeVat: 0,
     vatAmount: 0,
     grandTotal: 0,
+    maintenanceBreakdown: undefined,
     remarks: {
       withholdingTaxNoteTh: "หักภาษี ณ ที่จ่าย 3% ตามมาตราที่เกี่ยวข้อง",
       withholdingTaxNoteEn: "Withholding tax 3% per applicable Section.",

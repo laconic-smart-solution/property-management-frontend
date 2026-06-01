@@ -6,6 +6,8 @@ import {
   LayoutDashboard,
   Menu,
   MessageSquare,
+  HandCoins,
+  Receipt,
   Search,
   User,
   Wrench,
@@ -42,17 +44,29 @@ import { CustomerThemeMenu } from "@customer-app/features/shell/components/Custo
 import { NotificationPopover } from "@customer-app/features/notifications/components/NotificationPopover";
 import { isCustomerAppShellPath } from "@customer-app/features/shell/lib/customer-app-shell-path";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+import {
+  customerOrganizationDisplayName,
+  customerOrganizationInitials,
+} from "@customer-app/shared/lib/customer-org-brand";
 
-function Logo({ to }: { to: string }) {
+function Logo({
+  to,
+  brandName,
+  initials,
+}: {
+  to: string;
+  brandName: string;
+  initials: string;
+}) {
   return (
     <Link
       to={to}
-      className="flex items-center gap-2 font-bold tracking-tight text-foreground"
+      className="flex min-w-0 max-w-[min(100%,14rem)] items-center gap-2 font-bold tracking-tight text-foreground"
     >
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-sm text-primary">
-        PM
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-xs text-primary">
+        {initials}
       </span>
-      <span className="hidden sm:inline">PropManager</span>
+      <span className="hidden truncate sm:inline">{brandName}</span>
     </Link>
   );
 }
@@ -125,6 +139,20 @@ function PrimaryNavMenus() {
                   description="View your leases and submit maintenance requests tied to each lease."
                 />
               </li>
+              <li>
+                <MegaLink
+                  to={orgHref("invoices")}
+                  title="Invoices"
+                  description="Tax invoices across bookings and maintenance — pay online when unpaid."
+                />
+              </li>
+              <li>
+                <MegaLink
+                  to={orgHref("holding-deposits")}
+                  title="Holding deposits"
+                  description="Unit hold agreements — view status and request extensions before expiry."
+                />
+              </li>
             </ul>
           </NavigationMenuContent>
         </NavigationMenuItem>
@@ -159,7 +187,7 @@ function PrimaryNavMenus() {
                 <MegaLink
                   to={orgHref("profile")}
                   title="Profile & preferences"
-                  description="Your profile, documents, payment methods, and notification settings."
+                  description="Your profile, documents, and notification settings."
                 />
               </li>
               <li>
@@ -211,6 +239,12 @@ function MobileDrawer({
     { to: orgHref("explore/units"), label: "Spaces", icon: Search },
     { to: orgHref("bookings"), label: "Bookings", icon: CalendarDays },
     { to: orgHref("leases"), label: "Leases", icon: Wrench },
+    { to: orgHref("invoices"), label: "Invoices", icon: Receipt },
+    {
+      to: orgHref("holding-deposits"),
+      label: "Holding deposits",
+      icon: HandCoins,
+    },
     { to: orgHref("messages"), label: "Messages", icon: MessageSquare },
     { to: orgHref("notifications"), label: "Notifications", icon: Bell },
     { to: orgHref("profile"), label: "Account", icon: User },
@@ -266,7 +300,12 @@ function MobileDrawer({
 }
 
 export function SiteHeader() {
-  const { orgHref } = useCustomerOrganization();
+  const { orgHref, organization, organizationCode } = useCustomerOrganization();
+  const brandName = customerOrganizationDisplayName(
+    organization,
+    organizationCode,
+  );
+  const brandInitials = customerOrganizationInitials(brandName);
   const location = useLocation();
   const pathname = location.pathname;
   const isAppShell = isCustomerAppShellPath(pathname);
@@ -286,7 +325,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-50 border-b border-border/80 bg-background/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
-        <Logo to={logoTo} />
+        <Logo to={logoTo} brandName={brandName} initials={brandInitials} />
 
         {signedIn ? <PrimaryNavMenus /> : null}
 
@@ -310,6 +349,9 @@ export function SiteHeader() {
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to={orgHref("leases")}>Leases</Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to={orgHref("invoices")}>Invoices</Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to={orgHref("profile/documents")}>Documents</Link>

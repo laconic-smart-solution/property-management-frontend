@@ -14,6 +14,7 @@ import {
 } from "../schemas/forgot-password-form.schema";
 import { useAuthJoinPath } from "../hooks/useAuthJoinPath";
 import { useRouteOrganizationCode } from "../hooks/useRouteOrganizationCode";
+import { orgScopedAuthSegment } from "../lib/auth-path";
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -31,7 +32,7 @@ export function ForgotPasswordPage() {
     try {
       await resendMutation.mutateAsync(values.email.trim());
       navigate(
-        `${join("/verify-otp")}?mode=forgot&email=${encodeURIComponent(values.email.trim())}`,
+        `${join(orgScopedAuthSegment(routeOrgCode, "verify-otp"))}?mode=forgot&email=${encodeURIComponent(values.email.trim())}`,
       );
     } catch (err: unknown) {
       setError(
@@ -81,7 +82,7 @@ export function ForgotPasswordPage() {
               Send OTP
             </Button>
             <Button variant="outline" className="w-full gap-2" asChild>
-              <Link to={join(`/${routeOrgCode}/login`)}>
+              <Link to={join(orgScopedAuthSegment(routeOrgCode, "login"))}>
                 <ArrowLeft className="h-4 w-4" />
                 Back to sign in
               </Link>

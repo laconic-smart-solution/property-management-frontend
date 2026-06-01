@@ -93,6 +93,13 @@ export type ServiceContractBillingCycle =
   | "ANNUALLY"
   | "CUSTOM";
 
+export type ServiceContractPaymentTerm = {
+  id?: number;
+  serviceOfferId?: number | null;
+  deliverables: string;
+  paymentPercent: number;
+};
+
 export type MaintenanceRequestFeeTypeDto = {
   id: number;
   organizationId?: number | null;
@@ -121,7 +128,10 @@ export type ServiceContractDto = {
   entityId?: number | null;
   contractStartDate: string;
   contractEndDate: string;
-  invoiceDueDate: string;
+  /** Day of month (1-31) for recurring billing; primary field when set. */
+  invoiceDueDayOfMonth?: number | null;
+  /** Legacy absolute due date; server may return null after migrate. */
+  invoiceDueDate?: string | null;
   renew: boolean;
   billingCycle: ServiceContractBillingCycle | string;
   cancellationNoticePeriod: number;
@@ -134,6 +144,9 @@ export type ServiceContractDto = {
     customerFeePercentage?: number;
     ownerFeePercentage?: number;
   }>;
+  paymentTerms?: ServiceContractPaymentTerm[];
+  /** When set, recurring billing uses this amount instead of summing catalog standard prices. */
+  agreedPaymentAmountThb?: number | null;
   organizationId?: number | null;
 };
 
@@ -174,7 +187,10 @@ export type ServiceContractCreateBody = {
   entityId?: number | null;
   contractStartDate: string;
   contractEndDate: string;
-  invoiceDueDate: string;
+  /** Day of month (1-31) for recurring billing; primary field when set. */
+  invoiceDueDayOfMonth?: number | null;
+  /** Legacy absolute due date; server may return null after migrate. */
+  invoiceDueDate?: string | null;
   renew: boolean;
   billingCycle: ServiceContractBillingCycle | string;
   cancellationNoticePeriod: number;
@@ -185,9 +201,35 @@ export type ServiceContractCreateBody = {
     value?: string | null;
   }>;
   maintenanceRequestFees?: MaintenanceRequestFeeRow[];
+  paymentTerms?: ServiceContractPaymentTerm[];
+  /** Negotiated recurring amount (THB) when catalog prices are zero or overridden. */
+  agreedPaymentAmountThb?: number | null;
 };
 
 export type ServiceContractUpdateBody = Partial<ServiceContractCreateBody>;
+
+/** `PUT /service-contracts/{id}/additional-form` — update template link and submission answers only. */
+export type ServiceContractUpdateAdditionalFormBody = {
+  additionalFormId: number;
+  submittedByUserId?: number;
+  additionalFormValues: Array<{
+    inputId: number;
+    value?: string | null;
+  }>;
+};
+
+/** Paper size for additional-form PDF export; matches backend `AdditionalFormPdfPageSize`. */
+export type ServiceContractAdditionalFormPdfPageSize = "A4" | "A5" | "LETTER";
+
+/** `POST /service-contracts/{id}/additional-form-pdf/preview` — same as export PDF but merges unsaved values. */
+export type ServiceContractAdditionalFormPdfPreviewBody = {
+  overrides: Array<{
+    inputId: number;
+    value?: string | null;
+  }>;
+  /** Optional; default A4 on server. */
+  pageSize?: ServiceContractAdditionalFormPdfPageSize;
+};
 
 /** `POST /service-contracts/{id}/duplicate` — optional overrides; omitted fields copy from source. */
 export type ServiceContractDuplicateBody = Partial<ServiceContractCreateBody>;

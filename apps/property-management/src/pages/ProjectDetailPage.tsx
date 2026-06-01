@@ -363,6 +363,11 @@ export function ProjectDetailPage() {
             columns={buildingColumns}
             rows={projectBuildings}
             getRowKey={(r) => String(r.id)}
+            onRowClick={(r) => {
+              if (r.id == null) return;
+              navigate(`/properties/${String(pid)}/buildings/${String(r.id)}`);
+            }}
+            getRowAriaLabel={(r) => `Open building ${r.name ?? r.code ?? String(r.id)}`}
             pageNumber={buildingPage}
             pageSize={buildingPageSize}
             totalPages={buildingsPageQuery.data?.totalPages ?? 1}

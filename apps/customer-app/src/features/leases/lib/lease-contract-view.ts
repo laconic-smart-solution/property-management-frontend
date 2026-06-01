@@ -4,6 +4,7 @@ import type {
   LeaseContractStatusDto,
   TnntLeaseContractDto,
 } from "@customer-app/shared/types/cust-lease-api.types";
+import { formatPaymentMethodsLine } from "@repo/lease-pdf";
 
 export function parseLeaseFormDataJson(
   raw?: string | null,
@@ -20,6 +21,23 @@ export function leaseFormDataForContract(contract: TnntLeaseContractDto): CustLe
   return parseLeaseFormDataJson(contract.formDataJson);
 }
 
+/**
+ * Ordered SVO offer ids: `serviceIds` when non-empty, else legacy `serviceId`.
+ * Matches admin contract detail “bundled offers” resolution.
+ */
+export function contractBundledServiceOfferIds(contract: TnntLeaseContractDto): number[] {
+  const fromMulti = Array.isArray(contract.serviceIds)
+    ? contract.serviceIds.filter(
+        (id): id is number =>
+          typeof id === "number" && Number.isFinite(id) && id > 0,
+      )
+    : [];
+  if (fromMulti.length > 0) return fromMulti;
+  const legacy = contract.serviceId;
+  if (legacy != null && Number.isFinite(legacy) && legacy > 0) return [legacy];
+  return [];
+}
+
 function formatDate(iso?: string): string | undefined {
   if (!iso?.trim()) return undefined;
   const d = new Date(iso);
@@ -29,6 +47,29 @@ function formatDate(iso?: string): string | undefined {
     month: "short",
     day: "numeric",
   });
+}
+
+/** Customer-facing formatted date from an ISO string (or null if missing/invalid). */
+export function leaseIsoDateLabel(iso?: string | null): string | null {
+  const s = formatDate(iso ?? undefined);
+  return s ?? null;
+}
+
+/** Rent payment timing / methods from embedded lease form (when present). */
+export function leasePaymentHintLines(form: CustLeaseFormDataPayload | null): string[] {
+  if (!form?.rent) return [];
+  const hints: string[] = [];
+  const day = form.rent.paymentDueDay;
+  if (day != null && Number.isFinite(day) && day > 0) {
+    hints.push(`Rent is typically due on day ${day} of each billing period.`);
+  }
+  const methodsLine = formatPaymentMethodsLine(form.rent.paymentMethods);
+  if (methodsLine !== "—") {
+    hints.push(`Payment methods: ${methodsLine}`);
+  }
+  const bank = form.rent.bankDetails?.trim();
+  if (bank) hints.push(bank);
+  return hints;
 }
 
 export function leaseContractPeriodLabel(
@@ -53,7 +94,53 @@ export function leaseContractRentLabel(
   contract: TnntLeaseContractDto,
   form: CustLeaseFormDataPayload | null,
 ): string {
+  const primary = leaseContractPrimaryRentLine(contract, form);
+  if (primary) return primary;
+  const cycle = humanizeBillingCycle(contract.billingCycle);
+  if (cycle) return cycle;
+  return "Billing not specified";
+}
+
+function billingAmountPeriodSuffix(raw?: string | null): string {
+  const u = raw?.trim().toUpperCase().replace(/\s+/g, "_");
+  switch (u) {
+    case "MONTHLY":
+      return " / month";
+    case "QUARTERLY":
+      return " / quarter";
+    case "SEMI_ANNUALLY":
+      return " / half-year";
+    case "ANNUALLY":
+      return " / year";
+    case "CUSTOM":
+      return " (per payment milestone)";
+    default:
+      return "";
+  }
+}
+
+export function leaseContractUsesAgreedPaymentAmount(contract: TnntLeaseContractDto): boolean {
+  const n = Number(contract.agreedPaymentAmountThb);
+  return Number.isFinite(n) && n > 0;
+}
+
+/** Customer-facing label for the main payment line in Key terms. */
+export function leaseContractPaymentAmountLabel(contract: TnntLeaseContractDto): string {
+  return leaseContractUsesAgreedPaymentAmount(contract)
+    ? "Agreed payment amount"
+    : "Rent amount";
+}
+
+/** Monetary rent / agreed payment only (no billing-cycle fallback). */
+export function leaseContractPrimaryRentLine(
+  contract: TnntLeaseContractDto,
+  form: CustLeaseFormDataPayload | null,
+): string | null {
   const currency = contract.currencyCode ?? form?.rent.currency ?? "THB";
+  const agreed = contract.agreedPaymentAmountThb;
+  if (agreed != null && Number(agreed) > 0) {
+    return `${formatMoney(Number(agreed), currency)}${billingAmountPeriodSuffix(contract.billingCycle)}`;
+  }
   const fromDto = contract.monthlyRent;
   if (fromDto != null && Number.isFinite(fromDto)) {
     return `${formatMoney(fromDto, currency)} / month`;
@@ -62,10 +149,94 @@ export function leaseContractRentLabel(
   if (amt != null && Number.isFinite(amt)) {
     return `${formatMoney(amt, currency)} / month`;
   }
-  if (contract.billingCycle?.trim()) {
-    return `Billing cycle: ${contract.billingCycle}`;
+  return null;
+}
+
+/** Readable billing cadence for service contracts (OpenAPI enum strings). */
+export function humanizeBillingCycle(raw?: string | null): string | null {
+  if (!raw?.trim()) return null;
+  const u = raw.trim().toUpperCase().replace(/\s+/g, "_");
+  const map: Record<string, string> = {
+    MONTHLY: "Monthly",
+    QUARTERLY: "Quarterly",
+    SEMI_ANNUALLY: "Semi-annual",
+    ANNUALLY: "Annual",
+    CUSTOM: "Custom",
+  };
+  if (map[u]) return map[u];
+  return raw
+    .trim()
+    .replace(/_/g, " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** Human label for Lily SVO catalog {@code billingCycle} strings (e.g. ONE_TIME, ANNUAL). */
+export function humanizeCatalogBillingCycle(raw?: string | null): string | null {
+  if (!raw?.trim()) return null;
+  const u = raw.trim().toUpperCase().replace(/\s+/g, "_");
+  const map: Record<string, string> = {
+    ONE_TIME: "One-time",
+    MONTHLY: "Monthly",
+    QUARTERLY: "Quarterly",
+    SEMI_ANNUALLY: "Semi-annual",
+    ANNUALLY: "Annual",
+    ANNUAL: "Annual",
+    CUSTOM: "Custom",
+  };
+  if (map[u]) return map[u];
+  return humanizeBillingCycle(raw);
+}
+
+/** Short explanation of what the contract billing cadence means for customers. */
+export function billingCycleNarration(
+  rawCycle?: string | null,
+  opts?: { hasCustomPaymentTerms?: boolean },
+): string | null {
+  const u = rawCycle?.trim().toUpperCase().replace(/\s+/g, "_");
+  if (!u) return null;
+  switch (u) {
+    case "CUSTOM":
+      return opts?.hasCustomPaymentTerms
+        ? "Your total contract value is split into the payment milestones below. Each row describes what is due and what share of the total it represents."
+        : "This contract does not use a simple repeating monthly or quarterly bill. Amounts and dates follow the milestones in your agreement, invoices, or messages from your landlord.";
+    case "MONTHLY":
+      return "The same billing pattern repeats every month unless your contract states otherwise.";
+    case "QUARTERLY":
+      return "Charges repeat roughly every three months.";
+    case "SEMI_ANNUALLY":
+      return "Charges repeat twice per year.";
+    case "ANNUALLY":
+      return "Charges repeat once per year.";
+    default:
+      return null;
   }
-  return "Billing details not available";
+}
+
+/** Formats API payment milestone percent (0–100 scale). */
+export function formatServiceContractPaymentPercent(p: unknown): string {
+  if (p == null) return "—";
+  const n = typeof p === "number" ? p : Number(p);
+  if (!Number.isFinite(n)) return "—";
+  const rounded = Math.round(n * 100) / 100;
+  return `${Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2)}%`;
+}
+
+/** Turns `field_1`, `snake_case` into a short title for customer-facing labels. */
+export function humanizeAdditionalFormFieldLabel(fieldName?: string | null): string {
+  const t = fieldName?.trim();
+  if (!t) return "Additional information";
+  if (/^field[_-]?\d+$/i.test(t)) {
+    const n = t.replace(/\D/g, "") || "1";
+    return `Additional detail ${n}`;
+  }
+  if (t.includes("_") || t.includes("-")) {
+    return t
+      .replace(/[_-]+/g, " ")
+      .trim()
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  return t;
 }
 
 function formatMoney(amount: number, currency: string) {
@@ -78,6 +249,70 @@ function formatMoney(amount: number, currency: string) {
   } catch {
     return `${amount} ${currency}`;
   }
+}
+
+export function leaseFormLatePaymentLine(form: CustLeaseFormDataPayload | null): string | null {
+  const lp = form?.latePayment;
+  if (!lp) return null;
+  const grace = Number(lp.gracePeriodDays);
+  const feeVal = Number(lp.feeValue);
+  const hasGrace = Number.isFinite(grace) && grace > 0;
+  const hasFee = Number.isFinite(feeVal) && feeVal > 0;
+  if (!hasGrace && !hasFee) return null;
+  const currency = form.rent?.currency ?? "THB";
+  let feeStr = "";
+  if (hasFee) {
+    feeStr =
+      lp.feeType === "PERCENTAGE"
+        ? `${feeVal}% of amount due`
+        : `${formatMoney(feeVal, currency)} (fixed)`;
+  }
+  if (hasGrace && hasFee) {
+    return `Late payment: ${grace}-day grace period, then ${feeStr}.`;
+  }
+  if (hasGrace) return `Late payment: ${grace}-day grace period before late fees apply.`;
+  return `Late payment fee: ${feeStr}.`;
+}
+
+export function leaseFormUtilitiesLine(form: CustLeaseFormDataPayload | null): string | null {
+  const list = form?.utilitiesIncluded?.map((u) => u?.trim()).filter(Boolean) as string[];
+  if (!list?.length) return null;
+  return list.join(", ");
+}
+
+export type LeaseFormChargeRow = { label: string; amountLabel: string };
+
+export function leaseFormServiceChargeRows(form: CustLeaseFormDataPayload | null): LeaseFormChargeRow[] {
+  if (!form?.additionalCharges?.length) return [];
+  const currency = form.rent?.currency ?? "THB";
+  return form.additionalCharges
+    .filter((c) => c?.label?.trim() && c.amount != null && Number.isFinite(Number(c.amount)))
+    .map((c) => ({
+      label: String(c.label).trim(),
+      amountLabel: formatMoney(Number(c.amount), currency),
+    }));
+}
+
+export function leaseMaintenanceFeeSummaryLines(contract: TnntLeaseContractDto): string[] {
+  const fees = contract.maintenanceRequestFees;
+  if (!fees?.length) return [];
+  return fees.map((f) => {
+    const name = f.feeTypeName?.trim() || "Maintenance handling fee";
+    const bits: string[] = [];
+    if (f.customerFeePercentage != null) bits.push(`Your share ${f.customerFeePercentage}%`);
+    if (f.ownerFeePercentage != null) bits.push(`Owner share ${f.ownerFeePercentage}%`);
+    return bits.length ? `${name} (${bits.join(", ")})` : name;
+  });
+}
+
+/** True when embedded lease form has payment-related info worth showing beyond API milestones. */
+export function leaseFormHasPaymentDetailsSection(form: CustLeaseFormDataPayload | null): boolean {
+  if (!form) return false;
+  return (
+    leasePaymentHintLines(form).length > 0 ||
+    leaseFormLatePaymentLine(form) != null ||
+    leaseFormUtilitiesLine(form) != null
+  );
 }
 
 export function leaseDepositLabel(

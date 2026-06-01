@@ -5,16 +5,21 @@ import {
   Download,
   LogIn,
   LogOut,
+  Receipt,
   Users,
   Wallet,
   Wrench,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Bar, Doughnut, Line } from "react-chartjs-2";
 import "../lib/chartjs";
+import { BillingSummaryCards } from "../components/BillingSummaryCards";
 import { ChartCard } from "../components/ChartCard";
 import { KpiCard } from "../components/KpiCard";
 import { useAnalyticsFilters } from "../components/AnalyticsShell";
+import { summaryRevenueThb } from "../shared/lib/billing-analytics";
 import { useBookAnalyticsDashboard } from "../shared/queries/use-book-analytics-dashboard";
+import { useTaxInvoiceSummary } from "../shared/queries/use-tax-invoice-summary";
 import { usePrtyOccupancyLive, usePrtyOccupancyTimeseries } from "../shared/queries/use-prty-occupancy";
 import { CHART_COLORS } from "../shared/lib/analytics.constants";
 import { formatCurrency, formatRelative } from "../shared/lib/analytics-formatters";
@@ -45,6 +50,11 @@ export function OverviewPage() {
     true,
   );
   const { data, isLoading, error } = useBookAnalyticsDashboard(
+    filters.startDate,
+    filters.endDate,
+    filters.compareMode,
+  );
+  const billingSummary = useTaxInvoiceSummary(
     filters.startDate,
     filters.endDate,
     filters.compareMode,
@@ -103,9 +113,51 @@ export function OverviewPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <KpiCard label="Total revenue" value={totalRevenue.value} unit="฿" change={totalRevenue.change} changeLabel="vs last month" icon={Wallet} sparkline={totalRevenue.sparkline} />
+        <KpiCard label="Booking revenue" value={totalRevenue.value} unit="฿" change={totalRevenue.change} changeLabel="vs last month" icon={Wallet} sparkline={totalRevenue.sparkline} />
         <KpiCard label="Total bookings" value={totalBookingsKpi.value} change={totalBookingsKpi.change} changeLabel="vs last month" icon={LogIn} sparkline={totalBookingsKpi.sparkline} />
         <KpiCard label="Active tenants" value={activeTenants.value} change={activeTenants.change} changeLabel="vs last month" icon={Users} sparkline={activeTenants.sparkline} />
+      </div>
+
+      <div className="rounded-xl border border-stone-200 bg-white p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-[#FDF6EB]">
+              <Receipt className="size-4 text-[#B07D2E]" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-stone-900">Billing & Payment</h3>
+              <p className="text-xs text-stone-500">
+                Tax invoices · {filters.startDate} — {filters.endDate}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/analytics/billing"
+            className="text-xs font-medium text-[#B07D2E] hover:text-[#8B6520]"
+          >
+            View billing analytics →
+          </Link>
+        </div>
+        {billingSummary.isLoading ? (
+          <p className="text-xs text-stone-500">Loading billing summary…</p>
+        ) : billingSummary.error ? (
+          <p className="text-xs text-red-600">{billingSummary.error}</p>
+        ) : (
+          <>
+            <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <KpiCard
+                label="Invoice revenue"
+                value={summaryRevenueThb(billingSummary.current)}
+                unit="฿"
+                icon={Receipt}
+              />
+              <KpiCard label="Paid" value={billingSummary.current?.paid ?? 0} icon={Receipt} />
+              <KpiCard label="Pending" value={billingSummary.current?.pending ?? 0} icon={Receipt} />
+              <KpiCard label="Overdue" value={billingSummary.current?.overdue ?? 0} icon={Receipt} />
+            </div>
+            <BillingSummaryCards summary={billingSummary.current} />
+          </>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">

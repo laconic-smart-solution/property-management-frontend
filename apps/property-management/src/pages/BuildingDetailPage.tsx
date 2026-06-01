@@ -12,7 +12,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui";
-import { Layers3, Pencil, Plus, Shapes, Trash2 } from "lucide-react";
+import { Layers3, Pencil, Plus, Shapes, Sparkles, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
@@ -22,6 +22,8 @@ import { ServerPagedTable } from "@property-management/components/ServerPagedTab
 import { StatCard } from "@property-management/components/StatCard";
 import { StatusBadge } from "@property-management/components/StatusBadge";
 import { BuildingFormDialog } from "@property-management/features/buildings/components/BuildingFormDialog";
+import { floorNeedsStarterLayout } from "@property-management/features/floor-plan/apply-starter-floor-layout";
+import { useGenerateBuildingStarterFloorLayouts } from "@property-management/features/floor-plan/hooks/use-generate-starter-floor-layout";
 import { FloorActionsMenu } from "@property-management/features/floors/components/FloorActionsMenu";
 import { FloorFormDialog } from "@property-management/features/floors/components/FloorFormDialog";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
@@ -38,6 +40,7 @@ import {
 } from "@property-management/shared/queries/prty-floor.query";
 import { usePrtyProject } from "@property-management/shared/queries/prty-project.query";
 import { usePrtyUnits } from "@property-management/shared/queries/prty-unit.query";
+import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-type.query";
 import type { PrtyFloorDto } from "@property-management/shared/types/prty-api.types";
 
 export function BuildingDetailPage() {
@@ -69,6 +72,8 @@ export function BuildingDetailPage() {
     { enabled: buildingId != null },
   );
   const unitsQuery = usePrtyUnits();
+  const unitTypesQ = usePrtyUnitTypes();
+  const generateBuildingLayouts = useGenerateBuildingStarterFloorLayouts();
 
   const deleteBuilding = useDeletePrtyBuilding();
   const deleteFloor = useDeletePrtyFloor();
@@ -79,6 +84,13 @@ export function BuildingDetailPage() {
   }, [floorsQuery.data, buildingId]);
 
   const pagedFloors = floorsPageQuery.data?.data ?? [];
+
+  const floorsNeedingLayout = useMemo(() => {
+    const allUnits = unitsQuery.data ?? [];
+    return floors.filter(
+      (f) => floorNeedsStarterLayout(f) && allUnits.some((u) => u.floorId === f.id),
+    );
+  }, [floors, unitsQuery.data]);
 
   const stats = useMemo(() => {
     const fIds = new Set(
@@ -441,7 +453,33 @@ export function BuildingDetailPage() {
           value="floors"
           className="mt-6 space-y-4 focus-visible:ring-0"
         >
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {floorsNeedingLayout.length > 0 ? (
+              <RequirePermission code={PRTY_PERM.floorUpdate}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={
+                    generateBuildingLayouts.isPending ||
+                    unitTypesQ.isPending ||
+                    unitsQuery.isPending
+                  }
+                  onClick={() => {
+                    void generateBuildingLayouts.mutateAsync({
+                      floors,
+                      units: unitsQuery.data ?? [],
+                      unitTypes: unitTypesQ.data ?? [],
+                      options: { seed: `building-${bid}-${Date.now()}` },
+                    });
+                  }}
+                >
+                  <Sparkles className="size-4" />
+                  {generateBuildingLayouts.isPending
+                    ? "Generating…"
+                    : `Generate floor plans (${floorsNeedingLayout.length})`}
+                </Button>
+              </RequirePermission>
+            ) : null}
             <RequirePermission code={PRTY_PERM.floorCreate}>
               <Button
                 type="button"
@@ -459,6 +497,13 @@ export function BuildingDetailPage() {
             columns={floorColumns}
             rows={pagedFloors}
             getRowKey={(r) => String(r.id)}
+            onRowClick={(r) => {
+              if (r.id == null) return;
+              navigate(
+                `/properties/${String(pid)}/buildings/${String(bid)}/floors/${String(r.id)}`,
+              );
+            }}
+            getRowAriaLabel={(r) => `Open floor ${r.displayName ?? String(r.id)}`}
             pageNumber={floorPage}
             pageSize={floorPageSize}
             totalPages={floorsPageQuery.data?.totalPages ?? 1}

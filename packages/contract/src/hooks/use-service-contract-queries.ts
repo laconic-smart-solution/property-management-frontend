@@ -10,6 +10,7 @@ import type {
   ServiceContractCreateBody,
   ServiceContractDuplicateBody,
   ServiceContractPageRequest,
+  ServiceContractUpdateAdditionalFormBody,
   ServiceContractUpdateBody,
 } from "../types";
 
@@ -123,6 +124,18 @@ export function useUpdateServiceContractMutation(apis: ContractApis) {
   return useMutation({
     mutationFn: (args: { id: number; body: ServiceContractUpdateBody }) =>
       apis.updateContract(args.id, args.body),
+    onSuccess: (_data, variables) => {
+      invalidateAllServiceContractLists(qc);
+      void qc.invalidateQueries({ queryKey: contractQueryKeys.serviceContract(variables.id) });
+    },
+  });
+}
+
+export function useUpdateContractAdditionalFormMutation(apis: ContractApis) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { id: number; body: ServiceContractUpdateAdditionalFormBody }) =>
+      apis.updateContractAdditionalForm(args.id, args.body),
     onSuccess: (_data, variables) => {
       invalidateAllServiceContractLists(qc);
       void qc.invalidateQueries({ queryKey: contractQueryKeys.serviceContract(variables.id) });

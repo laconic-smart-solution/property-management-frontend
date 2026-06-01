@@ -1,18 +1,31 @@
 import type { ReactNode } from "react";
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
 import { cn } from "../../lib/utils";
+import type { RichTextWorkspacePdfPreview } from "../rich-text/RichTextWorkspaceSheet";
+import type { MentionVariable } from "../rich-text/mention/types";
 import { FormControl, FormField, FormItem } from "../ui/form";
 import type { DynamicFormField } from "./dynamic-form-schema";
 import { FormCheckbox } from "./FormCheckbox";
 import { FormFileInput } from "./FormFileInput";
 import { FormRadioGroup } from "./FormRadioGroup";
 import { FormRichText } from "./FormRichText";
+import { FormRichTextWithWorkspace } from "./FormRichTextWithWorkspace";
 import { FormSelect } from "./FormSelect";
 import { FormTextInput } from "./FormTextInput";
 
 export type FormInputRendererProps<T extends FieldValues> = {
   form: UseFormReturn<T>;
   field: DynamicFormField;
+  /** Use full-screen workspace for `textarea` fields (rich HTML). */
+  richTextWorkspace?: boolean;
+  onUploadImage?: (file: File) => Promise<string>;
+  /** When set with `richTextWorkspace`, enables PDF preview in the full-screen workspace. */
+  richTextWorkspacePdfPreview?: RichTextWorkspacePdfPreview;
+  /**
+   * When set with `richTextWorkspace`, typing `@` opens a picker offering these variables.
+   * Selected values are inserted as non-editable chips that the backend resolves at PDF time.
+   */
+  mentionVariables?: MentionVariable[];
   /**
    * Escape hatch for app-specific backend `type` strings before expanding this package.
    * Return non-null to skip built-in rendering.
@@ -35,6 +48,10 @@ export function FormInputRenderer<T extends FieldValues>({
   form,
   field,
   fallbackRender,
+  richTextWorkspace = false,
+  onUploadImage,
+  richTextWorkspacePdfPreview,
+  mentionVariables,
 }: FormInputRendererProps<T>) {
   const custom = fallbackRender?.({ form, field });
   if (custom != null) {
@@ -113,14 +130,28 @@ export function FormInputRenderer<T extends FieldValues>({
       return (
         <div className={cn("space-y-1", field.wrapperClassName)}>
           {hint}
-          <FormRichText
-            form={form}
-            name={name}
-            label={field.label}
-            placeholder={field.placeholder}
-            required={field.required}
-            disabled={field.disabled}
-          />
+          {richTextWorkspace ? (
+            <FormRichTextWithWorkspace
+              form={form}
+              name={name}
+              label={field.label}
+              placeholder={field.placeholder}
+              required={field.required}
+              disabled={field.disabled}
+              onUploadImage={onUploadImage}
+              workspacePdfPreview={richTextWorkspacePdfPreview}
+              mentionVariables={mentionVariables}
+            />
+          ) : (
+            <FormRichText
+              form={form}
+              name={name}
+              label={field.label}
+              placeholder={field.placeholder}
+              required={field.required}
+              disabled={field.disabled}
+            />
+          )}
         </div>
       );
 

@@ -32,10 +32,13 @@ export type FormMoneyInputProps<T extends FieldValues> = Omit<
   description?: ReactNode;
   min?: number;
   allowEmpty?: boolean;
+  /** When true, negative decimals are allowed (e.g. invoice credits). Skips non-negative clamping. */
+  allowNegative?: boolean;
 };
 
 /**
  * Non-negative or empty decimal values for THB / invoice amounts. Stores a number in the form, or `""` when `allowEmpty`.
+ * Pass {@link allowNegative} to permit credits / deductions on invoice lines.
  */
 export function FormMoneyInput<T extends FieldValues>({
   form,
@@ -49,6 +52,7 @@ export function FormMoneyInput<T extends FieldValues>({
   description,
   min = 0,
   allowEmpty = false,
+  allowNegative = false,
   placeholder,
   ...props
 }: FormMoneyInputProps<T>) {
@@ -61,6 +65,7 @@ export function FormMoneyInput<T extends FieldValues>({
           field.value === "" || field.value === undefined || field.value === null
             ? ""
             : String(field.value);
+        const effectiveMin = allowNegative ? undefined : min;
         return (
           <FormItem className={cn(wrapperClassName)}>
             <div className="space-y-1">
@@ -83,6 +88,10 @@ export function FormMoneyInput<T extends FieldValues>({
                   className={cn("rounded-lg border-input pr-14", className)}
                   value={str}
                   onChange={(e) => {
+                    const raw = e.target.value.trim().replace(/,/g, "");
+                    if (allowNegative && (raw === "-" || raw === "-.")) {
+                      return;
+                    }
                     const next = parseDecimalInput(e.target.value);
                     if (next === "" && allowEmpty) {
                       field.onChange("");
@@ -92,8 +101,8 @@ export function FormMoneyInput<T extends FieldValues>({
                       field.onChange(0);
                       return;
                     }
-                    if (Number.isFinite(min) && next < min) {
-                      field.onChange(min);
+                    if (effectiveMin != null && Number.isFinite(effectiveMin) && next < effectiveMin) {
+                      field.onChange(effectiveMin);
                       return;
                     }
                     field.onChange(next);

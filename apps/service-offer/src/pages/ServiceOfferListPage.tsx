@@ -4,6 +4,7 @@ import { Plus, RefreshCw, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
+import { COMPANY_SERVICES_MODULE_LABEL } from "@service-offer/lib/company-services-label";
 import { ServiceOffersPagedTable } from "@service-offer/features/service-offer/components/ServiceOffersPagedTable";
 import { buildServiceOfferListFilter } from "@service-offer/shared/lib/svo-offer-list-filter";
 import {
@@ -52,7 +53,7 @@ export function ServiceOfferListPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
       <PageHeader
-        title="Services"
+        title={COMPANY_SERVICES_MODULE_LABEL}
         description="Create and maintain sellable services, pricing, and agreement templates. Data is stored in the Lily services API."
         actions={
           <Button

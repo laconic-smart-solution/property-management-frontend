@@ -93,7 +93,7 @@ export async function postPermissionsPageable(body: {
 export async function postModulesPageable(body: {
   pageNumber?: number;
   pageSize?: number;
-  filter?: { name?: string };
+  filter?: { name?: string; organizationId?: number };
 }): Promise<{ data: RbacModuleDto[]; meta: PageMeta | null }> {
   const res = await lilyRbacClient.post<LilyApiResponse<RbacModuleDto[]>>(
     "/module/pageable",

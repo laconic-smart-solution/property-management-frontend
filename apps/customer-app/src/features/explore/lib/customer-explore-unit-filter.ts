@@ -9,6 +9,14 @@ export type CustomerExploreUnitsScope = {
 /** Primary explore split: hourly booking vs lease-style rent (see unit `bookable` / `rentable`). */
 export type CustomerExploreListingMode = "book" | "rent";
 
+export function exploreSpaceMatchesListingMode(
+  space: { bookable?: boolean; rentable?: boolean },
+  mode: CustomerExploreListingMode,
+): boolean {
+  if (mode === "rent") return space.rentable === true;
+  return space.bookable === true;
+}
+
 export type CustomerExploreUnitsFilters = {
   search: string;
   countryId: number | "all";
@@ -31,10 +39,8 @@ export function buildCustomerExploreUnitFilter(
   };
   if (filters.listingMode === "rent") {
     f.rentable = true;
-    f.bookable = false;
   } else {
     f.bookable = true;
-    f.rentable = false;
   }
   const q = filters.search.trim();
   if (q) f.keyword = q;

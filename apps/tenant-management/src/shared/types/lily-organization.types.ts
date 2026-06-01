@@ -4,4 +4,8 @@ export type LilyOrganizationDto = {
   updatedAt?: string;
   name?: string;
   code?: string;
+  companyTaxId?: string | null;
+  registeredAddress?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
 };

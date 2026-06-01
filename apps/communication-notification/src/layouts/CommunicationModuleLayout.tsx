@@ -17,7 +17,7 @@ export function CommunicationModuleLayout() {
     hasSomePermission([COMM_PERM.viewChats, COMM_PERM.supportConversationList]);
   return (
     <CommQueryProvider>
-      <div className="flex min-h-[calc(100vh-9.5rem)] min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-6">
         <header className="space-y-1">
           <p className="text-sm text-muted-foreground">Module</p>
           <h1 className="text-2xl font-semibold tracking-tight">
