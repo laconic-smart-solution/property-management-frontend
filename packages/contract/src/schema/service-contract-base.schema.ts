@@ -54,6 +54,12 @@ const serviceContractCoreSchema = z.object({
       z.coerce.number().int().positive().optional(),
     ),
     contractStartDate: z.string().min(1, "Start date is required"),
+    contractTermMonths: z.coerce
+      .number()
+      .int()
+      .refine((n) => (n === 1 || n === 3 || n === 6 || n === 12), {
+        message: "Select contract term",
+      }),
     contractEndDate: z.string().min(1, "End date is required"),
     invoiceDueDayOfMonth: z.preprocess(
       (val) => (val === "" || val == null ? undefined : val),

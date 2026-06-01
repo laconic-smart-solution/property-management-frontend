@@ -68,6 +68,8 @@ export const customerKeys = {
       [...customerKeys.invoices.all(), "maintenance-ticket", ticketId] as const,
     minePage: (cursor: string) => [...customerKeys.invoices.all(), "mine-page", cursor] as const,
     mineDetail: (invoiceId: number) => [...customerKeys.invoices.all(), "mine-detail", invoiceId] as const,
+    enrichment: (entityType: string, entityId: number) =>
+      [...customerKeys.invoices.all(), "enrichment", entityType, entityId] as const,
   },
 
   assistant: {

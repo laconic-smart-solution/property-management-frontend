@@ -6,6 +6,7 @@ import {
   useFrmFormQuery,
   useServiceContractQuery,
   useUpdateServiceContractMutation,
+  serviceContractTermLabel,
   type FrmInputDto,
   type ServiceContractDto,
   type ServiceContractPaymentTerm,
@@ -175,6 +176,10 @@ function contractTermsLines(c: ServiceContractDto): { label: string; value: stri
   const lines: { label: string; value: string }[] = [
     { label: "Contract id", value: `#${c.id}` },
     { label: "Period", value: `${c.contractStartDate} → ${c.contractEndDate}` },
+    {
+      label: "Contract term",
+      value: serviceContractTermLabel(c.contractTermMonths),
+    },
     { label: "Payment due day", value: paymentDueDayLabel(c) },
     { label: "Billing cycle", value: String(c.billingCycle) },
     {

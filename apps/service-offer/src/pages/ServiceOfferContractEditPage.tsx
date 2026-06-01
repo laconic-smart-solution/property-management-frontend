@@ -6,6 +6,9 @@ import {
   getFrmFormRevisionKey,
   MaintenanceRequestFeeTypeCombobox,
   ContractPaymentTermsSection,
+  ContractTermDateFields,
+  inferServiceContractTermMonths,
+  isServiceContractTermMonths,
   serviceContractBaseSchema,
   SERVICE_CONTRACT_BILLING_CYCLES,
   useContractPaymentTermsPrefill,
@@ -157,6 +160,7 @@ function toUpdateContractBody(
     ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
+    contractTermMonths: v.contractTermMonths,
     ...(v.billingCycle !== "CUSTOM"
       ? { invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth) }
       : {}),
@@ -212,6 +216,7 @@ export function ServiceOfferContractEditPage() {
       entityType: undefined,
       entityId: undefined,
       contractStartDate: "",
+      contractTermMonths: 12,
       contractEndDate: "",
       invoiceDueDayOfMonth: 1,
       renew: true,
@@ -441,6 +446,15 @@ export function ServiceOfferContractEditPage() {
         ownerFeePercentage: Number(row.ownerFeePercentage ?? 0),
       }));
 
+    const resolvedTermMonths =
+      contractQ.data.contractTermMonths != null &&
+      isServiceContractTermMonths(contractQ.data.contractTermMonths)
+        ? contractQ.data.contractTermMonths
+        : inferServiceContractTermMonths(
+            contractQ.data.contractStartDate,
+            contractQ.data.contractEndDate,
+          ) ?? 12;
+
     reset({
       ...buildDefaults(),
       ...dynamicDefaults,
@@ -450,6 +464,7 @@ export function ServiceOfferContractEditPage() {
       entityId: parsedEntityId,
       contractStartDate: contractQ.data.contractStartDate ?? "",
       contractEndDate: contractQ.data.contractEndDate ?? "",
+      contractTermMonths: resolvedTermMonths,
       invoiceDueDayOfMonth:
         contractQ.data.invoiceDueDayOfMonth ??
         dayFromLegacyInvoiceDueDate(contractQ.data.invoiceDueDate) ??
@@ -753,8 +768,7 @@ export function ServiceOfferContractEditPage() {
                 className="sm:col-span-2"
               />
             ) : null}
-            <FormTextInput form={form} name="contractStartDate" label="Start date" type="date" required />
-            <FormTextInput form={form} name="contractEndDate" label="End date" type="date" required />
+            <ContractTermDateFields form={form} />
             {billingCycleWatch !== "CUSTOM" ? (
               <FormTextInput
                 form={form}

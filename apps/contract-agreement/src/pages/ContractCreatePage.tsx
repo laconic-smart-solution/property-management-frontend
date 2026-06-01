@@ -2,6 +2,7 @@ import {
   additionalFormDefaultValues,
   buildContractMentionVariables,
   createContractApis,
+  ContractTermDateFields,
   DynamicAdditionalFormSection,
   MaintenanceRequestFeeTypeCombobox,
   SERVICE_CONTRACT_BILLING_CYCLES,
@@ -63,6 +64,7 @@ const STEP1_FIELD_NAMES: (keyof ServiceContractBaseFormValues)[] = [
   "serviceIds",
   "billingCycle",
   "contractStartDate",
+  "contractTermMonths",
   "contractEndDate",
   "invoiceDueDayOfMonth",
   "cancellationNoticePeriod",
@@ -89,6 +91,7 @@ function toCreateContractBody(
     ...(hasEntity ? { entityType: v.entityType, entityId: v.entityId } : {}),
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
+    contractTermMonths: v.contractTermMonths,
     ...(v.billingCycle !== "CUSTOM"
       ? { invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth) }
       : {}),
@@ -214,6 +217,7 @@ export function ContractCreatePage() {
       entityType: undefined,
       entityId: undefined,
       contractStartDate: "",
+      contractTermMonths: 12,
       contractEndDate: "",
       invoiceDueDayOfMonth: 1,
       renew: true,
@@ -687,20 +691,7 @@ export function ContractCreatePage() {
               </div>
             ) : null}
 
-            <FormTextInput
-              form={form}
-              name="contractStartDate"
-              label="Start date"
-              type="date"
-              required
-            />
-            <FormTextInput
-              form={form}
-              name="contractEndDate"
-              label="End date"
-              type="date"
-              required
-            />
+            <ContractTermDateFields form={form} />
             {billingCycleWatch !== "CUSTOM" ? (
               <FormTextInput
                 form={form}

@@ -1,15 +1,26 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Receipt,
   ExternalLink,
   Upload,
 } from "lucide-react";
-import { Button, cn, Skeleton, showToast } from "@repo/ui";
+import { Button, cn, Skeleton, showToast, Tabs, TabsList, TabsTrigger } from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
 import { CustomerManualPaymentDialog } from "@customer-app/features/invoices/components/CustomerManualPaymentDialog";
+import { CustomerInvoiceListItemPrimary } from "@customer-app/features/invoices/components/CustomerInvoiceListItemPrimary";
+import { useInvoiceListEnrichment } from "@customer-app/features/invoices/hooks/use-invoice-list-enrichment";
+import { invoiceDisplayLabel } from "@customer-app/features/invoices/lib/invoice-list-labels";
+import {
+  CUSTOMER_INVOICE_LIST_TABS,
+  customerInvoiceListTabEmptyMessage,
+  customerInvoiceListTabEntityType,
+  invoiceMatchesServicesTab,
+  parseCustomerInvoiceListTab,
+  type CustomerInvoiceListTab,
+} from "@customer-app/features/invoices/lib/invoice-list-tabs";
 import {
   useCheckoutMyInvoice,
   useCustomerInvoicesPage,
@@ -31,24 +42,35 @@ function formatBaht(amount: number): string {
 
 export function CustomerInvoiceListPage() {
   const { orgHref } = useCustomerOrganization();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = parseCustomerInvoiceListTab(searchParams.get("tab"));
   const [page, setPage] = useState(1);
-  const [entityFilter, setEntityFilter] = useState<
-    undefined | "MAINTENANCE_TICKET"
-  >();
   const pageSize = 20;
+
+  const entityTypeFilter = customerInvoiceListTabEntityType(activeTab);
 
   const listQuery = useCustomerInvoicesPage({
     pageNumber: page,
     pageSize,
-    entityTypeFilter: entityFilter,
+    entityTypeFilter,
   });
 
   const checkoutMutation = useCheckoutMyInvoice();
   const [manualPayInvoice, setManualPayInvoice] =
     useState<CustomerTaxInvoiceListItem | null>(null);
 
-  const rows = listQuery.data?.data ?? [];
+  const rawRows = listQuery.data?.data ?? [];
+  const rows = useMemo(() => {
+    if (activeTab !== "services") return rawRows;
+    return rawRows.filter((row) => invoiceMatchesServicesTab(row.sourceEntityType));
+  }, [activeTab, rawRows]);
   const totalPages = Math.max(1, listQuery.data?.totalPages ?? 1);
+  const { labelsForRow } = useInvoiceListEnrichment(rows);
+
+  const setTab = (tab: CustomerInvoiceListTab) => {
+    setPage(1);
+    setSearchParams(tab === "all" ? {} : { tab }, { replace: true });
+  };
 
   async function payNow(inv: CustomerTaxInvoiceListItem) {
     try {
@@ -83,36 +105,29 @@ export function CustomerInvoiceListPage() {
             Invoices
           </h1>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            Tax invoices for your bookings and maintenance. Pay online when unpaid.
+            Tax invoices for bookings, rentals, service agreements, and maintenance.
           </p>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-2">
-        <Button
-          type="button"
-          size="sm"
-          variant={entityFilter === undefined ? "default" : "ghost"}
-          onClick={() => {
-            setEntityFilter(undefined);
-            setPage(1);
-          }}
-        >
-          All
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={entityFilter === "MAINTENANCE_TICKET" ? "default" : "ghost"}
-          onClick={() => {
-            setEntityFilter("MAINTENANCE_TICKET");
-            setPage(1);
-          }}
-        >
-          Maintenance
-        </Button>
-      </div>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => setTab(parseCustomerInvoiceListTab(value))}
+        className="space-y-4"
+      >
+        <TabsList className="flex h-auto w-full max-w-3xl flex-wrap gap-1 rounded-xl bg-muted/50 p-1">
+          {CUSTOMER_INVOICE_LIST_TABS.map((tab) => (
+            <TabsTrigger
+              key={tab.value}
+              value={tab.value}
+              className="flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm sm:flex-none data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+            >
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
 
+        <div className="space-y-4">
       <div className="overflow-hidden rounded-2xl border border-border bg-card">
         {listQuery.isPending ? (
           <div className="space-y-2 p-4">
@@ -126,35 +141,19 @@ export function CustomerInvoiceListPage() {
           </p>
         ) : rows.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">
-            No invoices yet.
+            {customerInvoiceListTabEmptyMessage(activeTab)}
           </p>
         ) : (
           <ul className="divide-y divide-border">
-            {rows.map((row) => (
+            {rows.map((row) => {
+              const labels = labelsForRow(row);
+              return (
               <li key={row.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
-                <div className="min-w-0 flex-1">
-                  <Link
-                    to={orgHref(`invoices/${row.id}`)}
-                    className="font-medium text-foreground underline-offset-2 hover:underline"
-                  >
-                    {row.invoiceNumber || `Invoice #${row.id}`}
-                  </Link>
-                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <span>
-                      {row.documentDate
-                        ? new Date(row.documentDate).toLocaleDateString()
-                        : "—"}
-                    </span>
-                    {row.bookingReference ? (
-                      <span>Ref · {row.bookingReference}</span>
-                    ) : null}
-                    {row.sourceEntityType ? (
-                      <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide">
-                        {row.sourceEntityType.replace(/_/g, " ")}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
+                <CustomerInvoiceListItemPrimary
+                  row={row}
+                  labels={labels}
+                  detailHref={orgHref(`invoices/${row.id}`)}
+                />
                 <div className="flex flex-wrap items-center gap-3">
                   <span
                     className={cn(
@@ -194,23 +193,11 @@ export function CustomerInvoiceListPage() {
                   ) : null}
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </div>
-
-      <CustomerManualPaymentDialog
-        open={manualPayInvoice != null}
-        onOpenChange={(open) => {
-          if (!open) setManualPayInvoice(null);
-        }}
-        invoiceId={manualPayInvoice?.id ?? null}
-        invoiceLabel={
-          manualPayInvoice?.invoiceNumber?.trim() ||
-          (manualPayInvoice ? `Invoice #${manualPayInvoice.id}` : undefined)
-        }
-        onSuccess={() => setManualPayInvoice(null)}
-      />
 
       {totalPages > 1 ? (
         <div className="flex items-center justify-center gap-3">
@@ -237,6 +224,23 @@ export function CustomerInvoiceListPage() {
           </Button>
         </div>
       ) : null}
+        </div>
+      </Tabs>
+
+      <CustomerManualPaymentDialog
+        open={manualPayInvoice != null}
+        onOpenChange={(open) => {
+          if (!open) setManualPayInvoice(null);
+        }}
+        invoiceId={manualPayInvoice?.id ?? null}
+        invoiceLabel={
+          manualPayInvoice
+            ? invoiceDisplayLabel(labelsForRow(manualPayInvoice))
+            : undefined
+        }
+        onSuccess={() => setManualPayInvoice(null)}
+      />
+
     </div>
   );
 }
