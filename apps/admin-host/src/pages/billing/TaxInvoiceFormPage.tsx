@@ -433,6 +433,7 @@ export function TaxInvoiceFormPage({
     control,
     name: "discountPercentage",
   });
+  const vatEnabledWatch = useWatch({ control, name: "vatEnabled" });
   const vatWatch = useWatch({ control, name: "vatPercent" });
   const sellerLogoFile = useWatch({ control, name: "seller.logoFile" });
   const sellerStampFile = useWatch({ control, name: "seller.stampFile" });
@@ -609,6 +610,7 @@ export function TaxInvoiceFormPage({
       discount: Number(discountWatch) || 0,
       discountKind,
       discountPercentage: Number(discountPercentageWatch) || 0,
+      vatEnabled: vatEnabledWatch === "yes" ? "yes" : "no",
       vatPercent: safeVat,
     });
     if (discountKind === "percent") {
@@ -634,6 +636,7 @@ export function TaxInvoiceFormPage({
     getValues,
     itemsWatch,
     setValue,
+    vatEnabledWatch,
     vatWatch,
   ]);
 
@@ -1794,16 +1797,28 @@ export function TaxInvoiceFormPage({
                           )}
                           <FormSelect
                             form={form}
-                            name="vatPercent"
-                            label="VAT %"
-                            valueType="number"
+                            name="vatEnabled"
+                            label="Apply VAT"
                             options={[
-                              { value: "0", label: "0%" },
-                              { value: "7", label: "7% (Thailand standard)" },
-                              { value: "10", label: "10%" },
+                              { value: "yes", label: "Yes" },
+                              { value: "no", label: "No" },
                             ]}
-                            placeholder="Select VAT rate"
+                            placeholder="Select"
                           />
+                          {vatEnabledWatch === "yes" ? (
+                            <FormSelect
+                              form={form}
+                              name="vatPercent"
+                              label="VAT %"
+                              valueType="number"
+                              options={[
+                                { value: "0", label: "0%" },
+                                { value: "7", label: "7% (Thailand standard)" },
+                                { value: "10", label: "10%" },
+                              ]}
+                              placeholder="Select VAT rate"
+                            />
+                          ) : null}
                         </div>
                       </section>
 
@@ -1856,14 +1871,16 @@ export function TaxInvoiceFormPage({
                               {formatThb(Number(beforeVatW) || 0)}
                             </span>
                           </div>
-                          <div className="flex justify-between gap-4">
-                            <span className="text-stone-600">
-                              VAT ({Number(vatWatch) || 0}%)
-                            </span>
-                            <span className="font-mono font-medium tabular-nums text-stone-900">
-                              {formatThb(Number(vatAmountW) || 0)}
-                            </span>
-                          </div>
+                          {vatEnabledWatch === "yes" ? (
+                            <div className="flex justify-between gap-4">
+                              <span className="text-stone-600">
+                                VAT ({Number(vatWatch) || 0}%)
+                              </span>
+                              <span className="font-mono font-medium tabular-nums text-stone-900">
+                                {formatThb(Number(vatAmountW) || 0)}
+                              </span>
+                            </div>
+                          ) : null}
                           <div className="flex justify-between gap-4 border-t border-stone-200 pt-3 text-base font-semibold text-stone-900">
                             <span>Grand total</span>
                             <span className="font-mono tabular-nums">
