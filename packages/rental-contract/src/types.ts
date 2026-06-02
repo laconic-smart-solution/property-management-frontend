@@ -56,12 +56,14 @@ export type RentalContractDto = {
   entityId?: number | null;
   contractStartDate: string;
   contractEndDate: string;
+  contractTermMonths?: number | null;
   invoiceDueDayOfMonth?: number | null;
   invoiceDueDate?: string | null;
   renew: boolean;
   billingCycle: RentalContractBillingCycle | string;
   cancellationNoticePeriod: number;
   agreedPaymentAmountThb?: number | null;
+  securityDepositThb?: number | null;
   additionalFormId: number | null;
   additionalFormValues?: RentalContractAdditionalFormValueDto[];
   maintenanceRequestFees?: RentalContractMaintenanceRequestFeeDto[];
@@ -94,12 +96,14 @@ export type RentalContractCreateBody = {
   entityId?: number | null;
   contractStartDate: string;
   contractEndDate: string;
+  contractTermMonths?: number | null;
   invoiceDueDayOfMonth?: number | null;
   invoiceDueDate?: string | null;
   renew: boolean;
   billingCycle: RentalContractBillingCycle | string;
   cancellationNoticePeriod: number;
   agreedPaymentAmountThb: number;
+  securityDepositThb?: number | null;
   additionalFormId?: number | null;
   submittedByUserId?: number;
   additionalFormValues?: Array<{

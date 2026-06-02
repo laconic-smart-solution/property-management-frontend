@@ -29,6 +29,10 @@ import { CustomerDrawer } from "@tenant-management/features/customer/components/
 import { cn } from "@tenant-management/lib/cn";
 import { parseRouteId } from "@tenant-management/lib/parse-route-id";
 import {
+  displayNameFromLilyUser,
+  isCompanyLilyUser,
+} from "@tenant-management/shared/lib/lily-user-company";
+import {
   useDeleteTnntCustomer,
   useTnntCustomer,
 } from "@tenant-management/shared/queries/tnnt-customer.query";
@@ -62,6 +66,9 @@ function formatOptional(value: string | null | undefined): string {
 }
 
 function fullPersonName(c: TnntCustomerDto): string {
+  if (isCompanyLilyUser({ lastName: c.userLastName }) || c.customerType === "CORPORATE") {
+    return c.companyName?.trim() || c.userFirstName?.trim() || "";
+  }
   const first = c.userFirstName?.trim() ?? "";
   const last = c.userLastName?.trim() ?? "";
   return [first, last].filter(Boolean).join(" ").trim();
@@ -69,19 +76,20 @@ function fullPersonName(c: TnntCustomerDto): string {
 
 /** Primary label for the person in the Lily directory */
 function displayTitleForCustomer(c: TnntCustomerDto, id: number): string {
-  const person = fullPersonName(c);
-  if (person) return person;
-  return (
-    c.username?.trim() ||
-    c.userEmail?.trim() ||
-    c.companyName?.trim() ||
-    `User #${id}`
-  );
+  const fromUser = displayNameFromLilyUser({
+    firstName: c.userFirstName,
+    lastName: c.userLastName,
+    username: c.username,
+    email: c.userEmail,
+    id: c.userId ?? id,
+  });
+  if (fromUser) return fromUser;
+  return c.companyName?.trim() || `User #${id}`;
 }
 
 function customerTypeLabel(t?: CustomerTypeDto): string {
   if (t === "INDIVIDUAL") return "Individual";
-  if (t === "CORPORATE") return "Corporate";
+  if (t === "CORPORATE") return "Company";
   return "—";
 }
 

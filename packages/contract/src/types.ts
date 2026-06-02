@@ -149,6 +149,7 @@ export type ServiceContractDto = {
   paymentTerms?: ServiceContractPaymentTerm[];
   /** When set, recurring billing uses this amount instead of summing catalog standard prices. */
   agreedPaymentAmountThb?: number | null;
+  securityDepositThb?: number | null;
   organizationId?: number | null;
 };
 
@@ -208,6 +209,7 @@ export type ServiceContractCreateBody = {
   paymentTerms?: ServiceContractPaymentTerm[];
   /** Negotiated recurring amount (THB) when catalog prices are zero or overridden. */
   agreedPaymentAmountThb?: number | null;
+  securityDepositThb?: number | null;
 };
 
 export type ServiceContractUpdateBody = Partial<ServiceContractCreateBody>;

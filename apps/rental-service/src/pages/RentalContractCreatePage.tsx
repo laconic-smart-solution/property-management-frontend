@@ -2,8 +2,10 @@ import {
   additionalFormDefaultValues,
   asContractApisForFrm,
   buildContractMentionVariables,
+  ContractTermDateFields,
   createRentalContractApis,
   DynamicAdditionalFormSection,
+  parseAgreedPaymentAmountThb,
   RENTAL_CONTRACT_BILLING_CYCLES,
   RENTAL_CONTRACT_PROPERTY_ENTITY_TYPES,
   rentalContractBaseSchema,
@@ -80,11 +82,15 @@ function toCreateBody(
     entityId: v.entityId,
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
+    contractTermMonths: v.contractTermMonths,
     invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth),
     renew: false,
     billingCycle: v.billingCycle,
     cancellationNoticePeriod: v.cancellationNoticePeriod,
     agreedPaymentAmountThb: Number(v.agreedPaymentAmountThb),
+    ...(parseAgreedPaymentAmountThb(v.securityDepositThb) != null
+      ? { securityDepositThb: parseAgreedPaymentAmountThb(v.securityDepositThb) }
+      : {}),
     additionalFormId: v.additionalFormId ?? null,
     submittedByUserId,
     additionalFormValues,
@@ -138,10 +144,12 @@ const STEP1_FIELDS: (keyof RentalContractBaseFormValues)[] = [
   "entityId",
   "billingCycle",
   "contractStartDate",
+  "contractTermMonths",
   "contractEndDate",
   "invoiceDueDayOfMonth",
   "cancellationNoticePeriod",
   "agreedPaymentAmountThb",
+  "securityDepositThb",
 ];
 
 export function RentalContractCreatePage() {
@@ -175,12 +183,14 @@ export function RentalContractCreatePage() {
       entityId: presetEntityId ?? 0,
       contractStartDate: "",
       contractEndDate: "",
+      contractTermMonths: 12,
       invoiceDueDayOfMonth: 1,
       billingCycle: "MONTHLY",
       cancellationNoticePeriod: 30,
       additionalFormId: null,
       maintenanceRequestFees: [],
       agreedPaymentAmountThb: 0,
+      securityDepositThb: undefined,
       ...additionalFormDefaultValues(null),
     }),
     [presetCustomerUserId, presetEntityType, presetEntityId],
@@ -561,8 +571,7 @@ export function RentalContractCreatePage() {
               max={31}
               placeholder="e.g. 15"
             />
-            <FormTextInput form={form} name="contractStartDate" label="Start date" type="date" required />
-            <FormTextInput form={form} name="contractEndDate" label="End date" type="date" required />
+            <ContractTermDateFields form={form as never} />
             <FormTextInput
               form={form}
               name="cancellationNoticePeriod"
@@ -576,6 +585,12 @@ export function RentalContractCreatePage() {
               name="agreedPaymentAmountThb"
               label="Agreed rent amount (THB)"
               required
+            />
+            <FormMoneyInput
+              form={form}
+              name="securityDepositThb"
+              label="Security deposit (THB)"
+              allowEmpty
             />
 
             <MaintenanceRequestFeesSection form={form} apis={apis} />

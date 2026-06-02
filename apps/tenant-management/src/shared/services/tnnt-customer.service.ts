@@ -1,4 +1,9 @@
 import { tnntClient } from "@tenant-management/shared/api/tnnt-client";
+import {
+  customerTypeFromLilyUser,
+  displayNameFromLilyUser,
+  isCompanyLilyUser,
+} from "@tenant-management/shared/lib/lily-user-company";
 import { toTnntPageResult } from "@tenant-management/shared/lib/tnnt-page.utils";
 import { lilyUserService } from "@tenant-management/shared/services/lily-user.service";
 import type { LilyUserDto, LilyUserFilter } from "@tenant-management/shared/types/lily-user.types";
@@ -12,9 +17,8 @@ import type {
 } from "@tenant-management/shared/types/tnnt-api.types";
 
 function toTenantCustomerDto(user: LilyUserDto): TnntCustomerDto {
-  const first = user.firstName?.trim() ?? "";
-  const last = user.lastName?.trim() ?? "";
-  const fullName = [first, last].filter(Boolean).join(" ").trim();
+  const isCorporate = isCompanyLilyUser(user);
+  const displayName = displayNameFromLilyUser(user);
 
   return {
     id: user.id,
@@ -24,12 +28,12 @@ function toTenantCustomerDto(user: LilyUserDto): TnntCustomerDto {
     userAccountId: user.id,
     userEmail: user.email,
     userFirstName: user.firstName,
-    userLastName: user.lastName,
+    userLastName: isCorporate ? undefined : user.lastName,
     username: user.username,
     roleId: user.roleId,
     roleName: user.roleName,
-    companyName: fullName || user.username || user.email || `User #${user.id}`,
-    customerType: "INDIVIDUAL",
+    companyName: displayName,
+    customerType: customerTypeFromLilyUser(user),
     status: "ACTIVE",
     preferredLanguage: "EN",
   };

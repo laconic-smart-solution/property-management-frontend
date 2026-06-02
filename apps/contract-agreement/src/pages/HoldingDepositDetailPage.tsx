@@ -18,6 +18,7 @@ import {
 import type {
   HoldingDepositApplyOnSign,
   HoldingDepositLedgerEntryDto,
+  HoldingDepositLinkedContractSummaryDto,
   HoldingDepositPaymentMethod,
 } from "@contract-agreement/shared/types/holding-deposit.types";
 import {
@@ -50,6 +51,39 @@ function DetailItem({ label, value }: { label: string; value?: string | number |
     <p>
       <span className="text-muted-foreground">{label}:</span> {fmtValue(value)}
     </p>
+  );
+}
+
+function fmtMoney(v?: number | null) {
+  if (v == null || !Number.isFinite(Number(v))) return "—";
+  return `${Number(v).toLocaleString()} THB`;
+}
+
+function LinkedContractCard({
+  title,
+  contract,
+  detailPath,
+}: {
+  title: string;
+  contract: HoldingDepositLinkedContractSummaryDto;
+  detailPath: string;
+}) {
+  return (
+    <div className="rounded-lg border border-stone-200 p-3 text-sm">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="font-medium">{title} #{contract.id}</p>
+        <Link to={detailPath} className="text-xs font-medium text-primary hover:underline">
+          View contract
+        </Link>
+      </div>
+      <p className="text-muted-foreground mt-1">
+        Period: {fmtDate(contract.contractStartDate)} → {fmtDate(contract.contractEndDate)}
+      </p>
+      <p className="text-muted-foreground">
+        Billing: {fmtValue(contract.billingCycle)} · Agreed: {fmtMoney(contract.agreedPaymentAmountThb)}
+        {contract.securityDepositThb != null ? ` · Deposit: ${fmtMoney(contract.securityDepositThb)}` : ""}
+      </p>
+    </div>
   );
 }
 
@@ -217,6 +251,16 @@ export function HoldingDepositDetailPage() {
     return Array.isArray(rows) ? rows.filter((r): r is HoldingDepositLedgerEntryDto => r != null) : [];
   }, [agreement?.ledgerEntries]);
 
+  const linkedServiceContracts = useMemo(
+    () => (agreement?.linkedServiceContracts ?? []).filter((c) => c?.id != null),
+    [agreement?.linkedServiceContracts],
+  );
+  const linkedRentalContracts = useMemo(
+    () => (agreement?.linkedRentalContracts ?? []).filter((c) => c?.id != null),
+    [agreement?.linkedRentalContracts],
+  );
+  const hasLinkedContracts = linkedServiceContracts.length > 0 || linkedRentalContracts.length > 0;
+
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
       <PageHeader
@@ -321,6 +365,33 @@ export function HoldingDepositDetailPage() {
               </div>
             ) : null}
           </section>
+
+          {hasLinkedContracts ? (
+            <section className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
+              <h2 className="text-base font-semibold">Linked contracts</h2>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Service or rental contracts created from this holding deposit agreement.
+              </p>
+              <div className="mt-3 space-y-2">
+                {linkedServiceContracts.map((contract) => (
+                  <LinkedContractCard
+                    key={`service-${contract.id}`}
+                    title="Service contract"
+                    contract={contract}
+                    detailPath={`/contracts/${contract.id}`}
+                  />
+                ))}
+                {linkedRentalContracts.map((contract) => (
+                  <LinkedContractCard
+                    key={`rental-${contract.id}`}
+                    title="Rental contract"
+                    contract={contract}
+                    detailPath={`/rental-service/${contract.id}`}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
 
           <section className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
             <h2 className="text-base font-semibold">Money movement</h2>

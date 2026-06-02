@@ -69,6 +69,7 @@ const STEP1_FIELD_NAMES: (keyof ServiceContractBaseFormValues)[] = [
   "invoiceDueDayOfMonth",
   "cancellationNoticePeriod",
   "agreedPaymentAmountThb",
+  "securityDepositThb",
   "renew",
 ];
 
@@ -118,6 +119,9 @@ function toCreateContractBody(
           }))
         : [],
     ...(agreed != null ? { agreedPaymentAmountThb: agreed } : {}),
+    ...(parseAgreedPaymentAmountThb(v.securityDepositThb) != null
+      ? { securityDepositThb: parseAgreedPaymentAmountThb(v.securityDepositThb) }
+      : {}),
   };
 }
 
@@ -227,6 +231,7 @@ export function ContractCreatePage() {
       maintenanceRequestFees: [],
       paymentTerms: [],
       agreedPaymentAmountThb: undefined,
+      securityDepositThb: undefined,
       ...additionalFormDefaultValues(null),
     }),
     [],
@@ -722,6 +727,12 @@ export function ContractCreatePage() {
               form={form}
               name="agreedPaymentAmountThb"
               label="Agreed payment amount"
+              allowEmpty
+            />
+            <FormMoneyInput
+              form={form}
+              name="securityDepositThb"
+              label="Security deposit"
               allowEmpty
             />
 

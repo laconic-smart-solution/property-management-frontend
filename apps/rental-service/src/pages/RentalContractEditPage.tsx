@@ -2,9 +2,13 @@ import {
   additionalFormDefaultValues,
   asContractApisForFrm,
   buildContractMentionVariables,
+  ContractTermDateFields,
   createRentalContractApis,
   DynamicAdditionalFormSection,
   getFrmFormRevisionKey,
+  inferServiceContractTermMonths,
+  isServiceContractTermMonths,
+  parseAgreedPaymentAmountThb,
   RENTAL_CONTRACT_BILLING_CYCLES,
   RENTAL_CONTRACT_PROPERTY_ENTITY_TYPES,
   rentalContractBaseSchema,
@@ -108,11 +112,15 @@ function toUpdateBody(
     entityId: v.entityId,
     contractStartDate: v.contractStartDate,
     contractEndDate: v.contractEndDate,
+    contractTermMonths: v.contractTermMonths,
     invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth),
     renew: false,
     billingCycle: v.billingCycle,
     cancellationNoticePeriod: v.cancellationNoticePeriod,
     agreedPaymentAmountThb: Number(v.agreedPaymentAmountThb),
+    ...(parseAgreedPaymentAmountThb(v.securityDepositThb) != null
+      ? { securityDepositThb: parseAgreedPaymentAmountThb(v.securityDepositThb) }
+      : {}),
     additionalFormId: v.additionalFormId ?? null,
     submittedByUserId,
     additionalFormValues,
@@ -144,12 +152,14 @@ export function RentalContractEditPage() {
       entityId: 0,
       contractStartDate: "",
       contractEndDate: "",
+      contractTermMonths: 12,
       invoiceDueDayOfMonth: 1,
       billingCycle: "MONTHLY",
       cancellationNoticePeriod: 30,
       additionalFormId: null,
       maintenanceRequestFees: [],
       agreedPaymentAmountThb: 0,
+      securityDepositThb: undefined,
       ...additionalFormDefaultValues(null),
     },
     resolver: zodResolver(rentalContractBaseSchema) as unknown as Resolver<RentalContractBaseFormValues>,
@@ -174,12 +184,17 @@ export function RentalContractEditPage() {
     if (!c || seededRef.current) return;
     seededRef.current = true;
     const entityType = isPropertyEntityType(c.entityType?.toUpperCase()) ? c.entityType.toUpperCase() as RentalContractPropertyEntityType : "UNIT";
+    const resolvedTermMonths =
+      c.contractTermMonths != null && isServiceContractTermMonths(c.contractTermMonths)
+        ? c.contractTermMonths
+        : inferServiceContractTermMonths(c.contractStartDate, c.contractEndDate) ?? 12;
     reset({
       customerUserId: c.customerUserId,
       entityType,
       entityId: c.entityId ?? 0,
       contractStartDate: c.contractStartDate,
       contractEndDate: c.contractEndDate,
+      contractTermMonths: resolvedTermMonths,
       invoiceDueDayOfMonth: c.invoiceDueDayOfMonth ?? dayFromLegacyInvoiceDueDate(c.invoiceDueDate) ?? 1,
       billingCycle: (RENTAL_CONTRACT_BILLING_CYCLES as readonly string[]).includes(String(c.billingCycle))
         ? (c.billingCycle as RentalContractBaseFormValues["billingCycle"])
@@ -187,6 +202,10 @@ export function RentalContractEditPage() {
       cancellationNoticePeriod: c.cancellationNoticePeriod,
       additionalFormId: c.additionalFormId,
       agreedPaymentAmountThb: Number(c.agreedPaymentAmountThb ?? 0),
+      securityDepositThb:
+        c.securityDepositThb != null && Number.isFinite(Number(c.securityDepositThb))
+          ? Number(c.securityDepositThb)
+          : undefined,
       maintenanceRequestFees: (c.maintenanceRequestFees ?? []).map((row) => ({
         feeTypeId: Number(row.feeTypeId ?? 0),
         customerFeePercentage: Number(row.customerFeePercentage ?? 0),
@@ -375,10 +394,10 @@ export function RentalContractEditPage() {
               max={31}
               placeholder="e.g. 15"
             />
-            <FormTextInput form={form} name="contractStartDate" label="Start date" type="date" required />
-            <FormTextInput form={form} name="contractEndDate" label="End date" type="date" required />
+            <ContractTermDateFields form={form as never} />
             <FormTextInput form={form} name="cancellationNoticePeriod" label="Cancellation notice (days)" type="number" required min={0} />
             <FormMoneyInput form={form} name="agreedPaymentAmountThb" label="Agreed rent amount (THB)" required />
+            <FormMoneyInput form={form} name="securityDepositThb" label="Security deposit (THB)" allowEmpty />
 
             <MaintenanceRequestFeesSection form={form} apis={apis} />
 

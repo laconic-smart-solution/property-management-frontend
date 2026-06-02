@@ -165,6 +165,14 @@ function formatAgreedPaymentAmountDisplay(c: ServiceContractDto): string {
   return `${thb.format(n)}${cycleNote}`;
 }
 
+function formatSecurityDepositDisplay(c: ServiceContractDto): string {
+  const raw = c.securityDepositThb;
+  if (raw == null) return "—";
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return "—";
+  return thb.format(n);
+}
+
 function humanizeBillingCycleForTerms(raw: string): string {
   return raw
     .replace(/_/g, " ")
@@ -185,6 +193,10 @@ function contractTermsLines(c: ServiceContractDto): { label: string; value: stri
     {
       label: "Agreed payment amount",
       value: formatAgreedPaymentAmountDisplay(c),
+    },
+    {
+      label: "Security deposit",
+      value: formatSecurityDepositDisplay(c),
     },
     { label: "Renewable", value: c.renew ? "Yes" : "No" },
     {

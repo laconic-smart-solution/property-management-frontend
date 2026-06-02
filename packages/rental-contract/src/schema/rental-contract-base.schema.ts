@@ -30,6 +30,12 @@ const rentalContractCoreSchema = z.object({
     .int()
     .positive("Select a property entity"),
   contractStartDate: z.string().min(1, "Start date is required"),
+  contractTermMonths: z.coerce
+    .number()
+    .int()
+    .refine((n) => n === 1 || n === 3 || n === 6 || n === 12, {
+      message: "Select contract term",
+    }),
   contractEndDate: z.string().min(1, "End date is required"),
   invoiceDueDayOfMonth: z.coerce.number().int().min(1).max(31),
   billingCycle: z.enum(RENTAL_CONTRACT_BILLING_CYCLES),
@@ -56,6 +62,10 @@ const rentalContractCoreSchema = z.object({
   agreedPaymentAmountThb: z.coerce
     .number()
     .min(0.0001, "Agreed payment must be positive (THB)"),
+  securityDepositThb: z.preprocess(
+    (val) => (val === "" || val == null ? undefined : val),
+    z.number().min(0, "Must be zero or greater").optional(),
+  ),
 });
 
 /**

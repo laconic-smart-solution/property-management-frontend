@@ -1,11 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormSelect, FormTextInput } from "@repo/ui";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { AppDialog, DialogActions } from "@tenant-management/components/AppDialog";
 import {
   createOrgUserFormSchema,
+  findCustomerRoleId,
+  resolveCreateUserNames,
   type CreateOrgUserFormValues,
 } from "@tenant-management/features/users/create-org-user-form.schema";
 import { useCreateLilyUser } from "@tenant-management/shared/queries/lily-user.query";
@@ -13,6 +15,11 @@ import { tnntKeys } from "@tenant-management/shared/queries/tnnt.query-keys";
 import { lilyRoleService } from "@tenant-management/shared/services/lily-role.service";
 
 const FORM_ID = "create-org-user-form";
+
+const CUSTOMER_TYPE_OPTIONS = [
+  { value: "INDIVIDUAL", label: "Individual" },
+  { value: "CORPORATE", label: "Company" },
+] as const;
 
 type Props = {
   open: boolean;
@@ -41,6 +48,8 @@ export function CreateUserDialog({ open, onOpenChange }: Props) {
   const form = useForm<CreateOrgUserFormValues>({
     resolver: zodResolver(createOrgUserFormSchema),
     defaultValues: {
+      customerType: "INDIVIDUAL",
+      companyName: "",
       firstName: "",
       lastName: "",
       loginName: "",
@@ -52,6 +61,21 @@ export function CreateUserDialog({ open, onOpenChange }: Props) {
     },
   });
 
+  const customerTypeWatch = useWatch({ control: form.control, name: "customerType" });
+  const isCompany = customerTypeWatch === "CORPORATE";
+
+  const customerRoleId = useMemo(
+    () => findCustomerRoleId(rolesQuery.data ?? []),
+    [rolesQuery.data],
+  );
+
+  useEffect(() => {
+    if (!open || !isCompany || customerRoleId == null) {
+      return;
+    }
+    form.setValue("roleId", customerRoleId, { shouldValidate: true, shouldDirty: true });
+  }, [open, isCompany, customerRoleId, form]);
+
   function resetAndClose() {
     form.reset();
     onOpenChange(false);
@@ -62,13 +86,14 @@ export function CreateUserDialog({ open, onOpenChange }: Props) {
     if (roleId == null || roleId <= 0) return;
 
     try {
+      const { firstName, lastName } = resolveCreateUserNames(values);
       await createUser.mutateAsync({
         roleId,
         email: values.loginEmail.trim(),
         username: values.loginName.trim(),
         password: values.password,
-        firstName: values.firstName.trim(),
-        lastName: values.lastName.trim(),
+        firstName,
+        lastName,
       });
       resetAndClose();
     } catch {
@@ -102,31 +127,59 @@ export function CreateUserDialog({ open, onOpenChange }: Props) {
           className="space-y-4"
           onSubmit={(e) => void form.handleSubmit(onSubmit)(e)}
         >
-          <div className="grid grid-cols-2 gap-3">
+          <FormSelect
+            form={form}
+            name="customerType"
+            label="Customer type"
+            required
+            options={[...CUSTOMER_TYPE_OPTIONS]}
+          />
+
+          {isCompany ? (
             <FormTextInput
               form={form}
-              name="firstName"
-              label="First name"
+              name="companyName"
+              label="Company name"
               required
+              placeholder="Acme Co., Ltd."
             />
-            <FormTextInput
-              form={form}
-              name="lastName"
-              label="Last name"
-              required
-            />
-          </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <FormTextInput
+                form={form}
+                name="firstName"
+                label="First name"
+                required
+              />
+              <FormTextInput
+                form={form}
+                name="lastName"
+                label="Last name"
+                required
+              />
+            </div>
+          )}
 
           <FormSelect
             form={form}
             name="roleId"
             label="Role"
-            placeholder="Select role…"
+            placeholder={isCompany ? "Customer" : "Select role…"}
             required
             valueType="number"
             options={roleOptions}
-            disabled={rolesQuery.isPending || rolesQuery.isError}
+            disabled={
+              rolesQuery.isPending ||
+              rolesQuery.isError ||
+              (isCompany && customerRoleId != null)
+            }
           />
+          {isCompany && customerRoleId == null && !rolesQuery.isPending ? (
+            <p className="text-sm text-amber-700">
+              No &quot;Customer&quot; role found for this organization. Create one or choose
+              Individual.
+            </p>
+          ) : null}
 
           <FormTextInput
             form={form}

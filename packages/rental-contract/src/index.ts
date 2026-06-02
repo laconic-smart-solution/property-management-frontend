@@ -13,6 +13,10 @@ export {
   type CreateRentalContractApisOptions,
 } from "./api/create-rental-contract-apis";
 export {
+  ContractTermDateFields,
+  type ContractTermDateFieldsProps,
+} from "@repo/contract";
+export {
   DynamicAdditionalFormSection,
   type DynamicAdditionalFormSectionProps,
 } from "@repo/contract";
@@ -40,6 +44,12 @@ export {
   useUpdateMaintenanceRequestFeeTypeMutation,
 } from "./hooks/use-rental-contract-queries";
 export { additionalFormDefaultValues } from "@repo/contract";
+export { parseAgreedPaymentAmountThb } from "@repo/contract";
+export {
+  inferServiceContractTermMonths,
+  isServiceContractTermMonths,
+  serviceContractTermLabel,
+} from "@repo/contract";
 export {
   buildContractMentionVariables,
   CONTRACT_MENTION_IDS,
