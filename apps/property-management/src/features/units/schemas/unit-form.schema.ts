@@ -44,6 +44,7 @@ export const unitFormSchema = z.object({
     .transform((v) => (v == null || v === "" ? undefined : Number(v))),
   pricePerMonth: optionalNumberField,
   pricePerYear: optionalNumberField,
+  pricePerDay: optionalNumberField,
   depositPricePerDay: optionalNumberField,
   facility: z.boolean(),
   /** When true, bookings await admin approval. When false, bookings auto-approve and trigger tax invoice (customer profile must be complete). */
