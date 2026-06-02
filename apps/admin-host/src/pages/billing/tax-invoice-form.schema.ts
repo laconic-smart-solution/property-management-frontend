@@ -127,6 +127,8 @@ const taxInvoiceFormBaseSchema = z.object({
   discountKind: z.enum(["fixed", "percent"]),
   /** Used when {@link discountKind} is {@code percent} (0–100). */
   discountPercentage: z.coerce.number().min(0).max(100),
+  /** When `no`, VAT % is hidden and the VAT line is omitted from documents. */
+  vatEnabled: z.enum(["yes", "no"]),
   vatPercent: z.coerce.number().min(0).max(100),
   /** Derived display; kept in form for the review step. */
   subtotal: z.coerce.number().min(0),

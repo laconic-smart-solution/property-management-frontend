@@ -112,6 +112,7 @@ export function InvoicePreview({
     customer,
     document: doc,
     items,
+    vatEnabled,
     vatPercent,
     subtotal,
     beforeVat,
@@ -416,15 +417,17 @@ export function InvoicePreview({
                 {formatThb(beforeVat)}
               </td>
             </tr>
-            <tr>
-              <td className="border-black border-l"></td>
-              <td className=" border-black px-2 sm:px-3 py-1 text-right">
-                ภาษีมูลค่าเพิ่ม / VAT {vatPercent}%
-              </td>
-              <td className="border border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
-                {formatThb(vatAmount)}
-              </td>
-            </tr>
+            {vatEnabled === "yes" ? (
+              <tr>
+                <td className="border-black border-l"></td>
+                <td className=" border-black px-2 sm:px-3 py-1 text-right">
+                  ภาษีมูลค่าเพิ่ม / VAT {vatPercent}%
+                </td>
+                <td className="border border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
+                  {formatThb(vatAmount)}
+                </td>
+              </tr>
+            ) : null}
             <tr>
               <td className="border-black border-b border-l"></td>
               <td className="border-b border-black px-2 sm:px-3 py-1 text-right font-bold">

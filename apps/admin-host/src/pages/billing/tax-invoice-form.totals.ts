@@ -44,7 +44,12 @@ export function computeTaxInvoiceDiscountAppliedThb(
 export function computeTaxInvoiceTotals(
   values: Pick<
     TaxInvoiceFormValues,
-    "items" | "discount" | "discountKind" | "discountPercentage" | "vatPercent"
+    | "items"
+    | "discount"
+    | "discountKind"
+    | "discountPercentage"
+    | "vatEnabled"
+    | "vatPercent"
   >,
 ): Pick<TaxInvoiceFormValues, "subtotal" | "beforeVat" | "vatAmount" | "grandTotal"> & {
   discountAppliedThb: number;
@@ -56,7 +61,10 @@ export function computeTaxInvoiceTotals(
     discountPercentage: values.discountPercentage,
   });
   const beforeVat = roundMoney(Math.max(0, subtotal - discountAppliedThb));
-  const vatAmount = roundMoney(beforeVat * (values.vatPercent / 100));
+  const applyVat = values.vatEnabled === "yes";
+  const vatAmount = applyVat
+    ? roundMoney(beforeVat * (values.vatPercent / 100))
+    : 0;
   const grandTotal = roundMoney(beforeVat + vatAmount);
   return {
     subtotal,

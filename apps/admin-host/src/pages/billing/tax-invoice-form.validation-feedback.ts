@@ -43,6 +43,7 @@ function friendlyTaxInvoicePath(path: string): string {
     discount: "Totals — Discount",
     discountKind: "Totals — Discount type",
     discountPercentage: "Totals — Discount %",
+    vatEnabled: "Totals — Apply VAT",
     vatPercent: "Totals — VAT %",
     subtotal: "Totals — Subtotal",
     beforeVat: "Totals — Before VAT",
@@ -121,6 +122,7 @@ export function accordionKeyForTaxInvoiceFieldPath(fieldPath: string): string {
   if (fieldPath.startsWith("items")) return "lines";
   if (
     fieldPath.startsWith("discount") ||
+    fieldPath.startsWith("vatEnabled") ||
     fieldPath.startsWith("vatPercent") ||
     fieldPath.startsWith("subtotal") ||
     fieldPath.startsWith("beforeVat") ||

@@ -34,12 +34,17 @@ export function buildTaxInvoiceDraftPayload(
     discountKind: values.discountKind,
     discountPercentage: values.discountPercentage,
   });
-  const { discountKind: _omitDiscountKind, discountPercentage: _omitDiscountPct, ...rest } =
-    values;
+  const {
+    discountKind: _omitDiscountKind,
+    discountPercentage: _omitDiscountPct,
+    vatEnabled: vatEnabledChoice,
+    ...rest
+  } = values;
   return {
     ...rest,
     seller,
     discount: discountAppliedThb,
+    vatEnabled: vatEnabledChoice === "yes",
     ...(draftId != null && draftId > 0 ? { draftId } : {}),
   };
 }

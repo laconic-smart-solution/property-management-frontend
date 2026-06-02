@@ -22,6 +22,16 @@ function num(v: unknown, fallback = 0): number {
   return fallback;
 }
 
+export function resolveVatEnabledFormChoice(
+  vatEnabled: boolean | null | undefined,
+  vatPercent: unknown,
+): "yes" | "no" {
+  if (vatEnabled != null) {
+    return vatEnabled ? "yes" : "no";
+  }
+  return num(vatPercent, 0) > 0 ? "yes" : "no";
+}
+
 /** Returns 13-digit tax id digits only when valid; otherwise empty (no display placeholder). */
 function normalizeThaiTaxIdForForm(raw: string): string {
   const d = raw.replace(/\D/g, "");
@@ -163,6 +173,7 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
       discount: num(detail.discount, 0),
       discountKind: "fixed",
       discountPercentage: 0,
+      vatEnabled: resolveVatEnabledFormChoice(detail.vatEnabled, detail.vatPercent),
       vatPercent: num(detail.vatPercent, 0),
       subtotal: num(detail.subtotal, 0),
       beforeVat: num(detail.beforeVat, 0),
