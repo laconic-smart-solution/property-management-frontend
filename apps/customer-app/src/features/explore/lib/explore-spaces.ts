@@ -38,6 +38,7 @@ export type ExploreSpace = {
   pricePerMinute: number;
   pricePerMonth?: number;
   pricePerYear?: number;
+  pricePerDay?: number;
   depositPricePerDay?: number;
   /** Set only when the unit has a configured hourly rate (not the display fallback). */
   listedBookHourlyThb?: number;
@@ -182,6 +183,8 @@ function mapSpace(
       unit.pricePerYear != null && unit.pricePerYear > 0
         ? unit.pricePerYear
         : undefined,
+    pricePerDay:
+      unit.pricePerDay != null && unit.pricePerDay > 0 ? unit.pricePerDay : undefined,
     depositPricePerDay:
       unit.depositPricePerDay != null && unit.depositPricePerDay > 0
         ? unit.depositPricePerDay

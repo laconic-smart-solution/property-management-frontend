@@ -131,6 +131,7 @@ export type PrtyUnitDto = {
   /** Lease-style rental pricing (THB). */
   pricePerMonth?: number | null;
   pricePerYear?: number | null;
+  pricePerDay?: number | null;
   depositPricePerDay?: number | null;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
@@ -368,6 +369,7 @@ export type PrtyUnitCreateRequest = {
   promoPrice?: number | null;
   pricePerMonth?: number | null;
   pricePerYear?: number | null;
+  pricePerDay?: number | null;
   depositPricePerDay?: number | null;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;
@@ -394,6 +396,7 @@ export type PrtyUnitUpdateRequest = {
   promoPrice?: number | null;
   pricePerMonth?: number | null;
   pricePerYear?: number | null;
+  pricePerDay?: number | null;
   depositPricePerDay?: number | null;
   minimumReservationTimeHours?: number;
   availableFromTime?: string;

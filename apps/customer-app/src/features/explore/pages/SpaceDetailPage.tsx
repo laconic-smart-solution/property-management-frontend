@@ -200,6 +200,14 @@ export function SpaceDetailPage() {
   const vatAmount = exploreBookingVatFromInclusiveThb(totalPayable);
   const listedHourlyThb =
     current != null ? exploreListedHourlyThb(current.pricePerMinute) : 0;
+  const isFullDaySelection =
+    selectedDuration > 0 &&
+    startMinutes === availableFromMinutes &&
+    endMinutes === availableToMinutes;
+  const listedDailyThb =
+    isFullDaySelection && current?.pricePerDay != null && current.pricePerDay > 0
+      ? current.pricePerDay
+      : 0;
 
   const timeStepSeconds = minDurationMinutes * 60;
 
@@ -858,7 +866,16 @@ export function SpaceDetailPage() {
             <div className="flex items-start justify-between gap-2 text-muted-foreground">
               <span>Rate</span>
               <span className="text-right">
-                {listedHourlyThb > 0 ? (
+                {listedDailyThb > 0 ? (
+                  <>
+                    <span className="block text-xs font-medium tabular-nums text-foreground">
+                      ฿{listedDailyThb.toLocaleString()} / day
+                    </span>
+                    <span className="mt-0.5 block text-[0.65rem] font-normal leading-tight text-muted-foreground">
+                      full-day selection · incl. VAT
+                    </span>
+                  </>
+                ) : listedHourlyThb > 0 ? (
                   <>
                     <span className="block text-xs font-medium tabular-nums text-foreground">
                       ฿{listedHourlyThb.toLocaleString()} / hr

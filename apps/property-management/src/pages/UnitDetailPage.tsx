@@ -416,7 +416,7 @@ export function UnitDetailPage() {
       {unit.rentable === true ? (
         <div className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
           <h3 className="text-sm font-semibold text-stone-900">Rental pricing</h3>
-          <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <dt className="text-xs uppercase tracking-wide text-stone-500">
                 Price per month (THB)
@@ -434,6 +434,16 @@ export function UnitDetailPage() {
               <dd className="text-sm font-medium text-stone-900">
                 {unit.pricePerYear != null && unit.pricePerYear > 0
                   ? unit.pricePerYear.toLocaleString()
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-stone-500">
+                Price per day (THB)
+              </dt>
+              <dd className="text-sm font-medium text-stone-900">
+                {unit.pricePerDay != null && unit.pricePerDay > 0
+                  ? unit.pricePerDay.toLocaleString()
                   : "—"}
               </dd>
             </div>
