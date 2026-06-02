@@ -187,6 +187,9 @@ function toUpdateContractBody(
           }))
         : [],
     ...(agreed != null ? { agreedPaymentAmountThb: agreed } : {}),
+    ...(parseAgreedPaymentAmountThb(v.securityDepositThb) != null
+      ? { securityDepositThb: parseAgreedPaymentAmountThb(v.securityDepositThb) }
+      : {}),
   };
 }
 
@@ -226,6 +229,7 @@ export function ServiceOfferContractEditPage() {
       maintenanceRequestFees: [],
       paymentTerms: [],
       agreedPaymentAmountThb: undefined,
+      securityDepositThb: undefined,
       ...additionalFormDefaultValues(null),
     }),
     [serviceOfferId],
@@ -476,6 +480,11 @@ export function ServiceOfferContractEditPage() {
         contractQ.data.agreedPaymentAmountThb != null &&
         Number.isFinite(Number(contractQ.data.agreedPaymentAmountThb))
           ? Number(contractQ.data.agreedPaymentAmountThb)
+          : undefined,
+      securityDepositThb:
+        contractQ.data.securityDepositThb != null &&
+        Number.isFinite(Number(contractQ.data.securityDepositThb))
+          ? Number(contractQ.data.securityDepositThb)
           : undefined,
       additionalFormId: contractQ.data.additionalFormId ?? null,
       maintenanceRequestFees,
@@ -800,6 +809,12 @@ export function ServiceOfferContractEditPage() {
               name="agreedPaymentAmountThb"
               label="Agreed payment amount"
               required
+            />
+            <FormMoneyInput
+              form={form}
+              name="securityDepositThb"
+              label="Security deposit"
+              allowEmpty
             />
             <div className="space-y-4 sm:col-span-2 rounded-xl border border-border bg-card p-4 sm:p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

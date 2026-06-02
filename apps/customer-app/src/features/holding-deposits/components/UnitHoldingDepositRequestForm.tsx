@@ -406,9 +406,7 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
                 {...form.register("applyOnSign")}
               >
                 <option value="FIRST_MONTH_RENT">First month rent</option>
-                <option value="SECURITY_DEPOSIT">Security deposit</option>
                 <option value="FULL_REFUND">Full refund</option>
-                <option value="OTHER">Other</option>
               </select>
             </div>
           </div>

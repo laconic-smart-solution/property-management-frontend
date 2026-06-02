@@ -61,6 +61,15 @@ export type HoldingDepositExtensionDto = {
   notes?: string | null;
 };
 
+export type HoldingDepositLinkedContractSummaryDto = {
+  id: number;
+  contractStartDate?: string | null;
+  contractEndDate?: string | null;
+  billingCycle?: string | null;
+  agreedPaymentAmountThb?: number | null;
+  securityDepositThb?: number | null;
+};
+
 export type HoldingDepositAgreementDto = {
   id: number;
   createdAt?: string;
@@ -120,6 +129,8 @@ export type HoldingDepositAgreementDto = {
   submittedAt?: string | null;
   extensions?: HoldingDepositExtensionDto[] | null;
   ledgerEntries?: HoldingDepositLedgerEntryDto[] | null;
+  linkedServiceContracts?: HoldingDepositLinkedContractSummaryDto[] | null;
+  linkedRentalContracts?: HoldingDepositLinkedContractSummaryDto[] | null;
 };
 
 export type HoldingDepositLedgerEntryDto = {

@@ -10,6 +10,7 @@ import {
   type RentalContractDto,
 } from "@repo/rental-contract";
 import type { FrmInputDto } from "@repo/contract";
+import { serviceContractTermLabel } from "@repo/contract";
 import { getAccessToken, readSessionFromCookies } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
 import { DocumentManager } from "@repo/document-manager";
@@ -408,6 +409,10 @@ export function RentalContractDetailPage() {
               <h3 className="py-3 text-sm font-semibold">Contract terms</h3>
               <dl>
                 <MetaRow label="Period" value={`${contract.contractStartDate} → ${contract.contractEndDate}`} />
+                <MetaRow
+                  label="Contract term"
+                  value={serviceContractTermLabel(contract.contractTermMonths)}
+                />
                 <MetaRow label="Billing cycle" value={String(contract.billingCycle)} />
                 <MetaRow label="Payment due day" value={paymentDueDayLabel(contract)} />
                 <MetaRow
@@ -415,6 +420,14 @@ export function RentalContractDetailPage() {
                   value={
                     contract.agreedPaymentAmountThb != null
                       ? thb.format(Number(contract.agreedPaymentAmountThb))
+                      : "—"
+                  }
+                />
+                <MetaRow
+                  label="Security deposit"
+                  value={
+                    contract.securityDepositThb != null
+                      ? thb.format(Number(contract.securityDepositThb))
                       : "—"
                   }
                 />

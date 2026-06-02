@@ -3,6 +3,8 @@ import type { RentalContractDto } from "../types";
 type RentalContractDtoRaw = RentalContractDto &
   Record<string, unknown> & {
     agreed_payment_amount_thb?: unknown;
+    security_deposit_thb?: unknown;
+    contract_term_months?: unknown;
     holding_deposit_agreement_id?: unknown;
   };
 
@@ -18,6 +20,24 @@ export function normalizeRentalContractDto(raw: RentalContractDtoRaw): RentalCon
     agreedPaymentAmountThb = Number.isFinite(n) ? n : undefined;
   }
 
+  const securityRaw = raw.securityDepositThb ?? raw.security_deposit_thb;
+  let securityDepositThb: number | null | undefined;
+  if (securityRaw == null || securityRaw === "") {
+    securityDepositThb = undefined;
+  } else {
+    const n = typeof securityRaw === "number" ? securityRaw : Number(securityRaw);
+    securityDepositThb = Number.isFinite(n) ? n : undefined;
+  }
+
+  const termRaw = raw.contractTermMonths ?? raw.contract_term_months;
+  let contractTermMonths: number | null | undefined;
+  if (termRaw == null || termRaw === "") {
+    contractTermMonths = undefined;
+  } else {
+    const n = typeof termRaw === "number" ? termRaw : Number(termRaw);
+    contractTermMonths = Number.isFinite(n) ? n : undefined;
+  }
+
   const hdaRaw =
     raw.holdingDepositAgreementId ?? raw.holding_deposit_agreement_id;
   let holdingDepositAgreementId: number | null | undefined;
@@ -31,6 +51,8 @@ export function normalizeRentalContractDto(raw: RentalContractDtoRaw): RentalCon
   return {
     ...raw,
     agreedPaymentAmountThb,
+    securityDepositThb,
+    contractTermMonths,
     holdingDepositAgreementId,
   };
 }
