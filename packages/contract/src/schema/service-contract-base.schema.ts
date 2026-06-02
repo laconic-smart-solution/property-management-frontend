@@ -92,6 +92,10 @@ const serviceContractCoreSchema = z.object({
       (val) => (val === "" || val == null ? undefined : val),
       z.number().min(0, "Must be zero or greater").optional(),
     ),
+    securityDepositThb: z.preprocess(
+      (val) => (val === "" || val == null ? undefined : val),
+      z.number().min(0, "Must be zero or greater").optional(),
+    ),
 });
 
 /**

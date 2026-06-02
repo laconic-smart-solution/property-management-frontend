@@ -13,12 +13,7 @@ export const unitHoldingDepositRequestSchema = z
     customerFullName: z.string().min(1, "Full name is required"),
     customerEmail: z.string().email("Enter a valid email"),
     customerPhone: z.string().optional(),
-    applyOnSign: z.enum([
-      "FIRST_MONTH_RENT",
-      "SECURITY_DEPOSIT",
-      "FULL_REFUND",
-      "OTHER",
-    ]),
+    applyOnSign: z.enum(["FIRST_MONTH_RENT", "FULL_REFUND"]),
   })
   .superRefine((data, ctx) => {
     if (data.holdEndDate < data.holdStartDate) {
