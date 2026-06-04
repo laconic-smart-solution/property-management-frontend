@@ -14,6 +14,7 @@ import { serviceContractTermLabel } from "@repo/contract";
 import { getAccessToken, readSessionFromCookies } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
 import { DocumentManager } from "@repo/document-manager";
+import { NoteManager } from "@repo/note-manager";
 import {
   Button,
   ConfirmAlertModal,
@@ -366,6 +367,9 @@ export function RentalContractDetailPage() {
             <TabsTrigger value="documents" className={rentalContractTabTriggerClassName}>
               Documents
             </TabsTrigger>
+            <TabsTrigger value="notes" className={rentalContractTabTriggerClassName}>
+              Notes
+            </TabsTrigger>
             <TabsTrigger value="invoices" className={rentalContractTabTriggerClassName}>
               Invoices
             </TabsTrigger>
@@ -508,6 +512,20 @@ export function RentalContractDetailPage() {
                 uploadedBy={documentUploadedBy}
                 prtyApiOrigin={appEnv.prtyApiOrigin}
                 getAccessToken={() => getAccessToken() ?? undefined}
+              />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="notes">
+            <div className="rounded-lg border border-border bg-card p-5">
+              <NoteManager
+                entityType="CONTRACT"
+                entityId={contractId}
+                title="Rental contract notes"
+                readOnly={!canUpdate}
+                getAccessToken={() => getAccessToken() ?? undefined}
+                paginationPageParam="rentalNotePage"
+                paginationPageSizeParam="rentalNotePageSize"
               />
             </div>
           </TabsContent>

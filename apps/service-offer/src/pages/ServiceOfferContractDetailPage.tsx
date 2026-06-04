@@ -34,6 +34,7 @@ import { ArrowLeft, Copy, FileText, Pencil, Plus } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { DocumentManager } from "@repo/document-manager";
+import { NoteManager } from "@repo/note-manager";
 import { getAccessToken, readSessionFromCookies } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
 import { PageHeader } from "@service-offer/components/PageHeader";
@@ -850,7 +851,7 @@ export function ServiceOfferContractDetailPage() {
           { label: `Contract #${contractId}` },
         ]}
         title={`Contract #${contractId}`}
-        description="Read-only Lily service contract. Use the Documents and Invoices tabs for files and tax invoices (you can create more than one)."
+        description="Read-only Lily service contract. Use the Documents, Notes, and Invoices tabs for files, rich-text notes, and tax invoices (you can create more than one)."
         actions={
           canExportAdditionalFormPdf && canReadContract ? (
             <>
@@ -938,6 +939,12 @@ export function ServiceOfferContractDetailPage() {
               className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
             >
               Documents
+            </TabsTrigger>
+            <TabsTrigger
+              value="notes"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+            >
+              Notes
             </TabsTrigger>
             <TabsTrigger
               value="invoices"
@@ -1386,6 +1393,20 @@ export function ServiceOfferContractDetailPage() {
                 getAccessToken={() => getAccessToken() ?? undefined}
                 paginationPageParam="contractDocPage"
                 paginationPageSizeParam="contractDocPageSize"
+              />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="notes" className="mt-0 focus-visible:ring-0">
+            <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
+              <NoteManager
+                entityType="CONTRACT"
+                entityId={contractId}
+                title="Contract notes"
+                readOnly={!canEditContract}
+                getAccessToken={() => getAccessToken() ?? undefined}
+                paginationPageParam="contractNotePage"
+                paginationPageSizeParam="contractNotePageSize"
               />
             </div>
           </TabsContent>
