@@ -1,9 +1,13 @@
-import { Button, RichTextAnswerDisplay } from "@repo/ui";
+import { Button } from "@repo/ui";
 import { Pencil, Pin, PinOff, Trash2, User as UserIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatNoteTimestamp } from "../lib/format-date";
 import { isRichTextEmpty } from "../lib/html-to-text";
+import { NoteRichTextContent } from "./NoteRichTextContent";
 import type { NoteDto } from "../types";
+
+/** Collapsed body height (px) before the "Show more" affordance appears. */
+const COLLAPSED_MAX_HEIGHT = 176;
 
 export type NoteCardProps = {
   note: NoteDto;
@@ -23,19 +27,44 @@ export function NoteCard({
   pinPending = false,
 }: NoteCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const accent = note.color?.trim() || null;
   const author = note.createdByName?.trim() || note.createdByEmail?.trim() || "";
   const timestamp = formatNoteTimestamp(note.updatedAt ?? note.createdAt);
   const hasBody = !isRichTextEmpty(note.contentHtml);
 
+  // Only offer "Show more" when the rendered body actually exceeds the collapsed height.
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const measure = () =>
+      setOverflowing(el.scrollHeight > COLLAPSED_MAX_HEIGHT + 4);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [note.contentHtml]);
+
+  const collapsed = !expanded && overflowing;
+
   return (
     <article
       className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition hover:shadow-md"
       aria-label={note.title?.trim() || "Note"}
+      style={
+        accent
+          ? {
+              // Soft full-card wash + a matching border so the accent is clearly visible.
+              backgroundColor: `${accent}26`,
+              borderColor: `${accent}cc`,
+            }
+          : undefined
+      }
     >
       <span
         aria-hidden
-        className="absolute inset-y-0 left-0 w-1.5"
+        className="absolute inset-y-0 left-0 w-2"
         style={{ backgroundColor: accent ?? "transparent" }}
       />
       <div className="flex flex-1 flex-col gap-3 p-4 pl-5">
@@ -99,27 +128,35 @@ export function NoteCard({
         {hasBody ? (
           <div className="min-w-0">
             <div
-              className={
-                expanded
-                  ? "text-sm text-foreground"
-                  : "relative max-h-44 overflow-hidden text-sm text-foreground"
-              }
+              ref={bodyRef}
+              className="relative overflow-hidden"
+              style={collapsed ? { maxHeight: COLLAPSED_MAX_HEIGHT } : undefined}
             >
-              <RichTextAnswerDisplay content={note.contentHtml} mode="rich" />
-              {!expanded ? (
+              <NoteRichTextContent html={note.contentHtml} />
+              {collapsed ? (
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-card to-transparent"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-card to-transparent"
+                  style={
+                    accent
+                      ? {
+                          backgroundImage: `linear-gradient(to top, ${accent}26, transparent)`,
+                        }
+                      : undefined
+                  }
                 />
               ) : null}
             </div>
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="mt-1 text-xs font-medium text-primary hover:underline"
-            >
-              {expanded ? "Show less" : "Show more"}
-            </button>
+            {overflowing ? (
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                aria-expanded={expanded}
+                className="mt-1.5 text-xs font-medium text-primary hover:underline"
+              >
+                {expanded ? "Show less" : "Show more"}
+              </button>
+            ) : null}
           </div>
         ) : (
           <p className="text-sm italic text-muted-foreground">No content.</p>
