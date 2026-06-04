@@ -97,6 +97,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       virtualOfficeMaxSlots: "",
       pricePerMonth: "",
       pricePerYear: "",
+      pricePerDay: "",
       depositPricePerDay: "",
       facility: false,
       needApproval: true,
@@ -137,6 +138,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
             : "",
         pricePerMonth: optionalMoneyToForm(editing.pricePerMonth),
         pricePerYear: optionalMoneyToForm(editing.pricePerYear),
+        pricePerDay: optionalMoneyToForm(editing.pricePerDay),
         depositPricePerDay: optionalMoneyToForm(editing.depositPricePerDay),
         facility: editing.facility ?? false,
         needApproval: editing.needApproval ?? true,
@@ -161,6 +163,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       virtualOfficeMaxSlots: "",
       pricePerMonth: "",
       pricePerYear: "",
+      pricePerDay: "",
       depositPricePerDay: "",
       facility: false,
       needApproval: true,
@@ -225,6 +228,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
           : null,
       pricePerMonth: values.pricePerMonth ?? null,
       pricePerYear: values.pricePerYear ?? null,
+      pricePerDay: values.pricePerDay ?? null,
       depositPricePerDay: values.depositPricePerDay ?? null,
       needApproval: values.needApproval,
       facility: values.facility,
@@ -449,7 +453,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
           {isFacility !== true && isRentable === true ? (
             <div className="space-y-3 border-t pt-4">
               <p className="text-sm font-medium">Rental pricing</p>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <FormField
                   control={formForFields.control}
                   name="pricePerMonth"
@@ -476,6 +480,26 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Price per year (THB)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          placeholder="Optional"
+                          {...field}
+                          value={field.value ?? ""}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={formForFields.control}
+                  name="pricePerDay"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Price per day (THB)</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
