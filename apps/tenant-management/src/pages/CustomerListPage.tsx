@@ -21,6 +21,7 @@ import { CustomerActionsMenu } from "@tenant-management/features/customer/compon
 import {
   useDeleteTnntCustomer,
   useTnntCustomersPage,
+  useVerifyUserOtp,
 } from "@tenant-management/shared/queries/tnnt-customer.query";
 import type { TnntCustomerDto, TnntCustomerFilter } from "@tenant-management/shared/types/tnnt-api.types";
 
@@ -54,6 +55,7 @@ export function CustomerListPage() {
   const debouncedNameFilter = useDebounce(nameFilter, 500);
 
   const deleteCustomer = useDeleteTnntCustomer();
+  const verifyOtp = useVerifyUserOtp();
 
   const filter = useMemo((): TnntCustomerFilter | undefined => {
     const n = debouncedNameFilter.trim();
@@ -73,6 +75,11 @@ export function CustomerListPage() {
   );
 
   const [pendingDisable, setPendingDisable] = useState<TnntCustomerDto | null>(null);
+  const [pendingVerify, setPendingVerify] = useState<TnntCustomerDto | null>(null);
+
+  const verifyTargetLabel = pendingVerify ? displayTitle(pendingVerify) : "";
+  const lilyUserIdOf = (c: TnntCustomerDto): number | null =>
+    c.userAccountId ?? c.userId ?? c.id ?? null;
 
   const chips = useMemo((): FilterChip[] => {
     const out: FilterChip[] = [];
@@ -161,6 +168,7 @@ export function CustomerListPage() {
           <CustomerActionsMenu
             customer={r}
             onRequestDisable={setPendingDisable}
+            onRequestVerifyOtp={setPendingVerify}
           />
         </div>
       ),
@@ -274,6 +282,24 @@ export function CustomerListPage() {
           const id = pendingDisable?.id;
           if (id == null) return;
           await deleteCustomer.mutateAsync(id);
+        }}
+      />
+
+      <ConfirmAlertDialog
+        open={pendingVerify != null}
+        onOpenChange={(o) => !o && setPendingVerify(null)}
+        title="Mark OTP as verified?"
+        description={
+          pendingVerify
+            ? `Mark "${verifyTargetLabel}" as OTP-verified? They will be treated as a verified user without entering an OTP.`
+            : undefined
+        }
+        confirmLabel="Mark verified"
+        pending={verifyOtp.isPending}
+        onConfirm={async () => {
+          const userId = pendingVerify ? lilyUserIdOf(pendingVerify) : null;
+          if (userId == null) return;
+          await verifyOtp.mutateAsync(userId);
         }}
       />
 

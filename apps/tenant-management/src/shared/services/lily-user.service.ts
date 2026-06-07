@@ -58,5 +58,9 @@ export const lilyUserService = {
     );
     return res.data.data;
   },
+
+  verifyOtp: async (id: number): Promise<void> => {
+    await lilyClient.post<LilyApiEnvelope<null>>(`/users/${id}/verify-otp`);
+  },
 };
 
