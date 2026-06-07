@@ -63,12 +63,32 @@ export const useUpdateTnntCustomer = () => {
   });
 };
 
+export const useUpdateUserRole = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, roleId }: { userId: number; roleId: number }) =>
+      lilyUserService.updateRole(userId, { roleId }),
+    onSuccess: (_data, { userId }) => {
+      void qc.invalidateQueries({ queryKey: tnntKeys.customers.all() });
+      void qc.invalidateQueries({ queryKey: tnntKeys.customers.detail(userId) });
+      showToast.success({ title: "Role updated" });
+    },
+    onError: (error: unknown) => {
+      showToast.error({
+        title: "Could not update role",
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    },
+  });
+};
+
 export const useVerifyUserOtp = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (userId: number) => lilyUserService.verifyOtp(userId),
-    onSuccess: () => {
+    onSuccess: (_data, userId) => {
       void qc.invalidateQueries({ queryKey: tnntKeys.customers.all() });
+      void qc.invalidateQueries({ queryKey: tnntKeys.customers.detail(userId) });
       showToast.success({ title: "OTP verified" });
     },
     onError: (error: unknown) => {
