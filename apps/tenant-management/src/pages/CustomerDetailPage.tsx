@@ -11,7 +11,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui";
-import { FileText, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileText, Loader2, Pencil, Plus, ShieldCheck, Trash2, UserCog } from "lucide-react";
 import { type MouseEvent, type ReactNode, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
@@ -32,9 +32,11 @@ import {
   displayNameFromLilyUser,
   isCompanyLilyUser,
 } from "@tenant-management/shared/lib/lily-user-company";
+import { ChangeUserRoleDialog } from "@tenant-management/features/users/ChangeUserRoleDialog";
 import {
   useDeleteTnntCustomer,
   useTnntCustomer,
+  useVerifyUserOtp,
 } from "@tenant-management/shared/queries/tnnt-customer.query";
 import {
   contractLinkedEntityDetailPath,
@@ -203,8 +205,11 @@ export function CustomerDetailPage() {
 
   const customerQuery = useTnntCustomer(customerId);
   const deleteCustomer = useDeleteTnntCustomer();
+  const verifyOtp = useVerifyUserOtp();
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [verifyOtpOpen, setVerifyOtpOpen] = useState(false);
+  const [changeRoleOpen, setChangeRoleOpen] = useState(false);
 
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
@@ -470,6 +475,12 @@ export function CustomerDetailPage() {
   const serviceTotalCount = Number(serviceMeta?.totalElements ?? serviceRows.length);
   const hasLilyUserForContracts = customer.userId != null && customer.userId > 0;
   const showCustomerRecord = isCustomerOrganizationRole(customer.roleName);
+  const lilyUserIdForActions =
+    customer.userId != null && customer.userId > 0
+      ? customer.userId
+      : customer.userAccountId != null && customer.userAccountId > 0
+        ? customer.userAccountId
+        : cidNum;
 
   const tabsTriggerCls =
     "rounded-md px-3 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:bg-white/80 hover:text-stone-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm";
@@ -498,8 +509,24 @@ export function CustomerDetailPage() {
         }
         description="Lily user profile and organization membership details."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <RequirePermission code="tenants.customer.update">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setChangeRoleOpen(true)}
+              >
+                <UserCog className="size-4" />
+                Change role
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setVerifyOtpOpen(true)}
+              >
+                <ShieldCheck className="size-4" />
+                Mark OTP verified
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -723,6 +750,25 @@ export function CustomerDetailPage() {
         open={editDrawerOpen}
         onOpenChange={setEditDrawerOpen}
         customer={customer}
+      />
+
+      <ChangeUserRoleDialog
+        open={changeRoleOpen}
+        onOpenChange={setChangeRoleOpen}
+        customer={customer}
+      />
+
+      <ConfirmAlertDialog
+        open={verifyOtpOpen}
+        onOpenChange={setVerifyOtpOpen}
+        title="Mark OTP as verified?"
+        description={`Mark "${title}" as OTP-verified in SSO? They will be treated as verified without entering an OTP.`}
+        confirmLabel="Mark verified"
+        pending={verifyOtp.isPending}
+        onConfirm={async () => {
+          await verifyOtp.mutateAsync(lilyUserIdForActions);
+          setVerifyOtpOpen(false);
+        }}
       />
 
       <ConfirmAlertDialog

@@ -7,6 +7,7 @@ import type {
   LilyUserDto,
   LilyUserPageRequest,
   LilyUserRoleAssignmentDto,
+  LilyUserUpdateRoleRequest,
 } from "@tenant-management/shared/types/lily-user.types";
 
 type LilyApiEnvelope<T> = {
@@ -56,6 +57,15 @@ export const lilyUserService = {
       "/users/organization-roles",
       body,
     );
+    return res.data.data;
+  },
+
+  verifyOtp: async (id: number): Promise<void> => {
+    await lilyClient.post<LilyApiEnvelope<null>>(`/users/${id}/verify-otp`);
+  },
+
+  updateRole: async (id: number, body: LilyUserUpdateRoleRequest): Promise<LilyUserDto> => {
+    const res = await lilyClient.patch<LilyApiEnvelope<LilyUserDto>>(`/users/${id}/role`, body);
     return res.data.data;
   },
 };
