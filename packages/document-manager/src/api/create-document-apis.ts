@@ -237,7 +237,7 @@ export function createDocumentApis(options: {
 
   const fileOrigin = options.fileApiOrigin.replace(/\/$/, "");
   const docuOrigin = options.docuApiOrigin.replace(/\/$/, "");
-  const fileBase = `http://api-ai-pms.laconic.co.th/api/v1/image`;
+  const fileBase = `https://api-ai-pms.laconic.co.th/api/v1/image`;
 
   const docuBase = `${docuOrigin}/api/v1/docu/documents`;
   const folderBase = `${docuOrigin}/api/v1/docu/folders`;
@@ -259,7 +259,7 @@ export function createDocumentApis(options: {
     },
 
     async downloadFileBlob(storedFileName) {
-      const res = await fileClient.get(`http://113.53.62.172:4002/api/file/v1/file`, {
+      const res = await fileClient.get(`https://pdn-api-files.laconic.co.th/api/file/v1/file`, {
         params: { relativePath: storedFileName },
         responseType: "blob",
       });
