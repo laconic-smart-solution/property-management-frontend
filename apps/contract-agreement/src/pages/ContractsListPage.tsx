@@ -1,13 +1,14 @@
 import {
   createContractApis,
+  useDeleteServiceContractMutation,
   useServiceContractsPageableQuery,
   type ServiceContractDto,
 } from "@repo/contract";
 import { RequirePermission, usePermissionAuthorization } from "@repo/admin-access";
 import { usePagination } from "@repo/hooks";
-import { Button, EmptyState, Input } from "@repo/ui";
+import { Button, ConfirmAlertModal, EmptyState, Input, showToast } from "@repo/ui";
 import { useQueries } from "@tanstack/react-query";
-import { Loader2, Plus, RefreshCw } from "lucide-react";
+import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -61,8 +62,11 @@ function serviceIdsForRow(r: ServiceContractDto): number[] {
   return [];
 }
 
-/** Stop row-level navigation when a nested link handles the click */
 function swallowRowNav(e: MouseEvent<HTMLAnchorElement>): void {
+  e.stopPropagation();
+}
+
+function swallowRowAction(e: MouseEvent<HTMLButtonElement>): void {
   e.stopPropagation();
 }
 
@@ -72,6 +76,7 @@ const P = {
   contractRead: "contract-agreement.service-contract.read",
   contractCreate: "contract-agreement.service-contract.create",
   contractDuplicate: "contract-agreement.service-contract.duplicate",
+  contractDelete: "contract-agreement.service-contract.delete",
   tenantCustomerRead: "tenants.customer.read",
   serviceOfferRead: "service-offer.service-offer.read",
 } as const;
@@ -84,6 +89,7 @@ export function ContractsListPage() {
   const canOpenContractDetail = permsLoading
     ? false
     : hasSomePermission([P.contractRead, P.contractDuplicate]);
+  const canDeleteContract = !permsLoading && hasPermission(P.contractDelete);
   const canSeeTenantCustomers = !permsLoading && hasPermission(P.tenantCustomerRead);
   const canSeeServiceCatalog = !permsLoading && hasPermission(P.serviceOfferRead);
   const { page, pageSize, setPage, setPageSize } = usePagination({
@@ -93,6 +99,7 @@ export function ContractsListPage() {
   });
 
   const [customerUserIdFilter, setCustomerUserIdFilter] = useState("");
+  const [pendingDeleteRow, setPendingDeleteRow] = useState<ServiceContractDto | null>(null);
 
   const filter = useMemo(() => {
     const t = customerUserIdFilter.trim();
@@ -115,6 +122,7 @@ export function ContractsListPage() {
 
   const apis = useMemo(() => createContractApis(), []);
   const listQ = useServiceContractsPageableQuery(apis, pageRequest);
+  const deleteMut = useDeleteServiceContractMutation(apis);
 
   const rows = listQ.data?.items ?? [];
   const meta = listQ.data?.meta;
@@ -281,6 +289,9 @@ export function ContractsListPage() {
                   <th className="px-3 py-2 font-medium">Billing</th>
                   <th className="px-3 py-2 font-medium text-right">Price</th>
                   <th className="px-3 py-2 font-medium">Updated</th>
+                  {canDeleteContract ? (
+                    <th className="w-14 px-3 py-2 font-medium text-right">Actions</th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody>
@@ -454,6 +465,22 @@ export function ContractsListPage() {
                       <td className="whitespace-nowrap px-3 py-2 align-top text-xs text-muted-foreground">
                         {formatDate(r.updatedAt)}
                       </td>
+                      {canDeleteContract ? (
+                        <td className="px-3 py-2 text-right">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            aria-label={`Delete service contract ${r.id}`}
+                            onClick={(e) => {
+                              swallowRowAction(e);
+                              setPendingDeleteRow(r);
+                            }}
+                          >
+                            <Trash2 className="size-4 text-destructive" />
+                          </Button>
+                        </td>
+                      ) : null}
                     </tr>
                   );
                 })}
@@ -507,6 +534,36 @@ export function ContractsListPage() {
           </div>
         </div>
       )}
+
+      <ConfirmAlertModal
+        open={pendingDeleteRow != null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteRow(null);
+        }}
+        title={
+          pendingDeleteRow != null
+            ? `Delete service contract #${pendingDeleteRow.id}?`
+            : "Delete service contract?"
+        }
+        description="The contract will be soft-deleted and removed from lists. Linked tax invoices are not deleted."
+        destructive
+        confirmLabel="Delete"
+        pending={deleteMut.isPending}
+        onConfirm={async () => {
+          if (pendingDeleteRow == null) return;
+          try {
+            await deleteMut.mutateAsync(pendingDeleteRow.id);
+            showToast.success({ title: "Service contract deleted" });
+          } catch (e) {
+            showToast.error({
+              title: "Delete failed",
+              description: e instanceof Error ? e.message : "Unknown error",
+            });
+          } finally {
+            setPendingDeleteRow(null);
+          }
+        }}
+      />
     </div>
   );
 }
