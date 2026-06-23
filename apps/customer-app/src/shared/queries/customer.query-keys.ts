@@ -103,6 +103,11 @@ export const customerKeys = {
     detail: (id: number) => [...customerKeys.holdingDeposits.all(), "detail", id] as const,
   },
 
+  account: {
+    all: () => [...customerKeys.all, "account"] as const,
+    profile: () => [...customerKeys.account.all(), "profile"] as const,
+  },
+
   /** Public directory at `/` (no org in URL yet). */
   organizationDirectory: {
     all: () => [...customerKeys.all, "organization-directory"] as const,

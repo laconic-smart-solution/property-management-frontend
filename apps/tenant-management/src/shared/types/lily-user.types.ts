@@ -50,6 +50,11 @@ export type LilyAddUserToOrganizationRequest = {
   userId: number;
 };
 
+export type LilyUserUpdateRoleRequest = {
+  roleId: number;
+  organizationId?: number;
+};
+
 export type LilyUserRoleAssignmentDto = {
   id: number;
   createdAt?: string;
