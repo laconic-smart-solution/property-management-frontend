@@ -1,5 +1,6 @@
 import {
   createRentalContractApis,
+  useDeleteRentalContractMutation,
   useRentalContractsPageableQuery,
   type RentalContractDto,
 } from "@repo/rental-contract";
@@ -8,9 +9,9 @@ import {
   usePermissionAuthorization,
 } from "@repo/admin-access";
 import { usePagination } from "@repo/hooks";
-import { Button, EmptyState, Input } from "@repo/ui";
+import { Button, ConfirmAlertModal, EmptyState, Input, showToast } from "@repo/ui";
 import { useQueries } from "@tanstack/react-query";
-import { Loader2, Plus, RefreshCw } from "lucide-react";
+import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -34,6 +35,7 @@ const P = {
   list: "rental-service.rental-contract.list",
   read: "rental-service.rental-contract.read",
   create: "rental-service.rental-contract.create",
+  delete: "rental-service.rental-contract.delete",
   tenantCustomerRead: "tenants.customer.read",
 } as const;
 
@@ -66,10 +68,15 @@ function swallowRowNav(e: MouseEvent<HTMLAnchorElement>): void {
   e.stopPropagation();
 }
 
+function swallowRowAction(e: MouseEvent<HTMLButtonElement>): void {
+  e.stopPropagation();
+}
+
 export function RentalContractsListPage() {
   const navigate = useNavigate();
   const { hasPermission, isLoading: permsLoading } = usePermissionAuthorization();
   const canOpenDetail = !permsLoading && hasPermission(P.read);
+  const canDelete = !permsLoading && hasPermission(P.delete);
   const canSeeTenantCustomers = !permsLoading && hasPermission(P.tenantCustomerRead);
 
   const { page, pageSize, setPage, setPageSize } = usePagination({
@@ -79,6 +86,7 @@ export function RentalContractsListPage() {
   });
 
   const [customerUserIdFilter, setCustomerUserIdFilter] = useState("");
+  const [pendingDeleteRow, setPendingDeleteRow] = useState<RentalContractDto | null>(null);
 
   const filter = useMemo(() => {
     const t = customerUserIdFilter.trim();
@@ -101,6 +109,7 @@ export function RentalContractsListPage() {
 
   const apis = useMemo(() => createRentalContractApis(), []);
   const listQ = useRentalContractsPageableQuery(apis, pageRequest);
+  const deleteMut = useDeleteRentalContractMutation(apis);
 
   const rows = listQ.data?.items ?? [];
   const meta = listQ.data?.meta;
@@ -217,6 +226,7 @@ export function RentalContractsListPage() {
                   <th className="px-3 py-2 font-medium">Billing</th>
                   <th className="px-3 py-2 font-medium text-right">Rent (THB)</th>
                   <th className="px-3 py-2 font-medium">Updated</th>
+                  {canDelete ? <th className="w-14 px-3 py-2 font-medium text-right">Actions</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -292,6 +302,22 @@ export function RentalContractsListPage() {
                       <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
                         {formatDate(r.updatedAt)}
                       </td>
+                      {canDelete ? (
+                        <td className="px-3 py-2 text-right">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            aria-label={`Delete rental contract ${r.id}`}
+                            onClick={(e) => {
+                              swallowRowAction(e);
+                              setPendingDeleteRow(r);
+                            }}
+                          >
+                            <Trash2 className="size-4 text-destructive" />
+                          </Button>
+                        </td>
+                      ) : null}
                     </tr>
                   );
                 })}
@@ -335,6 +361,36 @@ export function RentalContractsListPage() {
           </div>
         </div>
       )}
+
+      <ConfirmAlertModal
+        open={pendingDeleteRow != null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteRow(null);
+        }}
+        title={
+          pendingDeleteRow != null
+            ? `Delete rental contract #${pendingDeleteRow.id}?`
+            : "Delete rental contract?"
+        }
+        description="The contract will be soft-deleted and removed from lists. Linked tax invoices are not deleted."
+        destructive
+        confirmLabel="Delete"
+        pending={deleteMut.isPending}
+        onConfirm={async () => {
+          if (pendingDeleteRow == null) return;
+          try {
+            await deleteMut.mutateAsync(pendingDeleteRow.id);
+            showToast.success({ title: "Rental contract deleted" });
+          } catch (e) {
+            showToast.error({
+              title: "Delete failed",
+              description: e instanceof Error ? e.message : "Unknown error",
+            });
+          } finally {
+            setPendingDeleteRow(null);
+          }
+        }}
+      />
     </div>
   );
 }
