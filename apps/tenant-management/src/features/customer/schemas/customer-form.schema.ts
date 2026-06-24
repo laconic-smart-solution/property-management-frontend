@@ -4,7 +4,7 @@ export const customerFormSchema = z.object({
   companyName: z.string().trim().min(1, "Company / individual name is required"),
   customerType: z.enum(["INDIVIDUAL", "CORPORATE"]),
   nationality: z.string().optional(),
-  phone: z.string().trim().min(1, "Phone is required"),
+  phone: z.string().trim().optional(),
   address: z.string().optional(),
   taxId: z.string().optional(),
   preferredLanguage: z.enum(["EN", "TH"]),

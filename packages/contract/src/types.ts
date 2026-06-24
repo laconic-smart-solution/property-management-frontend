@@ -32,8 +32,9 @@ export type FrmFormDto = {
   inputs: FrmInputDto[];
 };
 
-/** Create/replace body: nested inputs without server ids. */
+/** Create/update body: nested inputs; include server ids on update to preserve rows linked to submissions. */
 export type FrmFormInputUpsert = {
+  id?: number;
   inputType: string;
   fieldName: string;
   label: string;
@@ -43,6 +44,7 @@ export type FrmFormInputUpsert = {
   /** Optional prefill stored on the template. */
   defaultValue?: string | null;
   options: Array<{
+    id?: number;
     label: string;
     value: string;
     displayOrder: number;

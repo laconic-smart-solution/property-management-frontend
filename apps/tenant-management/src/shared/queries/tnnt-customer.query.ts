@@ -8,6 +8,7 @@ import { showToast } from "@repo/ui";
 import { tnntKeys } from "@tenant-management/shared/queries/tnnt.query-keys";
 import { tnntCustomerService } from "@tenant-management/shared/services/tnnt-customer.service";
 import { lilyUserService } from "@tenant-management/shared/services/lily-user.service";
+import type { LilyUserChangeCredentialsRequest } from "@tenant-management/shared/types/lily-user.types";
 import type {
   TnntCustomerCreateRequest,
   TnntCustomerPageRequest,
@@ -59,6 +60,29 @@ export const useUpdateTnntCustomer = () => {
       void qc.invalidateQueries({ queryKey: tnntKeys.customers.all() });
       void qc.invalidateQueries({ queryKey: tnntKeys.customers.detail(id) });
       showToast.success({ title: "Tenant updated" });
+    },
+  });
+};
+
+export const useChangeUserCredentials = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      userId,
+      body,
+    }: {
+      userId: number;
+      body: LilyUserChangeCredentialsRequest;
+    }) => lilyUserService.changeCredentials(userId, body),
+    onSuccess: (_data, { userId }) => {
+      void qc.invalidateQueries({ queryKey: tnntKeys.customers.all() });
+      void qc.invalidateQueries({ queryKey: tnntKeys.customers.detail(userId) });
+    },
+    onError: (error: unknown) => {
+      showToast.error({
+        title: "Could not update login details",
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
     },
   });
 };

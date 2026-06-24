@@ -55,6 +55,56 @@ export type LilyUserUpdateRoleRequest = {
   organizationId?: number;
 };
 
+export type LilyUserUpdateRequest = {
+  roleId: number;
+  organizationId?: number;
+  email: string;
+  username?: string;
+  firstName?: string;
+  lastName?: string;
+  authServerUserId?: string;
+  profilePhotoUrl?: string;
+};
+
+export type LilyUserChangeCredentialsRequest = {
+  newEmail?: string;
+  newUsername?: string;
+};
+
+export type LilyUserProfileDto = {
+  id: number;
+  createdAt?: string;
+  updatedAt?: string;
+  userId?: number;
+  departmentId?: number;
+  phoneNumber?: string | null;
+  address?: string | null;
+  passportNo?: string | null;
+  nationality?: string | null;
+  maintenanceWorkingHour?: number | null;
+  tenantCompanyName?: string | null;
+  tenantCompanyRegisNo?: string | null;
+  tenantTaxId?: string | null;
+  tenantCompanyContactPersonName?: string | null;
+  tenantCompanyContactPhNo?: string | null;
+  tenantBillingAddress?: string | null;
+};
+
+export type LilyUserProfileUpdateRequest = {
+  departmentId?: number;
+  phoneNumber?: string;
+  address?: string;
+  passportNo?: string;
+  nationality?: string;
+  maintenanceWorkingHour?: number;
+  tenantCompanyName?: string;
+  tenantCompanyRegisNo?: string;
+  tenantTaxId?: string;
+  tenantCompanyContactPersonName?: string;
+  tenantCompanyContactPhNo?: string;
+  tenantBillingAddress?: string;
+};
+
 export type LilyUserRoleAssignmentDto = {
   id: number;
   createdAt?: string;
