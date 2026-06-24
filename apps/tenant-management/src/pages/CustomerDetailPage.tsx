@@ -11,7 +11,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui";
-import { FileText, Loader2, Pencil, Plus, ShieldCheck, Trash2, UserCog } from "lucide-react";
+import { FileText, Loader2, Mail, Pencil, Plus, ShieldCheck, Trash2, UserCog } from "lucide-react";
 import { type MouseEvent, type ReactNode, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
@@ -26,6 +26,7 @@ import { PageHeader } from "@tenant-management/components/PageHeader";
 import { ServerPagedTable } from "@tenant-management/components/ServerPagedTable";
 import { StatusBadge } from "@tenant-management/components/StatusBadge";
 import { CustomerDrawer } from "@tenant-management/features/customer/components/CustomerDrawer";
+import { ChangeUserCredentialsDialog } from "@tenant-management/features/customer/components/ChangeUserCredentialsDialog";
 import { cn } from "@tenant-management/lib/cn";
 import { parseRouteId } from "@tenant-management/lib/parse-route-id";
 import {
@@ -210,6 +211,7 @@ export function CustomerDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [verifyOtpOpen, setVerifyOtpOpen] = useState(false);
   const [changeRoleOpen, setChangeRoleOpen] = useState(false);
+  const [credentialsOpen, setCredentialsOpen] = useState(false);
 
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
@@ -514,6 +516,14 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
+                onClick={() => setCredentialsOpen(true)}
+              >
+                <Mail className="size-4" />
+                Change email &amp; username
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
                 onClick={() => setChangeRoleOpen(true)}
               >
                 <UserCog className="size-4" />
@@ -756,6 +766,14 @@ export function CustomerDetailPage() {
         open={changeRoleOpen}
         onOpenChange={setChangeRoleOpen}
         customer={customer}
+      />
+
+      <ChangeUserCredentialsDialog
+        open={credentialsOpen}
+        onOpenChange={setCredentialsOpen}
+        userId={lilyUserIdForActions}
+        currentEmail={customer.userEmail?.trim() ?? ""}
+        currentUsername={customer.username?.trim() ?? ""}
       />
 
       <ConfirmAlertDialog

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isServiceContractTermMonths } from "../lib/contract-term";
 
 /** Property scope for service contracts (Lily `POST /prty/.../pageable` + contract `entityType`). */
 export const SERVICE_CONTRACT_PROPERTY_ENTITY_TYPES = [
@@ -57,7 +58,7 @@ const serviceContractCoreSchema = z.object({
     contractTermMonths: z.coerce
       .number()
       .int()
-      .refine((n) => (n === 1 || n === 3 || n === 6 || n === 12), {
+      .refine(isServiceContractTermMonths, {
         message: "Select contract term",
       }),
     contractEndDate: z.string().min(1, "End date is required"),

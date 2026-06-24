@@ -123,7 +123,7 @@ export type TnntCustomerCreateRequest = {
   companyName: string;
   customerType: CustomerTypeDto;
   nationality?: string;
-  phone: string;
+  phone?: string;
   address?: string;
   taxId?: string;
   preferredLanguage: PreferredLanguageDto;

@@ -6,7 +6,11 @@ import type {
   LilyUserCreateRequest,
   LilyUserDto,
   LilyUserPageRequest,
+  LilyUserChangeCredentialsRequest,
+  LilyUserProfileDto,
+  LilyUserProfileUpdateRequest,
   LilyUserRoleAssignmentDto,
+  LilyUserUpdateRequest,
   LilyUserUpdateRoleRequest,
 } from "@tenant-management/shared/types/lily-user.types";
 
@@ -67,6 +71,23 @@ export const lilyUserService = {
   updateRole: async (id: number, body: LilyUserUpdateRoleRequest): Promise<LilyUserDto> => {
     const res = await lilyClient.patch<LilyApiEnvelope<LilyUserDto>>(`/users/${id}/role`, body);
     return res.data.data;
+  },
+
+  update: async (id: number, body: LilyUserUpdateRequest): Promise<LilyUserDto> => {
+    const res = await lilyClient.put<LilyApiEnvelope<LilyUserDto>>(`/users/${id}`, body);
+    return res.data.data;
+  },
+
+  changeCredentials: async (
+    id: number,
+    body: LilyUserChangeCredentialsRequest,
+  ): Promise<LilyUserDto> => {
+    const res = await lilyClient.put<LilyApiEnvelope<LilyUserDto>>(`/users/${id}/credentials`, body);
+    return res.data.data;
+  },
+
+  delete: async (id: number): Promise<void> => {
+    await lilyClient.delete<LilyApiEnvelope<unknown>>(`/users/${id}`);
   },
 };
 
