@@ -3,6 +3,7 @@ import {
   createContractApis,
   MaintenanceRequestFeeTypeCombobox,
   useDuplicateServiceContractMutation,
+  useDeleteServiceContractMutation,
   useFrmFormQuery,
   useServiceContractQuery,
   useUpdateServiceContractMutation,
@@ -30,7 +31,7 @@ import {
   TabsTrigger,
 } from "@repo/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Copy, FileText, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, Copy, FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { DocumentManager } from "@repo/document-manager";
@@ -80,6 +81,7 @@ const CA = {
   contractRead: "contract-agreement.service-contract.read",
   contractUpdate: "contract-agreement.service-contract.update",
   contractDuplicate: "contract-agreement.service-contract.duplicate",
+  contractDelete: "contract-agreement.service-contract.delete",
   tenantCustomerRead: "tenants.customer.read",
   orgViewPlaceholder: "organizations.view.placeholder",
   serviceOfferRead: "service-offer.service-offer.read",
@@ -436,8 +438,10 @@ export function ServiceOfferContractDetailPage() {
   const apis = useMemo(() => createContractApis(), []);
   const navigate = useNavigate();
   const duplicateMut = useDuplicateServiceContractMutation(apis);
+  const deleteMut = useDeleteServiceContractMutation(apis);
   const updateMut = useUpdateServiceContractMutation(apis);
   const [duplicateConfirmOpen, setDuplicateConfirmOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(false);
   const [feeEditOpen, setFeeEditOpen] = useState(false);
   const [editingFeeIndex, setEditingFeeIndex] = useState<number | null>(null);
   const [editingFeeTypeName, setEditingFeeTypeName] = useState("");
@@ -621,6 +625,8 @@ export function ServiceOfferContractDetailPage() {
       : editPath;
   const canEditContract =
     editPath != null && !permsLoading && hasPermission(CA.contractUpdate);
+  const canDeleteContract =
+    contractId != null && !permsLoading && hasPermission(CA.contractDelete);
 
   const openFeeEditor = (index: number) => {
     const row = contractQ.data?.maintenanceRequestFees?.[index];
@@ -897,6 +903,19 @@ export function ServiceOfferContractDetailPage() {
           >
             <Copy className="size-3.5" aria-hidden />
             Duplicate
+          </Button>
+        ) : null}
+        {contractQ.data && canDeleteContract ? (
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            className="gap-1.5"
+            disabled={deleteMut.isPending}
+            onClick={() => setPendingDelete(true)}
+          >
+            <Trash2 className="size-3.5" aria-hidden />
+            Delete
           </Button>
         ) : null}
       </div>
@@ -1533,6 +1552,31 @@ export function ServiceOfferContractDetailPage() {
               description: e instanceof Error ? e.message : "Unknown error.",
             });
             throw e;
+          }
+        }}
+      />
+
+      <ConfirmAlertModal
+        open={pendingDelete}
+        onOpenChange={setPendingDelete}
+        title={contractId != null ? `Delete service contract #${contractId}?` : "Delete service contract?"}
+        description="The contract will be soft-deleted and removed from lists. Linked tax invoices are not deleted."
+        destructive
+        confirmLabel="Delete"
+        pending={deleteMut.isPending}
+        onConfirm={async () => {
+          if (contractId == null) return;
+          try {
+            await deleteMut.mutateAsync(contractId);
+            showToast.success({ title: "Service contract deleted" });
+            navigate("/contracts", { replace: true });
+          } catch (e: unknown) {
+            showToast.error({
+              title: "Delete failed",
+              description: e instanceof Error ? e.message : "Unknown error.",
+            });
+          } finally {
+            setPendingDelete(false);
           }
         }}
       />

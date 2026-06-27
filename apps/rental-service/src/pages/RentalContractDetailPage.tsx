@@ -4,6 +4,7 @@ import {
   createRentalContractApis,
   MaintenanceRequestFeeTypeCombobox,
   useDuplicateRentalContractMutation,
+  useDeleteRentalContractMutation,
   useFrmFormQuery,
   useRentalContractQuery,
   useUpdateRentalContractMutation,
@@ -34,7 +35,7 @@ import {
   TabsTrigger,
 } from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Copy, FileText, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, Copy, FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@rental-service/components/PageHeader";
@@ -68,6 +69,7 @@ const P = {
   read: "rental-service.rental-contract.read",
   update: "rental-service.rental-contract.update",
   duplicate: "rental-service.rental-contract.duplicate",
+  delete: "rental-service.rental-contract.delete",
   tenantCustomerRead: "tenants.customer.read",
   orgView: "organizations.view.placeholder",
   billingInvoiceList: "billing.invoice.list",
@@ -176,12 +178,14 @@ export function RentalContractDetailPage() {
   const frmApis = useMemo(() => asContractApisForFrm(apis), [apis]);
   const contractQ = useRentalContractQuery(apis, contractId);
   const duplicateMut = useDuplicateRentalContractMutation(apis);
+  const deleteMut = useDeleteRentalContractMutation(apis);
   const updateMut = useUpdateRentalContractMutation(apis);
   const contract = contractQ.data;
   const additionalFormId = contract?.additionalFormId ?? null;
   const frmQ = useFrmFormQuery(frmApis, additionalFormId);
 
   const [duplicateConfirmOpen, setDuplicateConfirmOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(false);
   const [feeEditOpen, setFeeEditOpen] = useState(false);
   const [feeCreateOpen, setFeeCreateOpen] = useState(false);
   const [editingFeeIndex, setEditingFeeIndex] = useState<number | null>(null);
@@ -194,6 +198,7 @@ export function RentalContractDetailPage() {
   const canRead = !permsLoading && hasPermission(P.read);
   const canUpdate = !permsLoading && hasPermission(P.update);
   const canDuplicate = !permsLoading && hasPermission(P.duplicate);
+  const canDelete = !permsLoading && hasPermission(P.delete);
   const canListInvoices = !permsLoading && hasPermission(P.billingInvoiceList);
   const canSeeTenant = !permsLoading && hasPermission(P.tenantCustomerRead);
   const canSeeOrg = !permsLoading && hasPermission(P.orgView);
@@ -350,6 +355,12 @@ export function RentalContractDetailPage() {
           <Button type="button" variant="outline" size="sm" onClick={() => setDuplicateConfirmOpen(true)}>
             <Copy className="mr-1 size-3.5" />
             Duplicate
+          </Button>
+        ) : null}
+        {contract && canDelete ? (
+          <Button type="button" variant="destructive" size="sm" onClick={() => setPendingDelete(true)}>
+            <Trash2 className="mr-1 size-3.5" />
+            Delete
           </Button>
         ) : null}
       </div>
@@ -594,6 +605,31 @@ export function RentalContractDetailPage() {
             });
           } finally {
             setDuplicateConfirmOpen(false);
+          }
+        }}
+      />
+
+      <ConfirmAlertModal
+        open={pendingDelete}
+        onOpenChange={setPendingDelete}
+        title={contractId != null ? `Delete rental contract #${contractId}?` : "Delete rental contract?"}
+        description="The contract will be soft-deleted and removed from lists. Linked tax invoices are not deleted."
+        destructive
+        confirmLabel="Delete"
+        pending={deleteMut.isPending}
+        onConfirm={async () => {
+          if (contractId == null) return;
+          try {
+            await deleteMut.mutateAsync(contractId);
+            showToast.success({ title: "Rental contract deleted" });
+            navigate("/rental-service", { replace: true });
+          } catch (e) {
+            showToast.error({
+              title: "Delete failed",
+              description: e instanceof Error ? e.message : "Unknown error",
+            });
+          } finally {
+            setPendingDelete(false);
           }
         }}
       />

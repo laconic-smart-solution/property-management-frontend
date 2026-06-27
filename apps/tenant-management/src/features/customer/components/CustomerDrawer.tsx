@@ -149,7 +149,6 @@ export function CustomerDrawer({ open, onOpenChange, customer }: Props) {
             form={form}
             name="phone"
             label="Phone"
-            required
             placeholder="+66 81 234 5678"
           />
           <FormTextInput

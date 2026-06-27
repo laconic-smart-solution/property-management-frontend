@@ -1,5 +1,5 @@
 /** Allowed preset contract terms (months). */
-export const SERVICE_CONTRACT_TERM_MONTHS = [1, 3, 6, 12] as const;
+export const SERVICE_CONTRACT_TERM_MONTHS = [1, 2, 3, 6, 12] as const;
 
 export type ServiceContractTermMonths = (typeof SERVICE_CONTRACT_TERM_MONTHS)[number];
 
@@ -8,6 +8,7 @@ export const SERVICE_CONTRACT_TERM_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { value: 1, label: "1 month" },
+  { value: 2, label: "2 months" },
   { value: 3, label: "3 months" },
   { value: 6, label: "6 months" },
   { value: 12, label: "12 months / 1 year" },

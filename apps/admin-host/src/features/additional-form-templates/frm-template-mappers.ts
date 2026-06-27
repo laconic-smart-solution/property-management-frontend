@@ -23,6 +23,7 @@ export function frmFormDtoToUpsert(dto: FrmFormDto): FrmFormUpsertBody {
   return {
     name: dto.name,
     inputs: inputs.map((inp) => ({
+      ...(inp.id != null && inp.id > 0 ? { id: inp.id } : {}),
       inputType: inp.inputType,
       fieldName: inp.fieldName,
       label: inp.label,
@@ -33,6 +34,7 @@ export function frmFormDtoToUpsert(dto: FrmFormDto): FrmFormUpsertBody {
       options: [...(inp.options ?? [])]
         .sort((a, b) => a.displayOrder - b.displayOrder)
         .map((o) => ({
+          ...(o.id != null && o.id > 0 ? { id: o.id } : {}),
           label: o.label,
           value: o.value,
           displayOrder: o.displayOrder,

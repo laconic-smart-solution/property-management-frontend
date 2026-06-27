@@ -1,3 +1,4 @@
+import { isServiceContractTermMonths } from "@repo/contract";
 import { z } from "zod";
 
 export const RENTAL_CONTRACT_PROPERTY_ENTITY_TYPES = [
@@ -33,7 +34,7 @@ const rentalContractCoreSchema = z.object({
   contractTermMonths: z.coerce
     .number()
     .int()
-    .refine((n) => n === 1 || n === 3 || n === 6 || n === 12, {
+    .refine(isServiceContractTermMonths, {
       message: "Select contract term",
     }),
   contractEndDate: z.string().min(1, "End date is required"),
