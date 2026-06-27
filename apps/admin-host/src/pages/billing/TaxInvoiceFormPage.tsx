@@ -53,6 +53,7 @@ import {
 } from "lucide-react";
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
 import { LilyUserCombobox } from "@/features/billing/LilyUserCombobox";
+import { InvoiceUnitFormSelect } from "@/features/billing/InvoiceUnitFormSelect";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { lilyUserLegalName } from "@/shared/lib/lily-user-display";
 import {
@@ -72,7 +73,6 @@ import { organizationService } from "@/shared/services/organization.service";
 import type { OrganizationDto } from "@/shared/types/organization.types";
 import { getTaxInvoiceFormDefaults } from "./tax-invoice-form.defaults";
 import {
-  INVOICE_UNIT_OPTIONS,
   taxInvoiceFormSchema,
   type TaxInvoiceFormValues,
 } from "./tax-invoice-form.schema";
@@ -1663,15 +1663,10 @@ export function TaxInvoiceFormPage({
                                     allowEmpty={false}
                                     placeholder="1"
                                   />
-                                  <FormSelect
+                                  <InvoiceUnitFormSelect
                                     form={form}
                                     name={`items.${i}.unit`}
                                     label="Unit"
-                                    options={INVOICE_UNIT_OPTIONS.map((o) => ({
-                                      value: o.value,
-                                      label: o.label,
-                                    }))}
-                                    placeholder="Select unit"
                                     required
                                   />
                                   <FormMoneyInput
