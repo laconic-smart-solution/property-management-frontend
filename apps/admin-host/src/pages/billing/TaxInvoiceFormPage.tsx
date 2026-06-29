@@ -1523,6 +1523,12 @@ export function TaxInvoiceFormPage({
                             needed.
                           </p>
                         </div>
+                        <FormDmyDateInput
+                          form={form}
+                          name="document.dueDate"
+                          label="Due date"
+                          required
+                        />
                       </div>
                     </section>
 

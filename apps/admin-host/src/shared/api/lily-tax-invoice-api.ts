@@ -21,6 +21,7 @@ export type TaxInvoiceListItem = {
   id: number;
   taxInvoiceNumber: string | null;
   documentDate: string | null;
+  dueDate?: string | null;
   customerName: string | null;
   status: string | null;
   grandTotal: string | number | null;
@@ -108,6 +109,7 @@ export type TaxInvoiceDetail = {
     documentTitleTh?: string | null;
     documentTitleEn?: string | null;
     documentDate?: string | null;
+    dueDate?: string | null;
     taxInvoiceNumber?: string | null;
     documentLabel?: string | null;
     linkedBookingReference?: string | null;

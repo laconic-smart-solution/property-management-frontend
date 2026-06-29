@@ -59,6 +59,7 @@ export type TaxInvoicePrefillPayload = {
     linkedBookingReference?: string;
     linkedBookingId?: string;
     documentDate?: string;
+    dueDate?: string;
     taxInvoiceNumber?: string;
     documentLabel?: string;
   };
@@ -274,6 +275,7 @@ export function mergeTaxInvoicePrefill(
         : {}),
       ...(d.linkedBookingId != null && d.linkedBookingId !== "" ? { linkedBookingId: d.linkedBookingId } : {}),
       documentDate: mergedDocumentDate,
+      ...(d.dueDate?.trim() ? { dueDate: d.dueDate.trim() } : {}),
       taxInvoiceNumber,
       documentLabel: mergeNonEmpty(d.documentLabel, base.document.documentLabel ?? ""),
     },

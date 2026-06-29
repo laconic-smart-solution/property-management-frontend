@@ -106,10 +106,12 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
   };
 
   const docDateRaw = str(detail.document?.documentDate);
+  const dueDateRaw = str(detail.document?.dueDate);
   const document = {
     documentTitleTh: str(detail.document?.documentTitleTh) || defaults.document.documentTitleTh,
     documentTitleEn: str(detail.document?.documentTitleEn) || defaults.document.documentTitleEn,
     documentDate: isDmy(docDateRaw) ? docDateRaw : defaults.document.documentDate,
+    dueDate: isDmy(dueDateRaw) ? dueDateRaw : "",
     taxInvoiceNumber: str(detail.document?.taxInvoiceNumber) || "—",
     documentLabel: str(detail.document?.documentLabel),
     linkedBookingReference: str(detail.document?.linkedBookingReference),

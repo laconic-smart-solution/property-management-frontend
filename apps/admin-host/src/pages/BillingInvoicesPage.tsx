@@ -661,17 +661,24 @@ export function BillingInvoicesPage() {
                   </span>
                 </td>
                 <td className="px-3 py-2">
-                  {row.dueState ? (
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${dueStateBadgeClass(
-                        row.dueState,
-                      )}`}
-                    >
-                      {row.dueState === "DUE_SOON" ? "Due soon" : "Overdue"}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
+                  <div className="flex flex-col gap-1">
+                    {row.dueDate ? (
+                      <span className="text-sm tabular-nums text-stone-800">
+                        {formatDocumentDate(row.dueDate)}
+                      </span>
+                    ) : null}
+                    {row.dueState ? (
+                      <span
+                        className={`inline-flex w-fit rounded-full px-2 py-0.5 text-xs font-semibold ${dueStateBadgeClass(
+                          row.dueState,
+                        )}`}
+                      >
+                        {row.dueState === "DUE_SOON" ? "Due soon" : "Overdue"}
+                      </span>
+                    ) : !row.dueDate ? (
+                      <span className="text-muted-foreground">—</span>
+                    ) : null}
+                  </div>
                 </td>
                 <td className="px-3 py-2 text-right">
                   <DropdownMenu>
