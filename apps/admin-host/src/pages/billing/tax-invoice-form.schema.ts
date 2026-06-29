@@ -18,18 +18,6 @@ const dmy = z
   .string()
   .regex(/^\d{2}\/\d{2}\/\d{4}$/, { message: "Use DD/MM/YYYY" });
 
-export const INVOICE_UNIT_OPTIONS = [
-  { value: "Pack", label: "Pack" },
-  { value: "Hour", label: "Hour" },
-  { value: "Day", label: "Day" },
-  { value: "Month", label: "Month" },
-  { value: "Piece", label: "Piece" },
-  { value: "Sq.m.", label: "Sq.m." },
-  { value: "Unit", label: "Unit" },
-  { value: "Service", label: "Service" },
-  { value: "Trip", label: "Trip" },
-] as const;
-
 const lineItemSchema = z.object({
   no: z.coerce.number().int().min(1),
   description: z.string().min(1, "Description is required"),
