@@ -55,6 +55,7 @@ export function getTaxInvoiceFormDefaults(overrides?: {
       documentTitleTh: docTitles.documentTitleTh,
       documentTitleEn: docTitles.documentTitleEn,
       documentDate,
+      dueDate: "",
       taxInvoiceNumber: suggestTaxInvoiceNumber({
         documentDateDmy: documentDate,
         linkedBookingId: linkedBookingId || undefined,

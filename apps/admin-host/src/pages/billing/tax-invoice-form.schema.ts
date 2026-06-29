@@ -61,6 +61,7 @@ const documentSchema = z.object({
   documentTitleTh: z.string().min(1, "Thai document title is required"),
   documentTitleEn: z.string().min(1, "English document title is required"),
   documentDate: dmy,
+  dueDate: z.union([z.literal(""), dmy]),
   taxInvoiceNumber: z.string().min(1, "Tax invoice number is required"),
   documentLabel: z.string().optional(),
   linkedBookingReference: z.string().optional(),
@@ -131,6 +132,14 @@ const taxInvoiceFormBaseSchema = z.object({
 });
 
 export const taxInvoiceFormSchema = taxInvoiceFormBaseSchema.superRefine((data, ctx) => {
+  const due = data.document.dueDate?.trim() ?? "";
+  if (!dmy.safeParse(due).success) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["document", "dueDate"],
+      message: "Due date is required",
+    });
+  }
   if (!isReceiptDocumentTitle(data.document.documentTitleEn)) {
     return;
   }

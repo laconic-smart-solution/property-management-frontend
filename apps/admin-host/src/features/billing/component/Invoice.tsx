@@ -269,6 +269,11 @@ export function InvoicePreview({
             <b className="w-30">INVOICE NO:</b>{" "}
             <span>{doc.taxInvoiceNumber}</span>
           </p>
+          {doc.dueDate?.trim() ? (
+            <p className="flex items-center gap-2">
+              <b className="w-30">DUE DATE:</b> <span>{doc.dueDate.trim()}</span>
+            </p>
+          ) : null}
           {doc.documentLabel?.trim() ? (
             <p className="mt-0.5 text-[10px] opacity-90">
               {doc.documentLabel.trim()}

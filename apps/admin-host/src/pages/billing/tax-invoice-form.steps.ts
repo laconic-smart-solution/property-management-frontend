@@ -56,6 +56,7 @@ export const TAX_INVOICE_STEP_FIELD_PATHS: readonly FieldPath<TaxInvoiceFormValu
     "document.documentTitleTh",
     "document.documentTitleEn",
     "document.documentDate",
+    "document.dueDate",
     "document.taxInvoiceNumber",
     "document.documentLabel",
     "document.linkedBookingReference",
