@@ -19,6 +19,11 @@ import {
   useServiceContractsPageableQuery,
   type ServiceContractDto,
 } from "@repo/contract";
+import {
+  createRentalContractApis,
+  useRentalContractsPageableQuery,
+  type RentalContractDto,
+} from "@repo/rental-contract";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@tenant-management/components/ConfirmAlertDialog";
 import type { Column } from "@tenant-management/components/DataTable";
@@ -41,6 +46,7 @@ import {
 } from "@tenant-management/shared/queries/tnnt-customer.query";
 import {
   contractLinkedEntityDetailPath,
+  lilyRentalContractAdminDetailPath,
   lilyServiceContractAdminDetailPath,
   serviceOfferDetailPath,
 } from "@tenant-management/shared/lib/contract-admin-paths";
@@ -134,6 +140,19 @@ function formatDateOnly(iso: string | undefined): string {
   return d.toLocaleDateString();
 }
 
+const thbFormat = new Intl.NumberFormat("en-TH", {
+  style: "currency",
+  currency: "THB",
+  maximumFractionDigits: 2,
+});
+
+function formatAgreedPriceThb(amount: number | null | undefined): string {
+  if (amount == null) return "—";
+  const n = Number(amount);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  return thbFormat.format(n);
+}
+
 function enableLabel(v: number | undefined): string {
   if (v === 1) return "Yes";
   if (v === 0) return "No";
@@ -219,6 +238,19 @@ export function CustomerDetailPage() {
     maxPageSize: 100,
   });
 
+  const {
+    page: rentalPage,
+    pageSize: rentalPageSize,
+    setPage: setRentalPage,
+    setPageSize: setRentalPageSize,
+  } = usePagination({
+    pageParam: "rentalPage",
+    pageSizeParam: "rentalPageSize",
+    defaultPage: 1,
+    defaultPageSize: 10,
+    maxPageSize: 100,
+  });
+
   const customer = customerQuery.data;
   const cid = customer?.id;
   const lilyCustomerUserId =
@@ -240,6 +272,27 @@ export function CustomerDetailPage() {
   const serviceContractsQ = useServiceContractsPageableQuery(
     serviceContractsApis,
     serviceContractsPageRequest,
+    {
+      enabled: customerQuery.isSuccess && lilyCustomerUserId != null,
+    },
+  );
+
+  const rentalContractsApis = useMemo(() => createRentalContractApis(), []);
+
+  const rentalContractsPageRequest = useMemo(
+    () => ({
+      pageNumber: rentalPage,
+      pageSize: rentalPageSize,
+      sortBy: "updatedAt",
+      sortOrder: "DESC" as const,
+      filter: lilyCustomerUserId != null ? { customerUserId: lilyCustomerUserId } : {},
+    }),
+    [rentalPage, rentalPageSize, lilyCustomerUserId],
+  );
+
+  const rentalContractsQ = useRentalContractsPageableQuery(
+    rentalContractsApis,
+    rentalContractsPageRequest,
     {
       enabled: customerQuery.isSuccess && lilyCustomerUserId != null,
     },
@@ -432,6 +485,105 @@ export function CustomerDetailPage() {
       },
     ];
 
+  const rentalColumns: Column<RentalContractDto>[] = [
+    {
+      id: "id",
+      header: "ID",
+      sortable: true,
+      sortValue: (r) => r.id,
+      cell: (r) => (
+        <span className="font-mono text-xs text-stone-600">#{r.id}</span>
+      ),
+    },
+    {
+      id: "entity",
+      header: "Entity",
+      sortable: true,
+      sortValue: (r) =>
+        `${(r.entityType ?? "").trim().toUpperCase()}:${r.entityId ?? 0}`,
+      cell: (r) => {
+        if (!r.entityType?.trim()) {
+          return <span className="text-stone-500">—</span>;
+        }
+        const entityPath = contractLinkedEntityDetailPath(r.entityType, r.entityId);
+        if (entityPath) {
+          return (
+            <Link
+              to={entityPath}
+              onClick={(e) => e.stopPropagation()}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              {r.entityType}
+              {r.entityId != null ? ` #${r.entityId}` : ""}
+            </Link>
+          );
+        }
+        return (
+          <span className="text-xs text-stone-700">
+            {r.entityType}
+            {r.entityId != null ? ` #${r.entityId}` : ""}
+          </span>
+        );
+      },
+    },
+    {
+      id: "period",
+      header: "Period",
+      sortable: true,
+      sortValue: (r) => r.contractStartDate ?? "",
+      cell: (r) => (
+        <span className="whitespace-nowrap text-xs text-stone-600">
+          {formatDateOnly(r.contractStartDate)} → {formatDateOnly(r.contractEndDate)}
+        </span>
+      ),
+    },
+    {
+      id: "billing",
+      header: "Billing",
+      sortable: true,
+      sortValue: (r) => String(r.billingCycle ?? ""),
+      cell: (r) => (
+        <span className="text-xs text-stone-700">{formatOptional(String(r.billingCycle ?? ""))}</span>
+      ),
+    },
+    {
+      id: "rent",
+      header: "Rent (THB)",
+      sortable: true,
+      sortValue: (r) => r.agreedPaymentAmountThb ?? 0,
+      cell: (r) => (
+        <span className="whitespace-nowrap text-xs tabular-nums text-stone-700">
+          {formatAgreedPriceThb(r.agreedPaymentAmountThb)}
+        </span>
+      ),
+    },
+    {
+      id: "updatedAt",
+      header: "Updated",
+      sortable: true,
+      sortValue: (r) => r.updatedAt ?? "",
+      cell: (r) => (
+        <span className="whitespace-nowrap text-xs text-stone-600">{formatDateOnly(r.updatedAt)}</span>
+      ),
+    },
+    {
+      id: "actions",
+      header: "",
+      className: "w-28 text-right",
+      cell: (r) => (
+        <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+          <Link
+            to={lilyRentalContractAdminDetailPath(r.id)}
+            onClick={(e) => e.stopPropagation()}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            Open
+          </Link>
+        </div>
+      ),
+    },
+  ];
+
   if (customerId === undefined) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
@@ -475,6 +627,10 @@ export function CustomerDetailPage() {
   const serviceMeta = serviceContractsQ.data?.meta;
   const serviceTotalPages = Math.max(1, Number(serviceMeta?.totalPages ?? 1));
   const serviceTotalCount = Number(serviceMeta?.totalElements ?? serviceRows.length);
+  const rentalRows = rentalContractsQ.data?.items ?? [];
+  const rentalMeta = rentalContractsQ.data?.meta;
+  const rentalTotalPages = Math.max(1, Number(rentalMeta?.totalPages ?? 1));
+  const rentalTotalCount = Number(rentalMeta?.totalElements ?? rentalRows.length);
   const hasLilyUserForContracts = customer.userId != null && customer.userId > 0;
   const showCustomerRecord = isCustomerOrganizationRole(customer.roleName);
   const lilyUserIdForActions =
@@ -569,8 +725,11 @@ export function CustomerDetailPage() {
           <TabsTrigger value="documents" className={tabsTriggerCls}>
             Documents
           </TabsTrigger>
-          <TabsTrigger value="contracts" className={tabsTriggerCls}>
-            Contracts
+          <TabsTrigger value="service-agreements" className={tabsTriggerCls}>
+            Service Agreements
+          </TabsTrigger>
+          <TabsTrigger value="rental-contracts" className={tabsTriggerCls}>
+            Rental Contracts
           </TabsTrigger>
         </TabsList>
 
@@ -696,12 +855,12 @@ export function CustomerDetailPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="contracts" className="mt-6 focus-visible:ring-0">
+        <TabsContent value="service-agreements" className="mt-6 focus-visible:ring-0">
           {!hasLilyUserForContracts ? (
             <div className="rounded-lg border border-stone-200 bg-white p-6 shadow-sm">
               <EmptyState
                 icon={FileText}
-                title="Contracts need a Lily user id"
+                title="Service agreements need a Lily user id"
                 description="Link this member to a Lily user (profile shows “Lily user id”) so service contracts can be listed and created."
               />
             </div>
@@ -746,6 +905,65 @@ export function CustomerDetailPage() {
                       icon={FileText}
                       title="No service contracts"
                       description="Create a Lily service contract for this user or check another organization."
+                      className="rounded-lg border border-stone-200 bg-white py-12"
+                    />
+                  }
+                />
+              )}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="rental-contracts" className="mt-6 focus-visible:ring-0">
+          {!hasLilyUserForContracts ? (
+            <div className="rounded-lg border border-stone-200 bg-white p-6 shadow-sm">
+              <EmptyState
+                icon={FileText}
+                title="Rental contracts need a Lily user id"
+                description="Link this member to a Lily user (profile shows “Lily user id”) so rental contracts can be listed and created."
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" className="gap-2" asChild>
+                  <Link to={`/rental-service/new?customerUserId=${customer.userId}`}>
+                    <Plus className="size-4" />
+                    New rental contract
+                  </Link>
+                </Button>
+              </div>
+
+              {rentalContractsQ.isError ? (
+                <div className="rounded-lg border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-900">
+                  Could not load rental contracts. Try again shortly.
+                </div>
+              ) : rentalContractsQ.isFetching && rentalRows.length === 0 ? (
+                <Skeleton className="h-48 w-full rounded-lg" />
+              ) : (
+                <ServerPagedTable
+                  columns={rentalColumns}
+                  rows={rentalRows}
+                  getRowKey={(r) => String(r.id)}
+                  pageNumber={rentalPage}
+                  pageSize={rentalPageSize}
+                  totalPages={rentalTotalPages}
+                  totalCount={rentalTotalCount}
+                  onPageChange={setRentalPage}
+                  onPageSizeChange={(size) => {
+                    setRentalPageSize(size);
+                    setRentalPage(1);
+                  }}
+                  isLoading={rentalContractsQ.isFetching}
+                  onRowClick={(r) => {
+                    navigate(lilyRentalContractAdminDetailPath(r.id));
+                  }}
+                  getRowAriaLabel={(r) => `Open rental contract ${r.id}`}
+                  empty={
+                    <EmptyState
+                      icon={FileText}
+                      title="No rental contracts"
+                      description="Create a rental contract for this user or check another organization."
                       className="rounded-lg border border-stone-200 bg-white py-12"
                     />
                   }
