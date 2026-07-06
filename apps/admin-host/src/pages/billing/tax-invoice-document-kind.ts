@@ -31,27 +31,30 @@ export function taxInvoiceTitlesForKind(kind: TaxInvoiceDocumentKind): {
       };
 }
 
-/** Enforce canonical titles and clear “Received by” for invoice-only documents. */
-export function applyLockedDocumentTitles<
+/** Clear “Received by” for invoice-only documents; preserve user/API document titles. */
+export function applyInvoiceSignatureDefaults<
   T extends {
-    document: { documentTitleTh: string; documentTitleEn: string };
-    signatures: { receivedByDate?: string; approvedByDate?: string };
+    signatures: { receivedByDate?: string };
   },
 >(values: T, kind: TaxInvoiceDocumentKind): T {
-  const titles = taxInvoiceTitlesForKind(kind);
   return {
     ...values,
-    document: {
-      ...values.document,
-      documentTitleTh: titles.documentTitleTh,
-      documentTitleEn: titles.documentTitleEn,
-    },
     signatures: {
       ...values.signatures,
       receivedByDate:
         kind === "receipt" ? (values.signatures.receivedByDate ?? "") : "",
     },
   };
+}
+
+/** @deprecated Use {@link applyInvoiceSignatureDefaults} — kept for callers that still import the old name. */
+export function applyLockedDocumentTitles<
+  T extends {
+    document: { documentTitleTh: string; documentTitleEn: string };
+    signatures: { receivedByDate?: string; approvedByDate?: string };
+  },
+>(values: T, kind: TaxInvoiceDocumentKind): T {
+  return applyInvoiceSignatureDefaults(values, kind);
 }
 
 /** Wizard URL for an editable draft — receipt vs invoice editor. */

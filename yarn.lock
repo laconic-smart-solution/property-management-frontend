@@ -2840,6 +2840,7 @@ __metadata:
     "@repo/document-manager": "workspace:*"
     "@repo/hooks": "workspace:*"
     "@repo/lease-pdf": "workspace:*"
+    "@repo/rental-contract": "workspace:*"
     "@repo/ui": "workspace:*"
     "@tanstack/react-query": "npm:^5.96.2"
     "@types/react": "npm:^19.0.0"

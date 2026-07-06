@@ -94,19 +94,28 @@ const maintenanceBreakdownSchema = z.object({
   adminPayThb: z.coerce.number().min(0),
 });
 
+const taxInvoiceEntityTypeSchema = z.enum([
+  "CUSTOMER_BOOKING",
+  "SERVICE_OFFER",
+  "SERVICE_CONTRACT",
+  "RENTAL_CONTRACT",
+  "MAINTENANCE_TICKET",
+]);
+
 const taxInvoiceFormBaseSchema = z.object({
-  /** Polymorphic link sent on draft/submit (`TaxInvoiceDraftSaveRequest`). */
-  entityType: z.enum([
-    "CUSTOMER_BOOKING",
-    "SERVICE_OFFER",
-    "SERVICE_CONTRACT",
-    "RENTAL_CONTRACT",
-    "MAINTENANCE_TICKET",
-  ]),
-  entityId: z.coerce
-    .number()
-    .int()
-    .positive({ message: "Entity id must be a positive number" }),
+  /** Polymorphic link sent on draft/submit (`TaxInvoiceDraftSaveRequest`). Optional for standalone invoices. */
+  entityType: taxInvoiceEntityTypeSchema.optional(),
+  entityId: z.preprocess(
+    (val) => {
+      if (val === "" || val == null || val === 0) return undefined;
+      return val;
+    },
+    z.coerce
+      .number()
+      .int()
+      .positive({ message: "Entity id must be a positive number" })
+      .optional(),
+  ),
   seller: sellerSchema,
   customer: customerSchema,
   document: documentSchema,
@@ -132,6 +141,23 @@ const taxInvoiceFormBaseSchema = z.object({
 });
 
 export const taxInvoiceFormSchema = taxInvoiceFormBaseSchema.superRefine((data, ctx) => {
+  const hasEntityType = data.entityType != null;
+  const hasEntityId =
+    data.entityId != null && Number.isFinite(data.entityId) && data.entityId > 0;
+  if (hasEntityType && !hasEntityId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["entityId"],
+      message: "Entity id must be a positive number",
+    });
+  }
+  if (hasEntityId && !hasEntityType) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["entityType"],
+      message: "Select invoice source type",
+    });
+  }
   const due = data.document.dueDate?.trim() ?? "";
   if (!dmy.safeParse(due).success) {
     ctx.addIssue({

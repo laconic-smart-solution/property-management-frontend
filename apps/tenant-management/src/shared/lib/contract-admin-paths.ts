@@ -4,6 +4,10 @@ export function lilyServiceContractAdminDetailPath(contractId: number): string {
   return `/contracts/${contractId}`;
 }
 
+export function lilyRentalContractAdminDetailPath(contractId: number): string {
+  return `/rental-service/${contractId}`;
+}
+
 /** Service offer detail in the admin shell (same as Contracts & agreements). */
 export function serviceOfferDetailPath(serviceOfferId: number): string {
   return `/service-offer/${serviceOfferId}`;
