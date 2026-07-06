@@ -3,7 +3,7 @@ import { getTaxInvoiceFormDefaults } from "@/pages/billing/tax-invoice-form.defa
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { isTaxInvoiceEntityType, type TaxInvoiceEntityType } from "@/pages/billing/tax-invoice-entity";
 import {
-  applyLockedDocumentTitles,
+  applyInvoiceSignatureDefaults,
   isReceiptDocumentTitle,
   type TaxInvoiceDocumentKind,
 } from "@/pages/billing/tax-invoice-document-kind";
@@ -57,18 +57,18 @@ function isDmy(raw: string): boolean {
  * Maps Lily `TaxInvoiceDetailDto` to {@link TaxInvoiceFormValues} for {@link InvoicePreview} (read-only).
  */
 export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxInvoiceFormValues {
-  const resolvedEntityType: TaxInvoiceEntityType =
+  const resolvedEntityType: TaxInvoiceEntityType | undefined =
     detail.entityType != null && isTaxInvoiceEntityType(detail.entityType)
       ? detail.entityType
       : detail.bookingId != null && detail.bookingId > 0
         ? "CUSTOMER_BOOKING"
-        : "CUSTOMER_BOOKING";
+        : undefined;
   const resolvedEntityId =
     detail.entityId != null && detail.entityId > 0
       ? detail.entityId
       : detail.bookingId != null && detail.bookingId > 0
         ? detail.bookingId
-        : 0;
+        : undefined;
 
   const docKind: TaxInvoiceDocumentKind = isReceiptDocumentTitle(
     str(detail.document?.documentTitleEn),
@@ -78,7 +78,10 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
 
   const defaults = getTaxInvoiceFormDefaults({
     entityType: resolvedEntityType,
-    entityId: resolvedEntityId > 0 ? resolvedEntityId : undefined,
+    entityId:
+      resolvedEntityId != null && resolvedEntityId > 0
+        ? resolvedEntityId
+        : undefined,
     documentKind: docKind,
   });
 
@@ -164,10 +167,12 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
         }
       : undefined;
 
-  return applyLockedDocumentTitles(
+  return applyInvoiceSignatureDefaults(
     {
-      entityType: resolvedEntityType,
-      entityId: resolvedEntityId > 0 ? resolvedEntityId : defaults.entityId,
+      ...(resolvedEntityType != null ? { entityType: resolvedEntityType } : {}),
+      ...(resolvedEntityId != null && resolvedEntityId > 0
+        ? { entityId: resolvedEntityId }
+        : {}),
       seller,
       customer,
       document,
