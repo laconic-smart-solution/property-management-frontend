@@ -1,7 +1,7 @@
-import { Button, Input } from "@repo/ui";
+import { Button, Input, showToast } from "@repo/ui";
 import { useDebounce, usePagination, useUrlQueryParam } from "@repo/hooks";
 import { Users } from "lucide-react";
-import { useMemo, useState, type MouseEvent } from "react";
+import { useCallback, useMemo, useState, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ConfirmAlertDialog } from "@tenant-management/components/ConfirmAlertDialog";
 import { EmptyState } from "@tenant-management/components/EmptyState";
@@ -15,9 +15,13 @@ import {
   type Column,
 } from "@tenant-management/components/ServerPagedTable";
 import { StatusBadge } from "@tenant-management/components/StatusBadge";
+import { CustomerContractsProgressPanel } from "@tenant-management/features/customer/components/CustomerContractsProgressPanel";
+import { CustomerDrawer } from "@tenant-management/features/customer/components/CustomerDrawer";
+import { ChangeUserCredentialsDialog } from "@tenant-management/features/customer/components/ChangeUserCredentialsDialog";
+import { CustomerActionsMenu } from "@tenant-management/features/customer/components/CustomerActionsMenu";
 import { CreateUserDialog } from "@tenant-management/features/users/CreateUserDialog";
 import { AddUserToOrganizationDialog } from "@tenant-management/features/users/AddUserToOrganizationDialog";
-import { CustomerActionsMenu } from "@tenant-management/features/customer/components/CustomerActionsMenu";
+import { ChangeUserRoleDialog } from "@tenant-management/features/users/ChangeUserRoleDialog";
 import {
   useDeleteTnntCustomer,
   useTnntCustomersPage,
@@ -40,6 +44,13 @@ function displayTitle(c: TnntCustomerDto): string {
   return c.username?.trim() || c.userEmail?.trim() || c.companyName?.trim() || "—";
 }
 
+function lilyUserIdOf(c: TnntCustomerDto): number | null {
+  if (c.userId != null && c.userId > 0) return c.userId;
+  if (c.userAccountId != null && c.userAccountId > 0) return c.userAccountId;
+  if (c.id != null && c.id > 0) return c.id;
+  return null;
+}
+
 export function CustomerListPage() {
   const navigate = useNavigate();
   const { page, pageSize, setPage, setPageSize } = usePagination({
@@ -50,6 +61,9 @@ export function CustomerListPage() {
 
   const [createUserOpen, setCreateUserOpen] = useState(false);
   const [addUserToOrgOpen, setAddUserToOrgOpen] = useState(false);
+  const [expandedRowKeys, setExpandedRowKeys] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const [nameFilter, setNameFilter] = useUrlQueryParam(NAME_PARAM, "");
   const debouncedNameFilter = useDebounce(nameFilter, 500);
@@ -74,12 +88,29 @@ export function CustomerListPage() {
     [customersPageQuery.data?.data],
   );
 
-  const [pendingDisable, setPendingDisable] = useState<TnntCustomerDto | null>(null);
+  const [actionCustomer, setActionCustomer] = useState<TnntCustomerDto | null>(
+    null,
+  );
+  const [credentialsOpen, setCredentialsOpen] = useState(false);
+  const [changeRoleOpen, setChangeRoleOpen] = useState(false);
+  const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [pendingVerify, setPendingVerify] = useState<TnntCustomerDto | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<TnntCustomerDto | null>(null);
 
   const verifyTargetLabel = pendingVerify ? displayTitle(pendingVerify) : "";
-  const lilyUserIdOf = (c: TnntCustomerDto): number | null =>
-    c.userAccountId ?? c.userId ?? c.id ?? null;
+  const deleteTargetLabel = pendingDelete ? displayTitle(pendingDelete) : "";
+  const credentialsUserId = actionCustomer
+    ? lilyUserIdOf(actionCustomer)
+    : null;
+
+  const toggleExpand = useCallback((rowKey: string) => {
+    setExpandedRowKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowKey)) next.delete(rowKey);
+      else next.add(rowKey);
+      return next;
+    });
+  }, []);
 
   const chips = useMemo((): FilterChip[] => {
     const out: FilterChip[] = [];
@@ -167,17 +198,32 @@ export function CustomerListPage() {
         >
           <CustomerActionsMenu
             customer={r}
-            onRequestDisable={setPendingDisable}
+            onRequestCredentials={(c) => {
+              if (lilyUserIdOf(c) == null) {
+                showToast.error({
+                  title: "Cannot change credentials",
+                  description: "This user has no linked Lily user id.",
+                });
+                return;
+              }
+              setActionCustomer(c);
+              setCredentialsOpen(true);
+            }}
+            onRequestChangeRole={(c) => {
+              setActionCustomer(c);
+              setChangeRoleOpen(true);
+            }}
             onRequestVerifyOtp={setPendingVerify}
+            onRequestEdit={(c) => {
+              setActionCustomer(c);
+              setEditDrawerOpen(true);
+            }}
+            onRequestDelete={setPendingDelete}
           />
         </div>
       ),
     },
   ];
-
-  const disableTargetLabel = pendingDisable
-    ? displayTitle(pendingDisable)
-    : "";
 
   if (customersPageQuery.isError) {
     return (
@@ -213,7 +259,7 @@ export function CustomerListPage() {
       <PageHeader
         breadcrumbs={[{ label: "Users", to: "/tenants" }]}
         title="Users"
-        description="Organization members from the Lily user directory."
+        description="Organization members from the Lily user directory. Expand a row to load service agreement and rental contract progress."
         actions={
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={() => setAddUserToOrgOpen(true)}>
@@ -257,6 +303,16 @@ export function CustomerListPage() {
           setPage(1);
         }}
         isLoading={customersPageQuery.isFetching}
+        expandedRowKeys={expandedRowKeys}
+        onToggleExpand={toggleExpand}
+        getExpandAriaLabel={(r, expanded) =>
+          expanded
+            ? `Hide contracts for ${displayTitle(r)}`
+            : `Show contracts for ${displayTitle(r)}`
+        }
+        renderExpandedRow={(r) => (
+          <CustomerContractsProgressPanel lilyUserId={lilyUserIdOf(r)} />
+        )}
         empty={
           <EmptyState
             icon={Users}
@@ -266,24 +322,36 @@ export function CustomerListPage() {
         }
       />
 
-      <ConfirmAlertDialog
-        open={pendingDisable != null}
-        onOpenChange={(o) => !o && setPendingDisable(null)}
-        title="Disable user?"
-        description={
-          pendingDisable
-            ? `Disable "${disableTargetLabel}"? They may lose access to organization resources.`
-            : undefined
-        }
-        confirmLabel="Disable"
-        destructive
-        pending={deleteCustomer.isPending}
-        onConfirm={async () => {
-          const id = pendingDisable?.id;
-          if (id == null) return;
-          await deleteCustomer.mutateAsync(id);
+      <CustomerDrawer
+        open={editDrawerOpen}
+        onOpenChange={(open) => {
+          setEditDrawerOpen(open);
+          if (!open) setActionCustomer(null);
         }}
+        customer={actionCustomer}
       />
+
+      <ChangeUserRoleDialog
+        open={changeRoleOpen}
+        onOpenChange={(open) => {
+          setChangeRoleOpen(open);
+          if (!open) setActionCustomer(null);
+        }}
+        customer={actionCustomer}
+      />
+
+      {credentialsOpen && credentialsUserId != null ? (
+        <ChangeUserCredentialsDialog
+          open
+          onOpenChange={(open) => {
+            setCredentialsOpen(open);
+            if (!open) setActionCustomer(null);
+          }}
+          userId={credentialsUserId}
+          currentEmail={actionCustomer?.userEmail?.trim() ?? ""}
+          currentUsername={actionCustomer?.username?.trim() ?? ""}
+        />
+      ) : null}
 
       <ConfirmAlertDialog
         open={pendingVerify != null}
@@ -298,8 +366,35 @@ export function CustomerListPage() {
         pending={verifyOtp.isPending}
         onConfirm={async () => {
           const userId = pendingVerify ? lilyUserIdOf(pendingVerify) : null;
-          if (userId == null) return;
+          if (userId == null) {
+            showToast.error({
+              title: "Cannot verify OTP",
+              description: "This user has no linked Lily user id.",
+            });
+            return;
+          }
           await verifyOtp.mutateAsync(userId);
+          setPendingVerify(null);
+        }}
+      />
+
+      <ConfirmAlertDialog
+        open={pendingDelete != null}
+        onOpenChange={(o) => !o && setPendingDelete(null)}
+        title="Delete user?"
+        description={
+          pendingDelete
+            ? `Remove "${deleteTargetLabel}"? This cannot be undone.`
+            : undefined
+        }
+        confirmLabel="Delete"
+        destructive
+        pending={deleteCustomer.isPending}
+        onConfirm={async () => {
+          const id = pendingDelete?.id;
+          if (id == null) return;
+          await deleteCustomer.mutateAsync(id);
+          setPendingDelete(null);
         }}
       />
 

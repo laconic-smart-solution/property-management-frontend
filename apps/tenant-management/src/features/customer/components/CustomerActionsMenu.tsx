@@ -1,3 +1,4 @@
+import { RequirePermission } from "@repo/admin-access";
 import { Button } from "@repo/ui";
 import {
   DropdownMenu,
@@ -6,23 +7,33 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui";
-import { Eye, MoreHorizontal, PowerOff, ShieldCheck } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import {
+  Mail,
+  MoreHorizontal,
+  Pencil,
+  ShieldCheck,
+  Trash2,
+  UserCog,
+} from "lucide-react";
 import type { TnntCustomerDto } from "@tenant-management/shared/types/tnnt-api.types";
 
 type Props = {
   customer: TnntCustomerDto;
-  onRequestDisable: (c: TnntCustomerDto) => void;
+  onRequestCredentials: (c: TnntCustomerDto) => void;
+  onRequestChangeRole: (c: TnntCustomerDto) => void;
   onRequestVerifyOtp: (c: TnntCustomerDto) => void;
+  onRequestEdit: (c: TnntCustomerDto) => void;
+  onRequestDelete: (c: TnntCustomerDto) => void;
 };
 
 export function CustomerActionsMenu({
   customer,
-  onRequestDisable,
+  onRequestCredentials,
+  onRequestChangeRole,
   onRequestVerifyOtp,
+  onRequestEdit,
+  onRequestDelete,
 }: Props) {
-  const navigate = useNavigate();
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -35,23 +46,35 @@ export function CustomerActionsMenu({
           <MoreHorizontal className="size-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem onClick={() => void navigate(`/tenants/${String(customer.id)}`)}>
-          <Eye className="size-4" />
-          View Detail
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onRequestVerifyOtp(customer)}>
-          <ShieldCheck className="size-4" />
-          Mark OTP verified
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          onClick={() => onRequestDisable(customer)}
-        >
-          <PowerOff className="size-4" />
-          Disable
-        </DropdownMenuItem>
+      <DropdownMenuContent align="end" className="w-56">
+        <RequirePermission code="tenants.customer.update">
+          <DropdownMenuItem onClick={() => onRequestCredentials(customer)}>
+            <Mail className="size-4" />
+            Change email &amp; username
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onRequestChangeRole(customer)}>
+            <UserCog className="size-4" />
+            Change role
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onRequestVerifyOtp(customer)}>
+            <ShieldCheck className="size-4" />
+            Mark OTP verified
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onRequestEdit(customer)}>
+            <Pencil className="size-4" />
+            Edit
+          </DropdownMenuItem>
+        </RequirePermission>
+        <RequirePermission code="tenants.customer.delete">
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => onRequestDelete(customer)}
+          >
+            <Trash2 className="size-4" />
+            Delete
+          </DropdownMenuItem>
+        </RequirePermission>
       </DropdownMenuContent>
     </DropdownMenu>
   );

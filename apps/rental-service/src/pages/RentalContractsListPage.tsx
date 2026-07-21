@@ -147,7 +147,7 @@ export function RentalContractsListPage() {
   }, [customerIds, userQueries]);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
+    <div className="space-y-8">
       <PageHeader
         title="Rental contracts"
         description="Rental service contracts from Lily (POST /rental-contracts/pageable)."

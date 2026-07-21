@@ -42,7 +42,7 @@ import { AdditionalFormsLayout } from "@/pages/additional-forms/AdditionalFormsL
 import { AdditionalFormTemplateEditorPage } from "@/pages/AdditionalFormTemplateEditorPage";
 import { AdditionalFormTemplatesPage } from "@/pages/AdditionalFormTemplatesPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
-import { AdminHomePage } from "@/pages/AdminHomePage";
+import { HomePage } from "@/pages/HomePage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OrganizationsLayout } from "@/pages/organizations/OrganizationsLayout";
@@ -213,8 +213,8 @@ export function createAdminRouteObjects(
   allowed: ReadonlySet<string>,
 ): RouteObject[] {
   const children: RouteObject[] = [
-    { index: true, element: <Navigate to="/analytics" replace /> },
-    { path: "home", element: <AdminHomePage /> },
+    { index: true, element: <Navigate to="/home" replace /> },
+    { path: "home", element: <HomePage /> },
   ];
 
   for (const def of PLACEHOLDER_ROUTES) {

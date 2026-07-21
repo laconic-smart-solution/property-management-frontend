@@ -364,7 +364,7 @@ export function MaintenanceRequestCreatePage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-6">
       <div className="space-y-2">
         <p className="text-sm text-muted-foreground">Admin request</p>
         <h2 className="text-2xl font-semibold">New maintenance request</h2>

@@ -201,7 +201,7 @@ export function ContractsListPage() {
   }, [offerIds, offerQueries]);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
+    <div className="space-y-8">
       <PageHeader
         title="Contracts & agreements"
         description="Service contracts from Lily (POST /service-contracts/pageable)."

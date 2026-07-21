@@ -29,7 +29,7 @@ import {
 import { FloorPlanTab } from "@property-management/features/floor-plan/components/FloorPlanTab";
 import { LayoutGrid, Package, Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppDrawer, DrawerFooterActions } from "@property-management/components/AppDrawer";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import { type Column } from "@property-management/components/DataTable";
@@ -107,6 +107,9 @@ function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
 
 export function FloorDetailPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const floorTab =
+    searchParams.get("tab") === "floor-plan" ? "floor-plan" : "units";
   const {
     projectId: projectIdParam = "",
     buildingId: buildingIdParam = "",
@@ -522,7 +525,20 @@ export function FloorDetailPage() {
         }
       />
 
-      <Tabs defaultValue="units">
+      <Tabs
+        value={floorTab}
+        onValueChange={(next) => {
+          setSearchParams(
+            (prev) => {
+              const p = new URLSearchParams(prev);
+              if (next === "units") p.delete("tab");
+              else p.set("tab", next);
+              return p;
+            },
+            { replace: true },
+          );
+        }}
+      >
         <TabsList className="inline-flex h-auto justify-start gap-1 rounded-lg border border-stone-200 bg-stone-50 p-1">
           {[
             { id: "units", label: "Units" },
