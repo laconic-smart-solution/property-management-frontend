@@ -16,7 +16,7 @@ import {
 } from "@tenant-management/components/ServerPagedTable";
 import { StatusBadge } from "@tenant-management/components/StatusBadge";
 import { CustomerContractsProgressPanel } from "@tenant-management/features/customer/components/CustomerContractsProgressPanel";
-import { CustomerDrawer } from "@tenant-management/features/customer/components/CustomerDrawer";
+import { CustomerEditDialog } from "@tenant-management/features/customer/components/CustomerEditDialog";
 import { ChangeUserCredentialsDialog } from "@tenant-management/features/customer/components/ChangeUserCredentialsDialog";
 import { CustomerActionsMenu } from "@tenant-management/features/customer/components/CustomerActionsMenu";
 import { CreateUserDialog } from "@tenant-management/features/users/CreateUserDialog";
@@ -88,20 +88,16 @@ export function CustomerListPage() {
     [customersPageQuery.data?.data],
   );
 
-  const [actionCustomer, setActionCustomer] = useState<TnntCustomerDto | null>(
-    null,
-  );
-  const [credentialsOpen, setCredentialsOpen] = useState(false);
-  const [changeRoleOpen, setChangeRoleOpen] = useState(false);
-  const [editDrawerOpen, setEditDrawerOpen] = useState(false);
+  const [pendingCredentials, setPendingCredentials] =
+    useState<TnntCustomerDto | null>(null);
+  const [pendingChangeRole, setPendingChangeRole] =
+    useState<TnntCustomerDto | null>(null);
+  const [pendingEdit, setPendingEdit] = useState<TnntCustomerDto | null>(null);
   const [pendingVerify, setPendingVerify] = useState<TnntCustomerDto | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TnntCustomerDto | null>(null);
 
   const verifyTargetLabel = pendingVerify ? displayTitle(pendingVerify) : "";
   const deleteTargetLabel = pendingDelete ? displayTitle(pendingDelete) : "";
-  const credentialsUserId = actionCustomer
-    ? lilyUserIdOf(actionCustomer)
-    : null;
 
   const toggleExpand = useCallback((rowKey: string) => {
     setExpandedRowKeys((prev) => {
@@ -198,26 +194,10 @@ export function CustomerListPage() {
         >
           <CustomerActionsMenu
             customer={r}
-            onRequestCredentials={(c) => {
-              if (lilyUserIdOf(c) == null) {
-                showToast.error({
-                  title: "Cannot change credentials",
-                  description: "This user has no linked Lily user id.",
-                });
-                return;
-              }
-              setActionCustomer(c);
-              setCredentialsOpen(true);
-            }}
-            onRequestChangeRole={(c) => {
-              setActionCustomer(c);
-              setChangeRoleOpen(true);
-            }}
+            onRequestCredentials={setPendingCredentials}
+            onRequestChangeRole={setPendingChangeRole}
             onRequestVerifyOtp={setPendingVerify}
-            onRequestEdit={(c) => {
-              setActionCustomer(c);
-              setEditDrawerOpen(true);
-            }}
+            onRequestEdit={setPendingEdit}
             onRequestDelete={setPendingDelete}
           />
         </div>
@@ -322,36 +302,25 @@ export function CustomerListPage() {
         }
       />
 
-      <CustomerDrawer
-        open={editDrawerOpen}
-        onOpenChange={(open) => {
-          setEditDrawerOpen(open);
-          if (!open) setActionCustomer(null);
-        }}
-        customer={actionCustomer}
+      <CustomerEditDialog
+        open={pendingEdit != null}
+        onOpenChange={(open) => !open && setPendingEdit(null)}
+        customer={pendingEdit}
       />
 
       <ChangeUserRoleDialog
-        open={changeRoleOpen}
-        onOpenChange={(open) => {
-          setChangeRoleOpen(open);
-          if (!open) setActionCustomer(null);
-        }}
-        customer={actionCustomer}
+        open={pendingChangeRole != null}
+        onOpenChange={(open) => !open && setPendingChangeRole(null)}
+        customer={pendingChangeRole}
       />
 
-      {credentialsOpen && credentialsUserId != null ? (
-        <ChangeUserCredentialsDialog
-          open
-          onOpenChange={(open) => {
-            setCredentialsOpen(open);
-            if (!open) setActionCustomer(null);
-          }}
-          userId={credentialsUserId}
-          currentEmail={actionCustomer?.userEmail?.trim() ?? ""}
-          currentUsername={actionCustomer?.username?.trim() ?? ""}
-        />
-      ) : null}
+      <ChangeUserCredentialsDialog
+        open={pendingCredentials != null}
+        onOpenChange={(open) => !open && setPendingCredentials(null)}
+        userId={pendingCredentials ? lilyUserIdOf(pendingCredentials) : null}
+        currentEmail={pendingCredentials?.userEmail?.trim() ?? ""}
+        currentUsername={pendingCredentials?.username?.trim() ?? ""}
+      />
 
       <ConfirmAlertDialog
         open={pendingVerify != null}

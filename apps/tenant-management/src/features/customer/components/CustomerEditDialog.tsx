@@ -5,9 +5,12 @@ import {
   type FormSelectOption,
   FormTextInput,
 } from "@repo/ui";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { AppDrawer, DrawerFooterActions } from "@tenant-management/components/AppDrawer";
+import {
+  AppDialog,
+  DialogActions,
+} from "@tenant-management/components/AppDialog";
 import {
   customerFormSchema,
   type CustomerFormValues,
@@ -15,7 +18,6 @@ import {
 import { LilyUserCombobox } from "@tenant-management/features/customer/components/LilyUserCombobox";
 import { useUpdateTnntCustomer } from "@tenant-management/shared/queries/tnnt-customer.query";
 import type { TnntCustomerDto } from "@tenant-management/shared/types/tnnt-api.types";
-import { useState } from "react";
 
 const CUSTOMER_TYPE_OPTIONS: FormSelectOption[] = [
   { value: "INDIVIDUAL", label: "Individual" },
@@ -33,7 +35,7 @@ const LANGUAGE_OPTIONS: FormSelectOption[] = [
   { value: "TH", label: "Thai" },
 ];
 
-const CUSTOMER_DRAWER_FORM_ID = "tnnt-customer-drawer-form";
+const CUSTOMER_EDIT_FORM_ID = "tnnt-customer-edit-form";
 
 type Props = {
   open: boolean;
@@ -41,7 +43,7 @@ type Props = {
   customer: TnntCustomerDto | null;
 };
 
-export function CustomerDrawer({ open, onOpenChange, customer }: Props) {
+export function CustomerEditDialog({ open, onOpenChange, customer }: Props) {
   const update = useUpdateTnntCustomer();
   const [linkedUserId, setLinkedUserId] = useState<number | null>(null);
 
@@ -88,23 +90,24 @@ export function CustomerDrawer({ open, onOpenChange, customer }: Props) {
   }
 
   return (
-    <AppDrawer
+    <AppDialog
       open={open}
       onOpenChange={onOpenChange}
       title={customer?.companyName ?? "Edit user"}
       description="Update profile information for this organization member."
+      className="max-h-[min(720px,90vh)]"
       footer={
-        <DrawerFooterActions
-          onClose={() => onOpenChange(false)}
-          primaryLabel="Save changes"
-          onPrimary={() => void form.handleSubmit(onSubmit)()}
-          primaryPending={update.isPending}
+        <DialogActions
+          onCancel={() => onOpenChange(false)}
+          saveLabel="Save changes"
+          saving={update.isPending}
+          submitFormId={CUSTOMER_EDIT_FORM_ID}
         />
       }
     >
       <Form {...form}>
         <form
-          id={CUSTOMER_DRAWER_FORM_ID}
+          id={CUSTOMER_EDIT_FORM_ID}
           className="space-y-4"
           onSubmit={(e) => void form.handleSubmit(onSubmit)(e)}
         >
@@ -185,6 +188,6 @@ export function CustomerDrawer({ open, onOpenChange, customer }: Props) {
           />
         </form>
       </Form>
-    </AppDrawer>
+    </AppDialog>
   );
 }

@@ -30,7 +30,7 @@ import type { Column } from "@tenant-management/components/DataTable";
 import { PageHeader } from "@tenant-management/components/PageHeader";
 import { ServerPagedTable } from "@tenant-management/components/ServerPagedTable";
 import { StatusBadge } from "@tenant-management/components/StatusBadge";
-import { CustomerDrawer } from "@tenant-management/features/customer/components/CustomerDrawer";
+import { CustomerEditDialog } from "@tenant-management/features/customer/components/CustomerEditDialog";
 import { ChangeUserCredentialsDialog } from "@tenant-management/features/customer/components/ChangeUserCredentialsDialog";
 import { cn } from "@tenant-management/lib/cn";
 import { parseRouteId } from "@tenant-management/lib/parse-route-id";
@@ -226,7 +226,7 @@ export function CustomerDetailPage() {
   const customerQuery = useTnntCustomer(customerId);
   const deleteCustomer = useDeleteTnntCustomer();
   const verifyOtp = useVerifyUserOtp();
-  const [editDrawerOpen, setEditDrawerOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [verifyOtpOpen, setVerifyOtpOpen] = useState(false);
   const [changeRoleOpen, setChangeRoleOpen] = useState(false);
@@ -696,7 +696,7 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setEditDrawerOpen(true)}
+                onClick={() => setEditOpen(true)}
               >
                 <Pencil className="size-4" />
                 Edit
@@ -974,9 +974,9 @@ export function CustomerDetailPage() {
         </TabsContent>
       </Tabs>
 
-      <CustomerDrawer
-        open={editDrawerOpen}
-        onOpenChange={setEditDrawerOpen}
+      <CustomerEditDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
         customer={customer}
       />
 
