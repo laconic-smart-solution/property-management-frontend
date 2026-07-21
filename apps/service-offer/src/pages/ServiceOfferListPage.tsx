@@ -51,7 +51,7 @@ export function ServiceOfferListPage() {
   const totalCount = Number(meta?.totalElements ?? rows.length);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
+    <div className="space-y-8">
       <PageHeader
         title={COMPANY_SERVICES_MODULE_LABEL}
         description="Create and maintain sellable services, pricing, and agreement templates. Data is stored in the Lily services API."

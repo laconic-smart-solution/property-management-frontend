@@ -19,24 +19,35 @@ import {
 } from "@/modules";
 import { filterGlobalSearchRoutes, GLOBAL_SEARCH_ROUTES } from "@/lib/global-search";
 
-export function GlobalSearchCombobox() {
+export function GlobalSearchCombobox({
+  compact = false,
+}: {
+  /** Icon-only trigger for narrow viewports. */
+  compact?: boolean;
+}) {
   const navigate = useNavigate();
   const { allowedModules, isLoading } = useModuleAuthorization();
-  const effectiveAllowed = isLoading ? ALL_KNOWN_MODULES_FOR_ROUTING : allowedModules;
+  const effectiveAllowed = isLoading
+    ? ALL_KNOWN_MODULES_FOR_ROUTING
+    : allowedModules;
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [contentWidth, setContentWidth] = useState<number | undefined>();
 
-  const filtered = filterGlobalSearchRoutes(GLOBAL_SEARCH_ROUTES, effectiveAllowed, query);
+  const filtered = filterGlobalSearchRoutes(
+    GLOBAL_SEARCH_ROUTES,
+    effectiveAllowed,
+    query,
+  );
 
   useLayoutEffect(() => {
     if (!open) return;
     const el = triggerRef.current;
     if (!el) return;
-    setContentWidth(el.offsetWidth);
-  }, [open]);
+    setContentWidth(Math.max(el.offsetWidth, compact ? 320 : el.offsetWidth));
+  }, [open, compact]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -68,27 +79,53 @@ export function GlobalSearchCombobox() {
           ref={triggerRef}
           type="button"
           className={cn(
-            "flex h-9 w-full items-center gap-2 rounded-md border border-input bg-muted px-3 text-left text-sm text-foreground outline-none transition-shadow",
-            "hover:bg-muted/80 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25",
+            "flex items-center gap-2 text-left text-sm text-foreground outline-none transition-colors",
+            "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+            compact
+              ? "size-9 justify-center rounded-lg border border-border/80 bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+              : cn(
+                  "h-10 w-full rounded-xl border border-border/80 bg-muted/50 px-3.5",
+                  "hover:border-border hover:bg-muted/80",
+                  "data-[state=open]:border-primary/40 data-[state=open]:bg-background data-[state=open]:ring-2 data-[state=open]:ring-primary/15",
+                ),
           )}
           aria-expanded={open}
           aria-haspopup="dialog"
           aria-label="Search pages and navigate"
         >
-          <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="truncate text-muted-foreground">Search pages…</span>
-          <kbd className="pointer-events-none ml-auto hidden h-5 select-none items-center gap-0.5 rounded border border-border bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-flex">
-            ⌘K
-          </kbd>
+          <Search
+            className={cn(
+              "shrink-0 text-muted-foreground",
+              compact ? "size-4" : "size-4",
+            )}
+            aria-hidden
+          />
+          {!compact ? (
+            <>
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                Search pages, modules, or paths…
+              </span>
+              <kbd className="pointer-events-none hidden h-6 shrink-0 select-none items-center gap-1 rounded-md border border-border/80 bg-background px-1.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-flex">
+                <span className="text-xs">⌘</span>K
+              </kbd>
+            </>
+          ) : null}
         </button>
       </PopoverTrigger>
       <PopoverContent
-        align="start"
-        sideOffset={6}
+        align={compact ? "end" : "center"}
+        sideOffset={8}
         className="z-50 p-0"
-        style={contentWidth ? { width: contentWidth } : undefined}
+        style={
+          contentWidth
+            ? { width: Math.min(Math.max(contentWidth, 360), 560) }
+            : { width: 420 }
+        }
       >
-        <Command shouldFilter={false} className="max-w-none rounded-md border-0 shadow-none">
+        <Command
+          shouldFilter={false}
+          className="max-w-none rounded-xl border-0 shadow-none"
+        >
           <CommandInput
             autoFocus
             placeholder="Search by page name, path, or keyword…"
@@ -106,8 +143,12 @@ export function GlobalSearchCombobox() {
                   className="flex flex-col items-start gap-0.5 py-2"
                 >
                   <span className="font-medium">{entry.title}</span>
-                  <span className="text-xs text-muted-foreground">{entry.subtitle}</span>
-                  <span className="font-mono text-[11px] text-muted-foreground">{entry.path}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {entry.subtitle}
+                  </span>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {entry.path}
+                  </span>
                 </CommandItem>
               ))}
             </CommandGroup>

@@ -166,7 +166,7 @@ export function CustomerBookingCreatePage() {
   };
 
   return (
-    <div className="mx-auto max-w-xl space-y-6">
+    <div className="space-y-6">
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-sm text-stone-500">Customer bookings</p>
