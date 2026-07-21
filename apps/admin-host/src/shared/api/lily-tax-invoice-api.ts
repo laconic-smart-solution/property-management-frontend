@@ -79,6 +79,10 @@ export type TaxInvoiceSummary = {
   revenue: number | string | null;
 };
 
+export type TaxInvoiceAutoDeleteResult = {
+  deletedCount: number;
+};
+
 /** `GET /tax-invoices/{id}` — mirrors Lily `TaxInvoiceDetailDto`. */
 export type TaxInvoiceDetail = {
   id: number;
@@ -368,6 +372,20 @@ export async function postTaxInvoiceSummary(body: {
   const payload = res.data;
   if (!payload.success || !payload.data) {
     throw new Error(payload.message || "Failed to load invoice summary");
+  }
+  return payload.data;
+}
+
+/**
+ * `DELETE /api/v1/billing/tax-invoices/auto-prefixed` — soft-delete all invoices whose number starts with AUTO.
+ */
+export async function deleteAutoPrefixedTaxInvoices(): Promise<TaxInvoiceAutoDeleteResult> {
+  const res = await lilyBillingClient.delete<LilyBillingApiResponse<TaxInvoiceAutoDeleteResult>>(
+    "/tax-invoices/auto-prefixed",
+  );
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to delete auto-generated invoices");
   }
   return payload.data;
 }

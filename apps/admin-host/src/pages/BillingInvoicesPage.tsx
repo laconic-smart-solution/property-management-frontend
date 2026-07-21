@@ -17,6 +17,7 @@ import {
   TAX_INVOICE_STATUS_DESCRIPTIONS,
   TAX_INVOICE_STATUS_OPTIONS,
   patchTaxInvoiceStatus,
+  deleteAutoPrefixedTaxInvoices,
   postTaxInvoicesPageable,
 } from "@/shared/api/lily-tax-invoice-api";
 import {
@@ -34,6 +35,7 @@ import {
 } from "@/pages/billing/tax-invoice-document-kind";
 import {
   Button,
+  ConfirmAlertModal,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -62,6 +64,7 @@ import {
   Plus,
   RefreshCw,
   Stamp,
+  Trash2,
 } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
 
@@ -215,6 +218,8 @@ export function BillingInvoicesPage() {
     useState("");
   const [generateReceiptFooterLabel, setGenerateReceiptFooterLabel] =
     useState("");
+  const [deleteAutoOpen, setDeleteAutoOpen] = useState(false);
+  const [deleteAutoPending, setDeleteAutoPending] = useState(false);
 
   const closeGenerateReceiptDialog = useCallback(() => {
     setGenerateReceiptRow(null);
@@ -781,12 +786,24 @@ export function BillingInvoicesPage() {
         title="Tax invoices"
         description="Tax invoices linked to a customer booking, service offer, or maintenance request (entityType + entityId)."
         actions={
-          <Button size="sm" className="gap-1.5" asChild>
-            <Link to="/billing/tax-invoice/new">
-              <Plus className="size-3.5" aria-hidden />
-              Create invoice
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10"
+              onClick={() => setDeleteAutoOpen(true)}
+            >
+              <Trash2 className="size-3.5" aria-hidden />
+              Delete AUTO invoices
+            </Button>
+            <Button size="sm" className="gap-1.5" asChild>
+              <Link to="/billing/tax-invoice/new">
+                <Plus className="size-3.5" aria-hidden />
+                Create invoice
+              </Link>
+            </Button>
+          </div>
         }
       />
       <div className="space-y-4">
@@ -1187,6 +1204,38 @@ export function BillingInvoicesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmAlertModal
+        open={deleteAutoOpen}
+        onOpenChange={setDeleteAutoOpen}
+        title="Delete all AUTO invoices?"
+        description="This removes every tax invoice whose number starts with AUTO (for example AUTO-SC, AUTO-RC, AUTO-CB). This cannot be undone."
+        destructive
+        confirmLabel="Delete all"
+        pending={deleteAutoPending}
+        onConfirm={async () => {
+          setDeleteAutoPending(true);
+          try {
+            const result = await deleteAutoPrefixedTaxInvoices();
+            showToast.success({
+              title: "AUTO invoices deleted",
+              description:
+                result.deletedCount > 0
+                  ? `${result.deletedCount} invoice${result.deletedCount === 1 ? "" : "s"} removed.`
+                  : "No matching invoices were found.",
+            });
+            setDeleteAutoOpen(false);
+            await loadInvoices();
+          } catch (e: unknown) {
+            showToast.error({
+              title: "Delete failed",
+              description: axiosErrorMessage(e, "Could not delete AUTO invoices"),
+            });
+          } finally {
+            setDeleteAutoPending(false);
+          }
+        }}
+      />
     </div>
   );
 }
