@@ -1,4 +1,4 @@
-import type { ShellBreadcrumb } from "../components/PageHeader";
+import type { ShellBreadcrumb } from "../../components/PageHeader";
 
 export const BOOKINGS_HOME_PATH = "/home?module=bookings";
 export const CUSTOMER_BOOKINGS_PATH = "/bookings/customer-bookings";
