@@ -334,7 +334,7 @@ export function ProjectListPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          breadcrumbs={[{ label: "Properties", to: "/properties" }]}
+          breadcrumbs={[{ label: "Properties", to: "/home?module=property-management" }]}
           title="Properties"
         />
         <ErrorState
@@ -349,7 +349,7 @@ export function ProjectListPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        breadcrumbs={[{ label: "Properties", to: "/properties" }]}
+        breadcrumbs={[{ label: "Properties", to: "/home?module=property-management" }]}
         title="Properties"
         actions={
           <>

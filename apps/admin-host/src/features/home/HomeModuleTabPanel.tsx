@@ -21,9 +21,14 @@ const HomeUsersPanel = lazy(async () => {
   return { default: m.HomeUsersPanel };
 });
 
+const HomeBookingsPanel = lazy(async () => {
+  const m = await import("@/features/home/HomeBookingsPanel");
+  return { default: m.HomeBookingsPanel };
+});
+
 /**
- * Active module panel — Organizations, Property Management, and Users are bound;
- * others stay placeholder.
+ * Active module panel — Organizations, Property Management, Users, and Bookings
+ * are bound; others stay placeholder.
  */
 export function HomeModuleTabPanel({
   module,
@@ -56,6 +61,14 @@ export function HomeModuleTabPanel({
         <HomeTnntQueryScope>
           <HomeUsersPanel summary={summary} />
         </HomeTnntQueryScope>
+      </Suspense>
+    );
+  }
+
+  if (module.moduleId === ModuleId.Bookings) {
+    return (
+      <Suspense fallback={<HomeModuleTabFallback />}>
+        <HomeBookingsPanel summary={summary} />
       </Suspense>
     );
   }

@@ -666,7 +666,7 @@ export function ProjectCreateWithAiPage() {
     <div className="space-y-6">
       <PageHeader
         breadcrumbs={[
-          { label: "Properties", to: "/properties" },
+          { label: "Properties", to: "/home?module=property-management" },
           { label: "AI Property Assistant" },
         ]}
         title="AI Property Assistant"

@@ -27,6 +27,10 @@ export default defineConfig({
       "@contract-agreement": path.resolve(__dirname, "../contract-agreement/src"),
       "@rental-service": path.resolve(__dirname, "../rental-service/src"),
       "@tenant-management": path.resolve(__dirname, "../tenant-management/src"),
+      "@booking-reservation": path.resolve(
+        __dirname,
+        "../booking-reservation/src",
+      ),
       "@maintenance-service": path.resolve(
         __dirname,
         "../maintenance-service/src",

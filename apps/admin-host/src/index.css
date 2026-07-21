@@ -7,3 +7,60 @@ body,
   height: 100%;
   overflow: hidden;
 }
+
+/* Home module detail: soft rise + wash after card-driven scroll (FR-2). */
+@keyframes home-detail-focus {
+  0% {
+    opacity: 0.72;
+    transform: translateY(10px);
+    background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+    box-shadow: none;
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: color-mix(in srgb, var(--primary) 6%, transparent);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    background-color: transparent;
+  }
+}
+
+.home-detail-focus-flash {
+  border-radius: 0.75rem;
+  transform-origin: top center;
+  animation: home-detail-focus 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Back-to-top FAB: soft primary border pulse while visible. */
+@keyframes back-to-top-border {
+  0%,
+  100% {
+    border-color: var(--primary);
+    box-shadow:
+      0 1px 2px 0 rgb(0 0 0 / 0.05),
+      0 0 0 0 color-mix(in srgb, var(--primary) 0%, transparent);
+  }
+  50% {
+    border-color: color-mix(in srgb, var(--primary) 65%, white);
+    box-shadow:
+      0 1px 2px 0 rgb(0 0 0 / 0.05),
+      0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+  }
+}
+
+.back-to-top-fab {
+  animation: back-to-top-border 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-detail-focus-flash {
+    animation: none;
+  }
+
+  .back-to-top-fab {
+    animation: none;
+  }
+}

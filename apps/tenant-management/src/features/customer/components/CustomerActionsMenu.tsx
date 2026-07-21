@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui";
 import {
+  Eye,
   Mail,
   MoreHorizontal,
   Pencil,
@@ -15,6 +16,7 @@ import {
   Trash2,
   UserCog,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { TnntCustomerDto } from "@tenant-management/shared/types/tnnt-api.types";
 
 type Props = {
@@ -34,6 +36,9 @@ export function CustomerActionsMenu({
   onRequestEdit,
   onRequestDelete,
 }: Props) {
+  const detailPath =
+    customer.id != null ? `/tenants/${String(customer.id)}` : null;
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -47,7 +52,16 @@ export function CustomerActionsMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
+        {detailPath ? (
+          <DropdownMenuItem asChild>
+            <Link to={detailPath}>
+              <Eye className="size-4" />
+              View details
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         <RequirePermission code="tenants.customer.update">
+          {detailPath ? <DropdownMenuSeparator /> : null}
           <DropdownMenuItem onClick={() => onRequestCredentials(customer)}>
             <Mail className="size-4" />
             Change email &amp; username

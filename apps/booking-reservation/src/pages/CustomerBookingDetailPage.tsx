@@ -29,8 +29,13 @@ import { getBookingTaxInvoices, type TaxInvoiceListItem } from "../shared/api/li
 import { bookingService } from "../shared/services/booking.service";
 import type { CustomerBooking, CustomerBookingStatus } from "../shared/types/booking.types";
 import { BookingTimeRangeSummary } from "../components/BookingTimeRangeSummary";
+import { PageHeader } from "../components/PageHeader";
 import { adminMinBookingDurationMinutes } from "../shared/lib/booking-time-range-adjust";
 import { canAdminEditCustomerBookingStatus } from "../shared/lib/admin-customer-booking-edit";
+import {
+  type BookingNavState,
+  customerBookingBreadcrumbs,
+} from "../shared/lib/customer-booking-breadcrumbs";
 
 const CUSTOMER_BOOKING_STATUS_OPTIONS: CustomerBookingStatus[] = [
   "PENDING_APPROVAL",
@@ -53,8 +58,8 @@ function customerStatusBadgeClass(status: CustomerBookingStatus): string {
     PENDING_APPROVAL: "bg-orange-50 text-orange-700",
     APPROVED: "bg-sky-50 text-sky-700",
     CONFIRMED: "bg-teal-50 text-teal-700",
-    CANCELLED: "bg-red-50 text-red-700",
-    REJECTED: "bg-stone-100 text-stone-700",
+    CANCELLED: "bg-stone-100 text-stone-700",
+    REJECTED: "bg-red-50 text-red-700",
   };
   return map[status];
 }
@@ -88,7 +93,9 @@ export function CustomerBookingDetailPage() {
   const { bookingId = "" } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const stateBooking = (location.state as { booking?: CustomerBooking } | null)?.booking ?? null;
+  const navState = (location.state as ({ booking?: CustomerBooking } & BookingNavState) | null) ?? null;
+  const stateBooking = navState?.booking ?? null;
+  const fromPath = navState?.from ?? null;
   const [booking, setBooking] = useState<CustomerBooking | null>(stateBooking);
   const [loading, setLoading] = useState(stateBooking == null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -215,56 +222,61 @@ export function CustomerBookingDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="space-y-1">
-          <p className="text-sm text-stone-500">Bookings</p>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold text-stone-900">Booking detail</h1>
+      <PageHeader
+        breadcrumbs={customerBookingBreadcrumbs({
+          from: fromPath,
+          leaf: booking.booking_reference || booking.id,
+        })}
+        title={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            Booking detail
             <span
               className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${customerStatusBadgeClass(booking.status)}`}
             >
               {formatCustomerStatus(booking.status)}
             </span>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/bookings/customer-bookings">Back</Link>
-          </Button>
-          {canAdminEditCustomerBookingStatus(booking.status) ? (
-            <Button variant="default" size="sm" asChild>
-              <Link to={`/bookings/customer-bookings/${booking.id}/edit`}>
-                <Pencil className="size-3.5" />
-                Edit booking
-              </Link>
+          </span>
+        }
+        actions={
+          <>
+            <Button type="button" variant="outline" size="sm" onClick={() => navigate(-1)}>
+              Back
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setStatusDraft(booking.status);
-              setStatusDialogOpen(true);
-            }}
-          >
-            Change status
-          </Button>
-          {booking.status === "CANCELLED" ? (
-            <Button variant="outline" size="sm" disabled>
-              <FileText className="size-3.5" />
-              Tax invoice
+            {canAdminEditCustomerBookingStatus(booking.status) ? (
+              <Button variant="default" size="sm" asChild>
+                <Link to={`/bookings/customer-bookings/${booking.id}/edit`}>
+                  <Pencil className="size-3.5" />
+                  Edit booking
+                </Link>
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setStatusDraft(booking.status);
+                setStatusDialogOpen(true);
+              }}
+            >
+              Change status
             </Button>
-          ) : (
-            <Button variant="outline" size="sm" asChild>
-              <Link to={`/billing/tax-invoice/new?${invoiceQuery}`}>
+            {booking.status === "CANCELLED" ? (
+              <Button variant="outline" size="sm" disabled>
                 <FileText className="size-3.5" />
                 Tax invoice
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" asChild>
+                <Link to={`/billing/tax-invoice/new?${invoiceQuery}`}>
+                  <FileText className="size-3.5" />
+                  Tax invoice
+                </Link>
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="rounded-xl border border-stone-200 bg-white p-4 md:col-span-2">
