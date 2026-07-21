@@ -7,6 +7,7 @@
       "@analytics-reporting/*": ["../analytics-reporting/src/*"],
       "@property-management/*": ["../property-management/src/*"],
       "@tenant-management/*": ["../tenant-management/src/*"],
+      "@booking-reservation/*": ["../booking-reservation/src/*"],
       "@communication-notification/*": ["../communication-notification/src/*"],
       "@role-and-permission/*": ["../role-and-permission/src/*"],
       "@maintenance-service/*": ["../maintenance-service/src/*"],

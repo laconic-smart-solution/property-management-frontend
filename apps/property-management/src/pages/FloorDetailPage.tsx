@@ -493,7 +493,7 @@ export function FloorDetailPage() {
     <div className="space-y-6">
       <PageHeader
         breadcrumbs={[
-          { label: "Properties", to: "/properties" },
+          { label: "Properties", to: "/home?module=property-management" },
           { label: pr.name ?? "Project", to: `/properties/${String(pid)}` },
           {
             label: bd.name ?? "Building",

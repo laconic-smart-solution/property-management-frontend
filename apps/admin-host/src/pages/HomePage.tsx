@@ -1,4 +1,3 @@
-import { PageHeader } from "@/components/shell/PageHeader";
 import { HomeModuleTabs } from "@/features/home/HomeModuleTabs";
 
 export function HomePage() {

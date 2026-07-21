@@ -647,7 +647,7 @@ export function CustomerDetailPage() {
     <div className="space-y-6">
       <PageHeader
         breadcrumbs={[
-          { label: "Users", to: "/tenants" },
+          { label: "Users", to: "/home?module=tenants" },
           { label: title },
         ]}
         title={

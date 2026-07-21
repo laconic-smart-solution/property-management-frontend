@@ -128,6 +128,87 @@ function parsePositiveInt(raw: string): number | null {
   return n;
 }
 
+function mapCustomerBookingToReservation(b: CustomerBooking): Reservation {
+  const statusByCustomer: Record<CustomerBookingStatus, ReservationStatus> = {
+    PENDING_APPROVAL: "PENDING",
+    APPROVED: "CONFIRMED",
+    CONFIRMED: "CONFIRMED",
+    CANCELLED: "CANCELLED",
+    REJECTED: "CANCELLED",
+  };
+  return {
+    id: b.id,
+    unit_id: b.unit_id,
+    customer_id: b.customer_id ?? "",
+    reservation_code: b.booking_reference || b.id,
+    check_in_date: b.booking_date,
+    check_out_date: b.booking_date,
+    guest_count: 1,
+    total_amount: b.total_price,
+    special_requests: (b.slots ?? []).join(", "),
+    source: "ONLINE",
+    created_at: b.created_at,
+    status: statusByCustomer[b.status] ?? "PENDING",
+    guest_name: b.customer_name ?? "",
+    unit_name: b.unit_name ?? "",
+  };
+}
+
+function filterReservations(
+  rows: Reservation[],
+  params?: {
+    q?: string;
+    status?: string;
+    source?: string;
+    tab?: string;
+  },
+): Reservation[] {
+  const today = new Date().toISOString().slice(0, 10);
+  let next = rows;
+
+  switch (params?.tab) {
+    case "UPCOMING":
+      next = next.filter(
+        (r) =>
+          r.check_in_date >= today &&
+          r.status !== "CANCELLED" &&
+          r.status !== "CHECKED_OUT",
+      );
+      break;
+    case "IN_HOUSE":
+      next = next.filter((r) => r.status === "CHECKED_IN");
+      break;
+    case "COMPLETED":
+      next = next.filter((r) => r.status === "CHECKED_OUT");
+      break;
+    case "CANCELLED":
+      next = next.filter((r) => r.status === "CANCELLED");
+      break;
+    default:
+      break;
+  }
+
+  if (params?.status) {
+    next = next.filter((r) => r.status === params.status);
+  }
+  if (params?.source) {
+    next = next.filter((r) => r.source === params.source);
+  }
+  if (params?.q) {
+    const q = params.q.trim().toLowerCase();
+    if (q) {
+      next = next.filter(
+        (r) =>
+          r.reservation_code.toLowerCase().includes(q) ||
+          r.guest_name.toLowerCase().includes(q) ||
+          r.unit_name.toLowerCase().includes(q),
+      );
+    }
+  }
+
+  return next;
+}
+
 function mapReservation(d: ReservationDto): Reservation {
   const status = RESERVATION_STATUSES.includes(d.status as ReservationStatus)
     ? (d.status as ReservationStatus)
@@ -237,6 +318,23 @@ function mapSummary(d: ReservationSummaryDto): ReservationSummary {
   };
 }
 
+function isNotFoundError(e: unknown): boolean {
+  return axios.isAxiosError(e) && e.response?.status === 404;
+}
+
+/**
+ * Live gateway may not expose rates / blackouts / facility-reservations yet.
+ * Treat missing routes as an empty list so admin UI stays usable.
+ */
+async function listOrEmptyOn404<T>(request: () => Promise<T[]>): Promise<T[]> {
+  try {
+    return await request();
+  } catch (e: unknown) {
+    if (isNotFoundError(e)) return [];
+    throw e;
+  }
+}
+
 export const bookingService = {
   async getReservationSummary(): Promise<ReservationSummary> {
     const res = await bookingsClient.get<ApiEnvelope<ReservationSummaryDto>>(
@@ -256,35 +354,43 @@ export const bookingService = {
     return mapSummary(res.data.data ?? {});
   },
 
+  /**
+   * Admin reservations list.
+   * Live gateway (`/api/v1/bookings`) has no `GET /reservations` — use customer-bookings pageable.
+   */
   async listReservations(params?: {
     q?: string;
     status?: string;
     source?: string;
     tab?: string;
   }): Promise<Reservation[]> {
-    const res = await bookingsClient.get<ApiEnvelope<ReservationDto[]>>(
-      "/reservations",
-      {
-        params: {
-          q: params?.q,
-          status: params?.status,
-          source: params?.source,
-          tab: params?.tab,
-        },
-      },
+    const req: CustomerBookingPageRequestDto = {
+      pageNumber: 1,
+      pageSize: 200,
+      sortBy: "id",
+      sortOrder: "DESC",
+      filter: params?.q ? { bookingReference: params.q } : undefined,
+    };
+    const res = await bookingsClient.post<ApiEnvelope<CustomerBookingDto[]>>(
+      "/customer-bookings/pageable",
+      req,
     );
-    const list = res.data.data ?? [];
-    return list.map(mapReservation);
+    const rows = (res.data.data ?? []).map((d) =>
+      mapCustomerBookingToReservation(mapCustomerBooking(d)),
+    );
+    return filterReservations(rows, params);
   },
 
   async getReservation(id: string): Promise<Reservation | undefined> {
     const numericId = parsePositiveInt(id);
     if (numericId == null) return undefined;
     try {
-      const res = await bookingsClient.get<ApiEnvelope<ReservationDto>>(
-        `/my/${numericId}`,
+      const res = await bookingsClient.get<ApiEnvelope<CustomerBookingDto>>(
+        `/customer-bookings/${numericId}`,
       );
-      return mapReservation(res.data.data);
+      const data = res.data.data;
+      if (data == null) return undefined;
+      return mapCustomerBookingToReservation(mapCustomerBooking(data));
     } catch (e: unknown) {
       if (axios.isAxiosError(e) && e.response?.status === 404) return undefined;
       throw e;
@@ -297,11 +403,21 @@ export const bookingService = {
   ): Promise<Reservation | undefined> {
     const numericId = parsePositiveInt(id);
     if (numericId == null) return undefined;
-    const res = await bookingsClient.patch<ApiEnvelope<ReservationDto>>(
-      `/reservations/${numericId}/status`,
-      { status },
+
+    const customerStatus: CustomerBookingStatus =
+      status === "CANCELLED" || status === "NO_SHOW"
+        ? "CANCELLED"
+        : status === "PENDING"
+          ? "PENDING_APPROVAL"
+          : "CONFIRMED";
+
+    const res = await bookingsClient.patch<ApiEnvelope<CustomerBookingDto>>(
+      `/customer-bookings/${numericId}/status`,
+      { status: customerStatus },
     );
-    return mapReservation(res.data.data);
+    const data = res.data.data;
+    if (data == null) return undefined;
+    return mapCustomerBookingToReservation(mapCustomerBooking(data));
   },
 
   async listGuestsByReservation(reservationId: string): Promise<Guest[]> {
@@ -319,37 +435,39 @@ export const bookingService = {
     rateType?: string;
     status?: string;
   }): Promise<Rate[]> {
-    const res = await bookingsClient.get<ApiEnvelope<RateDto[]>>("/rates", {
-      params: {
-        q: params?.q,
-        rateType: params?.rateType,
-        status: params?.status,
-      },
+    return listOrEmptyOn404(async () => {
+      const res = await bookingsClient.get<ApiEnvelope<RateDto[]>>("/rates", {
+        params: {
+          q: params?.q,
+          rateType: params?.rateType,
+          status: params?.status,
+        },
+      });
+      return (res.data.data ?? []).map(mapRate);
     });
-    const list = res.data.data ?? [];
-    return list.map(mapRate);
   },
 
   async listBlackouts(params?: { q?: string }): Promise<Blackout[]> {
-    const res = await bookingsClient.get<ApiEnvelope<BlackoutDto[]>>(
-      "/blackouts",
-      {
-        params: { q: params?.q },
-      },
-    );
-    const list = res.data.data ?? [];
-    return list.map(mapBlackout);
+    return listOrEmptyOn404(async () => {
+      const res = await bookingsClient.get<ApiEnvelope<BlackoutDto[]>>(
+        "/blackouts",
+        {
+          params: { q: params?.q },
+        },
+      );
+      return (res.data.data ?? []).map(mapBlackout);
+    });
   },
 
   async listFacilityReservations(params?: {
     q?: string;
   }): Promise<FacilityReservation[]> {
-    const res = await bookingsClient.get<ApiEnvelope<FacilityReservationDto[]>>(
-      "/facility-reservations",
-      { params: { q: params?.q } },
-    );
-    const list = res.data.data ?? [];
-    return list.map(mapFacility);
+    return listOrEmptyOn404(async () => {
+      const res = await bookingsClient.get<
+        ApiEnvelope<FacilityReservationDto[]>
+      >("/facility-reservations", { params: { q: params?.q } });
+      return (res.data.data ?? []).map(mapFacility);
+    });
   },
 
   async updateFacilityReservationStatus(
@@ -358,11 +476,15 @@ export const bookingService = {
   ): Promise<FacilityReservation | undefined> {
     const numericId = parsePositiveInt(id);
     if (numericId == null) return undefined;
-    const res = await bookingsClient.patch<ApiEnvelope<FacilityReservationDto>>(
-      `/facility-reservations/${numericId}/status`,
-      { status },
-    );
-    return mapFacility(res.data.data);
+    try {
+      const res = await bookingsClient.patch<
+        ApiEnvelope<FacilityReservationDto>
+      >(`/facility-reservations/${numericId}/status`, { status });
+      return mapFacility(res.data.data);
+    } catch (e: unknown) {
+      if (isNotFoundError(e)) return undefined;
+      throw e;
+    }
   },
 
   /** Customer: submit floor-plan slot booking (POST `/api/bookings/v1`). */

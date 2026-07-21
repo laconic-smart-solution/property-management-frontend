@@ -75,8 +75,15 @@ export function BlackoutManagementPage() {
         <tbody>
           {loading ? (
             <tr>
-              <td className="px-3 py-6 text-stone-500" colSpan={6}>
+              <td className="px-3 py-6 text-center text-stone-500" colSpan={6}>
                 Loading blackouts…
+              </td>
+            </tr>
+          ) : null}
+          {!loading && paged.length === 0 ? (
+            <tr>
+              <td className="px-3 py-10 text-center text-stone-500" colSpan={6}>
+                No blackout dates available.
               </td>
             </tr>
           ) : null}
