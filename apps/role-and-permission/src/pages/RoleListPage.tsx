@@ -1,13 +1,29 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Button, showToast } from "@repo/ui";
-import { Plus } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  showToast,
+} from "@repo/ui";
+import { MoreHorizontal, Plus, Shield } from "lucide-react";
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
 import { RbacPageHeader } from "@role-and-permission/components/RbacPageHeader";
-import { CreateRoleDialog } from "@role-and-permission/features/roles/CreateRoleDialog";
-import { rbacPath } from "@role-and-permission/lib/routes.paths";
 import { postRolesPageable } from "@role-and-permission/shared/api/lily-rbac-api";
 import type { RoleSummaryDto } from "@role-and-permission/shared/types/rp-api.types";
+
+const CreateRoleDialog = lazy(async () => {
+  const m = await import("@role-and-permission/features/roles/CreateRoleDialog");
+  return { default: m.CreateRoleDialog };
+});
+
+const RolePermissionsDialog = lazy(async () => {
+  const m = await import(
+    "@role-and-permission/features/roles/RolePermissionsDialog"
+  );
+  return { default: m.RolePermissionsDialog };
+});
 
 function formatDate(iso: string | undefined) {
   if (!iso) return "—";
@@ -20,10 +36,24 @@ function formatDate(iso: string | undefined) {
   }
 }
 
+function shouldIgnoreRowClickTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    Boolean(
+      target.closest(
+        "a, button, input, select, textarea, [role='button'], [role='menuitem']",
+      ),
+    )
+  );
+}
+
+type ManagingRole = { id: number; name: string };
+
 export function RoleListPage() {
   const [roles, setRoles] = useState<RoleSummaryDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
+  const [managing, setManaging] = useState<ManagingRole | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
@@ -63,6 +93,13 @@ export function RoleListPage() {
     void load();
   }, [load]);
 
+  const openPermissions = (role: RoleSummaryDto | ManagingRole) => {
+    setManaging({
+      id: role.id,
+      name: "name" in role && role.name ? role.name : `Role #${role.id}`,
+    });
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -97,13 +134,16 @@ export function RoleListPage() {
               <th className="w-0 whitespace-nowrap px-4 py-3 font-medium">
                 Created
               </th>
+              <th className="w-px px-4 py-3 font-medium">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
                 <td
-                  colSpan={3}
+                  colSpan={4}
                   className="px-4 py-8 text-center text-stone-500"
                 >
                   Loading…
@@ -112,7 +152,7 @@ export function RoleListPage() {
             ) : roles.length === 0 ? (
               <tr>
                 <td
-                  colSpan={3}
+                  colSpan={4}
                   className="px-4 py-8 text-center text-stone-500"
                 >
                   No roles found for this organization.
@@ -122,21 +162,48 @@ export function RoleListPage() {
               roles.map((r) => (
                 <tr
                   key={r.id}
-                  className="border-b border-stone-100 transition-colors last:border-0 hover:bg-stone-100"
+                  aria-label={`Manage permissions for ${r.name}`}
+                  className="cursor-pointer border-b border-stone-100 transition-colors last:border-0 hover:bg-stone-100"
+                  onClick={(e) => {
+                    if (shouldIgnoreRowClickTarget(e.target)) return;
+                    openPermissions(r);
+                  }}
                 >
                   <td className="px-4 py-3">
-                    <Link
-                      to={rbacPath.roleDetail(String(r.id))}
-                      className="font-medium text-amber-900 hover:underline"
+                    <button
+                      type="button"
+                      className="text-left font-medium text-amber-900 hover:underline"
+                      onClick={() => openPermissions(r)}
                     >
                       {r.name}
-                    </Link>
+                    </button>
                   </td>
                   <td className="px-4 py-3 text-stone-600">
                     {r.systemRole ? "Yes" : "No"}
                   </td>
                   <td className="px-4 py-3 text-stone-500">
                     {formatDate(r.createdAt)}
+                  </td>
+                  <td className="px-2 py-2 text-right">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="size-8"
+                          aria-label="Actions"
+                        >
+                          <MoreHorizontal className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuItem onSelect={() => openPermissions(r)}>
+                          <Shield className="mr-2 size-3.5" aria-hidden />
+                          Manage permissions
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </td>
                 </tr>
               ))
@@ -171,12 +238,37 @@ export function RoleListPage() {
         </div>
       ) : null}
 
-      <CreateRoleDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        organizationId={Number.isFinite(organizationId) ? organizationId : null}
-        onCreated={() => void load()}
-      />
+      {createOpen ? (
+        <Suspense fallback={null}>
+          <CreateRoleDialog
+            open
+            onOpenChange={(o) => {
+              if (!o) setCreateOpen(false);
+            }}
+            organizationId={
+              Number.isFinite(organizationId) ? organizationId : null
+            }
+            onCreated={(role) => {
+              void load();
+              setManaging(role);
+              setCreateOpen(false);
+            }}
+          />
+        </Suspense>
+      ) : null}
+
+      {managing ? (
+        <Suspense fallback={null}>
+          <RolePermissionsDialog
+            open
+            roleId={managing.id}
+            roleName={managing.name}
+            onOpenChange={(o) => {
+              if (!o) setManaging(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

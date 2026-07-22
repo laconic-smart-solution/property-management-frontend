@@ -1,6 +1,5 @@
 import {
   createDocumentApis,
-  DocumentManager,
   UploadDocumentsModal,
   type EntityType,
 } from "@repo/document-manager";
@@ -26,7 +25,7 @@ import {
   useModuleAuthorization,
 } from "@/modules";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { postLilyUsersPageable } from "@/shared/api/lily-users-api";
 import {
@@ -51,6 +50,11 @@ import {
   Upload,
   Users,
 } from "lucide-react";
+
+const EntityDocumentsDrawer = lazy(async () => {
+  const m = await import("@/features/documents/EntityDocumentsDrawer");
+  return { default: m.EntityDocumentsDrawer };
+});
 
 const PARAM_DOMAIN = "docDomain";
 const PARAM_SUBTYPE = "docSubtype";
@@ -326,6 +330,10 @@ export function AdminStructuredDocumentsExplorer({
   const contractApis = useMemo(() => createContractApis(), []);
 
   const [listUploadEntityId, setListUploadEntityId] = useState<number | null>(null);
+  const [viewingEntity, setViewingEntity] = useState<{
+    id: number;
+    title: string;
+  } | null>(null);
 
   const {
     page,
@@ -392,10 +400,8 @@ export function AdminStructuredDocumentsExplorer({
     });
   }
 
-  function goEntity(id: number) {
-    patchSearchParams({
-      [PARAM_ENTITY_ID]: String(id),
-    });
+  function goEntity(row: ExplorerListRow) {
+    setViewingEntity({ id: row.id, title: row.title });
   }
 
   function clearEntityLeaf() {
@@ -436,7 +442,7 @@ export function AdminStructuredDocumentsExplorer({
 
   const needsSubtypeChoice = domain === "property" && subtype == null;
   const idsListEnabled =
-    entityTypeResolved != null && entityIdLeaf == null && !needsSubtypeChoice;
+    entityTypeResolved != null && !needsSubtypeChoice;
 
   const organizationId = (() => {
     const raw = readOrganizationIdFromCookie();
@@ -779,82 +785,17 @@ export function AdminStructuredDocumentsExplorer({
     unitsQ.data,
   ]);
 
-  const breadcrumbs: { label: string; onActivate?: () => void }[] = [{ label: "Browse", onActivate: goRoot }];
-  if (domain) {
-    const label = DOMAIN_OPTIONS.find((x) => x.domain === domain)?.label ?? domain;
-    breadcrumbs.push({
-      label,
-      onActivate: () =>
-        patchSearchParams({
-          [PARAM_SUBTYPE]: undefined,
-          [PARAM_ENTITY_ID]: undefined,
-          docIdsPage: undefined,
-          docIdsPageSize: undefined,
-        }),
-    });
-  }
-  if (domain === "property" && subtype) {
-    const sl = PROPERTY_SUBTYPE_OPTIONS.find((x) => x.subtype === subtype)?.label ?? subtype;
-    breadcrumbs.push({ label: sl, onActivate: () => patchSearchParams({ [PARAM_ENTITY_ID]: undefined }) });
-  }
-  if (entityIdLeaf != null) {
-    breadcrumbs.push({ label: `ID ${entityIdLeaf}` });
-  }
-
-  if (entityIdLeaf != null && entityTypeResolved != null) {
-    const detailTitle =
-      domain === "user"
-        ? `Documents · User #${entityIdLeaf}`
-        : "Documents";
-    return (
-      <div className="w-full space-y-4">
-        <div className="rounded-xl border border-stone-200 bg-stone-50/80 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
-            {breadcrumbs.map((b, i) => (
-              <span key={`${b.label}-${i}`} className="inline-flex items-center gap-2">
-                {i > 0 ? <ChevronRight className="size-3.5 shrink-0 text-stone-300" aria-hidden /> : null}
-                {b.onActivate && i < breadcrumbs.length - 1 ? (
-                  <button
-                    type="button"
-                    onClick={b.onActivate}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    {b.label}
-                  </button>
-                ) : (
-                  <span
-                    className={i === breadcrumbs.length - 1 ? "font-semibold text-stone-900" : "font-medium"}
-                  >
-                    {b.label}
-                  </span>
-                )}
-              </span>
-            ))}
-          </div>
-          <p className="mt-2 text-xs text-stone-500">
-            Browse folders or use Upload files to add documents for this record.
-          </p>
-        </div>
-        <Button type="button" variant="outline" size="sm" className="gap-2" onClick={clearEntityLeaf}>
-          <ArrowLeft className="size-4" />
-          Back to list
-        </Button>
-        <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
-          <DocumentManager
-            entityType={entityTypeResolved}
-            entityId={entityIdLeaf}
-            title={detailTitle}
-            uploadedBy={uploadedBy}
-            paginationPageParam="docPage"
-            paginationPageSizeParam="docPageSize"
-            prtyApiOrigin={appEnv.prtyApiOrigin}
-            getAccessToken={() => getAccessToken() ?? undefined}
-            documentTypeManageDialog={documentTypeManageDialog}
-          />
-        </div>
-      </div>
+  useEffect(() => {
+    if (entityIdLeaf == null || entityTypeResolved == null) return;
+    setViewingEntity((prev) =>
+      prev?.id === entityIdLeaf
+        ? prev
+        : { id: entityIdLeaf, title: `Record #${entityIdLeaf}` },
     );
-  }
+    clearEntityLeaf();
+    // Migrate legacy deep-link `docEntityId` into the drawer once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional one-shot URL handoff
+  }, [entityIdLeaf, entityTypeResolved]);
 
   if (!domain) {
     return (
@@ -1040,7 +981,7 @@ export function AdminStructuredDocumentsExplorer({
                 <div className="flex items-start gap-2 px-3 py-3 sm:items-center sm:gap-3 sm:px-4 sm:py-3.5">
                   <button
                     type="button"
-                    onClick={() => goEntity(row.id)}
+                    onClick={() => goEntity(row)}
                     aria-label={`Open documents for ${row.title}`}
                     className={cn(
                       "group flex min-w-0 flex-1 items-start gap-3 text-left transition-colors sm:items-center sm:gap-4",
@@ -1155,6 +1096,22 @@ export function AdminStructuredDocumentsExplorer({
           documentTypeManageDialog={documentTypeManageDialog}
           onUploadsFinished={() => setListUploadEntityId(null)}
         />
+      ) : null}
+
+      {viewingEntity != null && entityTypeResolved != null ? (
+        <Suspense fallback={null}>
+          <EntityDocumentsDrawer
+            open
+            onOpenChange={(open) => {
+              if (!open) setViewingEntity(null);
+            }}
+            entityType={entityTypeResolved}
+            entityId={viewingEntity.id}
+            title={viewingEntity.title}
+            uploadedBy={uploadedBy}
+            documentTypeManageDialog={documentTypeManageDialog}
+          />
+        </Suspense>
       ) : null}
     </div>
   );

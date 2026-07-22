@@ -46,7 +46,8 @@ export function BackToTopFab() {
       aria-hidden={!visible}
       tabIndex={visible ? 0 : -1}
       className={cn(
-        "fixed bottom-6 right-6 z-40 gap-1.5 rounded-full border-primary bg-primary px-3 py-1.5",
+        /* Sit above HistoryNavigationFab (bottom-6 + ~56px control). */
+        "fixed bottom-[5.25rem] right-6 z-40 gap-1.5 rounded-full border-primary bg-primary px-3 py-1.5",
         "text-[13px] font-normal text-primary-foreground shadow-sm",
         "hover:border-primary hover:bg-primary hover:text-primary-foreground",
         "transition-[opacity,transform] duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)]",

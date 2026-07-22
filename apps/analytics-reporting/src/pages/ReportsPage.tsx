@@ -27,8 +27,6 @@ import {
   DialogContent,
   DialogFooter,
   DialogHeader,
-  DialogOverlay,
-  DialogPortal,
   DialogTitle,
   Input,
   Label,
@@ -257,9 +255,7 @@ export function ReportsPage() {
         open={Boolean(selectedTemplate)}
         onOpenChange={(open) => !open && setSelectedTemplate(null)}
       >
-        <DialogPortal>
-          <DialogOverlay className="bg-stone-900/40 backdrop-blur-sm" />
-          <DialogContent className="w-[min(92vw,480px)] max-w-[480px]">
+        <DialogContent className="w-[min(92vw,480px)] max-w-[480px]">
             <DialogHeader>
               <DialogTitle>{selectedTemplate?.name ?? "Report"}</DialogTitle>
             </DialogHeader>
@@ -407,7 +403,6 @@ export function ReportsPage() {
               </Button>
             </DialogFooter>
           </DialogContent>
-        </DialogPortal>
       </Dialog>
     </div>
   );

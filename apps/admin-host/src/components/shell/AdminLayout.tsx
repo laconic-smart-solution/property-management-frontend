@@ -1,6 +1,7 @@
 import { Outlet } from "react-router-dom";
 import { AdminFooter } from "@/components/shell/AdminFooter";
 import { BackToTopFab } from "@/components/shell/BackToTopFab";
+import { HistoryNavigationFab } from "@/components/shell/HistoryNavigationFab";
 import { TopBar } from "@/components/shell/TopBar";
 
 export function AdminLayout() {
@@ -13,7 +14,8 @@ export function AdminLayout() {
         </div>
         <AdminFooter />
       </main>
-      <BackToTopFab />
+      <HistoryNavigationFab />
+      {/* <BackToTopFab /> */}
     </div>
   );
 }

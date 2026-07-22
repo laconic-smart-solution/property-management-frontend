@@ -1,8 +1,7 @@
 import { useDebounce, usePagination, useUrlQueryParam } from "@repo/hooks";
 import { Button, ConfirmAlertModal, EmptyState, Input } from "@repo/ui";
 import { Plus, RefreshCw, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@service-offer/components/PageHeader";
 import { COMPANY_SERVICES_MODULE_LABEL } from "@service-offer/lib/company-services-label";
 import { ServiceOffersPagedTable } from "@service-offer/features/service-offer/components/ServiceOffersPagedTable";
@@ -14,8 +13,38 @@ import {
 import type { SvoServiceOffer } from "@service-offer/shared/types/svo-api.types";
 import type { LilySvoStatus } from "@service-offer/shared/api/svo-lily-api";
 
+const ServiceOfferDetailDialog = lazy(async () => {
+  const m = await import(
+    "@service-offer/features/service-offer/components/ServiceOfferDetailDialog"
+  );
+  return { default: m.ServiceOfferDetailDialog };
+});
+
+const ServiceOfferFormDialog = lazy(async () => {
+  const m = await import(
+    "@service-offer/features/service-offer/components/ServiceOfferFormDialog"
+  );
+  return { default: m.ServiceOfferFormDialog };
+});
+
+const ServiceOfferDocumentsDrawer = lazy(async () => {
+  const m = await import(
+    "@service-offer/features/service-offer/components/ServiceOfferDocumentsDrawer"
+  );
+  return { default: m.ServiceOfferDocumentsDrawer };
+});
+
+type ViewingState = { serviceId: string };
+type FormMount = { editing: SvoServiceOffer | null };
+type DocumentsMount = { serviceId: number; serviceName: string };
+
+function parseServiceOfferNumericId(id: string): number | null {
+  const n = Number(id);
+  if (!Number.isFinite(n) || n < 1) return null;
+  return n;
+}
+
 export function ServiceOfferListPage() {
-  const navigate = useNavigate();
   const { page, pageSize, setPage, setPageSize } = usePagination({
     defaultPage: 1,
     defaultPageSize: 10,
@@ -25,6 +54,11 @@ export function ServiceOfferListPage() {
   const [searchQ, setSearchQ] = useUrlQueryParam("q", "", { resetParamsOnChange: ["page"] });
   const debouncedSearch = useDebounce(searchQ, 400);
   const [statusFilter, setStatusFilter] = useState<"all" | LilySvoStatus>("all");
+
+  const [viewing, setViewing] = useState<ViewingState | null>(null);
+  const [formMount, setFormMount] = useState<FormMount | null>(null);
+  const [documents, setDocuments] = useState<DocumentsMount | null>(null);
+  const [deleting, setDeleting] = useState<SvoServiceOffer | null>(null);
 
   useEffect(() => {
     setPage(1);
@@ -43,7 +77,6 @@ export function ServiceOfferListPage() {
 
   const listQ = useSvoServiceOffersPage(pageRequest);
   const deleteMut = useSvoDeleteServiceOffer();
-  const [deleting, setDeleting] = useState<SvoServiceOffer | null>(null);
 
   const rows = listQ.data?.items ?? [];
   const meta = listQ.data?.meta;
@@ -59,7 +92,7 @@ export function ServiceOfferListPage() {
           <Button
             type="button"
             className="gap-2"
-            onClick={() => navigate("new", { relative: "path" })}
+            onClick={() => setFormMount({ editing: null })}
           >
             <Plus className="size-4" />
             Add service
@@ -136,29 +169,76 @@ export function ServiceOfferListPage() {
               }
             />
           }
-          onView={(s) => navigate(s.id, { relative: "path" })}
-          onEdit={(s) => navigate(`${s.id}/edit`, { relative: "path" })}
+          onView={(s) => setViewing({ serviceId: s.id })}
+          onEdit={(s) => setFormMount({ editing: s })}
+          onViewDocuments={(s) => {
+            const numericId = parseServiceOfferNumericId(s.id);
+            if (numericId == null) return;
+            setDocuments({ serviceId: numericId, serviceName: s.serviceName });
+          }}
           onDelete={(s) => setDeleting(s)}
         />
       )}
 
-      <ConfirmAlertModal
-        open={deleting != null}
-        onOpenChange={(o) => {
-          if (!o) setDeleting(null);
-        }}
-        title="Delete this service?"
-        description={
-          deleting ? `“${deleting.serviceName}” will be soft-deleted in the system.` : undefined
-        }
-        destructive
-        confirmLabel="Delete"
-        pending={deleteMut.isPending}
-        onConfirm={async () => {
-          if (!deleting) return;
-          await deleteMut.mutateAsync(deleting.id);
-        }}
-      />
+      {viewing ? (
+        <Suspense fallback={null}>
+          <ServiceOfferDetailDialog
+            open
+            serviceId={viewing.serviceId}
+            onOpenChange={(open) => {
+              if (!open) setViewing(null);
+            }}
+            onEdit={() => {
+              const row = rows.find((r) => r.id === viewing.serviceId);
+              if (row) setFormMount({ editing: row });
+              setViewing(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
+
+      {formMount ? (
+        <Suspense fallback={null}>
+          <ServiceOfferFormDialog
+            open
+            editing={formMount.editing}
+            onOpenChange={(open) => {
+              if (!open) setFormMount(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
+
+      {documents ? (
+        <Suspense fallback={null}>
+          <ServiceOfferDocumentsDrawer
+            open
+            serviceId={documents.serviceId}
+            serviceName={documents.serviceName}
+            onOpenChange={(open) => {
+              if (!open) setDocuments(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
+
+      {deleting ? (
+        <ConfirmAlertModal
+          open
+          onOpenChange={(o) => {
+            if (!o) setDeleting(null);
+          }}
+          title="Delete this service?"
+          description={`“${deleting.serviceName}” will be soft-deleted in the system.`}
+          destructive
+          confirmLabel="Delete"
+          pending={deleteMut.isPending}
+          onConfirm={async () => {
+            await deleteMut.mutateAsync(deleting.id);
+            setDeleting(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
