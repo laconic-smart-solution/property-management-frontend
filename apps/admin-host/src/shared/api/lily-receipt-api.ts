@@ -2,8 +2,10 @@ import { isAxiosError } from "axios";
 import { lilyBillingClient } from "@/shared/api/lily-billing-client";
 import type { LilyBillingApiResponse } from "@/shared/api/lily-tax-invoice-api";
 import type { TaxInvoiceDetail } from "@/shared/api/lily-tax-invoice-api";
+import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
+import { buildTaxInvoiceDraftPayload } from "@/pages/billing/tax-invoice-draft-api";
 
-/** Sub-object on {@link GenerateReceiptRequestBody} (OpenAPI `Detail`). */
+/** Legacy nested detail (still returned by Lily for older clients). */
 export type ReceiptGenerateDetail = {
   documentTitle?: string;
   documentDate?: string;
@@ -25,6 +27,7 @@ export type ReceiptDetail = {
   document?: TaxInvoiceDetail["document"];
   items?: TaxInvoiceDetail["items"];
   discount?: number | string | null;
+  vatEnabled?: boolean | null;
   vatPercent?: number | string | null;
   subtotal?: number | string | null;
   beforeVat?: number | string | null;
@@ -42,24 +45,39 @@ export type ReceiptDetail = {
   approveByUserEmail?: string | null;
   approveByUserName?: string | null;
   approvedDate?: string | null;
-  /** Lily `Detail` — document line overrides when generating / on receipt DTO. */
   detail?: ReceiptGenerateDetail | null;
 };
 
-/** Defaults for admin “Generate receipt”: initial field values & placeholders (user may edit before POST `detail`). */
+/** @deprecated Prefer receipt form titles from tax-invoice-document-kind. */
 export const RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE =
   "ORIGINAL TAX INVOICE / RECEIPT";
 
+/** @deprecated Prefer document.label from form. */
 export const RECEIPT_GENERATE_FIXED_FOOTER_LABEL =
   "Original tax invoice / Receipt";
 
-/** Request body matches Lily; `approveByUserId` is the receiving user in UI terms. */
-export type GenerateReceiptRequestBody = {
+/** Full snapshot body for `POST /receipts` (extends tax-invoice draft shape). */
+export type GenerateReceiptRequestBody = Record<string, unknown> & {
   invoiceId: number;
   approveByUserId: number;
   approvedDate: string;
-  detail?: ReceiptGenerateDetail;
 };
+
+export function buildGenerateReceiptPayload(args: {
+  values: TaxInvoiceFormValues;
+  invoiceId: number;
+  approveByUserId: number;
+  approvedDate?: string;
+}): GenerateReceiptRequestBody {
+  const base = buildTaxInvoiceDraftPayload(args.values, null);
+  delete base.draftId;
+  return {
+    ...base,
+    invoiceId: args.invoiceId,
+    approveByUserId: args.approveByUserId,
+    approvedDate: args.approvedDate ?? new Date().toISOString(),
+  };
+}
 
 export function mapReceiptDetailToTaxInvoiceDetail(r: ReceiptDetail): TaxInvoiceDetail {
   const invoiceId = r.invoiceId ?? r.id ?? 0;
@@ -75,6 +93,7 @@ export function mapReceiptDetailToTaxInvoiceDetail(r: ReceiptDetail): TaxInvoice
     document: r.document ?? {},
     items: r.items ?? [],
     discount: r.discount ?? null,
+    vatEnabled: r.vatEnabled ?? null,
     vatPercent: r.vatPercent ?? null,
     subtotal: r.subtotal ?? null,
     beforeVat: r.beforeVat ?? null,
@@ -99,7 +118,7 @@ export function receiptDetailNumericId(r: ReceiptDetail): number | null {
 }
 
 /**
- * `POST /api/v1/billing/receipts` — generate receipt for a tax invoice (one per invoice).
+ * `POST /api/v1/billing/receipts` — upsert full receipt snapshot for a tax invoice.
  */
 export async function postGenerateReceipt(
   body: GenerateReceiptRequestBody,

@@ -6,8 +6,14 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { saveTaxInvoiceDraft, submitTaxInvoice } from "./tax-invoice-draft-api";
+import { getSessionUserNumericId } from "@/shared/auth/session-user-id";
+import {
+  buildGenerateReceiptPayload,
+  postGenerateReceipt,
+  receiptDetailNumericId,
+} from "@/shared/api/lily-receipt-api";
 import {
   Accordion,
   AccordionContent,
@@ -99,6 +105,7 @@ import {
 import {
   applyInvoiceSignatureDefaults,
   isReceiptDocumentTitle,
+  taxInvoiceTitlesForKind,
   type TaxInvoiceDocumentKind,
 } from "./tax-invoice-document-kind";
 import {
@@ -141,6 +148,7 @@ export function TaxReceiptFormPage() {
 export function TaxInvoiceFormPage({
   documentKind: documentKindProp = "invoice",
 }: TaxInvoiceFormPageProps = {}) {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [prefillPayload, setPrefillPayload] =
     useState<TaxInvoicePrefillPayload | null>(null);
@@ -155,6 +163,13 @@ export function TaxInvoiceFormPage({
   const [editDetail, setEditDetail] = useState<TaxInvoiceDetail | null>(null);
   const [editLoadError, setEditLoadError] = useState<string | null>(null);
   const [editLoading, setEditLoading] = useState(false);
+  /** Source tax invoice when generating a receipt snapshot (`?fromInvoiceId=`). */
+  const [fromInvoiceDetail, setFromInvoiceDetail] =
+    useState<TaxInvoiceDetail | null>(null);
+  const [fromInvoiceLoadError, setFromInvoiceLoadError] = useState<string | null>(
+    null,
+  );
+  const [fromInvoiceLoading, setFromInvoiceLoading] = useState(false);
   const [orgSellerProfile, setOrgSellerProfile] = useState<OrganizationDto | null>(
     null,
   );
@@ -190,6 +205,18 @@ export function TaxInvoiceFormPage({
     return n > 0 ? n : null;
   }, [searchParams]);
 
+  const fromInvoiceId = useMemo(() => {
+    const raw = searchParams.get("fromInvoiceId")?.trim();
+    if (!raw || !/^\d+$/.test(raw)) {
+      return null;
+    }
+    const n = Number(raw);
+    return n > 0 ? n : null;
+  }, [searchParams]);
+
+  const isReceiptFromInvoice =
+    fromInvoiceId != null && documentKindProp === "receipt";
+
   useEffect(() => {
     if (draftIdFromUrl != null) {
       setSavedDraftId(draftIdFromUrl);
@@ -197,10 +224,43 @@ export function TaxInvoiceFormPage({
   }, [draftIdFromUrl]);
 
   useEffect(() => {
-    if (draftIdFromUrl == null) {
-      setEditDetail(null);
-      setEditLoadError(null);
-      setEditLoading(false);
+    if (fromInvoiceId == null || documentKindProp !== "receipt") {
+      setFromInvoiceDetail(null);
+      setFromInvoiceLoadError(null);
+      setFromInvoiceLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setFromInvoiceLoading(true);
+    setFromInvoiceLoadError(null);
+    setFromInvoiceDetail(null);
+    void (async () => {
+      try {
+        const d = await getTaxInvoiceById(fromInvoiceId);
+        if (!cancelled) setFromInvoiceDetail(d);
+      } catch (e: unknown) {
+        if (!cancelled) {
+          setFromInvoiceLoadError(
+            axiosErrorMessage(e, "Failed to load source tax invoice"),
+          );
+          setFromInvoiceDetail(null);
+        }
+      } finally {
+        if (!cancelled) setFromInvoiceLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fromInvoiceId, documentKindProp]);
+
+  useEffect(() => {
+    if (draftIdFromUrl == null || isReceiptFromInvoice) {
+      if (!isReceiptFromInvoice) {
+        setEditDetail(null);
+        setEditLoadError(null);
+        setEditLoading(false);
+      }
       return;
     }
     let cancelled = false;
@@ -231,13 +291,16 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [draftIdFromUrl]);
+  }, [draftIdFromUrl, isReceiptFromInvoice]);
 
   useEffect(() => {
     const fromInvoice =
-      editDetail?.organizationId != null && editDetail.organizationId > 0
-        ? editDetail.organizationId
-        : null;
+      fromInvoiceDetail?.organizationId != null &&
+      fromInvoiceDetail.organizationId > 0
+        ? fromInvoiceDetail.organizationId
+        : editDetail?.organizationId != null && editDetail.organizationId > 0
+          ? editDetail.organizationId
+          : null;
     const raw = readOrganizationIdFromCookie();
     const fromCookie = raw ? Number(raw) : NaN;
     const id =
@@ -259,7 +322,7 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [editDetail?.organizationId]);
+  }, [editDetail?.organizationId, fromInvoiceDetail?.organizationId]);
 
   const resolvedSource = useMemo(
     () => parseTaxInvoiceSourceFromSearchParams(searchParams),
@@ -290,7 +353,7 @@ export function TaxInvoiceFormPage({
   }, [searchParams, resolvedSource]);
 
   useEffect(() => {
-    if (draftIdFromUrl != null) {
+    if (draftIdFromUrl != null || isReceiptFromInvoice) {
       setPrefillPayload(null);
       return;
     }
@@ -351,28 +414,50 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [draftIdFromUrl, resolvedSource, searchParams, contractPrefillId, contractPrefillEntityType]);
+  }, [draftIdFromUrl, isReceiptFromInvoice, resolvedSource, searchParams, contractPrefillId, contractPrefillEntityType]);
 
   const entityContextKey = useMemo(
     () =>
-      editDetail != null
-        ? `edit:${editDetail.id}|${editDetail.templateRevision ?? ""}|${editDetail.status ?? ""}`
-        : resolvedSource
-          ? `${resolvedSource.entityType}:${resolvedSource.entityId}|${searchParams.get("bookingReference")?.trim() ?? ""}|sc:${contractPrefillId ?? ""}`
-          : `manual|${searchParams.get("bookingReference")?.trim() ?? ""}`,
-    [editDetail, resolvedSource, searchParams, contractPrefillId],
+      fromInvoiceDetail != null
+        ? `fromInvoice:${fromInvoiceDetail.id}|${fromInvoiceDetail.templateRevision ?? ""}`
+        : editDetail != null
+          ? `edit:${editDetail.id}|${editDetail.templateRevision ?? ""}|${editDetail.status ?? ""}`
+          : resolvedSource
+            ? `${resolvedSource.entityType}:${resolvedSource.entityId}|${searchParams.get("bookingReference")?.trim() ?? ""}|sc:${contractPrefillId ?? ""}`
+            : `manual|${searchParams.get("bookingReference")?.trim() ?? ""}`,
+    [fromInvoiceDetail, editDetail, resolvedSource, searchParams, contractPrefillId],
   );
 
   const resolvedDocumentKind = useMemo((): TaxInvoiceDocumentKind => {
+    if (isReceiptFromInvoice) return "receipt";
     if (editDetail != null) {
       return isReceiptDocumentTitle(editDetail.document?.documentTitleEn)
         ? "receipt"
         : "invoice";
     }
     return documentKindProp;
-  }, [editDetail, documentKindProp]);
+  }, [isReceiptFromInvoice, editDetail, documentKindProp]);
 
   const defaultValues = useMemo(() => {
+    if (fromInvoiceDetail != null) {
+      const mapped = mapTaxInvoiceDetailToFormValues(fromInvoiceDetail);
+      const titles = taxInvoiceTitlesForKind("receipt");
+      const withTitles = {
+        ...mapped,
+        document: {
+          ...mapped.document,
+          documentTitleTh: titles.documentTitleTh,
+          documentTitleEn: titles.documentTitleEn,
+          documentLabel:
+            mapped.document.documentLabel?.trim() ||
+            "Original tax invoice / Receipt",
+        },
+      };
+      const withSig = applyInvoiceSignatureDefaults(withTitles, "receipt");
+      return orgSellerProfile
+        ? mergeOrganizationSellerProfile(withSig, orgSellerProfile)
+        : withSig;
+    }
     if (editDetail != null) {
       const mapped = mapTaxInvoiceDetailToFormValues(editDetail);
       return orgSellerProfile
@@ -401,6 +486,7 @@ export function TaxInvoiceFormPage({
       : withBookingAddress;
     return applyInvoiceSignatureDefaults(withOrg, documentKindProp);
   }, [
+    fromInvoiceDetail,
     editDetail,
     entityContextKey,
     prefillPayload,
@@ -677,6 +763,38 @@ export function TaxInvoiceFormPage({
 
   const persistTaxInvoiceDraft = useCallback(
     async (successToast: "manual" | "progress") => {
+      if (isReceiptFromInvoice && fromInvoiceId != null) {
+        const approveByUserId = getSessionUserNumericId();
+        if (approveByUserId == null) {
+          throw new Error(
+            "Sign in again so your Lily user id is available for “received by”.",
+          );
+        }
+        const created = await postGenerateReceipt(
+          buildGenerateReceiptPayload({
+            values: getValues(),
+            invoiceId: fromInvoiceId,
+            approveByUserId,
+          }),
+        );
+        const rid = receiptDetailNumericId(created);
+        if (rid == null) {
+          throw new Error("Receipt saved but no receipt id was returned.");
+        }
+        if (successToast === "manual") {
+          showToast.success({
+            title: "Receipt saved",
+            description: `Receipt #${rid} linked to invoice #${fromInvoiceId}.`,
+          });
+        } else {
+          showToast.success({
+            title: "Progress saved",
+            description: `Receipt #${rid}`,
+          });
+        }
+        navigate(`/billing/generated-receipt/${rid}`, { replace: true });
+        return rid;
+      }
       const wasUpdate = savedDraftId != null;
       const data = await saveTaxInvoiceDraft(getValues(), savedDraftId);
       setSavedDraftId(data.id);
@@ -701,7 +819,14 @@ export function TaxInvoiceFormPage({
       }
       return data.id;
     },
-    [getValues, savedDraftId, setSearchParams],
+    [
+      getValues,
+      savedDraftId,
+      setSearchParams,
+      isReceiptFromInvoice,
+      fromInvoiceId,
+      navigate,
+    ],
   );
 
   const handlePersistDraftFailure = useCallback(
@@ -743,6 +868,34 @@ export function TaxInvoiceFormPage({
   const onSubmitForPreview = handleSubmit(
     async (values) => {
       try {
+        if (isReceiptFromInvoice && fromInvoiceId != null) {
+          const approveByUserId = getSessionUserNumericId();
+          if (approveByUserId == null) {
+            showToast.error({
+              title: "Missing user id",
+              description:
+                "Sign in again so your Lily user id is available for “received by”.",
+            });
+            return;
+          }
+          const created = await postGenerateReceipt(
+            buildGenerateReceiptPayload({
+              values,
+              invoiceId: fromInvoiceId,
+              approveByUserId,
+            }),
+          );
+          const rid = receiptDetailNumericId(created);
+          if (rid == null) {
+            throw new Error("Receipt saved but no receipt id was returned.");
+          }
+          showToast.success({
+            title: "Receipt generated",
+            description: `Receipt #${rid} created from invoice #${fromInvoiceId}.`,
+          });
+          navigate(`/billing/generated-receipt/${rid}`, { replace: true });
+          return;
+        }
         const data = await saveTaxInvoiceDraft(values, savedDraftId);
         setSavedDraftId(data.id);
         setIssueDraftId(data.id);
@@ -778,7 +931,9 @@ export function TaxInvoiceFormPage({
           });
         } else {
           showToast.error({
-            title: "Could not save draft for preview",
+            title: isReceiptFromInvoice
+              ? "Could not save receipt"
+              : "Could not save draft for preview",
             description: e instanceof Error ? e.message : "Unknown error",
           });
         }
@@ -919,6 +1074,33 @@ export function TaxInvoiceFormPage({
 
   const invoiceFormRef = useRef<HTMLFormElement>(null);
 
+  if (isReceiptFromInvoice && fromInvoiceLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-2/3 max-w-md" />
+        <Skeleton className="h-96 rounded-xl" />
+      </div>
+    );
+  }
+
+  if (isReceiptFromInvoice && fromInvoiceLoadError) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          breadcrumbs={[
+            { label: "Billing & Payment" },
+            { label: "Generate receipt" },
+          ]}
+          title="Cannot load source invoice"
+        />
+        <p className="text-sm text-destructive">{fromInvoiceLoadError}</p>
+        <Button variant="outline" asChild>
+          <Link to="/billing">Back to invoices</Link>
+        </Button>
+      </div>
+    );
+  }
+
   if (draftIdFromUrl != null && editLoading) {
     return (
       <div className="space-y-6">
@@ -947,6 +1129,8 @@ export function TaxInvoiceFormPage({
   }
 
   const isEditingExisting = editDetail != null;
+  const isGeneratingReceiptFromInvoice =
+    isReceiptFromInvoice && fromInvoiceDetail != null;
 
   return (
     <div className="space-y-6 h-full">
@@ -954,30 +1138,36 @@ export function TaxInvoiceFormPage({
         breadcrumbs={[
           { label: "Billing & Payment" },
           {
-            label: isEditingExisting
-              ? resolvedDocumentKind === "receipt"
-                ? "Edit receipt"
-                : "Edit tax invoice"
-              : resolvedDocumentKind === "receipt"
-                ? "Create receipt"
-                : "Create tax invoice",
+            label: isGeneratingReceiptFromInvoice
+              ? "Generate receipt"
+              : isEditingExisting
+                ? resolvedDocumentKind === "receipt"
+                  ? "Edit receipt"
+                  : "Edit tax invoice"
+                : resolvedDocumentKind === "receipt"
+                  ? "Create receipt"
+                  : "Create tax invoice",
           },
         ]}
         title={
-          isEditingExisting
-            ? resolvedDocumentKind === "receipt"
-              ? "Edit invoice & receipt"
-              : "Edit tax invoice"
-            : resolvedDocumentKind === "receipt"
-              ? "New invoice & receipt"
-              : "New tax invoice"
+          isGeneratingReceiptFromInvoice
+            ? "Generate receipt from invoice"
+            : isEditingExisting
+              ? resolvedDocumentKind === "receipt"
+                ? "Edit invoice & receipt"
+                : "Edit tax invoice"
+              : resolvedDocumentKind === "receipt"
+                ? "New invoice & receipt"
+                : "New tax invoice"
         }
         description={
-          isEditingExisting
-            ? isIssuedInvoice
-              ? `Lily document #${editDetail.id} is issued. Use View detail for the read-only document page, or update the draft and save.`
-              : `Updating Lily document #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
-            : "Thai B2B/B2C template with a live preview. Click areas on the preview to jump to the matching fields. Save anytime as a Lily draft."
+          isGeneratingReceiptFromInvoice
+            ? `Prefills from tax invoice #${fromInvoiceDetail.id}. Save creates a frozen receipt snapshot (not a new tax invoice).`
+            : isEditingExisting
+              ? isIssuedInvoice
+                ? `Lily document #${editDetail.id} is issued. Use View detail for the read-only document page, or update the draft and save.`
+                : `Updating Lily document #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
+              : "Thai B2B/B2C template with a live preview. Click areas on the preview to jump to the matching fields. Save anytime as a Lily draft."
         }
         actions={
           <>
@@ -993,9 +1183,11 @@ export function TaxInvoiceFormPage({
             >
               {savingDraft
                 ? "Saving…"
-                : savedDraftId
-                  ? "Update draft"
-                  : "Save draft"}
+                : isGeneratingReceiptFromInvoice
+                  ? "Save receipt"
+                  : savedDraftId
+                    ? "Update draft"
+                    : "Save draft"}
             </Button>
             {isIssuedInvoice && taxInvoiceDetailHref ? (
               <Button
