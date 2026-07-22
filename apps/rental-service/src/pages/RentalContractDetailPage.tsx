@@ -35,7 +35,7 @@ import {
   TabsTrigger,
 } from "@repo/ui";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Copy, FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@rental-service/components/PageHeader";
@@ -337,12 +337,6 @@ export function RentalContractDetailPage() {
       />
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" asChild>
-          <Link to="/rental-service">
-            <ArrowLeft className="mr-1 size-3.5" />
-            Back
-          </Link>
-        </Button>
         {canUpdate ? (
           <Button variant="outline" size="sm" asChild>
             <Link to={editPath}>

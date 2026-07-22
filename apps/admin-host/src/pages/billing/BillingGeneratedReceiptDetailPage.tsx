@@ -17,7 +17,7 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { taxReceiptEditorPath } from "@/pages/billing/tax-invoice-document-kind";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { Button, cn, Skeleton } from "@repo/ui";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 
 function formatIsoInstant(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -126,12 +126,6 @@ export function BillingGeneratedReceiptDetailPage() {
           title="Could not load receipt"
         />
         <p className="text-sm text-destructive">{error ?? "Unknown error."}</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/billing">
-            <ArrowLeft className="size-4" />
-            Back to invoices
-          </Link>
-        </Button>
       </div>
     );
   }
@@ -153,12 +147,6 @@ export function BillingGeneratedReceiptDetailPage() {
             <Link to={taxReceiptEditorPath(receiptId)}>
               <Pencil className="size-4" />
               Edit receipt
-            </Link>
-          </Button>
-          <Button asChild variant="outline" className="shrink-0">
-            <Link to="/billing">
-              <ArrowLeft className="size-4" />
-              Back to list
             </Link>
           </Button>
         </div>

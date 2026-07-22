@@ -169,9 +169,6 @@ export function CustomerBookingEditPage() {
     return (
       <div className="space-y-4 rounded-xl border border-red-200 bg-red-50 p-6">
         <p className="text-sm text-red-800">{loadError}</p>
-        <Button variant="outline" size="sm" asChild>
-          <Link to="/bookings/customer-bookings">Back</Link>
-        </Button>
       </div>
     );
   }
@@ -180,9 +177,6 @@ export function CustomerBookingEditPage() {
     return (
       <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-6">
         <p className="text-sm text-stone-500">Booking not found.</p>
-        <Button variant="outline" size="sm" asChild>
-          <Link to="/bookings/customer-bookings">Back</Link>
-        </Button>
       </div>
     );
   }

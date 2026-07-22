@@ -4,7 +4,7 @@ import { DocumentManager } from "@repo/document-manager";
 import { Button, ConfirmAlertModal, ErrorState } from "@repo/ui";
 import { Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@service-offer/components/PageHeader";
 import { COMPANY_SERVICES_MODULE_LABEL } from "@service-offer/lib/company-services-label";
 import { ServiceOfferDetailContent } from "@service-offer/features/service-offer/components/ServiceOfferDetailContent";
@@ -40,14 +40,7 @@ export function ServiceOfferDetailPage() {
           variant="muted"
           title="Invalid service id"
           description="Check the URL or return to the service list."
-        >
-          <Link
-            to="/service-offer"
-            className="text-sm font-medium text-primary hover:underline"
-          >
-            Back to services
-          </Link>
-        </ErrorState>
+        />
       </div>
     );
   }
@@ -67,14 +60,7 @@ export function ServiceOfferDetailPage() {
           title="Could not load service"
           description="It may have been removed or the link is outdated."
           onRetry={() => void refetch()}
-        >
-          <Link
-            to="/service-offer"
-            className="text-sm font-medium text-primary hover:underline"
-          >
-            Back to services
-          </Link>
-        </ErrorState>
+        />
       </div>
     );
   }

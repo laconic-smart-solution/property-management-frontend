@@ -628,11 +628,7 @@ export function ServiceOfferContractDetailPage({
             <Button variant="outline" size="sm" type="button" onClick={onClose}>
               Close
             </Button>
-          ) : (
-            <Button variant="outline" size="sm" asChild>
-              <Link to="/contracts">Back to list</Link>
-            </Button>
-          )}
+          ) : null}
         </ErrorState>
       </div>
     );
@@ -933,14 +929,7 @@ export function ServiceOfferContractDetailPage({
             <ArrowLeft className="size-3.5" aria-hidden />
             Close
           </Button>
-        ) : (
-          <Button variant="outline" size="sm" className="gap-1.5" asChild>
-            <Link to="/contracts">
-              <ArrowLeft className="size-3.5" aria-hidden />
-              Back to contracts
-            </Link>
-          </Button>
-        )}
+        ) : null}
         {canEditContract ? (
           embedded ? (
             <Button

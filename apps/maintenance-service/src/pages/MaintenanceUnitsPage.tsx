@@ -82,9 +82,6 @@ export function MaintenanceUnitsPage() {
         <p className="mt-2 text-xs">
           You need View Maintenance Units in Roles → Module &amp; permissions.
         </p>
-        <Button asChild variant="outline" className="mt-4">
-          <Link to="/maintenance">Back</Link>
-        </Button>
       </div>
     );
   }

@@ -121,14 +121,7 @@ export function BuildingDetailPage() {
         variant="muted"
         title="Invalid link"
         description="The URL is missing a project or building id."
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -147,14 +140,7 @@ export function BuildingDetailPage() {
         title="Could not load project"
         description={getApiErrorMessage(projectQuery.error)}
         onRetry={() => void projectQuery.refetch()}
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -164,14 +150,7 @@ export function BuildingDetailPage() {
         title="Could not load building"
         description={getApiErrorMessage(buildingQuery.error)}
         onRetry={() => void buildingQuery.refetch()}
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -187,14 +166,7 @@ export function BuildingDetailPage() {
         variant="muted"
         title="Building not found"
         description="It may have been removed or the link is wrong."
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 

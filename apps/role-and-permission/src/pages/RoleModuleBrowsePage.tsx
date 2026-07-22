@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { RbacPageHeader } from "@role-and-permission/components/RbacPageHeader";
 import { RolePermissionsEditor } from "@role-and-permission/features/roles/RolePermissionsEditor";
 import { rbacPath } from "@role-and-permission/lib/routes.paths";
@@ -15,12 +15,6 @@ export function RoleModuleBrowsePage() {
           title="Invalid role"
           description="Role id in the URL is not a number."
         />
-        <Link
-          to={rbacPath.roleList()}
-          className="text-sm font-medium text-amber-800 hover:underline"
-        >
-          Back to roles
-        </Link>
       </div>
     );
   }

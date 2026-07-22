@@ -106,9 +106,6 @@ export function MaintenanceTicketDetailPage() {
           You need View Ticket Detail and Read Ticket to open a maintenance
           request.
         </p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/maintenance">Back</Link>
-        </Button>
       </div>
     );
   }
@@ -126,9 +123,6 @@ export function MaintenanceTicketDetailPage() {
         <Button type="button" variant="outline" size="sm" onClick={() => void ticketQuery.refetch()}>
           Retry
         </Button>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/maintenance">Back to inbox</Link>
-        </Button>
       </div>
     );
   }
@@ -137,9 +131,6 @@ export function MaintenanceTicketDetailPage() {
     return (
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">Request not found.</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/maintenance">Back to inbox</Link>
-        </Button>
       </div>
     );
   }
@@ -266,12 +257,6 @@ export function MaintenanceTicketDetailPage() {
 
   return (
     <div className="mx-auto space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button asChild variant="ghost" size="sm" className="-ml-2">
-          <Link to="/maintenance">← Inbox</Link>
-        </Button>
-      </div>
-
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-mono text-sm text-muted-foreground">

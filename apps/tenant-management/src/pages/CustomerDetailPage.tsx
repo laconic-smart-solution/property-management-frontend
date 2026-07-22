@@ -587,10 +587,7 @@ export function CustomerDetailPage() {
   if (customerId === undefined) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        Invalid user id.{" "}
-        <Link to="/tenants" className="font-medium text-primary hover:underline">
-          Back to users
-        </Link>
+        Invalid user id.
       </div>
     );
   }
@@ -608,10 +605,7 @@ export function CustomerDetailPage() {
   if (customerQuery.isError || !customer || customer.id == null) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        User not found.{" "}
-        <Link to="/tenants" className="font-medium text-primary hover:underline">
-          Back to users
-        </Link>
+        User not found.
       </div>
     );
   }

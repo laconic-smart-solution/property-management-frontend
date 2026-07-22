@@ -64,7 +64,7 @@ import {
   useForm,
   useWatch,
 } from "@repo/ui";
-import { ArrowLeft, FileDown, FileText, Loader2, Pencil, Trash2 } from "lucide-react";
+import { FileDown, FileText, Loader2, Pencil, Trash2 } from "lucide-react";
 
 function statusBadgeClass(status: string | null | undefined) {
   const s = status ?? "";
@@ -616,12 +616,6 @@ export function TaxInvoiceDetailPage() {
           ]}
           title="Invalid link"
         />
-        <Button asChild variant="outline" size="sm">
-          <Link to="/billing">
-            <ArrowLeft className="size-4" />
-            Back to tax invoices
-          </Link>
-        </Button>
       </div>
     );
   }
@@ -649,12 +643,6 @@ export function TaxInvoiceDetailPage() {
           title="Could not load invoice"
         />
         <p className="text-sm text-destructive">{error ?? "Unknown error."}</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/billing">
-            <ArrowLeft className="size-4" />
-            Back to tax invoices
-          </Link>
-        </Button>
       </div>
     );
   }
@@ -747,12 +735,6 @@ export function TaxInvoiceDetailPage() {
               </Button>
             </>
           ) : null}
-          <Button asChild variant="outline" className="shrink-0">
-            <Link to="/billing">
-              <ArrowLeft className="size-4" />
-              Back to list
-            </Link>
-          </Button>
         </div>
       </div>
 

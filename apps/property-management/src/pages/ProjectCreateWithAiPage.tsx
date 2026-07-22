@@ -47,7 +47,7 @@ import type {
   UnitStatusDto,
 } from "@property-management/shared/types/prty-api.types";
 import { createRandomId } from "@repo/utils";
-import { ArrowLeft, ChevronRight, Loader2, Send, Sparkles } from "lucide-react";
+import { ChevronRight, Loader2, Send, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 
@@ -670,14 +670,6 @@ export function ProjectCreateWithAiPage() {
           { label: "AI Property Assistant" },
         ]}
         title="AI Property Assistant"
-        actions={
-          <Button type="button" variant="outline" asChild>
-            <Link to="/properties">
-              <ArrowLeft className="size-4" />
-              Back to projects
-            </Link>
-          </Button>
-        }
       />
 
       <div className="flex flex-col gap-6 xl:flex-row xl:items-stretch">

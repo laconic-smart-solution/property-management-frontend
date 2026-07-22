@@ -220,14 +220,7 @@ export function FloorDetailPage() {
         variant="muted"
         title="Invalid link"
         description="The URL is missing a project, building, or floor id."
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -246,14 +239,7 @@ export function FloorDetailPage() {
         title="Could not load project"
         description={getApiErrorMessage(projectQuery.error)}
         onRetry={() => void projectQuery.refetch()}
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -263,14 +249,7 @@ export function FloorDetailPage() {
         title="Could not load building"
         description={getApiErrorMessage(buildingQuery.error)}
         onRetry={() => void buildingQuery.refetch()}
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -280,14 +259,7 @@ export function FloorDetailPage() {
         title="Could not load floor"
         description={getApiErrorMessage(floorQuery.error)}
         onRetry={() => void floorQuery.refetch()}
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -306,14 +278,7 @@ export function FloorDetailPage() {
         variant="muted"
         title="Floor not found"
         description="It may have been removed or the link is wrong."
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 

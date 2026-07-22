@@ -1232,9 +1232,6 @@ export function TaxInvoiceFormPage({
           title="Cannot load receipt"
         />
         <p className="text-sm text-destructive">{editReceiptLoadError}</p>
-        <Button variant="outline" asChild>
-          <Link to="/billing">Back to invoices</Link>
-        </Button>
       </div>
     );
   }
@@ -1250,9 +1247,6 @@ export function TaxInvoiceFormPage({
           title="Cannot load source invoice"
         />
         <p className="text-sm text-destructive">{fromInvoiceLoadError}</p>
-        <Button variant="outline" asChild>
-          <Link to="/billing">Back to invoices</Link>
-        </Button>
       </div>
     );
   }
@@ -1277,9 +1271,6 @@ export function TaxInvoiceFormPage({
           title="Cannot edit this document"
         />
         <p className="text-sm text-destructive">{editLoadError}</p>
-        <Button variant="outline" asChild>
-          <Link to="/billing">Back to invoices</Link>
-        </Button>
       </div>
     );
   }
@@ -1339,9 +1330,6 @@ export function TaxInvoiceFormPage({
         }
         actions={
           <>
-            <Button variant="outline" asChild className="shrink-0">
-              <Link to="/billing">Back to invoices</Link>
-            </Button>
             <Button
               type="button"
               variant="secondary"

@@ -322,11 +322,7 @@ export function HoldingDepositDetailPage({
         <Button type="button" variant="outline" onClick={onClose}>
           Close
         </Button>
-      ) : (
-        <Button type="button" variant="outline" asChild>
-          <Link to={holdingDepositListPath()}>Back to list</Link>
-        </Button>
-      )}
+      ) : null}
     </div>
   );
 

@@ -1,4 +1,4 @@
-import { Navigate, Link, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { ErrorState, Skeleton } from "@repo/ui";
 import { parseRouteId } from "@property-management/lib/parse-route-id";
 import { getApiErrorMessage } from "@property-management/lib/get-api-error-message";
@@ -20,11 +20,7 @@ export function FloorDetailRedirectPage() {
         variant="muted"
         title="Invalid link"
         description="Missing or invalid floor id."
-      >
-        <Link to="/properties" className="text-sm font-medium text-primary hover:underline">
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -62,14 +58,9 @@ export function FloorDetailRedirectPage() {
         variant="muted"
         title="Floor hierarchy not found"
         description="Could not resolve project/building path for this floor."
-      >
-        <Link to="/properties" className="text-sm font-medium text-primary hover:underline">
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
   return <Navigate to={`/properties/${projectId}/buildings/${buildingId}/floors/${floorId}`} replace />;
 }
-

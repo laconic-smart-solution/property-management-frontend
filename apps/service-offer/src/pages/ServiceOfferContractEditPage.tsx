@@ -644,11 +644,7 @@ export function ServiceOfferContractEditPage({
             <Button type="button" variant="outline" size="sm" onClick={onCancel}>
               Close
             </Button>
-          ) : (
-            <Link to="/contracts" className="text-sm font-medium text-primary hover:underline">
-              Back to contracts
-            </Link>
-          )}
+          ) : null}
         </ErrorState>
       </div>
     );

@@ -18,9 +18,9 @@ import {
   type FrmFormUpsertBody,
 } from "@repo/contract";
 import { Button, showToast } from "@repo/ui";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 export function AdditionalFormTemplateEditorPage() {
   const { templateId: templateIdParam } = useParams<{ templateId: string }>();
@@ -94,9 +94,6 @@ export function AdditionalFormTemplateEditorPage() {
           title="Template not found"
           description="The template id in the URL is not valid."
         />
-        <Button variant="outline" asChild>
-          <Link to="/additional-forms">Back to list</Link>
-        </Button>
       </div>
     );
   }
@@ -112,12 +109,6 @@ export function AdditionalFormTemplateEditorPage() {
         description="Define fields for contract additional forms. Each new field gets a stable internal key (field_1, field_2, …) used to store answers—no manual setup needed."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" className="gap-1.5" asChild>
-              <Link to="/additional-forms">
-                <ArrowLeft className="size-3.5" aria-hidden />
-                Back
-              </Link>
-            </Button>
             <Button
               type="button"
               size="sm"

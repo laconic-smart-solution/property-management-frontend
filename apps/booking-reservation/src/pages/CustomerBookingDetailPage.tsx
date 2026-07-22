@@ -197,9 +197,6 @@ export function CustomerBookingDetailPage() {
     return (
       <div className="space-y-4 rounded-xl border border-red-200 bg-red-50 p-6">
         <p className="text-sm text-red-800">{loadError}</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/bookings/customer-bookings">Back to bookings list</Link>
-        </Button>
       </div>
     );
   }
@@ -208,9 +205,6 @@ export function CustomerBookingDetailPage() {
     return (
       <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-6">
         <p className="text-sm text-stone-500">Booking not found.</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/bookings/customer-bookings">Back to bookings list</Link>
-        </Button>
       </div>
     );
   }
@@ -239,9 +233,6 @@ export function CustomerBookingDetailPage() {
         }
         actions={
           <>
-            <Button type="button" variant="outline" size="sm" onClick={() => navigate(-1)}>
-              Back
-            </Button>
             {canAdminEditCustomerBookingStatus(booking.status) ? (
               <Button variant="default" size="sm" asChild>
                 <Link to={`/bookings/customer-bookings/${booking.id}/edit`}>

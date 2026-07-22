@@ -19,7 +19,6 @@ import {
 import { Check, ChevronsUpDown, Download, Eye } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Link,
   useNavigate,
   useParams,
   useSearchParams,
@@ -429,12 +428,6 @@ export function LeaseContractCreatePage() {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <Link
-          to={customerId != null ? `/tenants/${customerId}` : "/tenants"}
-          className="text-sm text-stone-500 hover:text-stone-700"
-        >
-          &larr; Back to leases
-        </Link>
         <h1 className="text-2xl font-semibold text-stone-900">
           {isEditMode ? "Edit lease agreement" : "New lease agreement"}
         </h1>
