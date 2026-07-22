@@ -169,9 +169,10 @@ export function BillingInvoicesPage() {
   const [dueQuickFilter, setDueQuickFilter] = useState<"DUE_SOON" | "OVERDUE" | null>(
     null,
   );
-  const [taxInvoiceNumberQuery, setTaxInvoiceNumberQuery] = useState("");
-  const [debouncedTaxInvoiceNumberQuery, setDebouncedTaxInvoiceNumberQuery] =
-    useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
+  const [dueDateFrom, setDueDateFrom] = useState("");
+  const [dueDateTo, setDueDateTo] = useState("");
   /** Lily receipt id per tax invoice id (`null` = none). Filled after `/receipts/by-invoice/{id}` checks. */
   const [receiptIdByInvoiceId, setReceiptIdByInvoiceId] = useState<
     Record<number, number | null>
@@ -181,24 +182,32 @@ export function BillingInvoicesPage() {
 
   useEffect(() => {
     const t = window.setTimeout(() => {
-      setDebouncedTaxInvoiceNumberQuery(taxInvoiceNumberQuery.trim());
+      setDebouncedSearchQuery(searchQuery.trim());
     }, 350);
     return () => window.clearTimeout(t);
-  }, [taxInvoiceNumberQuery]);
+  }, [searchQuery]);
 
   const listScopeFilter = useMemo(() => {
     const f: {
       entityType?: TaxInvoiceEntityType;
-      taxInvoiceNumber?: string;
+      search?: string;
+      dueDateFrom?: string;
+      dueDateTo?: string;
     } = {};
     if (sourceFilter !== "all") {
       f.entityType = sourceFilter;
     }
-    if (debouncedTaxInvoiceNumberQuery) {
-      f.taxInvoiceNumber = debouncedTaxInvoiceNumberQuery;
+    if (debouncedSearchQuery) {
+      f.search = debouncedSearchQuery;
+    }
+    if (dueDateFrom) {
+      f.dueDateFrom = dueDateFrom;
+    }
+    if (dueDateTo) {
+      f.dueDateTo = dueDateTo;
     }
     return f;
-  }, [sourceFilter, debouncedTaxInvoiceNumberQuery]);
+  }, [sourceFilter, debouncedSearchQuery, dueDateFrom, dueDateTo]);
 
   const loadInvoices = useCallback(
     async (opts: { silent?: boolean } = {}) => {
@@ -259,7 +268,9 @@ export function BillingInvoicesPage() {
   }, [
     sourceFilter,
     statusFilter,
-    debouncedTaxInvoiceNumberQuery,
+    debouncedSearchQuery,
+    dueDateFrom,
+    dueDateTo,
     dueQuickFilter,
   ]);
 
@@ -540,12 +551,22 @@ export function BillingInvoicesPage() {
                           (row.status ?? "").toUpperCase() === "PENDING";
                         if (genRid != null && genRid > 0) {
                           return (
-                            <DropdownMenuItem asChild>
-                              <Link to={`/billing/generated-receipt/${genRid}`}>
-                                <FileText className="size-4" />
-                                View generated receipt
-                              </Link>
-                            </DropdownMenuItem>
+                            <>
+                              <DropdownMenuItem asChild>
+                                <Link to={`/billing/generated-receipt/${genRid}`}>
+                                  <FileText className="size-4" />
+                                  View generated receipt
+                                </Link>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem asChild>
+                                <Link
+                                  to={`/billing/receipt/new?receiptId=${genRid}`}
+                                >
+                                  <Pencil className="size-4" />
+                                  Edit receipt
+                                </Link>
+                              </DropdownMenuItem>
+                            </>
                           );
                         }
                         if (Object.hasOwn(receiptIdByInvoiceId, row.id)) {
@@ -735,13 +756,55 @@ export function BillingInvoicesPage() {
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Input
-          className="h-9 w-full max-w-[520px] min-w-[320px]"
-          placeholder="Search invoice #..."
-          value={taxInvoiceNumberQuery}
-          onChange={(e) => setTaxInvoiceNumberQuery(e.target.value)}
-          aria-label="Search by tax invoice number"
-        />
+        <div className="flex w-full max-w-[720px] min-w-[320px] flex-wrap items-center gap-2">
+          <Input
+            className="h-9 min-w-[220px] flex-1"
+            placeholder="Search invoice # or customer..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search by tax invoice number or customer name"
+          />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-sm text-muted-foreground whitespace-nowrap">
+              Due:
+            </span>
+            <Input
+              type="date"
+              className="h-9 w-[150px]"
+              value={dueDateFrom}
+              onChange={(e) => {
+                setDueQuickFilter(null);
+                setDueDateFrom(e.target.value);
+              }}
+              aria-label="Due date from"
+            />
+            <span className="text-sm text-muted-foreground">–</span>
+            <Input
+              type="date"
+              className="h-9 w-[150px]"
+              value={dueDateTo}
+              onChange={(e) => {
+                setDueQuickFilter(null);
+                setDueDateTo(e.target.value);
+              }}
+              aria-label="Due date to"
+            />
+            {dueDateFrom || dueDateTo ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-9 px-2"
+                onClick={() => {
+                  setDueDateFrom("");
+                  setDueDateTo("");
+                }}
+              >
+                Clear
+              </Button>
+            ) : null}
+          </div>
+        </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <span className="text-sm text-muted-foreground">Source:</span>
           <select
