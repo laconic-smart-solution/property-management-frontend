@@ -15,7 +15,7 @@ import {
   cn,
 } from "@repo/ui";
 import { useUrlQueryParam } from "@repo/hooks";
-import { readSessionFromCookies } from "@repo/auth-shared";
+import { useAuthStore } from "@repo/auth-ui";
 import {
   MODULE_NAV_ITEMS,
   ModuleId,
@@ -41,8 +41,7 @@ const DETAIL_FOCUS_MS = 560;
 
 function useHomeModuleTabs(): ModuleNavItem[] {
   const { allowedModules, isLoading } = useModuleAuthorization();
-  const session = useMemo(() => readSessionFromCookies(), []);
-  const isAdmin = session?.user?.role === "admin";
+  const isAdmin = useAuthStore((s) => s.user?.role === "admin");
 
   return useMemo(() => {
     if (isLoading) return [];

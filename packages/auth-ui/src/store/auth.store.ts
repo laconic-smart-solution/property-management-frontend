@@ -1,5 +1,6 @@
 import {
   clearAuthCookies,
+  dispatchAdminOrganizationSelectionChanged,
   readSessionFromCookies,
   writeAuthSession,
   type AuthSession,
@@ -52,6 +53,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
   logout: () => {
     clearAuthCookies();
+    dispatchAdminOrganizationSelectionChanged();
     set({
       user: null,
       accessToken: null,

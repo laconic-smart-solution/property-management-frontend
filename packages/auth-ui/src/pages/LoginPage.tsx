@@ -1,5 +1,6 @@
+import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { Button, Form, FormTextInput } from "@repo/ui";
 import { Loader2 } from "lucide-react";
@@ -12,21 +13,53 @@ import {
 } from "../schemas/login-form.schema";
 import { useRouteOrganizationCode } from "../hooks/useRouteOrganizationCode";
 import { orgScopedAuthSegment } from "../lib/auth-path";
+import { resolvePostLoginRedirect } from "../lib/redirect";
+import { useAuthStore } from "../store/auth.store";
 
 export function LoginPage() {
   const join = useAuthJoinPath();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { allowSignUp } = useAuthUiConfig();
   const routeOrgCode = useRouteOrganizationCode();
+  const isHydrated = useAuthStore((s) => s.isHydrated);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const user = useAuthStore((s) => s.user);
+  const returnUrl = searchParams.get("returnUrl");
   const { mutate, isPending, error, clearError } = useLogin();
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
     defaultValues: { identifier: "", password: "" },
   });
 
+  useEffect(() => {
+    if (!isHydrated || !isAuthenticated || !user || isPending) return;
+    navigate(
+      resolvePostLoginRedirect(user, returnUrl, { orgCode: routeOrgCode }),
+      { replace: true },
+    );
+  }, [
+    isHydrated,
+    isAuthenticated,
+    user,
+    returnUrl,
+    routeOrgCode,
+    navigate,
+    isPending,
+  ]);
+
   const handleSubmit = form.handleSubmit((values) => {
     clearError();
     mutate(values);
   });
+
+  if (!isHydrated || isAuthenticated || isPending) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
