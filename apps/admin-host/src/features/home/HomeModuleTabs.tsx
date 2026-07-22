@@ -149,7 +149,7 @@ export function HomeModuleTabs() {
       >
         <TabsList
           className={cn(
-            "flex h-auto w-full flex-wrap items-stretch justify-start gap-3",
+            "flex h-auto w-full grid grid-cols-6 items-stretch justify-start gap-3",
             "rounded-none border-0 bg-transparent p-0 shadow-none",
           )}
         >

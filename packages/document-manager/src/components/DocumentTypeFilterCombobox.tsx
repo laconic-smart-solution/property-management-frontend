@@ -86,7 +86,7 @@ export function DocumentTypeFilterCombobox({
             role="combobox"
             aria-expanded={open}
             className={cn(
-              "h-9 w-full justify-between border-stone-200 font-normal sm:w-[200px]",
+              "h-9 min-w-[200px] justify-between border-stone-200 font-normal",
               className,
             )}
           >

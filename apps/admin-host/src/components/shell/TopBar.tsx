@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { HeaderHistoryNavigation } from "@/components/shell/HeaderHistoryNavigation";
 import { GlobalSearchCombobox } from "@/components/shell/GlobalSearchCombobox";
 import { ModulesNavMenu } from "@/components/shell/ModulesNavMenu";
 import { OrganizationTopBarSwitcher } from "@/components/shell/OrganizationTopBarSwitcher";
@@ -7,7 +6,7 @@ import { UserProfileMenu } from "@/components/shell/UserProfileMenu";
 
 /**
  * Full-width admin chrome after sidebar removal.
- * Zones: identity + history | search | workspace controls.
+ * Zones: identity | search | workspace controls.
  */
 export function TopBar() {
   return (
@@ -32,13 +31,6 @@ export function TopBar() {
               </span>
             </span>
           </Link>
-
-          <div
-            className="hidden h-6 w-px shrink-0 bg-border sm:block"
-            aria-hidden
-          />
-
-          <HeaderHistoryNavigation />
         </div>
 
         {/* Search — primary wayfinding */}

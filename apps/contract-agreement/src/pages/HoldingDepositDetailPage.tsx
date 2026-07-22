@@ -87,11 +87,24 @@ function LinkedContractCard({
   );
 }
 
-export function HoldingDepositDetailPage() {
+export type HoldingDepositDetailPageProps = {
+  agreementId?: number;
+  /** Hide shell navigation; use onClose / onEdit instead of leaving the page. */
+  embedded?: boolean;
+  onClose?: () => void;
+  onEdit?: (agreementId: number) => void;
+};
+
+export function HoldingDepositDetailPage({
+  agreementId: agreementIdProp,
+  embedded = false,
+  onClose,
+  onEdit,
+}: HoldingDepositDetailPageProps = {}) {
   const navigate = useNavigate();
   const { hasSomePermission, isLoading: permsLoading } = usePermissionAuthorization();
   const { agreementId: agreementIdParam } = useParams<{ agreementId: string }>();
-  const agreementId = parseId(agreementIdParam);
+  const agreementId = agreementIdProp ?? parseId(agreementIdParam);
   const canRead = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("read"));
   const canUpdate = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("update"));
   const canSubmit = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("submit"));
@@ -261,58 +274,87 @@ export function HoldingDepositDetailPage() {
   );
   const hasLinkedContracts = linkedServiceContracts.length > 0 || linkedRentalContracts.length > 0;
 
+  const actionButtons = (
+    <div className="flex flex-wrap gap-2">
+      {agreementId && canUpdate ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            if (embedded) onEdit?.(agreementId);
+            else navigate(holdingDepositEditPath(agreementId));
+          }}
+        >
+          Edit
+        </Button>
+      ) : null}
+      {canSubmitDraft ? (
+        <Button type="button" onClick={() => setConfirm("submit")} disabled={submitMut.isPending}>
+          {submitMut.isPending ? "Submitting…" : "Submit (Hold unit)"}
+        </Button>
+      ) : null}
+      {canCreateContract ? (
+        <Button type="button" variant="secondary" onClick={() => setCreateContractDialogOpen(true)}>
+          Create contract
+        </Button>
+      ) : null}
+      {canResolve ? (
+        <>
+          <Button type="button" variant="outline" onClick={() => setConfirm("forfeit")} disabled={forfeitMut.isPending}>
+            {forfeitMut.isPending ? "Forfeiting…" : "Forfeit"}
+          </Button>
+          <Button type="button" onClick={() => setConfirm("convert")} disabled={convertMut.isPending}>
+            {convertMut.isPending ? "Converting…" : "Convert (Sign)"}
+          </Button>
+        </>
+      ) : null}
+      {canExportPdf ? (
+        <>
+          <Button type="button" variant="outline" onClick={() => setConfirm("previewPdf")}>
+            Preview PDF
+          </Button>
+          <Button type="button" variant="outline" onClick={() => setConfirm("downloadPdf")}>
+            Download PDF
+          </Button>
+        </>
+      ) : null}
+      {embedded && onClose ? (
+        <Button type="button" variant="outline" onClick={onClose}>
+          Close
+        </Button>
+      ) : (
+        <Button type="button" variant="outline" asChild>
+          <Link to={holdingDepositListPath()}>Back to list</Link>
+        </Button>
+      )}
+    </div>
+  );
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-      <PageHeader
-        breadcrumbs={[
-          { label: "Holding deposit agreements", to: holdingDepositListPath() },
-          { label: agreement?.documentRef || "Detail" },
-        ]}
-        title={agreement?.documentRef || "Holding Deposit Agreement"}
-        description="Legal snapshot and extension history."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {agreementId && canUpdate ? (
-              <Button type="button" variant="outline" onClick={() => navigate(holdingDepositEditPath(agreementId))}>
-                Edit
-              </Button>
-            ) : null}
-            {canSubmitDraft ? (
-              <Button type="button" onClick={() => setConfirm("submit")} disabled={submitMut.isPending}>
-                {submitMut.isPending ? "Submitting…" : "Submit (Hold unit)"}
-              </Button>
-            ) : null}
-            {canCreateContract ? (
-              <Button type="button" variant="secondary" onClick={() => setCreateContractDialogOpen(true)}>
-                Create contract
-              </Button>
-            ) : null}
-            {canResolve ? (
-              <>
-                <Button type="button" variant="outline" onClick={() => setConfirm("forfeit")} disabled={forfeitMut.isPending}>
-                  {forfeitMut.isPending ? "Forfeiting…" : "Forfeit"}
-                </Button>
-                <Button type="button" onClick={() => setConfirm("convert")} disabled={convertMut.isPending}>
-                  {convertMut.isPending ? "Converting…" : "Convert (Sign)"}
-                </Button>
-              </>
-            ) : null}
-            {canExportPdf ? (
-              <>
-                <Button type="button" variant="outline" onClick={() => setConfirm("previewPdf")}>
-                  Preview PDF
-                </Button>
-                <Button type="button" variant="outline" onClick={() => setConfirm("downloadPdf")}>
-                  Download PDF
-                </Button>
-              </>
-            ) : null}
-            <Button type="button" variant="outline" asChild>
-              <Link to={holdingDepositListPath()}>Back to list</Link>
-            </Button>
+    <div className={embedded ? "mx-auto max-w-5xl space-y-6" : "mx-auto max-w-5xl space-y-6 p-4 sm:p-6"}>
+      {!embedded ? (
+        <PageHeader
+          breadcrumbs={[
+            { label: "Holding deposit agreements", to: holdingDepositListPath() },
+            { label: agreement?.documentRef || "Detail" },
+          ]}
+          title={agreement?.documentRef || "Holding Deposit Agreement"}
+          description="Legal snapshot and extension history."
+          actions={actionButtons}
+        />
+      ) : (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">
+                {agreement?.documentRef || "Holding Deposit Agreement"}
+              </h2>
+              <p className="text-sm text-muted-foreground">Legal snapshot and extension history.</p>
+            </div>
+            {actionButtons}
           </div>
-        }
-      />
+        </div>
+      )}
 
       {!permsLoading && !canRead ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">

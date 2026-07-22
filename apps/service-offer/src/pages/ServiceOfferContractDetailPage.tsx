@@ -419,13 +419,31 @@ function renderAdditionalFormAnswer(
   );
 }
 
-export function ServiceOfferContractDetailPage() {
+export type ServiceOfferContractDetailPageProps = {
+  /** When set (e.g. list dialog), use instead of the route param. */
+  contractId?: number;
+  /** Hide shell navigation; use onClose / onDeleted / onEdit instead of leaving the page. */
+  embedded?: boolean;
+  onClose?: () => void;
+  onDeleted?: () => void;
+  onEdit?: (contractId: number) => void;
+  onDuplicated?: (contractId: number) => void;
+};
+
+export function ServiceOfferContractDetailPage({
+  contractId: contractIdProp,
+  embedded = false,
+  onClose,
+  onDeleted,
+  onEdit,
+  onDuplicated,
+}: ServiceOfferContractDetailPageProps = {}) {
   const { serviceId: serviceIdParam, contractId: contractIdParam } = useParams<{
     serviceId?: string;
     contractId: string;
   }>();
   const serviceOfferId = parseId(serviceIdParam);
-  const contractId = parseId(contractIdParam);
+  const contractId = contractIdProp ?? parseId(contractIdParam);
 
   const { hasPermission, hasSomePermission, isLoading: permsLoading } =
     usePermissionAuthorization();
@@ -592,21 +610,29 @@ export function ServiceOfferContractDetailPage() {
   if (contractId === undefined) {
     return (
       <div className=" space-y-4 p-4 sm:p-6">
-        <PageHeader
-          breadcrumbs={[
-            { label: "Contracts & agreements", to: "/contracts" },
-            { label: "Invalid link" },
-          ]}
-          title="Invalid contract link"
-        />
+        {!embedded ? (
+          <PageHeader
+            breadcrumbs={[
+              { label: "Contracts & agreements", to: "/contracts" },
+              { label: "Invalid link" },
+            ]}
+            title="Invalid contract link"
+          />
+        ) : null}
         <ErrorState
           variant="muted"
           title="Bad URL"
           description="Missing contract id."
         >
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/contracts">Back to list</Link>
-          </Button>
+          {embedded && onClose ? (
+            <Button variant="outline" size="sm" type="button" onClick={onClose}>
+              Close
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/contracts">Back to list</Link>
+            </Button>
+          )}
         </ErrorState>
       </div>
     );
@@ -850,7 +876,8 @@ export function ServiceOfferContractDetailPage() {
           }
       : null;
   return (
-    <div className="w-full min-w-0 space-y-6 p-4 sm:p-6">
+    <div className={cn("w-full min-w-0 space-y-6", embedded ? "p-0" : "p-4 sm:p-6")}>
+      {!embedded ? (
       <PageHeader
         breadcrumbs={[
           { label: "Contracts & agreements", to: "/contracts" },
@@ -871,21 +898,71 @@ export function ServiceOfferContractDetailPage() {
           ) : null
         }
       />
+      ) : (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-foreground">
+              Contract #{contractId}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Documents, notes, and invoices stay on this panel.
+            </p>
+          </div>
+          {canExportAdditionalFormPdf && canReadContract ? (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => void onPreviewAdditionalFormPdf()}>
+                Preview PDF
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => void onDownloadAdditionalFormPdf()}>
+                Download PDF
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" className="gap-1.5" asChild>
-          <Link to="/contracts">
+        {embedded ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => onClose?.()}
+          >
             <ArrowLeft className="size-3.5" aria-hidden />
-            Back to contracts
-          </Link>
-        </Button>
-        {canEditContract ? (
+            Close
+          </Button>
+        ) : (
           <Button variant="outline" size="sm" className="gap-1.5" asChild>
-            <Link to={editPath}>
-              <Pencil className="size-3.5" aria-hidden />
-              Edit
+            <Link to="/contracts">
+              <ArrowLeft className="size-3.5" aria-hidden />
+              Back to contracts
             </Link>
           </Button>
+        )}
+        {canEditContract ? (
+          embedded ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => {
+                if (contractId != null) onEdit?.(contractId);
+              }}
+            >
+              <Pencil className="size-3.5" aria-hidden />
+              Edit
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" className="gap-1.5" asChild>
+              <Link to={editPath!}>
+                <Pencil className="size-3.5" aria-hidden />
+                Edit
+              </Link>
+            </Button>
+          )
         ) : !permsLoading ? (
           <Button variant="outline" size="sm" className="gap-1.5" disabled title={editPath ? "No permission to update service contracts." : "No service offer on file for this contract."}>
             <Pencil className="size-3.5" aria-hidden />
@@ -1545,7 +1622,11 @@ export function ServiceOfferContractDetailPage() {
               title: "Contract duplicated",
               description: `Opened contract #${created.id}.`,
             });
-            navigate(`/contracts/${created.id}`);
+            if (embedded) {
+              onDuplicated?.(created.id);
+            } else {
+              navigate(`/contracts/${created.id}`);
+            }
           } catch (e: unknown) {
             showToast.error({
               title: "Could not duplicate contract",
@@ -1569,7 +1650,12 @@ export function ServiceOfferContractDetailPage() {
           try {
             await deleteMut.mutateAsync(contractId);
             showToast.success({ title: "Service contract deleted" });
-            navigate("/contracts", { replace: true });
+            if (embedded) {
+              onDeleted?.();
+              onClose?.();
+            } else {
+              navigate("/contracts", { replace: true });
+            }
           } catch (e: unknown) {
             showToast.error({
               title: "Delete failed",

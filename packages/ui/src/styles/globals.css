@@ -12,6 +12,10 @@
 @source "../../../../apps/communication-notification/src/**/*.{ts,tsx}";
 @source "../../../../apps/analytics-reporting/src/**/*.{ts,tsx}";
 @source "../../../../apps/maintenance-service/src/**/*.{ts,tsx}";
+@source "../../../../apps/service-offer/src/**/*.{ts,tsx}";
+@source "../../../../apps/contract-agreement/src/**/*.{ts,tsx}";
+@source "../../../../apps/rental-service/src/**/*.{ts,tsx}";
+@source "../../../../apps/role-and-permission/src/**/*.{ts,tsx}";
 @source "../../**/*.{ts,tsx}";
 
 @custom-variant dark (&:is(.dark *));
@@ -139,4 +143,13 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
+}
+
+/* Guaranteed dim + blur behind dialogs/drawers (Tailwind utilities alone can miss). */
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"],
+[data-slot="drawer-overlay"] {
+  background-color: rgb(28 25 23 / 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }

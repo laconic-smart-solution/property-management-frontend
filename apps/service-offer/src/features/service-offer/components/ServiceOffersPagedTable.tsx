@@ -61,6 +61,7 @@ type Props = {
   empty: ReactNode;
   onView: (s: SvoServiceOffer) => void;
   onEdit: (s: SvoServiceOffer) => void;
+  onViewDocuments: (s: SvoServiceOffer) => void;
   onDelete: (s: SvoServiceOffer) => void;
 };
 
@@ -76,6 +77,7 @@ export function ServiceOffersPagedTable({
   empty,
   onView,
   onEdit,
+  onViewDocuments,
   onDelete,
 }: Props) {
   if (!isLoading && rows.length === 0) {
@@ -155,29 +157,43 @@ export function ServiceOffersPagedTable({
                     {formatWhen(s.updatedAt)}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="size-8"
-                          aria-label="Actions"
-                        >
-                          <MoreHorizontal className="size-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-44">
-                        <DropdownMenuItem onSelect={() => onView(s)}>View details</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => onEdit(s)}>Edit</DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onSelect={() => onDelete(s)}
-                        >
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <div className="inline-flex items-center gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 px-2 text-xs"
+                        onClick={() => onViewDocuments(s)}
+                      >
+                        View documents
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            aria-label="Actions"
+                          >
+                            <MoreHorizontal className="size-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuItem onSelect={() => onView(s)}>View details</DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => onEdit(s)}>Edit</DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => onViewDocuments(s)}>
+                            View documents
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onSelect={() => onDelete(s)}
+                          >
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </td>
                 </tr>
               );
