@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ADMIN_ORGANIZATION_SELECTION_CHANGED,
   readOrganizationIdFromCookie,
@@ -7,12 +7,12 @@ import {
 import type { ModuleId } from "@/modules";
 import type { HomeModuleSummary } from "@/features/home/home-module-summary.types";
 import { getDummyHomeModuleSummary } from "@/features/home/home-module-summary.dummy";
-import { fetchHomeModuleSummary } from "@/features/home/home-module-summary.service";
+import { fetchAllHomeModuleSummaries } from "@/features/home/home-module-summary.service";
 
 export const homeModuleSummaryKeys = {
   root: ["home", "module-summaries"] as const,
-  byModule: (moduleId: string, organizationId: string) =>
-    [...homeModuleSummaryKeys.root, organizationId, moduleId] as const,
+  byOrg: (organizationId: string) =>
+    [...homeModuleSummaryKeys.root, organizationId] as const,
 };
 
 export type HomeModuleSummaryQueryState = {
@@ -24,7 +24,7 @@ export type HomeModuleSummaryQueryState = {
 };
 
 /**
- * Loads live analytics for home module cards.
+ * Loads live analytics for home module cards from one dashboard API.
  * Optimistic seeds render immediately via `placeholderData`; org switches invalidate.
  */
 export function useHomeModuleSummaries(
@@ -50,28 +50,40 @@ export function useHomeModuleSummaries(
       );
   }, [queryClient]);
 
-  const results = useQueries({
-    queries: moduleIds.map((moduleId) => ({
-      queryKey: homeModuleSummaryKeys.byModule(moduleId, organizationId),
-      queryFn: () => fetchHomeModuleSummary(moduleId),
-      placeholderData: () => getDummyHomeModuleSummary(moduleId),
-      staleTime: 60_000,
-      gcTime: 5 * 60_000,
-      refetchOnWindowFocus: false,
-      retry: 1,
-    })),
+  const placeholderSummaries = useMemo(() => {
+    const map: Partial<Record<ModuleId, HomeModuleSummary>> = {};
+    for (const id of moduleIds) {
+      const dummy = getDummyHomeModuleSummary(id);
+      if (dummy) map[id] = dummy;
+    }
+    return map;
+  }, [moduleIds]);
+
+  const query = useQuery({
+    queryKey: homeModuleSummaryKeys.byOrg(organizationId),
+    queryFn: fetchAllHomeModuleSummaries,
+    placeholderData: placeholderSummaries,
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+    enabled: Boolean(organizationId),
   });
 
   return useMemo(() => {
     const map: Record<string, HomeModuleSummaryQueryState> = {};
-    moduleIds.forEach((moduleId, index) => {
-      const q = results[index];
+    const live = query.data ?? {};
+    moduleIds.forEach((moduleId) => {
+      const summary =
+        live[moduleId] ??
+        getDummyHomeModuleSummary(moduleId) ??
+        undefined;
       map[moduleId] = {
-        summary: q?.data ?? getDummyHomeModuleSummary(moduleId),
-        isOptimistic: Boolean(q?.isPlaceholderData),
-        isFetching: Boolean(q?.isFetching),
+        summary,
+        isOptimistic: Boolean(query.isPlaceholderData),
+        isFetching: Boolean(query.isFetching),
       };
     });
     return map;
-  }, [moduleIds, results]);
+  }, [moduleIds, query.data, query.isPlaceholderData, query.isFetching]);
 }

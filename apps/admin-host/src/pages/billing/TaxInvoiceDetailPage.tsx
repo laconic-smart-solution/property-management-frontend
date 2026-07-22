@@ -18,6 +18,10 @@ import {
   putTaxInvoiceImageNote,
 } from "@/shared/api/lily-tax-invoice-api";
 import { uploadLilyImageFile } from "@/shared/api/lily-image-client";
+import {
+  getReceiptByInvoiceId,
+  receiptDetailNumericId,
+} from "@/shared/api/lily-receipt-api";
 import { PaymentProofImage } from "@/pages/billing/PaymentProofImage";
 import { mapTaxInvoiceDetailToFormValues } from "@/pages/billing/tax-invoice-detail-mapper";
 import {
@@ -29,6 +33,7 @@ import {
 import {
   isReceiptDocumentTitle,
   taxInvoiceDraftEditorPath,
+  taxReceiptEditorPath,
 } from "@/pages/billing/tax-invoice-document-kind";
 import { InvoicePreview } from "@/features/billing/component/Invoice";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -59,7 +64,7 @@ import {
   useForm,
   useWatch,
 } from "@repo/ui";
-import { ArrowLeft, FileDown, Loader2, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, FileDown, FileText, Loader2, Pencil, Trash2 } from "lucide-react";
 
 function statusBadgeClass(status: string | null | undefined) {
   const s = status ?? "";
@@ -528,6 +533,7 @@ export function TaxInvoiceDetailPage() {
   const [statusDraft, setStatusDraft] = useState<TaxInvoiceStatusValue>("DRAFT");
   const [statusSaving, setStatusSaving] = useState(false);
   const [pdfDownloading, setPdfDownloading] = useState(false);
+  const [receiptId, setReceiptId] = useState<number | null>(null);
 
   const validId = useMemo(
     () => Number.isFinite(invoiceId) && invoiceId > 0,
@@ -553,6 +559,7 @@ export function TaxInvoiceDetailPage() {
       setDetail(null);
       setPreviewValues(null);
       setImageNotes([]);
+      setReceiptId(null);
       return;
     }
     let cancelled = false;
@@ -570,8 +577,17 @@ export function TaxInvoiceDetailPage() {
         } catch {
           notes = [];
         }
+        let linkedReceiptId: number | null = null;
+        try {
+          const receipt = await getReceiptByInvoiceId(invoiceId);
+          linkedReceiptId =
+            receipt != null ? receiptDetailNumericId(receipt) : null;
+        } catch {
+          linkedReceiptId = null;
+        }
         if (!cancelled) {
           setImageNotes(notes);
+          setReceiptId(linkedReceiptId);
         }
       } catch (e: unknown) {
         if (!cancelled) {
@@ -579,6 +595,7 @@ export function TaxInvoiceDetailPage() {
           setDetail(null);
           setPreviewValues(null);
           setImageNotes([]);
+          setReceiptId(null);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -714,6 +731,22 @@ export function TaxInvoiceDetailPage() {
             )}
             Download PDF
           </Button>
+          {receiptId != null && receiptId > 0 ? (
+            <>
+              <Button asChild variant="outline" className="shrink-0 gap-2">
+                <Link to={`/billing/generated-receipt/${receiptId}`}>
+                  <FileText className="size-4" />
+                  View receipt
+                </Link>
+              </Button>
+              <Button asChild variant="outline" className="shrink-0 gap-2">
+                <Link to={taxReceiptEditorPath(receiptId)}>
+                  <Pencil className="size-4" />
+                  Edit receipt
+                </Link>
+              </Button>
+            </>
+          ) : null}
           <Button asChild variant="outline" className="shrink-0">
             <Link to="/billing">
               <ArrowLeft className="size-4" />

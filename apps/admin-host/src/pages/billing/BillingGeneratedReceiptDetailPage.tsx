@@ -14,9 +14,10 @@ import {
 } from "@/pages/billing/tax-invoice-entity";
 import { InvoicePreview } from "@/features/billing/component/Invoice";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { taxReceiptEditorPath } from "@/pages/billing/tax-invoice-document-kind";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { Button, cn, Skeleton } from "@repo/ui";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 
 function formatIsoInstant(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -147,12 +148,20 @@ export function BillingGeneratedReceiptDetailPage() {
           title="Generated receipt"
           description="Received-by on the document uses Lily receipt fields (approveByUserId, approveByUserName, approveByUserEmail, approvedDate), not the invoice signature line."
         />
-        <Button asChild variant="outline" className="shrink-0">
-          <Link to="/billing">
-            <ArrowLeft className="size-4" />
-            Back to list
-          </Link>
-        </Button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button asChild variant="default" className="shrink-0 gap-2">
+            <Link to={taxReceiptEditorPath(receiptId)}>
+              <Pencil className="size-4" />
+              Edit receipt
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="shrink-0">
+            <Link to="/billing">
+              <ArrowLeft className="size-4" />
+              Back to list
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">

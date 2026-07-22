@@ -168,17 +168,35 @@ export function formatHomeMetricValue(metric: HomeModuleMetric): string {
 
   switch (format) {
     case "currency":
-      return new Intl.NumberFormat(undefined, {
-        style: "currency",
-        currency: "THB",
-        maximumFractionDigits: 0,
-      }).format(value);
+      return formatCompactThb(value);
     case "percent":
       return `${value.toFixed(value % 1 === 0 ? 0 : 1)}%`;
     case "number":
     default:
       return new Intl.NumberFormat(undefined).format(value);
   }
+}
+
+/** Compact THB for home cards: `THB 850`, `THB 53.5k`, `THB 5.3M`. */
+export function formatCompactThb(value: number): string {
+  if (!Number.isFinite(value)) return "THB 0";
+  const sign = value < 0 ? "-" : "";
+  const abs = Math.abs(value);
+
+  const trim = (n: number): string => {
+    const fixed = n.toFixed(1);
+    return fixed.endsWith(".0") ? fixed.slice(0, -2) : fixed;
+  };
+
+  if (abs < 1_000) {
+    return `${sign}THB ${new Intl.NumberFormat(undefined, {
+      maximumFractionDigits: 0,
+    }).format(abs)}`;
+  }
+  if (abs < 1_000_000) {
+    return `${sign}THB ${trim(abs / 1_000)}k`;
+  }
+  return `${sign}THB ${trim(abs / 1_000_000)}M`;
 }
 
 export function toFiniteNumber(value: unknown, fallback = 0): number {
