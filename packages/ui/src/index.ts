@@ -29,6 +29,11 @@ export {
   CommandList,
   CommandSeparator,
 } from "./components/ui/command";
+export {
+  PageHeader,
+  type PageHeaderBreadcrumb,
+  type PageHeaderProps,
+} from "./components/ui/page-header";
 export { EmptyState, type EmptyStateProps } from "./components/ui/empty-state";
 export { ErrorState, type ErrorStateProps } from "./components/ui/error-state";
 export {
@@ -252,3 +257,14 @@ export {
   type ChatMessageSender,
   type ChatWireMessageStatus,
 } from "./chat";
+export {
+  AnimatePresence,
+  motion,
+  useAnimation,
+  useInView,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+  type Transition,
+  type Variants,
+} from "framer-motion";

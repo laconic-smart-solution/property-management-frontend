@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import { ConfirmAlertModal } from "@repo/ui";
+import { useEffect, useMemo, useState } from "react";
+import { Button, ConfirmAlertModal } from "@repo/ui";
 import { useParams } from "react-router-dom";
+import { PageHeader } from "../components/PageHeader";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { bookingService } from "../shared/services/booking.service";
 import type { Guest, Reservation } from "../shared/types/booking.types";
@@ -46,27 +47,116 @@ export function ReservationDetailPage() {
     };
   }, [reservationId]);
 
+  const headerActions = useMemo(() => {
+    if (!reservation) return null;
+    const current = reservation;
+    return (
+      <>
+        {current.status === "PENDING" ? (
+          <Button
+            type="button"
+            onClick={() =>
+              setConfirmAction({
+                status: "CONFIRMED",
+                title: "Confirm reservation?",
+                description: `Move ${current.reservation_code} to confirmed status.`,
+              })
+            }
+          >
+            Confirm
+          </Button>
+        ) : null}
+        {current.status === "CONFIRMED" ? (
+          <Button
+            type="button"
+            onClick={() =>
+              setConfirmAction({
+                status: "CHECKED_IN",
+                title: "Check in reservation?",
+                description: `Mark ${current.reservation_code} as checked in.`,
+              })
+            }
+          >
+            Check In
+          </Button>
+        ) : null}
+        {current.status === "CHECKED_IN" ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              setConfirmAction({
+                status: "CHECKED_OUT",
+                title: "Check out reservation?",
+                description: `Mark ${current.reservation_code} as checked out.`,
+              })
+            }
+          >
+            Check Out
+          </Button>
+        ) : null}
+        {current.status === "PENDING" || current.status === "CONFIRMED" ? (
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() =>
+              setConfirmAction({
+                status: "CANCELLED",
+                title: "Cancel reservation?",
+                description: `Cancel ${current.reservation_code}.`,
+                destructive: true,
+              })
+            }
+          >
+            Cancel
+          </Button>
+        ) : null}
+      </>
+    );
+  }, [reservation]);
+
   if (loading) {
     return (
-      <div className="rounded-xl border border-stone-200 bg-white p-6 text-sm text-stone-500">
-        Loading reservation…
+      <div className="space-y-6">
+        <PageHeader
+          breadcrumbs={[{ label: "Booking & Reservation" }, { label: "Reservation" }]}
+          title="Loading reservation…"
+        />
+        <div className="rounded-xl border border-stone-200 bg-white p-6 text-sm text-stone-500">
+          Loading reservation…
+        </div>
       </div>
     );
   }
 
   if (loadError) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">{loadError}</div>
+      <div className="space-y-6">
+        <PageHeader
+          breadcrumbs={[{ label: "Booking & Reservation" }, { label: "Reservation" }]}
+          title="Could not load reservation"
+        />
+        <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
+          {loadError}
+        </div>
+      </div>
     );
   }
 
   if (!reservation) {
     return (
-      <div className="rounded-xl border border-stone-200 bg-white p-6 text-sm text-stone-500">
-        Reservation not found.
+      <div className="space-y-6">
+        <PageHeader
+          breadcrumbs={[{ label: "Booking & Reservation" }, { label: "Reservation" }]}
+          title="Reservation not found"
+        />
+        <div className="rounded-xl border border-stone-200 bg-white p-6 text-sm text-stone-500">
+          Reservation not found.
+        </div>
       </div>
     );
   }
+
   const current = reservation;
 
   async function updateStatus(next: Reservation["status"]) {
@@ -80,79 +170,22 @@ export function ReservationDetailPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <PageHeader
+        breadcrumbs={[
+          { label: "Booking & Reservation" },
+          { label: current.reservation_code },
+        ]}
+        title={current.reservation_code}
+        description={`Created ${current.created_at.slice(0, 10)} · ${current.status}`}
+        actions={headerActions}
+      />
+
       {actionError ? (
         <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
           {actionError}
         </div>
       ) : null}
-      <div className="rounded-xl border border-stone-200 bg-white p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-stone-900">{current.reservation_code}</h2>
-            <p className="text-sm text-stone-500">Created {current.created_at.slice(0, 10)}</p>
-          </div>
-          <div className="flex gap-2">
-            {current.status === "PENDING" ? (
-              <button
-                className="rounded-md bg-[#E7AE59] px-3 py-1.5 text-sm text-white"
-                onClick={() =>
-                  setConfirmAction({
-                    status: "CONFIRMED",
-                    title: "Confirm reservation?",
-                    description: `Move ${current.reservation_code} to confirmed status.`,
-                  })
-                }
-              >
-                Confirm
-              </button>
-            ) : null}
-            {current.status === "CONFIRMED" ? (
-              <button
-                className="rounded-md bg-teal-600 px-3 py-1.5 text-sm text-white"
-                onClick={() =>
-                  setConfirmAction({
-                    status: "CHECKED_IN",
-                    title: "Check in reservation?",
-                    description: `Mark ${current.reservation_code} as checked in.`,
-                  })
-                }
-              >
-                Check In
-              </button>
-            ) : null}
-            {current.status === "CHECKED_IN" ? (
-              <button
-                className="rounded-md bg-stone-700 px-3 py-1.5 text-sm text-white"
-                onClick={() =>
-                  setConfirmAction({
-                    status: "CHECKED_OUT",
-                    title: "Check out reservation?",
-                    description: `Mark ${current.reservation_code} as checked out.`,
-                  })
-                }
-              >
-                Check Out
-              </button>
-            ) : null}
-            {(current.status === "PENDING" || current.status === "CONFIRMED") ? (
-              <button
-                className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700"
-                onClick={() =>
-                  setConfirmAction({
-                    status: "CANCELLED",
-                    title: "Cancel reservation?",
-                    description: `Cancel ${current.reservation_code}.`,
-                    destructive: true,
-                  })
-                }
-              >
-                Cancel
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </div>
 
       <div className="flex gap-2 border-b border-stone-200">
         {[
@@ -162,8 +195,9 @@ export function ReservationDetailPage() {
         ].map((t) => (
           <button
             key={t.key}
+            type="button"
             onClick={() => setTab(t.key as typeof tab)}
-            className={`px-3 py-2 text-sm ${tab === t.key ? "border-b-2 border-[#E7AE59] text-stone-900" : "text-stone-500"}`}
+            className={`px-3 py-2 text-sm ${tab === t.key ? "border-b-2 border-primary text-stone-900" : "text-stone-500"}`}
           >
             {t.label}
           </button>
@@ -198,8 +232,13 @@ export function ReservationDetailPage() {
           <h3 className="mb-3 font-medium text-stone-900">Guests</h3>
           <div className="space-y-2 text-sm">
             {guests.map((g) => (
-              <div key={g.id} className={`rounded-md border p-2 ${g.is_primary ? "border-[#E7AE59] bg-[#FDF6EB]" : "border-stone-100"}`}>
-                <p className="font-medium">{g.first_name} {g.last_name} {g.is_primary ? "(Primary)" : ""}</p>
+              <div
+                key={g.id}
+                className={`rounded-md border p-2 ${g.is_primary ? "border-primary/40 bg-primary/5" : "border-stone-100"}`}
+              >
+                <p className="font-medium">
+                  {g.first_name} {g.last_name} {g.is_primary ? "(Primary)" : ""}
+                </p>
                 <p className="text-stone-500">
                   {g.id_type} •{" "}
                   {g.id_number.length >= 4 ? `****${g.id_number.slice(-4)}` : "—"}
@@ -237,7 +276,12 @@ export function ReservationDetailPage() {
 }
 
 function Info({ label, value }: { label: string; value: string }) {
-  return <p className="text-sm"><span className="text-stone-500">{label}:</span> <span className="text-stone-900">{value}</span></p>;
+  return (
+    <p className="text-sm">
+      <span className="text-stone-500">{label}:</span>{" "}
+      <span className="text-stone-900">{value}</span>
+    </p>
+  );
 }
 
 function SummaryCard({ label, value }: { label: string; value: string | number }) {

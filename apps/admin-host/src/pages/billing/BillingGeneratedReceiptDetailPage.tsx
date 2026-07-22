@@ -108,7 +108,7 @@ export function BillingGeneratedReceiptDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <Skeleton className="h-9 w-2/3 max-w-md" />
         <div className="grid gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">
           <Skeleton className="h-64 rounded-xl" />
@@ -120,7 +120,7 @@ export function BillingGeneratedReceiptDetailPage() {
 
   if (error || !detail || !previewValues) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <PageHeader
           breadcrumbs={[{ label: "Billing & Payment" }, { label: "Receipt" }]}
           title="Could not load receipt"
@@ -136,21 +136,19 @@ export function BillingGeneratedReceiptDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeader
-          breadcrumbs={[{ label: "Billing & Payment" }, { label: titleNo }]}
-          title="Generated receipt"
-          description="Received-by on the document uses Lily receipt fields (approveByUserId, approveByUserName, approveByUserEmail, approvedDate), not the invoice signature line."
-        />
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <PageHeader
+        breadcrumbs={[{ label: "Billing & Payment" }, { label: titleNo }]}
+        title="Generated receipt"
+        description="Received-by on the document uses Lily receipt fields (approveByUserId, approveByUserName, approveByUserEmail, approvedDate), not the invoice signature line."
+        actions={
           <Button asChild variant="default" className="shrink-0 gap-2">
             <Link to={taxReceiptEditorPath(receiptId)}>
               <Pencil className="size-4" />
               Edit receipt
             </Link>
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">
         <aside className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">

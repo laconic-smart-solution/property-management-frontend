@@ -323,41 +323,40 @@ export function RentalContractDetailPage() {
         title={`Rental contract #${contractId}`}
         description="Rental service contract with documents and linked tax invoices."
         actions={
-          canExportPdf && canRead ? (
-            <>
-              <Button type="button" variant="outline" size="sm" onClick={() => void previewRentalContractAdditionalFormPdf(apis, contractId)}>
-                Preview PDF
+          <>
+            {canExportPdf && canRead ? (
+              <>
+                <Button type="button" variant="outline" size="sm" onClick={() => void previewRentalContractAdditionalFormPdf(apis, contractId)}>
+                  Preview PDF
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => void downloadRentalContractAdditionalFormPdf(apis, contractId)}>
+                  Download PDF
+                </Button>
+              </>
+            ) : null}
+            {canUpdate ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link to={editPath}>
+                  <Pencil className="mr-1 size-3.5" />
+                  Edit
+                </Link>
               </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => void downloadRentalContractAdditionalFormPdf(apis, contractId)}>
-                Download PDF
+            ) : null}
+            {contract && canDuplicate ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setDuplicateConfirmOpen(true)}>
+                <Copy className="mr-1 size-3.5" />
+                Duplicate
               </Button>
-            </>
-          ) : null
+            ) : null}
+            {contract && canDelete ? (
+              <Button type="button" variant="destructive" size="sm" onClick={() => setPendingDelete(true)}>
+                <Trash2 className="mr-1 size-3.5" />
+                Delete
+              </Button>
+            ) : null}
+          </>
         }
       />
-
-      <div className="flex flex-wrap gap-2">
-        {canUpdate ? (
-          <Button variant="outline" size="sm" asChild>
-            <Link to={editPath}>
-              <Pencil className="mr-1 size-3.5" />
-              Edit
-            </Link>
-          </Button>
-        ) : null}
-        {contract && canDuplicate ? (
-          <Button type="button" variant="outline" size="sm" onClick={() => setDuplicateConfirmOpen(true)}>
-            <Copy className="mr-1 size-3.5" />
-            Duplicate
-          </Button>
-        ) : null}
-        {contract && canDelete ? (
-          <Button type="button" variant="destructive" size="sm" onClick={() => setPendingDelete(true)}>
-            <Trash2 className="mr-1 size-3.5" />
-            Delete
-          </Button>
-        ) : null}
-      </div>
 
       {contractQ.isLoading ? (
         <Skeleton className="h-40 w-full rounded-lg" />

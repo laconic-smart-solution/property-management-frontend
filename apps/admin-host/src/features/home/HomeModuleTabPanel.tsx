@@ -1,8 +1,8 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { ModuleId, type ModuleNavItem } from "@/modules";
 import type { HomeModuleSummary } from "@/features/home/home-module-summary.types";
-import { formatHomeMetricValue } from "@/features/home/home-module-summary.map";
 import { HomeModuleTabFallback } from "@/features/home/HomeModuleTabFallback";
+import { ModulePageShell } from "@/features/home/ModulePageShell";
 import { HomeCommQueryScope } from "@/features/home/HomeCommQueryScope";
 import { HomeContractAgreementQueryScope } from "@/features/home/HomeContractAgreementQueryScope";
 import { HomeMaintenanceQueryScope } from "@/features/home/HomeMaintenanceQueryScope";
@@ -101,7 +101,7 @@ export function HomeModuleTabPanel({
   summary?: HomeModuleSummary;
 }) {
   if (module.moduleId === ModuleId.Organizations) {
-    return withSuspense(<HomeOrganizationsPanel />);
+    return withSuspense(<HomeOrganizationsPanel summary={summary} />);
   }
 
   if (module.moduleId === ModuleId.PropertyManagement) {
@@ -197,7 +197,7 @@ export function HomeModuleTabPanel({
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+    <ModulePageShell summary={summary}>
       <div className="flex items-center gap-3">
         <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <module.icon className="size-5" aria-hidden />
@@ -209,24 +209,6 @@ export function HomeModuleTabPanel({
           </p>
         </div>
       </div>
-
-      {summary && summary.metrics.length > 0 ? (
-        <dl className="mt-5 grid gap-3 sm:grid-cols-3">
-          {summary.metrics.map((metric) => (
-            <div
-              key={metric.key}
-              className="rounded-lg border border-border/80 bg-muted/30 px-3 py-2.5"
-            >
-              <dt className="text-xs font-medium text-muted-foreground">
-                {metric.label}
-              </dt>
-              <dd className="mt-1 text-lg font-semibold tabular-nums text-foreground">
-                {formatHomeMetricValue(metric)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-    </div>
+    </ModulePageShell>
   );
 }

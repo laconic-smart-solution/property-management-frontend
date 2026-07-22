@@ -309,7 +309,7 @@ export function OrganizationDetailPage() {
 
   if (orgId === undefined) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: "Organizations", to: "/organizations" },

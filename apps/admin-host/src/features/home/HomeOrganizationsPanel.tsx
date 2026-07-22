@@ -16,6 +16,10 @@ import {
   Search,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { PageHeader } from "@/components/shell/PageHeader";
+import type { HomeModuleSummary } from "@/features/home/home-module-summary.types";
+import { ModulePageShell } from "@/features/home/ModulePageShell";
+import { HomeStaggerGroup, HomeStaggerItem } from "@/features/home/HomeStagger";
 import {
   dispatchAdminOrganizationSelectionChanged,
   readOrganizationIdFromCookie,
@@ -52,7 +56,11 @@ function orgInitials(name: string): string {
 /**
  * Home → Organizations tab: list + switch active org on one page.
  */
-export function HomeOrganizationsPanel() {
+export function HomeOrganizationsPanel({
+  summary,
+}: {
+  summary?: HomeModuleSummary;
+}) {
   const navigate = useNavigate();
   const [rows, setRows] = useState<OrganizationDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -184,23 +192,19 @@ export function HomeOrganizationsPanel() {
   };
 
   return (
-    <div className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold text-foreground">
-            Organizations
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Browse workspaces and switch the active organization for this
-            session.
-          </p>
-        </div>
-        {canManage ? (
-          <Button type="button" variant="outline" size="sm" asChild>
-            <Link to="/organizations">Full management</Link>
-          </Button>
-        ) : null}
-      </div>
+    <ModulePageShell summary={summary}>
+      <PageHeader
+        breadcrumbs={[{ label: "Organizations" }]}
+        title="Organizations"
+        description="Browse workspaces and switch the active organization for this session."
+        actions={
+          canManage ? (
+            <Button type="button" variant="outline" size="sm" asChild>
+              <Link to="/organizations">Full management</Link>
+            </Button>
+          ) : undefined
+        }
+      />
 
       <div
         className={cn(
@@ -293,12 +297,17 @@ export function HomeOrganizationsPanel() {
         </div>
       ) : (
         <>
-          <ul className="grid gap-3 sm:grid-cols-2" role="list">
-            {rows.map((org) => {
+          <HomeStaggerGroup className="grid gap-3 sm:grid-cols-2" role="list" indexed>
+            {rows.map((org, index) => {
               const isActive = String(org.id) === selectedId;
               const busy = switchingId === org.id;
               return (
-                <li key={org.id} className="list-none">
+                <HomeStaggerItem
+                  key={org.id}
+                  custom={index}
+                  indexed
+                  className="list-none"
+                >
                   <div
                     className={cn(
                       "flex h-full flex-col gap-3 rounded-xl border p-4 shadow-sm transition-colors",
@@ -350,10 +359,10 @@ export function HomeOrganizationsPanel() {
                       ) : null}
                     </div>
                   </div>
-                </li>
+                </HomeStaggerItem>
               );
             })}
-          </ul>
+          </HomeStaggerGroup>
 
           <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-muted-foreground">
@@ -390,6 +399,6 @@ export function HomeOrganizationsPanel() {
           </div>
         </>
       )}
-    </div>
+    </ModulePageShell>
   );
 }

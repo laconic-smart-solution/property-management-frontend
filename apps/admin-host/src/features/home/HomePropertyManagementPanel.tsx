@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Children, isValidElement, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Button,
@@ -66,7 +66,9 @@ import type {
 } from "@property-management/shared/types/prty-api.types";
 import { UnitStatus } from "@property-management/types/erd";
 import type { HomeModuleSummary } from "@/features/home/home-module-summary.types";
-import { formatHomeMetricValue } from "@/features/home/home-module-summary.map";
+import { ModulePageShell } from "@/features/home/ModulePageShell";
+import { PageHeader } from "@/components/shell/PageHeader";
+import { HomeStaggerGroup, HomeStaggerItem } from "@/features/home/HomeStagger";
 import {
   floorPlanPath,
   unitDetailPath,
@@ -168,7 +170,22 @@ function HierarchyCarouselRow({
               <Skeleton className="h-40 w-72 shrink-0 rounded-xl" />
             </>
           ) : (
-            children
+            <HomeStaggerGroup className="flex min-w-0 gap-3" indexed>
+              {Children.toArray(children).map((child, index) => (
+                <HomeStaggerItem
+                  key={
+                    isValidElement(child) && child.key != null
+                      ? child.key
+                      : `carousel-item-${index}`
+                  }
+                  custom={index}
+                  indexed
+                  className="shrink-0"
+                >
+                  {child}
+                </HomeStaggerItem>
+              ))}
+            </HomeStaggerGroup>
           )}
         </div>
 
@@ -710,34 +727,12 @@ export function HomePropertyManagementPanel({
   );
 
   return (
-    <div className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
-      <div className="min-w-0">
-        <h2 className="text-base font-semibold text-foreground">
-          Property Management
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Select a project, building, and floor. Units for the selected floor
-          appear in the table below.
-        </p>
-      </div>
-
-      {summary && summary.metrics.length > 0 ? (
-        <dl className="grid gap-3 sm:grid-cols-3">
-          {summary.metrics.map((metric) => (
-            <div
-              key={metric.key}
-              className="rounded-lg border border-border/80 bg-muted/30 px-3 py-2.5"
-            >
-              <dt className="text-xs font-medium text-muted-foreground">
-                {metric.label}
-              </dt>
-              <dd className="mt-1 text-lg font-semibold tabular-nums text-foreground">
-                {formatHomeMetricValue(metric)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
+    <ModulePageShell summary={summary}>
+      <PageHeader
+        breadcrumbs={[{ label: "Property Management" }]}
+        title="Property Management"
+        description="Select a project, building, and floor. Units for the selected floor appear in the table below."
+      />
 
       <div className="space-y-4 rounded-xl border border-border bg-muted/15 p-4">
         <HierarchyCarouselRow label="Projects" loading={projectsQ.isPending}>
@@ -1215,6 +1210,6 @@ export function HomePropertyManagementPanel({
           </DialogContent>
         </Dialog>
       ) : null}
-    </div>
+    </ModulePageShell>
   );
 }
