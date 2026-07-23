@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
+import { LayoutGrid } from "lucide-react";
 import { usePermissionAuthorization } from "@repo/admin-access";
+import { Button } from "@repo/ui";
 import { MAINT_PERM } from "../lib/maint-permission-codes";
 
 type MaintenanceShellProps = {
@@ -18,6 +20,15 @@ export function MaintenanceShell({ children }: MaintenanceShellProps) {
 
   return (
     <div className="space-y-4">
+      <div>
+        <Button type="button" variant="outline" size="sm" className="gap-2" asChild>
+          <Link to="/home">
+            <LayoutGrid className="size-4" aria-hidden />
+            All modules
+          </Link>
+        </Button>
+      </div>
+
       <div className="space-y-1">
         <p className="text-sm text-muted-foreground">Operations</p>
         <h1 className="text-2xl font-semibold tracking-tight">

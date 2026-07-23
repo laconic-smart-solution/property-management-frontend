@@ -94,9 +94,9 @@ export function HoldingDepositListPage() {
         description="Create and manage holding deposits with draft lifecycle, legal snapshots, and extension addendums."
         actions={
           <RequireAnyPermission codes={holdingDepositPermissionCodesFor("create")}>
-            <Button type="button" className="gap-2" onClick={() => setCreating(true)}>
+            <Button type="button" className="gap-2 px-5" onClick={() => setCreating(true)}>
               <Plus className="size-4" />
-              New Holding Deposit Agreement
+              New
             </Button>
           </RequireAnyPermission>
         }

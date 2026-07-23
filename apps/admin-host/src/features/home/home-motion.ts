@@ -3,8 +3,12 @@ import type { Transition, Variants } from "@repo/ui";
 /** Matches legacy CSS cubic-bezier(0.16, 1, 0.3, 1). */
 export const HOME_EASE_OUT_EXPO: Transition["ease"] = [0.16, 1, 0.3, 1];
 
-/** Snappy scroll when toggling grid ↔ content on home. */
-export const HOME_SCROLL_MS = 240;
+/** Scroll duration when toggling grid ↔ content (aligned with section exit). */
+export const HOME_SCROLL_MS = 400;
+
+/** Full-section scroll away, then content enters (mode="wait"). */
+export const HOME_SECTION_EXIT_S = 0.42;
+export const HOME_SECTION_ENTER_S = 0.4;
 
 /** Delay between each card in a stagger sequence. */
 export const HOME_STAGGER_DELAY = 0.035;
@@ -91,29 +95,57 @@ export const HOME_DETAIL_PANEL: Variants = {
   },
 };
 
+/**
+ * Card grid ↔ content (full-section scroll).
+ * Forward: entire grid scrolls up past its own height, then content enters view.
+ * Reverse (Menu): content scrolls down fully, then grid descends from above.
+ * Reduced-motion skips via `exit={undefined}` / `initial={false}` in HomeModuleTabs.
+ */
 export const HOME_GRID_SECTION: Variants = {
-  hidden: { opacity: 0 },
+  // Reverse enter: whole grid scrolls down into view from above
+  hidden: { opacity: 0, y: "-100%" },
   visible: {
     opacity: 1,
-    transition: { duration: 0.12, ease: "easeOut" },
+    y: "0%",
+    transition: {
+      duration: HOME_SECTION_ENTER_S,
+      ease: HOME_EASE_OUT_EXPO,
+      opacity: { duration: 0.28, ease: "easeOut" },
+    },
   },
   exit: {
     opacity: 0,
-    transition: { duration: 0.12, ease: "easeInOut" },
+    y: "-100%",
+    transition: {
+      duration: HOME_SECTION_EXIT_S,
+      ease: HOME_EASE_OUT_EXPO,
+      // Stay readable while scrolling away; fade near the end
+      opacity: { duration: 0.18, delay: 0.24, ease: "easeIn" },
+    },
   },
 };
 
+/** Module content: enters view only after the card grid has fully scrolled away. */
 export const HOME_CONTENT_SECTION: Variants = {
-  hidden: { opacity: 0, y: 10 },
+  hidden: { opacity: 0, y: "35%" },
   visible: {
     opacity: 1,
-    y: 0,
-    transition: { duration: 0.22, ease: HOME_EASE_OUT_EXPO },
+    y: "0%",
+    transition: {
+      duration: HOME_SECTION_ENTER_S,
+      ease: HOME_EASE_OUT_EXPO,
+      opacity: { duration: 0.3, ease: "easeOut" },
+    },
   },
+  // Reverse: whole content scrolls down out of view before grid returns
   exit: {
     opacity: 0,
-    y: 6,
-    transition: { duration: 0.12, ease: "easeInOut" },
+    y: "100%",
+    transition: {
+      duration: HOME_SECTION_EXIT_S,
+      ease: HOME_EASE_OUT_EXPO,
+      opacity: { duration: 0.18, delay: 0.24, ease: "easeIn" },
+    },
   },
 };
 

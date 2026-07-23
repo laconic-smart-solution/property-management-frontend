@@ -666,6 +666,7 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
                 onClick={() => setCredentialsOpen(true)}
               >
                 <Mail className="size-4" />
@@ -674,6 +675,7 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="border-violet-500/50 text-violet-700 hover:bg-violet-50 hover:text-violet-800"
                 onClick={() => setChangeRoleOpen(true)}
               >
                 <UserCog className="size-4" />
@@ -682,6 +684,7 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="border-teal-500/50 text-teal-700 hover:bg-teal-50 hover:text-teal-800"
                 onClick={() => setVerifyOtpOpen(true)}
               >
                 <ShieldCheck className="size-4" />
@@ -690,6 +693,7 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="border-primary/50 text-primary hover:bg-primary/10 hover:text-primary"
                 onClick={() => setEditOpen(true)}
               >
                 <Pencil className="size-4" />

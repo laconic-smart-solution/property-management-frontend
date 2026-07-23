@@ -162,7 +162,7 @@ export function ServiceOffersPagedTable({
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="h-8 px-2 text-xs"
+                        className="h-8 border-sky-500/50 px-2 text-xs text-sky-700 hover:bg-sky-50 hover:text-sky-800"
                         onClick={() => onViewDocuments(s)}
                       >
                         View documents

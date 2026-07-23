@@ -6,12 +6,12 @@ export function HomeMetricCards({ metrics }: { metrics: HomeModuleMetric[] }) {
   if (metrics.length === 0) return null;
 
   return (
-    <HomeStaggerGroup className="grid gap-3 sm:grid-cols-3">
+    <HomeStaggerGroup className="flex flex-wrap gap-4">
       {metrics.map((metric, index) => (
         <HomeStaggerItem
           key={metric.key}
           custom={index}
-          className="rounded-lg border border-border/80 bg-muted/30 px-3 py-2.5"
+          className="w-fit min-w-[160px] rounded-lg border border-border/80 bg-muted/30 px-3 py-2.5"
         >
           <p className="text-xs font-medium text-muted-foreground">
             {metric.label}

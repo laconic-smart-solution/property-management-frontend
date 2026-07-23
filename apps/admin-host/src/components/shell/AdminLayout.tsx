@@ -1,6 +1,6 @@
 import { Outlet } from "react-router-dom";
+import { ErrorBoundary } from "@repo/ui";
 import { AdminFooter } from "@/components/shell/AdminFooter";
-import { BackToTopFab } from "@/components/shell/BackToTopFab";
 import { HistoryNavigationFab } from "@/components/shell/HistoryNavigationFab";
 import { TopBar } from "@/components/shell/TopBar";
 
@@ -10,7 +10,9 @@ export function AdminLayout() {
       <TopBar />
       <main className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain">
         <div className="w-full flex-1 p-6">
-          <Outlet />
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
         </div>
         <AdminFooter />
       </main>

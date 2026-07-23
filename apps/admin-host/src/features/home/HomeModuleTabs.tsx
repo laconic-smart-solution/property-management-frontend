@@ -1,10 +1,13 @@
 import { Suspense, lazy, useEffect, useMemo } from "react";
-import { LayoutGrid } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import {
   AnimatePresence,
-  Button,
   Tabs,
   TabsContent,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
   cn,
   motion,
   useReducedMotion,
@@ -59,6 +62,13 @@ function useHomeModuleTabs(): ModuleNavItem[] {
   }, [allowedModules, isAdmin, isLoading]);
 }
 
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return Boolean(
+    target.closest("input, textarea, select, [contenteditable=true]"),
+  );
+}
+
 export function HomeModuleTabs() {
   const reducedMotion = useReducedMotion();
   const modules = useHomeModuleTabs();
@@ -104,6 +114,22 @@ export function HomeModuleTabs() {
     scrollAdminMainToTop("smooth", HOME_SCROLL_MS);
   };
 
+  useEffect(() => {
+    if (!activeModuleId) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "q" && event.key !== "Q") return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isTypingTarget(event.target)) return;
+      event.preventDefault();
+      setModuleParam("");
+      scrollAdminMainToTop("smooth", HOME_SCROLL_MS);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeModuleId, setModuleParam]);
+
   if (modules.length === 0) {
     return (
       <div className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground shadow-sm">
@@ -120,108 +146,157 @@ export function HomeModuleTabs() {
   const motionExit = reducedMotion ? undefined : "exit";
 
   return (
-    <Tabs
-      value={activeModuleId || undefined}
-      onValueChange={handleModuleChange}
-      className="w-full min-w-0"
-    >
-      <AnimatePresence mode="wait">
-        {showCardGrid ? (
+    <>
+      <AnimatePresence>
+        {activeModule ? (
           <motion.div
-            key="home-module-grid"
-            variants={HOME_GRID_SECTION}
-            initial={motionInitial}
-            animate="visible"
-            exit={motionExit}
+            key="home-back-to-modules"
+            className="fixed left-1/2 top-20 z-40 -translate-x-1/2"
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0, scale: 0.9 }}
+            transition={{ duration: reducedMotion ? 0 : 0.2 }}
           >
-            <HomeStaggerTabsList
-              variants={HOME_STAGGER_ORCHESTRATOR}
-              initial={cardGridInitial}
-              animate={cardGridAnimate}
-              className={cn(
-                "grid h-auto w-full grid-cols-4 items-stretch justify-start gap-3",
-                "rounded-none border-0 bg-transparent p-0 shadow-none",
-              )}
-            >
-              {modules.map((item, index) => {
-                const state = summaries[item.moduleId];
-                return (
-                  <HomeStaggerTabsTrigger
-                    key={item.moduleId}
-                    value={item.moduleId}
-                    custom={index}
-                    variants={HOME_STAGGER_ITEM_INDEXED}
-                    whileTap={
-                      reducedMotion
-                        ? undefined
-                        : {
-                            scale: 0.985,
-                            transition: { duration: 0.08, ease: "easeOut" },
-                          }
-                    }
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Back to modules (Q)"
                     className={cn(
-                      "h-auto flex-1 basis-[min(100%,16rem)] items-stretch justify-stretch p-0",
-                      "rounded-xl border-0 bg-transparent shadow-none",
-                      "ring-offset-background focus-visible:ring-2 focus-visible:ring-ring",
-                      "data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none",
+                      "flex size-10 items-center justify-center rounded-full",
+                      "bg-secondary text-secondary-foreground shadow-md",
+                      "hover:bg-secondary/80",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                     )}
+                    onClick={handleShowCardGrid}
                   >
-                    <HomeModuleSummaryCard
-                      module={item}
-                      summary={state?.summary}
-                      isOptimistic={state?.isOptimistic}
-                      isFetching={state?.isFetching}
-                    />
-                  </HomeStaggerTabsTrigger>
-                );
-              })}
-            </HomeStaggerTabsList>
-          </motion.div>
-        ) : activeModule ? (
-          <motion.div
-            key="home-module-content"
-            variants={HOME_CONTENT_SECTION}
-            initial={motionInitial}
-            animate="visible"
-            exit={motionExit}
-          >
-            <div className="mb-4">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                onClick={handleShowCardGrid}
-              >
-                <LayoutGrid className="size-4" aria-hidden />
-                All modules
-              </Button>
-            </div>
-
-            <TabsContent
-              value={activeModule.moduleId}
-              className="mt-0 focus-visible:ring-0"
-            >
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeModule.moduleId}
-                  variants={HOME_DETAIL_PANEL}
-                  initial={motionInitial}
-                  animate="visible"
-                  exit={motionExit}
+                    <motion.span
+                      className="flex"
+                      animate={reducedMotion ? undefined : { y: [0, -6, 0] }}
+                      transition={
+                        reducedMotion
+                          ? undefined
+                          : {
+                              duration: 1.2,
+                              repeat: Infinity,
+                              ease: "easeInOut",
+                            }
+                      }
+                    >
+                      <ArrowUp
+                        className="size-5"
+                        aria-hidden
+                        strokeWidth={2.25}
+                      />
+                    </motion.span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="bottom"
+                  className="bg-destructive text-center text-destructive-foreground [&_svg]:fill-destructive"
                 >
-                  <Suspense fallback={<HomeModuleTabFallback />}>
-                    <HomeModuleTabPanel
-                      module={activeModule}
-                      summary={activeState?.summary}
-                    />
-                  </Suspense>
-                </motion.div>
-              </AnimatePresence>
-            </TabsContent>
+                  <p className="font-medium">Back to all modules</p>
+                  <p className="text-destructive-foreground/80">
+                    Closes this view and returns to the module cards. Shortcut: Q
+                  </p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </motion.div>
         ) : null}
       </AnimatePresence>
-    </Tabs>
+
+      <Tabs
+        value={activeModuleId || undefined}
+        onValueChange={handleModuleChange}
+        className="w-full min-w-0 overflow-hidden"
+      >
+        <AnimatePresence mode="wait" initial={false}>
+          {showCardGrid ? (
+            <motion.div
+              key="home-module-grid"
+              variants={HOME_GRID_SECTION}
+              initial={motionInitial}
+              animate="visible"
+              exit={motionExit}
+            >
+              <HomeStaggerTabsList
+                variants={HOME_STAGGER_ORCHESTRATOR}
+                initial={cardGridInitial}
+                animate={cardGridAnimate}
+                className={cn(
+                  "grid h-auto w-full grid-cols-4 items-stretch justify-start gap-3",
+                  "rounded-none border-0 bg-transparent p-0 shadow-none",
+                )}
+              >
+                {modules.map((item, index) => {
+                  const state = summaries[item.moduleId];
+                  return (
+                    <HomeStaggerTabsTrigger
+                      key={item.moduleId}
+                      value={item.moduleId}
+                      custom={index}
+                      variants={HOME_STAGGER_ITEM_INDEXED}
+                      whileTap={
+                        reducedMotion
+                          ? undefined
+                          : {
+                              scale: 0.985,
+                              transition: { duration: 0.08, ease: "easeOut" },
+                            }
+                      }
+                      className={cn(
+                        "h-auto flex-1 basis-[min(100%,16rem)] items-stretch justify-stretch p-0",
+                        "rounded-xl border-0 bg-transparent shadow-none",
+                        "ring-offset-background focus-visible:ring-2 focus-visible:ring-ring",
+                        "data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none",
+                      )}
+                    >
+                      <HomeModuleSummaryCard
+                        module={item}
+                        summary={state?.summary}
+                        isOptimistic={state?.isOptimistic}
+                        isFetching={state?.isFetching}
+                      />
+                    </HomeStaggerTabsTrigger>
+                  );
+                })}
+              </HomeStaggerTabsList>
+            </motion.div>
+          ) : activeModule ? (
+            <motion.div
+              key="home-module-content"
+              variants={HOME_CONTENT_SECTION}
+              initial={motionInitial}
+              animate="visible"
+              exit={motionExit}
+            >
+              <TabsContent
+                value={activeModule.moduleId}
+                className="mt-0 focus-visible:ring-0"
+              >
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeModule.moduleId}
+                    variants={HOME_DETAIL_PANEL}
+                    initial={motionInitial}
+                    animate="visible"
+                    exit={motionExit}
+                  >
+                    <Suspense fallback={<HomeModuleTabFallback />}>
+                      <HomeModuleTabPanel
+                        module={activeModule}
+                        summary={activeState?.summary}
+                      />
+                    </Suspense>
+                  </motion.div>
+                </AnimatePresence>
+              </TabsContent>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </Tabs>
+    </>
   );
 }

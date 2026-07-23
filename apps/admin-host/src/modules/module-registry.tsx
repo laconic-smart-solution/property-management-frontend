@@ -17,8 +17,9 @@ import {
   Vault,
 } from "lucide-react";
 import type { RouteObject } from "react-router-dom";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { authShellRoutesAdminHost } from "@repo/auth-ui";
+import { Button, RouteErrorFallback } from "@repo/ui";
 import { analyticsReportingRoutes } from "@repo/analytics-reporting";
 import { bookingReservationRoutes } from "@repo/booking-reservation";
 import { contractAgreementRoutes, holdingDepositAgreementRoutes } from "@repo/contract-agreement";
@@ -318,6 +319,13 @@ export function createAdminRouteObjects(
         <RequireAdminSession>
           <AdminLayout />
         </RequireAdminSession>
+      ),
+      errorElement: (
+        <RouteErrorFallback>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/home">Go to home</Link>
+          </Button>
+        </RouteErrorFallback>
       ),
       children,
     },

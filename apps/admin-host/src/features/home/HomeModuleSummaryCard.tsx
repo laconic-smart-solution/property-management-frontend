@@ -24,10 +24,10 @@ export function HomeModuleSummaryCard({
   return (
     <div
       className={cn(
-        "flex h-full w-full flex-col gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition-colors",
+        "flex h-full w-full cursor-pointer flex-col gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition-all duration-150",
         active
           ? "border-primary bg-primary/5 ring-2 ring-primary/30"
-          : "border-border hover:border-stone-300 hover:bg-muted/40",
+          : "border-border hover:border-primary/50 hover:bg-primary/5 hover:shadow-md",
         className,
       )}
     >
