@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { TableSkeletonRows } from "@repo/ui";
 import { PaginationBar } from "@property-management/components/PaginationBar";
 import { cn } from "@property-management/lib/cn";
 import type { Column, SortDir } from "@property-management/components/DataTable";
@@ -126,33 +127,43 @@ export function ServerPagedTable<T>({
               })}
             </tr>
           </thead>
-          <tbody className={cn(isLoading && "opacity-60")}>
-            {sorted.map((row) => (
-              <tr
-                key={getRowKey(row)}
-                aria-label={
-                  onRowClick ? (getRowAriaLabel?.(row) ?? undefined) : undefined
-                }
-                className={cn(
-                  "border-b border-stone-100 transition-colors hover:bg-stone-100",
-                  onRowClick && "cursor-pointer",
-                )}
-                onClick={
-                  onRowClick
-                    ? (e) => {
-                        if (shouldIgnoreRowClickTarget(e.target)) return;
-                        onRowClick(row);
-                      }
-                    : undefined
-                }
-              >
-                {columns.map((c) => (
-                  <td key={c.id} className={cn("px-4 py-3 text-stone-800", c.className)}>
-                    {c.cell(row)}
-                  </td>
-                ))}
-              </tr>
-            ))}
+          <tbody
+            className={cn(isLoading && sorted.length > 0 && "opacity-60")}
+            aria-busy={isLoading || undefined}
+          >
+            {isLoading && sorted.length === 0 ? (
+              <TableSkeletonRows
+                columnCount={columns.length}
+                rowCount={Math.min(Math.max(pageSize, 5), 10)}
+              />
+            ) : (
+              sorted.map((row) => (
+                <tr
+                  key={getRowKey(row)}
+                  aria-label={
+                    onRowClick ? (getRowAriaLabel?.(row) ?? undefined) : undefined
+                  }
+                  className={cn(
+                    "border-b border-stone-100 transition-colors hover:bg-stone-100",
+                    onRowClick && "cursor-pointer",
+                  )}
+                  onClick={
+                    onRowClick
+                      ? (e) => {
+                          if (shouldIgnoreRowClickTarget(e.target)) return;
+                          onRowClick(row);
+                        }
+                      : undefined
+                  }
+                >
+                  {columns.map((c) => (
+                    <td key={c.id} className={cn("px-4 py-3 text-stone-800", c.className)}>
+                      {c.cell(row)}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

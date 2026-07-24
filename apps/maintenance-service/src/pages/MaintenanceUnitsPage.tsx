@@ -203,7 +203,6 @@ export function MaintenanceUnitsPage() {
                 value={String(pageSize)}
                 onValueChange={(v) => {
                   setPageSize(Number(v));
-                  setPage(1);
                 }}
               >
                 <SelectTrigger className="w-[88px]">

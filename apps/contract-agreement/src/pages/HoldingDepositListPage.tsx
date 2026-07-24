@@ -1,6 +1,6 @@
 import { RequireAnyPermission, usePermissionAuthorization } from "@repo/admin-access";
 import { usePagination } from "@repo/hooks";
-import { Button, EmptyState, Input } from "@repo/ui";
+import { Button, EmptyState, Input, TableSkeletonRows } from "@repo/ui";
 import { Plus, RefreshCw } from "lucide-react";
 import { Suspense, lazy, useMemo, useState } from "react";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
@@ -158,9 +158,7 @@ export function HoldingDepositListPage() {
             Try again
           </Button>
         </div>
-      ) : listQ.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading agreements…</p>
-      ) : rows.length === 0 ? (
+      ) : !listQ.isLoading && rows.length === 0 ? (
         <EmptyState title="No holding deposit agreements" description="Create one to start drafting legal terms and hold windows." />
       ) : (
         <div className="space-y-4">
@@ -177,8 +175,15 @@ export function HoldingDepositListPage() {
                   <th className="px-3 py-2 font-medium">Updated</th>
                 </tr>
               </thead>
-              <tbody>
-                {rows.map((row) => (
+              <tbody aria-busy={listQ.isLoading || undefined}>
+                {listQ.isLoading ? (
+                  <TableSkeletonRows
+                    columnCount={7}
+                    rowCount={Math.min(Math.max(pageSize, 5), 10)}
+                    tdClassName="px-3 py-2"
+                  />
+                ) : (
+                  rows.map((row) => (
                   <tr
                     key={row.id}
                     className={`border-b border-stone-100 transition-colors last:border-0 ${
@@ -204,7 +209,8 @@ export function HoldingDepositListPage() {
                     </td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">{formatDate(row.updatedAt)}</td>
                   </tr>
-                ))}
+                  ))
+                )}
               </tbody>
             </table>
           </div>

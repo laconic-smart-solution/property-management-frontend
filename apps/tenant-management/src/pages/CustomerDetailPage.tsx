@@ -5,7 +5,6 @@ import { usePagination } from "@repo/hooks";
 import {
   Button,
   EmptyState,
-  Skeleton,
   Tabs,
   TabsContent,
   TabsList,
@@ -877,8 +876,6 @@ export function CustomerDetailPage() {
                 <div className="rounded-lg border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-900">
                   Could not load service contracts. Try again shortly.
                 </div>
-              ) : serviceContractsQ.isFetching && serviceRows.length === 0 ? (
-                <Skeleton className="h-48 w-full rounded-lg" />
               ) : (
                 <ServerPagedTable
                   columns={serviceColumns}
@@ -889,10 +886,7 @@ export function CustomerDetailPage() {
                   totalPages={serviceTotalPages}
                   totalCount={serviceTotalCount}
                   onPageChange={setPage}
-                  onPageSizeChange={(size) => {
-                    setPageSize(size);
-                    setPage(1);
-                  }}
+                  onPageSizeChange={setPageSize}
                   isLoading={serviceContractsQ.isFetching}
                   onRowClick={(r) => {
                     navigate(lilyServiceContractAdminDetailPath(r.id));
@@ -936,8 +930,6 @@ export function CustomerDetailPage() {
                 <div className="rounded-lg border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-900">
                   Could not load rental contracts. Try again shortly.
                 </div>
-              ) : rentalContractsQ.isFetching && rentalRows.length === 0 ? (
-                <Skeleton className="h-48 w-full rounded-lg" />
               ) : (
                 <ServerPagedTable
                   columns={rentalColumns}
@@ -948,10 +940,7 @@ export function CustomerDetailPage() {
                   totalPages={rentalTotalPages}
                   totalCount={rentalTotalCount}
                   onPageChange={setRentalPage}
-                  onPageSizeChange={(size) => {
-                    setRentalPageSize(size);
-                    setRentalPage(1);
-                  }}
+                  onPageSizeChange={setRentalPageSize}
                   isLoading={rentalContractsQ.isFetching}
                   onRowClick={(r) => {
                     navigate(lilyRentalContractAdminDetailPath(r.id));

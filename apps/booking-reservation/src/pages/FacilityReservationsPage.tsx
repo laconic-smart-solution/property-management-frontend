@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { usePagination } from "@repo/hooks";
-import { ConfirmAlertModal } from "@repo/ui";
+import { ConfirmAlertModal, TableSkeletonRows } from "@repo/ui";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { bookingService } from "../shared/services/booking.service";
@@ -91,13 +91,13 @@ export function FacilityReservationsPage() {
         <thead className="bg-stone-50 text-left text-stone-500">
           <tr><th className="px-3 py-2">Facility</th><th className="px-3 py-2">Reserved by</th><th className="px-3 py-2">Date</th><th className="px-3 py-2">Time</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Actions</th></tr>
         </thead>
-        <tbody>
+        <tbody aria-busy={loading || undefined}>
           {loading ? (
-            <tr>
-              <td className="px-3 py-6 text-center text-stone-500" colSpan={6}>
-                Loading facility reservations…
-              </td>
-            </tr>
+            <TableSkeletonRows
+              columnCount={6}
+              rowCount={Math.min(Math.max(pageSize, 5), 10)}
+              tdClassName="px-3 py-2"
+            />
           ) : null}
           {!loading && paged.length === 0 ? (
             <tr>

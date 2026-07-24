@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   showToast,
+  TableSkeletonRows,
 } from "@repo/ui";
 import { MoreHorizontal, Plus, Shield } from "lucide-react";
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
@@ -139,16 +140,9 @@ export function RoleListPage() {
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody aria-busy={loading || undefined}>
             {loading ? (
-              <tr>
-                <td
-                  colSpan={4}
-                  className="px-4 py-8 text-center text-stone-500"
-                >
-                  Loading…
-                </td>
-              </tr>
+              <TableSkeletonRows columnCount={4} rowCount={8} />
             ) : roles.length === 0 ? (
               <tr>
                 <td

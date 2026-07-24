@@ -14,12 +14,13 @@ import {
 } from "@property-management/shared/queries/prty-floor.query";
 import type { PrtyFloorDto } from "@property-management/shared/types/prty-api.types";
 import { FloorStatus } from "@property-management/types/erd";
+import { formatStatusLabel } from "@property-management/components/StatusBadge";
 
 export const FLOOR_FORM_ID = "prty-floor-form";
 
 const STATUS_OPTIONS = Object.values(FloorStatus).map((s) => ({
   value: s,
-  label: s,
+  label: formatStatusLabel(s),
 }));
 
 type Props = {

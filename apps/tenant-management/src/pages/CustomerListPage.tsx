@@ -278,10 +278,7 @@ export function CustomerListPage() {
         totalPages={totalPages}
         totalCount={totalCount}
         onPageChange={setPage}
-        onPageSizeChange={(size) => {
-          setPageSize(size);
-          setPage(1);
-        }}
+        onPageSizeChange={setPageSize}
         isLoading={customersPageQuery.isFetching}
         expandedRowKeys={expandedRowKeys}
         onToggleExpand={toggleExpand}

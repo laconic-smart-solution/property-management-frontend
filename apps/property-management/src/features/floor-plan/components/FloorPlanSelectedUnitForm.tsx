@@ -20,6 +20,7 @@ import type {
 } from "../floor-plan.types";
 import { FloorPlanUnitTypeCombobox } from "./FloorPlanUnitTypeCombobox";
 import { cn } from "@property-management/lib/cn";
+import { formatStatusLabel } from "@property-management/components/StatusBadge";
 import {
   hourToMinutePrice,
   minuteToHourPriceWhole,
@@ -31,11 +32,6 @@ function hourDraftToPricePerMinute(draft: string): number {
   const n = trimmed === "" ? 0 : Math.max(0, Number.parseFloat(trimmed));
   const hourWhole = Number.isFinite(n) ? Math.round(n) : 0;
   return hourToMinutePrice(hourWhole);
-}
-
-function statusLabel(s: UnitStatus): string {
-  if (s === "ON_HOLD") return "On hold";
-  return s.charAt(0) + s.slice(1).toLowerCase();
 }
 
 function toTimeInputValue(v: string | undefined): string {
@@ -260,7 +256,7 @@ export function FloorPlanSelectedUnitForm({
                         "bg-red-500": s === "DISABLED",
                       })}
                     />
-                    {statusLabel(s)}
+                    {formatStatusLabel(s)}
                   </div>
                 </SelectItem>
               ))}

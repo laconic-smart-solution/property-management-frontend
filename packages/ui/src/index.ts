@@ -184,6 +184,10 @@ export {
 export type { CustomToastProps, ToastAction, ToastVariant } from "./components/ui/custom-toast";
 export { ScrollArea, ScrollBar } from "./components/ui/scroll-area";
 export { Skeleton } from "./components/ui/skeleton";
+export {
+  TableSkeletonRows,
+  type TableSkeletonRowsProps,
+} from "./components/ui/table-skeleton-rows";
 export { Slider } from "./components/ui/slider";
 export { Toaster } from "./components/ui/sonner";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";

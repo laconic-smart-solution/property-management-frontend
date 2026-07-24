@@ -48,6 +48,7 @@ import type {
 } from "@property-management/shared/types/prty-api.types";
 import { createRandomId } from "@repo/utils";
 import { ChevronRight, Loader2, Send, Sparkles } from "lucide-react";
+import { formatStatusLabel } from "@property-management/components/StatusBadge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 
@@ -59,28 +60,28 @@ const TIMEZONE_OPTIONS: FormSelectOption[] = [
 ];
 
 const STATUS_OPTIONS: FormSelectOption[] = [
-  { value: "ACTIVE", label: "ACTIVE" },
-  { value: "MAINTENANCE", label: "MAINTENANCE" },
-  { value: "CLOSED", label: "CLOSED" },
+  { value: "ACTIVE", label: formatStatusLabel("ACTIVE") },
+  { value: "MAINTENANCE", label: formatStatusLabel("MAINTENANCE") },
+  { value: "CLOSED", label: formatStatusLabel("CLOSED") },
 ];
 
 const BUILDING_STATUS_OPTIONS: FormSelectOption[] = [
-  { value: "ACTIVE", label: "ACTIVE" },
-  { value: "CLOSED", label: "CLOSED" },
+  { value: "ACTIVE", label: formatStatusLabel("ACTIVE") },
+  { value: "CLOSED", label: formatStatusLabel("CLOSED") },
 ];
 
 const FLOOR_STATUS_OPTIONS: FormSelectOption[] = [
-  { value: "ACTIVE", label: "ACTIVE" },
-  { value: "RESTRICTED", label: "RESTRICTED" },
-  { value: "CLOSED", label: "CLOSED" },
+  { value: "ACTIVE", label: formatStatusLabel("ACTIVE") },
+  { value: "RESTRICTED", label: formatStatusLabel("RESTRICTED") },
+  { value: "CLOSED", label: formatStatusLabel("CLOSED") },
 ];
 
 const UNIT_STATUS_OPTIONS: FormSelectOption[] = [
-  { value: "AVAILABLE", label: "AVAILABLE" },
-  { value: "ON_HOLD", label: "ON_HOLD" },
-  { value: "OCCUPIED", label: "OCCUPIED" },
-  { value: "MAINTENANCE", label: "MAINTENANCE" },
-  { value: "DISABLED", label: "DISABLED" },
+  { value: "AVAILABLE", label: formatStatusLabel("AVAILABLE") },
+  { value: "ON_HOLD", label: formatStatusLabel("ON_HOLD") },
+  { value: "OCCUPIED", label: formatStatusLabel("OCCUPIED") },
+  { value: "MAINTENANCE", label: formatStatusLabel("MAINTENANCE") },
+  { value: "DISABLED", label: formatStatusLabel("DISABLED") },
 ];
 
 type WizardStep = "basics" | "structure" | "review";

@@ -47,6 +47,13 @@ const HomeModuleTabPanel = lazy(async () => {
 /** URL query key for the active home module tab (`/home?module=property-management`). */
 const HOME_MODULE_PARAM = "module";
 
+/**
+ * Radix Tabs always keeps a selection. When the card grid is shown we must still
+ * pass a controlled value that matches no trigger — otherwise clearing the
+ * module param leaves the previous tab "selected" and re-clicking it is a no-op.
+ */
+const HOME_TABS_NONE = "__home-none__";
+
 function useHomeModuleTabs(): ModuleNavItem[] {
   const { allowedModules, isLoading } = useModuleAuthorization();
   const isAdmin = useAuthStore((s) => s.user?.role === "admin");
@@ -103,7 +110,7 @@ export function HomeModuleTabs() {
   }, [moduleParam, activeModuleId, setModuleParam]);
 
   const handleModuleChange = (next: string) => {
-    if (!next || next === activeModuleId) return;
+    if (!next || next === HOME_TABS_NONE || next === activeModuleId) return;
     setModuleParam(next);
     scrollAdminMainToTop("smooth", HOME_SCROLL_MS);
   };
@@ -208,7 +215,7 @@ export function HomeModuleTabs() {
       </AnimatePresence>
 
       <Tabs
-        value={activeModuleId || undefined}
+        value={activeModuleId || HOME_TABS_NONE}
         onValueChange={handleModuleChange}
         className="w-full min-w-0 overflow-hidden"
       >

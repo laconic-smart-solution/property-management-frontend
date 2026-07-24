@@ -31,7 +31,7 @@ import {
   ServerPagedTable,
   type Column,
 } from "@property-management/components/ServerPagedTable";
-import { StatusBadge } from "@property-management/components/StatusBadge";
+import { StatusBadge, formatStatusLabel } from "@property-management/components/StatusBadge";
 import { BuildingFormDialog } from "@property-management/features/buildings/components/BuildingFormDialog";
 import { floorNeedsStarterLayout } from "@property-management/features/floor-plan/apply-starter-floor-layout";
 import { FloorFormDialog } from "@property-management/features/floors/components/FloorFormDialog";
@@ -934,12 +934,6 @@ export function HomePropertyManagementPanel({
             <p className="py-10 text-center text-sm text-muted-foreground">
               Select a project, building, and floor to list units.
             </p>
-          ) : unitsQ.isPending && units.length === 0 ? (
-            <div className="space-y-2 py-2">
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-12 w-full" />
-            </div>
           ) : (
             <ServerPagedTable
               columns={unitColumns}
@@ -1172,7 +1166,7 @@ export function HomePropertyManagementPanel({
                           htmlFor={sid}
                           className="cursor-pointer text-sm font-semibold text-foreground"
                         >
-                          {status}
+                          {formatStatusLabel(status)}
                         </Label>
                         <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
                           {description}

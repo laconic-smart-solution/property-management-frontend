@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePagination } from "@repo/hooks";
-import { ConfirmAlertModal } from "@repo/ui";
+import { ConfirmAlertModal, TableSkeletonRows } from "@repo/ui";
 import { Search } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { TablePagination } from "../components/TablePagination";
@@ -298,13 +298,9 @@ export function ReservationListPage() {
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-stone-100">
+          <tbody className="divide-y divide-stone-100" aria-busy={loading || undefined}>
             {loading ? (
-              <tr>
-                <td className="px-4 py-6 text-sm text-stone-500" colSpan={8}>
-                  Loading reservations…
-                </td>
-              </tr>
+              <TableSkeletonRows columnCount={8} rowCount={Math.min(Math.max(pageSize, 5), 10)} />
             ) : (
               paged.map((r) => (
                 <tr

@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
-import { Button } from "@repo/ui";
+import { Button, TableSkeletonRows } from "@repo/ui";
 import { PaginationBar } from "@tenant-management/components/PaginationBar";
 import { cn } from "@tenant-management/lib/cn";
 import type { Column, SortDir } from "@tenant-management/components/DataTable";
@@ -122,69 +122,79 @@ export function ServerPagedTable<T>({
               })}
             </tr>
           </thead>
-          <tbody className={cn(isLoading && "opacity-60")}>
-            {sorted.map((row) => {
-              const key = getRowKey(row);
-              const expanded = expandedRowKeys?.has(key) ?? false;
-              return (
-                <Fragment key={key}>
-                  <tr
-                    aria-label={
-                      onRowClick
-                        ? (getRowAriaLabel?.(row) ?? undefined)
-                        : undefined
-                    }
-                    className={cn(
-                      "border-b border-stone-100 transition-colors hover:bg-stone-100",
-                      onRowClick && "cursor-pointer",
-                      expanded && "bg-stone-50/80",
-                    )}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  >
-                    {expandable ? (
-                      <td className="px-2 py-3 align-middle">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-8"
-                          aria-expanded={expanded}
-                          aria-label={
-                            getExpandAriaLabel?.(row, expanded) ??
-                            (expanded ? "Hide details" : "Show details")
-                          }
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleExpand?.(key);
-                          }}
+          <tbody
+            className={cn(isLoading && sorted.length > 0 && "opacity-60")}
+            aria-busy={isLoading || undefined}
+          >
+            {isLoading && sorted.length === 0 ? (
+              <TableSkeletonRows
+                columnCount={colSpan}
+                rowCount={Math.min(Math.max(pageSize, 5), 10)}
+              />
+            ) : (
+              sorted.map((row) => {
+                const key = getRowKey(row);
+                const expanded = expandedRowKeys?.has(key) ?? false;
+                return (
+                  <Fragment key={key}>
+                    <tr
+                      aria-label={
+                        onRowClick
+                          ? (getRowAriaLabel?.(row) ?? undefined)
+                          : undefined
+                      }
+                      className={cn(
+                        "border-b border-stone-100 transition-colors hover:bg-stone-100",
+                        onRowClick && "cursor-pointer",
+                        expanded && "bg-stone-50/80",
+                      )}
+                      onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    >
+                      {expandable ? (
+                        <td className="px-2 py-3 align-middle">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            aria-expanded={expanded}
+                            aria-label={
+                              getExpandAriaLabel?.(row, expanded) ??
+                              (expanded ? "Hide details" : "Show details")
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleExpand?.(key);
+                            }}
+                          >
+                            {expanded ? (
+                              <ChevronDown className="size-4" aria-hidden />
+                            ) : (
+                              <ChevronRight className="size-4" aria-hidden />
+                            )}
+                          </Button>
+                        </td>
+                      ) : null}
+                      {columns.map((c) => (
+                        <td
+                          key={c.id}
+                          className={cn("px-4 py-3 text-stone-800", c.className)}
                         >
-                          {expanded ? (
-                            <ChevronDown className="size-4" aria-hidden />
-                          ) : (
-                            <ChevronRight className="size-4" aria-hidden />
-                          )}
-                        </Button>
-                      </td>
-                    ) : null}
-                    {columns.map((c) => (
-                      <td
-                        key={c.id}
-                        className={cn("px-4 py-3 text-stone-800", c.className)}
-                      >
-                        {c.cell(row)}
-                      </td>
-                    ))}
-                  </tr>
-                  {expandable && expanded ? (
-                    <tr className="border-b border-stone-100 bg-stone-50/60">
-                      <td colSpan={colSpan} className="px-4 py-4">
-                        {renderExpandedRow?.(row)}
-                      </td>
+                          {c.cell(row)}
+                        </td>
+                      ))}
                     </tr>
-                  ) : null}
-                </Fragment>
-              );
-            })}
+                    {expandable && expanded ? (
+                      <tr className="border-b border-stone-100 bg-stone-50/60">
+                        <td colSpan={colSpan} className="px-4 py-4">
+                          {renderExpandedRow?.(row)}
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>

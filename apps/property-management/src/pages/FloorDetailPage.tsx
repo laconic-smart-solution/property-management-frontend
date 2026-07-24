@@ -36,7 +36,7 @@ import { type Column } from "@property-management/components/DataTable";
 import { FilterBar } from "@property-management/components/FilterBar";
 import { PageHeader } from "@property-management/components/PageHeader";
 import { ServerPagedTable } from "@property-management/components/ServerPagedTable";
-import { StatusBadge } from "@property-management/components/StatusBadge";
+import { StatusBadge, formatStatusLabel } from "@property-management/components/StatusBadge";
 import { UnitActionsMenu } from "@property-management/features/units/components/UnitActionsMenu";
 import { FloorFormDialog } from "@property-management/features/floors/components/FloorFormDialog";
 import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
@@ -614,7 +614,7 @@ export function FloorDetailPage() {
                 <SelectItem value="ALL">All statuses</SelectItem>
                 {Object.values(UnitStatus).map((t) => (
                   <SelectItem key={t} value={t}>
-                    {t}
+                    {formatStatusLabel(t)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -845,7 +845,7 @@ export function FloorDetailPage() {
                 <SelectContent>
                   {Object.values(UnitStatus).map((s) => (
                     <SelectItem key={s} value={s}>
-                      {s}
+                      {formatStatusLabel(s)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -953,7 +953,7 @@ export function FloorDetailPage() {
                         htmlFor={sid}
                         className="cursor-pointer text-sm font-semibold text-stone-900"
                       >
-                        {status}
+                        {formatStatusLabel(status)}
                       </Label>
                       <p className="mt-0.5 text-xs leading-snug text-stone-600">
                         {description}

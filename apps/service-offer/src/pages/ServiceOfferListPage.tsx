@@ -147,8 +147,6 @@ export function ServiceOfferListPage() {
             Try again
           </Button>
         </div>
-      ) : listQ.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading services…</p>
       ) : (
         <ServiceOffersPagedTable
           rows={rows}
