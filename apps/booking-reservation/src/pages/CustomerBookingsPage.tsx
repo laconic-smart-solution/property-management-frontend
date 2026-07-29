@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { CustomerBookingFormDialog } from "../components/CustomerBookingFormDialog";
 import { usePagination } from "@repo/hooks";
 import {
   Button,
@@ -85,6 +86,8 @@ export function CustomerBookingsPage() {
     defaultPage: 1,
     defaultPageSize: 10,
   });
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [confirmAction, setConfirmAction] = useState<{
     id: string;
     nextStatus: CustomerBookingStatus;
@@ -145,7 +148,7 @@ export function CustomerBookingsPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, pageSize, debouncedQuery, statusFilter]);
+  }, [page, pageSize, debouncedQuery, statusFilter, refreshKey]);
 
   useEffect(() => {
     setPage(1);
@@ -307,11 +310,9 @@ export function CustomerBookingsPage() {
           <option value="REJECTED">Rejected</option>
           <option value="CANCELLED">Cancelled</option>
         </select>
-        <Button variant="default" size="sm" className="shrink-0 md:ml-auto" asChild>
-          <Link to="/bookings/customer-bookings/new">
-            <Plus className="size-4" />
-            New booking
-          </Link>
+        <Button variant="default" size="sm" className="shrink-0 md:ml-auto" onClick={() => setShowCreateDialog(true)}>
+          <Plus className="size-4" />
+          New booking
         </Button>
       </div>
 
@@ -554,6 +555,12 @@ export function CustomerBookingsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <CustomerBookingFormDialog
+        open={showCreateDialog}
+        onOpenChange={setShowCreateDialog}
+        onSuccess={() => setRefreshKey((k) => k + 1)}
+      />
     </div>
   );
 }
