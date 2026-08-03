@@ -18,6 +18,7 @@ import {
   useUpdatePrtyProject,
 } from "@property-management/shared/queries/prty-project.query";
 import type { PrtyProjectDto } from "@property-management/shared/types/prty-api.types";
+import { formatStatusLabel } from "@property-management/components/StatusBadge";
 
 export const PROJECT_FORM_ID = "prty-project-form";
 
@@ -28,9 +29,9 @@ const TIMEZONE_OPTIONS: FormSelectOption[] = [
 ];
 
 const STATUS_OPTIONS: FormSelectOption[] = [
-  { value: "ACTIVE", label: "ACTIVE" },
-  { value: "MAINTENANCE", label: "MAINTENANCE" },
-  { value: "CLOSED", label: "CLOSED" },
+  { value: "ACTIVE", label: formatStatusLabel("ACTIVE") },
+  { value: "MAINTENANCE", label: formatStatusLabel("MAINTENANCE") },
+  { value: "CLOSED", label: formatStatusLabel("CLOSED") },
 ];
 
 type Props = {

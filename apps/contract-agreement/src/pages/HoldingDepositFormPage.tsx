@@ -837,11 +837,7 @@ export function HoldingDepositFormPage({
           <Button type="button" variant="outline" onClick={() => onCancel?.()}>
             Cancel
           </Button>
-        ) : (
-          <Button type="button" variant="outline" asChild>
-            <Link to={holdingDepositListPath()}>Back to list</Link>
-          </Button>
-        )}
+        ) : null}
       </div>
     </div>
   );

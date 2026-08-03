@@ -29,8 +29,22 @@ export {
   CommandList,
   CommandSeparator,
 } from "./components/ui/command";
+export {
+  PageHeader,
+  type PageHeaderBreadcrumb,
+  type PageHeaderProps,
+} from "./components/ui/page-header";
 export { EmptyState, type EmptyStateProps } from "./components/ui/empty-state";
+export {
+  ErrorBoundary,
+  type ErrorBoundaryFallbackRender,
+  type ErrorBoundaryProps,
+} from "./components/ui/error-boundary";
 export { ErrorState, type ErrorStateProps } from "./components/ui/error-state";
+export {
+  RouteErrorFallback,
+  type RouteErrorFallbackProps,
+} from "./components/ui/route-error-fallback";
 export {
   Dialog,
   DialogClose,
@@ -161,9 +175,19 @@ export { Label } from "./components/ui/label";
 export { Calendar, type CalendarProps } from "./components/ui/calendar";
 export { CustomToast } from "./components/ui/custom-toast";
 export { Popover, PopoverContent, PopoverTrigger } from "./components/ui/popover";
+export {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "./components/ui/tooltip";
 export type { CustomToastProps, ToastAction, ToastVariant } from "./components/ui/custom-toast";
 export { ScrollArea, ScrollBar } from "./components/ui/scroll-area";
 export { Skeleton } from "./components/ui/skeleton";
+export {
+  TableSkeletonRows,
+  type TableSkeletonRowsProps,
+} from "./components/ui/table-skeleton-rows";
 export { Slider } from "./components/ui/slider";
 export { Toaster } from "./components/ui/sonner";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
@@ -252,3 +276,14 @@ export {
   type ChatMessageSender,
   type ChatWireMessageStatus,
 } from "./chat";
+export {
+  AnimatePresence,
+  motion,
+  useAnimation,
+  useInView,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+  type Transition,
+  type Variants,
+} from "framer-motion";

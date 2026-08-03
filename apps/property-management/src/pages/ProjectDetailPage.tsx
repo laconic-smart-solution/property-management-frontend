@@ -81,14 +81,7 @@ export function ProjectDetailPage() {
         variant="muted"
         title="Invalid project id"
         description="Check the URL or return to the property list."
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -102,14 +95,7 @@ export function ProjectDetailPage() {
         title="Could not load project"
         description={getApiErrorMessage(projectQuery.error)}
         onRetry={() => void projectQuery.refetch()}
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -119,14 +105,7 @@ export function ProjectDetailPage() {
         variant="muted"
         title="Project not found"
         description="It may have been removed or the link is outdated."
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 

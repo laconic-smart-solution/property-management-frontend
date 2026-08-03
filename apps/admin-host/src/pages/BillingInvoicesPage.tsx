@@ -46,8 +46,8 @@ import {
   RadioGroup,
   RadioGroupItem,
   Input,
-  Skeleton,
   showToast,
+  TableSkeletonRows,
   cn,
 } from "@repo/ui";
 import {
@@ -374,10 +374,29 @@ export function BillingInvoicesPage() {
   const content = useMemo(() => {
     if (loading) {
       return (
-        <div className="space-y-2">
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-muted-foreground">
+                <th className="px-3 py-2">Invoice #</th>
+                <th className="px-3 py-2">Date</th>
+                <th className="px-3 py-2">Customer</th>
+                <th className="px-3 py-2">Amount</th>
+                <th className="px-3 py-2">Source</th>
+                <th className="px-3 py-2">Linked entity</th>
+                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Due</th>
+                <th className="px-3 py-2 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody aria-busy>
+              <TableSkeletonRows
+                columnCount={9}
+                rowCount={8}
+                tdClassName="px-3 py-2"
+              />
+            </tbody>
+          </table>
         </div>
       );
     }

@@ -5,7 +5,6 @@ import { usePagination } from "@repo/hooks";
 import {
   Button,
   EmptyState,
-  Skeleton,
   Tabs,
   TabsContent,
   TabsList,
@@ -587,10 +586,7 @@ export function CustomerDetailPage() {
   if (customerId === undefined) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        Invalid user id.{" "}
-        <Link to="/tenants" className="font-medium text-primary hover:underline">
-          Back to users
-        </Link>
+        Invalid user id.
       </div>
     );
   }
@@ -608,10 +604,7 @@ export function CustomerDetailPage() {
   if (customerQuery.isError || !customer || customer.id == null) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        User not found.{" "}
-        <Link to="/tenants" className="font-medium text-primary hover:underline">
-          Back to users
-        </Link>
+        User not found.
       </div>
     );
   }
@@ -672,6 +665,7 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
                 onClick={() => setCredentialsOpen(true)}
               >
                 <Mail className="size-4" />
@@ -680,6 +674,7 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="border-violet-500/50 text-violet-700 hover:bg-violet-50 hover:text-violet-800"
                 onClick={() => setChangeRoleOpen(true)}
               >
                 <UserCog className="size-4" />
@@ -688,6 +683,7 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="border-teal-500/50 text-teal-700 hover:bg-teal-50 hover:text-teal-800"
                 onClick={() => setVerifyOtpOpen(true)}
               >
                 <ShieldCheck className="size-4" />
@@ -696,6 +692,7 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="border-primary/50 text-primary hover:bg-primary/10 hover:text-primary"
                 onClick={() => setEditOpen(true)}
               >
                 <Pencil className="size-4" />
@@ -879,8 +876,6 @@ export function CustomerDetailPage() {
                 <div className="rounded-lg border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-900">
                   Could not load service contracts. Try again shortly.
                 </div>
-              ) : serviceContractsQ.isFetching && serviceRows.length === 0 ? (
-                <Skeleton className="h-48 w-full rounded-lg" />
               ) : (
                 <ServerPagedTable
                   columns={serviceColumns}
@@ -891,10 +886,7 @@ export function CustomerDetailPage() {
                   totalPages={serviceTotalPages}
                   totalCount={serviceTotalCount}
                   onPageChange={setPage}
-                  onPageSizeChange={(size) => {
-                    setPageSize(size);
-                    setPage(1);
-                  }}
+                  onPageSizeChange={setPageSize}
                   isLoading={serviceContractsQ.isFetching}
                   onRowClick={(r) => {
                     navigate(lilyServiceContractAdminDetailPath(r.id));
@@ -938,8 +930,6 @@ export function CustomerDetailPage() {
                 <div className="rounded-lg border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-900">
                   Could not load rental contracts. Try again shortly.
                 </div>
-              ) : rentalContractsQ.isFetching && rentalRows.length === 0 ? (
-                <Skeleton className="h-48 w-full rounded-lg" />
               ) : (
                 <ServerPagedTable
                   columns={rentalColumns}
@@ -950,10 +940,7 @@ export function CustomerDetailPage() {
                   totalPages={rentalTotalPages}
                   totalCount={rentalTotalCount}
                   onPageChange={setRentalPage}
-                  onPageSizeChange={(size) => {
-                    setRentalPageSize(size);
-                    setRentalPage(1);
-                  }}
+                  onPageSizeChange={setRentalPageSize}
                   isLoading={rentalContractsQ.isFetching}
                   onRowClick={(r) => {
                     navigate(lilyRentalContractAdminDetailPath(r.id));

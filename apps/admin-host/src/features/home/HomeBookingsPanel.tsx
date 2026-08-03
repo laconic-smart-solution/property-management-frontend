@@ -2,9 +2,12 @@ import { lazy, Suspense, useMemo } from "react";
 import { CalendarCheck, CalendarOff, CalendarRange, DoorOpen, Users } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger, cn } from "@repo/ui";
 import { useUrlQueryParam } from "@repo/hooks";
-import { PageHeader } from "@/components/shell/PageHeader";
 import type { HomeModuleSummary } from "@/features/home/home-module-summary.types";
-import { formatHomeMetricValue } from "@/features/home/home-module-summary.map";
+import { ModulePageShell } from "@/features/home/ModulePageShell";
+import {
+  HomeFeatureCardTabsList,
+  HomeFeatureCardTabsTrigger,
+} from "@/features/home/HomeStagger";
 import { HomeModuleTabFallback } from "@/features/home/HomeModuleTabFallback";
 
 const ReservationListPage = lazy(async () => {
@@ -101,34 +104,7 @@ export function HomeBookingsPanel({
   );
 
   return (
-    <div className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
-      <PageHeader
-        breadcrumbs={[
-          { label: "Home", to: "/home" },
-          { label: "Booking & Reservation" },
-        ]}
-        title="Booking & Reservation"
-        description="Live summary and booking module features."
-      />
-
-      {summary && summary.metrics.length > 0 ? (
-        <dl className="grid gap-3 sm:grid-cols-3">
-          {summary.metrics.map((metric) => (
-            <div
-              key={metric.key}
-              className="rounded-lg border border-border/80 bg-muted/30 px-3 py-2.5"
-            >
-              <dt className="text-xs font-medium text-muted-foreground">
-                {metric.label}
-              </dt>
-              <dd className="mt-1 text-lg font-semibold tabular-nums text-foreground">
-                {formatHomeMetricValue(metric)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-
+    <ModulePageShell summary={summary}>
       <Tabs defaultValue="features" className="w-full min-w-0 space-y-4">
         <TabsList
           className={cn(
@@ -153,17 +129,18 @@ export function HomeBookingsPanel({
             onValueChange={setFeatureParam}
             className="w-full min-w-0 space-y-4"
           >
-            <TabsList
+            <HomeFeatureCardTabsList
               className={cn(
                 "grid h-auto w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4",
                 "rounded-none border-0 bg-transparent p-0 shadow-none",
               )}
             >
-              {BOOKING_FEATURES.map((feature) => {
+              {BOOKING_FEATURES.map((feature, index) => {
                 const active = feature.id === activeFeature;
                 return (
-                  <TabsTrigger
+                  <HomeFeatureCardTabsTrigger
                     key={feature.id}
+                    index={index}
                     value={feature.id}
                     className={cn(
                       "h-auto w-full items-start justify-start gap-2 rounded-xl border p-3 text-left shadow-none",
@@ -192,10 +169,10 @@ export function HomeBookingsPanel({
                         {feature.description}
                       </span>
                     </span>
-                  </TabsTrigger>
+                  </HomeFeatureCardTabsTrigger>
                 );
               })}
-            </TabsList>
+            </HomeFeatureCardTabsList>
 
             <div className="rounded-lg border border-border/80 bg-muted/20 p-3 sm:p-4">
               <p className="mb-3 text-sm font-medium text-foreground">
@@ -233,6 +210,6 @@ export function HomeBookingsPanel({
           </Tabs>
         </TabsContent>
       </Tabs>
-    </div>
+    </ModulePageShell>
   );
 }

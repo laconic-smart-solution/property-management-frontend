@@ -4,6 +4,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Skeleton,
+  TableSkeletonRows,
 } from "@repo/ui";
 import { MoreHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
@@ -29,6 +31,8 @@ const PAYMENT_LABEL: Record<string, string> = {
   SPLIT_50_50: "50 / 50",
   CUSTOM: "Custom",
 };
+
+const COLUMN_COUNT = 9;
 
 function formatThb(n: number): string {
   try {
@@ -103,101 +107,128 @@ export function ServiceOffersPagedTable({
               </th>
             </tr>
           </thead>
-          <tbody className={cn(isLoading && "opacity-60")}>
-            {rows.map((s) => {
-              const active = s.status === "ACTIVE";
-              return (
-                <tr
-                  key={s.id}
-                  aria-label={`Open service ${s.serviceName}`}
-                  className="cursor-pointer border-b border-stone-100 transition-colors hover:bg-stone-100"
-                  onClick={(e) => {
-                    if (shouldIgnoreRowClickTarget(e.target)) return;
-                    onView(s);
-                  }}
-                >
-                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
-                    {s.serviceCode}
-                  </td>
-                  <td className="max-w-[min(28rem,40vw)] px-4 py-3">
-                    <div className="font-medium text-foreground">{s.serviceName}</div>
-                    {s.description?.trim() ? (
-                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                        {s.description}
-                      </p>
-                    ) : null}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums">
-                    ฿{formatThb(s.standardPriceThb)}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                    THB · {SVO_BILLING_CYCLE_LABEL[s.billingCycle] ?? s.billingCycle}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3">
-                    <span className="inline-flex rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium">
-                      {PAYMENT_LABEL[s.paymentStructure] ?? s.paymentStructure}
-                    </span>
-                  </td>
-                  <td className="max-w-[8rem] truncate px-4 py-3 text-muted-foreground">
-                    {s.unitOfMeasurement}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3">
-                    <span
-                      className={cn(
-                        "inline-flex rounded-full px-2 py-0.5 text-xs font-semibold uppercase",
-                        active
-                          ? "bg-emerald-500/15 text-emerald-800"
-                          : "bg-stone-200 text-stone-700",
-                      )}
-                    >
-                      {s.status}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
-                    {formatWhen(s.updatedAt)}
-                  </td>
-                  <td className="whitespace-nowrap px-2 py-2 text-right">
-                    <div className="inline-flex items-center gap-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-8 px-2 text-xs"
-                        onClick={() => onViewDocuments(s)}
+          <tbody
+            className={cn(isLoading && rows.length > 0 && "opacity-60")}
+            aria-busy={isLoading || undefined}
+          >
+            {isLoading && rows.length === 0 ? (
+              <TableSkeletonRows
+                columnCount={COLUMN_COUNT}
+                rowCount={Math.min(Math.max(pageSize, 5), 10)}
+                renderCell={(col) => {
+                  if (col === 1) {
+                    return (
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-4 w-40" />
+                        <Skeleton className="h-3 w-56" />
+                      </div>
+                    );
+                  }
+                  if (col === 4 || col === 6) {
+                    return <Skeleton className="h-5 w-20 rounded-full" />;
+                  }
+                  if (col === 8) {
+                    return <Skeleton className="ml-auto h-8 w-8 rounded-md" />;
+                  }
+                  return undefined;
+                }}
+              />
+            ) : (
+              rows.map((s) => {
+                const active = s.status === "ACTIVE";
+                return (
+                  <tr
+                    key={s.id}
+                    aria-label={`Open service ${s.serviceName}`}
+                    className="cursor-pointer border-b border-stone-100 transition-colors hover:bg-stone-100"
+                    onClick={(e) => {
+                      if (shouldIgnoreRowClickTarget(e.target)) return;
+                      onView(s);
+                    }}
+                  >
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
+                      {s.serviceCode}
+                    </td>
+                    <td className="max-w-[min(28rem,40vw)] px-4 py-3">
+                      <div className="font-medium text-foreground">{s.serviceName}</div>
+                      {s.description?.trim() ? (
+                        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                          {s.description}
+                        </p>
+                      ) : null}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums">
+                      ฿{formatThb(s.standardPriceThb)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                      THB · {SVO_BILLING_CYCLE_LABEL[s.billingCycle] ?? s.billingCycle}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <span className="inline-flex rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium">
+                        {PAYMENT_LABEL[s.paymentStructure] ?? s.paymentStructure}
+                      </span>
+                    </td>
+                    <td className="max-w-[8rem] truncate px-4 py-3 text-muted-foreground">
+                      {s.unitOfMeasurement}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <span
+                        className={cn(
+                          "inline-flex rounded-full px-2 py-0.5 text-xs font-semibold uppercase",
+                          active
+                            ? "bg-emerald-500/15 text-emerald-800"
+                            : "bg-stone-200 text-stone-700",
+                        )}
                       >
-                        View documents
-                      </Button>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="ghost"
-                            className="size-8"
-                            aria-label="Actions"
-                          >
-                            <MoreHorizontal className="size-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48">
-                          <DropdownMenuItem onSelect={() => onView(s)}>View details</DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => onEdit(s)}>Edit</DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => onViewDocuments(s)}>
-                            View documents
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="text-destructive focus:text-destructive"
-                            onSelect={() => onDelete(s)}
-                          >
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+                        {s.status}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                      {formatWhen(s.updatedAt)}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-2 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 border-sky-500/50 px-2 text-xs text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+                          onClick={() => onViewDocuments(s)}
+                        >
+                          View documents
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="size-8"
+                              aria-label="Actions"
+                            >
+                              <MoreHorizontal className="size-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuItem onSelect={() => onView(s)}>View details</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onEdit(s)}>Edit</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onViewDocuments(s)}>
+                              View documents
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onSelect={() => onDelete(s)}
+                            >
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
@@ -207,10 +238,7 @@ export function ServiceOffersPagedTable({
         totalPages={totalPages}
         totalCount={totalCount}
         onPageChange={onPageChange}
-        onPageSizeChange={(size) => {
-          onPageSizeChange(size);
-          onPageChange(1);
-        }}
+        onPageSizeChange={onPageSizeChange}
         isLoading={isLoading}
       />
     </div>

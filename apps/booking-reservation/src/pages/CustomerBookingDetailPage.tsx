@@ -197,9 +197,6 @@ export function CustomerBookingDetailPage() {
     return (
       <div className="space-y-4 rounded-xl border border-red-200 bg-red-50 p-6">
         <p className="text-sm text-red-800">{loadError}</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/bookings/customer-bookings">Back to bookings list</Link>
-        </Button>
       </div>
     );
   }
@@ -208,9 +205,6 @@ export function CustomerBookingDetailPage() {
     return (
       <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-6">
         <p className="text-sm text-stone-500">Booking not found.</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/bookings/customer-bookings">Back to bookings list</Link>
-        </Button>
       </div>
     );
   }
@@ -239,9 +233,6 @@ export function CustomerBookingDetailPage() {
         }
         actions={
           <>
-            <Button type="button" variant="outline" size="sm" onClick={() => navigate(-1)}>
-              Back
-            </Button>
             {canAdminEditCustomerBookingStatus(booking.status) ? (
               <Button variant="default" size="sm" asChild>
                 <Link to={`/bookings/customer-bookings/${booking.id}/edit`}>
@@ -254,6 +245,7 @@ export function CustomerBookingDetailPage() {
               type="button"
               variant="outline"
               size="sm"
+              className="border-amber-500/50 text-amber-700 hover:bg-amber-50 hover:text-amber-800"
               onClick={() => {
                 setStatusDraft(booking.status);
                 setStatusDialogOpen(true);
@@ -262,12 +254,22 @@ export function CustomerBookingDetailPage() {
               Change status
             </Button>
             {booking.status === "CANCELLED" ? (
-              <Button variant="outline" size="sm" disabled>
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-primary/50 text-primary hover:bg-primary/10 hover:text-primary"
+                disabled
+              >
                 <FileText className="size-3.5" />
                 Tax invoice
               </Button>
             ) : (
-              <Button variant="outline" size="sm" asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-primary/50 text-primary hover:bg-primary/10 hover:text-primary"
+                asChild
+              >
                 <Link to={`/billing/tax-invoice/new?${invoiceQuery}`}>
                   <FileText className="size-3.5" />
                   Tax invoice
@@ -306,7 +308,12 @@ export function CustomerBookingDetailPage() {
               Unit information
             </h2>
             {booking.prty_unit_id != null ? (
-              <Button size="sm" variant="outline" asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+                asChild
+              >
                 <Link to={`/properties/units/${booking.prty_unit_id}`}>View unit detail</Link>
               </Button>
             ) : null}
@@ -328,7 +335,12 @@ export function CustomerBookingDetailPage() {
               Customer information
             </h2>
             {booking.customer_id ? (
-              <Button size="sm" variant="outline" asChild>
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+                asChild
+              >
                 <Link to={`/tenants/${booking.customer_id}`}>View customer detail</Link>
               </Button>
             ) : null}

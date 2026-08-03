@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "../..");
 
 export default defineConfig({
   envDir: monorepoRootEnvDir,
@@ -12,6 +13,14 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // Force a single module instance for shared React context / stores.
+      // Deep `@property-management` (and sibling) aliases otherwise resolve
+      // `@repo/*` via a second graph path and break context providers.
+      "@repo/admin-access": path.resolve(repoRoot, "packages/admin-access/src"),
+      "@repo/auth-ui": path.resolve(repoRoot, "packages/auth-ui/src"),
+      "@repo/auth-shared": path.resolve(repoRoot, "packages/auth-shared/src"),
+      react: path.resolve(repoRoot, "node_modules/react"),
+      "react-dom": path.resolve(repoRoot, "node_modules/react-dom"),
       "@analytics-reporting": path.resolve(
         __dirname,
         "../analytics-reporting/src",
@@ -46,6 +55,9 @@ export default defineConfig({
       "react-dom",
       "react/jsx-runtime",
       "react/jsx-dev-runtime",
+      "@repo/admin-access",
+      "@repo/auth-ui",
+      "@repo/auth-shared",
     ],
   },
   server: { host: "::", port: 7006 },

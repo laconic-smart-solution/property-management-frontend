@@ -6,7 +6,7 @@ import {
 } from "@repo/contract";
 import { RequirePermission, usePermissionAuthorization } from "@repo/admin-access";
 import { usePagination } from "@repo/hooks";
-import { Button, ConfirmAlertModal, EmptyState, Input, showToast } from "@repo/ui";
+import { Button, ConfirmAlertModal, EmptyState, Input, showToast, TableSkeletonRows } from "@repo/ui";
 import { useQueries } from "@tanstack/react-query";
 import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
@@ -287,9 +287,7 @@ export function ContractsListPage() {
             Try again
           </Button>
         </div>
-      ) : listQ.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading contracts…</p>
-      ) : rows.length === 0 ? (
+      ) : !listQ.isLoading && rows.length === 0 ? (
         <EmptyState
           title={customerUserIdFilter.trim() ? "No matching contracts" : "No contracts yet"}
           description={
@@ -317,8 +315,15 @@ export function ContractsListPage() {
                   ) : null}
                 </tr>
               </thead>
-              <tbody>
-                {rows.map((r: ServiceContractDto) => {
+              <tbody aria-busy={listQ.isLoading || undefined}>
+                {listQ.isLoading ? (
+                  <TableSkeletonRows
+                    columnCount={canDeleteContract ? 9 : 8}
+                    rowCount={Math.min(Math.max(pageSize, 5), 10)}
+                    tdClassName="px-3 py-2"
+                  />
+                ) : (
+                rows.map((r: ServiceContractDto) => {
                   const cid = typeof r.customerUserId === "number" ? r.customerUserId : 0;
                   const serviceIdsUi = serviceIdsForRow(r);
 
@@ -506,7 +511,8 @@ export function ContractsListPage() {
                       ) : null}
                     </tr>
                   );
-                })}
+                })
+                )}
               </tbody>
             </table>
           </div>

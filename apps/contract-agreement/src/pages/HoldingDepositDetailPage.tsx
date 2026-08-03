@@ -280,6 +280,7 @@ export function HoldingDepositDetailPage({
         <Button
           type="button"
           variant="outline"
+          className="border-primary/50 text-primary hover:bg-primary/10 hover:text-primary"
           onClick={() => {
             if (embedded) onEdit?.(agreementId);
             else navigate(holdingDepositEditPath(agreementId));
@@ -300,7 +301,13 @@ export function HoldingDepositDetailPage({
       ) : null}
       {canResolve ? (
         <>
-          <Button type="button" variant="outline" onClick={() => setConfirm("forfeit")} disabled={forfeitMut.isPending}>
+          <Button
+            type="button"
+            variant="outline"
+            className="border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => setConfirm("forfeit")}
+            disabled={forfeitMut.isPending}
+          >
             {forfeitMut.isPending ? "Forfeiting…" : "Forfeit"}
           </Button>
           <Button type="button" onClick={() => setConfirm("convert")} disabled={convertMut.isPending}>
@@ -310,23 +317,34 @@ export function HoldingDepositDetailPage({
       ) : null}
       {canExportPdf ? (
         <>
-          <Button type="button" variant="outline" onClick={() => setConfirm("previewPdf")}>
+          <Button
+            type="button"
+            variant="outline"
+            className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+            onClick={() => setConfirm("previewPdf")}
+          >
             Preview PDF
           </Button>
-          <Button type="button" variant="outline" onClick={() => setConfirm("downloadPdf")}>
+          <Button
+            type="button"
+            variant="outline"
+            className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+            onClick={() => setConfirm("downloadPdf")}
+          >
             Download PDF
           </Button>
         </>
       ) : null}
       {embedded && onClose ? (
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button
+          type="button"
+          variant="outline"
+          className="border-stone-300 text-stone-600 hover:bg-stone-50 hover:text-stone-800"
+          onClick={onClose}
+        >
           Close
         </Button>
-      ) : (
-        <Button type="button" variant="outline" asChild>
-          <Link to={holdingDepositListPath()}>Back to list</Link>
-        </Button>
-      )}
+      ) : null}
     </div>
   );
 
@@ -465,7 +483,13 @@ export function HoldingDepositDetailPage({
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h3 className="font-medium">Customer</h3>
                   {agreement.customerUserId != null && agreement.customerUserId > 0 ? (
-                    <Button type="button" variant="outline" size="sm" asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+                      asChild
+                    >
                       <Link to={`/tenants/${agreement.customerUserId}`}>View detail</Link>
                     </Button>
                   ) : null}
@@ -483,7 +507,13 @@ export function HoldingDepositDetailPage({
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h3 className="font-medium">Unit</h3>
                   {agreement.entityType === "UNIT" && agreement.entityId != null && agreement.entityId > 0 ? (
-                    <Button type="button" variant="outline" size="sm" asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+                      asChild
+                    >
                       <Link to={`/properties/units/${agreement.entityId}`}>View detail</Link>
                     </Button>
                   ) : null}

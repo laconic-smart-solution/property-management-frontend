@@ -3,7 +3,9 @@ import {
   AuthQueryProvider,
   AuthUiConfigProvider,
 } from "@repo/auth-ui";
+import { ErrorBoundary } from "@repo/ui";
 import { AppRouter } from "@/app/router";
+import { AppErrorFallback } from "@/components/shell/AppErrorFallback";
 import {
   ModuleAuthorizationProvider,
   PermissionAuthorizationProvider,
@@ -11,15 +13,21 @@ import {
 
 export function App() {
   return (
-    <PermissionAuthorizationProvider>
-      <ModuleAuthorizationProvider>
-        <AuthUiConfigProvider value={{ allowSignUp: false }}>
-          <AuthQueryProvider>
-            <AuthHydrate />
-            <AppRouter />
-          </AuthQueryProvider>
-        </AuthUiConfigProvider>
-      </ModuleAuthorizationProvider>
-    </PermissionAuthorizationProvider>
+    <ErrorBoundary
+      fallback={(error, reset) => (
+        <AppErrorFallback error={error} onRetry={reset} />
+      )}
+    >
+      <PermissionAuthorizationProvider>
+        <ModuleAuthorizationProvider>
+          <AuthUiConfigProvider value={{ allowSignUp: false }}>
+            <AuthQueryProvider>
+              <AuthHydrate />
+              <AppRouter />
+            </AuthQueryProvider>
+          </AuthUiConfigProvider>
+        </ModuleAuthorizationProvider>
+      </PermissionAuthorizationProvider>
+    </ErrorBoundary>
   );
 }

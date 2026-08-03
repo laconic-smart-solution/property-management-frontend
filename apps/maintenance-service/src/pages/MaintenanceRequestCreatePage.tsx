@@ -356,9 +356,6 @@ export function MaintenanceRequestCreatePage() {
           You need View Maintenance Inbox, List Tickets, and Create Maintenance
           Request in Roles → Module &amp; permissions.
         </p>
-        <Button asChild variant="outline">
-          <Link to="/maintenance">Back to maintenance</Link>
-        </Button>
       </div>
     );
   }

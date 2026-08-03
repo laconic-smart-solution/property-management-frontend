@@ -35,6 +35,7 @@ import type { z } from "zod";
 import { useUpdatePrtyUnit } from "@property-management/shared/queries/prty-unit.query";
 import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-type.query";
 import type { PrtyUnitDto } from "@property-management/shared/types/prty-api.types";
+import { formatStatusLabel } from "@property-management/components/StatusBadge";
 
 export const UNIT_FORM_ID = "prty-unit-form";
 
@@ -45,7 +46,7 @@ function optionalMoneyToForm(value: number | null | undefined): string {
 
 const STATUS_OPTIONS = ["AVAILABLE", "ON_HOLD", "OCCUPIED", "MAINTENANCE", "DISABLED"].map((s) => ({
   value: s,
-  label: s === "ON_HOLD" ? "ON HOLD" : s,
+  label: formatStatusLabel(s),
 }));
 
 type Props = {

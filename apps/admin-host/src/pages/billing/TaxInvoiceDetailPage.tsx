@@ -64,7 +64,7 @@ import {
   useForm,
   useWatch,
 } from "@repo/ui";
-import { ArrowLeft, FileDown, FileText, Loader2, Pencil, Trash2 } from "lucide-react";
+import { FileDown, FileText, Loader2, Pencil, Trash2 } from "lucide-react";
 
 function statusBadgeClass(status: string | null | undefined) {
   const s = status ?? "";
@@ -608,7 +608,7 @@ export function TaxInvoiceDetailPage() {
 
   if (!validId) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: "Billing & Payment" },
@@ -616,19 +616,13 @@ export function TaxInvoiceDetailPage() {
           ]}
           title="Invalid link"
         />
-        <Button asChild variant="outline" size="sm">
-          <Link to="/billing">
-            <ArrowLeft className="size-4" />
-            Back to tax invoices
-          </Link>
-        </Button>
       </div>
     );
   }
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <Skeleton className="h-9 w-2/3 max-w-md" />
         <div className="grid gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">
           <Skeleton className="h-96 rounded-xl" />
@@ -640,7 +634,7 @@ export function TaxInvoiceDetailPage() {
 
   if (error || !detail || !previewValues) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: "Billing & Payment" },
@@ -649,12 +643,6 @@ export function TaxInvoiceDetailPage() {
           title="Could not load invoice"
         />
         <p className="text-sm text-destructive">{error ?? "Unknown error."}</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/billing">
-            <ArrowLeft className="size-4" />
-            Back to tax invoices
-          </Link>
-        </Button>
       </div>
     );
   }
@@ -667,94 +655,88 @@ export function TaxInvoiceDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeader
-          breadcrumbs={[{ label: "Billing & Payment" }, { label: titleNo }]}
-          title={detailIsReceipt ? "Invoice & receipt" : "Tax invoice"}
-          description="Read-only view — same layout as the issued document preview in the wizard."
-        />
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {isTaxInvoiceEditableStatus(detail.status) ? (
-            <Button asChild variant="default" className="shrink-0">
-              <Link
-                to={taxInvoiceDraftEditorPath({
-                  id: detail.id,
-                  documentTitleEn: detail.document?.documentTitleEn,
-                })}
-              >
-                <Pencil className="size-4" />
-                Edit
-              </Link>
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            className="shrink-0"
-            onClick={() => {
-              const cur = (detail.status ?? "DRAFT").trim().toUpperCase();
-              const safe = TAX_INVOICE_STATUS_OPTIONS.includes(cur as TaxInvoiceStatusValue)
-                ? (cur as TaxInvoiceStatusValue)
-                : "DRAFT";
-              setStatusDraft(safe);
-              setStatusDialogOpen(true);
-            }}
-          >
-            Change status
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="shrink-0 gap-2"
-            disabled={pdfDownloading}
-            onClick={() => {
-              void (async () => {
-                setPdfDownloading(true);
-                try {
-                  await downloadTaxInvoicePdf(detail.id);
-                  showToast.success({ title: "PDF downloaded" });
-                } catch (e: unknown) {
-                  showToast.error({
-                    title: "Could not download PDF",
-                    description: axiosErrorMessage(e, "Request failed"),
-                  });
-                } finally {
-                  setPdfDownloading(false);
-                }
-              })();
-            }}
-          >
-            {pdfDownloading ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <FileDown className="size-4" />
-            )}
-            Download PDF
-          </Button>
-          {receiptId != null && receiptId > 0 ? (
-            <>
-              <Button asChild variant="outline" className="shrink-0 gap-2">
-                <Link to={`/billing/generated-receipt/${receiptId}`}>
-                  <FileText className="size-4" />
-                  View receipt
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="shrink-0 gap-2">
-                <Link to={taxReceiptEditorPath(receiptId)}>
+      <PageHeader
+        breadcrumbs={[{ label: "Billing & Payment" }, { label: titleNo }]}
+        title={detailIsReceipt ? "Invoice & receipt" : "Tax invoice"}
+        description="Read-only view — same layout as the issued document preview in the wizard."
+        actions={
+          <>
+            {isTaxInvoiceEditableStatus(detail.status) ? (
+              <Button asChild variant="default" className="shrink-0">
+                <Link
+                  to={taxInvoiceDraftEditorPath({
+                    id: detail.id,
+                    documentTitleEn: detail.document?.documentTitleEn,
+                  })}
+                >
                   <Pencil className="size-4" />
-                  Edit receipt
+                  Edit
                 </Link>
               </Button>
-            </>
-          ) : null}
-          <Button asChild variant="outline" className="shrink-0">
-            <Link to="/billing">
-              <ArrowLeft className="size-4" />
-              Back to list
-            </Link>
-          </Button>
-        </div>
-      </div>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => {
+                const cur = (detail.status ?? "DRAFT").trim().toUpperCase();
+                const safe = TAX_INVOICE_STATUS_OPTIONS.includes(cur as TaxInvoiceStatusValue)
+                  ? (cur as TaxInvoiceStatusValue)
+                  : "DRAFT";
+                setStatusDraft(safe);
+                setStatusDialogOpen(true);
+              }}
+            >
+              Change status
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0 gap-2"
+              disabled={pdfDownloading}
+              onClick={() => {
+                void (async () => {
+                  setPdfDownloading(true);
+                  try {
+                    await downloadTaxInvoicePdf(detail.id);
+                    showToast.success({ title: "PDF downloaded" });
+                  } catch (e: unknown) {
+                    showToast.error({
+                      title: "Could not download PDF",
+                      description: axiosErrorMessage(e, "Request failed"),
+                    });
+                  } finally {
+                    setPdfDownloading(false);
+                  }
+                })();
+              }}
+            >
+              {pdfDownloading ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <FileDown className="size-4" />
+              )}
+              Download PDF
+            </Button>
+            {receiptId != null && receiptId > 0 ? (
+              <>
+                <Button asChild variant="outline" className="shrink-0 gap-2">
+                  <Link to={`/billing/generated-receipt/${receiptId}`}>
+                    <FileText className="size-4" />
+                    View receipt
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="shrink-0 gap-2">
+                  <Link to={taxReceiptEditorPath(receiptId)}>
+                    <Pencil className="size-4" />
+                    Edit receipt
+                  </Link>
+                </Button>
+              </>
+            ) : null}
+          </>
+        }
+      />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">
         <aside className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">

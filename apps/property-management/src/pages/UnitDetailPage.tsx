@@ -6,7 +6,7 @@ import { UnitFormDialog } from "@property-management/features/units/components/U
 import { UnitLocationFloorPlan } from "@property-management/features/floor-plan/components/UnitLocationFloorPlan";
 import { Button, ErrorState, Skeleton } from "@repo/ui";
 import { Building2, LayoutGrid, Pencil, Trash2 } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import { PageHeader } from "@property-management/components/PageHeader";
 import { StatusBadge } from "@property-management/components/StatusBadge";
@@ -101,14 +101,7 @@ export function UnitDetailPage() {
         variant="muted"
         title="Invalid link"
         description="The URL is missing a project, building, floor, or unit id."
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -187,14 +180,7 @@ export function UnitDetailPage() {
         variant="muted"
         title="Unit not found"
         description="It may have been removed or the link is wrong."
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 

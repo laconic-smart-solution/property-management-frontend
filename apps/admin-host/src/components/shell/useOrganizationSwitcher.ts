@@ -7,6 +7,7 @@ import {
   readOrganizationIdFromCookie,
   writeOrganizationIdToCookie,
 } from "@repo/auth-shared";
+import { useAuthStore } from "@repo/auth-ui";
 import { organizationService } from "@/shared/services/organization.service";
 import type { OrganizationDto } from "@/shared/types/organization.types";
 import {
@@ -55,6 +56,9 @@ export function useOrganizationSwitcher() {
 
   const navigate = useNavigate();
   const canManageOrganizations = isSessionAdmin();
+  const authRevision = useAuthStore(
+    (s) => `${s.isAuthenticated}:${s.user?.id ?? ""}:${s.user?.role ?? ""}`,
+  );
 
   const loadOrgs = useCallback(async () => {
     setLoading(true);
@@ -96,7 +100,7 @@ export function useOrganizationSwitcher() {
 
   useEffect(() => {
     void loadOrgs();
-  }, [loadOrgs]);
+  }, [loadOrgs, authRevision]);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -138,8 +142,7 @@ export function useOrganizationSwitcher() {
     setSelected(firstId);
     writeOrganizationIdToCookie(firstId);
     dispatchAdminOrganizationSelectionChanged();
-    navigate(0);
-  }, [loading, orgs, selected, navigate]);
+  }, [loading, orgs, selected]);
 
   const onPick = (id: string) => {
     setSelected(id);
@@ -148,7 +151,6 @@ export function useOrganizationSwitcher() {
       dispatchAdminOrganizationSelectionChanged();
     }
     navigate("/home");
-    navigate(0);
   };
 
   const onManage = () => {

@@ -628,11 +628,7 @@ export function ServiceOfferContractDetailPage({
             <Button variant="outline" size="sm" type="button" onClick={onClose}>
               Close
             </Button>
-          ) : (
-            <Button variant="outline" size="sm" asChild>
-              <Link to="/contracts">Back to list</Link>
-            </Button>
-          )}
+          ) : null}
         </ErrorState>
       </div>
     );
@@ -875,6 +871,100 @@ export function ServiceOfferContractDetailPage({
             label: "Open first in catalog",
           }
       : null;
+
+  const contractManagementActions = (
+    <>
+      {embedded ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          onClick={() => onClose?.()}
+        >
+          <ArrowLeft className="size-3.5" aria-hidden />
+          Close
+        </Button>
+      ) : null}
+      {canEditContract ? (
+        embedded ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => {
+              if (contractId != null) onEdit?.(contractId);
+            }}
+          >
+            <Pencil className="size-3.5" aria-hidden />
+            Edit
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" className="gap-1.5" asChild>
+            <Link to={editPath!}>
+              <Pencil className="size-3.5" aria-hidden />
+              Edit
+            </Link>
+          </Button>
+        )
+      ) : !permsLoading ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          disabled
+          title={
+            editPath
+              ? "No permission to update service contracts."
+              : "No service offer on file for this contract."
+          }
+        >
+          <Pencil className="size-3.5" aria-hidden />
+          Edit
+        </Button>
+      ) : null}
+      {contractQ.data && !permsLoading && hasPermission(CA.contractDuplicate) ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          disabled={duplicateMut.isPending}
+          onClick={() => setDuplicateConfirmOpen(true)}
+        >
+          <Copy className="size-3.5" aria-hidden />
+          Duplicate
+        </Button>
+      ) : null}
+      {contractQ.data && canDeleteContract ? (
+        <Button
+          type="button"
+          variant="destructive"
+          size="sm"
+          className="gap-1.5"
+          disabled={deleteMut.isPending}
+          onClick={() => setPendingDelete(true)}
+        >
+          <Trash2 className="size-3.5" aria-hidden />
+          Delete
+        </Button>
+      ) : null}
+    </>
+  );
+
+  const contractPdfActions =
+    canExportAdditionalFormPdf && canReadContract ? (
+      <>
+        <Button type="button" variant="outline" size="sm" onClick={() => void onPreviewAdditionalFormPdf()}>
+          Preview PDF
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => void onDownloadAdditionalFormPdf()}>
+          Download PDF
+        </Button>
+      </>
+    ) : null;
+
   return (
     <div className={cn("w-full min-w-0 space-y-6", embedded ? "p-0" : "p-4 sm:p-6")}>
       {!embedded ? (
@@ -886,16 +976,10 @@ export function ServiceOfferContractDetailPage({
         title={`Contract #${contractId}`}
         description="Read-only Lily service contract. Use the Documents, Notes, and Invoices tabs for files, rich-text notes, and tax invoices (you can create more than one)."
         actions={
-          canExportAdditionalFormPdf && canReadContract ? (
-            <>
-              <Button type="button" variant="outline" size="sm" onClick={() => void onPreviewAdditionalFormPdf()}>
-                Preview PDF
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => void onDownloadAdditionalFormPdf()}>
-                Download PDF
-              </Button>
-            </>
-          ) : null
+          <>
+            {contractPdfActions}
+            {contractManagementActions}
+          </>
         }
       />
       ) : (
@@ -908,94 +992,12 @@ export function ServiceOfferContractDetailPage({
               Documents, notes, and invoices stay on this panel.
             </p>
           </div>
-          {canExportAdditionalFormPdf && canReadContract ? (
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => void onPreviewAdditionalFormPdf()}>
-                Preview PDF
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => void onDownloadAdditionalFormPdf()}>
-                Download PDF
-              </Button>
-            </div>
-          ) : null}
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {contractPdfActions}
+            {contractManagementActions}
+          </div>
         </div>
       )}
-
-      <div className="flex flex-wrap gap-2">
-        {embedded ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => onClose?.()}
-          >
-            <ArrowLeft className="size-3.5" aria-hidden />
-            Close
-          </Button>
-        ) : (
-          <Button variant="outline" size="sm" className="gap-1.5" asChild>
-            <Link to="/contracts">
-              <ArrowLeft className="size-3.5" aria-hidden />
-              Back to contracts
-            </Link>
-          </Button>
-        )}
-        {canEditContract ? (
-          embedded ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => {
-                if (contractId != null) onEdit?.(contractId);
-              }}
-            >
-              <Pencil className="size-3.5" aria-hidden />
-              Edit
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" className="gap-1.5" asChild>
-              <Link to={editPath!}>
-                <Pencil className="size-3.5" aria-hidden />
-                Edit
-              </Link>
-            </Button>
-          )
-        ) : !permsLoading ? (
-          <Button variant="outline" size="sm" className="gap-1.5" disabled title={editPath ? "No permission to update service contracts." : "No service offer on file for this contract."}>
-            <Pencil className="size-3.5" aria-hidden />
-            Edit
-          </Button>
-        ) : null}
-        {contractQ.data && !permsLoading && hasPermission(CA.contractDuplicate) ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            disabled={duplicateMut.isPending}
-            onClick={() => setDuplicateConfirmOpen(true)}
-          >
-            <Copy className="size-3.5" aria-hidden />
-            Duplicate
-          </Button>
-        ) : null}
-        {contractQ.data && canDeleteContract ? (
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            className="gap-1.5"
-            disabled={deleteMut.isPending}
-            onClick={() => setPendingDelete(true)}
-          >
-            <Trash2 className="size-3.5" aria-hidden />
-            Delete
-          </Button>
-        ) : null}
-      </div>
 
       {contractQ.isLoading ? (
         <div className="space-y-3 rounded-lg border border-border bg-background p-4">

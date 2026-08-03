@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Button, showToast } from "@repo/ui";
+import { Button, PageHeader, showToast } from "@repo/ui";
 import { usePermissionAuthorization } from "@repo/admin-access";
 import { maintenanceTicketsQueryKeys, useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
 import { maintenanceTicketService } from "../shared/services/maintenance-ticket.service";
@@ -106,9 +106,6 @@ export function MaintenanceTicketDetailPage() {
           You need View Ticket Detail and Read Ticket to open a maintenance
           request.
         </p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/maintenance">Back</Link>
-        </Button>
       </div>
     );
   }
@@ -119,15 +116,16 @@ export function MaintenanceTicketDetailPage() {
 
   if (ticketQuery.isError) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
+        <PageHeader
+          breadcrumbs={[{ label: "Maintenance" }, { label: "Request" }]}
+          title="Could not load request"
+        />
         <p className="text-sm text-destructive">
           {ticketQuery.error instanceof Error ? ticketQuery.error.message : "Could not load request."}
         </p>
         <Button type="button" variant="outline" size="sm" onClick={() => void ticketQuery.refetch()}>
           Retry
-        </Button>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/maintenance">Back to inbox</Link>
         </Button>
       </div>
     );
@@ -135,11 +133,12 @@ export function MaintenanceTicketDetailPage() {
 
   if (!ticket) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
+        <PageHeader
+          breadcrumbs={[{ label: "Maintenance" }, { label: "Request" }]}
+          title="Request not found"
+        />
         <p className="text-sm text-muted-foreground">Request not found.</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/maintenance">Back to inbox</Link>
-        </Button>
       </div>
     );
   }
@@ -266,25 +265,44 @@ export function MaintenanceTicketDetailPage() {
 
   return (
     <div className="mx-auto space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button asChild variant="ghost" size="sm" className="-ml-2">
-          <Link to="/maintenance">← Inbox</Link>
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="font-mono text-sm text-muted-foreground">
-            {ticket.ticketNumber}
-          </p>
-          <h2 className="mt-1 text-xl font-semibold">{ticket.title}</h2>
-        </div>
-        <span
-          className={`rounded-full px-2.5 py-1 text-xs font-medium ${maintenanceStatusBadgeClass(ticket.status)}`}
-        >
-          {maintenanceStatusLabel(ticket.status)}
-        </span>
-      </div>
+      <PageHeader
+        breadcrumbs={[
+          { label: "Maintenance" },
+          { label: ticket.ticketNumber },
+        ]}
+        title={
+          <span className="inline-flex flex-wrap items-center gap-3">
+            {ticket.title}
+            <span
+              className={`rounded-full px-2.5 py-1 text-xs font-medium ${maintenanceStatusBadgeClass(ticket.status)}`}
+            >
+              {maintenanceStatusLabel(ticket.status)}
+            </span>
+          </span>
+        }
+        description={`Submitted ${formatLong(ticket.submittedAt)} · ${entityLabel}`}
+        actions={
+          canUpdateStatus && label && action ? (
+            <Button
+              type="button"
+              onClick={() => {
+                if (action.kind === "propose") {
+                  setNegotiateDialogOpen(true);
+                } else if (action.kind === "approve") {
+                  setApproveDialogOpen(true);
+                } else if (action.kind === "status" && action.status === "INPROGRESS") {
+                  setStartWorkDialogOpen(true);
+                } else {
+                  setConfirmOpen(true);
+                }
+              }}
+              disabled={detailBusy}
+            >
+              {label}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {(ticket.proposedCustomerChargeThb != null ||
         ticket.status === "AWAITING_CUSTOMER_CONFIRMATION" ||
@@ -317,6 +335,76 @@ export function MaintenanceTicketDetailPage() {
           ) : null}
         </section>
       )}
+
+      <NegotiateMaintenanceChargeDialog
+        open={negotiateDialogOpen}
+        onOpenChange={(open) => {
+          setNegotiateDialogOpen(open);
+          if (!open) {
+            setApproveChargeThb("");
+            setApproveTotalJobThb("");
+          }
+        }}
+        isUpdate={ticket.status === "AWAITING_CUSTOMER_CONFIRMATION"}
+        busy={detailBusy}
+        customerChargeThb={approveChargeThb}
+        onCustomerChargeThbChange={setApproveChargeThb}
+        totalJobThb={approveTotalJobThb}
+        onTotalJobThbChange={setApproveTotalJobThb}
+        onConfirm={() => void applyNegotiateDialog()}
+      />
+      {ticket.proposedCustomerChargeThb != null ? (
+        <IssueMaintenanceInvoiceDialog
+          open={approveDialogOpen}
+          onOpenChange={setApproveDialogOpen}
+          busy={detailBusy}
+          ticketNumber={ticket.ticketNumber}
+          title={ticket.title}
+          entityLabel={entityLabel}
+          customerChargeThb={ticket.proposedCustomerChargeThb}
+          totalMaintenanceThb={ticket.proposedTotalMaintenanceThb}
+          customerConfirmedAt={ticket.customerConfirmedAt}
+          onConfirm={() => void applyApproveInvoice()}
+        />
+      ) : null}
+      <StartMaintenanceWorkDialog
+        open={startWorkDialogOpen}
+        onOpenChange={setStartWorkDialogOpen}
+        busy={detailBusy}
+        ticketNumber={ticket.ticketNumber}
+        title={ticket.title}
+        entityLabel={entityLabel}
+        invoice={maintenanceInvoiceQuery.data}
+        invoiceLoading={maintenanceInvoiceQuery.isPending}
+        onConfirm={async () => {
+          if (!action || action.kind !== "status") return;
+          setStatusActionPending(true);
+          try {
+            await setTicketStatus(ticket.id, "INPROGRESS");
+            setStartWorkDialogOpen(false);
+            showToast.success({
+              title: "Work started",
+              description: maintenanceStatusLabel("INPROGRESS"),
+            });
+          } catch (e: unknown) {
+            const msg = e instanceof Error ? e.message : "Update failed.";
+            showToast.error({ title: "Could not update status", description: msg });
+          } finally {
+            setStatusActionPending(false);
+          }
+        }}
+      />
+      <ResolveMaintenanceTicketDialog
+        open={confirmOpen && statusTransition === "RESOLVED"}
+        onOpenChange={setConfirmOpen}
+        busy={detailBusy}
+        entityType={ticket.entityType}
+        entityId={ticket.entityId}
+        entityLabel={entityLabel}
+        unitStatusBeforeMaintenance={ticket.unitStatusBeforeMaintenance}
+        linkedUnitCurrentStatus={ticket.linkedUnitCurrentStatus}
+        onConfirm={() => void applyStatusNext()}
+      />
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <h3 className="text-sm font-semibold">Target entity</h3>
@@ -358,103 +446,11 @@ export function MaintenanceTicketDetailPage() {
           <p className="mt-1 text-xs text-muted-foreground">
             Pending → negotiate (customer confirms) → approve (invoice) → doing → resolved.
           </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {label && action ? (
-              <>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    if (action.kind === "propose") {
-                      setNegotiateDialogOpen(true);
-                    } else if (action.kind === "approve") {
-                      setApproveDialogOpen(true);
-                    } else if (action.kind === "status" && action.status === "INPROGRESS") {
-                      setStartWorkDialogOpen(true);
-                    } else {
-                      setConfirmOpen(true);
-                    }
-                  }}
-                  disabled={detailBusy}
-                >
-                  {label}
-                </Button>
-
-                <NegotiateMaintenanceChargeDialog
-                  open={negotiateDialogOpen}
-                  onOpenChange={(open) => {
-                    setNegotiateDialogOpen(open);
-                    if (!open) {
-                      setApproveChargeThb("");
-                      setApproveTotalJobThb("");
-                    }
-                  }}
-                  isUpdate={ticket.status === "AWAITING_CUSTOMER_CONFIRMATION"}
-                  busy={detailBusy}
-                  customerChargeThb={approveChargeThb}
-                  onCustomerChargeThbChange={setApproveChargeThb}
-                  totalJobThb={approveTotalJobThb}
-                  onTotalJobThbChange={setApproveTotalJobThb}
-                  onConfirm={() => void applyNegotiateDialog()}
-                />
-                {ticket.proposedCustomerChargeThb != null ? (
-                  <IssueMaintenanceInvoiceDialog
-                    open={approveDialogOpen}
-                    onOpenChange={setApproveDialogOpen}
-                    busy={detailBusy}
-                    ticketNumber={ticket.ticketNumber}
-                    title={ticket.title}
-                    entityLabel={entityLabel}
-                    customerChargeThb={ticket.proposedCustomerChargeThb}
-                    totalMaintenanceThb={ticket.proposedTotalMaintenanceThb}
-                    customerConfirmedAt={ticket.customerConfirmedAt}
-                    onConfirm={() => void applyApproveInvoice()}
-                  />
-                ) : null}
-                <StartMaintenanceWorkDialog
-                  open={startWorkDialogOpen}
-                  onOpenChange={setStartWorkDialogOpen}
-                  busy={detailBusy}
-                  ticketNumber={ticket.ticketNumber}
-                  title={ticket.title}
-                  entityLabel={entityLabel}
-                  invoice={maintenanceInvoiceQuery.data}
-                  invoiceLoading={maintenanceInvoiceQuery.isPending}
-                  onConfirm={async () => {
-                    if (!action || action.kind !== "status") return;
-                    setStatusActionPending(true);
-                    try {
-                      await setTicketStatus(ticket.id, "INPROGRESS");
-                      setStartWorkDialogOpen(false);
-                      showToast.success({
-                        title: "Work started",
-                        description: maintenanceStatusLabel("INPROGRESS"),
-                      });
-                    } catch (e: unknown) {
-                      const msg = e instanceof Error ? e.message : "Update failed.";
-                      showToast.error({ title: "Could not update status", description: msg });
-                    } finally {
-                      setStatusActionPending(false);
-                    }
-                  }}
-                />
-                <ResolveMaintenanceTicketDialog
-                  open={confirmOpen && statusTransition === "RESOLVED"}
-                  onOpenChange={setConfirmOpen}
-                  busy={detailBusy}
-                  entityType={ticket.entityType}
-                  entityId={ticket.entityId}
-                  entityLabel={entityLabel}
-                  unitStatusBeforeMaintenance={ticket.unitStatusBeforeMaintenance}
-                  linkedUnitCurrentStatus={ticket.linkedUnitCurrentStatus}
-                  onConfirm={() => void applyStatusNext()}
-                />
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No further status changes.
-              </p>
-            )}
-          </div>
+          {!label || !action ? (
+            <p className="mt-4 text-sm text-muted-foreground">
+              No further status changes.
+            </p>
+          ) : null}
         </section>
       ) : null}
     </div>

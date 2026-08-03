@@ -648,7 +648,7 @@ export function AnnouncementListPage() {
       <div className="flex items-center justify-between rounded-lg border border-stone-200 bg-white p-3">
         <div className="text-xs text-stone-500">Page {page} of {totalPages} • {totalCount} total</div>
         <div className="flex items-center gap-2">
-          <Select value={String(pageSize)} onValueChange={(v) => { setPageSize(Number(v)); setPage(1); }}>
+          <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
             <SelectTrigger className="w-[90px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="10">10</SelectItem>

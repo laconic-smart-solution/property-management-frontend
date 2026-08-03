@@ -100,7 +100,10 @@ function elementOffsetInMain(element: HTMLElement, main: HTMLElement): number {
 }
 
 /** Scroll the admin shell `<main>` region to the top. */
-export function scrollAdminMainToTop(behavior: ScrollBehavior = "smooth") {
+export function scrollAdminMainToTop(
+  behavior: ScrollBehavior = "smooth",
+  durationMs: number = SCROLL_DURATION_MS,
+) {
   if (behavior === "auto" || prefersReducedMotion()) {
     activeScroll?.cancel();
     activeScroll = null;
@@ -108,7 +111,7 @@ export function scrollAdminMainToTop(behavior: ScrollBehavior = "smooth") {
     if (main) main.scrollTop = 0;
     return;
   }
-  animateAdminMainScrollTo(0);
+  animateAdminMainScrollTo(0, durationMs);
 }
 
 /**

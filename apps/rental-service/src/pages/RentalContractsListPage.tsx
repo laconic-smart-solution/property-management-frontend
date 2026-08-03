@@ -9,7 +9,7 @@ import {
   usePermissionAuthorization,
 } from "@repo/admin-access";
 import { usePagination } from "@repo/hooks";
-import { Button, ConfirmAlertModal, EmptyState, Input, showToast } from "@repo/ui";
+import { Button, ConfirmAlertModal, EmptyState, Input, showToast, TableSkeletonRows } from "@repo/ui";
 import { useQueries } from "@tanstack/react-query";
 import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
@@ -202,9 +202,7 @@ export function RentalContractsListPage() {
             Try again
           </Button>
         </div>
-      ) : listQ.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading rental contracts…</p>
-      ) : rows.length === 0 ? (
+      ) : !listQ.isLoading && rows.length === 0 ? (
         <EmptyState
           title={customerUserIdFilter.trim() ? "No matching contracts" : "No rental contracts yet"}
           description={
@@ -229,8 +227,15 @@ export function RentalContractsListPage() {
                   {canDelete ? <th className="w-14 px-3 py-2 font-medium text-right">Actions</th> : null}
                 </tr>
               </thead>
-              <tbody>
-                {rows.map((r: RentalContractDto) => {
+              <tbody aria-busy={listQ.isLoading || undefined}>
+                {listQ.isLoading ? (
+                  <TableSkeletonRows
+                    columnCount={canDelete ? 8 : 7}
+                    rowCount={Math.min(Math.max(pageSize, 5), 10)}
+                    tdClassName="px-3 py-2"
+                  />
+                ) : (
+                rows.map((r: RentalContractDto) => {
                   const cid = typeof r.customerUserId === "number" ? r.customerUserId : 0;
                   const userLabel = cid > 0 ? userNameById.get(cid) : undefined;
                   const customerQueryIdx = cid > 0 ? customerIds.indexOf(cid) : -1;
@@ -320,7 +325,8 @@ export function RentalContractsListPage() {
                       ) : null}
                     </tr>
                   );
-                })}
+                })
+                )}
               </tbody>
             </table>
           </div>

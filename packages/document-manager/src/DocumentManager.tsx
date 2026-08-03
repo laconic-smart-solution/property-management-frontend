@@ -689,7 +689,7 @@ export function DocumentManager({
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="default"
                 className="h-8 gap-1.5"
                 onClick={() => setCreateFolderDialogOpen(true)}
               >
