@@ -8,10 +8,13 @@ import {
   ChatMessageViewport,
   useChatRoomReset,
   useChatSocket,
+  useChatStore,
+  type ChatMessage,
   type ChatMessageSendPayload,
 } from "@repo/ui";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { useCustomerSupportChatMessages } from "@customer-app/shared/queries/customer-support-chat.query";
+import { customerSupportChatService } from "@customer-app/shared/services/customer-support-chat.service";
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 import { customerOrganizationDisplayName } from "@customer-app/shared/lib/customer-org-brand";
 
@@ -39,12 +42,15 @@ export function ChatThreadPage() {
 
   useChatRoomReset(roomId);
 
+  const addMessage = useChatStore((s) => s.addMessage);
+  const replaceMessage = useChatStore((s) => s.replaceMessage);
+
   const wsUrl =
     websocketServerURL.trim() && roomId
       ? buildChatWebSocketUrl(websocketServerURL, roomId)
       : null;
 
-  const { send } = useChatSocket({
+  const { send, isConnected } = useChatSocket({
     url: wsUrl,
     enabled: Boolean(roomId),
   });
@@ -54,14 +60,48 @@ export function ChatThreadPage() {
     isError: isErrorMessages,
   } = useCustomerSupportChatMessages(roomId, { enabled: Boolean(roomId) });
 
-  const sendText = (data: ChatMessageSendPayload) => {
-    send({
+  const sendText = async (data: ChatMessageSendPayload) => {
+    const tempId = -Date.now();
+    const optimisticMessage: ChatMessage = {
+      messageId: tempId,
+      message: data.message,
+      file: data.file ?? null,
+      createdAt: new Date().toISOString(),
+      status: "SENT",
+      event: null,
+      senderAuthServerUserId: session?.user.id,
+      sender: {
+        senderId: currentUserId,
+        isAdmin: false,
+        name: session?.user.name?.trim() || "You",
+        profileUrl: "",
+      },
+    };
+    addMessage(optimisticMessage);
+
+    const payload = {
       ...data,
       senderId: currentUserId,
       senderAuthServerUserId: session?.user.id,
       name: session?.user.name,
       isAdmin: false,
-    });
+    };
+
+    const sent = send(payload);
+    if (!sent || !isConnected) {
+      try {
+        const confirmed = await customerSupportChatService.sendMessage({
+          roomId,
+          senderAuthServerUserId: session?.user.id || "",
+          senderName: session?.user.name || "Customer",
+          senderRole: "CUSTOMER",
+          message: data.message,
+        });
+        replaceMessage(tempId, confirmed);
+      } catch (err) {
+        console.error("Failed to send chat message via REST fallback:", err);
+      }
+    }
   };
 
   const handleEdit = (
@@ -114,15 +154,16 @@ export function ChatThreadPage() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-hidden">
+      <div className="min-h-0 flex-1">
         <ChatMessageViewport
           roomId={roomId}
           currentUserId={currentUserId}
           currentUserAuthServerUserId={session?.user.id}
+          isViewerAdmin={false}
           historyMessages={historyMessages}
           isLoadingInitial={isLoadingMessages}
           isErrorInitial={isErrorMessages}
-          className="h-[min(560px,65vh)]"
+          className="h-full"
           onEditMessage={handleEdit}
           onDeleteMessage={handleDelete}
         />

@@ -42,8 +42,21 @@ const raw =
 /** API / app origin (no trailing slash). */
 export const baseURL = normalizeBaseUrl(raw);
 
+function defaultWebSocketUrl(httpBase: string): string {
+  const base = normalizeBaseUrl(httpBase);
+  if (!base) return "";
+  if (base.startsWith("https://")) {
+    return base.replace(/^https:\/\//, "wss://") + "/ws";
+  }
+  if (base.startsWith("http://")) {
+    return base.replace(/^http:\/\//, "ws://") + "/ws";
+  }
+  return "";
+}
+
+const rawWs = import.meta.env.VITE_WEBSOCKET_SERVER_URL;
 export const websocketServerURL =
-  import.meta.env.VITE_WEBSOCKET_SERVER_URL ?? "";
+  rawWs && rawWs.trim() ? rawWs.trim() : defaultWebSocketUrl(baseURL);
 
 /** Same as `baseURL`; prty axios uses `${prtyApiOrigin}/api/prty/v1`. */
 export const prtyApiOrigin = baseURL;

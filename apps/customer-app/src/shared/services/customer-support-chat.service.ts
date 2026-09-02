@@ -6,6 +6,7 @@ import type {
   CustomerSupportMessagePageRequest,
   CustomerSupportConversation,
   ResolveCustomerSupportRoomRequest,
+  SendCustomerSupportMessageRequest,
 } from "@customer-app/shared/types/customer-support-chat.types";
 
 function toSenderId(authId: string | null | undefined): number {
@@ -55,5 +56,14 @@ export const customerSupportChatService = {
     >("/support-chats/messages/pageable", body);
     const rows = Array.isArray(res.data.data) ? res.data.data : [];
     return rows.map(toChatMessage);
+  },
+
+  sendMessage: async (
+    body: SendCustomerSupportMessageRequest,
+  ): Promise<ChatMessage> => {
+    const res = await customerCommClient.post<
+      CommApiEnvelope<CustomerSupportMessage>
+    >("/support-chats/messages", body);
+    return toChatMessage(res.data.data);
   },
 };

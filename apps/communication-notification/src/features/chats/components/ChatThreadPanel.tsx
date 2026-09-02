@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { websocketServerURL } from "@repo/config/public-env";
 import { readSessionFromCookies } from "@repo/auth-shared";
 import { usePermissionAuthorization } from "@repo/admin-access";
@@ -8,10 +8,15 @@ import {
   ChatMessageViewport,
   useChatRoomReset,
   useChatSocket,
+  useChatStore,
+  type ChatMessage,
   type ChatMessageSendPayload,
 } from "@repo/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { COMM_PERM } from "@communication-notification/lib/comm-permission-codes";
+import { commKeys } from "@communication-notification/shared/queries/comm.query-keys";
 import { useSupportChatMessages } from "@communication-notification/shared/queries/comm-support-chat.query";
+import { commSupportChatService } from "@communication-notification/shared/services/comm-support-chat.service";
 
 function userIdToNumeric(userId: string | undefined): number {
   if (!userId) return 0;
@@ -58,14 +63,26 @@ export function ChatThreadPanel({
 
   useChatRoomReset(roomId);
 
+  const addMessage = useChatStore((s) => s.addMessage);
+  const replaceMessage = useChatStore((s) => s.replaceMessage);
+
+  const queryClient = useQueryClient();
+
   const wsUrl =
     websocketServerURL.trim() && roomId && canViewThread && !permLoading
       ? buildChatWebSocketUrl(websocketServerURL, roomId)
       : null;
 
-  const { send } = useChatSocket({
+  const onChatRoomUpdated = useCallback(() => {
+    queryClient.invalidateQueries({
+      queryKey: commKeys.supportChats.allConversations(),
+    });
+  }, [queryClient]);
+
+  const { send, isConnected } = useChatSocket({
     url: wsUrl,
     enabled: Boolean(wsUrl),
+    onChatRoomUpdated,
   });
 
   const {
@@ -78,15 +95,50 @@ export function ChatThreadPanel({
     ),
   });
 
-  const sendPayload = (dataPayload: ChatMessageSendPayload) => {
+  const sendPayload = async (dataPayload: ChatMessageSendPayload) => {
     if (!canSendMessages) return;
-    send({
+
+    const tempId = -Date.now();
+    const optimisticMessage: ChatMessage = {
+      messageId: tempId,
+      message: dataPayload.message,
+      file: dataPayload.file ?? null,
+      createdAt: new Date().toISOString(),
+      status: "SENT",
+      event: null,
+      senderAuthServerUserId: session?.user.id,
+      sender: {
+        senderId: currentUserId,
+        isAdmin: true,
+        name: session?.user.name?.trim() || "Admin",
+        profileUrl: "",
+      },
+    };
+    addMessage(optimisticMessage);
+
+    const payload = {
       ...dataPayload,
       senderId: currentUserId,
       senderAuthServerUserId: session?.user.id,
       name: session?.user.name,
       isAdmin: true,
-    });
+    };
+
+    const sent = send(payload);
+    if (!sent || !isConnected) {
+      try {
+        const confirmed = await commSupportChatService.sendMessage({
+          roomId,
+          senderAuthServerUserId: session?.user.id || "",
+          senderName: session?.user.name || "Admin",
+          senderRole: "ADMIN",
+          message: dataPayload.message,
+        });
+        replaceMessage(tempId, confirmed);
+      } catch (err) {
+        console.error("Failed to send admin chat message via REST fallback:", err);
+      }
+    }
   };
 
   const handleEdit = (
@@ -151,15 +203,16 @@ export function ChatThreadPanel({
           ) : null}
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden">
+      <div className="min-h-0 flex-1">
         <ChatMessageViewport
           roomId={roomId}
           currentUserId={currentUserId}
           currentUserAuthServerUserId={session?.user.id}
+          isViewerAdmin={true}
           historyMessages={historyMessages}
           isLoadingInitial={isLoadingMessages}
           isErrorInitial={isErrorMessages}
-          className="h-full min-h-[min(560px,65vh)]"
+          className="h-full"
           onEditMessage={canEditMessages ? handleEdit : undefined}
           onDeleteMessage={canDeleteMessages ? handleDelete : undefined}
         />

@@ -22,6 +22,7 @@ export type ChatMessageViewportProps = {
   roomId: string;
   currentUserId: number;
   currentUserAuthServerUserId?: string | null;
+  isViewerAdmin?: boolean;
   /** Server history (newest page first or mixed); replaced into the store when present. */
   historyMessages?: ChatMessage[];
   isLoadingInitial?: boolean;
@@ -38,6 +39,7 @@ export function ChatMessageViewport({
   roomId,
   currentUserId,
   currentUserAuthServerUserId,
+  isViewerAdmin,
   historyMessages,
   isLoadingInitial,
   isErrorInitial,
@@ -121,9 +123,11 @@ export function ChatMessageViewport({
   }, []);
 
   useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
     if (prevHeight.current > 0) return;
-    scrollChatToBottom(scrollRef.current, "auto");
-  }, [messages.length]);
+    scrollChatToBottom(el, "smooth");
+  }, [messages]);
 
   const { handleDelete, handleEdit } = useChatActions(
     updateMessage,
@@ -154,7 +158,7 @@ export function ChatMessageViewport({
     <div className={cn("relative h-full min-h-0", className)}>
       <div
         ref={scrollRef}
-        className="flex h-full flex-col overflow-y-auto px-4 py-2"
+        className="flex h-full flex-col overflow-y-auto px-4 pt-2 pb-6"
       >
         <div ref={loaderRef} className="flex h-10 justify-center text-xs text-muted-foreground">
           {isFetchingNextPage ? <span>Loading…</span> : null}
@@ -175,6 +179,7 @@ export function ChatMessageViewport({
                 message={msg}
                 currentUserId={currentUserId}
                 currentUserAuthServerUserId={currentUserAuthServerUserId}
+                isViewerAdmin={isViewerAdmin}
                 isShowAvatar={isShowAvatar}
                 onDelete={handleDelete}
                 onEdit={handleEdit}

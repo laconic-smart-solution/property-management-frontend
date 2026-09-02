@@ -1,5 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo } from "react";
-import { ArrowUp } from "lucide-react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { ArrowUp, LayoutGrid, Star } from "lucide-react";
 import {
   AnimatePresence,
   Tabs,
@@ -23,6 +23,8 @@ import {
 } from "@/modules";
 import { HomeModuleTabFallback } from "@/features/home/HomeModuleTabFallback";
 import { HomeModuleSummaryCard } from "@/features/home/HomeModuleSummaryCard";
+import { HomeCollapsibleSection } from "@/features/home/HomeCollapsibleSection";
+import { useFavoriteModules } from "@/features/home/useFavoriteModules";
 import {
   HOME_CARD_GRID_ENTRANCE,
   HOME_CONTENT_SECTION,
@@ -84,6 +86,20 @@ export function HomeModuleTabs() {
     [modules],
   );
   const summaries = useHomeModuleSummaries(moduleIds);
+  const { isFavorite, toggleFavorite } = useFavoriteModules();
+
+  const [isFavoritesOpen, setIsFavoritesOpen] = useState(true);
+  const [isOtherOpen, setIsOtherOpen] = useState(true);
+
+  const favoriteModules = useMemo(
+    () => modules.filter((m) => isFavorite(m.moduleId)),
+    [modules, isFavorite],
+  );
+
+  const otherModules = useMemo(
+    () => modules.filter((m) => !isFavorite(m.moduleId)),
+    [modules, isFavorite],
+  );
 
   const [moduleParam, setModuleParam] = useUrlQueryParam(HOME_MODULE_PARAM, "", {
     replace: true,
@@ -151,6 +167,89 @@ export function HomeModuleTabs() {
   const cardGridAnimate = HOME_CARD_GRID_ENTRANCE.animate;
   const motionInitial = reducedMotion ? false : "hidden";
   const motionExit = reducedMotion ? undefined : "exit";
+
+  const renderModuleCardItem = (item: ModuleNavItem, index: number, isFav: boolean) => {
+    const state = summaries[item.moduleId];
+
+    return (
+      <div key={item.moduleId} className="group/card relative flex h-full min-w-0">
+        <HomeStaggerTabsTrigger
+          value={item.moduleId}
+          custom={index}
+          variants={HOME_STAGGER_ITEM_INDEXED}
+          whileTap={
+            reducedMotion
+              ? undefined
+              : {
+                  scale: 0.985,
+                  transition: { duration: 0.08, ease: "easeOut" },
+                }
+          }
+          className={cn(
+            "h-auto w-full flex-1 items-stretch justify-stretch p-0 text-left",
+            "rounded-xl border-0 bg-transparent shadow-none",
+            "ring-offset-background focus-visible:ring-2 focus-visible:ring-ring",
+            "data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none",
+          )}
+        >
+          <HomeModuleSummaryCard
+            module={item}
+            summary={state?.summary}
+            isOptimistic={state?.isOptimistic}
+            isFetching={state?.isFetching}
+            hasFavoriteAction
+          />
+        </HomeStaggerTabsTrigger>
+
+        {/* Dedicated Star Toggle Button: Positioned on top, outside TabsTrigger with full pointer isolation */}
+        <TooltipProvider delayDuration={200}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={
+                  isFav
+                    ? `Remove ${item.label} from favorites`
+                    : `Add ${item.label} to favorites`
+                }
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                }}
+                onMouseDown={(e) => {
+                  e.stopPropagation();
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  toggleFavorite(item.moduleId);
+                }}
+                className={cn(
+                  "absolute top-3 right-3 z-20 flex size-8 items-center justify-center rounded-lg transition-all",
+                  "hover:bg-amber-500/10 active:scale-90",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500",
+                  isFav
+                    ? "text-amber-500 opacity-100"
+                    : "text-muted-foreground/35 opacity-70 group-hover/card:opacity-100 hover:text-amber-500",
+                )}
+              >
+                <Star
+                  className={cn(
+                    "size-4 transition-transform duration-150",
+                    isFav
+                      ? "fill-amber-400 text-amber-500 scale-105"
+                      : "fill-transparent hover:scale-110",
+                  )}
+                />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="text-xs">
+              {isFav ? "Remove from favorites" : "Add to favorites"}
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -227,49 +326,80 @@ export function HomeModuleTabs() {
               initial={motionInitial}
               animate="visible"
               exit={motionExit}
+              className="space-y-6"
             >
-              <HomeStaggerTabsList
-                variants={HOME_STAGGER_ORCHESTRATOR}
-                initial={cardGridInitial}
-                animate={cardGridAnimate}
-                className={cn(
-                  "grid h-auto w-full grid-cols-4 items-stretch justify-start gap-3",
-                  "rounded-none border-0 bg-transparent p-0 shadow-none",
-                )}
+              {/* Section 1: Favorite Modules (Expanded by default) */}
+              <HomeCollapsibleSection
+                id="favorite-modules"
+                title="Favorite Modules"
+                description="Your starred modules for quick access across devices"
+                icon={Star}
+                iconClassName="bg-amber-500/10 text-amber-500"
+                badgeClassName="bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold"
+                count={favoriteModules.length}
+                isOpen={isFavoritesOpen}
+                onToggle={() => setIsFavoritesOpen((prev) => !prev)}
+                emptyState={
+                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-card/40 p-8 text-center backdrop-blur-sm">
+                    <div className="flex size-10 items-center justify-center rounded-full bg-amber-500/10 text-amber-500">
+                      <Star className="size-5" />
+                    </div>
+                    <p className="mt-2.5 text-sm font-semibold text-foreground">
+                      No favorite modules yet
+                    </p>
+                    <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
+                      Click the star icon on any module in the{" "}
+                      <span className="font-medium text-foreground">Other Modules</span>{" "}
+                      section below to pin it here.
+                    </p>
+                  </div>
+                }
               >
-                {modules.map((item, index) => {
-                  const state = summaries[item.moduleId];
-                  return (
-                    <HomeStaggerTabsTrigger
-                      key={item.moduleId}
-                      value={item.moduleId}
-                      custom={index}
-                      variants={HOME_STAGGER_ITEM_INDEXED}
-                      whileTap={
-                        reducedMotion
-                          ? undefined
-                          : {
-                              scale: 0.985,
-                              transition: { duration: 0.08, ease: "easeOut" },
-                            }
-                      }
-                      className={cn(
-                        "h-auto flex-1 basis-[min(100%,16rem)] items-stretch justify-stretch p-0",
-                        "rounded-xl border-0 bg-transparent shadow-none",
-                        "ring-offset-background focus-visible:ring-2 focus-visible:ring-ring",
-                        "data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none",
-                      )}
-                    >
-                      <HomeModuleSummaryCard
-                        module={item}
-                        summary={state?.summary}
-                        isOptimistic={state?.isOptimistic}
-                        isFetching={state?.isFetching}
-                      />
-                    </HomeStaggerTabsTrigger>
-                  );
-                })}
-              </HomeStaggerTabsList>
+                <HomeStaggerTabsList
+                  variants={HOME_STAGGER_ORCHESTRATOR}
+                  initial={cardGridInitial}
+                  animate={cardGridAnimate}
+                  className={cn(
+                    "grid h-auto w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 items-stretch justify-start gap-3",
+                    "rounded-none border-0 bg-transparent p-0 shadow-none",
+                  )}
+                >
+                  {favoriteModules.map((item, index) =>
+                    renderModuleCardItem(item, index, true),
+                  )}
+                </HomeStaggerTabsList>
+              </HomeCollapsibleSection>
+
+              {/* Section 2: Other Modules (Expanded by default) */}
+              <HomeCollapsibleSection
+                id="other-modules"
+                title="Other Modules"
+                description="All other modules available in your organization"
+                icon={LayoutGrid}
+                iconClassName="bg-primary/10 text-primary"
+                count={otherModules.length}
+                isOpen={isOtherOpen}
+                onToggle={() => setIsOtherOpen((prev) => !prev)}
+                emptyState={
+                  <div className="rounded-xl border border-dashed border-border/80 bg-card/40 p-6 text-center text-xs text-muted-foreground">
+                    All assigned modules have been pinned to your Favorites.
+                  </div>
+                }
+              >
+                <HomeStaggerTabsList
+                  variants={HOME_STAGGER_ORCHESTRATOR}
+                  initial={cardGridInitial}
+                  animate={cardGridAnimate}
+                  className={cn(
+                    "grid h-auto w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 items-stretch justify-start gap-3",
+                    "rounded-none border-0 bg-transparent p-0 shadow-none",
+                  )}
+                >
+                  {otherModules.map((item, index) =>
+                    renderModuleCardItem(item, index, false),
+                  )}
+                </HomeStaggerTabsList>
+              </HomeCollapsibleSection>
             </motion.div>
           ) : activeModule ? (
             <motion.div

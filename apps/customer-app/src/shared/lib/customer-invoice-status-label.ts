@@ -8,6 +8,8 @@ export function customerInvoiceStatusLabel(
       return "Paid";
     case "PENDING":
       return "Pending";
+    case "RECORDED":
+      return "Recorded";
     case "PAYMENT_PENDING":
       return "Payment pending";
     case "CANCELLED":
@@ -32,6 +34,8 @@ export function customerInvoiceStatusBadgeClass(status: string | undefined): str
   switch (status) {
     case "PAID":
       return "bg-emerald-50 text-emerald-900 ring-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-100 dark:ring-emerald-800/60";
+    case "RECORDED":
+      return "bg-indigo-50 text-indigo-900 ring-indigo-200/80 dark:bg-indigo-950/40 dark:text-indigo-100 dark:ring-indigo-800/60";
     case "PENDING":
       return "bg-slate-50 text-slate-800 ring-slate-200/80 dark:bg-slate-950/40 dark:text-slate-100 dark:ring-slate-800/60";
     case "PAYMENT_PENDING":

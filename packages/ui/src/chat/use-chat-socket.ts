@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { normalizeSocketChatPayload } from "./socket-payload";
 import { useChatStore } from "./chat-store";
 
@@ -20,9 +20,11 @@ export function useChatSocket(options: UseChatSocketOptions) {
   const { url, enabled = true, maxRetries = DEFAULT_MAX_RETRIES, onChatRoomUpdated } =
     options;
 
-  const addMessage = useChatStore((s) => s.addMessage);
-  const checkMessage = useChatStore((s) => s.checkMessage);
-  const updateMessage = useChatStore((s) => s.updateMessage);
+  const [isConnected, setIsConnected] = useState(false);
+  const onChatRoomUpdatedRef = useRef(onChatRoomUpdated);
+  useEffect(() => {
+    onChatRoomUpdatedRef.current = onChatRoomUpdated;
+  }, [onChatRoomUpdated]);
 
   const socketRef = useRef<WebSocket | null>(null);
   const retryCountRef = useRef(0);
@@ -31,7 +33,10 @@ export function useChatSocket(options: UseChatSocketOptions) {
 
   useEffect(() => {
     const normalizedUrl = url?.trim();
-    if (!enabled || !normalizedUrl) return;
+    if (!enabled || !normalizedUrl) {
+      setIsConnected(false);
+      return;
+    }
 
     const generation = socketGenerationRef.current + 1;
     socketGenerationRef.current = generation;
@@ -60,6 +65,7 @@ export function useChatSocket(options: UseChatSocketOptions) {
       socket.onopen = () => {
         if (socketGenerationRef.current !== generation) return;
         retryCountRef.current = 0;
+        if (isMounted) setIsConnected(true);
       };
 
       socket.onmessage = (event) => {
@@ -72,25 +78,41 @@ export function useChatSocket(options: UseChatSocketOptions) {
 
         const record = parsed as Record<string, unknown>;
         if (record.event === "CHAT_ROOM_UPDATED") {
-          onChatRoomUpdated?.();
+          onChatRoomUpdatedRef.current?.();
         }
 
         const msg = normalizeSocketChatPayload(parsed);
         if (!msg) return;
+
+        onChatRoomUpdatedRef.current?.();
 
         const merged: typeof msg = {
           ...msg,
           status: (record.status as typeof msg.status) ?? msg.status ?? "SENT",
         };
 
-        if (!checkMessage(merged.messageId)) {
-          addMessage({ ...merged, status: "SENT" });
+        const store = useChatStore.getState();
+        const optimisticMatch = store.messages.find(
+          (m) =>
+            m.messageId < 0 &&
+            (m.senderAuthServerUserId === merged.senderAuthServerUserId ||
+              m.sender?.senderId === merged.sender?.senderId) &&
+            m.message === merged.message,
+        );
+
+        if (optimisticMatch) {
+          store.replaceMessage(optimisticMatch.messageId, merged);
+        } else if (!store.checkMessage(merged.messageId)) {
+          store.addMessage({ ...merged, status: merged.status ?? "SENT" });
         } else {
-          updateMessage(merged);
+          store.updateMessage(merged);
         }
       };
 
       socket.onclose = (event) => {
+        if (isMounted && socketRef.current === socket) {
+          setIsConnected(false);
+        }
         if (!isMounted) return;
         if (socketGenerationRef.current !== generation) return;
         if (socketRef.current !== socket) return;
@@ -115,23 +137,22 @@ export function useChatSocket(options: UseChatSocketOptions) {
         socketRef.current.close(1000, "Cleanup");
         socketRef.current = null;
       }
+      setIsConnected(false);
     };
-  }, [
-    url,
-    enabled,
-    maxRetries,
-    addMessage,
-    checkMessage,
-    updateMessage,
-    onChatRoomUpdated,
-  ]);
+  }, [url, enabled, maxRetries]);
 
-  const send = (data: unknown) => {
+  const send = (data: unknown): boolean => {
     const socket = socketRef.current;
     if (socket && socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(data));
+      try {
+        socket.send(JSON.stringify(data));
+        return true;
+      } catch {
+        return false;
+      }
     }
+    return false;
   };
 
-  return { send };
+  return { send, isConnected };
 }

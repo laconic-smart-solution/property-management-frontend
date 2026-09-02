@@ -16,9 +16,16 @@ export function chatMessageIsFromCurrentUser(
   message: ChatMessage,
   currentUserId: number,
   currentUserAuthServerUserId?: string | null,
+  isViewerAdmin?: boolean,
 ): boolean {
+  if (isViewerAdmin !== undefined && message.sender?.isAdmin !== undefined) {
+    return Boolean(message.sender.isAdmin) === isViewerAdmin;
+  }
   const cur = currentUserAuthServerUserId?.trim();
   const sender = message.senderAuthServerUserId?.trim();
   if (cur && sender) return normAuthId(cur) === normAuthId(sender);
-  return message.sender.senderId === currentUserId;
+  if (currentUserId > 0 && message.sender?.senderId > 0) {
+    return message.sender.senderId === currentUserId;
+  }
+  return false;
 }
