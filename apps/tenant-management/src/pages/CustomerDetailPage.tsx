@@ -10,7 +10,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui";
-import { FileText, Loader2, Mail, Pencil, Plus, ShieldCheck, Trash2, UserCog } from "lucide-react";
+import { FileText, Loader2, Mail, Pencil, Plus, Receipt, ShieldCheck, Trash2, UserCog } from "lucide-react";
 import { type MouseEvent, type ReactNode, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
@@ -23,6 +23,7 @@ import {
   useRentalContractsPageableQuery,
   type RentalContractDto,
 } from "@repo/rental-contract";
+import { CustomerInvoicesTabPanel } from "@tenant-management/features/customer/components/CustomerInvoicesTabPanel";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@tenant-management/components/ConfirmAlertDialog";
 import type { Column } from "@tenant-management/components/DataTable";
@@ -728,6 +729,9 @@ export function CustomerDetailPage() {
           <TabsTrigger value="rental-contracts" className={tabsTriggerCls}>
             Rental Contracts
           </TabsTrigger>
+          <TabsTrigger value="invoices" className={tabsTriggerCls}>
+            Invoices
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile" className="mt-6 space-y-6 focus-visible:ring-0">
@@ -958,6 +962,10 @@ export function CustomerDetailPage() {
               )}
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="invoices" className="mt-6 focus-visible:ring-0">
+          <CustomerInvoicesTabPanel customerUserId={lilyUserIdForActions} customerName={title} />
         </TabsContent>
       </Tabs>
 

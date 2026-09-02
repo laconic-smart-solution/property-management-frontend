@@ -144,3 +144,14 @@ export interface SupportMessagePageRequest {
   sortOrder?: SortOrder;
   filter?: SupportMessageFilter;
 }
+
+export interface SendSupportMessageRequest {
+  conversationId?: number;
+  roomId?: string;
+  senderAuthServerUserId: string;
+  senderName: string;
+  senderRole: SupportSenderRole;
+  message: string;
+  status?: SupportMessageStatus;
+}
+

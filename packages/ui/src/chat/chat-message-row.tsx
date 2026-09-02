@@ -107,6 +107,7 @@ export type ChatMessageRowProps = {
   message: ChatMessage;
   currentUserId: number;
   currentUserAuthServerUserId?: string | null;
+  isViewerAdmin?: boolean;
   isShowAvatar?: boolean;
   onDelete?: (messageId: number, senderId: number) => void;
   onEdit?: (messageId: number, newMessage: string, senderId: number) => void;
@@ -116,6 +117,7 @@ export function ChatMessageRow({
   message,
   currentUserId,
   currentUserAuthServerUserId,
+  isViewerAdmin,
   isShowAvatar = true,
   onDelete,
   onEdit,
@@ -124,6 +126,7 @@ export function ChatMessageRow({
     message,
     currentUserId,
     currentUserAuthServerUserId,
+    isViewerAdmin,
   );
   const status = (message.status ?? "SENT") as ChatWireMessageStatus;
   const isDeleted = status === "DELETED";
