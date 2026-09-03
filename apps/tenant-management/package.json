@@ -23,6 +23,7 @@
     "@repo/document-manager": "workspace:*",
     "@repo/hooks": "workspace:*",
     "@repo/lease-pdf": "workspace:*",
+    "@repo/rental-contract": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tanstack/react-query": "^5.96.2",
     "axios": "^1.14.0",

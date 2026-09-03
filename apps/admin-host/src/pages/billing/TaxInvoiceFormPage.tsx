@@ -97,7 +97,7 @@ import {
   TAX_INVOICE_ENTITY_TYPE_LABEL,
 } from "./tax-invoice-entity";
 import {
-  applyLockedDocumentTitles,
+  applyInvoiceSignatureDefaults,
   isReceiptDocumentTitle,
   type TaxInvoiceDocumentKind,
 } from "./tax-invoice-document-kind";
@@ -385,7 +385,7 @@ export function TaxInvoiceFormPage({
         resolvedSource?.entityType === "CUSTOMER_BOOKING"
           ? String(resolvedSource.entityId)
           : searchParams.get("bookingId"),
-      entityType: resolvedSource?.entityType ?? "CUSTOMER_BOOKING",
+      entityType: resolvedSource?.entityType,
       entityId: resolvedSource?.entityId,
       documentKind: documentKindProp,
     });
@@ -399,7 +399,7 @@ export function TaxInvoiceFormPage({
     const withOrg = orgSellerProfile
       ? mergeOrganizationSellerProfile(withBookingAddress, orgSellerProfile)
       : withBookingAddress;
-    return applyLockedDocumentTitles(withOrg, documentKindProp);
+    return applyInvoiceSignatureDefaults(withOrg, documentKindProp);
   }, [
     editDetail,
     entityContextKey,
@@ -1081,17 +1081,17 @@ export function TaxInvoiceFormPage({
         </div>
       ) : !draftIdFromUrl ? (
         <div className="rounded-lg border border-stone-200 bg-stone-50/90 px-4 py-3 text-sm text-stone-700">
-          Choose the <strong className="font-medium">entity type</strong> and{" "}
-          <strong className="font-medium">entity id</strong> in the Document
-          section, or open this page with{" "}
+          Standalone invoice — no booking or contract link is required. Fill
+          seller, customer, and line items manually. To pre-fill from a booking
+          or contract, open this page with{" "}
           <code className="rounded bg-white px-1 py-0.5 font-mono text-xs">
             ?entityType=SERVICE_OFFER&amp;entityId=…
           </code>{" "}
           or legacy{" "}
           <code className="rounded bg-white px-1 py-0.5 font-mono text-xs">
             ?bookingId=…
-          </code>{" "}
-          for a customer booking.
+          </code>
+          .
         </div>
       ) : null}
 
@@ -1407,9 +1407,9 @@ export function TaxInvoiceFormPage({
                   </AccordionTrigger>
                   <AccordionContent className="[&>div]:border-none [&>div]:px-4 [&>div]:pb-5 [&>div]:pt-1">
                     <p className="mb-6 max-w-xl text-sm text-stone-600">
-                      Titles, issue date, tax invoice number, and footer. The
-                      Lily source for this invoice comes from the link you used
-                      to open this page and cannot be changed here.
+                      Titles, issue date, tax invoice number, and footer. Linking
+                      to a booking or contract is optional when opened from
+                      Billing.
                     </p>
 
                     {/* <section
@@ -1465,11 +1465,11 @@ export function TaxInvoiceFormPage({
                         Document titles
                       </h4>
                       <p className="text-xs text-stone-500">
-                        Set automatically from this flow (
+                        Thai title follows this flow (
                         {resolvedDocumentKind === "receipt"
                           ? "invoice & receipt"
                           : "tax invoice only"}
-                        ).
+                        ). English title is editable.
                       </p>
                       <div className="flex flex-col gap-4">
                         <FormTextInput
@@ -1485,10 +1485,8 @@ export function TaxInvoiceFormPage({
                           form={form}
                           name="document.documentTitleEn"
                           label="Document title (English)"
-                          className="bg-stone-50 text-stone-800"
                           placeholder="Tax invoice"
                           required
-                          readOnly
                         />
                       </div>
                     </section>

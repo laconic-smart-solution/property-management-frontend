@@ -20,17 +20,17 @@ export function getTaxInvoiceFormDefaults(overrides?: {
     overrides?.linkedBookingReference?.trim() || "";
   const linkedBookingId = overrides?.linkedBookingId?.trim() || "";
   const documentDate = todayDmyString();
-  const entityType = overrides?.entityType ?? "CUSTOMER_BOOKING";
+  const entityType = overrides?.entityType;
   const entityId =
     overrides?.entityId != null && overrides.entityId > 0
       ? overrides.entityId
-      : 0;
+      : undefined;
   const documentKind: TaxInvoiceDocumentKind = overrides?.documentKind ?? "invoice";
   const docTitles = taxInvoiceTitlesForKind(documentKind);
 
   return {
-    entityType,
-    entityId,
+    ...(entityType != null ? { entityType } : {}),
+    ...(entityId != null ? { entityId } : {}),
     seller: {
       logoUrl: "",
       logoFile: null,
