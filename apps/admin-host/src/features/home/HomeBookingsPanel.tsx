@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo } from "react";
 import { CalendarCheck, CalendarOff, CalendarRange, DoorOpen, Users } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger, cn } from "@repo/ui";
 import { useUrlQueryParam } from "@repo/hooks";
+import { PageHeader } from "@/components/shell/PageHeader";
 import type { HomeModuleSummary } from "@/features/home/home-module-summary.types";
 import { ModulePageShell } from "@/features/home/ModulePageShell";
 import {
@@ -105,6 +106,11 @@ export function HomeBookingsPanel({
 
   return (
     <ModulePageShell summary={summary}>
+      <PageHeader
+        breadcrumbs={[{ label: "Booking & Reservation" }]}
+        title="Booking & Reservation"
+        description="Manage unit reservations, rate plans, blackout schedules, facility bookings, and customer booking requests."
+      />
       <Tabs defaultValue="features" className="w-full min-w-0 space-y-4">
         <TabsList
           className={cn(

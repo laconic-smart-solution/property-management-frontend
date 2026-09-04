@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo } from "react";
 import { Inbox, LayoutGrid } from "lucide-react";
 import { Tabs, TabsContent, cn } from "@repo/ui";
 import { useUrlQueryParam } from "@repo/hooks";
+import { PageHeader } from "@/components/shell/PageHeader";
 import type { HomeModuleSummary } from "@/features/home/home-module-summary.types";
 import { ModulePageShell } from "@/features/home/ModulePageShell";
 import {
@@ -71,6 +72,11 @@ export function HomeMaintenancePanel({
 
   return (
     <ModulePageShell summary={summary}>
+      <PageHeader
+        breadcrumbs={[{ label: "Maintenance & Service" }]}
+        title="Maintenance & Service"
+        description="Review incoming maintenance tickets, assign technicians, track progress, and inspect unit service history."
+      />
       <Tabs
         value={activeFeature}
         onValueChange={setFeatureParam}
