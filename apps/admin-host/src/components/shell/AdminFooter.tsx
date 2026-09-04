@@ -1,4 +1,4 @@
-const APP_NAME = "Ai PMS Admin";
+const APP_NAME = "HIVIC Admin";
 
 export function AdminFooter() {
   const year = new Date().getFullYear();

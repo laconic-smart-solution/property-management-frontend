@@ -12,10 +12,21 @@ function resolveTimeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
 }
 
+function defaultDateWindow() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
+  return {
+    startDate: `${y}-${m}-01`,
+    endDate: `${y}-${m}-${String(lastDay).padStart(2, "0")}`,
+  };
+}
+
 export function useBookAnalyticsDashboard(
-  startDate: string,
-  endDate: string,
-  comparePrevious: boolean,
+  startDate = defaultDateWindow().startDate,
+  endDate = defaultDateWindow().endDate,
+  comparePrevious = false,
 ) {
   const [state, setState] = useState<UseBookAnalyticsDashboardState>({
     data: null,
