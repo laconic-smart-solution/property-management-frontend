@@ -14,8 +14,8 @@ export function DashboardModuleLayout() {
     <DashboardQueryProvider>
       <div ref={headerRef} className="flex flex-col gap-5">
         <div>
-          <h1 className="mb-5 text-lg font-semibold tracking-tight text-stone-900">Dashboard</h1>
-          <div
+          <h1 className="text-lg font-semibold tracking-tight text-stone-900">Dashboard</h1>
+          {/* <div
             className={cn(
               "grid",
               tabsRevealed ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
@@ -30,7 +30,7 @@ export function DashboardModuleLayout() {
             >
               <DashboardTabs />
             </div>
-          </div>
+          </div> */}
         </div>
         <Outlet />
       </div>

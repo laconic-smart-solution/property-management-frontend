@@ -169,8 +169,14 @@ export function HomeModuleTabs({
     : undefined;
 
   useEffect(() => {
+    // `modules` is [] while module authorization is still loading (see
+    // useHomeModuleTabs above), which would otherwise make a just-loaded
+    // page look like `moduleParam` refers to a module that doesn't exist —
+    // wiping it from the URL before permissions have even resolved. Wait
+    // for loading to finish before treating the param as invalid.
+    if (isAuthLoading) return;
     if (moduleParam && !activeModuleId) setModuleParam("");
-  }, [moduleParam, activeModuleId, setModuleParam]);
+  }, [moduleParam, activeModuleId, setModuleParam, isAuthLoading]);
 
   const handleModuleChange = (next: string) => {
     if (!next || next === HOME_TABS_NONE || next === activeModuleId) return;

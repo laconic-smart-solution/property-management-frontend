@@ -16,6 +16,7 @@ import type {
   ServiceContractCreateBody,
   ServiceContractDuplicateBody,
   ServiceContractDto,
+  ServiceContractRepaymentScheduleDto,
   ServiceContractPageRequest,
   ServiceContractAdditionalFormPdfPageSize,
   ServiceContractAdditionalFormPdfPreviewBody,
@@ -264,6 +265,24 @@ export function createContractApis(options: CreateContractApisOptions = {}) {
       return normalizeServiceContractDto(
         unwrapLilyFrmData(res.data) as ServiceContractDto & Record<string, unknown>,
       );
+    },
+
+    /** Records customer sign-off and creates the contract repayment schedule exactly once. */
+    async markContractCustomerSigned(id: number): Promise<ServiceContractDto> {
+      const res = await client.post<LilyFrmEnvelope<ServiceContractDto>>(
+        `/service-contracts/${id}/customer-signed`,
+      );
+      return normalizeServiceContractDto(
+        unwrapLilyFrmData(res.data) as ServiceContractDto & Record<string, unknown>,
+      );
+    },
+
+    /** Returns repayment schedules generated for this contract. */
+    async getContractRepaymentSchedules(id: number): Promise<ServiceContractRepaymentScheduleDto[]> {
+      const res = await client.get<LilyFrmEnvelope<ServiceContractRepaymentScheduleDto[]>>(
+        `/service-contracts/${id}/repayment-schedules`,
+      );
+      return unwrapLilyFrmData(res.data) ?? [];
     },
 
     /**

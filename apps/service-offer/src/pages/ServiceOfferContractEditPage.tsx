@@ -804,28 +804,30 @@ export function ServiceOfferContractEditPage({
             ) : null}
             <ContractTermDateFields form={form} />
             {billingCycleWatch !== "CUSTOM" ? (
-              <FormTextInput
-                form={form}
-                name="invoiceDueDayOfMonth"
-                label="Payment due day (of month)"
-                type="number"
-                inputMode="numeric"
-                required
-                min={1}
-                max={31}
-                placeholder="e.g. 15"
-              />
-              <FormTextInput
-                form={form}
-                name="billingDayOfMonth"
-                label="Billing day (of month)"
-                type="number"
-                inputMode="numeric"
-                required
-                min={1}
-                max={31}
-                placeholder="e.g. 1"
-              />
+              <>
+                <FormTextInput
+                  form={form}
+                  name="invoiceDueDayOfMonth"
+                  label="Payment due day (of month)"
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min={1}
+                  max={31}
+                  placeholder="e.g. 15"
+                />
+                <FormTextInput
+                  form={form}
+                  name="billingDayOfMonth"
+                  label="Billing day (of month)"
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min={1}
+                  max={31}
+                  placeholder="e.g. 1"
+                />
+              </>
             ) : (
               <p className="text-muted-foreground text-sm sm:col-span-2">
                 Custom billing uses payment milestones instead of a fixed day of the month.

@@ -1,4 +1,5 @@
 import type { DashboardDateRange } from "@dashboard/shared/lib/dashboard-date-range";
+import { ALL_CUSTOMERS_VALUE, DASHBOARD_CUSTOMERS_MOCK } from "@dashboard/shared/lib/dashboard-customers.mock";
 import {
   scaleCount,
   scaleFactorForRange,
@@ -15,9 +16,18 @@ import type {
  * response contract so swapping to the real calls in `dashboard.service.ts`
  * is a one-line change once the backend ships them. These baseline numbers
  * represent a "Monthly" window — cards and charts both scale/bucket to the
- * selected from/to range so the filter visibly does something before real
- * backend filtering exists.
+ * selected from/to range and customer so both filters visibly do something
+ * before real backend filtering exists.
  */
+
+const CUSTOMER_SHARE = [0.38, 0.27, 0.22, 0.13];
+
+function scaleFactorForCustomer(customerId: string): number {
+  if (customerId === ALL_CUSTOMERS_VALUE) return 1;
+  const index = DASHBOARD_CUSTOMERS_MOCK.findIndex((customer) => customer.id === customerId);
+  return CUSTOMER_SHARE[index] ?? 0.2;
+}
+
 const BASE_DASHBOARD_CARDS: DashboardCard[] = [
   // Booking
   { permission: { code: "dashboard.booking_total", name: "Total bookings" }, count: 128 },
@@ -85,13 +95,13 @@ const BASE_DASHBOARD_CHARTS: {
     pattern: [1, 2, 0, 3, 1, 4],
   },
   {
-    permission: { code: "dashboard.service_status_breakdown", name: "Service offers by status" },
+    permission: { code: "dashboard.rental_status_breakdown", name: "Rental contracts by status" },
     kind: "breakdown",
-    monthlyTotal: 23,
+    monthlyTotal: 64,
     pattern: [],
     breakdown: [
-      { label: "Active", value: 19 },
-      { label: "Inactive", value: 4 },
+      { label: "Active", value: 51 },
+      { label: "Inactive", value: 13 },
     ],
   },
   {
@@ -114,21 +124,28 @@ const BASE_DASHBOARD_CHARTS: {
   },
 ];
 
-export function getMockDashboardCards(range: DashboardDateRange): DashboardCard[] {
-  const factor = scaleFactorForRange(range);
+export function getMockDashboardCards(
+  range: DashboardDateRange,
+  customerId: string = ALL_CUSTOMERS_VALUE,
+): DashboardCard[] {
+  const factor = scaleFactorForRange(range) * scaleFactorForCustomer(customerId);
   return BASE_DASHBOARD_CARDS.map((card) => ({
     ...card,
     count: scaleCount(card.count, factor),
   }));
 }
 
-export function getMockDashboardCharts(range: DashboardDateRange): DashboardChart[] {
-  const factor = scaleFactorForRange(range);
+export function getMockDashboardCharts(
+  range: DashboardDateRange,
+  customerId: string = ALL_CUSTOMERS_VALUE,
+): DashboardChart[] {
+  const customerFactor = scaleFactorForCustomer(customerId);
+  const factor = scaleFactorForRange(range) * customerFactor;
   return BASE_DASHBOARD_CHARTS.map((chart) => {
     if (chart.kind === "series") {
       return {
         permission: chart.permission,
-        series: seriesForRange(range, chart.pattern, chart.monthlyTotal),
+        series: seriesForRange(range, chart.pattern, chart.monthlyTotal * customerFactor),
       };
     }
     return {
