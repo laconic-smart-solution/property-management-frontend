@@ -21,6 +21,7 @@
     "@repo/config": "workspace:*",
     "@repo/contract": "workspace:*",
     "@repo/contract-agreement": "workspace:*",
+    "@repo/dashboard": "workspace:*",
     "@repo/document-manager": "workspace:*",
     "@repo/lease-pdf": "workspace:*",
     "@repo/maintenance-service": "workspace:*",

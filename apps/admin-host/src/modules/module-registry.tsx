@@ -9,6 +9,7 @@ import {
   FileText,
   KeyRound,
   Landmark,
+  LayoutDashboard,
   MessageSquare,
   Package,
   Shield,
@@ -23,6 +24,7 @@ import { Button, RouteErrorFallback } from "@repo/ui";
 import { analyticsReportingRoutes } from "@repo/analytics-reporting";
 import { bookingReservationRoutes } from "@repo/booking-reservation";
 import { contractAgreementRoutes, holdingDepositAgreementRoutes } from "@repo/contract-agreement";
+import { dashboardRoutes } from "@repo/dashboard";
 import { rentalServiceRoutes } from "@repo/rental-service";
 import { communicationNotificationRoutes } from "@repo/communication-notification";
 import { maintenanceServiceRoutes } from "@repo/maintenance-service";
@@ -74,6 +76,13 @@ const PLACEHOLDER_ROUTES: Array<{
 ];
 
 export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
+  {
+    moduleId: ModuleId.Dashboard,
+    to: "/dashboard",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+    section: "main",
+  },
   // Keep analytics first in sidebar as requested.
   {
     moduleId: ModuleId.Analytics,
@@ -186,7 +195,10 @@ export function isModuleAllowed(
   allowed: ReadonlySet<string>,
   moduleId: ModuleId,
 ): boolean {
-  return moduleId === ModuleId.Core || allowed.has(moduleId);
+  // Dashboard has no backend RBAC module ID yet (not in organization-module-nav's
+  // catalog), so treat it as always-on like Core until the backend assigns one.
+  if (moduleId === ModuleId.Core || moduleId === ModuleId.Dashboard) return true;
+  return allowed.has(moduleId);
 }
 
 function isAllowed(allowed: ReadonlySet<string>, moduleId: ModuleId): boolean {
@@ -227,6 +239,9 @@ export function createAdminRouteObjects(
     }
   }
 
+  if (isAllowed(allowed, ModuleId.Dashboard)) {
+    children.push(dashboardRoutes);
+  }
   if (isAllowed(allowed, ModuleId.PropertyManagement)) {
     children.push(propertyManagementRoutes);
   }
