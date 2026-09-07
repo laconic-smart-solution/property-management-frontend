@@ -162,7 +162,10 @@ function toUpdateContractBody(
     contractEndDate: v.contractEndDate,
     contractTermMonths: v.contractTermMonths,
     ...(v.billingCycle !== "CUSTOM"
-      ? { invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth) }
+      ? {
+          invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth),
+          billingDayOfMonth: Number(v.billingDayOfMonth),
+        }
       : {}),
     renew: v.renew,
     billingCycle: v.billingCycle,
@@ -236,6 +239,7 @@ export function ServiceOfferContractEditPage({
       contractTermMonths: 12,
       contractEndDate: "",
       invoiceDueDayOfMonth: 1,
+      billingDayOfMonth: 1,
       renew: true,
       billingCycle: "MONTHLY",
       cancellationNoticePeriod: 30,
@@ -487,6 +491,7 @@ export function ServiceOfferContractEditPage({
         contractQ.data.invoiceDueDayOfMonth ??
         dayFromLegacyInvoiceDueDate(contractQ.data.invoiceDueDate) ??
         1,
+      billingDayOfMonth: contractQ.data.billingDayOfMonth ?? 1,
       renew: Boolean(contractQ.data.renew),
       billingCycle: (contractQ.data.billingCycle as ServiceContractBaseFormValues["billingCycle"]) ?? "MONTHLY",
       cancellationNoticePeriod: contractQ.data.cancellationNoticePeriod ?? 0,
@@ -809,6 +814,17 @@ export function ServiceOfferContractEditPage({
                 min={1}
                 max={31}
                 placeholder="e.g. 15"
+              />
+              <FormTextInput
+                form={form}
+                name="billingDayOfMonth"
+                label="Billing day (of month)"
+                type="number"
+                inputMode="numeric"
+                required
+                min={1}
+                max={31}
+                placeholder="e.g. 1"
               />
             ) : (
               <p className="text-muted-foreground text-sm sm:col-span-2">

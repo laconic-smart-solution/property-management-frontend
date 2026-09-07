@@ -68,6 +68,7 @@ const STEP1_FIELD_NAMES: (keyof ServiceContractBaseFormValues)[] = [
   "contractTermMonths",
   "contractEndDate",
   "invoiceDueDayOfMonth",
+  "billingDayOfMonth",
   "cancellationNoticePeriod",
   "agreedPaymentAmountThb",
   "securityDepositThb",
@@ -95,7 +96,10 @@ function toCreateContractBody(
     contractEndDate: v.contractEndDate,
     contractTermMonths: v.contractTermMonths,
     ...(v.billingCycle !== "CUSTOM"
-      ? { invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth) }
+      ? {
+          invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth),
+          billingDayOfMonth: Number(v.billingDayOfMonth),
+        }
       : {}),
     renew: v.renew,
     billingCycle: v.billingCycle,
@@ -235,6 +239,7 @@ export function ContractCreatePage({
       contractTermMonths: 12,
       contractEndDate: "",
       invoiceDueDayOfMonth: 1,
+      billingDayOfMonth: 1,
       renew: true,
       billingCycle: "MONTHLY",
       cancellationNoticePeriod: 30,
@@ -729,6 +734,17 @@ export function ContractCreatePage({
                 min={1}
                 max={31}
                 placeholder="e.g. 15"
+              />
+              <FormTextInput
+                form={form}
+                name="billingDayOfMonth"
+                label="Billing day (of month)"
+                type="number"
+                inputMode="numeric"
+                required
+                min={1}
+                max={31}
+                placeholder="e.g. 1"
               />
             ) : (
               <p className="text-muted-foreground text-sm sm:col-span-2">

@@ -134,6 +134,8 @@ export type ServiceContractDto = {
   contractTermMonths?: number | null;
   /** Day of month (1-31) for recurring billing; primary field when set. */
   invoiceDueDayOfMonth?: number | null;
+  /** Day of month (1-31) on which the recurring invoice is billed. */
+  billingDayOfMonth?: number | null;
   /** Legacy absolute due date; server may return null after migrate. */
   invoiceDueDate?: string | null;
   renew: boolean;
@@ -196,6 +198,8 @@ export type ServiceContractCreateBody = {
   contractTermMonths?: number | null;
   /** Day of month (1-31) for recurring billing; primary field when set. */
   invoiceDueDayOfMonth?: number | null;
+  /** Day of month (1-31) on which the recurring invoice is billed. */
+  billingDayOfMonth?: number | null;
   /** Legacy absolute due date; server may return null after migrate. */
   invoiceDueDate?: string | null;
   renew: boolean;
