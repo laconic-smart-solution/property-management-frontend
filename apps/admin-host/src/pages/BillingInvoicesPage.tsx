@@ -55,6 +55,7 @@ import {
   Eye,
   FilePlus2,
   FileText,
+  History,
   MoreVertical,
   Pencil,
   Plus,
@@ -64,6 +65,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { TaxInvoicePayDialog } from "@/pages/billing/TaxInvoicePayDialog";
+import { TaxInvoiceTransactionsDialog } from "@/pages/billing/TaxInvoiceTransactionsDialog";
 import { ContractDetailDialog } from "@repo/contract-agreement";
 
 function statusBadgeClass(status: string | null | undefined) {
@@ -175,6 +177,8 @@ export function BillingInvoicesPage() {
     useState<TaxInvoiceStatusValue>("PENDING");
   const [approveRow, setApproveRow] = useState<TaxInvoiceListItem | null>(null);
   const [paymentTargetRow, setPaymentTargetRow] =
+    useState<TaxInvoiceListItem | null>(null);
+  const [transactionHistoryRow, setTransactionHistoryRow] =
     useState<TaxInvoiceListItem | null>(null);
   const [sourceFilter, setSourceFilter] = useState<
     "all" | TaxInvoiceEntityType
@@ -706,6 +710,13 @@ export function BillingInvoicesPage() {
                           Pay
                         </DropdownMenuItem>
                       ) : null}
+                      <DropdownMenuItem
+                        onSelect={() => setTransactionHistoryRow(row)}
+                        disabled={savingId === row.id}
+                      >
+                        <History className="size-4 text-indigo-600 dark:text-indigo-400" />
+                        View transaction history
+                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => openStatusModal(row)}>
                         <RefreshCw className="size-4" />
                         Change status
@@ -1118,6 +1129,16 @@ export function BillingInvoicesPage() {
         onSuccess={() => {
           void loadInvoices({ silent: true });
         }}
+      />
+
+      <TaxInvoiceTransactionsDialog
+        open={transactionHistoryRow != null}
+        onOpenChange={(open) => {
+          if (!open) setTransactionHistoryRow(null);
+        }}
+        invoiceId={transactionHistoryRow?.id ?? null}
+        invoiceNumber={transactionHistoryRow?.taxInvoiceNumber}
+        customerName={transactionHistoryRow?.customerName}
       />
 
       {selectedContractId != null ? (
