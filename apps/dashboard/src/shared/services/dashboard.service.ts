@@ -10,8 +10,7 @@ import type {
 
 // NOTE: backend hasn't built `GET /api/v1/dashboard/cards` / `/charts` yet, so
 // these serve mock data for now (see dashboard.mock.ts). Cards and charts both
-// honor `from`/`to`; `customerId` is threaded through the query layer/UI but
-// the mock ignores it. `dashboard-client.ts` already has the authenticated
+// honor `from`/`to` and `customerId`; `dashboard-client.ts` already has the authenticated
 // axios instance ready — once the endpoints exist, swap each body below for
 // the commented-out call and delete the mock import.
 
@@ -26,7 +25,7 @@ export async function getDashboardCards(
   //   throw new Error(payload.message || "Failed to load dashboard cards");
   // }
   // return payload.data;
-  return getMockDashboardCards(filters.range);
+  return getMockDashboardCards(filters.range, filters.customerId);
 }
 
 export async function getDashboardCharts(
@@ -40,5 +39,5 @@ export async function getDashboardCharts(
   //   throw new Error(payload.message || "Failed to load dashboard charts");
   // }
   // return payload.data;
-  return getMockDashboardCharts(filters.range);
+  return getMockDashboardCharts(filters.range, filters.customerId);
 }
