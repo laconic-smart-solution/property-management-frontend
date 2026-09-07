@@ -17,6 +17,12 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PageHeader } from "@rental-service/components/PageHeader";
 import { cn } from "@rental-service/lib/cn";
+import {
+  rentalContractLifecycleBadgeClass,
+  rentalContractLifecycleDotClass,
+  rentalContractLifecycleLabel,
+  rentalContractLifecycleStatus,
+} from "@rental-service/lib/rental-contract-lifecycle";
 import { getLilyUserById } from "@rental-service/shared/api/lily-users-api";
 import type { LilyUserDto } from "@rental-service/shared/types/lily-user.types";
 import {
@@ -24,6 +30,14 @@ import {
   rentalContractDetailPath,
   tenantCustomerDetailPath,
 } from "@rental-service/shared/lib/admin-shell-paths";
+
+/**
+ * The pageable endpoint has no status filter (contracts have no backend
+ * status field), so an active status filter fetches a large batch and
+ * filters/paginates it client-side instead of trusting server paging.
+ */
+const STATUS_FILTER_FETCH_SIZE = 500;
+type LifecycleFilter = "ALL" | "ACTIVE" | "EXPIRING_SOON";
 
 const thbFormat = new Intl.NumberFormat("en-TH", {
   style: "currency",
@@ -86,6 +100,7 @@ export function RentalContractsListPage() {
   });
 
   const [customerUserIdFilter, setCustomerUserIdFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<LifecycleFilter>("ALL");
   const [pendingDeleteRow, setPendingDeleteRow] = useState<RentalContractDto | null>(null);
 
   const filter = useMemo(() => {
@@ -96,15 +111,17 @@ export function RentalContractsListPage() {
     return { customerUserId: id };
   }, [customerUserIdFilter]);
 
+  const isStatusFiltering = statusFilter !== "ALL";
+
   const pageRequest = useMemo(
     () => ({
-      pageNumber: page,
-      pageSize,
+      pageNumber: isStatusFiltering ? 1 : page,
+      pageSize: isStatusFiltering ? STATUS_FILTER_FETCH_SIZE : pageSize,
       sortBy: "updatedAt",
       sortOrder: "DESC" as const,
       filter,
     }),
-    [page, pageSize, filter],
+    [isStatusFiltering, page, pageSize, filter],
   );
 
   const apis = useMemo(() => createRentalContractApis(), []);
@@ -113,19 +130,35 @@ export function RentalContractsListPage() {
 
   const rows = listQ.data?.items ?? [];
   const meta = listQ.data?.meta;
-  const totalPages = Math.max(1, Number(meta?.totalPages ?? 1));
-  const totalCount = Number(meta?.totalElements ?? rows.length);
-  const listReady = listQ.isSuccess && rows.length > 0;
+
+  const statusFilteredRows = useMemo(() => {
+    if (!isStatusFiltering) return rows;
+    return rows.filter((r) => {
+      const status = rentalContractLifecycleStatus(r);
+      return statusFilter === "ACTIVE" ? status === "active" : status === "expiring_soon";
+    });
+  }, [rows, isStatusFiltering, statusFilter]);
+
+  const totalPages = isStatusFiltering
+    ? Math.max(1, Math.ceil(statusFilteredRows.length / pageSize))
+    : Math.max(1, Number(meta?.totalPages ?? 1));
+  const totalCount = isStatusFiltering
+    ? statusFilteredRows.length
+    : Number(meta?.totalElements ?? rows.length);
+  const displayRows = isStatusFiltering
+    ? statusFilteredRows.slice((page - 1) * pageSize, page * pageSize)
+    : rows;
+  const listReady = listQ.isSuccess && displayRows.length > 0;
 
   const customerIds = useMemo(() => {
     const s = new Set<number>();
-    for (const r of rows) {
+    for (const r of displayRows) {
       if (typeof r.customerUserId === "number" && r.customerUserId > 0) {
         s.add(r.customerUserId);
       }
     }
     return [...s];
-  }, [rows]);
+  }, [displayRows]);
 
   const userQueries = useQueries({
     queries: customerIds.map((id) => ({
@@ -156,7 +189,7 @@ export function RentalContractsListPage() {
             <Button
               type="button"
               className="gap-2"
-              onClick={() => navigate("new", { relative: "path" })}
+              onClick={() => navigate("/rental-service/new")}
             >
               <Plus className="size-4" />
               New rental contract
@@ -182,6 +215,24 @@ export function RentalContractsListPage() {
             className="font-mono"
           />
         </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="rs-status-filter" className="mb-1 block text-sm text-muted-foreground">
+            Status
+          </label>
+          <select
+            id="rs-status-filter"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as LifecycleFilter);
+              setPage(1);
+            }}
+            className="h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm sm:w-[160px]"
+          >
+            <option value="ALL">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="EXPIRING_SOON">Expiring soon</option>
+          </select>
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -202,13 +253,21 @@ export function RentalContractsListPage() {
             Try again
           </Button>
         </div>
-      ) : !listQ.isLoading && rows.length === 0 ? (
+      ) : !listQ.isLoading && displayRows.length === 0 ? (
         <EmptyState
-          title={customerUserIdFilter.trim() ? "No matching contracts" : "No rental contracts yet"}
+          title={
+            isStatusFiltering
+              ? "No matching contracts"
+              : customerUserIdFilter.trim()
+                ? "No matching contracts"
+                : "No rental contracts yet"
+          }
           description={
-            customerUserIdFilter.trim()
-              ? "Try clearing the customer user filter or use a different id."
-              : "Create a rental contract or adjust org access if the list should show data."
+            isStatusFiltering
+              ? "Try a different status filter."
+              : customerUserIdFilter.trim()
+                ? "Try clearing the customer user filter or use a different id."
+                : "Create a rental contract or adjust org access if the list should show data."
           }
         />
       ) : (
@@ -221,6 +280,7 @@ export function RentalContractsListPage() {
                   <th className="px-3 py-2 font-medium">Customer</th>
                   <th className="px-3 py-2 font-medium">Entity</th>
                   <th className="px-3 py-2 font-medium">Period</th>
+                  <th className="px-3 py-2 font-medium">Status</th>
                   <th className="px-3 py-2 font-medium">Billing</th>
                   <th className="px-3 py-2 font-medium text-right">Rent (THB)</th>
                   <th className="px-3 py-2 font-medium">Updated</th>
@@ -230,12 +290,12 @@ export function RentalContractsListPage() {
               <tbody aria-busy={listQ.isLoading || undefined}>
                 {listQ.isLoading ? (
                   <TableSkeletonRows
-                    columnCount={canDelete ? 8 : 7}
+                    columnCount={canDelete ? 9 : 8}
                     rowCount={Math.min(Math.max(pageSize, 5), 10)}
                     tdClassName="px-3 py-2"
                   />
                 ) : (
-                rows.map((r: RentalContractDto) => {
+                displayRows.map((r: RentalContractDto) => {
                   const cid = typeof r.customerUserId === "number" ? r.customerUserId : 0;
                   const userLabel = cid > 0 ? userNameById.get(cid) : undefined;
                   const customerQueryIdx = cid > 0 ? customerIds.indexOf(cid) : -1;
@@ -299,6 +359,22 @@ export function RentalContractsListPage() {
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
                         {formatDate(r.contractStartDate)} → {formatDate(r.contractEndDate)}
+                      </td>
+                      <td className="px-3 py-2">
+                        {(() => {
+                          const status = rentalContractLifecycleStatus(r);
+                          return (
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
+                                rentalContractLifecycleBadgeClass(status),
+                              )}
+                            >
+                              <span className={cn("size-1.5 rounded-full", rentalContractLifecycleDotClass(status))} />
+                              {rentalContractLifecycleLabel(status)}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="px-3 py-2 text-xs">{r.billingCycle}</td>
                       <td className="whitespace-nowrap px-3 py-2 text-right text-xs tabular-nums">

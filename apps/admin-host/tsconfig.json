@@ -5,6 +5,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@analytics-reporting/*": ["../analytics-reporting/src/*"],
+      "@dashboard/*": ["../dashboard/src/*"],
       "@property-management/*": ["../property-management/src/*"],
       "@tenant-management/*": ["../tenant-management/src/*"],
       "@booking-reservation/*": ["../booking-reservation/src/*"],
