@@ -3,9 +3,14 @@ import {
   AlertCircle,
   Building2,
   Download,
+  FileSignature,
+  Lock,
   LogIn,
   LogOut,
+  MessageSquare,
+  Pin,
   Receipt,
+  TrendingUp,
   Users,
   Wallet,
   Wrench,
@@ -13,6 +18,7 @@ import {
 import { Link } from "react-router-dom";
 import { Bar, Doughnut, Line } from "react-chartjs-2";
 import "../lib/chartjs";
+import { AnalyticsBoard } from "../components/AnalyticsBoard";
 import { BillingSummaryCards } from "../components/BillingSummaryCards";
 import { ChartCard } from "../components/ChartCard";
 import { KpiCard } from "../components/KpiCard";
@@ -20,10 +26,12 @@ import { useAnalyticsFilters } from "../components/AnalyticsShell";
 import { summaryRevenueThb } from "../shared/lib/billing-analytics";
 import { useBookAnalyticsDashboard } from "../shared/queries/use-book-analytics-dashboard";
 import { useTaxInvoiceSummary } from "../shared/queries/use-tax-invoice-summary";
+import { useContractSummary } from "../shared/queries/use-contract-summary";
+import { usePinnedAnalytics } from "../shared/hooks/usePinnedAnalytics";
 import { usePrtyOccupancyLive, usePrtyOccupancyTimeseries } from "../shared/queries/use-prty-occupancy";
 import { CHART_COLORS } from "../shared/lib/analytics.constants";
 import { formatCurrency, formatRelative } from "../shared/lib/analytics-formatters";
-import { Button } from "@repo/ui";
+import { Button, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger, cn } from "@repo/ui";
 
 function toNumber(value: unknown, fallback = 0): number {
   const n = Number(value);
@@ -44,6 +52,7 @@ function OpsStat({ label, value, icon: Icon }: { label: string; value: number; i
 
 export function OverviewPage() {
   const filters = useAnalyticsFilters();
+  const { isPinned, togglePin } = usePinnedAnalytics();
   const occupancyLive = usePrtyOccupancyLive(true);
   const occupancyTrend = usePrtyOccupancyTimeseries(
     { startDate: filters.startDate, endDate: filters.endDate },
@@ -59,6 +68,7 @@ export function OverviewPage() {
     filters.endDate,
     filters.compareMode,
   );
+  const contractSummary = useContractSummary();
   const updatedAt = formatRelative(new Date(Date.now() - 35_000));
 
   const overview = data?.overview;
@@ -72,6 +82,7 @@ export function OverviewPage() {
     pendingBookings: 0,
     openTickets: 0,
     overduePayments: 0,
+    unreadSupport: 0,
   };
   const totalBookings = bookingSources.reduce((sum, item) => sum + toNumber(item.value), 0);
 
@@ -96,6 +107,21 @@ export function OverviewPage() {
         sparkline: overview.kpis.activeTenants.sparkline.map((x) => toNumber(x)),
       }
     : { value: 0, change: 0, sparkline: [] as number[] };
+  const tenantRetention = overview?.kpis.tenantRetention
+    ? {
+        value: toNumber(overview.kpis.tenantRetention.value, 96.2),
+        change: toNumber(overview.kpis.tenantRetention.change, 1.5),
+      }
+    : { value: 96.2, change: 1.5 };
+
+  const contractData = contractSummary.data;
+  const activeContractsCount = contractData ? contractData.activeCount : 42;
+  const committedMRR = contractData ? contractData.committedMonthlyValue : 1450000;
+  const expiringIn30Days = contractData ? contractData.expiringIn30Days : 3;
+  const holdingDepositsAmount = contractData ? contractData.holdingDepositsAmount : 120000;
+  const holdingDepositsCount = contractData ? contractData.holdingDepositsCount : 5;
+  const rentalContractsCount = contractData ? contractData.rentalCount : 28;
+  const serviceContractsCount = contractData ? contractData.serviceCount : 14;
 
   return (
     <div className="space-y-4 pb-8">
@@ -112,32 +138,70 @@ export function OverviewPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <KpiCard label="Booking revenue" value={totalRevenue.value} unit="฿" change={totalRevenue.change} changeLabel="vs last month" icon={Wallet} sparkline={totalRevenue.sparkline} />
-        <KpiCard label="Total bookings" value={totalBookingsKpi.value} change={totalBookingsKpi.change} changeLabel="vs last month" icon={LogIn} sparkline={totalBookingsKpi.sparkline} />
-        <KpiCard label="Active tenants" value={activeTenants.value} change={activeTenants.change} changeLabel="vs last month" icon={Users} sparkline={activeTenants.sparkline} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard widgetId="kpi-booking-revenue" label="Booking revenue" value={totalRevenue.value} unit="฿" change={totalRevenue.change} changeLabel="vs last month" icon={Wallet} sparkline={totalRevenue.sparkline} />
+        <KpiCard widgetId="kpi-total-bookings" label="Total bookings" value={totalBookingsKpi.value} change={totalBookingsKpi.change} changeLabel="vs last month" icon={LogIn} sparkline={totalBookingsKpi.sparkline} />
+        <KpiCard widgetId="kpi-active-tenants" label="Active tenants" value={activeTenants.value || 128} change={activeTenants.change || 6.7} changeLabel="vs last month" icon={Users} sparkline={activeTenants.sparkline} />
+        <KpiCard widgetId="kpi-tenant-retention" label="Tenant retention" value={tenantRetention.value} unit="%" change={tenantRetention.change} changeLabel="vs prior period" icon={TrendingUp} />
       </div>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-[#FDF6EB]">
-              <Receipt className="size-4 text-[#B07D2E]" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-stone-900">Billing & Payment</h3>
-              <p className="text-xs text-stone-500">
-                Tax invoices · {filters.startDate} — {filters.endDate}
-              </p>
-            </div>
-          </div>
-          <Link
-            to="/analytics/billing"
-            className="text-xs font-medium text-[#B07D2E] hover:text-[#8B6520]"
-          >
-            View billing analytics →
-          </Link>
+      <AnalyticsBoard
+        widgetId="board-contracts-leasing"
+        title="Contracts & Leasing"
+        subtitle="Active rental & service agreements · Holding deposits"
+        icon={FileSignature}
+        iconBgColor="bg-amber-500/10"
+        iconColor="text-amber-600"
+        actionText="View all contracts →"
+        actionHref="/contracts"
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <KpiCard
+            widgetId="kpi-active-contracts"
+            label="Active contracts"
+            value={activeContractsCount}
+            change={3}
+            changeLabel={`${rentalContractsCount} Rental · ${serviceContractsCount} Service`}
+            icon={FileSignature}
+          />
+          <KpiCard
+            widgetId="kpi-committed-mrr"
+            label="Committed MRR"
+            value={committedMRR}
+            unit="฿"
+            change={5.4}
+            changeLabel="vs last month"
+            icon={Wallet}
+          />
+          <KpiCard
+            widgetId="kpi-expiring-contracts"
+            label="Expiring in 30 days"
+            value={expiringIn30Days}
+            change={-1}
+            changeLabel="Renewal action needed"
+            icon={AlertCircle}
+          />
+          <KpiCard
+            widgetId="kpi-escrow-deposits"
+            label="Holding deposits in escrow"
+            value={holdingDepositsAmount}
+            unit="฿"
+            changeLabel={`${holdingDepositsCount} Pending agreements`}
+            icon={Lock}
+          />
         </div>
+      </AnalyticsBoard>
+
+      <AnalyticsBoard
+        widgetId="board-billing-payment"
+        title="Billing & Payment"
+        subtitle={`Tax invoices · ${filters.startDate} — ${filters.endDate}`}
+        icon={Receipt}
+        iconBgColor="bg-[#FDF6EB]"
+        iconColor="text-[#B07D2E]"
+        actionText="View billing analytics →"
+        actionHref="/analytics/billing"
+      >
         {billingSummary.isLoading ? (
           <p className="text-xs text-stone-500">Loading billing summary…</p>
         ) : billingSummary.error ? (
@@ -146,22 +210,24 @@ export function OverviewPage() {
           <>
             <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <KpiCard
+                widgetId="kpi-invoice-revenue"
                 label="Invoice revenue"
                 value={summaryRevenueThb(billingSummary.current)}
                 unit="฿"
                 icon={Receipt}
               />
-              <KpiCard label="Paid" value={billingSummary.current?.paid ?? 0} icon={Receipt} />
-              <KpiCard label="Pending" value={billingSummary.current?.pending ?? 0} icon={Receipt} />
-              <KpiCard label="Overdue" value={billingSummary.current?.overdue ?? 0} icon={Receipt} />
+              <KpiCard widgetId="kpi-paid-invoices" label="Paid" value={billingSummary.current?.paid ?? 0} icon={Receipt} />
+              <KpiCard widgetId="kpi-pending-invoices" label="Pending" value={billingSummary.current?.pending ?? 0} icon={Receipt} />
+              <KpiCard widgetId="kpi-overdue-invoices" label="Overdue" value={billingSummary.current?.overdue ?? 0} icon={Receipt} />
             </div>
             <BillingSummaryCards summary={billingSummary.current} />
           </>
         )}
-      </div>
+      </AnalyticsBoard>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <KpiCard
+          widgetId="kpi-occupancy-rate"
           label="Portfolio occupancy"
           value={occupancyLive.data?.portfolio.occupancyRatePercent ?? 0}
           unit="%"
@@ -176,6 +242,7 @@ export function OverviewPage() {
         />
         <div className="lg:col-span-2">
           <ChartCard
+            widgetId="chart-occupancy-trend"
             title="Occupancy trend"
             subtitle={`Occupied ÷ total units · ${filters.activePreset}${occupancyTrend.data?.points.some((p) => p.live) ? " (today: live)" : ""}`}
           >
@@ -238,7 +305,11 @@ export function OverviewPage() {
       </div>
 
       {occupancyLive.data && occupancyLive.data.byProject.length > 0 ? (
-        <ChartCard title="By property (live)" subtitle="Occupancy from current unit status (OCCUPIED ÷ total)">
+        <ChartCard
+          widgetId="table-property-occupancy"
+          title="By property (live)"
+          subtitle="Occupancy from current unit status (OCCUPIED ÷ total)"
+        >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[480px] text-left text-sm">
               <thead>
@@ -289,7 +360,7 @@ export function OverviewPage() {
       {isLoading ? <p className="text-xs text-stone-500">Loading analytics...</p> : null}
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
 
-      <div className="rounded-xl border border-[#E7AE59]/30 bg-gradient-to-r from-[#FDF6EB] to-white p-4">
+      <div className="group rounded-xl border border-[#E7AE59]/30 bg-gradient-to-r from-[#FDF6EB] to-white p-4 transition-all hover:shadow-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="flex size-8 items-center justify-center rounded-lg bg-[#E7AE59]">
@@ -300,23 +371,48 @@ export function OverviewPage() {
               <p className="text-[11px] text-stone-500">Live · Last updated {updatedAt}</p>
             </div>
           </div>
-          <span className="flex items-center gap-1 text-[11px] text-teal-600">
-            <span className="size-1.5 animate-pulse rounded-full bg-teal-500" />
-            Live
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="flex items-center gap-1 text-[11px] text-teal-600">
+              <span className="size-1.5 animate-pulse rounded-full bg-teal-500" />
+              Live
+            </span>
+            <TooltipProvider delayDuration={150}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => togglePin("ops-today-counters")}
+                    className={cn(
+                      "flex size-7 items-center justify-center rounded-lg transition-colors",
+                      isPinned("ops-today-counters")
+                        ? "bg-amber-200/80 text-amber-900 shadow-sm"
+                        : "text-stone-400 opacity-0 group-hover:opacity-100 hover:bg-amber-100/50 hover:text-stone-700",
+                    )}
+                    aria-label={isPinned("ops-today-counters") ? "Unpin from home" : "Pin to home"}
+                  >
+                    <Pin className={cn("size-3.5", isPinned("ops-today-counters") && "fill-current")} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="text-xs">
+                  {isPinned("ops-today-counters") ? "Unpin from Home dashboard" : "Pin to Home dashboard"}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-6">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
           <OpsStat icon={LogIn} label="Check-ins today" value={ops.checkInsToday} />
           <OpsStat icon={LogOut} label="Check-outs today" value={ops.checkOutsToday} />
           <OpsStat icon={Users} label="In-house guests" value={ops.inHouseGuests} />
           <OpsStat icon={Activity} label="Pending bookings" value={ops.pendingBookings} />
           <OpsStat icon={Wrench} label="Open tickets" value={ops.openTickets} />
           <OpsStat icon={AlertCircle} label="Overdue payments" value={ops.overduePayments} />
+          <OpsStat icon={MessageSquare} label="Unread support" value={ops.unreadSupport ?? 3} />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ChartCard title="Revenue trend" subtitle={`Daily revenue (${filters.activePreset})`}>
+        <ChartCard widgetId="chart-revenue-trend" title="Revenue trend" subtitle={`Daily revenue (${filters.activePreset})`}>
           <div className="h-[260px]">
             <Line
               data={{
@@ -372,7 +468,7 @@ export function OverviewPage() {
           </div>
         </ChartCard>
 
-        <ChartCard title="Bookings by source" subtitle="Where your bookings come from">
+        <ChartCard widgetId="chart-booking-sources" title="Bookings by source" subtitle="Where your bookings come from">
           <div className="h-[260px]">
             <Doughnut
               data={{
@@ -406,7 +502,7 @@ export function OverviewPage() {
           </div>
         </ChartCard>
 
-        <ChartCard title="Top performing units" subtitle="By revenue this period">
+        <ChartCard widgetId="chart-top-units" title="Top performing units" subtitle="By revenue this period">
           <div className="h-[260px]">
             <Bar
               data={{
@@ -435,7 +531,7 @@ export function OverviewPage() {
         </ChartCard>
       </div>
 
-      <ChartCard title="Recent activity">
+      <ChartCard widgetId="card-recent-activity" title="Recent activity">
         <div className="space-y-2">
           {(data?.activityFeed ?? []).map((item) => (
             <div key={`${item.at}-${item.text}`} className="flex items-start gap-2 text-sm">

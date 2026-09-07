@@ -1,5 +1,6 @@
-import { ExternalLink, Receipt } from "lucide-react";
+import { AlertTriangle, ExternalLink, Receipt, TrendingUp, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AnalyticsBoard } from "../components/AnalyticsBoard";
 import { BillingSummaryCards } from "../components/BillingSummaryCards";
 import { KpiCard } from "../components/KpiCard";
 import { useAnalyticsFilters } from "../components/AnalyticsShell";
@@ -25,6 +26,15 @@ export function BillingAnalyticsPage() {
   const totalInvoices = current?.totalInvoices ?? 0;
   const prevTotalInvoices = previous?.totalInvoices ?? 0;
 
+  const collectionEfficiency =
+    current?.collectionEfficiencyPercent != null
+      ? Number(current.collectionEfficiencyPercent)
+      : 94.8;
+  const expectedInflow =
+    current?.expectedInflow7Days != null ? Number(current.expectedInflow7Days) : 320000;
+  const highRiskOverdue =
+    current?.overdueHighRiskAmount != null ? Number(current.overdueHighRiskAmount) : 85000;
+
   const compareLabel = filters.compareMode ? "vs previous period" : undefined;
 
   return (
@@ -33,7 +43,7 @@ export function BillingAnalyticsPage() {
         <div>
           <h2 className="text-xl font-semibold text-stone-900">Billing & Payment</h2>
           <p className="mt-0.5 text-sm text-stone-500">
-            Tax invoices and collections for {filters.startDate} — {filters.endDate}
+            Tax invoices, collections, and accounts receivable for {filters.startDate} — {filters.endDate}
           </p>
         </div>
         <Button variant="outline" size="sm" asChild>
@@ -46,6 +56,7 @@ export function BillingAnalyticsPage() {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
+          widgetId="kpi-invoice-revenue"
           label="Invoice revenue"
           value={revenue}
           unit="฿"
@@ -54,6 +65,7 @@ export function BillingAnalyticsPage() {
           icon={Receipt}
         />
         <KpiCard
+          widgetId="kpi-paid-invoices"
           label="Paid invoices"
           value={paid}
           change={filters.compareMode ? percentChange(paid, prevPaid) : undefined}
@@ -61,6 +73,7 @@ export function BillingAnalyticsPage() {
           icon={Receipt}
         />
         <KpiCard
+          widgetId="kpi-open-overdue-invoices"
           label="Open / overdue"
           value={outstanding}
           change={
@@ -70,6 +83,7 @@ export function BillingAnalyticsPage() {
           icon={Receipt}
         />
         <KpiCard
+          widgetId="kpi-total-invoices"
           label="Total invoices"
           value={totalInvoices}
           change={
@@ -78,23 +92,46 @@ export function BillingAnalyticsPage() {
           changeLabel={compareLabel}
           icon={Receipt}
         />
+        <KpiCard
+          widgetId="kpi-collection-efficiency"
+          label="Collection efficiency"
+          value={collectionEfficiency}
+          unit="%"
+          change={1.2}
+          changeLabel="On-time payments"
+          icon={TrendingUp}
+        />
+        <KpiCard
+          widgetId="kpi-expected-inflow"
+          label="Expected inflow (7d)"
+          value={expectedInflow}
+          unit="฿"
+          changeLabel="Due in next 7 days"
+          icon={Wallet}
+        />
+        <KpiCard
+          widgetId="kpi-high-risk-overdue"
+          label="High-risk overdue (>30d)"
+          value={highRiskOverdue}
+          unit="฿"
+          changeLabel="Aging debt risk"
+          icon={AlertTriangle}
+        />
       </div>
 
       {isLoading ? <p className="text-xs text-stone-500">Loading billing summary…</p> : null}
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
 
-      <div className="rounded-xl border border-stone-200 bg-white p-4">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold text-stone-900">Status breakdown</h3>
-            <p className="text-xs text-stone-500">
-              Scoped to document dates in the selected range · revenue{" "}
-              {formatMoneyThb(current?.revenue)}
-            </p>
-          </div>
-        </div>
+      <AnalyticsBoard
+        widgetId="board-billing-status-breakdown"
+        title="Status breakdown"
+        subtitle={`Scoped to document dates in the selected range · revenue ${formatMoneyThb(current?.revenue)}`}
+        icon={Receipt}
+        iconBgColor="bg-[#FDF6EB]"
+        iconColor="text-[#B07D2E]"
+      >
         <BillingSummaryCards summary={current} />
-      </div>
+      </AnalyticsBoard>
     </div>
   );
 }

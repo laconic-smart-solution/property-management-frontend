@@ -10,6 +10,7 @@ import {
 import { Tabs, TabsContent, cn } from "@repo/ui";
 import { useUrlQueryParam } from "@repo/hooks";
 import { AnalyticsFiltersScope } from "@analytics-reporting/components/AnalyticsFiltersScope";
+import { PageHeader } from "@/components/shell/PageHeader";
 import type { HomeModuleSummary } from "@/features/home/home-module-summary.types";
 import { ModulePageShell } from "@/features/home/ModulePageShell";
 import {
@@ -125,6 +126,11 @@ export function HomeAnalyticsPanel({
 
   return (
     <ModulePageShell summary={summary}>
+      <PageHeader
+        breadcrumbs={[{ label: "Analytics & Reporting" }]}
+        title="Analytics & Reporting"
+        description="Executive dashboard, revenue performance, booking activity, and room availability analytics."
+      />
       <Tabs
         value={activeFeature}
         onValueChange={setFeatureParam}
