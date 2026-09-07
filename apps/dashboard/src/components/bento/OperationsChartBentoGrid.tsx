@@ -9,7 +9,9 @@ import {
 
 /**
  * Operations bento: activity-first. Booking volume is the tall left hero,
- * status widgets stack on the right, then period bars and a trailing revenue line.
+ * customer-scoped status widgets stack on the right, then period bars and a
+ * trailing revenue line. Catalog-only widgets (e.g. service-offer active/inactive)
+ * stay off this grid — they don't change with the customer filter.
  */
 export function OperationsChartBentoGrid<TSection extends BentoSectionMeta>({
   entries,
@@ -21,8 +23,8 @@ export function OperationsChartBentoGrid<TSection extends BentoSectionMeta>({
     pickByCode(pool, "dashboard.booking_volume_trend") ?? pickByKind(pool, "line");
   const bookingStatus =
     pickByCode(pool, "dashboard.booking_status_breakdown") ?? pickByKind(pool, "donut");
-  const serviceStatus =
-    pickByCode(pool, "dashboard.service_status_breakdown") ?? pickByKind(pool, "meter");
+  const rentalStatus =
+    pickByCode(pool, "dashboard.rental_status_breakdown") ?? pickByKind(pool, "meter");
   const invoiceStatus =
     pickByCode(pool, "dashboard.invoice_status_breakdown") ?? pickByKind(pool, "barlist");
   const rentalExpiring =
@@ -43,8 +45,8 @@ export function OperationsChartBentoGrid<TSection extends BentoSectionMeta>({
       {bookingStatus ? (
         <ChartBentoTile entry={bookingStatus} className="col-span-12 min-h-60 lg:col-span-3" />
       ) : null}
-      {serviceStatus ? (
-        <ChartBentoTile entry={serviceStatus} className="col-span-12 min-h-60 lg:col-span-3" />
+      {rentalStatus ? (
+        <ChartBentoTile entry={rentalStatus} className="col-span-12 min-h-60 lg:col-span-3" />
       ) : null}
       {invoiceStatus ? (
         <ChartBentoTile entry={invoiceStatus} className="col-span-12 min-h-60 lg:col-span-6" />

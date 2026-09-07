@@ -211,7 +211,7 @@ Exactly one of `series` / `breakdown` must be present per entry — never both, 
 | `dashboard.booking_status_breakdown`   | Bookings by status        | breakdown | 4 slices — Confirmed / Pending approval / Cancelled / Rejected — same status semantics as the four booking cards in §3.                                          |
 | `dashboard.rental_expiring_by_month`   | Rental contracts expiring | series    | Count of rental contracts whose `contractEndDate` falls in each bucket.                                                                                          |
 | `dashboard.contract_expiring_by_month` | Contracts expiring        | series    | Same, for service contracts.                                                                                                                                     |
-| `dashboard.service_status_breakdown`   | Service offers by status  | breakdown | 2 slices — Active / Inactive. Not date-filtered (see `service_total` note in §3).                                                                                |
+| `dashboard.rental_status_breakdown`    | Rental contracts by status | breakdown | 2 slices — Active / Inactive. Snapshot as of `to`, scoped to `customerId`. Replaces the old catalog-only service-offer meter. |
 | `dashboard.invoice_revenue_trend`      | Invoice revenue           | series    | Sum of paid invoice amounts per bucket, by paid date. Values are currency amounts (THB), not counts — same `{label, value}` shape, just a different unit.        |
 | `dashboard.invoice_status_breakdown`   | Invoices by status        | breakdown | Slices — Paid / Due soon / Overdue / Pending. Same semantics as the invoice cards in §3, plus a catch-all "Pending" slice for anything not yet due/overdue/paid. |
 
