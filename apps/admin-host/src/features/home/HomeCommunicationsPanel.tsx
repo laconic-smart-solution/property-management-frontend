@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo } from "react";
 import { Megaphone, MessageSquare } from "lucide-react";
 import { Tabs, TabsContent, cn } from "@repo/ui";
 import { useUrlQueryParam } from "@repo/hooks";
+import { PageHeader } from "@/components/shell/PageHeader";
 import type { HomeModuleSummary } from "@/features/home/home-module-summary.types";
 import { ModulePageShell } from "@/features/home/ModulePageShell";
 import {
@@ -77,6 +78,11 @@ export function HomeCommunicationsPanel({
 
   return (
     <ModulePageShell summary={summary}>
+      <PageHeader
+        breadcrumbs={[{ label: "Communication & Notification" }]}
+        title="Communication & Notification"
+        description="Broadcast announcements to tenants and manage real-time support chat conversations."
+      />
       <Tabs
         value={activeFeature}
         onValueChange={setFeatureParam}

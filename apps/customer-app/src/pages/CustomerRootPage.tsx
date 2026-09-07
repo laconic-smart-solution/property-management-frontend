@@ -71,11 +71,18 @@ export function CustomerRootPage() {
           <Link
             to="/"
             className="flex items-center gap-2 font-semibold tracking-tight text-foreground"
+            aria-label="HIVIC"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E7AE59]/20 text-[#8B6520] dark:bg-[#E7AE59]/15 dark:text-[#E7AE59]">
-              <Building2 className="size-5" aria-hidden />
-            </span>
-            <span className="hidden sm:inline">Ai PMS</span>
+            <img
+              src="/hivic-wordmark.png"
+              alt="HIVIC"
+              className="h-6 w-auto object-contain dark:hidden"
+            />
+            <img
+              src="/hivic-wordmark-dark.png"
+              alt="HIVIC"
+              className="hidden h-6 w-auto object-contain dark:block"
+            />
           </Link>
           <nav className="flex items-center gap-1 sm:gap-3" aria-label="Help">
             <a

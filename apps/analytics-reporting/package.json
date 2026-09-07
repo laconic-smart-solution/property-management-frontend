@@ -13,12 +13,14 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@repo/admin-access": "workspace:*",
     "@repo/auth-shared": "workspace:*",
     "@repo/auth-ui": "workspace:*",
     "@repo/booking-reservation": "workspace:*",
     "@repo/config": "workspace:*",
     "@repo/property-management": "workspace:*",
     "@repo/ui": "workspace:*",
+    "@tanstack/react-query": "^5.96.2",
     "axios": "^1.14.0",
     "chart.js": "^4.5.0",
     "lucide-react": "^0.487.0",

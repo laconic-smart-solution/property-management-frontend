@@ -17,18 +17,25 @@ export function TopBar() {
           <Link
             to="/home"
             className="group flex shrink-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-            aria-label="Ai PMS home"
+            aria-label="HIVIC Admin home"
           >
-            <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-sm font-bold tracking-tight text-primary-foreground shadow-sm transition-transform group-hover:scale-[1.03]">
-              P
-            </span>
-            <span className="hidden flex-col leading-none lg:flex">
-              <span className="text-sm font-semibold tracking-tight text-foreground">
-                Ai PMS
-              </span>
-              <span className="mt-0.5 text-[11px] font-medium text-muted-foreground">
-                Admin
-              </span>
+            <img
+              src="/hivic-emblem.png"
+              alt="HIVIC logo"
+              className="size-8.5 object-contain drop-shadow-sm transition-transform group-hover:scale-105"
+            />
+            <img
+              src="/hivic-wordmark.png"
+              alt="HIVIC"
+              className="h-5 w-auto object-contain dark:hidden"
+            />
+            <img
+              src="/hivic-wordmark-dark.png"
+              alt="HIVIC"
+              className="hidden h-5 w-auto object-contain dark:block"
+            />
+            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+              Admin
             </span>
           </Link>
         </div>

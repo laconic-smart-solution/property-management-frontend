@@ -14,6 +14,7 @@ export type AnalyticsOverviewKpis = {
   totalRevenue: AnalyticsKpiMetric;
   totalBookings: AnalyticsKpiMetric;
   activeTenants: AnalyticsKpiMetric;
+  tenantRetention?: AnalyticsKpiMetric;
 };
 
 export type AnalyticsTodayOps = {
@@ -23,6 +24,7 @@ export type AnalyticsTodayOps = {
   pendingBookings: number;
   openTickets: number;
   overduePayments: number;
+  unreadSupport?: number;
 };
 
 export type AnalyticsTrendPoint = {
@@ -97,6 +99,8 @@ export type AnalyticsBookingsDto = {
   averageDurationDays: number;
   cancellationRate: number;
   repeatRate: number;
+  directBookingShare?: number;
+  holdingDepositConversionRate?: number;
   bookingVolume: AnalyticsLabelValue[];
   bookingSources: AnalyticsBookingSource[];
   topCustomers: AnalyticsTopCustomer[];
