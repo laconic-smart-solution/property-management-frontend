@@ -25,6 +25,7 @@ export default defineConfig({
         __dirname,
         "../analytics-reporting/src",
       ),
+      "@dashboard": path.resolve(__dirname, "../dashboard/src"),
       "@property-management": path.resolve(
         __dirname,
         "../property-management/src",

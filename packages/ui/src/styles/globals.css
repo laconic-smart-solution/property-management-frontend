@@ -16,6 +16,7 @@
 @source "../../../../apps/contract-agreement/src/**/*.{ts,tsx}";
 @source "../../../../apps/rental-service/src/**/*.{ts,tsx}";
 @source "../../../../apps/role-and-permission/src/**/*.{ts,tsx}";
+@source "../../../../apps/dashboard/src/**/*.{ts,tsx}";
 @source "../../**/*.{ts,tsx}";
 
 @custom-variant dark (&:is(.dark *));
@@ -46,6 +47,10 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-status-good: var(--status-good);
+  --color-status-warning: var(--status-warning);
+  --color-status-serious: var(--status-serious);
+  --color-status-critical: var(--status-critical);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -90,6 +95,13 @@
   --chart-3: #6366f1;
   --chart-4: #f97316;
   --chart-5: #dc2626;
+  /* Status scale (fixed, never themed): good -> warning -> serious -> critical.
+     Same steps in light/dark. Warning/serious sit below 3:1 on light by design —
+     always pair with an icon + label, never color alone. */
+  --status-good: #0ca30c;
+  --status-warning: #fab219;
+  --status-serious: #ec835a;
+  --status-critical: #d03b3b;
   --sidebar: #1c1917;
   --sidebar-foreground: #a8a29e;
   --sidebar-primary: #e7ae59;
@@ -126,6 +138,10 @@
   --chart-3: #818cf8;
   --chart-4: #fb923c;
   --chart-5: #f87171;
+  --status-good: #0ca30c;
+  --status-warning: #fab219;
+  --status-serious: #ec835a;
+  --status-critical: #d03b3b;
   --sidebar: #0c0a09;
   --sidebar-foreground: #a8a29e;
   --sidebar-primary: #e7ae59;
