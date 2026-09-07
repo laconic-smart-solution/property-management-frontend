@@ -66,6 +66,10 @@ const serviceContractCoreSchema = z.object({
       (val) => (val === "" || val == null ? undefined : val),
       z.coerce.number().int().min(1).max(31).optional(),
     ),
+    billingDayOfMonth: z.preprocess(
+      (val) => (val === "" || val == null ? undefined : val),
+      z.coerce.number().int().min(1).max(31).optional(),
+    ),
     renew: z.boolean(),
     billingCycle: z.enum(SERVICE_CONTRACT_BILLING_CYCLES),
     cancellationNoticePeriod: z.coerce.number().int().min(0),
@@ -155,6 +159,14 @@ export const serviceContractBaseSchema = serviceContractCoreSchema
           code: z.ZodIssueCode.custom,
           message: "Enter payment due day (1–31 of the month).",
           path: ["invoiceDueDayOfMonth"],
+        });
+      }
+      const billingDay = data.billingDayOfMonth;
+      if (billingDay == null || !Number.isFinite(billingDay) || billingDay < 1 || billingDay > 31) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Enter billing day (1–31 of the month).",
+          path: ["billingDayOfMonth"],
         });
       }
     }

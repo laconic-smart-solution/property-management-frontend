@@ -31,7 +31,7 @@ import {
   TabsTrigger,
 } from "@repo/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Copy, FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Copy, FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { DocumentManager } from "@repo/document-manager";
@@ -470,6 +470,7 @@ export function ServiceOfferContractDetailPage({
   const [newFeeTypeName, setNewFeeTypeName] = useState("");
   const [newCustomerFeeDraft, setNewCustomerFeeDraft] = useState("0");
   const [newOwnerFeeDraft, setNewOwnerFeeDraft] = useState("100");
+  const [isRecordingCustomerSignature, setIsRecordingCustomerSignature] = useState(false);
   const contractQ = useServiceContractQuery(apis, contractId);
   const contract = contractQ.data;
   const additionalFormId = contract?.additionalFormId ?? null;
@@ -573,6 +574,26 @@ export function ServiceOfferContractDetailPage({
     enabled: contractId != null && canListInvoices && invoiceFilters.length > 0 && contract != null,
   });
 
+  const repaymentScheduleQ = useQuery({
+    queryKey: ["lily", "service-contract", contractId, "repayment-schedules"] as const,
+    queryFn: async () => {
+      if (contractId == null) return [];
+      try {
+        return await apis.getContractRepaymentSchedules(contractId);
+      } catch {
+        return contractQ.data?.repaymentSchedule ?? [];
+      }
+    },
+    enabled: contractId != null,
+  });
+
+  const effectiveRepaymentSchedules = useMemo(() => {
+    if (repaymentScheduleQ.data && repaymentScheduleQ.data.length > 0) {
+      return repaymentScheduleQ.data;
+    }
+    return contractQ.data?.repaymentSchedule ?? [];
+  }, [repaymentScheduleQ.data, contractQ.data?.repaymentSchedule]);
+
   const serviceBriefQueries = useQueries({
     queries: bundledOfferIds.map((id) => ({
       queryKey: ["lily", "svo", "contract-offer-brief", id] as const,
@@ -649,6 +670,26 @@ export function ServiceOfferContractDetailPage({
     editPath != null && !permsLoading && hasPermission(CA.contractUpdate);
   const canDeleteContract =
     contractId != null && !permsLoading && hasPermission(CA.contractDelete);
+
+  const markCustomerSigned = async () => {
+    if (contractId == null || contractQ.data?.customerSigned) return;
+    setIsRecordingCustomerSignature(true);
+    try {
+      await apis.markContractCustomerSigned(contractId);
+      showToast.success({
+        title: "Customer signature recorded",
+        description: "The repayment schedule has been generated; invoices will be issued automatically on billing dates.",
+      });
+      await Promise.all([contractQ.refetch(), repaymentScheduleQ.refetch()]);
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not record customer signature",
+        description: e instanceof Error ? e.message : "Unknown error.",
+      });
+    } finally {
+      setIsRecordingCustomerSignature(false);
+    }
+  };
 
   const openFeeEditor = (index: number) => {
     const row = contractQ.data?.maintenanceRequestFees?.[index];
@@ -924,6 +965,28 @@ export function ServiceOfferContractDetailPage({
           Edit
         </Button>
       ) : null}
+      {contractQ.data && canEditContract ? (
+        <Button
+          type="button"
+          variant={contractQ.data.customerSigned ? "outline" : "default"}
+          size="sm"
+          className="gap-1.5"
+          disabled={contractQ.data.customerSigned || isRecordingCustomerSignature}
+          onClick={() => void markCustomerSigned()}
+          title={
+            contractQ.data.customerSigned
+              ? "Customer signature has been recorded."
+              : "Record customer sign-off and generate the repayment schedule."
+          }
+        >
+          <CheckCircle2 className="size-3.5" aria-hidden />
+          {contractQ.data.customerSigned
+            ? "Customer signed"
+            : isRecordingCustomerSignature
+              ? "Recording signature…"
+              : "Customer signed — done"}
+        </Button>
+      ) : null}
       {contractQ.data && !permsLoading && hasPermission(CA.contractDuplicate) ? (
         <Button
           type="button"
@@ -1025,7 +1088,7 @@ export function ServiceOfferContractDetailPage({
         </ErrorState>
       ) : contractQ.data ? (
         <Tabs defaultValue="overview" className="w-full min-w-0 space-y-4">
-          <TabsList className="inline-flex h-auto w-full max-w-xl flex-wrap justify-start gap-1 rounded-lg border border-border bg-muted/40 p-1">
+          <TabsList className="inline-flex h-auto w-full max-w-2xl flex-wrap justify-start gap-1 rounded-lg border border-border bg-muted/40 p-1">
             <TabsTrigger
               value="overview"
               className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
@@ -1049,6 +1112,12 @@ export function ServiceOfferContractDetailPage({
               className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
             >
               Invoices
+            </TabsTrigger>
+            <TabsTrigger
+              value="repayment-schedule"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+            >
+              Repayment schedule
             </TabsTrigger>
           </TabsList>
 
@@ -1126,6 +1195,10 @@ export function ServiceOfferContractDetailPage({
               }
             />
             <StatLine label="Payment due day" value={paymentDueDayLabel(contractQ.data)} />
+            <StatLine
+              label="Customer signed"
+              value={contractQ.data.customerSigned ? "Yes" : "No"}
+            />
           </DetailCard>
 
           <div className="w-full min-w-0">
@@ -1603,6 +1676,130 @@ export function ServiceOfferContractDetailPage({
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="repayment-schedule" className="mt-0 focus-visible:ring-0">
+            <div className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-semibold text-foreground">Repayment schedule</h3>
+                  <p className="max-w-2xl text-sm text-muted-foreground">
+                    Periodic billing installments generated for this contract. Invoices are automatically created in PENDING status by the scheduler when each billing date arrives.
+                  </p>
+                </div>
+                {contractQ.data && !contractQ.data.customerSigned && canEditContract ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="gap-1.5"
+                    disabled={isRecordingCustomerSignature}
+                    onClick={() => void markCustomerSigned()}
+                  >
+                    <CheckCircle2 className="size-3.5" aria-hidden />
+                    {isRecordingCustomerSignature ? "Recording signature…" : "Customer signed — generate schedule"}
+                  </Button>
+                ) : null}
+              </div>
+
+              {!contractQ.data.customerSigned ? (
+                <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-12 text-center">
+                  <div className="rounded-full bg-muted p-3 text-muted-foreground">
+                    <CheckCircle2 className="size-6" />
+                  </div>
+                  <h4 className="mt-3 text-sm font-semibold text-foreground">Customer signature pending</h4>
+                  <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                    Repayment schedules are generated once customer sign-off is confirmed. Click &quot;Customer signed — done&quot; to generate the payment plan.
+                  </p>
+                </div>
+              ) : repaymentScheduleQ.isLoading ? (
+                <p className="text-sm text-muted-foreground">Loading repayment schedule…</p>
+              ) : effectiveRepaymentSchedules.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Customer signature has been recorded, but no repayment schedule entries were generated (this may occur if the contract uses custom milestone terms or dates are missing).
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="rounded-lg border border-border bg-background p-3">
+                      <p className="text-xs text-muted-foreground">Total installments</p>
+                      <p className="mt-1 text-lg font-bold text-foreground">
+                        {effectiveRepaymentSchedules.length}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-border bg-background p-3">
+                      <p className="text-xs text-muted-foreground">Scheduled</p>
+                      <p className="mt-1 text-lg font-bold text-blue-600">
+                        {effectiveRepaymentSchedules.filter((s) => s.status === "SCHEDULED").length}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-border bg-background p-3">
+                      <p className="text-xs text-muted-foreground">Invoiced</p>
+                      <p className="mt-1 text-lg font-bold text-amber-600">
+                        {effectiveRepaymentSchedules.filter((s) => s.status === "INVOICED").length}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-border bg-background p-3">
+                      <p className="text-xs text-muted-foreground">Total amount</p>
+                      <p className="mt-1 text-lg font-bold text-foreground">
+                        {thb.format(
+                          effectiveRepaymentSchedules.reduce((sum, s) => sum + (Number(s.amountThb) || 0), 0)
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto rounded-lg border border-border">
+                    <table className="min-w-full divide-y divide-border text-sm">
+                      <thead className="bg-muted/40 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        <tr>
+                          <th className="px-4 py-3">#</th>
+                          <th className="px-4 py-3">Billing date</th>
+                          <th className="px-4 py-3">Due date</th>
+                          <th className="px-4 py-3">Period</th>
+                          <th className="px-4 py-3 text-right">Amount</th>
+                          <th className="px-4 py-3 text-center">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border bg-background">
+                        {effectiveRepaymentSchedules.map((row) => (
+                          <tr key={row.id ?? row.installmentNumber} className="hover:bg-muted/20">
+                            <td className="px-4 py-3 font-medium text-foreground">
+                              #{row.installmentNumber}
+                            </td>
+                            <td className="px-4 py-3 text-foreground">{row.billingDate}</td>
+                            <td className="px-4 py-3 text-foreground">{row.dueDate}</td>
+                            <td className="px-4 py-3 text-muted-foreground">
+                              {row.periodStartDate && row.periodEndDate
+                                ? `${row.periodStartDate} → ${row.periodEndDate}`
+                                : "—"}
+                            </td>
+                            <td className="px-4 py-3 text-right font-medium text-foreground tabular-nums">
+                              {thb.format(row.amountThb)}
+                            </td>
+                            <td className="px-4 py-3 text-center">
+                              <span
+                                className={cn(
+                                  "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium",
+                                  row.status === "INVOICED"
+                                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                                    : row.status === "PAID"
+                                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                      : row.status === "CANCELLED"
+                                        ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                                        : "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+                                )}
+                              >
+                                {row.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>
