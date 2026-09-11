@@ -30,9 +30,9 @@ const DASHBOARD_TABS: DashboardTabDef[] = [
     description: "Bookings, contracts, billing",
     icon: Activity,
     metricCodes: [
-      "dashboard.booking_total",
-      "dashboard.rental_total",
-      "dashboard.invoice_total",
+      "dashboard.booking_new_in_period",
+      "dashboard.contract_signed_in_period",
+      "dashboard.invoice_issued_in_period",
     ],
   },
   {
@@ -66,7 +66,9 @@ function metricsFromCards(cards: DashboardCard[] | undefined, codes: string[]): 
   return codes.flatMap((code) => {
     const card = cards.find((entry) => entry.permission.code === code);
     if (!card) return [];
-    return [{ label: card.permission.name, value: card.count.toLocaleString() }];
+    const value =
+      card.format === "currency" ? `฿${card.count.toLocaleString()}` : card.count.toLocaleString();
+    return [{ label: card.permission.name, value }];
   });
 }
 

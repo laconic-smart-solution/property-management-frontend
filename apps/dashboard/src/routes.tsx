@@ -1,4 +1,5 @@
 import type { RouteObject } from "react-router-dom";
+import DashboardBuilder from "@dashboard/builder/DashboardBuilder";
 import { DashboardModuleLayout } from "@dashboard/layouts/DashboardModuleLayout";
 import { DashboardInventoryPage } from "@dashboard/pages/DashboardInventoryPage";
 import { DashboardOverviewPage } from "@dashboard/pages/DashboardOverviewPage";
@@ -11,5 +12,6 @@ export const dashboardRoutes: RouteObject = {
     { index: true, element: <DashboardOverviewPage /> },
     { path: "inventory", element: <DashboardInventoryPage /> },
     { path: "people", element: <DashboardPeoplePage /> },
+    { path: "builder", element: <DashboardBuilder /> },
   ],
 };
