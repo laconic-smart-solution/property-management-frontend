@@ -1,0 +1,642 @@
+/* Dashboard Builder — plain CSS, self-contained (mock stage). */
+
+.dashboard-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  min-height: 0;
+  font-family: inherit;
+  color: #292524;
+}
+
+.builder-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.builder-toolbar select,
+.builder-toolbar button {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #e7e5e4;
+  background: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.builder-toolbar button {
+  background: #1c1917;
+  color: #fff;
+  border-color: #1c1917;
+}
+
+.builder-body {
+  display: flex;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Preview mode drops the palette entirely rather than reserving its space —
+   the canvas is capped to a comfortable fixed width (see .dashboard-canvas-
+   scroll below) and centered in the freed-up room, like a real end-user
+   dashboard, instead of stretching wall-to-wall or sitting flush left. */
+.builder-body-preview {
+  justify-content: center;
+}
+
+/* Palette */
+
+.widget-palette {
+  width: 240px;
+  flex-shrink: 0;
+  /* Stays put in the viewport as the canvas (its taller flex sibling)
+     scrolls the page — `align-self: flex-start` stops it from stretching
+     to match the canvas's height, which would otherwise leave nothing for
+     `sticky` to visibly do. */
+  position: sticky;
+  top: 16px;
+  align-self: flex-start;
+  overflow-y: auto;
+  /* `.dashboard-builder`'s `height: 100%` can't resolve to a definite size
+     through the admin shell's `overflow-y-auto` main region, so the list
+     would otherwise just grow to fit all items instead of scrolling
+     internally — cap it directly with a viewport-relative height instead. */
+  max-height: calc(100vh - 220px);
+  border: 1px solid #e7e5e4;
+  border-radius: 12px;
+  padding: 12px;
+  background: #fafaf9;
+}
+
+.palette-domain {
+  margin-bottom: 16px;
+}
+
+.palette-domain-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #78716c;
+  margin-bottom: 6px;
+}
+
+.palette-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #e7e5e4;
+  background: #fff;
+  font-size: 13px;
+  margin-bottom: 6px;
+  cursor: grab;
+  user-select: none;
+}
+
+.palette-item:hover {
+  border-color: #a8a29e;
+  background: #f5f5f4;
+}
+
+.palette-item:active {
+  cursor: grabbing;
+}
+
+/* Canvas */
+
+/* The canvas fills whatever width this wrapper has (measured live via
+   ResizeObserver in DashboardCanvas.jsx, not a hardcoded pixel value) —
+   the sidebar is hidden on this route (see AdminLayout) so there's no
+   longer a competing resize to defend against. `overflow-x: auto` is just
+   a safety net in case content ever needs more room than that. */
+.dashboard-canvas-scroll {
+  flex: 1;
+  min-height: 480px;
+  overflow-x: auto;
+}
+
+/* Preview: a fixed, comfortable max-width instead of stretching to fill
+   whatever room the (now-absent) palette left behind — DashboardCanvas.jsx
+   measures this element's own width, so capping it here is what actually
+   keeps the grid from growing, not just a cosmetic max-width. */
+.builder-body-preview .dashboard-canvas-scroll {
+  flex: none;
+  width: 100%;
+  max-width: 1100px;
+}
+
+.dashboard-canvas {
+  min-height: 480px;
+  border: 1px dashed #d6d3d1;
+  border-radius: 12px;
+  background-color: #fcfcfb;
+  /* Row/column guide lines are set inline (gridGuideStyle in
+     DashboardCanvas.jsx) — recomputed from the same live-measured width,
+     cols, and margin the real grid uses, so the guide always lines up
+     with where widgets actually snap instead of drifting from a
+     hand-tuned percentage-based approximation here. */
+}
+
+/* Widget chrome */
+
+/* No header/chrome bar at all — the whole card is the drag target, and
+   the body below is the actual card design with nothing wrapped around it. */
+.widget-chrome {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+  cursor: move;
+}
+
+/* Remove button + size picker share one hover-revealed cluster, top-right. */
+.widget-chrome-controls {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.widget-chrome:hover .widget-chrome-controls {
+  opacity: 1;
+}
+
+.widget-chrome-remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #e7e5e4;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.08);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.widget-chrome-remove:hover {
+  background: #fee2e2;
+  border-color: #fecaca;
+}
+
+.widget-size-picker {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #e7e5e4;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.08);
+}
+
+.widget-size-btn {
+  min-width: 20px;
+  height: 18px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #78716c;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.widget-size-btn:hover {
+  background: #f5f5f4;
+  color: #292524;
+}
+
+.widget-size-btn.is-active {
+  background: #1c1917;
+  color: #fff;
+}
+
+.widget-chrome-body {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow: auto;
+}
+
+.widget-missing {
+  padding: 12px;
+  font-size: 12px;
+  color: #b04b34;
+}
+
+/* Shared widget label */
+
+.widget-chrome-body .label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #78716c;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 6px;
+}
+
+/* StatCard */
+
+.widget-statcard .value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* BarChartMini */
+
+/* Fills the card's full height (larger variants = taller card = taller
+   bars), rather than sitting in a fixed-height strip with dead space
+   below it whenever the card is bigger than the smallest variant. */
+.widget-barchart {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.barchart-bars {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.barchart-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 4px;
+}
+
+.barchart-bar {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  background: #3f6fb4;
+}
+
+.barchart-tick {
+  font-size: 9px;
+  color: #a8a29e;
+}
+
+/* DonutChart */
+
+/* Centers the ring+legend vertically instead of leaving it pinned to the
+   top with dead space below whenever the card is bigger than "small". */
+.widget-donut {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.donut-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.donut-ring {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.donut-hole {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.donut-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  min-width: 0;
+}
+
+.donut-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.donut-legend-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.donut-legend-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donut-legend-pct {
+  font-weight: 600;
+  color: #57534e;
+}
+
+/* Gauge */
+
+.gauge-ring {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+}
+
+.gauge-hole {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gauge-value {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* RankedBarList */
+
+.rankedlist-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rankedlist-row-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+
+.rankedlist-track {
+  height: 6px;
+  border-radius: 3px;
+  background: #f5f5f4;
+  overflow: hidden;
+}
+
+.rankedlist-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: #3f6fb4;
+}
+
+/* DataTable */
+
+.datatable-scroll {
+  overflow: auto;
+  max-height: 100%;
+}
+
+.widget-datatable table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.widget-datatable th {
+  text-align: left;
+  padding: 4px 6px;
+  color: #78716c;
+  border-bottom: 1px solid #e7e5e4;
+  white-space: nowrap;
+}
+
+.widget-datatable td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #f5f5f4;
+  white-space: nowrap;
+}
+
+.datatable-group-row td {
+  font-weight: 600;
+  color: #78716c;
+  background: #fafaf9;
+}
+
+/* ListWidget */
+
+.list-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.list-row-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.list-row-subtitle {
+  font-size: 11px;
+  color: #78716c;
+}
+
+/* CalendarWidget */
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.calendar-cell {
+  aspect-ratio: 1;
+  border-radius: 6px;
+  border: 1px solid #f5f5f4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  position: relative;
+}
+
+.calendar-cell.has-event {
+  border-color: #3f6fb4;
+  background: #eff4fb;
+}
+
+.calendar-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #3f6fb4;
+  position: absolute;
+  bottom: 3px;
+}
+
+/* HeatmapWidget */
+
+.heatmap-table {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10px;
+}
+
+.heatmap-row {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.heatmap-corner,
+.heatmap-row-label,
+.heatmap-col-label {
+  width: 56px;
+  flex-shrink: 0;
+  color: #78716c;
+}
+
+.heatmap-cell {
+  flex: 1;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1c1917;
+}
+
+/* PropertyTree */
+
+.tree-root,
+.tree-children {
+  list-style: none;
+  margin: 0;
+  padding-left: 14px;
+}
+
+.tree-root {
+  padding-left: 0;
+}
+
+.tree-node {
+  font-size: 12px;
+  margin: 4px 0;
+}
+
+.tree-node-label {
+  position: relative;
+}
+
+.tree-node-label::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #a8a29e;
+  margin-right: 6px;
+}
+
+/* AlertFeed */
+
+.alertfeed-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.alertfeed-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.alertfeed-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 4px;
+  flex-shrink: 0;
+  background: #78716c;
+}
+
+.alertfeed-warn .alertfeed-dot {
+  background: #b4832a;
+}
+
+.alertfeed-bad .alertfeed-dot {
+  background: #b04b34;
+}
+
+.alertfeed-message {
+  font-size: 12px;
+}
+
+.alertfeed-time {
+  font-size: 10px;
+  color: #a8a29e;
+}
+
+/* QuickActionsBar */
+
+.quickactions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quickactions-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #e7e5e4;
+  background: #fafaf9;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.quickactions-btn:hover {
+  background: #f5f5f4;
+}

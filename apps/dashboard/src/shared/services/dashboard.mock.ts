@@ -15,9 +15,10 @@ import type {
  * `GET /api/v1/dashboard/charts` endpoints. Shaped exactly like the agreed
  * response contract so swapping to the real calls in `dashboard.service.ts`
  * is a one-line change once the backend ships them. These baseline numbers
- * represent a "Monthly" window — cards and charts both scale/bucket to the
- * selected from/to range and customer so both filters visibly do something
- * before real backend filtering exists.
+ * represent a "Monthly" window. Period cards scale with from/to + customer;
+ * live cards scale with customer only. Charts still scale/bucket to the
+ * selected range and customer so both filters visibly do something before
+ * real backend filtering exists.
  */
 
 const CUSTOMER_SHARE = [0.38, 0.27, 0.22, 0.13];
@@ -29,32 +30,51 @@ function scaleFactorForCustomer(customerId: string): number {
 }
 
 const BASE_DASHBOARD_CARDS: DashboardCard[] = [
-  // Booking
-  { permission: { code: "dashboard.booking_total", name: "Total bookings" }, count: 128 },
-  { permission: { code: "dashboard.booking_pending_approval", name: "Pending approval" }, count: 9 },
-  { permission: { code: "dashboard.booking_confirmed", name: "Confirmed" }, count: 104 },
-  { permission: { code: "dashboard.booking_cancelled", name: "Cancelled / rejected" }, count: 15 },
+  // Period — scaled by date range + customer
+  {
+    permission: { code: "dashboard.booking_new_in_period", name: "Bookings" },
+    count: 4,
+    scope: "period",
+  },
+  {
+    permission: { code: "dashboard.contract_signed_in_period", name: "Contracts" },
+    count: 1,
+    scope: "period",
+  },
+  {
+    permission: { code: "dashboard.invoice_issued_in_period", name: "Invoices" },
+    count: 2,
+    scope: "period",
+  },
+  {
+    permission: { code: "dashboard.invoice_collected_in_period", name: "Revenue" },
+    count: 18600,
+    format: "currency",
+    scope: "period",
+  },
 
-  // Rental
-  { permission: { code: "dashboard.rental_total", name: "Total rental contracts" }, count: 64 },
-  { permission: { code: "dashboard.rental_active", name: "Active" }, count: 51 },
-  { permission: { code: "dashboard.rental_expiring_soon", name: "Expiring soon" }, count: 6 },
-
-  // Contract
-  { permission: { code: "dashboard.contract_total", name: "Total contracts" }, count: 42 },
-  { permission: { code: "dashboard.contract_active", name: "Active" }, count: 35 },
-  { permission: { code: "dashboard.contract_expiring_soon", name: "Expiring soon" }, count: 4 },
-
-  // Service (service-offer catalog)
-  { permission: { code: "dashboard.service_total", name: "Total service offers" }, count: 23 },
-  { permission: { code: "dashboard.service_active", name: "Active offers" }, count: 19 },
-  { permission: { code: "dashboard.service_inactive", name: "Inactive offers" }, count: 4 },
-
-  // Invoice
-  { permission: { code: "dashboard.invoice_total", name: "Total invoices" }, count: 210 },
-  { permission: { code: "dashboard.invoice_due_soon", name: "Due soon" }, count: 12 },
-  { permission: { code: "dashboard.invoice_overdue", name: "Overdue" }, count: 7 },
-  { permission: { code: "dashboard.invoice_paid", name: "Paid" }, count: 178 },
+  // Live — customer only; date range does not apply
+  {
+    permission: { code: "dashboard.booking_in_house_now", name: "In-house now" },
+    count: 6,
+    scope: "live",
+  },
+  {
+    permission: { code: "dashboard.contract_expiring_soon", name: "Contracts expiring soon" },
+    count: 2,
+    scope: "live",
+  },
+  {
+    permission: { code: "dashboard.invoice_overdue", name: "Overdue invoices" },
+    count: 3,
+    scope: "live",
+  },
+  {
+    permission: { code: "dashboard.invoice_outstanding", name: "Outstanding" },
+    count: 4200,
+    format: "currency",
+    scope: "live",
+  },
 ];
 
 /** Shape + monthly totals. Series axes are built from the selected range. */
@@ -128,10 +148,11 @@ export function getMockDashboardCards(
   range: DashboardDateRange,
   customerId: string = ALL_CUSTOMERS_VALUE,
 ): DashboardCard[] {
-  const factor = scaleFactorForRange(range) * scaleFactorForCustomer(customerId);
+  const customerFactor = scaleFactorForCustomer(customerId);
+  const periodFactor = scaleFactorForRange(range) * customerFactor;
   return BASE_DASHBOARD_CARDS.map((card) => ({
     ...card,
-    count: scaleCount(card.count, factor),
+    count: scaleCount(card.count, card.scope === "live" ? customerFactor : periodFactor),
   }));
 }
 

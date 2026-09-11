@@ -2,6 +2,7 @@
   "extends": "../../packages/config/typescript/base.json",
   "compilerOptions": {
     "baseUrl": ".",
+    "allowJs": true,
     "paths": {
       "@dashboard/*": ["./src/*"],
       "@contract-agreement/*": ["../contract-agreement/src/*"],

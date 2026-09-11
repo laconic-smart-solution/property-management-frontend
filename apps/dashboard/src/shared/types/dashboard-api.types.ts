@@ -20,6 +20,13 @@ export type DashboardPermission = {
 export type DashboardCard = {
   permission: DashboardPermission;
   count: number;
+  /** Default `count`. Currency values are integers in THB (no decimals). */
+  format?: "count" | "currency";
+  /**
+   * `period` honors `from`/`to` + customer. `live` is a now-snapshot:
+   * customer only — ignore the date range.
+   */
+  scope?: "period" | "live";
 };
 
 export type DashboardChartPoint = {

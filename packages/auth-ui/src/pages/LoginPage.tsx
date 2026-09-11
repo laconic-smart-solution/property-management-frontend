@@ -65,21 +65,12 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-3">
-          <img
-            src="/hivic-emblem.png"
-            alt="HIVIC"
-            className="h-16 w-16 object-contain drop-shadow-md"
-          />
-          <img
-            src="/hivic-wordmark.png"
-            alt="HIVIC"
-            className="h-8 w-auto object-contain dark:hidden"
-          />
-          <img
-            src="/hivic-wordmark-dark.png"
-            alt="HIVIC"
-            className="hidden h-8 w-auto object-contain dark:block"
-          />
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
+            <span className="text-lg font-bold">PM</span>
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Ai PMS
+          </h1>
           <p className="text-center text-sm text-muted-foreground">
             Sign in to continue to the admin console or tenant app.
           </p>
