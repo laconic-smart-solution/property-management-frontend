@@ -51,9 +51,11 @@ import {
   cn,
 } from "@repo/ui";
 import {
+  CreditCard,
   Eye,
   FilePlus2,
   FileText,
+  History,
   MoreVertical,
   Pencil,
   Plus,
@@ -62,6 +64,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { TaxInvoicePayDialog } from "@/pages/billing/TaxInvoicePayDialog";
+import { TaxInvoiceTransactionsDialog } from "@/pages/billing/TaxInvoiceTransactionsDialog";
+import { ContractDetailDialog } from "@repo/contract-agreement";
 
 function statusBadgeClass(status: string | null | undefined) {
   const s = status ?? "";
@@ -137,6 +142,11 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
     const id = entityId ?? bookingId;
     return id != null && id > 0 ? `/bookings/customer-bookings/${id}` : null;
   }
+  if (entityType === "RENTAL_CONTRACT") {
+    return entityId != null && entityId > 0
+      ? `/rental-service/${entityId}`
+      : null;
+  }
   if (entityType === "SERVICE_OFFER") {
     return entityId != null && entityId > 0
       ? `/service-offer/${entityId}`
@@ -158,11 +168,18 @@ export function BillingInvoicesPage() {
   const [pageSize] = useState(20);
   const [totalPages, setTotalPages] = useState(1);
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [selectedContractId, setSelectedContractId] = useState<number | null>(
+    null,
+  );
   const [statusModalRow, setStatusModalRow] =
     useState<TaxInvoiceListItem | null>(null);
   const [statusModalValue, setStatusModalValue] =
     useState<TaxInvoiceStatusValue>("PENDING");
   const [approveRow, setApproveRow] = useState<TaxInvoiceListItem | null>(null);
+  const [paymentTargetRow, setPaymentTargetRow] =
+    useState<TaxInvoiceListItem | null>(null);
+  const [transactionHistoryRow, setTransactionHistoryRow] =
+    useState<TaxInvoiceListItem | null>(null);
   const [sourceFilter, setSourceFilter] = useState<
     "all" | TaxInvoiceEntityType
   >("all");
@@ -382,19 +399,20 @@ export function BillingInvoicesPage() {
             <thead>
               <tr className="border-b text-left text-muted-foreground">
                 <th className="px-3 py-2">Invoice #</th>
-                <th className="px-3 py-2">Date</th>
                 <th className="px-3 py-2">Customer</th>
                 <th className="px-3 py-2">Amount</th>
                 <th className="px-3 py-2">Source</th>
                 <th className="px-3 py-2">Linked entity</th>
                 <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Billing date</th>
+                <th className="px-3 py-2">Issued date</th>
                 <th className="px-3 py-2">Due</th>
                 <th className="px-3 py-2 text-right">Actions</th>
               </tr>
             </thead>
             <tbody aria-busy>
               <TableSkeletonRows
-                columnCount={9}
+                columnCount={10}
                 rowCount={8}
                 tdClassName="px-3 py-2"
               />
@@ -417,12 +435,13 @@ export function BillingInvoicesPage() {
           <thead>
             <tr className="border-b text-left text-muted-foreground">
               <th className="px-3 py-2">Invoice #</th>
-              <th className="px-3 py-2">Date</th>
               <th className="px-3 py-2">Customer</th>
               <th className="px-3 py-2">Amount</th>
               <th className="px-3 py-2">Source</th>
               <th className="px-3 py-2">Linked entity</th>
               <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Billing date</th>
+              <th className="px-3 py-2">Issued date</th>
               <th className="px-3 py-2">Due</th>
               <th className="px-3 py-2 text-right">Actions</th>
             </tr>
@@ -448,9 +467,6 @@ export function BillingInvoicesPage() {
                 <td className="px-3 py-2 font-medium">
                   {row.taxInvoiceNumber?.trim() || "—"}
                 </td>
-                <td className="px-3 py-2">
-                  {formatDocumentDate(row.documentDate)}
-                </td>
                 <td
                   className="max-w-[200px] truncate px-3 py-2"
                   title={row.customerName ?? ""}
@@ -463,13 +479,30 @@ export function BillingInvoicesPage() {
                 <td className="px-3 py-2">
                   {row.entityType != null &&
                   isTaxInvoiceEntityType(row.entityType) ? (
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${taxInvoiceEntityBadgeClass(
-                        row.entityType,
-                      )}`}
-                    >
-                      {TAX_INVOICE_ENTITY_TYPE_LABEL[row.entityType]}
-                    </span>
+                    row.entityType === "SERVICE_CONTRACT" &&
+                    row.entityId != null &&
+                    row.entityId > 0 ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedContractId(row.entityId!);
+                        }}
+                        className={`inline-flex cursor-pointer rounded-full px-2 py-0.5 text-xs font-semibold transition-opacity hover:opacity-80 ${taxInvoiceEntityBadgeClass(
+                          row.entityType,
+                        )}`}
+                      >
+                        {TAX_INVOICE_ENTITY_TYPE_LABEL[row.entityType]}
+                      </button>
+                    ) : (
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${taxInvoiceEntityBadgeClass(
+                          row.entityType,
+                        )}`}
+                      >
+                        {TAX_INVOICE_ENTITY_TYPE_LABEL[row.entityType]}
+                      </span>
+                    )
                   ) : row.bookingId != null ? (
                     <span
                       className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${taxInvoiceEntityBadgeClass(
@@ -493,30 +526,61 @@ export function BillingInvoicesPage() {
                     },
                   )}
                 >
-                  {resolveLinkedEntityTo(row) ? (
-                    <Link
-                      to={resolveLinkedEntityTo(row)!}
-                      className="font-medium text-primary hover:underline"
-                    >
-                      {formatTaxInvoiceEntitySummary(
-                        row.entityType,
-                        row.entityId ?? null,
-                        {
-                          bookingId: row.bookingId,
-                          linkedBookingReference: row.linkedBookingReference,
-                        },
-                      )}
-                    </Link>
-                  ) : (
-                    formatTaxInvoiceEntitySummary(
+                  {(() => {
+                    if (
+                      row.entityType === "SERVICE_CONTRACT" &&
+                      row.entityId != null &&
+                      row.entityId > 0
+                    ) {
+                      return (
+                        <button
+                          type="button"
+                          className="max-w-full truncate text-left font-medium text-primary hover:underline cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedContractId(row.entityId!);
+                          }}
+                        >
+                          {formatTaxInvoiceEntitySummary(
+                            row.entityType,
+                            row.entityId,
+                            {
+                              bookingId: row.bookingId,
+                              linkedBookingReference:
+                                row.linkedBookingReference,
+                            },
+                          )}
+                        </button>
+                      );
+                    }
+                    const targetLink = resolveLinkedEntityTo(row);
+                    if (targetLink) {
+                      return (
+                        <Link
+                          to={targetLink}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {formatTaxInvoiceEntitySummary(
+                            row.entityType,
+                            row.entityId ?? null,
+                            {
+                              bookingId: row.bookingId,
+                              linkedBookingReference:
+                                row.linkedBookingReference,
+                            },
+                          )}
+                        </Link>
+                      );
+                    }
+                    return formatTaxInvoiceEntitySummary(
                       row.entityType,
                       row.entityId ?? null,
                       {
                         bookingId: row.bookingId,
                         linkedBookingReference: row.linkedBookingReference,
                       },
-                    )
-                  )}
+                    );
+                  })()}
                 </td>
                 <td className="px-3 py-2">
                   <span
@@ -526,6 +590,12 @@ export function BillingInvoicesPage() {
                   >
                     {row.status || "—"}
                   </span>
+                </td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatDocumentDate(row.billingDate ?? row.documentDate)}
+                </td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatDocumentDate(row.documentDate)}
                 </td>
                 <td className="px-3 py-2">
                   <div className="flex flex-col gap-1">
@@ -631,6 +701,22 @@ export function BillingInvoicesPage() {
                           Approve receipt
                         </DropdownMenuItem>
                       ) : null}
+                      {(row.status ?? "").toUpperCase() !== "PAID" ? (
+                        <DropdownMenuItem
+                          onSelect={() => setPaymentTargetRow(row)}
+                          disabled={savingId === row.id}
+                        >
+                          <CreditCard className="size-4 text-emerald-600 dark:text-emerald-400" />
+                          Pay
+                        </DropdownMenuItem>
+                      ) : null}
+                      <DropdownMenuItem
+                        onSelect={() => setTransactionHistoryRow(row)}
+                        disabled={savingId === row.id}
+                      >
+                        <History className="size-4 text-indigo-600 dark:text-indigo-400" />
+                        View transaction history
+                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => openStatusModal(row)}>
                         <RefreshCw className="size-4" />
                         Change status
@@ -1030,6 +1116,40 @@ export function BillingInvoicesPage() {
           }
         }}
       />
+
+      <TaxInvoicePayDialog
+        open={paymentTargetRow != null}
+        onOpenChange={(open) => {
+          if (!open) setPaymentTargetRow(null);
+        }}
+        invoiceId={paymentTargetRow?.id ?? null}
+        invoiceNumber={paymentTargetRow?.taxInvoiceNumber}
+        defaultAmount={paymentTargetRow?.grandTotal}
+        customerName={paymentTargetRow?.customerName}
+        onSuccess={() => {
+          void loadInvoices({ silent: true });
+        }}
+      />
+
+      <TaxInvoiceTransactionsDialog
+        open={transactionHistoryRow != null}
+        onOpenChange={(open) => {
+          if (!open) setTransactionHistoryRow(null);
+        }}
+        invoiceId={transactionHistoryRow?.id ?? null}
+        invoiceNumber={transactionHistoryRow?.taxInvoiceNumber}
+        customerName={transactionHistoryRow?.customerName}
+      />
+
+      {selectedContractId != null ? (
+        <ContractDetailDialog
+          open={selectedContractId != null}
+          onOpenChange={(open) => {
+            if (!open) setSelectedContractId(null);
+          }}
+          contractId={selectedContractId}
+        />
+      ) : null}
     </div>
   );
 }

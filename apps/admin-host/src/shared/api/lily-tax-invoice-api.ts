@@ -22,6 +22,7 @@ export type TaxInvoiceListItem = {
   taxInvoiceNumber: string | null;
   documentDate: string | null;
   dueDate?: string | null;
+  billingDate?: string | null;
   customerName: string | null;
   status: string | null;
   grandTotal: string | number | null;
@@ -92,6 +93,7 @@ export type TaxInvoiceAutoDeleteResult = {
 export type TaxInvoiceDetail = {
   id: number;
   status: string | null;
+  billingDate?: string | null;
   organizationId: number | null;
   entityType?: string | null;
   entityId?: number | null;
@@ -119,6 +121,7 @@ export type TaxInvoiceDetail = {
     documentTitleEn?: string | null;
     documentDate?: string | null;
     dueDate?: string | null;
+    billingDate?: string | null;
     taxInvoiceNumber?: string | null;
     documentLabel?: string | null;
     linkedBookingReference?: string | null;
@@ -394,6 +397,65 @@ export async function deleteAutoPrefixedTaxInvoices(): Promise<TaxInvoiceAutoDel
   const payload = res.data;
   if (!payload.success || !payload.data) {
     throw new Error(payload.message || "Failed to delete auto-generated invoices");
+  }
+  return payload.data;
+}
+
+export type RecordTaxInvoicePaymentRequest = {
+  amount: number;
+  paymentDate: string; // YYYY-MM-DD
+  paymentMethod?: string;
+  referenceNumber?: string;
+  notes?: string;
+};
+
+export type InvcTrxDto = {
+  id: number;
+  taxInvoiceId: number;
+  amount: number;
+  paymentDate: string;
+  paymentMethod?: string | null;
+  referenceNumber?: string | null;
+  notes?: string | null;
+  status: string;
+  createdAt: string;
+};
+
+export type TaxInvoicePaymentResponse = {
+  invoice: TaxInvoiceStatusResponse;
+  transaction: InvcTrxDto;
+  repaymentScheduleId?: number | null;
+  repaymentScheduleStatus?: string | null;
+};
+
+/**
+ * `POST /api/v1/billing/tax-invoices/{id}/pay` — records payment transaction (TRX), marks invoice and repayment schedule PAID.
+ */
+export async function recordTaxInvoicePayment(
+  id: number,
+  body: RecordTaxInvoicePaymentRequest,
+): Promise<TaxInvoicePaymentResponse> {
+  const res = await lilyBillingClient.post<LilyBillingApiResponse<TaxInvoicePaymentResponse>>(
+    `/tax-invoices/${id}/pay`,
+    body,
+  );
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to record payment");
+  }
+  return payload.data;
+}
+
+/**
+ * `GET /api/v1/billing/tax-invoices/{id}/transactions` — lists payment transactions (TRX) for tax invoice.
+ */
+export async function getTaxInvoiceTransactions(id: number): Promise<InvcTrxDto[]> {
+  const res = await lilyBillingClient.get<LilyBillingApiResponse<InvcTrxDto[]>>(
+    `/tax-invoices/${id}/transactions`,
+  );
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to load transactions");
   }
   return payload.data;
 }
