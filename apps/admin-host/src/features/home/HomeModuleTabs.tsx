@@ -122,7 +122,10 @@ export function HomeModuleTabs({
 
   const { allowedModules, isLoading: isAuthLoading } = useModuleAuthorization();
   const hasAnalyticsAccess = isModuleAllowed(allowedModules, ModuleId.Analytics);
-  const canShowDashboard = !isAuthLoading && hasAnalyticsAccess;
+  // "My Dashboard" tab hidden — this also hides the dashboard/modules pill
+  // toggle and the floating side-arrow nav entirely, since everything below
+  // already renders the modules-only view whenever this is false.
+  const canShowDashboard = false;
 
   // Full-page Slide State: "dashboard" (Slide 1) vs "modules" (Slide 2)
   const [homeView, setHomeView] = useState<"dashboard" | "modules">("dashboard");

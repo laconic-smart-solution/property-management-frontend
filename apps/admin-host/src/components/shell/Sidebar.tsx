@@ -5,6 +5,7 @@ import { readSessionFromCookies } from "@repo/auth-shared";
 import { ModuleId, useModuleAuthorization } from "@/modules";
 import { buildSidebarNavEntries } from "@/modules/sidebar-nav-structure";
 import { SidebarNavEntryRow } from "@/components/shell/SidebarNavEntry";
+import { SidebarOrganizationSwitcher } from "@/components/shell/SidebarOrganizationSwitcher";
 
 export function Sidebar({
   collapsed,
@@ -46,19 +47,11 @@ export function Sidebar({
     >
       <div
         className={cn(
-          "flex shrink-0 items-center gap-2 border-b border-stone-800 px-3 py-3",
-          collapsed ? "justify-center px-2" : "min-w-0",
+          "flex shrink-0 items-center border-b border-stone-800 px-2 py-2.5",
+          collapsed ? "justify-center" : "min-w-0",
         )}
-        title={collapsed ? "Ai PMS" : undefined}
       >
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground shadow-sm">
-          P
-        </div>
-        {!collapsed ? (
-          <span className="min-w-0 truncate font-semibold tracking-tight text-stone-100">
-            Ai PMS
-          </span>
-        ) : null}
+        <SidebarOrganizationSwitcher collapsed={collapsed} />
       </div>
 
       <nav

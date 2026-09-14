@@ -1,5 +1,9 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Pencil } from "lucide-react";
 import { EmptyState, ErrorState, Skeleton } from "@repo/ui";
+import { ROLES } from "@dashboard/builder/DashboardBuilder";
+import { hasSavedDashboardLayout, SavedDashboardLayoutView } from "@dashboard/builder/SavedDashboardLayoutView";
 import { DASHBOARD_TILE_CLASS } from "@dashboard/components/bento/bento-shared";
 import { DashboardBookingDialog } from "@dashboard/components/DashboardBookingDialog";
 import { DashboardContractDialog } from "@dashboard/components/DashboardContractDialog";
@@ -36,12 +40,36 @@ function SnapshotSkeleton() {
   );
 }
 
+// No real auth-role wiring into the builder yet (its role switcher is just
+// local component state), so this falls back to whichever role a saved
+// layout was most commonly built for — the builder's own default role.
+const BUILDER_PREVIEW_ROLE = ROLES[0]!;
+
 export function DashboardOverviewPage() {
   const [filters, setFilters] = useState(defaultDashboardFilters);
   const [isBookingDialogOpen, setBookingDialogOpen] = useState(false);
   const [isContractDialogOpen, setContractDialogOpen] = useState(false);
   const invoiceDrillDown = useDashboardExternalDrillDown("invoice");
   const cardsQuery = useDashboardCards(filters);
+
+  if (hasSavedDashboardLayout(BUILDER_PREVIEW_ROLE)) {
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2">
+          <p className="text-[11px] text-muted-foreground">
+            Showing your custom dashboard layout for <span className="font-medium text-foreground">{BUILDER_PREVIEW_ROLE}</span>.
+          </p>
+          <Link
+            to="builder"
+            className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+          >
+            <Pencil className="size-3" /> Edit layout
+          </Link>
+        </div>
+        <SavedDashboardLayoutView role={BUILDER_PREVIEW_ROLE} />
+      </div>
+    );
+  }
 
   const selectedCustomerName =
     filters.customerId === ALL_CUSTOMERS_VALUE

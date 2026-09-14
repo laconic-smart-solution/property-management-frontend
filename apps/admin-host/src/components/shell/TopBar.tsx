@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { Button } from "@repo/ui";
 import { Menu } from "lucide-react";
 import { GlobalSearchCombobox } from "@/components/shell/GlobalSearchCombobox";
-import { OrganizationTopBarSwitcher } from "@/components/shell/OrganizationTopBarSwitcher";
 import { UserProfileMenu } from "@/components/shell/UserProfileMenu";
 
 export function TopBar({
@@ -32,14 +31,11 @@ export function TopBar({
           </Button>
         )}
 
-        <Link
-          to="/home"
-          className="hidden shrink-0 rounded-lg text-sm font-semibold tracking-tight text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:inline"
-        >
-          Home
-        </Link>
-
-        <div className="mx-auto hidden min-w-0 max-w-2xl flex-1 md:block">
+        {/* The organization identity now lives at the top of the sidebar
+            (see SidebarOrganizationSwitcher) — this bar is just global
+            navigation + search + account, so the search bar gets the room
+            an org switcher used to take up here. */}
+        <div className="mx-auto hidden min-w-0 max-w-3xl flex-1 md:block">
           <GlobalSearchCombobox />
         </div>
 
@@ -47,10 +43,6 @@ export function TopBar({
           <div className="md:hidden">
             <GlobalSearchCombobox compact />
           </div>
-
-          <div className="hidden h-6 w-px shrink-0 bg-border sm:block" aria-hidden />
-
-          <OrganizationTopBarSwitcher />
 
           <div className="hidden h-6 w-px shrink-0 bg-border sm:block" aria-hidden />
 
