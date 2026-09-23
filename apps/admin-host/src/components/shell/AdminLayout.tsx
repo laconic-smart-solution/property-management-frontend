@@ -4,7 +4,7 @@ import { cn, ErrorBoundary } from "@repo/ui";
 import { HistoryNavigationFab } from "@/components/shell/HistoryNavigationFab";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { TopBar } from "@/components/shell/TopBar";
-import { DashboardInvoiceDrillDownProvider } from "@/pages/billing/DashboardInvoiceDrillDownProvider";
+import { WorkspaceInvoiceDrillDownProvider } from "@/pages/billing/WorkspaceInvoiceDrillDownProvider";
 
 export function AdminLayout() {
   const [collapsed, setCollapsed] = useState(true);
@@ -13,23 +13,23 @@ export function AdminLayout() {
   // icon-rail sidebar (even collapsed) eats into that, so it's hidden
   // entirely on this one route instead of just collapsed. Every other
   // dashboard tab (Overview/Inventory/People) keeps the normal sidebar —
-  // this must stay scoped to "/dashboard/builder", not "/dashboard".
-  const isDashboardBuilderRoute = location.pathname.startsWith("/dashboard/builder");
+  // this must stay scoped to "/workspace/builder", not "/dashboard".
+  const isWorkspaceBuilderRoute = location.pathname.startsWith("/workspace/builder");
 
   return (
-    <DashboardInvoiceDrillDownProvider>
+    <WorkspaceInvoiceDrillDownProvider>
       <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
         <TopBar
           onSidebarToggle={() => setCollapsed((c) => !c)}
           sidebarCollapsed={collapsed}
-          hideSidebarToggle={isDashboardBuilderRoute}
+          hideSidebarToggle={isWorkspaceBuilderRoute}
         />
         <div className="flex min-h-0 flex-1">
-          {isDashboardBuilderRoute ? null : (
+          {isWorkspaceBuilderRoute ? null : (
             <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
           )}
           <main className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain">
-            <div className={cn("w-full flex-1", isDashboardBuilderRoute ? "p-4" : "p-6")}>
+            <div className={cn("w-full flex-1", isWorkspaceBuilderRoute ? "p-4" : "p-6")}>
               <ErrorBoundary>
                 <Outlet />
               </ErrorBoundary>
@@ -38,6 +38,6 @@ export function AdminLayout() {
         </div>
         <HistoryNavigationFab />
       </div>
-    </DashboardInvoiceDrillDownProvider>
+    </WorkspaceInvoiceDrillDownProvider>
   );
 }
