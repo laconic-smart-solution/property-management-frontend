@@ -18,13 +18,13 @@ import {
   Vault,
 } from "lucide-react";
 import type { RouteObject } from "react-router-dom";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { authShellRoutesAdminHost } from "@repo/auth-ui";
 import { Button, RouteErrorFallback } from "@repo/ui";
 import { analyticsReportingRoutes } from "@repo/analytics-reporting";
 import { bookingReservationRoutes } from "@repo/booking-reservation";
 import { contractAgreementRoutes, holdingDepositAgreementRoutes } from "@repo/contract-agreement";
-import { dashboardRoutes } from "@repo/dashboard";
+import { workspaceRoutes } from "@repo/workspace";
 import { rentalServiceRoutes } from "@repo/rental-service";
 import { communicationNotificationRoutes } from "@repo/communication-notification";
 import { maintenanceServiceRoutes } from "@repo/maintenance-service";
@@ -77,9 +77,9 @@ const PLACEHOLDER_ROUTES: Array<{
 
 export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
   {
-    moduleId: ModuleId.Dashboard,
-    to: "/dashboard",
-    label: "Dashboard",
+    moduleId: ModuleId.Workspace,
+    to: "/workspace",
+    label: "My workspace",
     icon: LayoutDashboard,
     section: "main",
   },
@@ -197,7 +197,7 @@ export function isModuleAllowed(
 ): boolean {
   // Dashboard has no backend RBAC module ID yet (not in organization-module-nav's
   // catalog), so treat it as always-on like Core until the backend assigns one.
-  if (moduleId === ModuleId.Core || moduleId === ModuleId.Dashboard) return true;
+  if (moduleId === ModuleId.Core || moduleId === ModuleId.Workspace) return true;
   return allowed.has(moduleId);
 }
 
@@ -220,8 +220,14 @@ export function filterNavItemsForAllowedModules(allowed: ReadonlySet<string>): {
 }
 
 /**
- * Route tree for the admin shell: dashboard (core) plus gated placeholder and module routes.
+ * Route tree for the admin shell: workspace (core) plus gated placeholder and module routes.
  */
+function RedirectDashboardToWorkspace() {
+  const { pathname, search, hash } = useLocation();
+  const next = `${pathname.replace(/^\/dashboard/, "/workspace")}${search}${hash}`;
+  return <Navigate to={next} replace />;
+}
+
 export function createAdminRouteObjects(
   allowed: ReadonlySet<string>,
 ): RouteObject[] {
@@ -239,8 +245,16 @@ export function createAdminRouteObjects(
     }
   }
 
-  if (isAllowed(allowed, ModuleId.Dashboard)) {
-    children.push(dashboardRoutes);
+  if (isAllowed(allowed, ModuleId.Workspace)) {
+    children.push({
+      path: "dashboard/*",
+      element: <RedirectDashboardToWorkspace />,
+    });
+    children.push({
+      path: "dashboard",
+      element: <RedirectDashboardToWorkspace />,
+    });
+    children.push(workspaceRoutes);
   }
   if (isAllowed(allowed, ModuleId.PropertyManagement)) {
     children.push(propertyManagementRoutes);

@@ -1,50 +1,50 @@
 import type { AvailabilityState } from "@analytics-reporting/shared/types/prty-availability-api.types";
 
-/** SVG fill/stroke for each front-desk availability state (matches page legend). */
+/** Soft map palette: cool gray-blue available, coral / peach / amber for busy states. */
 export const AVAILABILITY_PLAN_STYLES: Record<
   AvailabilityState,
   { fill: string; stroke: string; dot: string; text: string; label: string }
 > = {
   AVAILABLE: {
-    fill: "#ecfdf5",
-    stroke: "#10b981",
-    dot: "#10b981",
-    text: "#047857",
+    fill: "#d8dee8",
+    stroke: "#b7c0d0",
+    dot: "#8b95a8",
+    text: "#5c6578",
     label: "Available",
   },
   BOOKED: {
-    fill: "#fffbeb",
-    stroke: "#f59e0b",
-    dot: "#f59e0b",
-    text: "#b45309",
+    fill: "#f6c07a",
+    stroke: "#e39a3c",
+    dot: "#e39a3c",
+    text: "#9a5b12",
     label: "Booked today",
   },
   OCCUPIED: {
-    fill: "#eef2ff",
-    stroke: "#6366f1",
-    dot: "#6366f1",
-    text: "#4338ca",
+    fill: "#ef8b86",
+    stroke: "#e05b56",
+    dot: "#e05b56",
+    text: "#9f2f2c",
     label: "Occupied",
   },
   MAINTENANCE: {
-    fill: "#fff1f2",
-    stroke: "#f43f5e",
-    dot: "#f43f5e",
-    text: "#be123c",
+    fill: "#f3b6b0",
+    stroke: "#e38d86",
+    dot: "#e38d86",
+    text: "#a24d47",
     label: "Maintenance",
   },
   ON_HOLD: {
-    fill: "#f5f5f4",
-    stroke: "#78716c",
-    dot: "#78716c",
-    text: "#44403c",
+    fill: "#f0d0c8",
+    stroke: "#d9a89e",
+    dot: "#d9a89e",
+    text: "#8a5e56",
     label: "On hold",
   },
   DISABLED: {
-    fill: "#e7e5e4",
-    stroke: "#57534e",
-    dot: "#57534e",
-    text: "#292524",
+    fill: "#eceff4",
+    stroke: "#cfd5de",
+    dot: "#9aa3b2",
+    text: "#6b7382",
     label: "Disabled",
   },
 };

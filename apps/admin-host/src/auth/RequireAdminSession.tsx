@@ -16,7 +16,7 @@ import { useLocation, useNavigate } from "react-router-dom";
  * (any identifier containing "admin", e.g. "admin@demo.local") also works
  * with zero backend calls — `VITE_AUTH_MODE` defaults to "demo" already.
  */
-const AUTH_BYPASS_PATH_PREFIXES = ["/dashboard"];
+const AUTH_BYPASS_PATH_PREFIXES = ["/workspace", "/dashboard"];
 
 export function RequireAdminSession({ children }: { children: ReactNode }) {
   const [gate, setGate] = useState<"loading" | "ok">("loading");
