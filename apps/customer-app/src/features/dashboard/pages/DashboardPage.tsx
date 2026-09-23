@@ -2,11 +2,10 @@ import { useMemo, useState } from "react";
 import {
   Calendar,
   ChevronRight,
+  CreditCard,
   FileText,
   HandCoins,
-  MapPin,
   MessageSquare,
-  Plus,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button, showToast } from "@repo/ui";
@@ -36,7 +35,7 @@ import {
   relativeTimeFromDate,
 } from "@customer-app/shared/lib/customer-announcement.utils";
 import { formatSlotsRangeAmPm } from "@customer-app/features/booking/lib/customer-booking-display";
-import { DashboardPropertyExplorer } from "@customer-app/features/dashboard/components/DashboardPropertyExplorer";
+import { DashboardRecentBookedUnits } from "@customer-app/features/dashboard/components/DashboardRecentBookedUnits";
 import { DashboardUpcomingBookingCard } from "@customer-app/features/dashboard/components/DashboardUpcomingBookingCard";
 import { DashboardUnpaidInvoicesAlert } from "@customer-app/features/dashboard/components/DashboardUnpaidInvoicesAlert";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
@@ -125,28 +124,28 @@ export function DashboardPage() {
   const { orgHref } = useCustomerOrganization();
   const quickActions = [
     {
-      to: orgHref("explore/units"),
-      label: "Book a space",
-      icon: MapPin,
-      iconClass: "bg-primary/15 text-primary",
-    },
-    {
       to: orgHref("bookings"),
       label: "My bookings",
       icon: Calendar,
-      iconClass: "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200",
+      iconClass: "bg-primary/15 text-primary",
     },
     {
       to: orgHref("leases"),
       label: "My contracts",
       icon: FileText,
-      iconClass: "bg-muted text-muted-foreground",
+      iconClass: "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200",
+    },
+    {
+      to: orgHref("invoices"),
+      label: "Invoices & billing",
+      icon: CreditCard,
+      iconClass: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200",
     },
     {
       to: orgHref("messages"),
       label: "Chat with support",
       icon: MessageSquare,
-      iconClass: "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200",
+      iconClass: "bg-muted text-muted-foreground",
     },
   ] as const;
 
@@ -380,20 +379,19 @@ export function DashboardPage() {
             ) : null}
             {!todayBooking && !activeHolds[0] && !actionAnnouncements[0] ? (
               <li className="rounded-xl border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-                No activity for today yet.{" "}
-                <Link
-                  to={orgHref("explore/units")}
-                  className="font-medium text-primary hover:underline"
-                >
-                  Book a space
-                </Link>
+                No bookings or activities scheduled for today.
               </li>
             ) : null}
           </ul>
         </div>
       </section>
 
-      <DashboardPropertyExplorer />
+      {/* Recently Booked Units */}
+      <DashboardRecentBookedUnits
+        bookings={bookings}
+        isLoading={bookingsQuery.isPending}
+        orgHref={orgHref}
+      />
 
       {/* Quick actions */}
       <section>
@@ -431,30 +429,23 @@ export function DashboardPage() {
             <ChevronRight className="size-3.5" aria-hidden />
           </Link>
         </div>
-        <div className="-mx-1 flex gap-4 overflow-x-auto pb-2">
-          {upcomingBookings.map((b) => (
-            <DashboardUpcomingBookingCard
-              key={b.id}
-              booking={b}
-              bookingHref={orgHref(`bookings/${b.id}`)}
-            />
-          ))}
-          <Link
-            to={orgHref("explore/units")}
-            className="flex min-w-[200px] shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/50 p-6 text-center transition-colors hover:border-primary/40 hover:bg-accent/30"
-          >
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary">
-              <Plus className="size-6" aria-hidden />
-            </span>
-            <span className="text-sm font-semibold text-foreground">New booking</span>
-            <span className="text-xs text-muted-foreground">Check availability</span>
-          </Link>
-        </div>
-        {upcomingBookings.length === 0 && !bookingsQuery.isPending ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            No upcoming bookings — use the card above to find a space.
-          </p>
-        ) : null}
+        {upcomingBookings.length > 0 ? (
+          <div className="-mx-1 flex gap-4 overflow-x-auto pb-2">
+            {upcomingBookings.map((b) => (
+              <DashboardUpcomingBookingCard
+                key={b.id}
+                booking={b}
+                bookingHref={orgHref(`bookings/${b.id}`)}
+              />
+            ))}
+          </div>
+        ) : !bookingsQuery.isPending ? (
+          <div className="rounded-2xl border border-dashed border-border bg-card/40 p-5 text-center text-sm text-muted-foreground">
+            No upcoming bookings scheduled.
+          </div>
+        ) : (
+          <div className="h-32 animate-pulse rounded-2xl border border-border bg-card/60" />
+        )}
       </section>
 
       {activeHolds.length > 1 ? (

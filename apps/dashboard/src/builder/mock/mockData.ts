@@ -49,7 +49,7 @@ export type InvoiceTableData = { invoices: InvoiceRow[] };
 export type BillingCalendarEvent = { date: number; code: string; customer: string; amount: number; status: InvoiceStatus };
 export type BillingCalendarData = { year?: number; month?: number; events: BillingCalendarEvent[] };
 // Renewal rate broken down by the same contract-type categories used by
-// "contracts.byType" (Lease/Service/Other), plus a prior-period rate for
+// "contracts.byType" (Rental/Service/Other), plus a prior-period rate for
 // the trend badge — no dedicated renewal-status enum exists yet anywhere
 // in the codebase, so this stays in the vocabulary the catalog already has.
 export type RenewalRateByType = { type: string; rate: number };
@@ -64,9 +64,9 @@ export type RenewalRateData = {
 // yet (only a narrower HoldingDepositAgreementStatus) — this stays in the
 // vocabulary the catalog's own StatCards already established (Active,
 // Pending Signature, Expiring Soon), plus Expired/Cancelled to round out a
-// realistic table. Type reuses "contracts.byType"'s Lease/Service/Other.
+// realistic table. Type reuses "contracts.byType"'s Rental/Service/Other.
 export type ContractStatus = "Active" | "Pending Signature" | "Expiring Soon" | "Expired" | "Cancelled";
-export type ContractType = "Lease" | "Service" | "Other";
+export type ContractType = "Rental" | "Service" | "Other";
 export type ContractRow = {
   code: string;
   customer: string;
@@ -495,26 +495,26 @@ export const MOCK_DATA: Record<string, WidgetData> = {
     renewed: 39,
     dueForRenewal: 50,
     byType: [
-      { type: "Lease", rate: 82 },
+      { type: "Rental", rate: 82 },
       { type: "Service", rate: 71 },
       { type: "Other", rate: 65 },
     ],
   },
   "contracts.byType": [
-    { label: "Lease", pct: 58 },
+    { label: "Rental", pct: 58 },
     { label: "Service", pct: 30 },
     { label: "Other", pct: 12 },
   ],
   "contracts.table": {
     contracts: [
-      { code: "CTR-208", customer: "Riverside Residences", type: "Lease", start: "Jun 1", end: "Sep 30", status: "Expiring Soon" },
-      { code: "CTR-214", customer: "Lotus Towers", type: "Lease", start: "Jul 1", end: "Oct 5", status: "Expiring Soon" },
+      { code: "CTR-208", customer: "Riverside Residences", type: "Rental", start: "Jun 1", end: "Sep 30", status: "Expiring Soon" },
+      { code: "CTR-214", customer: "Lotus Towers", type: "Rental", start: "Jul 1", end: "Oct 5", status: "Expiring Soon" },
       { code: "CTR-221", customer: "Bangkok Coworks", type: "Service", start: "Sep 1", end: "Sep 30", status: "Pending Signature" },
       { code: "CTR-223", customer: "Siam Ventures Co., Ltd.", type: "Other", start: "Sep 10", end: "Dec 10", status: "Pending Signature" },
-      { code: "CTR-190", customer: "K. Htet Aung", type: "Lease", start: "Jan 1", end: "Dec 31", status: "Active" },
-      { code: "CTR-195", customer: "S. Chaiyaporn", type: "Lease", start: "Mar 1", end: "Feb 28", status: "Active" },
+      { code: "CTR-190", customer: "K. Htet Aung", type: "Rental", start: "Jan 1", end: "Dec 31", status: "Active" },
+      { code: "CTR-195", customer: "S. Chaiyaporn", type: "Rental", start: "Mar 1", end: "Feb 28", status: "Active" },
       { code: "CTR-201", customer: "N. Somchai", type: "Service", start: "May 1", end: "Apr 30", status: "Active" },
-      { code: "CTR-176", customer: "Lotus Property Group", type: "Lease", start: "Jan 1", end: "Jun 30", status: "Expired" },
+      { code: "CTR-176", customer: "Lotus Property Group", type: "Rental", start: "Jan 1", end: "Jun 30", status: "Expired" },
       { code: "CTR-183", customer: "P. Anong", type: "Other", start: "Feb 1", end: "Aug 1", status: "Cancelled" },
     ],
   },
