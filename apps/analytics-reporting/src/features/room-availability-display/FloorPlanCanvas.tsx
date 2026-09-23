@@ -1,0 +1,214 @@
+import { useCallback, useId, useMemo } from "react";
+import type { BlockData, LayoutJSON } from "@property-management/features/floor-plan/floor-plan.types";
+import { cn } from "@repo/ui";
+import { AVAILABILITY_PLAN_STYLES } from "../room-availability-floor-plan/availability-plan-styles";
+import {
+  clusterBlocksByUnit,
+  isStructuralBlock,
+} from "../room-availability-floor-plan/lib/group-units";
+import type { FloorPlanRoom } from "./floor-plan-rooms";
+import { FloorPlanViewport, type FloorPlanRect } from "./FloorPlanViewport";
+
+const PPM = 30;
+const PAD = 20;
+
+type Props = {
+  layout: LayoutJSON;
+  rooms: FloorPlanRoom[];
+  selectedKey: string | null;
+  onSelect: (room: FloorPlanRoom) => void;
+  className?: string;
+};
+
+function contentViewBox(layout: LayoutJSON): FloorPlanRect {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const b of layout.blocks) {
+    const x = b.pos_x * PPM;
+    const y = b.pos_y * PPM;
+    const w = b.width_m * PPM;
+    const h = b.length_m * PPM;
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + w);
+    maxY = Math.max(maxY, y + h);
+  }
+  if (!Number.isFinite(minX)) {
+    return { x: 0, y: 0, w: layout.canvas.width_m * PPM, h: layout.canvas.height_m * PPM };
+  }
+  return {
+    x: minX - PAD,
+    y: minY - PAD,
+    w: Math.max(1, maxX - minX + PAD * 2),
+    h: Math.max(1, maxY - minY + PAD * 2),
+  };
+}
+
+export function FloorPlanCanvas({ layout, rooms, selectedKey, onSelect, className }: Props) {
+  const hatchId = `hatch-${useId().replace(/:/g, "")}`;
+  const vb = useMemo(() => contentViewBox(layout), [layout]);
+  const roomByKey = useMemo(() => new Map(rooms.map((r) => [r.key, r])), [rooms]);
+  const clusters = useMemo(() => [...clusterBlocksByUnit(layout).entries()], [layout]);
+
+  return (
+    <FloorPlanViewport content={vb} rooms={rooms} onSelect={onSelect} className={className}>
+      <defs>
+        <pattern id={hatchId} patternUnits="userSpaceOnUse" width={8} height={8}>
+          <path d="M0,8 L8,0" stroke="#a8a29e" strokeWidth={0.5} />
+        </pattern>
+      </defs>
+      {clusters.map(([key, blocks]) => (
+        <UnitShape
+          key={key}
+          clusterKey={key}
+          blocks={blocks}
+          room={roomByKey.get(key)}
+          selected={selectedKey === key}
+          hatchId={hatchId}
+          onSelect={onSelect}
+        />
+      ))}
+    </FloorPlanViewport>
+  );
+}
+
+function UnitShape({
+  clusterKey,
+  blocks,
+  room,
+  selected,
+  hatchId,
+  onSelect,
+}: {
+  clusterKey: string;
+  blocks: BlockData[];
+  room: FloorPlanRoom | undefined;
+  selected: boolean;
+  hatchId: string;
+  onSelect: (room: FloorPlanRoom) => void;
+}) {
+  const primary = blocks[0];
+  const structural = primary ? isStructuralBlock(primary) : true;
+  const status = room?.status ?? "AVAILABLE";
+  const sc = AVAILABILITY_PLAN_STYLES[status] ?? AVAILABILITY_PLAN_STYLES.AVAILABLE;
+  const clickable = Boolean(room);
+
+  const handleClick = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (!room) return;
+      onSelect(room);
+    },
+    [onSelect, room],
+  );
+
+  return (
+    <g
+      data-room-key={room?.key}
+      className={cn(clickable && "cursor-pointer hover:opacity-90")}
+      role={clickable ? "button" : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      aria-label={
+        room
+          ? `${room.code || room.name}, ${sc.label}`
+          : structural
+            ? "Corridor"
+            : clusterKey
+      }
+      onClick={handleClick}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        handleClick(e as unknown as React.MouseEvent);
+      }}
+    >
+      {blocks.map((b, idx) => {
+        const x = b.pos_x * PPM;
+        const y = b.pos_y * PPM;
+        const w = b.width_m * PPM;
+        const h = b.length_m * PPM;
+        const showFull = w >= 70 && h >= 44;
+        const showCode = !showFull && w >= 36 && h >= 22;
+        return (
+          <g key={`${b.block_id}-${idx}`}>
+            <rect
+              x={x}
+              y={y}
+              width={w}
+              height={h}
+              rx={6}
+              fill={structural ? "#f5f5f4" : sc.fill}
+              stroke={selected ? "#E7AE59" : structural ? "#d6d3d1" : sc.stroke}
+              strokeWidth={selected ? 3 : 1.25}
+            />
+            {selected && idx === 0 ? (
+              <rect
+                x={x - 3}
+                y={y - 3}
+                width={w + 6}
+                height={h + 6}
+                rx={9}
+                fill="none"
+                stroke="#E7AE59"
+                strokeWidth={1.5}
+                strokeDasharray="4 3"
+                pointerEvents="none"
+              />
+            ) : null}
+            {(status === "OCCUPIED" || status === "MAINTENANCE") && !structural ? (
+              <rect
+                x={x}
+                y={y}
+                width={w}
+                height={h}
+                rx={6}
+                fill={`url(#${hatchId})`}
+                opacity={0.28}
+                pointerEvents="none"
+              />
+            ) : null}
+            {idx === 0 && structural ? (
+              <text x={x + 8} y={y + 16} fontSize={10} fill="#78716c" pointerEvents="none">
+                Corridor
+              </text>
+            ) : null}
+            {idx === 0 && room && showFull ? (
+              <>
+                <text x={x + 9} y={y + 18} fontSize={12} fontWeight={700} fill={sc.text} pointerEvents="none">
+                  {room.code || room.name}
+                </text>
+                <text x={x + 9} y={y + 32} fontSize={10} fill={sc.text} opacity={0.85} pointerEvents="none">
+                  {room.name.length > 18 ? `${room.name.slice(0, 18)}…` : room.name}
+                </text>
+                {h > 56 ? (
+                  <text x={x + 9} y={y + h - 10} fontSize={9.5} fontWeight={600} fill={sc.text} opacity={0.75} pointerEvents="none">
+                    {sc.label}
+                  </text>
+                ) : null}
+                <circle cx={x + w - 11} cy={y + 11} r={4.5} fill={sc.dot} pointerEvents="none" />
+              </>
+            ) : null}
+            {idx === 0 && room && showCode ? (
+              <>
+                <text
+                  x={x + w / 2}
+                  y={y + h / 2 + 4}
+                  fontSize={Math.min(11, Math.max(8, Math.min(w, h) * 0.22))}
+                  fontWeight={700}
+                  fill={sc.text}
+                  textAnchor="middle"
+                  pointerEvents="none"
+                >
+                  {room.code || room.name}
+                </text>
+                <circle cx={x + w - 7} cy={y + 7} r={2.5} fill={sc.dot} pointerEvents="none" />
+              </>
+            ) : null}
+          </g>
+        );
+      })}
+    </g>
+  );
+}

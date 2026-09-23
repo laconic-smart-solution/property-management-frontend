@@ -16,7 +16,7 @@
 @source "../../../../apps/contract-agreement/src/**/*.{ts,tsx}";
 @source "../../../../apps/rental-service/src/**/*.{ts,tsx}";
 @source "../../../../apps/role-and-permission/src/**/*.{ts,tsx}";
-@source "../../../../apps/dashboard/src/**/*.{ts,tsx}";
+@source "../../../../apps/workspace/src/**/*.{ts,tsx}";
 @source "../../**/*.{ts,tsx}";
 
 @custom-variant dark (&:is(.dark *));
