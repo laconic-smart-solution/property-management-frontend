@@ -70,6 +70,12 @@ export function customerInvoiceListTabEmptyMessage(tab: CustomerInvoiceListTab):
   );
 }
 
+/** Include `CUSTOMER_BOOKING` and `BOOKING_CONTRACT` rows when the bookings tab is active. */
+export function invoiceMatchesBookingsTab(sourceEntityType?: string | null): boolean {
+  const et = sourceEntityType?.trim().toUpperCase();
+  return et === "CUSTOMER_BOOKING" || et === "BOOKING_CONTRACT";
+}
+
 /** Include legacy `SERVICE_OFFER` rows when the services tab is active (client-side on current page). */
 export function invoiceMatchesServicesTab(sourceEntityType?: string | null): boolean {
   const et = sourceEntityType?.trim().toUpperCase();
