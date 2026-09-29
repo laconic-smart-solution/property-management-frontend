@@ -8,7 +8,7 @@ import {
   Loader2,
   Search,
 } from "lucide-react";
-import { Button, Input, cn } from "@repo/ui";
+import { Button, Input, buttonVariants, cn } from "@repo/ui";
 import { customerOrganizationInitials } from "@customer-app/shared/lib/customer-org-brand";
 import { useCustomerOrganizationsDirectory } from "@customer-app/shared/queries/customer-org-directory.query";
 import type { CustomerOrganizationDto } from "@customer-app/shared/types/customer-organization.types";
@@ -206,15 +206,16 @@ export function CustomerRootPage() {
                         </p>
                       </div>
                       <div className="mt-5 flex flex-1 flex-col justify-end">
-                        <Button
-                          asChild
-                          className="w-full gap-2 rounded-xl bg-[#E7AE59] text-[#5c4217] shadow-none hover:bg-[#d9a042] dark:text-[#2d1f0b]"
+                        <Link
+                          to={`/${encodeURIComponent(code)}/login`}
+                          className={cn(
+                            buttonVariants({ size: "default" }),
+                            "w-full gap-2 rounded-xl bg-[#E7AE59] text-[#5c4217] shadow-none hover:bg-[#d9a042] dark:text-[#2d1f0b]",
+                          )}
                         >
-                          <Link to={`/${encodeURIComponent(code)}/login`}>
-                            Continue
-                            <ArrowRight className="size-4" aria-hidden />
-                          </Link>
-                        </Button>
+                          Continue
+                          <ArrowRight className="size-4" aria-hidden />
+                        </Link>
                       </div>
                     </article>
                   </li>

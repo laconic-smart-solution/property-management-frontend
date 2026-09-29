@@ -177,7 +177,7 @@ export function BookingDetailPage() {
     : "";
 
   return (
-    <div className="mx-auto space-y-6 pb-8">
+    <div className="w-full space-y-6 pb-8">
       <Button
         asChild
         variant="ghost"
@@ -190,7 +190,7 @@ export function BookingDetailPage() {
         </Link>
       </Button>
 
-      <div className="overflow-hidden rounded-2xl border border-border shadow-sm">
+      <div className="w-full">
         <UnitImageHeroDialog
           imageStoredKeys={unitImageStoredKeys}
           spaceTitle={spaceTitle}

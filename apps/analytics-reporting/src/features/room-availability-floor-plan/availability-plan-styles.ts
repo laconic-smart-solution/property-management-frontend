@@ -6,12 +6,12 @@ export const AVAILABILITY_PLAN_STYLES: Record<
   { fill: string; stroke: string; dot: string; text: string; label: string }
 > = {
   AVAILABLE: {
-    fill: "#d8dee8",
-    stroke: "#b7c0d0",
-    dot: "#8b95a8",
-    text: "#5c6578",
-    label: "Available",
-  },
+  fill: "#e8f5e9",
+  stroke: "#81c784",
+  dot: "#43a047",
+  text: "#2e7d32",
+  label: "Available",
+},
   BOOKED: {
     fill: "#f6c07a",
     stroke: "#e39a3c",

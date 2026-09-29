@@ -1,8 +1,9 @@
-import { useState, type ComponentType } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   Bell,
   CalendarDays,
+  ChevronDown,
   LayoutDashboard,
   Menu,
   MessageSquare,
@@ -25,12 +26,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  NavigationMenu,
-  NavigationMenuContent,
-  NavigationMenuItem,
-  NavigationMenuLink,
-  NavigationMenuList,
-  NavigationMenuTrigger,
+  navigationMenuTriggerStyle,
   cn,
 } from "@repo/ui";
 import {
@@ -71,137 +67,142 @@ function Logo({
   );
 }
 
+function orgPathSegment(pathname: string): string | undefined {
+  return pathname.split("/").filter(Boolean)[1];
+}
+
 function MegaLink({
   to,
   title,
   description,
-  className,
 }: {
   to: string;
   title: string;
   description: string;
-  className?: string;
 }) {
   return (
-    <NavigationMenuLink asChild>
-      <Link
-        to={to}
-        className={cn(
-          "block select-none space-y-1 rounded-lg p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground",
-          className,
-        )}
-      >
-        <div className="text-sm font-medium leading-none">{title}</div>
-        <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+    <DropdownMenuItem asChild className="h-auto min-w-0 flex-col items-stretch gap-1 p-3">
+      <Link to={to} className="select-none no-underline">
+        <div className="text-sm font-medium leading-snug text-foreground">{title}</div>
+        <p className="mt-1 line-clamp-2 whitespace-normal text-sm font-normal leading-snug text-muted-foreground">
           {description}
         </p>
       </Link>
-    </NavigationMenuLink>
+    </DropdownMenuItem>
   );
 }
 
-/** Signed-in navigation (Spaces · Service · Connect · Account). Hidden for anonymous users — only browse units, landing, and unit detail are public. */
+function NavDropdown({
+  label,
+  contentClassName,
+  children,
+}: {
+  label: string;
+  contentClassName?: string;
+  children: ReactNode;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={cn(navigationMenuTriggerStyle(), "group gap-1")}
+      >
+        {label}
+        <ChevronDown
+          className="relative top-px size-3 transition duration-200 group-data-[state=open]:rotate-180"
+          aria-hidden
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className={cn("p-2", contentClassName)}>
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Signed-in navigation. Desktop dropdowns open on click, not hover. */
 function PrimaryNavMenus() {
   const { orgHref } = useCustomerOrganization();
+  const { pathname } = useLocation();
+  const segment = orgPathSegment(pathname);
+  const dashboardActive = segment === "dashboard";
+
   return (
-    <NavigationMenu className="hidden max-w-none flex-1 justify-start lg:flex">
-      <NavigationMenuList className="flex-wrap">
-        <NavigationMenuItem>
-          <NavigationMenuTrigger>Spaces</NavigationMenuTrigger>
-          <NavigationMenuContent>
-            <ul className="grid gap-2 p-4 md:w-[520px] md:grid-cols-2">
-              <li>
-                <MegaLink
-                  to={orgHref("explore/units")}
-                  title="Browse spaces"
-                  description="All units in one place, or drill in by project, building, or floor."
-                />
-              </li>
-              <li>
-                <MegaLink
-                  to={orgHref("bookings")}
-                  title="My bookings"
-                  description="Upcoming and past reservations, modify or cancel when allowed."
-                />
-              </li>
-            </ul>
-          </NavigationMenuContent>
-        </NavigationMenuItem>
+    <nav className="hidden min-w-0 flex-1 items-center justify-start gap-1 lg:flex">
+      <Link
+        to={orgHref("dashboard")}
+        className={cn(
+          navigationMenuTriggerStyle(),
+          dashboardActive && "bg-accent/70 text-accent-foreground",
+        )}
+      >
+        Dashboard
+      </Link>
 
-        <NavigationMenuItem>
-          <NavigationMenuTrigger>Service</NavigationMenuTrigger>
-          <NavigationMenuContent>
-            <ul className="grid gap-2 p-4 md:w-[480px] md:grid-cols-2">
-              <li>
-                <MegaLink
-                  to={orgHref("leases")}
-                  title="Leases & maintenance"
-                  description="View your leases and submit maintenance requests tied to each lease."
-                />
-              </li>
-              <li>
-                <MegaLink
-                  to={orgHref("invoices")}
-                  title="Invoices"
-                  description="Tax invoices across bookings and maintenance — pay online when unpaid."
-                />
-              </li>
-              <li>
-                <MegaLink
-                  to={orgHref("holding-deposits")}
-                  title="Holding deposits"
-                  description="Unit hold agreements — view status and request extensions before expiry."
-                />
-              </li>
-            </ul>
-          </NavigationMenuContent>
-        </NavigationMenuItem>
+      <NavDropdown label="Spaces" contentClassName="w-[min(100vw-2rem,32rem)]">
+        <div className="grid gap-1 sm:grid-cols-2">
+          <MegaLink
+            to={orgHref("explore/units")}
+            title="Browse spaces"
+            description="All units in one place, or drill in by project, building, or floor."
+          />
+          <MegaLink
+            to={orgHref("bookings")}
+            title="My bookings"
+            description="Upcoming and past reservations, modify or cancel when allowed."
+          />
+        </div>
+      </NavDropdown>
 
-        <NavigationMenuItem>
-          <NavigationMenuTrigger>Connect</NavigationMenuTrigger>
-          <NavigationMenuContent>
-            <ul className="grid gap-2 p-4 md:w-[440px] md:grid-cols-2">
-              <li>
-                <MegaLink
-                  to={orgHref("messages")}
-                  title="Messages"
-                  description="Chat with property managers and front desk."
-                />
-              </li>
-              <li>
-                <MegaLink
-                  to={orgHref("notifications")}
-                  title="Notifications"
-                  description="Booking, payments, maintenance, and announcement alerts."
-                />
-              </li>
-            </ul>
-          </NavigationMenuContent>
-        </NavigationMenuItem>
+      <NavDropdown label="Service" contentClassName="w-[min(100vw-2rem,30rem)]">
+        <div className="grid gap-1 sm:grid-cols-2">
+          <MegaLink
+            to={orgHref("leases")}
+            title="Leases & maintenance"
+            description="View your leases and submit maintenance requests tied to each lease."
+          />
+          <MegaLink
+            to={orgHref("invoices")}
+            title="Invoices"
+            description="Tax invoices across bookings and maintenance — pay online when unpaid."
+          />
+          <MegaLink
+            to={orgHref("holding-deposits")}
+            title="Holding deposits"
+            description="Unit hold agreements — view status and request extensions before expiry."
+          />
+        </div>
+      </NavDropdown>
 
-        <NavigationMenuItem>
-          <NavigationMenuTrigger>Account</NavigationMenuTrigger>
-          <NavigationMenuContent>
-            <ul className="grid gap-2 p-4 md:w-[480px] md:grid-cols-2">
-              <li>
-                <MegaLink
-                  to={orgHref("profile")}
-                  title="Profile & preferences"
-                  description="Your profile, documents, and notification settings."
-                />
-              </li>
-              <li>
-                <MegaLink
-                  to={orgHref("leases")}
-                  title="Leases"
-                  description="Active leases, terms, and maintenance requests per lease."
-                />
-              </li>
-            </ul>
-          </NavigationMenuContent>
-        </NavigationMenuItem>
-      </NavigationMenuList>
-    </NavigationMenu>
+      <NavDropdown label="Connect" contentClassName="w-[min(100vw-2rem,28rem)]">
+        <div className="grid gap-1 sm:grid-cols-2">
+          <MegaLink
+            to={orgHref("messages")}
+            title="Messages"
+            description="Chat with property managers and front desk."
+          />
+          <MegaLink
+            to={orgHref("notifications")}
+            title="Notifications"
+            description="Booking, payments, maintenance, and announcement alerts."
+          />
+        </div>
+      </NavDropdown>
+
+      <NavDropdown label="Account" contentClassName="w-[min(100vw-2rem,30rem)]">
+        <div className="grid gap-1 sm:grid-cols-2">
+          <MegaLink
+            to={orgHref("profile")}
+            title="Profile & preferences"
+            description="Your profile, documents, and notification settings."
+          />
+          <MegaLink
+            to={orgHref("leases")}
+            title="Leases"
+            description="Active leases, terms, and maintenance requests per lease."
+          />
+        </div>
+      </NavDropdown>
+    </nav>
   );
 }
 

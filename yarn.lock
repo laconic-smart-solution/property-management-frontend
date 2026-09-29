@@ -2720,7 +2720,7 @@ __metadata:
     "@tanstack/react-query": "npm:^5.96.2"
     "@types/react": "npm:^19.0.0"
     "@types/react-dom": "npm:^19.0.0"
-    "@types/three": "npm:^0"
+    "@types/three": "npm:^0.186.0"
     "@vitejs/plugin-react": "npm:^4.4.1"
     axios: "npm:^1.14.0"
     chart.js: "npm:^4.5.0"
@@ -2891,11 +2891,13 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@repo/customer-app@workspace:apps/customer-app"
   dependencies:
+    "@repo/analytics-reporting": "workspace:*"
     "@repo/auth-shared": "workspace:*"
     "@repo/auth-ui": "workspace:*"
     "@repo/booking-reservation": "workspace:*"
     "@repo/config": "workspace:*"
     "@repo/document-manager": "workspace:*"
+    "@repo/hooks": "workspace:*"
     "@repo/lease-pdf": "workspace:*"
     "@repo/property-management": "workspace:*"
     "@repo/ui": "workspace:*"
@@ -4384,7 +4386,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/three@npm:^0":
+"@types/three@npm:^0.186.0":
   version: 0.186.0
   resolution: "@types/three@npm:0.186.0"
   dependencies:

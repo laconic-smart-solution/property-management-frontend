@@ -10,12 +10,15 @@ export default defineConfig({
   envDir: monorepoRootEnvDir,
   plugins: [react()],
   optimizeDeps: {
-    include: ["html2pdf.js"],
+    include: ["html2pdf.js", "three"],
   },
   resolve: {
     alias: {
       "@customer-app": path.resolve(__dirname, "./src"),
       "@property-management": path.resolve(__dirname, "../property-management/src"),
+      "@analytics-reporting": path.resolve(__dirname, "../analytics-reporting/src"),
+      "@booking-reservation": path.resolve(__dirname, "../booking-reservation/src"),
+      "@repo/hooks": path.resolve(__dirname, "../../packages/hooks/src"),
     },
     dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   },
