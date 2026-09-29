@@ -1,2 +1,8 @@
 export { analyticsReportingRoutes } from "./routes";
-export { RoomAvailabilityDisplay } from "./features/room-availability-display/RoomAvailabilityDisplay";
+export {
+  RoomAvailabilityDisplay,
+  RoomAvailabilityDrawer,
+  CustomerRentFormDialog,
+  type CustomerRentFormDialogProps,
+} from "./features/room-availability-display";
+

@@ -192,9 +192,9 @@ function PrimaryNavMenus() {
               </li>
               <li>
                 <MegaLink
-                  to={orgHref("leases")}
-                  title="Leases"
-                  description="Active leases, terms, and maintenance requests per lease."
+                  to={orgHref("profile/documents")}
+                  title="Documents"
+                  description="View uploaded identification, contracts, and documents."
                 />
               </li>
             </ul>

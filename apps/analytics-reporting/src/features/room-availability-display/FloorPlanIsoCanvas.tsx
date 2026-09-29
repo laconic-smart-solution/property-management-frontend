@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Maximize2, Move, RotateCcw } from "lucide-react";
+import { Lock, LockOpen, Maximize2, Move, RotateCcw } from "lucide-react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { LayoutJSON } from "@property-management/features/floor-plan/floor-plan.types";
@@ -28,6 +28,7 @@ type MeshUserData = {
 
 export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, className }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<OrbitControls | null>(null);
   const selectedRef = useRef(selectedKey);
   selectedRef.current = selectedKey;
   const onSelectRef = useRef(onSelect);
@@ -36,10 +37,17 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
   roomsRef.current = rooms;
   const resetRef = useRef<(() => void) | null>(null);
   const [hover, setHover] = useState<{ room: FloorPlanRoom; x: number; y: number } | null>(null);
+  const [isZoomLocked, setIsZoomLocked] = useState(false);
 
   const roomByKey = useMemo(() => new Map(rooms.map((r) => [r.key, r])), [rooms]);
   const roomByKeyRef = useRef(roomByKey);
   roomByKeyRef.current = roomByKey;
+
+  useEffect(() => {
+    if (controlsRef.current) {
+      controlsRef.current.enableZoom = !isZoomLocked;
+    }
+  }, [isZoomLocked]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -60,11 +68,12 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
     host.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
+    controlsRef.current = controls;
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.enablePan = true;
     controls.enableRotate = true;
-    controls.enableZoom = true;
+    controls.enableZoom = !isZoomLocked;
     controls.minPolarAngle = 0.18;
     controls.maxPolarAngle = Math.PI / 2 - 0.08;
     controls.mouseButtons = {
@@ -303,6 +312,7 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
       cancelAnimationFrame(frame);
       ro.disconnect();
       resetRef.current = null;
+      controlsRef.current = null;
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
@@ -320,6 +330,27 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
     <div className={cn("relative h-full min-h-0 w-full", className)}>
       <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between gap-2">
         <div className="pointer-events-auto inline-flex items-center gap-0.5 rounded-lg border border-border bg-background/95 px-0.5 py-0.5 shadow-sm">
+          {/* Lock Zoom Button (Only Lock Icon) */}
+          <button
+            type="button"
+            className={cn(
+              "rounded-md p-1.5 transition-colors",
+              isZoomLocked
+                ? "bg-primary/15 text-primary font-bold hover:bg-primary/20 shadow-2xs"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground",
+            )}
+            onClick={() => setIsZoomLocked((prev) => !prev)}
+            aria-label={isZoomLocked ? "Unlock zoom" : "Lock zoom"}
+            title={isZoomLocked ? "Zoom is locked (Click to unlock)" : "Lock zoom"}
+            aria-pressed={isZoomLocked}
+          >
+            {isZoomLocked ? (
+              <Lock className="size-3.5" aria-hidden />
+            ) : (
+              <LockOpen className="size-3.5" aria-hidden />
+            )}
+          </button>
+          <div className="h-3.5 w-px bg-border/70 mx-0.5" />
           <button
             type="button"
             className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -338,7 +369,7 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
           </button>
         </div>
         <div className="pointer-events-none hidden items-center gap-1 rounded-md bg-background/80 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground md:inline-flex">
-          <Move className="size-3" aria-hidden /> Drag to rotate · Scroll to zoom
+          <Move className="size-3" aria-hidden /> Drag to rotate {isZoomLocked ? "· Zoom locked" : "· Scroll to zoom"}
         </div>
       </div>
       <div

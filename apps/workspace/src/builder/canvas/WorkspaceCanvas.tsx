@@ -95,11 +95,11 @@ export default function WorkspaceCanvas({
           if (!draggingItem) return undefined;
           return defaultSizeForItem(draggingItem);
         }}
-        onDrop={(_newLayout, item, e) => {
+        onDrop={(_newLayout: unknown, item: unknown, e: unknown) => {
           const itemType = (e as DragEvent).dataTransfer?.getData("text/item-type");
-          if (itemType) onDropNewItem(itemType, item);
+          if (itemType) onDropNewItem(itemType, item as any);
         }}
-        onLayoutChange={(current) => onLayoutChange(current)}
+        onLayoutChange={(current: any) => onLayoutChange(current)}
       >
         {widgets.map((w) => {
           const catalogItem = ITEM_BY_TYPE[w.itemType];
