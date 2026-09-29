@@ -1,13 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-  Calendar,
-  ChevronRight,
-  FileText,
-  HandCoins,
-  MapPin,
-  MessageSquare,
-  Plus,
-} from "lucide-react";
+import { Calendar, ChevronRight, CreditCard, FileText, HandCoins, MessageSquare, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button, showToast } from "@repo/ui";
 import { extractApiErrorMessage, type CustomerBooking } from "@repo/booking-reservation";
@@ -40,6 +32,7 @@ import {
 } from "@customer-app/shared/lib/customer-announcement.utils";
 import { formatSlotsRangeAmPm } from "@customer-app/features/booking/lib/customer-booking-display";
 import { DashboardSpacesTeaser } from "@customer-app/features/dashboard/components/DashboardSpacesTeaser";
+import { DashboardRecentBookedUnits } from "@customer-app/features/dashboard/components/DashboardRecentBookedUnits";
 import { DashboardUpcomingBookingCard } from "@customer-app/features/dashboard/components/DashboardUpcomingBookingCard";
 import { DashboardUnpaidInvoicesAlert } from "@customer-app/features/dashboard/components/DashboardUnpaidInvoicesAlert";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
@@ -128,28 +121,28 @@ export function DashboardPage() {
   const { orgHref } = useCustomerOrganization();
   const quickActions = [
     {
-      to: orgHref("explore/units"),
-      label: "Book a space",
-      icon: MapPin,
-      iconClass: "bg-primary/15 text-primary",
-    },
-    {
       to: orgHref("bookings"),
       label: "My bookings",
       icon: Calendar,
-      iconClass: "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200",
+      iconClass: "bg-primary/15 text-primary",
     },
     {
       to: orgHref("leases"),
       label: "My contracts",
       icon: FileText,
-      iconClass: "bg-muted text-muted-foreground",
+      iconClass: "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200",
+    },
+    {
+      to: orgHref("invoices"),
+      label: "Invoices & billing",
+      icon: CreditCard,
+      iconClass: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200",
     },
     {
       to: orgHref("messages"),
       label: "Chat with support",
       icon: MessageSquare,
-      iconClass: "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200",
+      iconClass: "bg-muted text-muted-foreground",
     },
   ] as const;
 
@@ -401,6 +394,12 @@ export function DashboardPage() {
           </ul>
         </section>
       ) : null}
+
+      <DashboardRecentBookedUnits
+        bookings={bookings}
+        isLoading={bookingsQuery.isPending}
+        orgHref={orgHref}
+      />
 
       {/* Quick actions */}
       <section>

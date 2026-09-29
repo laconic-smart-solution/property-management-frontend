@@ -3,11 +3,14 @@ import {
   BarElement,
   CategoryScale,
   Chart as ChartJS,
+  DoughnutController,
   Filler,
   Legend,
   LinearScale,
   LineElement,
+  PieController,
   PointElement,
+  PolarAreaController,
   RadialLinearScale,
   Tooltip,
 } from "chart.js";
@@ -23,7 +26,11 @@ ChartJS.register(
   LineElement,
   PointElement,
   ArcElement,
+  PieController,
+  DoughnutController,
+  PolarAreaController,
   Filler,
   Tooltip,
   Legend,
 );
+

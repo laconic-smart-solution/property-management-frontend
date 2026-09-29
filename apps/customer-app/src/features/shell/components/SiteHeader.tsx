@@ -196,6 +196,11 @@ function PrimaryNavMenus() {
             description="Your profile, documents, and notification settings."
           />
           <MegaLink
+            to={orgHref("profile/documents")}
+            title="Documents"
+            description="View uploaded identification, contracts, and documents."
+          />
+          <MegaLink
             to={orgHref("leases")}
             title="Leases"
             description="Active leases, terms, and maintenance requests per lease."

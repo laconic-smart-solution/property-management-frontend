@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Maximize2, Minus, Move, Plus } from "lucide-react";
+import { Lock, LockOpen, Maximize2, Minus, Move, Plus } from "lucide-react";
 import { cn } from "@repo/ui";
 import type { FloorPlanRoom } from "./floor-plan-rooms";
 
@@ -42,6 +42,7 @@ export function FloorPlanViewport({
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const [isPanning, setIsPanning] = useState(false);
+  const [isZoomLocked, setIsZoomLocked] = useState(false);
   const [view, setView] = useState<ViewState>({ zoom: 1, offsetX: vb.x, offsetY: vb.y });
   const panStateRef = useRef<{
     startClientX: number;
@@ -72,6 +73,7 @@ export function FloorPlanViewport({
 
   const setZoomAroundContainerPoint = useCallback(
     (nextZoom: number, anchorClientX: number | null, anchorClientY: number | null) => {
+      if (isZoomLocked) return;
       const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom));
       const el = containerRef.current;
       if (!el) {
@@ -99,7 +101,7 @@ export function FloorPlanViewport({
         return { zoom: z, offsetX: nextOffset.x, offsetY: nextOffset.y };
       });
     },
-    [clampOffset, vb],
+    [clampOffset, isZoomLocked, vb],
   );
 
   const reset = useCallback(() => {
@@ -107,24 +109,27 @@ export function FloorPlanViewport({
   }, [vb.x, vb.y]);
 
   const zoomIn = useCallback(() => {
+    if (isZoomLocked) return;
     setZoomAroundContainerPoint(view.zoom * ZOOM_STEP, null, null);
-  }, [setZoomAroundContainerPoint, view.zoom]);
+  }, [isZoomLocked, setZoomAroundContainerPoint, view.zoom]);
 
   const zoomOut = useCallback(() => {
+    if (isZoomLocked) return;
     setZoomAroundContainerPoint(view.zoom / ZOOM_STEP, null, null);
-  }, [setZoomAroundContainerPoint, view.zoom]);
+  }, [isZoomLocked, setZoomAroundContainerPoint, view.zoom]);
 
   useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      if (isZoomLocked) return;
       e.preventDefault();
       const factor = Math.exp(-e.deltaY * WHEEL_SENSITIVITY);
       setZoomAroundContainerPoint(view.zoom * factor, e.clientX, e.clientY);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [setZoomAroundContainerPoint, view.zoom]);
+  }, [isZoomLocked, setZoomAroundContainerPoint, view.zoom]);
 
   const onPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
@@ -190,11 +195,15 @@ export function FloorPlanViewport({
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       const panAmount = 40 / view.zoom;
       if (e.key === "+" || e.key === "=") {
-        e.preventDefault();
-        zoomIn();
+        if (!isZoomLocked) {
+          e.preventDefault();
+          zoomIn();
+        }
       } else if (e.key === "-" || e.key === "_") {
-        e.preventDefault();
-        zoomOut();
+        if (!isZoomLocked) {
+          e.preventDefault();
+          zoomOut();
+        }
       } else if (e.key === "0") {
         e.preventDefault();
         reset();
@@ -224,7 +233,7 @@ export function FloorPlanViewport({
         });
       }
     },
-    [clampOffset, reset, view.zoom, zoomIn, zoomOut],
+    [clampOffset, isZoomLocked, reset, view.zoom, zoomIn, zoomOut],
   );
 
   const zoomPercent = Math.round(view.zoom * 100);
@@ -239,10 +248,35 @@ export function FloorPlanViewport({
             toolbarClassName,
           )}
         >
+          {/* Lock Zoom Button (Only Lock Icon) */}
           <button
             type="button"
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+            className={cn(
+              "rounded-md p-1.5 transition-colors",
+              isZoomLocked
+                ? "bg-primary/15 text-primary font-bold hover:bg-primary/20 shadow-2xs"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground",
+            )}
+            onClick={() => setIsZoomLocked((prev) => !prev)}
+            aria-label={isZoomLocked ? "Unlock zoom" : "Lock zoom"}
+            title={isZoomLocked ? "Zoom is locked (Click to unlock)" : "Lock zoom"}
+            aria-pressed={isZoomLocked}
+          >
+            {isZoomLocked ? (
+              <Lock className="size-3.5" aria-hidden />
+            ) : (
+              <LockOpen className="size-3.5" aria-hidden />
+            )}
+          </button>
+          <div className="h-3.5 w-px bg-border/70 mx-0.5" />
+          <button
+            type="button"
+            className={cn(
+              "rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-opacity",
+              isZoomLocked && "opacity-35 cursor-not-allowed hover:bg-transparent hover:text-muted-foreground",
+            )}
             onClick={zoomOut}
+            disabled={isZoomLocked}
             aria-label="Zoom out"
           >
             <Minus className="size-3.5" aria-hidden />
@@ -257,8 +291,12 @@ export function FloorPlanViewport({
           </button>
           <button
             type="button"
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+            className={cn(
+              "rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-opacity",
+              isZoomLocked && "opacity-35 cursor-not-allowed hover:bg-transparent hover:text-muted-foreground",
+            )}
             onClick={zoomIn}
+            disabled={isZoomLocked}
             aria-label="Zoom in"
           >
             <Plus className="size-3.5" aria-hidden />
@@ -273,7 +311,7 @@ export function FloorPlanViewport({
           </button>
         </div>
         <div className="pointer-events-none hidden items-center gap-1 rounded-md bg-background/80 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground md:inline-flex">
-          <Move className="size-3" aria-hidden /> Drag to pan · Scroll to zoom
+          <Move className="size-3" aria-hidden /> Drag to pan {isZoomLocked ? "· Zoom locked" : "· Scroll to zoom"}
         </div>
       </div>
 

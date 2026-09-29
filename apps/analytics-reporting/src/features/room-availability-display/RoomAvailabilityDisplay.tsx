@@ -1,6 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
-import { Box, LayoutGrid, Square } from "lucide-react";
-import { cn } from "@repo/ui";
+import {
+  AlertCircle,
+  Box,
+  Building2,
+  CalendarCheck,
+  CheckCircle2,
+  Eye,
+  FileText,
+  LayoutGrid,
+  PanelRightClose,
+  PanelRightOpen,
+  Sparkles,
+  Square,
+  Users,
+  Wrench,
+} from "lucide-react";
+import { Button, cn } from "@repo/ui";
+import { CustomerBookingFormDialog } from "@repo/booking-reservation";
+import { CustomerRentFormDialog } from "./CustomerRentFormDialog";
 import { AVAILABILITY_PLAN_STYLES } from "../room-availability-floor-plan/availability-plan-styles";
 import { parseFloorLayout } from "../room-availability-floor-plan/lib/parse-floor-layout";
 import {
@@ -12,12 +29,19 @@ import {
 import { FloorPlanCanvas } from "./FloorPlanCanvas";
 import { FloorPlanIsoCanvas } from "./FloorPlanIsoCanvas";
 import { roomsFromFloorLayout, type FloorPlanRoom } from "./floor-plan-rooms";
+import {
+  getMockBookedRoomScenario,
+  getMockScheduledDatesForFloor,
+  isMockMaintenanceRoom,
+  isMockOccupiedRoom,
+} from "./room-availability-booked-mock";
 import { RoomAvailabilityDrawer } from "./RoomAvailabilityDrawer";
 import { RoomMonthCalendar } from "./RoomMonthCalendar";
 import {
   FLOOR_PLAN_STATUS_ORDER,
   daysInMonth,
   toIsoDate,
+  unitDisplayName,
 } from "./room-availability-display.utils";
 import {
   usePrtyBuildingsInfiniteSearch,
@@ -51,7 +75,11 @@ export function RoomAvailabilityDisplay({
   const [building, setBuilding] = useState<HierarchyOption | null>(null);
   const [floor, setFloor] = useState<HierarchyOption | null>(null);
   const [selected, setSelected] = useState<FloorPlanRoom | null>(null);
+  const [calendarCollapsed, setCalendarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [createBookingOpen, setCreateBookingOpen] = useState(false);
+  const [rentNowOpen, setRentNowOpen] = useState(false);
   const [planView, setPlanView] = useState<"2d" | "3d">(defaultPlanView);
 
   const projectsQuery = usePrtyProjectsInfiniteSearch("", true);
@@ -92,7 +120,39 @@ export function RoomAvailabilityDisplay({
     () => parseFloorLayout(floorQuery.data?.layout),
     [floorQuery.data?.layout],
   );
-  const rooms = useMemo(() => (layout ? roomsFromFloorLayout(layout) : []), [layout]);
+  const rooms = useMemo(
+    () => (layout ? roomsFromFloorLayout(layout, date) : []),
+    [layout, date],
+  );
+
+  const floorMarkedDates = useMemo(() => getMockScheduledDatesForFloor(), []);
+
+  // Update selected room status when date changes
+  const activeSelectedRoom = useMemo(() => {
+    if (!selected) return null;
+    return rooms.find((r) => r.key === selected.key) ?? selected;
+  }, [rooms, selected]);
+
+  const selectedScenario = useMemo(() => {
+    if (!activeSelectedRoom) return null;
+    return getMockBookedRoomScenario(activeSelectedRoom, year, month, selectedDay);
+  }, [activeSelectedRoom, year, month, selectedDay]);
+
+  const isOccupied = activeSelectedRoom
+    ? isMockOccupiedRoom(activeSelectedRoom.code || activeSelectedRoom.name) || activeSelectedRoom.status === "OCCUPIED"
+    : false;
+
+  const isMaintenance = activeSelectedRoom
+    ? isMockMaintenanceRoom(activeSelectedRoom.code || activeSelectedRoom.name) || activeSelectedRoom.status === "MAINTENANCE"
+    : false;
+
+  const dayBookings = selectedScenario?.selectedDateBookings ?? [];
+  const isBookedOnDate = dayBookings.length > 0;
+  const isPaymentPending = selectedScenario?.isPaymentPending ?? false;
+
+  const handleSelectDay = (day: number) => {
+    setSelectedDay(day);
+  };
 
   function selectRoom(room: FloorPlanRoom) {
     setSelected(room);
@@ -174,84 +234,279 @@ export function RoomAvailabilityDisplay({
             </span>
           );
         })}
+        {showCalendar && sidebarCollapsed && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setSidebarCollapsed(false)}
+            className="ml-auto h-7 gap-1.5 px-2.5 text-xs font-semibold shadow-xs"
+          >
+            <PanelRightOpen className="size-3.5 text-primary" />
+            <span>Show Calendar ({formatShortDate(date)})</span>
+          </Button>
+        )}
       </div>
       </div>
 
       <div
-        className="flex w-full gap-3 overflow-hidden"
+        className="flex min-h-0 w-full flex-1 gap-3.5 overflow-hidden"
         style={height != null ? { height } : undefined}
       >
-        <div className="h-full min-h-0 min-w-0 flex-1">
-        {!floor ? (
-          <EmptyBoard
-            title="Select a floor to see the plan"
-            body="Project, building, and floor default to the first option. Change them from the dropdowns."
-          />
-        ) : floorQuery.isLoading ? (
-          <div className="flex h-full items-center justify-center rounded-xl border border-border bg-muted/30">
-            <p className="text-sm text-muted-foreground">Loading floor plan…</p>
-          </div>
-        ) : floorQuery.error ? (
-          <EmptyBoard
-            title={floorQuery.error instanceof Error ? floorQuery.error.message : "Could not load floor plan"}
-          />
-        ) : !layout ? (
-          <EmptyBoard
-            title="No floor plan on file"
-            body={
-              onSelectRoom
-                ? "This floor does not have a layout yet. Try another floor from the dropdowns."
-                : "Open this floor in Property Management → Floor plan to draw the layout, then return here."
-            }
-          />
-        ) : planView === "3d" ? (
-          <FloorPlanIsoCanvas
-            layout={layout}
-            rooms={rooms}
-            selectedKey={selected?.key ?? null}
-            onSelect={selectRoom}
-          />
-        ) : (
-          <FloorPlanCanvas
-            layout={layout}
-            rooms={rooms}
-            selectedKey={selected?.key ?? null}
-            onSelect={selectRoom}
-          />
-        )}
+        {/* Left Section: Floor Plan Viewport (70% width, or 100% if sidebar collapsed) */}
+        <div
+          className={cn(
+            "min-h-0 min-w-0 transition-all duration-300",
+            !showCalendar || sidebarCollapsed
+              ? "h-full min-h-0 flex-1 w-full basis-full"
+              : "min-h-0 flex-[7] basis-[70%] w-[70%]",
+          )}
+        >
+          {!floor ? (
+            <EmptyBoard
+              title="Select a floor to see the plan"
+              body="Project, building, and floor default to the first option. Change them from the dropdowns."
+            />
+          ) : floorQuery.isLoading ? (
+            <div className="flex h-full items-center justify-center rounded-xl border border-border bg-muted/30">
+              <p className="text-sm text-muted-foreground">Loading floor plan…</p>
+            </div>
+          ) : floorQuery.error ? (
+            <EmptyBoard
+              title={floorQuery.error instanceof Error ? floorQuery.error.message : "Could not load floor plan"}
+            />
+          ) : !layout ? (
+            <EmptyBoard
+              title="No floor plan on file"
+              body={
+                onSelectRoom
+                  ? "This floor does not have a layout yet. Try another floor from the dropdowns."
+                  : "Open this floor in Property Management → Floor plan to draw the layout, then return here."
+              }
+            />
+          ) : planView === "3d" ? (
+            <FloorPlanIsoCanvas
+              layout={layout}
+              rooms={rooms}
+              selectedKey={activeSelectedRoom?.key ?? null}
+              onSelect={selectRoom}
+            />
+          ) : (
+            <FloorPlanCanvas
+              layout={layout}
+              rooms={rooms}
+              selectedKey={activeSelectedRoom?.key ?? null}
+              onSelect={selectRoom}
+            />
+          )}
         </div>
 
-        {showCalendar ? (
-        <aside className="flex min-h-0 w-[20%] shrink-0 flex-col rounded-xl border border-border bg-background p-3">
-          <p className="mb-1 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Calendar
-          </p>
-          <p className="mb-3 shrink-0 text-sm font-medium text-foreground">{formatBoardDate(date)}</p>
-          <RoomMonthCalendar
-            year={year}
-            month={month}
-            selectedDay={selectedDay}
-            onYearMonthChange={(nextYear, nextMonth) => {
-              setYear(nextYear);
-              setMonth(nextMonth);
-              setSelectedDay((day) => Math.min(day, daysInMonth(nextYear, nextMonth)));
-            }}
-            onSelectDay={setSelectedDay}
-          />
-        </aside>
-        ) : null}
+        {/* Right Section: Calendar Space (30% width, collapsible) */}
+        {showCalendar && !sidebarCollapsed && (
+          <aside className="flex min-h-0 flex-[3] basis-[30%] w-[30%] min-w-[280px] max-w-[360px] shrink-0 flex-col rounded-xl border border-border bg-background p-3.5 transition-all duration-300">
+            <div className="mb-2 shrink-0 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Calendar
+                </p>
+                <p className="text-sm font-semibold text-foreground">{formatBoardDate(date)}</p>
+              </div>
+              <div className="flex items-center gap-1">
+                {calendarCollapsed && (
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                    7-Day Week Row
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSidebarCollapsed(true)}
+                  className="flex size-7 items-center justify-center rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  title="Collapse Calendar sidebar"
+                  aria-label="Collapse Calendar sidebar"
+                >
+                  <PanelRightClose className="size-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="shrink-0 pb-2 border-b border-border/70">
+              <RoomMonthCalendar
+                year={year}
+                month={month}
+                selectedDay={selectedDay}
+                markedIsoDates={floorMarkedDates}
+                collapsed={calendarCollapsed}
+                onToggleCollapse={() => setCalendarCollapsed((prev) => !prev)}
+                onYearMonthChange={(nextYear, nextMonth) => {
+                  setYear(nextYear);
+                  setMonth(nextMonth);
+                  setSelectedDay((day) => Math.min(day, daysInMonth(nextYear, nextMonth)));
+                }}
+                onSelectDay={handleSelectDay}
+              />
+            </div>
+
+            {/* Room Overview & Actions for Selected Room */}
+            <div className="flex min-h-0 flex-1 flex-col justify-between pt-3">
+              <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                {!activeSelectedRoom ? (
+                  <div className="flex h-full flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 p-5 text-center min-h-[140px]">
+                    <Sparkles className="size-7 text-muted-foreground/50 mb-2" />
+                    <p className="text-xs font-semibold text-foreground">Select a Room</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground leading-relaxed">
+                      Click any room on the floor plan to view details and booking status for{" "}
+                      <span className="font-medium text-foreground">{formatShortDate(date)}</span>.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {/* Room Header Pill */}
+                    <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-mono text-base font-bold text-foreground">
+                            {activeSelectedRoom.code || activeSelectedRoom.name}
+                          </p>
+                          <p className="truncate text-xs font-medium text-muted-foreground">
+                            {unitDisplayName(activeSelectedRoom)}
+                          </p>
+                        </div>
+                        {isMaintenance ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400">
+                            <Wrench className="size-3" />
+                            Out of Service
+                          </span>
+                        ) : isOccupied ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-400">
+                            <Building2 className="size-3" />
+                            Occupied (Leased)
+                          </span>
+                        ) : isBookedOnDate ? (
+                          isPaymentPending ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                              <AlertCircle className="size-3" />
+                              Payment Pending
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                              <CalendarCheck className="size-3" />
+                              Booked Today
+                            </span>
+                          )
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                            <CheckCircle2 className="size-3" />
+                            Available
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-2.5 flex items-center gap-3 text-[11px] text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <Users className="size-3 text-muted-foreground/80" />
+                          {isMaintenance
+                            ? "0 Persons"
+                            : activeSelectedRoom.capacity != null
+                              ? `${activeSelectedRoom.capacity} Persons`
+                              : isOccupied
+                                ? "12 Workstations"
+                                : "6 Persons"}
+                        </span>
+                        {activeSelectedRoom.unitTypeName && (
+                          <span className="truncate">· {activeSelectedRoom.unitTypeName}</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Sticky Action Buttons */}
+              <div className="mt-3 shrink-0 border-t border-border/70 pt-3 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    className="flex-1 text-xs font-semibold h-9 border-amber-500/50 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10"
+                    disabled={!activeSelectedRoom || isMaintenance || isOccupied}
+                    onClick={() => setRentNowOpen(true)}
+                  >
+                    <FileText className="size-3.5 mr-1.5" />
+                    Rent Now
+                  </Button>
+                  <Button
+                    variant="default"
+                    className="flex-1 text-xs font-semibold h-9 shadow-xs"
+                    disabled={!activeSelectedRoom || isMaintenance || isOccupied}
+                    onClick={() => setCreateBookingOpen(true)}
+                  >
+                    <CalendarCheck className="size-3.5 mr-1.5" />
+                    Book Now
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full text-xs font-semibold h-8"
+                    disabled={!activeSelectedRoom}
+                    onClick={() => setDrawerOpen(true)}
+                  >
+                    <Eye className="size-3.5 mr-1.5" />
+                    View Detail
+                  </Button>
+                </div>
+                {isMaintenance ? (
+                  <p className="text-[10px] text-rose-600 dark:text-rose-400 text-center">
+                    Room is under maintenance and cannot be booked or rented.
+                  </p>
+                ) : isOccupied ? (
+                  <p className="text-[10px] text-indigo-600 dark:text-indigo-400 text-center">
+                    Room is occupied under long-term commercial lease.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </aside>
+        )}
       </div>
 
       {onSelectRoom ? null : (
+        <>
       <RoomAvailabilityDrawer
-        open={drawerOpen && selected != null}
+        open={drawerOpen && activeSelectedRoom != null}
         onOpenChange={(next) => {
           setDrawerOpen(next);
-          if (!next) setSelected(null);
         }}
-        unit={selected}
+        unit={activeSelectedRoom}
         planDate={date}
       />
+
+      <CustomerBookingFormDialog
+        open={createBookingOpen}
+        onOpenChange={setCreateBookingOpen}
+        initialUnit={
+          activeSelectedRoom
+            ? {
+                id: activeSelectedRoom.unitId,
+                unitId: activeSelectedRoom.unitId,
+                name: activeSelectedRoom.name,
+                code: activeSelectedRoom.code,
+              }
+            : null
+        }
+        initialDate={date}
+        onSuccess={() => {
+          // Booking created successfully
+        }}
+      />
+
+      <CustomerRentFormDialog
+        open={rentNowOpen}
+        onOpenChange={setRentNowOpen}
+        unit={activeSelectedRoom}
+        initialDate={date}
+        onSuccess={() => {
+          // Rental contract created
+        }}
+      />
+        </>
       )}
     </div>
   );
@@ -268,6 +523,16 @@ function formatBoardDate(iso: string) {
   });
 }
 
+function formatShortDate(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 function EmptyBoard({ title, body }: { title: string; body?: string }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center">
@@ -277,3 +542,4 @@ function EmptyBoard({ title, body }: { title: string; body?: string }) {
     </div>
   );
 }
+

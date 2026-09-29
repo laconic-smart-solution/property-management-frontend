@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { cn } from "@repo/ui";
 import { daysInMonth, monthGrid, toIsoDate } from "./room-availability-display.utils";
 
@@ -25,6 +25,8 @@ type Props = {
   month: number;
   selectedDay: number;
   markedIsoDates?: Set<string>;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   onYearMonthChange: (year: number, month: number) => void;
   onSelectDay: (day: number) => void;
 };
@@ -34,12 +36,24 @@ export function RoomMonthCalendar({
   month,
   selectedDay,
   markedIsoDates,
+  collapsed = false,
+  onToggleCollapse,
   onYearMonthChange,
   onSelectDay,
 }: Props) {
   const cells = useMemo(() => monthGrid(year, month), [year, month]);
   const today = new Date();
   const todayIso = toIsoDate(today.getFullYear(), today.getMonth(), today.getDate());
+
+  const activeRowIndex = useMemo(() => {
+    const idx = cells.findIndex((c) => c.inMonth && c.day === selectedDay);
+    return idx >= 0 ? Math.floor(idx / 7) : 0;
+  }, [cells, selectedDay]);
+
+  const displayCells = useMemo(() => {
+    if (!collapsed) return cells;
+    return cells.slice(activeRowIndex * 7, activeRowIndex * 7 + 7);
+  }, [collapsed, cells, activeRowIndex]);
 
   function goTo(nextYear: number, nextMonth: number) {
     let y = nextYear;
@@ -58,7 +72,7 @@ export function RoomMonthCalendar({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className={cn("flex min-h-0 flex-col", !collapsed && "h-full")}>
       <div className="mb-2 flex shrink-0 items-center justify-between gap-1.5">
         <button
           type="button"
@@ -94,14 +108,27 @@ export function RoomMonthCalendar({
             ))}
           </select>
         </div>
-        <button
-          type="button"
-          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-          aria-label="Next month"
-          onClick={() => goTo(year, month + 1)}
-        >
-          <ChevronRight className="size-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            aria-label="Next month"
+            onClick={() => goTo(year, month + 1)}
+          >
+            <ChevronRight className="size-4" />
+          </button>
+          {onToggleCollapse ? (
+            <button
+              type="button"
+              className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              aria-label={collapsed ? "Expand to month" : "Collapse to week"}
+              title={collapsed ? "Expand to full month" : "Collapse to week row"}
+              onClick={onToggleCollapse}
+            >
+              {collapsed ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <div className="mb-1 grid shrink-0 grid-cols-7">
@@ -114,10 +141,22 @@ export function RoomMonthCalendar({
           </div>
         ))}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6 gap-0.5">
-        {cells.map((cell, i) => {
+      <div
+        className={cn(
+          "gap-0.5",
+          collapsed ? "grid grid-cols-7" : "grid min-h-0 flex-1 grid-cols-7 grid-rows-6",
+        )}
+      >
+        {displayCells.map((cell, i) => {
           if (!cell.inMonth) {
-            return <div key={`blank-${i}`} className="pointer-events-none" />;
+            return (
+              <div
+                key={`blank-${i}`}
+                className="flex items-center justify-center text-xs text-muted-foreground/30 opacity-40 select-none py-1"
+              >
+                <span>{cell.day}</span>
+              </div>
+            );
           }
           const iso = toIsoDate(year, month, cell.day);
           const isSelected = cell.day === selectedDay;
@@ -130,9 +169,9 @@ export function RoomMonthCalendar({
               key={iso}
               type="button"
               className={cn(
-                "flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md text-xs",
+                "flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md text-xs py-1",
                 isSelected
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-primary text-primary-foreground font-bold shadow-xs"
                   : "text-foreground hover:bg-accent",
                 isToday && !isSelected && "font-semibold ring-1 ring-primary/40",
               )}

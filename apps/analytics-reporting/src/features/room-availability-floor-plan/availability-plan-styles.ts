@@ -20,10 +20,10 @@ export const AVAILABILITY_PLAN_STYLES: Record<
     label: "Booked today",
   },
   OCCUPIED: {
-    fill: "#ef8b86",
-    stroke: "#e05b56",
-    dot: "#e05b56",
-    text: "#9f2f2c",
+    fill: "#c7d7f8",
+    stroke: "#4f46e5",
+    dot: "#4f46e5",
+    text: "#312e81",
     label: "Occupied",
   },
   MAINTENANCE: {

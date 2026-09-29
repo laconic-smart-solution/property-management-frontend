@@ -1,5 +1,5 @@
 import { usePermissionAuthorization } from "@repo/admin-access";
-import { Button, ConfirmAlertModal, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, showToast } from "@repo/ui";
+import { Button, ConfirmAlertModal, Input, showToast } from "@repo/ui";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
@@ -110,8 +110,6 @@ export function HoldingDepositDetailPage({
   const canSubmit = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("submit"));
   const canAddExtension =
     !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("extensionCreate"));
-  const canCreateServiceContract =
-    !permsLoading && hasSomePermission(["contract-agreement.service-contract.create"]);
   const canCreateRentalContract =
     !permsLoading && hasSomePermission(["rental-service.rental-contract.create"]);
   const detailQ = useHoldingDepositDetail(agreementId, { enabled: canRead });
@@ -137,7 +135,7 @@ export function HoldingDepositDetailPage({
   const canExportPdf = canRead && agreement != null && agreement.status === "ACTIVE";
   const canSubmitDraft = canSubmit && agreement != null && agreement.status === "DRAFT";
   const canResolve = canUpdate && agreement != null && agreement.status === "ACTIVE";
-  const canCreateContract =
+  const canCreateRentalServiceContract =
     agreement != null &&
     agreement.status === "ACTIVE" &&
     agreement.customerUserId != null &&
@@ -145,23 +143,16 @@ export function HoldingDepositDetailPage({
     agreement.entityType === "UNIT" &&
     agreement.entityId != null &&
     agreement.entityId > 0 &&
-    (canCreateServiceContract || canCreateRentalContract);
+    canCreateRentalContract;
 
-  const [createContractDialogOpen, setCreateContractDialogOpen] = useState(false);
-
-  const createContractSearchParams = useMemo(() => {
-    if (!agreement || !canCreateContract) return "";
+  const createRentalContractSearchParams = useMemo(() => {
+    if (!agreement || !canCreateRentalServiceContract) return "";
     return buildCreateContractSearchParamsFromHda(agreement);
-  }, [agreement, canCreateContract]);
-
-  const onCreateServiceContract = () => {
-    if (!createContractSearchParams) return;
-    navigate(`/contracts/new?${createContractSearchParams}`);
-  };
+  }, [agreement, canCreateRentalServiceContract]);
 
   const onCreateRentalContract = () => {
-    if (!createContractSearchParams) return;
-    navigate(`/rental-service/new?${createContractSearchParams}`);
+    if (!createRentalContractSearchParams) return;
+    navigate(`/rental-service/new?${createRentalContractSearchParams}`);
   };
 
   const [applyOnSign, setApplyOnSign] = useState<HoldingDepositApplyOnSign>("FIRST_MONTH_RENT");
@@ -294,9 +285,9 @@ export function HoldingDepositDetailPage({
           {submitMut.isPending ? "Submitting…" : "Submit (Hold unit)"}
         </Button>
       ) : null}
-      {canCreateContract ? (
-        <Button type="button" variant="secondary" onClick={() => setCreateContractDialogOpen(true)}>
-          Create contract
+      {canCreateRentalServiceContract ? (
+        <Button type="button" variant="secondary" onClick={onCreateRentalContract}>
+          Create rental service contract
         </Button>
       ) : null}
       {canResolve ? (
@@ -656,30 +647,6 @@ export function HoldingDepositDetailPage({
           if (confirm === "addExtension") await onAddExtension();
         }}
       />
-
-      <Dialog open={createContractDialogOpen} onOpenChange={setCreateContractDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Create contract from holding deposit</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Choose whether to create a service contract or a rental service contract. Customer, unit, and holding
-            deposit agreement will be prefilled.
-          </p>
-          <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-start">
-            {canCreateServiceContract ? (
-              <Button type="button" onClick={onCreateServiceContract}>
-                Create service contract
-              </Button>
-            ) : null}
-            {canCreateRentalContract ? (
-              <Button type="button" variant="secondary" onClick={onCreateRentalContract}>
-                Create rental service contract
-              </Button>
-            ) : null}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
