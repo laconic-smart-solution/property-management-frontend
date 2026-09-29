@@ -78,7 +78,7 @@ export function DashboardUpcomingBookingCard({
             imgClassName="size-full object-cover"
           />
         ) : (
-          <SpacePhotoPlaceholder className="size-full rounded-none" label="" />
+          <SpacePhotoPlaceholder className="size-full rounded-none" title={title} />
         )}
       </div>
       <div className="flex flex-1 flex-col p-4">

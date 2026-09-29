@@ -9,7 +9,7 @@ import {
   Skeleton,
   cn,
 } from "@repo/ui";
-import { ExploreUnitImageFromStoredKey } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
+import { ExploreUnitImageFromStoredKey, preloadExploreUnitImage } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
 import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
 
 function placeholderSurfaceClass(previewImgClassName: string): string {
@@ -63,8 +63,15 @@ export function UnitImageHeroDialog({
   const keysKey = imageStoredKeys.join("|");
   useEffect(() => {
     setSelectedImageIndex(0);
-    setImageViewerOpen(false);
-  }, [keysKey, spaceTitle]);
+  }, [keysKey]);
+
+  useEffect(() => {
+    for (const key of imageStoredKeys) {
+      void preloadExploreUnitImage(key);
+    }
+    // keysKey is the stable identity of the file list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keysKey]);
 
   const selectedStoredKey = imageStoredKeys[selectedImageIndex];
   const hasImages = imageStoredKeys.length > 0;
@@ -99,7 +106,7 @@ export function UnitImageHeroDialog({
     return () => el.removeEventListener("keydown", onKey);
   }, [variant, showPrevImage, showNextImage]);
 
-  if (isLoading) {
+  if (isLoading && !hasImages) {
     if (variant === "gallery") {
       return (
         <Skeleton
@@ -136,17 +143,18 @@ export function UnitImageHeroDialog({
         )}
         aria-label={`${spaceTitle} photo gallery`}
       >
-        <div className="relative flex min-h-[min(56vh,420px)] items-center justify-center bg-muted/25 md:min-h-[min(60vh,480px)]">
+        <div className="relative flex min-h-[min(56vh,420px)] items-center justify-center overflow-hidden bg-muted/25 md:min-h-[min(60vh,480px)]">
           {selectedStoredKey ? (
             <ExploreUnitImageFromStoredKey
+              key={selectedStoredKey}
               storedKey={selectedStoredKey}
               alt={`${spaceTitle} — photo ${selectedImageIndex + 1} of ${count}`}
               className="flex max-h-[min(56vh,520px)] w-full justify-center"
-              imgClassName="max-h-[min(56vh,520px)] w-full object-contain"
+              imgClassName="max-h-[min(56vh,520px)] w-full object-contain motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-300"
             />
           ) : (
             <div className="flex w-full items-center justify-center py-16">
-              <SpacePhotoPlaceholder className="h-40 max-w-md rounded-xl" />
+              <SpacePhotoPlaceholder className="h-40 max-w-md rounded-xl" title={spaceTitle} />
             </div>
           )}
 
@@ -246,6 +254,7 @@ export function UnitImageHeroDialog({
         ) : (
           <SpacePhotoPlaceholder
             className={cn("w-full", placeholderSurfaceClass(previewImgClassName))}
+            title={spaceTitle}
           />
         )}
         <div className="absolute inset-0 flex items-center justify-center bg-black/35 text-white">
@@ -270,7 +279,7 @@ export function UnitImageHeroDialog({
               />
             ) : (
               <div className="flex h-[60vh] items-center justify-center">
-                <SpacePhotoPlaceholder className="h-48 w-80 rounded-xl" />
+                <SpacePhotoPlaceholder className="h-48 w-80 rounded-xl" title={spaceTitle} />
               </div>
             )}
 

@@ -3,12 +3,38 @@ import { getAccessToken } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
 import { createDocumentApis } from "@repo/document-manager";
 import { cn } from "@customer-app/lib/cn";
+import { SpacePhotoPlaceholder } from "./SpacePhotoPlaceholder";
 
 const documentApis = createDocumentApis({
   fileApiOrigin: appEnv.fileApiOrigin,
   docuApiOrigin: appEnv.docuApiOrigin,
   getAccessToken: () => getAccessToken() ?? undefined,
 });
+
+const blobUrlCache = new Map<string, string>();
+const blobPromiseCache = new Map<string, Promise<string>>();
+
+/** Session cache so galleries can switch photos without re-downloading. */
+export function preloadExploreUnitImage(storedKey: string): Promise<string> {
+  const cached = blobUrlCache.get(storedKey);
+  if (cached) return Promise.resolve(cached);
+  let pending = blobPromiseCache.get(storedKey);
+  if (!pending) {
+    pending = documentApis
+      .downloadFileBlob(storedKey)
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        blobUrlCache.set(storedKey, url);
+        return url;
+      })
+      .catch((err) => {
+        blobPromiseCache.delete(storedKey);
+        throw err;
+      });
+    blobPromiseCache.set(storedKey, pending);
+  }
+  return pending;
+}
 
 type ExploreUnitImageFromStoredKeyProps = {
   storedKey: string;
@@ -29,21 +55,26 @@ export function ExploreUnitImageFromStoredKey({
   className,
   imgClassName,
 }: ExploreUnitImageFromStoredKeyProps) {
-  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const [objectUrl, setObjectUrl] = useState<string | null>(
+    () => blobUrlCache.get(storedKey) ?? null,
+  );
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    let created: string | null = null;
+    const cached = blobUrlCache.get(storedKey);
+    if (cached) {
+      setObjectUrl(cached);
+      setFailed(false);
+      return;
+    }
+
     setObjectUrl(null);
     setFailed(false);
 
-    void documentApis
-      .downloadFileBlob(storedKey)
-      .then((blob) => {
-        if (cancelled) return;
-        created = URL.createObjectURL(blob);
-        setObjectUrl(created);
+    void preloadExploreUnitImage(storedKey)
+      .then((url) => {
+        if (!cancelled) setObjectUrl(url);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -51,21 +82,11 @@ export function ExploreUnitImageFromStoredKey({
 
     return () => {
       cancelled = true;
-      if (created) URL.revokeObjectURL(created);
     };
   }, [storedKey]);
 
   if (failed) {
-    return (
-      <div
-        className={cn(
-          "flex items-center justify-center bg-muted text-xs text-muted-foreground",
-          className,
-        )}
-      >
-        Photo unavailable
-      </div>
-    );
+    return <SpacePhotoPlaceholder className={className} title={alt} />;
   }
 
   if (!objectUrl) {

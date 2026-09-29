@@ -6,7 +6,13 @@ import { customerKeys } from "./customer.query-keys";
 
 const DEFAULT_PAGE = { pageNumber: 1, pageSize: 50 };
 
-/** Lists service contracts for the current customer user via `POST .../service-contracts/pageable`. */
+/**
+ * Lists service contracts for the current customer user via `POST .../service-contracts/pageable`.
+ *
+ * Disabled when `session.user.id` is not a positive integer (`resolveCustomerNumericUserId`).
+ * In that state TanStack Query keeps `isPending === true` with `fetchStatus === "idle"` —
+ * consumers must use `isLoading` (pending + fetching), not bare `isPending`, for loading UI.
+ */
 export function useCustomerLeaseContractsPage(
   pageNumber: number = DEFAULT_PAGE.pageNumber,
   pageSize: number = DEFAULT_PAGE.pageSize,

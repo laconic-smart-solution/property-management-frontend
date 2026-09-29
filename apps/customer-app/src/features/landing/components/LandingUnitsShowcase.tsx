@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, MapPin } from "lucide-react";
 import { Button, Skeleton } from "@repo/ui";
 import { ExploreUnitImageFromStoredKey } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
+import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
 import {
   useExploreUnitThumbnailMap,
   useLandingUnitsPreview,
@@ -62,9 +63,7 @@ export function LandingUnitsShowcase() {
                   imgClassName="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                 />
               ) : (
-                <div className="flex size-full items-center justify-center text-xs text-muted-foreground">
-                  No photo
-                </div>
+                <SpacePhotoPlaceholder className="size-full" title={s.name} />
               )}
             </div>
             <div className="flex flex-1 flex-col p-4">

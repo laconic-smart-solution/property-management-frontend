@@ -9,6 +9,7 @@ import {
   validateGuestBookableIsoDate,
 } from "@customer-app/features/booking/lib/customer-guest-booking-date";
 import { ExploreUnitImageFromStoredKey } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
+import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
 import type { BlockData } from "@property-management/features/floor-plan/floor-plan.types";
 import { STATUS_COLORS, unitTypeLabel, unitTypeStyle } from "../constants";
 import type { BookingRequest, UnitAvailability } from "../types";
@@ -225,9 +226,10 @@ export function UnitDetailContent({
             imgClassName="h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-            Space photo
-          </div>
+          <SpacePhotoPlaceholder
+            className="h-full w-full rounded-lg"
+            title={ud.name || "Space"}
+          />
         )}
       </div>
 

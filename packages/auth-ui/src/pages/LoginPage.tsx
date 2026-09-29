@@ -13,7 +13,7 @@ import {
 } from "../schemas/login-form.schema";
 import { useRouteOrganizationCode } from "../hooks/useRouteOrganizationCode";
 import { orgScopedAuthSegment } from "../lib/auth-path";
-import { resolvePostLoginRedirect } from "../lib/redirect";
+import { resolvePostLoginRedirect, applyAuthRedirect } from "../lib/redirect";
 import { useAuthStore } from "../store/auth.store";
 
 export function LoginPage() {
@@ -34,8 +34,9 @@ export function LoginPage() {
 
   useEffect(() => {
     if (!isHydrated || !isAuthenticated || !user || isPending) return;
-    navigate(
+    applyAuthRedirect(
       resolvePostLoginRedirect(user, returnUrl, { orgCode: routeOrgCode }),
+      navigate,
       { replace: true },
     );
   }, [

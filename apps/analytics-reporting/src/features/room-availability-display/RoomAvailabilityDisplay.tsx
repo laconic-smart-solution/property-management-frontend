@@ -53,22 +53,19 @@ import {
 type Props = {
   className?: string;
   height?: number;
+  /** When set, room clicks call this instead of opening the staff drawer. */
+  onSelectRoom?: (room: FloorPlanRoom) => void;
+  defaultPlanView?: "2d" | "3d";
+  showCalendar?: boolean;
 };
 
-function money(amount: number | null | undefined, currency = "THB") {
-  if (amount == null || Number.isNaN(amount)) return "—";
-  try {
-    return new Intl.NumberFormat("en-TH", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 0,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount.toLocaleString()}`;
-  }
-}
-
-export function RoomAvailabilityDisplay({ className, height }: Props) {
+export function RoomAvailabilityDisplay({
+  className,
+  height,
+  onSelectRoom,
+  defaultPlanView = "2d",
+  showCalendar = true,
+}: Props) {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
@@ -83,7 +80,7 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [createBookingOpen, setCreateBookingOpen] = useState(false);
   const [rentNowOpen, setRentNowOpen] = useState(false);
-  const [planView, setPlanView] = useState<"2d" | "3d">("2d");
+  const [planView, setPlanView] = useState<"2d" | "3d">(defaultPlanView);
 
   const projectsQuery = usePrtyProjectsInfiniteSearch("", true);
   const buildingsQuery = usePrtyBuildingsInfiniteSearch(project?.id ?? null, "", Boolean(project));
@@ -153,17 +150,22 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
   const isBookedOnDate = dayBookings.length > 0;
   const isPaymentPending = selectedScenario?.isPaymentPending ?? false;
 
-  const handleSelectRoom = (room: FloorPlanRoom) => {
-    setSelected(room);
-    setDrawerOpen(true);
-  };
-
   const handleSelectDay = (day: number) => {
     setSelectedDay(day);
   };
 
+  function selectRoom(room: FloorPlanRoom) {
+    setSelected(room);
+    if (onSelectRoom) {
+      onSelectRoom(room);
+      return;
+    }
+    setDrawerOpen(true);
+  }
+
   return (
     <div className={cn("flex h-full min-h-0 flex-col gap-3 overflow-hidden", className)}>
+      <div className="flex justify-between">
       <div className="flex shrink-0 flex-wrap gap-2">
         <ProjectHierarchyCombobox
           value={project}
@@ -232,7 +234,7 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
             </span>
           );
         })}
-        {sidebarCollapsed && (
+        {showCalendar && sidebarCollapsed && (
           <Button
             type="button"
             variant="outline"
@@ -245,16 +247,19 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
           </Button>
         )}
       </div>
+      </div>
 
       <div
-        className="flex min-h-0 flex-1 gap-3.5 overflow-hidden"
-        style={height != null ? { minHeight: height } : undefined}
+        className="flex min-h-0 w-full flex-1 gap-3.5 overflow-hidden"
+        style={height != null ? { height } : undefined}
       >
         {/* Left Section: Floor Plan Viewport (70% width, or 100% if sidebar collapsed) */}
         <div
           className={cn(
             "min-h-0 min-w-0 transition-all duration-300",
-            sidebarCollapsed ? "flex-1 w-full basis-full" : "flex-[7] basis-[70%] w-[70%]",
+            !showCalendar || sidebarCollapsed
+              ? "h-full min-h-0 flex-1 w-full basis-full"
+              : "min-h-0 flex-[7] basis-[70%] w-[70%]",
           )}
         >
           {!floor ? (
@@ -273,27 +278,31 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
           ) : !layout ? (
             <EmptyBoard
               title="No floor plan on file"
-              body="Open this floor in Property Management → Floor plan to draw the layout, then return here."
+              body={
+                onSelectRoom
+                  ? "This floor does not have a layout yet. Try another floor from the dropdowns."
+                  : "Open this floor in Property Management → Floor plan to draw the layout, then return here."
+              }
             />
           ) : planView === "3d" ? (
             <FloorPlanIsoCanvas
               layout={layout}
               rooms={rooms}
               selectedKey={activeSelectedRoom?.key ?? null}
-              onSelect={handleSelectRoom}
+              onSelect={selectRoom}
             />
           ) : (
             <FloorPlanCanvas
               layout={layout}
               rooms={rooms}
               selectedKey={activeSelectedRoom?.key ?? null}
-              onSelect={handleSelectRoom}
+              onSelect={selectRoom}
             />
           )}
         </div>
 
         {/* Right Section: Calendar Space (30% width, collapsible) */}
-        {!sidebarCollapsed && (
+        {showCalendar && !sidebarCollapsed && (
           <aside className="flex min-h-0 flex-[3] basis-[30%] w-[30%] min-w-[280px] max-w-[360px] shrink-0 flex-col rounded-xl border border-border bg-background p-3.5 transition-all duration-300">
             <div className="mb-2 shrink-0 flex items-center justify-between">
               <div>
@@ -458,6 +467,8 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
         )}
       </div>
 
+      {onSelectRoom ? null : (
+        <>
       <RoomAvailabilityDrawer
         open={drawerOpen && activeSelectedRoom != null}
         onOpenChange={(next) => {
@@ -473,8 +484,8 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
         initialUnit={
           activeSelectedRoom
             ? {
-                id: activeSelectedRoom.unitId ?? (activeSelectedRoom as any).id,
-                unitId: activeSelectedRoom.unitId ?? (activeSelectedRoom as any).id,
+                id: activeSelectedRoom.unitId,
+                unitId: activeSelectedRoom.unitId,
                 name: activeSelectedRoom.name,
                 code: activeSelectedRoom.code,
               }
@@ -495,6 +506,8 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
           // Rental contract created
         }}
       />
+        </>
+      )}
     </div>
   );
 }
