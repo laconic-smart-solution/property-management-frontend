@@ -14,7 +14,7 @@ import {
 import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 
-const TEASER_LIMIT = 3;
+const TEASER_LIMIT = 4;
 /** Home teaser always uses book/hourly pricing (no Book/Rent tabs). */
 const TEASER_MODE = "book" as const;
 
@@ -123,7 +123,7 @@ export function DashboardSpacesTeaser() {
       ) : null}
 
       {!loading && !error && preview.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {preview.map((space) => {
             const thumbKey = thumbsQ.data?.[space.id];
             return (

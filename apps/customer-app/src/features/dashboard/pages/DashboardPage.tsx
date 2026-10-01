@@ -437,7 +437,7 @@ export function DashboardPage() {
             <ChevronRight className="size-3.5" aria-hidden />
           </Link>
         </div>
-        <div className="-mx-1 flex gap-4 overflow-x-auto pb-2">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-x-auto pb-2">
           {upcomingBookings.map((b) => (
             <DashboardUpcomingBookingCard
               key={b.id}
@@ -447,9 +447,9 @@ export function DashboardPage() {
           ))}
           <Link
             to={orgHref("explore/units")}
-            className="flex min-w-[200px] shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/50 p-6 text-center transition-colors hover:border-primary/40 hover:bg-accent/30"
+            className="flex w-full shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/50 p-6 text-center transition-colors hover:border-primary/40 hover:bg-accent/30"
           >
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/15 text-primary">
               <Plus className="size-6" aria-hidden />
             </span>
             <span className="text-sm font-semibold text-foreground">New booking</span>

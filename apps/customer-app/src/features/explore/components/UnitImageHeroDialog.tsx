@@ -153,9 +153,10 @@ export function UnitImageHeroDialog({
               imgClassName="max-h-[min(56vh,520px)] w-full object-contain motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-300"
             />
           ) : (
-            <div className="flex w-full items-center justify-center py-16">
-              <SpacePhotoPlaceholder className="h-40 max-w-md rounded-xl" title={spaceTitle} />
-            </div>
+            <SpacePhotoPlaceholder
+              className="absolute inset-0 size-full"
+              title={spaceTitle}
+            />
           )}
 
           {hasImages ? (

@@ -69,8 +69,8 @@ export function LeaseListPage() {
   const otherRows = otherQ.data?.data ?? [];
   const { unitById, serviceNameById } = useLeaseListEnrichment(rentalRows, otherRows);
 
-  const rentalLoading = rentalQ.isPending;
-  const otherLoading = otherQ.isPending;
+  const rentalLoading = rentalQ.isLoading;
+  const otherLoading = otherQ.isLoading;
   const rentalError = rentalQ.isError ? extractApiErrorMessage(rentalQ.error) : null;
   const otherError = otherQ.isError ? extractApiErrorMessage(otherQ.error) : null;
 
