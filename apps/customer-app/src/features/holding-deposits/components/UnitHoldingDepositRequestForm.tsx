@@ -1,10 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { HandCoins, MessageSquare } from "lucide-react";
 import {
   Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Form,
   FormDateInput,
   Input,
@@ -50,13 +56,18 @@ function isoToLocalDate(iso: string): Date {
 
 type UnitHoldingDepositRequestFormProps = {
   unit: ExploreSpace;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 };
 
-export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositRequestFormProps) {
+export function UnitHoldingDepositRequestForm({
+  unit,
+  open,
+  onOpenChange,
+}: UnitHoldingDepositRequestFormProps) {
   const { orgHref } = useCustomerOrganization();
   const navigate = useNavigate();
   const session = useAuthSession();
-  const [depositFormOpen, setDepositFormOpen] = useState(false);
   const signedIn = Boolean(session?.accessToken && session.user?.role === "customer");
   const user = toCustomerUserView(session);
   const unitNumericId = Number(unit.id);
@@ -99,8 +110,9 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
   });
 
   useEffect(() => {
-    setDepositFormOpen(false);
-  }, [unit.id]);
+    if (!open) return;
+    form.reset(defaultValues);
+  }, [open, unit.id, defaultValues, form]);
 
   const holdStartDate = useWatch({ control: form.control, name: "holdStartDate" });
   const holdEndDate = useWatch({ control: form.control, name: "holdEndDate" });
@@ -181,18 +193,23 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
 
   if (signedIn && activeHold) {
     return (
-      <section className="overflow-hidden rounded-2xl border border-sky-200/60 bg-card shadow-sm dark:border-sky-900/40">
-        <div className="h-1 w-full bg-sky-500/80" />
-        <div className="space-y-4 p-5">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-            <HandCoins className="size-5 text-sky-600 dark:text-sky-400" aria-hidden />
-            Active hold on this unit
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            You already have an active holding deposit for {unit.name}. View the agreement to
-            download the PDF or request an extension.
-          </p>
-          <div className="flex flex-wrap gap-2">
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="flex max-h-[min(92vh,40rem)] w-[calc(100%-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="border-b border-border px-5 py-4 text-left">
+            <DialogTitle className="flex items-center gap-2">
+              <HandCoins className="size-5 text-sky-600" aria-hidden />
+              Active hold on this unit
+            </DialogTitle>
+            <DialogDescription>
+              You already have an active holding deposit for {unit.name}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 px-5 py-4">
+            <p className="text-sm text-muted-foreground">
+              View the agreement to download the PDF or request an extension.
+            </p>
+          </div>
+          <DialogFooter className="gap-2 border-t border-border px-5 py-4 sm:justify-start">
             <Button type="button" asChild>
               <Link to={orgHref(`holding-deposits/${activeHold.id}`)}>View agreement</Link>
             </Button>
@@ -202,112 +219,64 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
                 Message admin
               </Link>
             </Button>
-          </div>
-        </div>
-      </section>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     );
   }
 
   if (virtualOfficeFull) {
     return (
-      <section className="overflow-hidden rounded-2xl border border-border bg-muted/30 p-5 shadow-sm">
-        <h2 className="text-base font-semibold text-foreground">Virtual office full</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          All {unit.virtualOfficeMaxSlots} virtual addresses on {unit.name} are currently taken.
-          Check back later or contact the property team.
-        </p>
-        <Button type="button" variant="outline" asChild className="mt-4 gap-2">
-          <Link to={orgHref("messages")}>
-            <MessageSquare className="size-4" aria-hidden />
-            Contact admin
-          </Link>
-        </Button>
-      </section>
-    );
-  }
-
-  if (!depositFormOpen) {
-    return (
-      <section className="overflow-hidden rounded-2xl border border-sky-200/60 bg-card shadow-sm dark:border-sky-900/40">
-        <div className="h-1 w-full bg-sky-500/80" />
-        <div className="space-y-4 p-5">
-          <h2 className="text-base font-semibold leading-snug text-foreground">
-            {unit.virtualOffice ? "Reserve a virtual address" : "Do you want to reserve this room?"}
-          </h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {unit.virtualOffice && unit.virtualOfficeMaxSlots != null ? (
-              <>
-                {unit.virtualOfficeAvailableSlots ?? 0} of {unit.virtualOfficeMaxSlots} virtual
-                addresses available on {unit.name}. Place a holding deposit to secure yours — we&apos;ll
-                show dates, amount, and payment details when you proceed.
-              </>
-            ) : (
-              <>
-                You can place a short-term hold on {unit.name} with a holding deposit. We&apos;ll show
-                dates, amount, and payment details only when you&apos;re ready to proceed.
-              </>
-            )}
-          </p>
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <Button
-              type="button"
-              className="w-full gap-2 sm:w-auto"
-              onClick={() => setDepositFormOpen(true)}
-            >
-              <HandCoins className="size-4" aria-hidden />
-              Hold this deposit
-            </Button>
-            <Button type="button" variant="outline" asChild className="w-full gap-2 sm:w-auto">
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-lg p-0">
+          <DialogHeader className="px-5 py-4 text-left">
+            <DialogTitle>Virtual office full</DialogTitle>
+            <DialogDescription>
+              All {unit.virtualOfficeMaxSlots} virtual addresses on {unit.name} are currently taken.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 border-t border-border px-5 py-4 sm:justify-start">
+            <Button type="button" variant="outline" asChild className="gap-2">
               <Link to={orgHref("messages")}>
                 <MessageSquare className="size-4" aria-hidden />
-                Contact admin first
+                Contact admin
               </Link>
             </Button>
-          </div>
-        </div>
-      </section>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     );
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-sky-200/60 bg-card shadow-sm dark:border-sky-900/40">
-      <div className="h-1 w-full bg-sky-500/80" />
-      <div className="space-y-4 px-5 pt-4 pb-2">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-            <HandCoins className="size-5 text-sky-600 dark:text-sky-400" aria-hidden />
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[min(92vh,44rem)] w-[calc(100%-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden p-0">
+        <DialogHeader className="shrink-0 border-b border-border px-5 py-4 text-left">
+          <DialogTitle className="flex items-center gap-2">
+            <HandCoins className="size-5 text-sky-600" aria-hidden />
             Request a holding deposit
-          </h2>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="shrink-0 text-muted-foreground hover:text-foreground"
-            onClick={() => setDepositFormOpen(false)}
-          >
-            Back
-          </Button>
-        </div>
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          {unit.virtualOffice && unit.virtualOfficeMaxSlots != null ? (
-            <>
-              {unit.virtualOfficeAvailableSlots ?? 0} of {unit.virtualOfficeMaxSlots} virtual
-              addresses available. After payment details are submitted, your hold is recorded until
-              the hold end date.
-            </>
-          ) : (
-            <>
-              Reserve this unit for a limited period with a holding deposit. After payment details are
-              submitted, the unit will be placed on hold until your hold end date.
-            </>
-          )}
-        </p>
-      </div>
+          </DialogTitle>
+          <DialogDescription>
+            {unit.virtualOffice && unit.virtualOfficeMaxSlots != null ? (
+              <>
+                {unit.virtualOfficeAvailableSlots ?? 0} of {unit.virtualOfficeMaxSlots} virtual
+                addresses available. After payment details are submitted, your hold is recorded until
+                the hold end date.
+              </>
+            ) : (
+              <>
+                Reserve this unit for a limited period with a holding deposit. After payment details are
+                submitted, the unit will be placed on hold until your hold end date.
+              </>
+            )}
+          </DialogDescription>
+        </DialogHeader>
 
       <Form {...form}>
         <form
-          className="space-y-4 px-5 pb-5"
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4"
           onSubmit={form.handleSubmit((values) => void onSubmit(values))}
+          id="holding-deposit-request-form"
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <FormDateInput
@@ -458,11 +427,24 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
               Sign in to submit a holding deposit for this unit.
             </p>
           ) : null}
+        </form>
+      </Form>
 
+        <DialogFooter className="shrink-0 gap-2 border-t border-border px-5 py-4 sm:justify-between">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Button type="button" variant="outline" asChild className="gap-2">
+              <Link to={orgHref("messages")}>
+                <MessageSquare className="size-4" aria-hidden />
+                Contact admin
+              </Link>
+            </Button>
             <Button
               type="submit"
-              className="w-full gap-2 sm:w-auto"
+              form="holding-deposit-request-form"
+              className="gap-2"
               disabled={createMut.isPending || virtualOfficeFull}
             >
               <HandCoins className="size-4" aria-hidden />
@@ -472,15 +454,9 @@ export function UnitHoldingDepositRequestForm({ unit }: UnitHoldingDepositReques
                   ? "Submit holding deposit"
                   : "Sign in to submit"}
             </Button>
-            <Button type="button" variant="outline" asChild className="w-full gap-2 sm:w-auto">
-              <Link to={orgHref("messages")}>
-                <MessageSquare className="size-4" aria-hidden />
-                Contact admin
-              </Link>
-            </Button>
           </div>
-        </form>
-      </Form>
-    </section>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
