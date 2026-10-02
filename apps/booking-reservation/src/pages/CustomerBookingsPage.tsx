@@ -116,7 +116,17 @@ export function CustomerBookingsPage() {
 
   useEffect(() => {
     refetchSummary();
-  }, [refetchSummary]);
+  }, [refetchSummary, refreshKey]);
+
+  useEffect(() => {
+    const handleBookingChanged = () => {
+      setRefreshKey((k) => k + 1);
+    };
+    window.addEventListener("property-booking-changed", handleBookingChanged);
+    return () => {
+      window.removeEventListener("property-booking-changed", handleBookingChanged);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -196,6 +206,9 @@ export function CustomerBookingsPage() {
           description: `${statusModalRow.booking_reference || statusModalRow.id} → ${formatCustomerStatus(statusModalValue)}`,
         });
         refetchSummary();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("property-booking-changed"));
+        }
       }
       setStatusModalRow(null);
     } catch (e: unknown) {

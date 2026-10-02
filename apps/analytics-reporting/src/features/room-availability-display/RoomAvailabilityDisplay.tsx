@@ -16,7 +16,12 @@ import {
   Wrench,
 } from "lucide-react";
 import { Button, cn } from "@repo/ui";
-import { CustomerBookingFormDialog } from "@repo/booking-reservation";
+import {
+  CustomerBookingFormDialog,
+  bookingService,
+  type CustomerBooking,
+} from "@repo/booking-reservation";
+import { lilyContractClient } from "../../shared/api/lily-contract-client";
 import { CustomerRentFormDialog } from "./CustomerRentFormDialog";
 import { AVAILABILITY_PLAN_STYLES } from "../room-availability-floor-plan/availability-plan-styles";
 import { parseFloorLayout } from "../room-availability-floor-plan/lib/parse-floor-layout";
@@ -29,12 +34,6 @@ import {
 import { FloorPlanCanvas } from "./FloorPlanCanvas";
 import { FloorPlanIsoCanvas } from "./FloorPlanIsoCanvas";
 import { roomsFromFloorLayout, type FloorPlanRoom } from "./floor-plan-rooms";
-import {
-  getMockBookedRoomScenario,
-  getMockScheduledDatesForFloor,
-  isMockMaintenanceRoom,
-  isMockOccupiedRoom,
-} from "./room-availability-booked-mock";
 import { RoomAvailabilityDrawer } from "./RoomAvailabilityDrawer";
 import { RoomMonthCalendar } from "./RoomMonthCalendar";
 import {
@@ -118,17 +117,124 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
     });
   }, [building, floor, floorsQuery.data]);
 
+  type PropertyBookingSchedule = {
+    id: number;
+    unitId: number;
+    unitName?: string;
+    unitCode?: string;
+    scheduleDate?: string;
+    startTime?: string;
+    endTime?: string;
+    isFullDay?: boolean;
+    priceThb?: number;
+    status?: string;
+  };
+
+  type PropertyBookingItem = {
+    id: number;
+    bookingType: "BOOKING_CONTRACT" | "RENTAL_CONTRACT" | "HOLDING_DEPOSIT";
+    bookingReference?: string;
+    status?: string;
+    startDate?: string;
+    endDate?: string;
+    unitId?: number;
+    unitName?: string;
+    unitCode?: string;
+    schedules?: PropertyBookingSchedule[];
+  };
+
+  const [propertyBookings, setPropertyBookings] = useState<PropertyBookingItem[]>([]);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const handleBookingChanged = () => {
+      setRefreshKey((k) => k + 1);
+    };
+    window.addEventListener("property-booking-changed", handleBookingChanged);
+    return () => {
+      window.removeEventListener("property-booking-changed", handleBookingChanged);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    // Fetch exclusively from the unified Master Reservation table (PropertyBooking)
+    void lilyContractClient
+      .get<{ data?: PropertyBookingItem[] }>("/property-bookings")
+      .then((res) => {
+        if (!active) return;
+        setPropertyBookings(res.data?.data || []);
+      })
+      .catch(() => {
+        if (!active) return;
+        setPropertyBookings([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [floor?.id, refreshKey]);
+
+  // Orange dots on calendar: ONLY dates on which short-term bookings exist
+  const floorMarkedDates = useMemo(() => {
+    const dates = new Set<string>();
+    for (const b of propertyBookings) {
+      if (b.status === "CANCELLED") continue;
+      if (b.bookingType === "BOOKING_CONTRACT" && b.schedules) {
+        for (const s of b.schedules) {
+          if (s.status !== "CANCELLED" && s.scheduleDate) {
+            const d = s.scheduleDate.slice(0, 10);
+            if (d) dates.add(d);
+          }
+        }
+      }
+    }
+    return dates;
+  }, [propertyBookings]);
+
+  // Active leased / held unit IDs on the selected date (Blue -> OCCUPIED)
+  const rentedUnitIdsOnDate = useMemo(() => {
+    const ids = new Set<number>();
+    for (const b of propertyBookings) {
+      if (b.status !== "ACTIVE") continue;
+      if (b.bookingType === "RENTAL_CONTRACT" || b.bookingType === "HOLDING_DEPOSIT") {
+        const start = b.startDate?.slice(0, 10);
+        const end = b.endDate?.slice(0, 10);
+        const isInRange = (!start || start <= date) && (!end || date <= end);
+        if (isInRange && b.unitId != null) {
+          ids.add(Number(b.unitId));
+        }
+      }
+    }
+    return ids;
+  }, [propertyBookings, date]);
+
+  // Booked unit IDs on the selected date (Orange -> BOOKED)
+  const bookedUnitIdsOnDate = useMemo(() => {
+    const ids = new Set<number>();
+    for (const b of propertyBookings) {
+      if (b.status === "CANCELLED") continue;
+      if (b.bookingType === "BOOKING_CONTRACT" && b.schedules) {
+        for (const s of b.schedules) {
+          if (s.status !== "CANCELLED" && s.scheduleDate?.slice(0, 10) === date && s.unitId != null) {
+            ids.add(Number(s.unitId));
+          }
+        }
+      }
+    }
+    return ids;
+  }, [propertyBookings, date]);
+
   const floorQuery = usePrtyFloorLayout(floor?.id ?? null);
   const layout = useMemo(
     () => parseFloorLayout(floorQuery.data?.layout),
     [floorQuery.data?.layout],
   );
   const rooms = useMemo(
-    () => (layout ? roomsFromFloorLayout(layout, date) : []),
-    [layout, date],
+    () => (layout ? roomsFromFloorLayout(layout, date, bookedUnitIdsOnDate, rentedUnitIdsOnDate) : []),
+    [layout, date, bookedUnitIdsOnDate, rentedUnitIdsOnDate],
   );
-
-  const floorMarkedDates = useMemo(() => getMockScheduledDatesForFloor(), []);
 
   // Update selected room status when date changes
   const activeSelectedRoom = useMemo(() => {
@@ -136,24 +242,13 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
     return rooms.find((r) => r.key === selected.key) ?? selected;
   }, [rooms, selected]);
 
-  const selectedScenario = useMemo(() => {
-    if (!activeSelectedRoom) return null;
-    return getMockBookedRoomScenario(activeSelectedRoom, year, month, selectedDay);
-  }, [activeSelectedRoom, year, month, selectedDay]);
-
-  const isOccupied = activeSelectedRoom
-    ? isMockOccupiedRoom(activeSelectedRoom.code || activeSelectedRoom.name) || activeSelectedRoom.status === "OCCUPIED"
-    : false;
-
-  const isMaintenance = activeSelectedRoom
-    ? isMockMaintenanceRoom(activeSelectedRoom.code || activeSelectedRoom.name) || activeSelectedRoom.status === "MAINTENANCE"
-    : false;
-
-  const dayBookings = selectedScenario?.selectedDateBookings ?? [];
-  const isBookedOnDate = dayBookings.length > 0;
-  const isPaymentPending = selectedScenario?.isPaymentPending ?? false;
+  const isOccupied = activeSelectedRoom?.status === "OCCUPIED";
+  const isMaintenance = activeSelectedRoom?.status === "MAINTENANCE";
+  const isBookedOnDate = activeSelectedRoom?.status === "BOOKED";
+  const isPaymentPending = false;
 
   const handleSelectRoom = (room: FloorPlanRoom) => {
+    if (room.isFacility || (!room.bookable && !room.rentable)) return;
     setSelected(room);
     setDrawerOpen(true);
   };
@@ -465,6 +560,9 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
         }}
         unit={activeSelectedRoom}
         planDate={date}
+        onSuccess={() => {
+          setRefreshKey((k) => k + 1);
+        }}
       />
 
       <CustomerBookingFormDialog
@@ -477,12 +575,14 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
                 unitId: activeSelectedRoom.unitId ?? (activeSelectedRoom as any).id,
                 name: activeSelectedRoom.name,
                 code: activeSelectedRoom.code,
+                pricePerHour: activeSelectedRoom.pricePerHour,
+                pricePerDay: activeSelectedRoom.pricePerDay,
               }
             : null
         }
         initialDate={date}
         onSuccess={() => {
-          // Booking created successfully
+          setRefreshKey((k) => k + 1);
         }}
       />
 
@@ -492,7 +592,7 @@ export function RoomAvailabilityDisplay({ className, height }: Props) {
         unit={activeSelectedRoom}
         initialDate={date}
         onSuccess={() => {
-          // Rental contract created
+          setRefreshKey((k) => k + 1);
         }}
       />
     </div>

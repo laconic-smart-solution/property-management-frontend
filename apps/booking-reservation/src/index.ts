@@ -15,6 +15,11 @@ export {
   type DayScheduleCardProps,
   type DayScheduleItem,
 } from "./components/DayScheduleCard";
+export {
+  UnitScheduleList,
+  type UnitScheduleListProps,
+  computeSlotDuration,
+} from "./components/UnitScheduleList";
 export type * from "./shared/types/booking.types";
 export type * from "./shared/types/booking-api.types";
 export {

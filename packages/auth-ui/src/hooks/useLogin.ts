@@ -24,6 +24,8 @@ function userFromMe(
     email: String(me.email ?? fallbackEmail),
     name: fullName || String(me.username ?? me.email ?? fallbackEmail),
     role: String(me.roleName).toLowerCase() === "admin" ? "admin" : "customer",
+    roleId: me.roleId ?? (String(me.roleName).toLowerCase().includes("admin") ? 2 : undefined),
+    roleName: me.roleName,
     avatarUrl: null,
     phoneNumber: null,
     profilePictureUrl: null,

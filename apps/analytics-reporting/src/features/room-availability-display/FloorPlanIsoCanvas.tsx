@@ -37,7 +37,7 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
   roomsRef.current = rooms;
   const resetRef = useRef<(() => void) | null>(null);
   const [hover, setHover] = useState<{ room: FloorPlanRoom; x: number; y: number } | null>(null);
-  const [isZoomLocked, setIsZoomLocked] = useState(false);
+  const [isZoomLocked, setIsZoomLocked] = useState(true);
 
   const roomByKey = useMemo(() => new Map(rooms.map((r) => [r.key, r])), [rooms]);
   const roomByKeyRef = useRef(roomByKey);
@@ -114,9 +114,11 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
       const primary = blocks[0];
       const structural = primary ? isStructuralBlock(primary) : true;
       const room = roomByKeyRef.current.get(key);
-      const status = room?.status ?? "AVAILABLE";
+      const isFacility = Boolean(room?.isFacility || (room && !room.bookable && !room.rentable));
+      const status = isFacility ? "DISABLED" : (room?.status ?? "AVAILABLE");
       const sc = AVAILABILITY_PLAN_STYLES[status] ?? AVAILABILITY_PLAN_STYLES.AVAILABLE;
-      const height = structural ? 0.14 : 0.85;
+      const height = structural ? 0.14 : isFacility ? 0.25 : 0.85;
+      const pickableUnit = Boolean(room && !isFacility && (room.bookable || room.rentable));
 
       for (const b of blocks) {
         const w = Math.max(0.05, b.width_m);
@@ -135,9 +137,9 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
         const mesh = new THREE.Mesh(geo, faceMats);
         mesh.position.set(cx, height / 2, cz);
         if (b.rotation) mesh.rotation.y = THREE.MathUtils.degToRad(-b.rotation);
-        mesh.userData = { roomKey: room?.key ?? null, kind: "block" } satisfies MeshUserData;
+        mesh.userData = { roomKey: pickableUnit ? (room?.key ?? null) : null, kind: "block" } satisfies MeshUserData;
         roomGroup.add(mesh);
-        if (room) pickable.push(mesh);
+        if (pickableUnit) pickable.push(mesh);
 
         const edgeGeo = new THREE.EdgesGeometry(geo);
         geometries.push(edgeGeo);
@@ -148,7 +150,7 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
         const edges = new THREE.LineSegments(edgeGeo, edgeMat);
         edges.position.copy(mesh.position);
         edges.rotation.copy(mesh.rotation);
-        edges.userData = { roomKey: room?.key ?? null, kind: "edge" } satisfies MeshUserData;
+        edges.userData = { roomKey: pickableUnit ? (room?.key ?? null) : null, kind: "edge" } satisfies MeshUserData;
         roomGroup.add(edges);
       }
 
@@ -165,9 +167,9 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
         const span = Math.max(main.width_m, main.length_m);
         const s = Math.min(3.2, Math.max(1.4, span * 0.55));
         label.sprite.scale.set(s, s * 0.28, 1);
-        label.sprite.userData = { roomKey: room.key, kind: "label" } satisfies MeshUserData;
+        label.sprite.userData = { roomKey: pickableUnit ? room.key : null, kind: "label" } satisfies MeshUserData;
         roomGroup.add(label.sprite);
-        pickable.push(label.sprite);
+        if (pickableUnit) pickable.push(label.sprite);
       }
     }
 
@@ -227,7 +229,9 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
       const hits = raycaster.intersectObjects(pickable, false);
       const key = hits[0]?.object.userData?.roomKey as string | undefined;
       if (!key) return null;
-      return roomByKeyRef.current.get(key) ?? null;
+      const room = roomByKeyRef.current.get(key) ?? null;
+      if (room && (room.isFacility || (!room.bookable && !room.rentable))) return null;
+      return room;
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -262,7 +266,9 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
       drag.moved = false;
       if (wasDrag || event.button !== 0) return;
       const room = hitRoom(event);
-      if (room) onSelectRef.current(room);
+      if (room && !room.isFacility && (room.bookable || room.rentable)) {
+        onSelectRef.current(room);
+      }
     };
     const onPointerLeave = () => {
       drag.active = false;

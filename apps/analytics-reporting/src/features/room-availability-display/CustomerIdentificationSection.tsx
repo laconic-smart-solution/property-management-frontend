@@ -25,6 +25,8 @@ import {
   generateSecurePassword,
 } from "./walk-in-customer.utils";
 
+import { lilyContractClient } from "../../shared/api/lily-contract-client";
+
 export type CustomerIdentificationMode = "SEARCH" | "EXISTING_SELECTED" | "WALK_IN";
 
 export type WalkInCustomerData = {
@@ -53,13 +55,6 @@ export type CustomerIdentificationProps = {
   onModeChange: (mode: CustomerIdentificationMode) => void;
 };
 
-const MOCK_CUSTOMERS: MockLilyUser[] = [
-  { id: 1, firstName: "Kornkanok", lastName: "Somchai", email: "kornkanok@example.com", username: "kornkanok_s" },
-  { id: 2, firstName: "Thanawat", lastName: "Rattanasiri", email: "thanawat@example.com", username: "thanawat_r" },
-  { id: 3, firstName: "Supaporn", lastName: "Chaiyapruk", email: "supaporn@example.com", username: "supaporn_c" },
-  { id: 4, firstName: "Alexander", lastName: "Wright", email: "alex.wright@zenichub.io", username: "alex_w" },
-];
-
 export function CustomerIdentificationSection({
   selectedUser,
   onSelectUser,
@@ -76,10 +71,10 @@ export function CustomerIdentificationSection({
   const [showPassword, setShowPassword] = useState(false);
   const [isUsernameCustomized, setIsUsernameCustomized] = useState(false);
 
-  // Search effect
+  // Search effect: query real database via Lily users API
   useEffect(() => {
     if (mode !== "SEARCH") return;
-    const q = debouncedSearch.trim().toLowerCase();
+    const q = debouncedSearch.trim();
     if (!q) {
       setSearchResults([]);
       setHasSearched(false);
@@ -89,19 +84,55 @@ export function CustomerIdentificationSection({
 
     setIsSearching(true);
     setHasSearched(true);
-    const timer = setTimeout(() => {
-      const matches = MOCK_CUSTOMERS.filter(
-        (c) =>
-          c.email?.toLowerCase().includes(q) ||
-          c.username?.toLowerCase().includes(q) ||
-          c.firstName?.toLowerCase().includes(q) ||
-          c.lastName?.toLowerCase().includes(q),
-      );
-      setSearchResults(matches);
-      setIsSearching(false);
-    }, 150);
+    let cancelled = false;
 
-    return () => clearTimeout(timer);
+    const filter = q.includes("@") ? { email: q } : { email: q };
+
+    lilyContractClient
+      .post<{ data?: MockLilyUser[]; success?: boolean; message?: string }>("/users/pageable", {
+        pageNumber: 1,
+        pageSize: 20,
+        sortBy: "username",
+        sortOrder: "ASC",
+        filter,
+      })
+      .then(async (res) => {
+        if (cancelled) return;
+        let items = res.data?.data || [];
+        if (items.length === 0 && !q.includes("@")) {
+          try {
+            const userRes = await lilyContractClient.post<{ data?: MockLilyUser[] }>("/users/pageable", {
+              pageNumber: 1,
+              pageSize: 20,
+              sortBy: "username",
+              sortOrder: "ASC",
+              filter: { username: q },
+            });
+            if (!cancelled && userRes.data?.data && userRes.data.data.length > 0) {
+              items = userRes.data.data;
+            }
+          } catch {
+            // ignore
+          }
+        }
+        if (!cancelled) {
+          setSearchResults(items);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSearchResults([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsSearching(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [debouncedSearch, mode]);
 
   const handleSelectExisting = (u: MockLilyUser) => {

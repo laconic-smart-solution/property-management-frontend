@@ -65,6 +65,20 @@ import {
   buildContractMentionVariables,
 } from "@repo/contract";
 import type { FloorPlanRoom } from "./floor-plan-rooms";
+import { lilyContractClient } from "../../shared/api/lily-contract-client";
+
+export type FrmFormOption = {
+  id: number;
+  name: string;
+  inputs?: Array<{
+    id: number;
+    fieldName: string;
+    label: string;
+    inputType: string;
+    defaultValue?: string;
+    options?: Array<{ id: number; label: string; value: string }>;
+  }>;
+};
 
 export interface CustomerRentFormDialogProps {
   open: boolean;
@@ -107,29 +121,6 @@ const EXTENDED_TERM_OPTIONS = [
   { value: 12, label: "12 months / 1 year" },
   { value: 24, label: "24 months / 2 years" },
   { value: 36, label: "36 months / 3 years" },
-];
-
-const TEMPLATE_OPTIONS = [
-  {
-    value: "OFFICIAL_RENTAL_CONTRACT",
-    label: "Official Rental Service Contract Template",
-  },
-  {
-    value: "COWORKING_SHARED_WORKSPACE",
-    label: "Coworking & Shared Workspace Agreement",
-  },
-  {
-    value: "COMMERCIAL_OFFICE_LEASE",
-    label: "Commercial Property & Office Lease Template",
-  },
-  {
-    value: "HOLDING_DEPOSIT_RESERVATION",
-    label: "Holding Deposit & Tenancy Escrow Agreement",
-  },
-  {
-    value: "NO_TEMPLATE",
-    label: "No additional form template (Skip)",
-  },
 ];
 
 function formatCurrencyThb(amount: number | null | undefined): string {
@@ -175,6 +166,20 @@ function formatToDmyDate(dateInput: string | Date = new Date()): string {
   }
 }
 
+function formatToYmd(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function addDaysToYmd(ymd: string, days: number): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  if (!y || !m || !d) return ymd;
+  const dt = new Date(y, m - 1, d + days, 12, 0, 0);
+  return formatToYmd(dt);
+}
+
 function formatLongReadableDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   if (!y || !m || !d) return iso;
@@ -194,6 +199,7 @@ export function CustomerRentFormDialog({
 }: CustomerRentFormDialogProps) {
   // Wizard Step: 1 = Rent Details, 2 = Contract Terms & Agreement, 3 = Additional Template, 4 = Invoice
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [maxStepReached, setMaxStepReached] = useState<1 | 2 | 3 | 4>(1);
 
   // Customer Section State
   const [customerMode, setCustomerMode] = useState<CustomerIdentificationMode>("SEARCH");
@@ -208,7 +214,7 @@ export function CustomerRentFormDialog({
   });
 
   // Step 1 Dates & Duration
-  const defaultStartDate = initialDate || new Date().toISOString().slice(0, 10);
+  const defaultStartDate = initialDate || formatToYmd(new Date());
   const [startDate, setStartDate] = useState(defaultStartDate);
   const [durationMonths, setDurationMonths] = useState<number>(12);
   const [endDate, setEndDate] = useState(() => calculateContractEndDate(defaultStartDate, 12));
@@ -233,16 +239,12 @@ export function CustomerRentFormDialog({
   const [holdPercentageRate, setHoldPercentageRate] = useState<number | string>(100);
   const [holdDailyRateDays, setHoldDailyRateDays] = useState<number | string>(30);
   const [holdStartDate, setHoldStartDate] = useState(defaultStartDate);
-  const [holdEndDate, setHoldEndDate] = useState(() => {
-    const d = new Date(defaultStartDate);
-    d.setDate(d.getDate() + 14);
-    return d.toISOString().slice(0, 10);
-  });
+  const [holdEndDate, setHoldEndDate] = useState(() => addDaysToYmd(defaultStartDate, 14));
   const [paymentMethod, setPaymentMethod] = useState<string>("BANK_TRANSFER");
   const [bankName, setBankName] = useState("Siam Commercial Bank (SCB)");
   const [bankAccountName, setBankAccountName] = useState("ZenicHub Co., Ltd.");
   const [bankAccountNo, setBankAccountNo] = useState("045-2-98421-9");
-  const [transferDate, setTransferDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [transferDate, setTransferDate] = useState(() => formatToYmd(new Date()));
   const [transferReference, setTransferReference] = useState("");
   const [applyOnSign, setApplyOnSign] = useState<string>("FIRST_MONTH_RENT");
   const [applyOnSignOther, setApplyOnSignOther] = useState("");
@@ -254,11 +256,34 @@ export function CustomerRentFormDialog({
   const [maxExtensions, setMaxExtensions] = useState<number>(2);
 
   // Step 3: Template Selection & Additional Form Answers
-  const [selectedTemplate, setSelectedTemplate] = useState<string>("OFFICIAL_RENTAL_CONTRACT");
+  const [availableTemplates, setAvailableTemplates] = useState<FrmFormOption[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(null);
   const [customDocumentText, setCustomDocumentText] = useState<string>("");
   const [isDocumentEdited, setIsDocumentEdited] = useState(false);
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
   const [tempWorkspaceText, setTempWorkspaceText] = useState<string>("");
+
+  useEffect(() => {
+    let active = true;
+    void lilyContractClient
+      .post<{ data?: FrmFormOption[] }>("/frm/forms/pageable", {
+        pageNumber: 1,
+        pageSize: 200,
+        sortBy: "name",
+        sortOrder: "ASC",
+      })
+      .then((res) => {
+        if (!active) return;
+        setAvailableTemplates(res.data?.data || []);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAvailableTemplates([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Step 4: Invoice Section State - Full interactive data structure matching Billing & Payment
   const [invoiceData, setInvoiceData] = useState<TaxInvoiceFullData>(() => ({
@@ -327,8 +352,9 @@ export function CustomerRentFormDialog({
   useEffect(() => {
     if (!open) return;
     setStep(1);
+    setMaxStepReached(1);
     setActiveTab("RENT_NOW");
-    const sDate = initialDate?.trim() || new Date().toISOString().slice(0, 10);
+    const sDate = initialDate?.trim() || formatToYmd(new Date());
     setStartDate(sDate);
     setDurationMonths(12);
     setEndDate(calculateContractEndDate(sDate, 12));
@@ -338,11 +364,9 @@ export function CustomerRentFormDialog({
     setHoldMonthlyRent(rent);
     setHoldFixedDeposit(rent);
     setHoldStartDate(sDate);
-    const holdEnd = new Date(sDate);
-    holdEnd.setDate(holdEnd.getDate() + 14);
-    setHoldEndDate(holdEnd.toISOString().slice(0, 10));
+    setHoldEndDate(addDaysToYmd(sDate, 14));
     setTransferReference(`TRF-${Math.floor(100000 + Math.random() * 900000)}`);
-    setSelectedTemplate("OFFICIAL_RENTAL_CONTRACT");
+    setSelectedTemplateId(null);
     setIsDocumentEdited(false);
     setWorkspaceModalOpen(false);
     setTempWorkspaceText("");
@@ -426,86 +450,11 @@ export function CustomerRentFormDialog({
     return rentNum;
   }, [holdMonthlyRent, holdCalcBasis, holdFixedDeposit, holdPercentageRate, holdDailyRateDays]);
 
-  // Default Template Text Generator based on form values
-  const defaultDocumentContent = useMemo(() => {
-    const agreementDateStr = formatLongReadableDate(startDate);
-    const agreementRef = `CTR-2026-${unit?.code || "08842"}`;
-    const unitNameCode = `${unit?.code || unit?.name || "23-202"}`;
-    const rentFormatted = typeof agreedRentAmount === "number" ? agreedRentAmount.toLocaleString() : agreedRentAmount;
-    const depositFormatted = typeof securityDeposit === "number" ? securityDeposit.toLocaleString() : securityDeposit;
-    const startStr = formatLongReadableDate(startDate);
-    const endStr = formatLongReadableDate(endDate);
-
-    if (selectedTemplate === "COWORKING_SHARED_WORKSPACE") {
-      return `<p>Collectively referred to as &ldquo;Parties&rdquo;.</p>
-<h2>1. Facilities and Services</h2>
-<p>Service Provider hereby grants Client membership to use the shared workspace (Hot Desk) located at 170/72, Ocean Tower 1, 23rd floor, Rachadaphisek Rd, Klongtoei, Bangkok 10110 (&ldquo;Facilities and Services&rdquo;). The Facilities and Services include access to common work areas, shared amenities, and other services as specified in this agreement.</p>
-<h2>2. Term</h2>
-<p>The membership shall commence on [Start Date, e.g., &ldquo;${formatLongReadableDate(startDate)}&rdquo;] and shall continue until [End Date, e.g., &ldquo;${formatLongReadableDate(endDate)}&rdquo;] (&ldquo;Initial Term&rdquo;).</p>
-<p><strong>Automatic Renewal:</strong><br/>If neither Party provides written notice of termination at least ${cancellationNoticeDays} days prior to the expiration of the Initial Term, this Agreement shall automatically renew for successive periods of [Specify period, e.g., &ldquo;1 month&rdquo; or &ldquo;6 months&rdquo;] under the same terms and conditions, unless either Party notifies the other of non-renewal.</p>
-<p><strong>Membership Fee Adjustment Upon Renewal:</strong><br/>During renewal periods, the Service Provider may notify the Client of a revised membership fee amount at least 30 days prior to the renewal date. Continuing to use the Facilities and Services after receiving such notice shall constitute acceptance of the new membership fee terms.</p>
-<h2>3. Membership Fee</h2>
-<p>Client shall pay a monthly membership fee of [Amount, e.g., &ldquo;THB ${rentFormatted}&rdquo;] (&ldquo;Membership Fee&rdquo;) exclusive of 7% VAT, payable in advance on or before the ${paymentDueDay}th day of each month.</p>`;
-    }
-
-    if (selectedTemplate === "COMMERCIAL_OFFICE_LEASE") {
-      return `<h2>COMMERCIAL PROPERTY &amp; OFFICE LEASE AGREEMENT</h2>
-<p><strong>Agreement date:</strong> ${agreementDateStr}<br/><strong>Agreement reference:</strong> ${agreementRef}</p>
-<p>This Commercial Lease Agreement (&ldquo;<strong>Agreement</strong>&rdquo;) is made between:</p>
-<p><strong>Landlord / Service provider</strong><br/>Name: ZenicHub Co., Ltd.<br/>Address: Ocean Tower 1, Central Asoke, Bangkok 10110<br/>Tax ID (if applicable): 0105562098421<br/>Contact: +66 2 088 9000 &middot; contact@zenichub.co.th</p>
-<p><strong>Tenant / Customer</strong><br/>Name: ${customerDisplayName}<br/>Address: 198 Sukhumvit Soi 21, Asoke, Bangkok<br/>Tax ID / ID number: ${selectedUser ? `USER-${selectedUser.id}` : "N/A"}<br/>Contact: ${customerPhone} &middot; ${customerEmail}</p>
-<h2>1. Demised Premises</h2>
-<p>The Landlord agrees to lease the following premises (&ldquo;<strong>Premises</strong>&rdquo;):<br/><strong>Project / building:</strong> Ocean Tower 1 &middot; ZenicHub Central<br/><strong>Floor:</strong> ${unitFloorLabel}<br/><strong>Unit:</strong> ${unitNameCode}<br/><strong>Approx. area:</strong> 42.0 sq.m.<br/><strong>Use:</strong> Dedicated Commercial &amp; Corporate Workspace<br/><strong>Handover / possession date:</strong> ${startStr}</p>
-<h2>2. Commercial Terms</h2>
-<p><strong>Monthly Base Rent:</strong> THB ${rentFormatted} / month<br/><strong>Billing Frequency:</strong> ${billingCycle}<br/><strong>Payment Due:</strong> On or before Day ${paymentDueDay} of each month<br/><strong>Security Deposit:</strong> THB ${depositFormatted}<br/><strong>Lease Duration:</strong> ${durationMonths} Months (${startStr} to ${endStr})<br/><strong>Cancellation Notice Period:</strong> ${cancellationNoticeDays} days</p>`;
-    }
-
-    if (selectedTemplate === "HOLDING_DEPOSIT_RESERVATION") {
-      return `<h2>HOLDING DEPOSIT &amp; RESERVATION AGREEMENT</h2>
-<p><strong>Agreement date:</strong> ${agreementDateStr}<br/><strong>Agreement reference:</strong> HD-${agreementRef}</p>
-<p>This Holding Deposit Agreement (&ldquo;<strong>Agreement</strong>&rdquo;) is made between:</p>
-<p><strong>Landlord / Service provider</strong><br/>Name: ZenicHub Co., Ltd.<br/>Address: Ocean Tower 1, Central Asoke, Bangkok 10110<br/>Contact: +66 2 088 9000 &middot; contact@zenichub.co.th</p>
-<p><strong>Prospective Tenant / Customer</strong><br/>Name: ${customerDisplayName}<br/>Email: ${customerEmail}<br/>Phone: ${customerPhone}</p>
-<h2>1. Reserved Unit Details</h2>
-<p><strong>Unit:</strong> ${unitNameCode} (${unitFloorLabel})<br/><strong>Building:</strong> Ocean Tower 1<br/><strong>Hold Period:</strong> ${formatLongReadableDate(holdStartDate)} to ${formatLongReadableDate(holdEndDate)}</p>
-<h2>2. Holding Deposit Terms</h2>
-<p><strong>Holding Deposit Amount:</strong> THB ${formatCurrencyThb(calculatedDepositValue)}<br/><strong>Payment Method:</strong> ${paymentMethod.replace("_", " ")}<br/><strong>Bank Account:</strong> ${bankName} (${bankAccountNo})<br/><strong>Upon Signing Service Contract:</strong> ${applyOnSign.replaceAll("_", " ")}</p>`;
-    }
-
-    // Default: OFFICIAL_RENTAL_CONTRACT (Matching Photo 7)
-    return `<h2>OFFICE RENTAL SERVICE AGREEMENT</h2>
-<p><strong>Agreement date:</strong> ${agreementDateStr}<br/><strong>Agreement reference:</strong> ${agreementRef}</p>
-<p>This Office Rental Service Agreement (&ldquo;<strong>Agreement</strong>&rdquo;) is made between:</p>
-<p><strong>Landlord / Service provider</strong><br/>Name: ZenicHub Co., Ltd.<br/>Address: Ocean Tower 1, Central Asoke, Bangkok 10110<br/>Tax ID (if applicable): 0105562098421<br/>Contact: +66 2 088 9000 &middot; contact@zenichub.co.th</p>
-<p><strong>Tenant / Customer</strong><br/>Name: ${customerDisplayName}<br/>Address: 198 Sukhumvit Soi 21, Asoke, Bangkok<br/>ID / registration no.: ${selectedUser ? `USER-${selectedUser.id}` : "N/A"}<br/>Contact: ${customerPhone} &middot; ${customerEmail}</p>
-<h2>1. Premises</h2>
-<p>The Landlord agrees to provide the <strong>Office Rental Service</strong> for exclusive business use of the following premises (&ldquo;<strong>Premises</strong>&rdquo;):</p>
-<p><strong>ItemDetails</strong><br/><strong>Project / building:</strong> Ocean Tower 1 &middot; ZenicHub<br/><strong>Floor:</strong> ${unitFloorLabel}<br/><strong>Unit:</strong> ${unitNameCode}<br/><strong>Approx. area:</strong> 38.5 sq.m.<br/><strong>Use:</strong> Office / commercial business use only<br/><strong>Handover / possession date:</strong> ${startStr}</p>
-<p>Shared areas (lobby, lifts, carpark, etc.) may be used according to building rules and management policies.</p>`;
-  }, [
-    selectedTemplate,
-    startDate,
-    endDate,
-    unit,
-    agreedRentAmount,
-    securityDeposit,
-    billingCycle,
-    paymentDueDay,
-    durationMonths,
-    cancellationNoticeDays,
-    customerDisplayName,
-    customerEmail,
-    customerPhone,
-    unitFloorLabel,
-    holdStartDate,
-    holdEndDate,
-    calculatedDepositValue,
-    paymentMethod,
-    bankName,
-    bankAccountNo,
-    applyOnSign,
-    selectedUser,
-  ]);
+  // Active template selected by user
+  const activeTemplate = useMemo(
+    () => availableTemplates.find((t) => t.id === selectedTemplateId) ?? null,
+    [availableTemplates, selectedTemplateId],
+  );
 
   // Mention Variables for TipTap @-picker
   const mentionVariables = useMemo(() => {
@@ -577,13 +526,6 @@ export function CustomerRentFormDialog({
     [],
   );
 
-  // Sync document content when template changes unless manually edited
-  useEffect(() => {
-    if (!isDocumentEdited) {
-      setCustomDocumentText(defaultDocumentContent);
-    }
-  }, [defaultDocumentContent, isDocumentEdited]);
-
   // Maintenance Fee Handlers
   const handleAddMaintenanceFee = () => {
     const newRow: MaintenanceFeeRow = {
@@ -649,10 +591,12 @@ export function CustomerRentFormDialog({
       return;
     }
     setStep(2);
+    setMaxStepReached((prev) => Math.max(prev, 2) as 1 | 2 | 3 | 4);
   };
 
   const handleNextToStep3 = () => {
     setStep(3);
+    setMaxStepReached((prev) => Math.max(prev, 3) as 1 | 2 | 3 | 4);
   };
 
   const syncInvoiceWithRentState = () => {
@@ -733,42 +677,155 @@ export function CustomerRentFormDialog({
   const handleNextToStep4 = () => {
     syncInvoiceWithRentState();
     setStep(4);
+    setMaxStepReached(4);
+  };
+
+  const handleStepClick = (targetStep: 1 | 2 | 3 | 4) => {
+    if (targetStep === step) return;
+    if (targetStep <= maxStepReached) {
+      if (targetStep === 4) {
+        syncInvoiceWithRentState();
+      }
+      setStep(targetStep);
+    }
+  };
+
+  const [submitting, setSubmitting] = useState(false);
+
+  const ensureCustomerUserId = async (): Promise<number> => {
+    if (selectedUser?.id) {
+      return Number(selectedUser.id);
+    }
+    // Provision walk-in user account
+    const userRes = await lilyContractClient.post("/users", {
+      email: walkInData.email.trim(),
+      firstName: walkInData.name.trim(),
+      lastName: "",
+      username: walkInData.username?.trim() || walkInData.email.trim().split("@")[0],
+      password: walkInData.password || "TempPass123!",
+    });
+    const resData = userRes.data as { data?: { id?: number }; id?: number };
+    const newUserId = resData.data?.id ?? resData.id;
+    if (!newUserId) {
+      throw new Error("Failed to create customer user account for walk-in.");
+    }
+    return Number(newUserId);
+  };
+
+  const submitRentalContract = async (isDraft: boolean) => {
+    try {
+      setSubmitting(true);
+      const customerUserId = await ensureCustomerUserId();
+      const rawUnitId = unit?.unitId ?? (unit as any)?.id;
+      const unitId = rawUnitId != null ? Number(rawUnitId) : null;
+
+      if (activeTab === "RENT_NOW") {
+        const rentalPayload = {
+          customerUserId,
+          entityType: "UNIT",
+          entityId: unitId,
+          contractStartDate: startDate,
+          contractEndDate: endDate,
+          contractTermMonths: contractTermMonths || 1,
+          invoiceDueDayOfMonth: paymentDueDay || 1,
+          renew: false,
+          billingCycle: billingCycle || "MONTHLY",
+          cancellationNoticePeriod: cancellationNoticeDays || 30,
+          agreedPaymentAmountThb: Number(agreedRentAmount) || 0,
+          securityDepositThb: Number(securityDeposit) || 0,
+          additionalFormId: selectedTemplateId ?? null,
+          submittedByUserId: customerUserId,
+          additionalFormValues: [],
+          maintenanceRequestFees: maintenanceFees.map((mf) => ({
+            category: mf.category,
+            customerPercentage: mf.customerPercentage,
+            ownerPercentage: mf.ownerPercentage,
+            notes: mf.notes || "",
+          })),
+        };
+
+        await lilyContractClient.post("/rental-contracts", rentalPayload);
+
+        showToast.success({
+          title: isDraft ? "Rental Draft Saved" : "Rental Contract Created",
+          description: `Rental contract for ${unit?.code || unit?.name || "Unit"} (${customerDisplayName}) has been ${isDraft ? "saved as draft" : "created"} successfully.`,
+        });
+      } else {
+        const holdPayload = {
+          customerUserId,
+          entityType: "UNIT",
+          entityId: unitId,
+          agreementDate: startDate,
+          holdStartDate: holdStartDate || startDate,
+          holdEndDate: holdEndDate || endDate,
+          holdDays: 14,
+          monthlyRentAmount: Number(agreedRentAmount) || 0,
+          depositAmount: calculatedDepositValue || 0,
+          depositCalculationBasis: holdCalcBasis,
+          depositDailyRateDays: Number(holdDailyRateDays) || 1,
+          depositPercentageRate: Number(holdPercentageRate) || 10,
+          depositCalculatedAmount: calculatedDepositValue || 0,
+          paymentMethod: paymentMethod,
+          customerFullName: customerDisplayName,
+          customerEmail: customerEmail,
+          customerPhone: customerPhone,
+          status: isDraft ? "DRAFT" : "ACTIVE",
+          applyOnSign: "DEDUCT_RENT",
+          noRefundUnusedDays: false,
+          reminderDays: 3,
+          refundBusinessDays: refundBusinessDays || 7,
+          disputeResolutionDays: disputeDays || 14,
+          maxExtensions: maxExtensions || 1,
+        };
+
+        const res = await lilyContractClient.post<{ data?: { id?: number }; id?: number }>(
+          "/holding-deposit-agreements",
+          holdPayload
+        );
+        const agreementId = res.data?.data?.id ?? res.data?.id;
+
+        if (!isDraft && agreementId) {
+          try {
+            await lilyContractClient.post(`/holding-deposit-agreements/${agreementId}/submit`);
+          } catch {
+            // ignore if already active
+          }
+        }
+
+        showToast.success({
+          title: isDraft ? "Holding Deposit Saved" : "Holding Deposit Created",
+          description: `Holding deposit agreement for ${unit?.code || unit?.name || "Unit"} (${customerDisplayName}) has been created successfully.`,
+        });
+      }
+
+      onSuccess?.();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("property-booking-changed"));
+      }
+      onOpenChange(false);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err !== null && "response" in err
+            ? (err as { response?: { data?: { message?: string } } }).response?.data?.message ??
+              "Failed to create rental contract."
+            : "Failed to create rental contract.";
+      showToast.error({
+        title: "Creation failed",
+        description: msg,
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSaveInvoiceDraft = () => {
-    showToast.success({
-      title: "Invoice Draft Saved",
-      description: `Invoice ${invoiceData.document.taxInvoiceNumber} for ${invoiceData.customer.name} saved as Lily draft.`,
-    });
+    void submitRentalContract(true);
   };
 
   const handleReviewAndIssueInvoice = () => {
-    showToast.success({
-      title: "Invoice Issued & Contract Created",
-      description: `Invoice ${invoiceData.document.taxInvoiceNumber} for ${invoiceData.customer.name} (THB ${formatNumberThb(invoiceData.grandTotal)}) has been issued successfully.`,
-    });
-    onSuccess?.();
-    onOpenChange(false);
-  };
-
-  // Final Form Submission Handler
-  const handleFinalSubmit = () => {
-    const unitCodeName = unit?.code || unit?.name || "Unit";
-
-    if (activeTab === "RENT_NOW") {
-      showToast.success({
-        title: "Rental Contract Created",
-        description: `Direct rental agreement draft for ${unitCodeName} (${customerDisplayName}) with template answers has been created successfully.`,
-      });
-    } else {
-      showToast.success({
-        title: "Holding Deposit Agreement Created",
-        description: `Holding deposit agreement draft for ${unitCodeName} (${customerDisplayName}) has been created successfully.`,
-      });
-    }
-
-    onSuccess?.();
-    onOpenChange(false);
+    void submitRentalContract(false);
   };
 
   if (!unit) return null;
@@ -800,17 +857,19 @@ export function CustomerRentFormDialog({
                     variant="outline"
                     size="sm"
                     className="h-8 px-3.5 text-xs font-semibold"
+                    disabled={submitting}
                     onClick={handleSaveInvoiceDraft}
                   >
-                    Save draft
+                    {submitting ? "Saving..." : "Save draft"}
                   </Button>
                   <Button
                     type="button"
                     size="sm"
                     className="h-8 px-4 text-xs font-semibold bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0"
+                    disabled={submitting}
                     onClick={handleReviewAndIssueInvoice}
                   >
-                    Review & issue
+                    {submitting ? "Creating..." : "Review & issue"}
                   </Button>
                 </>
               ) : (
@@ -829,10 +888,11 @@ export function CustomerRentFormDialog({
             {/* Step 1 Indicator */}
             <button
               type="button"
-              onClick={() => setStep(1)}
+              onClick={() => handleStepClick(1)}
               className={cn(
-                "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all cursor-pointer hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                 step === 1 && "bg-primary/5",
+                maxStepReached >= 1 ? "cursor-pointer hover:bg-muted/60" : "cursor-not-allowed opacity-50"
               )}
             >
               <div
@@ -861,10 +921,12 @@ export function CustomerRentFormDialog({
             {/* Step 2 Indicator */}
             <button
               type="button"
-              onClick={() => setStep(2)}
+              disabled={maxStepReached < 2}
+              onClick={() => handleStepClick(2)}
               className={cn(
-                "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all cursor-pointer hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                 step === 2 && "bg-primary/5",
+                maxStepReached >= 2 ? "cursor-pointer hover:bg-muted/60" : "cursor-not-allowed opacity-50"
               )}
             >
               <div
@@ -893,10 +955,12 @@ export function CustomerRentFormDialog({
             {/* Step 3 Indicator */}
             <button
               type="button"
-              onClick={() => setStep(3)}
+              disabled={maxStepReached < 3}
+              onClick={() => handleStepClick(3)}
               className={cn(
-                "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all cursor-pointer hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                 step === 3 && "bg-primary/5",
+                maxStepReached >= 3 ? "cursor-pointer hover:bg-muted/60" : "cursor-not-allowed opacity-50"
               )}
             >
               <div
@@ -925,10 +989,12 @@ export function CustomerRentFormDialog({
             {/* Step 4 Indicator */}
             <button
               type="button"
-              onClick={() => setStep(4)}
+              disabled={maxStepReached < 4}
+              onClick={() => handleStepClick(4)}
               className={cn(
-                "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all cursor-pointer hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:justify-end",
+                "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:justify-end",
                 step === 4 && "bg-primary/5",
+                maxStepReached >= 4 ? "cursor-pointer hover:bg-muted/60" : "cursor-not-allowed opacity-50"
               )}
             >
               <div
@@ -1846,16 +1912,18 @@ export function CustomerRentFormDialog({
                     Additional form template (optional)
                   </Label>
                   <select
-                    value={selectedTemplate}
+                    value={selectedTemplateId ?? ""}
                     onChange={(e) => {
-                      setSelectedTemplate(e.target.value);
+                      const val = e.target.value ? Number(e.target.value) : null;
+                      setSelectedTemplateId(val);
                       setIsDocumentEdited(false);
                     }}
                     className="h-10 w-full rounded-md border border-input bg-background px-3 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring"
                   >
-                    {TEMPLATE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
+                    <option value="">No additional form template (Skip)</option>
+                    {availableTemplates.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.name}
                       </option>
                     ))}
                   </select>
@@ -1863,10 +1931,12 @@ export function CustomerRentFormDialog({
               </div>
 
               {/* 2. Additional Form Card (Photo Card 2) */}
-              {selectedTemplate !== "NO_TEMPLATE" ? (
+              {selectedTemplateId != null ? (
                 <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-2xs space-y-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground">Additional form</h3>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {availableTemplates.find((t) => t.id === selectedTemplateId)?.name || "Additional form"}
+                    </h3>
                     <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
                       These answers are saved with your rental contract when you create it. Type @ inside any rich-text field to insert a contract variable.
                     </p>
@@ -2044,17 +2114,19 @@ export function CustomerRentFormDialog({
                   variant="outline"
                   size="sm"
                   className="h-9 px-4 text-xs font-semibold"
+                  disabled={submitting}
                   onClick={handleSaveInvoiceDraft}
                 >
-                  Save draft
+                  {submitting ? "Saving..." : "Save draft"}
                 </Button>
                 <Button
                   size="sm"
                   className="h-9 px-5 text-xs font-semibold gap-1.5 bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0"
+                  disabled={submitting}
                   onClick={handleReviewAndIssueInvoice}
                 >
                   <Check className="size-3.5" />
-                  Review & issue
+                  {submitting ? "Creating..." : "Review & issue"}
                 </Button>
               </div>
             </>

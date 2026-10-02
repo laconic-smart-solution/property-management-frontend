@@ -42,7 +42,7 @@ export function FloorPlanViewport({
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const [isPanning, setIsPanning] = useState(false);
-  const [isZoomLocked, setIsZoomLocked] = useState(false);
+  const [isZoomLocked, setIsZoomLocked] = useState(true);
   const [view, setView] = useState<ViewState>({ zoom: 1, offsetX: vb.x, offsetY: vb.y });
   const panStateRef = useRef<{
     startClientX: number;
@@ -188,7 +188,9 @@ export function FloorPlanViewport({
     const key = roomKeyFromEventTarget(e.target);
     if (!key) return;
     const room = roomByKeyRef.current.get(key);
-    if (room) onSelectRef.current(room);
+    if (room && !room.isFacility && (room.bookable || room.rentable)) {
+      onSelectRef.current(room);
+    }
   }, []);
 
   const onKeyDown = useCallback(

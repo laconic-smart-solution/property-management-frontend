@@ -9,8 +9,13 @@ export interface SelectedUnitItem {
   id: number;
   unitRef: string;
   name: string;
-  code?: string;
-  pricePerSlot?: number;
+  code?: string | null;
+  pricePerMinute?: number | null;
+  pricePerHour?: number | null;
+  pricePerDay?: number | null;
+  pricePerSlot?: number | null;
+  startTime?: string;
+  endTime?: string;
 }
 
 export interface PrtyUnitMultiSelectProps {
@@ -18,6 +23,9 @@ export interface PrtyUnitMultiSelectProps {
   onChange: (units: SelectedUnitItem[]) => void;
   disabled?: boolean;
   placeholder?: string;
+  defaultStartTime?: string;
+  defaultEndTime?: string;
+  showChips?: boolean;
 }
 
 function unitLabel(u: PrtyUnitDto | SelectedUnitItem): string {
@@ -46,6 +54,9 @@ export function PrtyUnitMultiSelect({
   onChange,
   disabled = false,
   placeholder = "Select units...",
+  defaultStartTime = "09:00",
+  defaultEndTime = "17:00",
+  showChips = true,
 }: PrtyUnitMultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -142,13 +153,30 @@ export function PrtyUnitMultiSelect({
     if (selectedIds.has(u.id)) {
       onChange(selectedUnits.filter((item) => item.id !== u.id));
     } else {
+      const uRaw = u as unknown as Record<string, unknown>;
+      const hourly =
+        typeof uRaw.pricePerHour === "number" && (uRaw.pricePerHour as number) > 0
+          ? (uRaw.pricePerHour as number)
+          : typeof u.pricePerMinute === "number" && u.pricePerMinute > 0
+            ? Math.round(u.pricePerMinute * 60)
+            : typeof uRaw.price_per_minute === "number" && (uRaw.price_per_minute as number) > 0
+              ? Math.round((uRaw.price_per_minute as number) * 60)
+              : typeof uRaw.price_per_hour === "number" && (uRaw.price_per_hour as number) > 0
+                ? (uRaw.price_per_hour as number)
+                : 500;
+
       onChange([
         ...selectedUnits,
         {
           id: u.id,
           unitRef: String(u.id),
           name: u.name || `Unit #${u.id}`,
-          code: u.code,
+          code: u.code ?? undefined,
+          pricePerHour: hourly,
+          pricePerMinute: u.pricePerMinute ?? undefined,
+          pricePerDay: (u.pricePerDay as number | undefined) ?? undefined,
+          startTime: defaultStartTime || "09:00",
+          endTime: defaultEndTime || "17:00",
         },
       ]);
     }
@@ -293,7 +321,7 @@ export function PrtyUnitMultiSelect({
       )}
 
       {/* Selected Unit Badges / Chips */}
-      {selectedUnits.length > 0 && (
+      {showChips !== false && selectedUnits.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-1">
           {selectedUnits.map((u) => (
             <span

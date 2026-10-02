@@ -46,14 +46,21 @@ import {
 import { generateSecurePassword } from "./walk-in-customer.utils";
 import { PrtyUnitMultiSelect, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
 import { DayScheduleCard, type DayScheduleItem } from "./DayScheduleCard";
+import { UnitScheduleList } from "./UnitScheduleList";
 import type { LilyUserDto } from "../shared/types/lily-user.types";
+import { lilyMainClient } from "../shared/api/lily-main-client";
+import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 
 export interface InitialUnitInput {
   id?: number | string | null;
   unitId?: number | string | null;
-  unitRef?: string;
-  name?: string;
-  code?: string;
+  unitRef?: string | null;
+  name?: string | null;
+  code?: string | null;
+  pricePerHour?: number | null;
+  pricePerMinute?: number | null;
+  pricePerDay?: number | null;
+  pricePerSlot?: number | null;
 }
 
 export interface CustomerBookingFormDialogProps {
@@ -66,34 +73,34 @@ export interface CustomerBookingFormDialogProps {
   initialEndTime?: string | null;
 }
 
-export const BOOKING_TEMPLATE_OPTIONS = [
-  {
-    value: "FACILITY_ROOM_BOOKING_AGREEMENT",
-    label: "Facility & Room Booking Agreement (Standard)",
-  },
-  {
-    value: "EVENT_VENUE_CONTRACT",
-    label: "Event Venue & Multi-Room Usage Contract",
-  },
-  {
-    value: "COWORKING_DAY_PASS",
-    label: "Coworking Space & Day Pass Service Agreement",
-  },
-  {
-    value: "MEETING_ROOM_RESERVATION",
-    label: "Meeting Room Reservation & Boardroom Agreement",
-  },
-  {
-    value: "NO_TEMPLATE",
-    label: "No additional form template (Skip)",
-  },
-];
+export type FrmFormOption = {
+  id: number;
+  name: string;
+  inputs?: Array<{
+    id: number;
+    fieldName: string;
+    label: string;
+    inputType: string;
+    defaultValue?: string;
+    options?: Array<{ id: number; label: string; value: string }>;
+  }>;
+};
+
+function formatToYmd(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 
 function getDatesInRange(startIso: string, endIso: string): string[] {
   if (!startIso) return [];
   if (!endIso || endIso < startIso) return [startIso];
-  const start = new Date(startIso + "T00:00:00");
-  const end = new Date(endIso + "T00:00:00");
+  const [sY, sM, sD] = startIso.split("-").map(Number);
+  const [eY, eM, eD] = endIso.split("-").map(Number);
+  if (!sY || !sM || !sD || !eY || !eM || !eD) return [startIso];
+  const start = new Date(sY, sM - 1, sD, 12, 0, 0);
+  const end = new Date(eY, eM - 1, eD, 12, 0, 0);
   if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
     return [startIso];
   }
@@ -101,11 +108,47 @@ function getDatesInRange(startIso: string, endIso: string): string[] {
   const cur = new Date(start);
   let guard = 0;
   while (cur <= end && guard < 60) {
-    dates.push(cur.toISOString().slice(0, 10));
+    dates.push(formatToYmd(cur));
     cur.setDate(cur.getDate() + 1);
     guard++;
   }
   return dates;
+}
+
+function computeSlotDurationHours(startTime?: string | null, endTime?: string | null): number {
+  if (!startTime || !endTime) return 8;
+  const [sH, sM] = startTime.split(":").map(Number);
+  const [eH, eM] = endTime.split(":").map(Number);
+  if (sH == null || isNaN(sH) || sM == null || isNaN(sM) || eH == null || isNaN(eH) || eM == null || isNaN(eM)) {
+    return 8;
+  }
+  const diffMinutes = eH * 60 + eM - (sH * 60 + sM);
+  if (diffMinutes <= 0) return 1;
+  return Math.round((diffMinutes / 60) * 100) / 100;
+}
+
+function resolveUnitHourlyRate(unit: SelectedUnitItem | InitialUnitInput | null | undefined): number {
+  if (!unit) return 500;
+  if (typeof unit.pricePerHour === "number" && unit.pricePerHour > 0) {
+    return unit.pricePerHour;
+  }
+  if (typeof unit.pricePerMinute === "number" && unit.pricePerMinute > 0) {
+    return Math.round(unit.pricePerMinute * 60);
+  }
+  if (typeof unit.pricePerSlot === "number" && unit.pricePerSlot > 0) {
+    return unit.pricePerSlot;
+  }
+  return 500;
+}
+
+function computeEntrySlotCost(entry: {
+  unit: SelectedUnitItem;
+  startTime?: string;
+  endTime?: string;
+}): number {
+  const hours = computeSlotDurationHours(entry.startTime, entry.endTime);
+  const hourlyRate = resolveUnitHourlyRate(entry.unit);
+  return Math.round(hours * hourlyRate);
 }
 
 function formatCurrencyThb(amount: number | null | undefined): string {
@@ -179,10 +222,11 @@ export function CustomerBookingFormDialog({
   initialStartTime,
   initialEndTime,
 }: CustomerBookingFormDialogProps) {
-  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayIso = useMemo(() => formatToYmd(new Date()), []);
 
   // Wizard Step (1: Booking Details & Schedule, 2: Booking Contract & Agreement, 3: Tax Invoice)
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [maxStepReached, setMaxStepReached] = useState<1 | 2 | 3>(1);
 
   // Customer Identification State (Matching Rent Flow)
   const [customerMode, setCustomerMode] = useState<CustomerIdentificationMode>("SEARCH");
@@ -232,12 +276,36 @@ export function CustomerBookingFormDialog({
   const [daySchedules, setDaySchedules] = useState<DayScheduleItem[]>([]);
 
   // Contract Template State (Step 2)
-  const [selectedTemplate, setSelectedTemplate] = useState<string>("FACILITY_ROOM_BOOKING_AGREEMENT");
+  const [availableTemplates, setAvailableTemplates] = useState<FrmFormOption[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(null);
   const [customDocumentText, setCustomDocumentText] = useState<string>("");
   const [isDocumentEdited, setIsDocumentEdited] = useState(false);
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
   const [tempWorkspaceText, setTempWorkspaceText] = useState<string>("");
   const [customerAgreedTerms, setCustomerAgreedTerms] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    void lilyMainClient
+      .post<{ data?: FrmFormOption[] }>("/frm/forms/pageable", {
+        pageNumber: 1,
+        pageSize: 200,
+        sortBy: "name",
+        sortOrder: "ASC",
+      })
+      .then((res) => {
+        if (!active) return;
+        const list = res.data?.data || [];
+        setAvailableTemplates(list);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAvailableTemplates([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Invoice State (Step 3) - Full interactive data structure matching Billing & Payment
   const [invoiceData, setInvoiceData] = useState<TaxInvoiceFullData>(() => ({
@@ -333,20 +401,27 @@ export function CustomerBookingFormDialog({
   useEffect(() => {
     if (!open) return;
     setStep(1);
+    setMaxStepReached(1);
     if (initialUnit) {
       const rawId = initialUnit.id ?? initialUnit.unitId;
       if (rawId != null) {
+        const hourly = resolveUnitHourlyRate(initialUnit);
         const preselected: SelectedUnitItem = {
           id: Number(rawId),
           unitRef: initialUnit.unitRef || String(rawId),
           name: initialUnit.name || `Unit #${rawId}`,
           code: initialUnit.code,
+          pricePerHour: hourly,
+          pricePerMinute: initialUnit.pricePerMinute,
+          pricePerDay: initialUnit.pricePerDay,
+          startTime: initialStartTime?.trim() || defaultStartTime || "09:00",
+          endTime: initialEndTime?.trim() || defaultEndTime || "17:00",
         };
         setDefaultUnits([preselected]);
         setDaySchedules((prev) =>
           prev.map((s) => ({
             ...s,
-            selectedUnits: [preselected],
+            selectedUnits: [{ ...preselected }],
           }))
         );
       }
@@ -383,9 +458,19 @@ export function CustomerBookingFormDialog({
 
   // Handle Default Units Updates
   const handleDefaultUnitsChange = (units: SelectedUnitItem[]) => {
-    setDefaultUnits(units);
+    const enriched = units.map((u) => ({
+      ...u,
+      startTime: u.startTime || defaultStartTime,
+      endTime: u.endTime || defaultEndTime,
+    }));
+    setDefaultUnits(enriched);
     if (!isCustomSchedule) {
-      setDaySchedules((prev) => prev.map((s) => ({ ...s, selectedUnits: [...units] })));
+      setDaySchedules((prev) =>
+        prev.map((s) => ({
+          ...s,
+          selectedUnits: enriched.map((u) => ({ ...u })),
+        }))
+      );
     }
   };
 
@@ -410,7 +495,7 @@ export function CustomerBookingFormDialog({
               ...s,
               startTime: first.startTime,
               endTime: first.endTime,
-              selectedUnits: [...first.selectedUnits],
+              selectedUnits: first.selectedUnits.map((u) => ({ ...u })),
             }
       )
     );
@@ -426,7 +511,7 @@ export function CustomerBookingFormDialog({
         date: d,
         startTime: defaultStartTime,
         endTime: defaultEndTime,
-        selectedUnits: [...defaultUnits],
+        selectedUnits: defaultUnits.map((u) => ({ ...u })),
       }))
     );
     showToast.info({
@@ -450,8 +535,8 @@ export function CustomerBookingFormDialog({
           list.push({
             date: d,
             unit: u,
-            startTime: defaultStartTime,
-            endTime: defaultEndTime,
+            startTime: u.startTime || defaultStartTime,
+            endTime: u.endTime || defaultEndTime,
           });
         }
       }
@@ -461,8 +546,8 @@ export function CustomerBookingFormDialog({
           list.push({
             date: ds.date,
             unit: u,
-            startTime: ds.startTime,
-            endTime: ds.endTime,
+            startTime: u.startTime || ds.startTime || defaultStartTime,
+            endTime: u.endTime || ds.endTime || defaultEndTime,
           });
         }
       }
@@ -473,186 +558,21 @@ export function CustomerBookingFormDialog({
   const totalSlotsCount = activeScheduleEntries.length;
 
   // Invoice Financial Calculations
-  const rawSubtotal = totalSlotsCount * unitRatePerSlot;
+  const rawSubtotal = useMemo(() => {
+    return activeScheduleEntries.reduce((sum, entry) => sum + computeEntrySlotCost(entry), 0);
+  }, [activeScheduleEntries]);
+
   const discountVal = invoiceData.discount;
   const beforeVat = invoiceData.beforeVat;
   const vatAmount = invoiceData.vatAmount;
   const grandTotal = invoiceData.grandTotal;
   const includeVat = invoiceData.vatEnabled === "yes";
 
-  // Build Default Contract Document HTML
-  const defaultDocumentContent = useMemo(() => {
-    const custName = customerDisplayName;
-    const custEmail = customerEmail;
-    const custPhone = customerPhone;
-    const agreementDateStr = formatLongReadableDate(new Date());
-    const startReadable = formatLongReadableDate(startDate);
-    const endReadable = formatLongReadableDate(endDate);
-    const taxIdDisplay = selectedUser
-      ? `0-1055-67${selectedUser.id.toString().padStart(3, "0")}-78-9`
-      : "0-1055-67000-00-0";
-
-    const scheduleRowsHtml = activeScheduleEntries.length > 0
-      ? activeScheduleEntries
-          .map(
-            (entry, i) =>
-              `<tr>
-                <td style="border: 1px solid #ddd; padding: 6px 10px; text-align: center;">${i + 1}</td>
-                <td style="border: 1px solid #ddd; padding: 6px 10px;">${entry.date}</td>
-                <td style="border: 1px solid #ddd; padding: 6px 10px;"><strong>${entry.unit.name}</strong> ${entry.unit.code ? `(${entry.unit.code})` : ""}</td>
-                <td style="border: 1px solid #ddd; padding: 6px 10px;">${entry.startTime} – ${entry.endTime}</td>
-              </tr>`
-          )
-          .join("")
-      : `<tr><td colspan="4" style="border: 1px solid #ddd; padding: 8px; text-align: center; color: #888;">No unit schedules selected</td></tr>`;
-
-    if (selectedTemplate === "EVENT_VENUE_CONTRACT") {
-      return `<h2>EVENT VENUE &amp; MULTI-ROOM USAGE CONTRACT</h2>
-<p><strong>Contract Reference:</strong> BK-EVT-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}<br/>
-<strong>Agreement Date:</strong> ${agreementDateStr}</p>
-<p>This Event Venue Contract (&ldquo;<strong>Agreement</strong>&rdquo;) is entered into by and between:</p>
-<p><strong>Venue Operator / Host:</strong><br/>
-Name: ZenicHub Co., Ltd.<br/>
-Address: 170/72 Ocean Tower 1, 23rd Floor, New Ratchadaphisek Rd., Khlong Toei, Bangkok 10110 Thailand<br/>
-Tax ID: 0-1055-67015-78-9 &middot; Contact: +66 2 261 2430 &middot; info@zenichub.com</p>
-<p><strong>Event Organizer / Customer:</strong><br/>
-Name: ${custName}<br/>
-Contact: ${custPhone} &middot; ${custEmail}<br/>
-Address: Bangkok, Thailand</p>
-<h2>1. Event Schedule &amp; Reserved Units</h2>
-<p>The Operator grants the Customer exclusive temporary access to the following rooms and time slots:</p>
-<table style="width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px;">
-  <thead>
-    <tr style="background-color: #f3f4f6; text-align: left;">
-      <th style="border: 1px solid #ddd; padding: 6px 10px; width: 40px; text-align: center;">#</th>
-      <th style="border: 1px solid #ddd; padding: 6px 10px;">Date</th>
-      <th style="border: 1px solid #ddd; padding: 6px 10px;">Reserved Unit</th>
-      <th style="border: 1px solid #ddd; padding: 6px 10px;">Time Window</th>
-    </tr>
-  </thead>
-  <tbody>
-    ${scheduleRowsHtml}
-  </tbody>
-</table>
-<h2>2. Financial Terms &amp; Consideration</h2>
-<p><strong>Total Schedule Slots:</strong> ${totalSlotsCount} slot(s)<br/>
-<strong>Base Fee per Slot:</strong> THB ${formatNumberThb(unitRatePerSlot)}<br/>
-<strong>Total Venue Fee:</strong> THB ${formatNumberThb(rawSubtotal)} (${includeVat ? "Exclusive of 7% VAT" : "VAT Exempt"})<br/>
-<strong>Deposit &amp; Payment Due:</strong> Payable upon reservation confirmation.</p>
-<h2>3. Event Rules, Overtime &amp; Cleanliness</h2>
-<p>The Customer agrees to adhere to sound pollution guidelines (quiet hours after 22:00), building security protocols, and fire safety regulations. Any overtime exceeding 15 minutes shall be charged at standard hourly rates.</p>`;
-    }
-
-    if (selectedTemplate === "COWORKING_DAY_PASS") {
-      return `<h2>COWORKING SPACE &amp; DAY PASS SERVICE AGREEMENT</h2>
-<p><strong>Agreement Reference:</strong> BK-CWK-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}<br/>
-<strong>Agreement Date:</strong> ${agreementDateStr}</p>
-<p><strong>Service Provider:</strong> ZenicHub Co., Ltd. (Ocean Tower 1, Khlong Toei, Bangkok)<br/>
-<strong>Member / Guest:</strong> ${custName} (${custEmail} &middot; ${custPhone})</p>
-<h2>1. Workspace Access Details</h2>
-<p>The Member is granted Day Pass access to dedicated flex desks and facilities for the following periods:</p>
-<p><strong>Access Period:</strong> ${startReadable} to ${endReadable} (${totalSlotsCount} total pass sessions)</p>
-<table style="width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px;">
-  <thead>
-    <tr style="background-color: #f3f4f6; text-align: left;">
-      <th style="border: 1px solid #ddd; padding: 6px 10px; width: 40px; text-align: center;">#</th>
-      <th style="border: 1px solid #ddd; padding: 6px 10px;">Date</th>
-      <th style="border: 1px solid #ddd; padding: 6px 10px;">Workspace Area</th>
-      <th style="border: 1px solid #ddd; padding: 6px 10px;">Hours</th>
-    </tr>
-  </thead>
-  <tbody>
-    ${scheduleRowsHtml}
-  </tbody>
-</table>
-<h2>2. Amenities &amp; Inclusions</h2>
-<p>Pass includes high-speed fiber internet, access to pantry refreshments, basic printing credits, and access to communal lounge areas during booked hours.</p>`;
-    }
-
-    if (selectedTemplate === "MEETING_ROOM_RESERVATION") {
-      return `<h2>MEETING ROOM RESERVATION &amp; SERVICE AGREEMENT</h2>
-<p><strong>Reservation Reference:</strong> BK-MR-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}<br/>
-<strong>Reservation Date:</strong> ${agreementDateStr}</p>
-<p><strong>Facility Host:</strong> ZenicHub Co., Ltd. (170/72 Ocean Tower 1, Bangkok)<br/>
-<strong>Client / Company:</strong> ${custName} (${custEmail})</p>
-<h2>1. Meeting Room Booking Schedule</h2>
-<table style="width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px;">
-  <thead>
-    <tr style="background-color: #f3f4f6; text-align: left;">
-      <th style="border: 1px solid #ddd; padding: 6px 10px; width: 40px; text-align: center;">#</th>
-      <th style="border: 1px solid #ddd; padding: 6px 10px;">Date</th>
-      <th style="border: 1px solid #ddd; padding: 6px 10px;">Meeting Room</th>
-      <th style="border: 1px solid #ddd; padding: 6px 10px;">Duration Slot</th>
-    </tr>
-  </thead>
-  <tbody>
-    ${scheduleRowsHtml}
-  </tbody>
-</table>
-<h2>2. Equipment &amp; Video Conferencing</h2>
-<p>Standard setup includes 4K presentation display, HDMI/Wireless screen sharing, conference audio system, and whiteboard accessories.</p>`;
-    }
-
-    // Default: FACILITY_ROOM_BOOKING_AGREEMENT
-    return `<h2>FACILITY &amp; ROOM BOOKING AGREEMENT</h2>
-<p><strong>Agreement Reference:</strong> BK-STD-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}<br/>
-<strong>Agreement Date:</strong> ${agreementDateStr}</p>
-<p>This Facility Booking Agreement (&ldquo;<strong>Agreement</strong>&rdquo;) is entered into by and between:</p>
-<p><strong>Property Host / Service Provider:</strong><br/>
-Name: ZenicHub Co., Ltd.<br/>
-Address: 170/72 Ocean Tower 1, 23rd Floor, New Ratchadaphisek Rd., Khlong Toei, Khlong Toei, Bangkok 10110 Thailand<br/>
-Tax ID: 0-1055-67015-78-9 &middot; Tel: 022612430 &middot; Email: info@zenichub.com</p>
-<p><strong>Guest / Customer:</strong><br/>
-Name: ${custName}<br/>
-Email: ${custEmail}<br/>
-Phone: ${custPhone}<br/>
-Tax ID: ${taxIdDisplay}</p>
-<h2>1. Reserved Facility &amp; Unit Schedule</h2>
-<p>The Service Provider agrees to provide temporary reservation and access to the following units for the designated time slots:</p>
-<table style="width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px;">
-  <thead>
-    <tr style="background-color: #f3f4f6; text-align: left;">
-      <th style="border: 1px solid #ddd; padding: 6px 10px; width: 40px; text-align: center;">#</th>
-      <th style="border: 1px solid #ddd; padding: 6px 10px;">Date</th>
-      <th style="border: 1px solid #ddd; padding: 6px 10px;">Unit Name</th>
-      <th style="border: 1px solid #ddd; padding: 6px 10px;">Time Slot</th>
-    </tr>
-  </thead>
-  <tbody>
-    ${scheduleRowsHtml}
-  </tbody>
-</table>
-<h2>2. Agreed Pricing &amp; Billing Summary</h2>
-<p><strong>Total Scheduled Slots:</strong> ${totalSlotsCount} slot(s)<br/>
-<strong>Rate per Slot:</strong> THB ${formatNumberThb(unitRatePerSlot)}<br/>
-<strong>Subtotal Amount:</strong> THB ${formatNumberThb(rawSubtotal)}<br/>
-<strong>Grand Total (incl. VAT):</strong> THB ${formatNumberThb(grandTotal)}</p>
-<h2>3. General Terms &amp; Conditions</h2>
-<p>1. <strong>Access:</strong> Guests must present valid identification or access badge at security reception upon arrival.<br/>
-2. <strong>Cancellation:</strong> Cancellations made at least 24 hours prior to the start time are eligible for full credit.<br/>
-3. <strong>Damage &amp; Liability:</strong> The Customer is responsible for any damage caused to property, furniture, or equipment during the booking window.</p>`;
-  }, [
-    selectedTemplate,
-    customerDisplayName,
-    customerEmail,
-    customerPhone,
-    selectedUser,
-    startDate,
-    endDate,
-    activeScheduleEntries,
-    totalSlotsCount,
-    unitRatePerSlot,
-    rawSubtotal,
-    grandTotal,
-    includeVat,
-  ]);
-
-  // Sync customDocumentText whenever template or dependencies change unless edited
-  useEffect(() => {
-    if (!isDocumentEdited) {
-      setCustomDocumentText(defaultDocumentContent);
-    }
-  }, [defaultDocumentContent, isDocumentEdited]);
+  // Active template selected by user
+  const activeTemplate = useMemo(
+    () => availableTemplates.find((t) => t.id === selectedTemplateId) ?? null,
+    [availableTemplates, selectedTemplateId],
+  );
 
   // PDF Preview config for RichTextWorkspaceSheet
   const pdfPreviewConfig = useMemo(
@@ -685,6 +605,7 @@ Tax ID: ${taxIdDisplay}</p>
 
   const resetForm = () => {
     setStep(1);
+    setMaxStepReached(1);
     setCustomerMode("SEARCH");
     setSelectedUser(null);
     setWalkInData({
@@ -702,7 +623,7 @@ Tax ID: ${taxIdDisplay}</p>
     setDefaultUnits([]);
     setIsCustomSchedule(false);
     setDaySchedules([]);
-    setSelectedTemplate("FACILITY_ROOM_BOOKING_AGREEMENT");
+    setSelectedTemplateId(null);
     setIsDocumentEdited(false);
     setCustomerAgreedTerms(true);
   };
@@ -769,18 +690,24 @@ Tax ID: ${taxIdDisplay}</p>
   const syncInvoiceWithBookingState = () => {
     const lines: TaxInvoiceLineItem[] =
       activeScheduleEntries.length > 0
-        ? activeScheduleEntries.map((entry, idx) => ({
-            id: `line-${idx + 1}-${entry.date}`,
-            no: idx + 1,
-            description: `Facility Booking: ${entry.unit.name}${entry.unit.code ? ` (${entry.unit.code})` : ""}`,
-            descriptionDetails: `Schedule: ${entry.date} (${entry.startTime} – ${entry.endTime})`,
-            note: "Room booking reservation slot",
-            referenceInvoice: invoiceData.document.taxInvoiceNumber,
-            quantity: 1,
-            unit: "slot",
-            unitPrice: unitRatePerSlot,
-            amount: unitRatePerSlot,
-          }))
+        ? activeScheduleEntries.map((entry, idx) => {
+            const hours = computeSlotDurationHours(entry.startTime, entry.endTime);
+            const hourlyRate = resolveUnitHourlyRate(entry.unit);
+            const amount = Math.round(hours * hourlyRate);
+
+            return {
+              id: `line-${idx + 1}-${entry.date}`,
+              no: idx + 1,
+              description: `Facility Booking: ${entry.unit.name}${entry.unit.code ? ` (${entry.unit.code})` : ""}`,
+              descriptionDetails: `Schedule: ${entry.date} (${entry.startTime} – ${entry.endTime}) • ${hours} hr(s) @ THB ${hourlyRate.toLocaleString()}/hr`,
+              note: "Room booking reservation slot",
+              referenceInvoice: invoiceData.document.taxInvoiceNumber,
+              quantity: hours,
+              unit: "hours",
+              unitPrice: hourlyRate,
+              amount: amount,
+            };
+          })
         : [
             {
               id: "line-default-1",
@@ -790,9 +717,9 @@ Tax ID: ${taxIdDisplay}</p>
               note: "Standard terms and conditions apply",
               referenceInvoice: invoiceData.document.taxInvoiceNumber,
               quantity: 1,
-              unit: "booking",
-              unitPrice: rawSubtotal || 600,
-              amount: rawSubtotal || 600,
+              unit: "slot",
+              unitPrice: rawSubtotal || 500,
+              amount: rawSubtotal || 500,
             },
           ];
 
@@ -832,12 +759,26 @@ Tax ID: ${taxIdDisplay}</p>
 
   const handleNextStep = () => {
     if (step === 1) {
-      if (validateStep1()) setStep(2);
+      if (validateStep1()) {
+        setStep(2);
+        setMaxStepReached((prev) => Math.max(prev, 2) as 1 | 2 | 3);
+      }
     } else if (step === 2) {
       if (validateStep2()) {
         syncInvoiceWithBookingState();
         setStep(3);
+        setMaxStepReached(3);
       }
+    }
+  };
+
+  const handleStepClick = (targetStep: 1 | 2 | 3) => {
+    if (targetStep === step) return;
+    if (targetStep <= maxStepReached) {
+      if (targetStep === 3) {
+        syncInvoiceWithBookingState();
+      }
+      setStep(targetStep);
     }
   };
 
@@ -846,27 +787,107 @@ Tax ID: ${taxIdDisplay}</p>
     else if (step === 3) setStep(2);
   };
 
-  const handleSaveDraft = () => {
-    showToast.success({
-      title: "Booking Draft Saved",
-      description: `Draft for ${invoiceData.customer.name} (${invoiceData.document.taxInvoiceNumber}) saved as Lily draft.`,
+  const ensureCustomerUserId = async (): Promise<number> => {
+    if (selectedUser?.id) {
+      return Number(selectedUser.id);
+    }
+    // Provision walk-in user account
+    const userRes = await lilyMainClient.post("/users", {
+      email: walkInData.email.trim(),
+      firstName: walkInData.name.trim(),
+      lastName: "",
+      username: walkInData.username?.trim() || walkInData.email.trim().split("@")[0],
+      password: walkInData.password || "TempPass123!",
     });
+    const resData = userRes.data as { data?: { id?: number }; id?: number };
+    const newUserId = resData.data?.id ?? resData.id;
+    if (!newUserId) {
+      throw new Error("Failed to create customer user account for walk-in.");
+    }
+    return Number(newUserId);
   };
 
-  const handleFinalSubmit = () => {
-    if (!validateStep1() || !validateStep2()) return;
+  const submitPropertyBooking = async (isDraft: boolean) => {
+    try {
+      setSubmitting(true);
+      const customerUserId = await ensureCustomerUserId();
 
-    setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      showToast.success({
-        title: "Booking Contract & Invoice Issued!",
-        description: `Successfully generated Booking Contract & Tax Invoice ${invoiceData.document.taxInvoiceNumber} for ${invoiceData.items.length} line item(s).`,
+      const slotsPayload = activeScheduleEntries.map((e, idx) => {
+        const start = (e.startTime || defaultStartTime || "09:00").trim();
+        const end = (e.endTime || defaultEndTime || "17:00").trim();
+        const matchingLine = invoiceData.items[idx];
+        const slotPrice = matchingLine?.amount != null ? matchingLine.amount : computeEntrySlotCost(e);
+
+        return {
+          unitId: Number(e.unit.id),
+          scheduleDate: e.date,
+          startTime: start.length === 5 ? `${start}:00` : start,
+          endTime: end.length === 5 ? `${end}:00` : end,
+          isFullDay: start === "00:00" && end === "23:59",
+          priceThb: slotPrice,
+        };
       });
+
+      const payload = {
+        customerUserId,
+        bookingType: "BOOKING_CONTRACT",
+        bookingReference: invoiceData.document.taxInvoiceNumber,
+        startDate,
+        endDate,
+        totalDays: activeScheduleEntries.length,
+        isDraft,
+        totalAmountThb: invoiceData.subtotal != null ? invoiceData.subtotal : rawSubtotal,
+        vatAmountThb: invoiceData.vatAmount != null ? invoiceData.vatAmount : vatAmount,
+        grandTotalThb: invoiceData.grandTotal != null ? invoiceData.grandTotal : grandTotal,
+        invoiceDueDate: startDate || todayIso,
+        taxInvoiceNumber: invoiceData.document.taxInvoiceNumber,
+        templateKey: selectedTemplateId
+          ? availableTemplates.find((t) => t.id === selectedTemplateId)?.name ?? null
+          : null,
+        additionalFormId: selectedTemplateId ?? null,
+        customDocumentHtml: customDocumentText,
+        customerSigned: customerAgreedTerms,
+        slots: slotsPayload,
+      };
+
+      await lilyMainClient.post("/property-bookings", payload);
+
+      if (isDraft) {
+        showToast.success({
+          title: "Booking Draft Saved",
+          description: `Draft for ${invoiceData.customer.name} (${invoiceData.document.taxInvoiceNumber}) saved successfully.`,
+        });
+      } else {
+        showToast.success({
+          title: "Booking Contract & Invoice Issued!",
+          description: `Successfully created Booking Contract & Tax Invoice ${invoiceData.document.taxInvoiceNumber} for ${invoiceData.items.length} line item(s).`,
+        });
+      }
+
       resetForm();
       onOpenChange(false);
       onSuccess?.();
-    }, 600);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("property-booking-changed"));
+      }
+    } catch (err) {
+      showToast.error({
+        title: isDraft ? "Failed to save draft" : "Booking submission failed",
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    if (!validateStep1()) return;
+    await submitPropertyBooking(true);
+  };
+
+  const handleFinalSubmit = async () => {
+    if (!validateStep1() || !validateStep2()) return;
+    await submitPropertyBooking(false);
   };
 
   return (
@@ -931,10 +952,11 @@ Tax ID: ${taxIdDisplay}</p>
               {/* Step 1 Button */}
               <button
                 type="button"
-                onClick={() => setStep(1)}
+                onClick={() => handleStepClick(1)}
                 className={cn(
-                  "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all cursor-pointer hover:bg-muted/60 focus-visible:outline-none",
-                  step === 1 && "bg-primary/5"
+                  "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all focus-visible:outline-none",
+                  step === 1 && "bg-primary/5",
+                  maxStepReached >= 1 ? "cursor-pointer hover:bg-muted/60" : "cursor-not-allowed opacity-50"
                 )}
               >
                 <div
@@ -958,12 +980,12 @@ Tax ID: ${taxIdDisplay}</p>
               {/* Step 2 Button */}
               <button
                 type="button"
-                onClick={() => {
-                  if (validateStep1()) setStep(2);
-                }}
+                disabled={maxStepReached < 2}
+                onClick={() => handleStepClick(2)}
                 className={cn(
-                  "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all cursor-pointer hover:bg-muted/60 focus-visible:outline-none",
-                  step === 2 && "bg-primary/5"
+                  "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all focus-visible:outline-none",
+                  step === 2 && "bg-primary/5",
+                  maxStepReached >= 2 ? "cursor-pointer hover:bg-muted/60" : "cursor-not-allowed opacity-50"
                 )}
               >
                 <div
@@ -987,12 +1009,12 @@ Tax ID: ${taxIdDisplay}</p>
               {/* Step 3 Button */}
               <button
                 type="button"
-                onClick={() => {
-                  if (validateStep1() && validateStep2()) setStep(3);
-                }}
+                disabled={maxStepReached < 3}
+                onClick={() => handleStepClick(3)}
                 className={cn(
-                  "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all cursor-pointer hover:bg-muted/60 focus-visible:outline-none sm:justify-end",
-                  step === 3 && "bg-primary/5"
+                  "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all focus-visible:outline-none sm:justify-end",
+                  step === 3 && "bg-primary/5",
+                  maxStepReached >= 3 ? "cursor-pointer hover:bg-muted/60" : "cursor-not-allowed opacity-50"
                 )}
               >
                 <div
@@ -1091,39 +1113,74 @@ Tax ID: ${taxIdDisplay}</p>
                 {!isMultiDay ? (
                   /* Single Day Setup */
                   <div className="rounded-lg border border-border bg-card p-4 space-y-4 shadow-xs">
-                    <div className="font-medium text-foreground text-sm flex items-center gap-2 border-b border-border pb-2">
-                      <Clock className="h-4 w-4 text-primary" />
-                      Single Day Time &amp; Unit Selection
+                    <div className="flex items-center justify-between border-b border-border pb-2">
+                      <div className="font-medium text-foreground text-sm flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-primary" />
+                        Single Day Units &amp; Time Slots
+                      </div>
+                      <span className="text-xs text-muted-foreground font-mono bg-muted/60 px-2.5 py-0.5 rounded-full border border-border">
+                        {defaultUnits.length} unit(s) selected
+                      </span>
                     </div>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="single-start" className="text-xs text-muted-foreground">
-                          Start Time
+                    {/* Day Base Time */}
+                    <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 text-primary" />
+                          Default Base Time (Applied to newly selected units)
                         </Label>
-                        <Input
-                          id="single-start"
-                          type="time"
-                          value={defaultStartTime}
-                          onChange={(e) => handleDefaultStartTimeChange(e.target.value)}
-                          className="h-9"
-                        />
+                        {defaultUnits.length > 0 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              handleDefaultUnitsChange(
+                                defaultUnits.map((u) => ({
+                                  ...u,
+                                  startTime: defaultStartTime,
+                                  endTime: defaultEndTime,
+                                }))
+                              );
+                            }}
+                            className="h-6 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1"
+                          >
+                            <Sparkles className="h-3 w-3 text-amber-500" />
+                            <span>Apply {defaultStartTime} – {defaultEndTime} to all</span>
+                          </Button>
+                        )}
                       </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="single-end" className="text-xs text-muted-foreground">
-                          End Time
-                        </Label>
-                        <Input
-                          id="single-end"
-                          type="time"
-                          value={defaultEndTime}
-                          onChange={(e) => handleDefaultEndTimeChange(e.target.value)}
-                          className="h-9"
-                        />
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <Label htmlFor="single-start" className="text-[11px] text-muted-foreground">
+                            Start Time
+                          </Label>
+                          <Input
+                            id="single-start"
+                            type="time"
+                            value={defaultStartTime}
+                            onChange={(e) => handleDefaultStartTimeChange(e.target.value)}
+                            className="h-8.5 text-xs bg-background"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="single-end" className="text-[11px] text-muted-foreground">
+                            End Time
+                          </Label>
+                          <Input
+                            id="single-end"
+                            type="time"
+                            value={defaultEndTime}
+                            onChange={(e) => handleDefaultEndTimeChange(e.target.value)}
+                            className="h-8.5 text-xs bg-background"
+                          />
+                        </div>
                       </div>
                     </div>
 
-                    <div className="space-y-2">
+                    {/* Unit Selector */}
+                    <div className="space-y-1.5">
                       <Label className="text-xs text-muted-foreground flex items-center gap-1.5">
                         <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
                         Select Units (Multiple allowed)
@@ -1131,9 +1188,23 @@ Tax ID: ${taxIdDisplay}</p>
                       <PrtyUnitMultiSelect
                         selectedUnits={defaultUnits}
                         onChange={handleDefaultUnitsChange}
+                        defaultStartTime={defaultStartTime}
+                        defaultEndTime={defaultEndTime}
+                        showChips={false}
                         placeholder="Select one or more units..."
                       />
                     </div>
+
+                    {/* Individual Unit Times List */}
+                    {defaultUnits.length > 0 && (
+                      <UnitScheduleList
+                        units={defaultUnits}
+                        defaultStartTime={defaultStartTime}
+                        defaultEndTime={defaultEndTime}
+                        onChange={handleDefaultUnitsChange}
+                        title="Selected Units & Time Slots"
+                      />
+                    )}
                   </div>
                 ) : (
                   /* Multi Day Setup */
@@ -1147,7 +1218,7 @@ Tax ID: ${taxIdDisplay}</p>
                           </h4>
                           <p className="text-xs text-muted-foreground mt-0.5">
                             {isCustomSchedule
-                              ? "Customized per-day schedules are active."
+                              ? "Customized per-day and per-unit schedules are active."
                               : "Unified times and units applied across all days in range."}
                           </p>
                         </div>
@@ -1160,42 +1231,83 @@ Tax ID: ${taxIdDisplay}</p>
                           className="shrink-0 flex items-center gap-1.5 text-xs font-medium"
                         >
                           <Sparkles className="h-3.5 w-3.5" />
-                          {isCustomSchedule ? "Collapse Custom Schedules" : "Customize Schedule Per Day"}
+                          {isCustomSchedule ? "Collapse Custom Schedules" : "Customize Schedule Per Day & Unit"}
                         </Button>
                       </div>
 
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                          <Label className="text-xs text-muted-foreground">Default Start Time</Label>
-                          <Input
-                            type="time"
-                            value={defaultStartTime}
-                            onChange={(e) => handleDefaultStartTimeChange(e.target.value)}
-                            className="h-9"
-                          />
+                      <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                            <Clock className="h-3.5 w-3.5 text-primary" />
+                            Default Time Range (Applied across days)
+                          </Label>
+                          {defaultUnits.length > 0 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                handleDefaultUnitsChange(
+                                  defaultUnits.map((u) => ({
+                                    ...u,
+                                    startTime: defaultStartTime,
+                                    endTime: defaultEndTime,
+                                  }))
+                                );
+                              }}
+                              className="h-6 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1"
+                            >
+                              <Sparkles className="h-3 w-3 text-amber-500" />
+                              <span>Apply to all {defaultUnits.length} default units</span>
+                            </Button>
+                          )}
                         </div>
-                        <div className="space-y-1.5">
-                          <Label className="text-xs text-muted-foreground">Default End Time</Label>
-                          <Input
-                            type="time"
-                            value={defaultEndTime}
-                            onChange={(e) => handleDefaultEndTimeChange(e.target.value)}
-                            className="h-9"
-                          />
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">Default Start Time</Label>
+                            <Input
+                              type="time"
+                              value={defaultStartTime}
+                              onChange={(e) => handleDefaultStartTimeChange(e.target.value)}
+                              className="h-8.5 text-xs bg-background"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">Default End Time</Label>
+                            <Input
+                              type="time"
+                              value={defaultEndTime}
+                              onChange={(e) => handleDefaultEndTimeChange(e.target.value)}
+                              className="h-8.5 text-xs bg-background"
+                            />
+                          </div>
                         </div>
                       </div>
 
-                      <div className="space-y-2">
+                      <div className="space-y-1.5">
                         <Label className="text-xs text-muted-foreground flex items-center gap-1.5">
                           <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                          Default Units (Applied across days)
+                          Default Units (Applied across all days)
                         </Label>
                         <PrtyUnitMultiSelect
                           selectedUnits={defaultUnits}
                           onChange={handleDefaultUnitsChange}
+                          defaultStartTime={defaultStartTime}
+                          defaultEndTime={defaultEndTime}
+                          showChips={false}
                           placeholder="Choose default units for all days..."
                         />
                       </div>
+
+                      {defaultUnits.length > 0 && (
+                        <UnitScheduleList
+                          units={defaultUnits}
+                          defaultStartTime={defaultStartTime}
+                          defaultEndTime={defaultEndTime}
+                          onChange={handleDefaultUnitsChange}
+                          title="Default Units & Time Slots"
+                        />
+                      )}
                     </div>
 
                     {isCustomSchedule && (
@@ -1264,16 +1376,18 @@ Tax ID: ${taxIdDisplay}</p>
                       Additional form template (optional)
                     </Label>
                     <select
-                      value={selectedTemplate}
+                      value={selectedTemplateId ?? ""}
                       onChange={(e) => {
-                        setSelectedTemplate(e.target.value);
+                        const val = e.target.value ? Number(e.target.value) : null;
+                        setSelectedTemplateId(val);
                         setIsDocumentEdited(false);
                       }}
                       className="h-10 w-full rounded-md border border-input bg-background px-3 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring"
                     >
-                      {BOOKING_TEMPLATE_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
+                      <option value="">No additional form template (Skip)</option>
+                      {availableTemplates.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.name}
                         </option>
                       ))}
                     </select>
@@ -1281,10 +1395,12 @@ Tax ID: ${taxIdDisplay}</p>
                 </div>
 
                 {/* 2. Additional Form / Live Preview Card (Photo Card 2) */}
-                {selectedTemplate !== "NO_TEMPLATE" ? (
+                {selectedTemplateId != null ? (
                   <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-2xs space-y-4">
                     <div>
-                      <h3 className="text-sm font-semibold text-foreground">Additional form</h3>
+                      <h3 className="text-sm font-semibold text-foreground">
+                        {availableTemplates.find((t) => t.id === selectedTemplateId)?.name || "Additional form"}
+                      </h3>
                       <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
                         These terms and details are saved with your booking contract when created. Click the document preview below or &ldquo;Edit in workspace&rdquo; to customize.
                       </p>

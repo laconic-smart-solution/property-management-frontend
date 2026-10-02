@@ -44,13 +44,6 @@ export type CustomerIdentificationProps = {
   onModeChange: (mode: CustomerIdentificationMode) => void;
 };
 
-const FALLBACK_MOCK_CUSTOMERS: LilyUserDto[] = [
-  { id: 1, firstName: "Kornkanok", lastName: "Somchai", email: "kornkanok@example.com", username: "kornkanok_s" },
-  { id: 2, firstName: "Thanawat", lastName: "Rattanasiri", email: "thanawat@example.com", username: "thanawat_r" },
-  { id: 3, firstName: "Supaporn", lastName: "Chaiyapruk", email: "supaporn@example.com", username: "supaporn_c" },
-  { id: 4, firstName: "Alexander", lastName: "Wright", email: "alex.wright@zenichub.io", username: "alex_w" },
-];
-
 export function CustomerIdentificationSection({
   selectedUser,
   onSelectUser,
@@ -67,7 +60,7 @@ export function CustomerIdentificationSection({
   const [showPassword, setShowPassword] = useState(false);
   const [isUsernameCustomized, setIsUsernameCustomized] = useState(false);
 
-  // Search effect: query Lily users API with fallback to local mock users
+  // Search effect: query Lily users API (real database)
   useEffect(() => {
     if (mode !== "SEARCH") return;
     const q = debouncedSearch.trim();
@@ -84,39 +77,38 @@ export function CustomerIdentificationSection({
 
     postLilyUsersPageable({
       pageNumber: 1,
-      pageSize: 15,
+      pageSize: 20,
       sortBy: "username",
       sortOrder: "ASC",
       filter: lilyUserSearchFilter(q),
     })
-      .then((res) => {
+      .then(async (res) => {
         if (cancelled) return;
-        if (res.items && res.items.length > 0) {
-          setSearchResults(res.items);
-        } else {
-          // Fallback search against mock data
-          const qLower = q.toLowerCase();
-          const mockMatches = FALLBACK_MOCK_CUSTOMERS.filter(
-            (c) =>
-              c.email?.toLowerCase().includes(qLower) ||
-              c.username?.toLowerCase().includes(qLower) ||
-              c.firstName?.toLowerCase().includes(qLower) ||
-              c.lastName?.toLowerCase().includes(qLower)
-          );
-          setSearchResults(mockMatches);
+        let items = res.items || [];
+        if (items.length === 0 && !q.includes("@")) {
+          try {
+            const userRes = await postLilyUsersPageable({
+              pageNumber: 1,
+              pageSize: 20,
+              sortBy: "username",
+              sortOrder: "ASC",
+              filter: { username: q },
+            });
+            if (!cancelled && userRes.items && userRes.items.length > 0) {
+              items = userRes.items;
+            }
+          } catch {
+            // ignore
+          }
+        }
+        if (!cancelled) {
+          setSearchResults(items);
         }
       })
       .catch(() => {
-        if (cancelled) return;
-        const qLower = q.toLowerCase();
-        const mockMatches = FALLBACK_MOCK_CUSTOMERS.filter(
-          (c) =>
-            c.email?.toLowerCase().includes(qLower) ||
-            c.username?.toLowerCase().includes(qLower) ||
-            c.firstName?.toLowerCase().includes(qLower) ||
-            c.lastName?.toLowerCase().includes(qLower)
-        );
-        setSearchResults(mockMatches);
+        if (!cancelled) {
+          setSearchResults([]);
+        }
       })
       .finally(() => {
         if (!cancelled) setIsSearching(false);
