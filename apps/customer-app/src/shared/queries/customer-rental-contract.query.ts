@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
-import { resolveCustomerNumericUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
+import { useCustomerLilyNumericUserId } from "./customer-lily-user.query";
 import { customerRentalContractService } from "../services/customer-rental-contract.service";
 import { customerKeys } from "./customer.query-keys";
 
@@ -10,11 +9,10 @@ export function useCustomerRentalContractsPage(
   pageNumber: number = DEFAULT_PAGE.pageNumber,
   pageSize: number = DEFAULT_PAGE.pageSize,
 ) {
-  const session = useAuthSession();
-  const customerUserId = resolveCustomerNumericUserId(session);
+  const { customerUserId, isResolving } = useCustomerLilyNumericUserId();
   const hasCustomerUserId = customerUserId != null;
 
-  return useQuery({
+  const query = useQuery({
     queryKey: customerKeys.rentalContracts.list({
       pageNumber,
       pageSize,
@@ -30,6 +28,11 @@ export function useCustomerRentalContractsPage(
       }),
     enabled: hasCustomerUserId,
   });
+
+  return {
+    ...query,
+    isLoading: isResolving || query.isLoading,
+  };
 }
 
 export function useCustomerRentalContract(rentalContractId: number | undefined) {

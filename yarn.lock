@@ -2891,11 +2891,13 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@repo/customer-app@workspace:apps/customer-app"
   dependencies:
+    "@repo/analytics-reporting": "workspace:*"
     "@repo/auth-shared": "workspace:*"
     "@repo/auth-ui": "workspace:*"
     "@repo/booking-reservation": "workspace:*"
     "@repo/config": "workspace:*"
     "@repo/document-manager": "workspace:*"
+    "@repo/hooks": "workspace:*"
     "@repo/lease-pdf": "workspace:*"
     "@repo/property-management": "workspace:*"
     "@repo/ui": "workspace:*"

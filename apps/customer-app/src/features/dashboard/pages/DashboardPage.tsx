@@ -1,19 +1,15 @@
 import { useMemo, useState } from "react";
-import {
-  Calendar,
-  ChevronRight,
-  CreditCard,
-  FileText,
-  HandCoins,
-  MessageSquare,
-} from "lucide-react";
+import { Calendar, ChevronRight, CreditCard, FileText, HandCoins, MessageSquare, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button, showToast } from "@repo/ui";
 import { extractApiErrorMessage, type CustomerBooking } from "@repo/booking-reservation";
 import { cn } from "@customer-app/lib/cn";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
-import { toCustomerUserView } from "@customer-app/shared/lib/customer-user";
+import {
+  customerGreetingName,
+  toCustomerUserView,
+} from "@customer-app/shared/lib/customer-user";
 import {
   leaseContractStatusLabel,
   leaseFormDataForContract,
@@ -35,6 +31,7 @@ import {
   relativeTimeFromDate,
 } from "@customer-app/shared/lib/customer-announcement.utils";
 import { formatSlotsRangeAmPm } from "@customer-app/features/booking/lib/customer-booking-display";
+import { DashboardSpacesTeaser } from "@customer-app/features/dashboard/components/DashboardSpacesTeaser";
 import { DashboardRecentBookedUnits } from "@customer-app/features/dashboard/components/DashboardRecentBookedUnits";
 import { DashboardUpcomingBookingCard } from "@customer-app/features/dashboard/components/DashboardUpcomingBookingCard";
 import { DashboardUnpaidInvoicesAlert } from "@customer-app/features/dashboard/components/DashboardUnpaidInvoicesAlert";
@@ -262,11 +259,31 @@ export function DashboardPage() {
     ? formatLeaseRenewalLine(primaryContract)
     : null;
 
-  const welcomeSubtitle = buildWelcomeSubtitle(
-    upcomingBookings.length,
-    activeHolds.length,
-    actionAnnouncements.length,
+  /** Never booked: bookings query succeeded with an empty list (no upcoming or past). */
+  const neverBooked =
+    bookingsQuery.isSuccess && bookings.length === 0;
+
+  const hasNextUpItem = Boolean(
+    todayBooking || activeHolds[0] || actionAnnouncements[0],
   );
+
+  const greetName = customerGreetingName(user);
+
+  const welcomeSubtitle = neverBooked
+    ? "Ready when you are."
+    : buildWelcomeSubtitle(
+        upcomingBookings.length,
+        activeHolds.length,
+        actionAnnouncements.length,
+      );
+
+  /**
+   * TanStack Query v5: disabled queries stay `isPending` forever while `isLoading`
+   * is false (isPending && isFetching). useCustomerLeaseContractsPage is disabled
+   * when customerUserId is missing — never hang on "Loading…".
+   */
+  const leasesLoading = leasesQuery.isLoading;
+  const leasesError = leasesQuery.isError;
 
   return (
     <div className="space-y-8">
@@ -281,37 +298,34 @@ export function DashboardPage() {
         />
       ) : null}
 
-      {/* Welcome + today's summary */}
-      <section className="grid gap-4 lg:grid-cols-3">
-        <div className="relative overflow-hidden rounded-2xl bg-primary p-6 text-primary-foreground shadow-sm lg:col-span-2">
-          <div
-            className="pointer-events-none absolute inset-0 opacity-[0.12]"
-            aria-hidden
-            style={{
-              backgroundImage:
-                "repeating-linear-gradient(-12deg, transparent, transparent 18px, currentColor 18px, currentColor 19px)",
-            }}
-          />
-          <div className="relative">
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              Welcome back, {user.firstName}
-            </h1>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-primary-foreground/90">
-              {welcomeSubtitle}
-            </p>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Today&apos;s summary
+      <header className="flex flex-col gap-5 border-b border-border/70 pb-8 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
+        <div className="min-w-0 space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+            Dashboard
           </p>
-          <ul className="mt-3 space-y-3">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            {greetName ? `Welcome back, ${greetName}` : "Welcome back"}
+          </h1>
+          <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+            {welcomeSubtitle}
+          </p>
+        </div>
+        {neverBooked ? (
+          <Button asChild className="shrink-0 sm:mb-0.5">
+            <Link to={orgHref("explore/units")}>Book your first space</Link>
+          </Button>
+        ) : null}
+      </header>
+
+      {!neverBooked && hasNextUpItem ? (
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+          <h2 className="text-sm font-semibold text-foreground">Next up</h2>
+          <ul className="mt-3 divide-y divide-border/70">
             {todayBooking ? (
               <li>
                 <Link
                   to={orgHref(`bookings/${todayBooking.id}`)}
-                  className="flex items-center gap-3 rounded-xl p-1 transition-colors hover:bg-accent/50"
+                  className="flex items-center gap-3 rounded-xl py-2.5 transition-colors hover:bg-accent/40 sm:px-1"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
                     <Calendar className="size-5" aria-hidden />
@@ -324,7 +338,7 @@ export function DashboardPage() {
                       {formatSlotsRangeAmPm(todayBooking.slots) || "Today"}
                     </p>
                   </span>
-                  <span className="shrink-0 rounded-full bg-primary/15 px-2.5 py-0.5 text-[10px] font-semibold text-accent-foreground">
+                  <span className="shrink-0 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
                     Active
                   </span>
                 </Link>
@@ -334,9 +348,9 @@ export function DashboardPage() {
               <li>
                 <Link
                   to={orgHref(`holding-deposits/${activeHolds[0].id}`)}
-                  className="flex items-center gap-3 rounded-xl p-1 transition-colors hover:bg-accent/50"
+                  className="flex items-center gap-3 rounded-xl py-2.5 transition-colors hover:bg-accent/40 sm:px-1"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                     <HandCoins className="size-5" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -347,7 +361,7 @@ export function DashboardPage() {
                       Hold until {formatHoldingDepositDate(activeHolds[0].holdEndDate)}
                     </p>
                   </span>
-                  <span className="shrink-0 rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:bg-sky-900/60 dark:text-sky-100">
+                  <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
                     On hold
                   </span>
                 </Link>
@@ -358,9 +372,9 @@ export function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => setDetail(actionAnnouncements[0]!)}
-                  className="flex w-full items-center gap-3 rounded-xl p-1 text-left transition-colors hover:bg-accent/50"
+                  className="flex w-full items-center gap-3 rounded-xl py-2.5 text-left transition-colors hover:bg-accent/40 sm:px-1"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300">
                     <MessageSquare className="size-5" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -371,22 +385,16 @@ export function DashboardPage() {
                       {relativeTimeFromDate(actionAnnouncements[0].publishDate)}
                     </p>
                   </span>
-                  <span className="shrink-0 rounded-full bg-orange-50 px-2.5 py-0.5 text-[10px] font-semibold text-orange-800 ring-1 ring-orange-200">
+                  <span className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
                     Action
                   </span>
                 </button>
               </li>
             ) : null}
-            {!todayBooking && !activeHolds[0] && !actionAnnouncements[0] ? (
-              <li className="rounded-xl border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-                No bookings or activities scheduled for today.
-              </li>
-            ) : null}
           </ul>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
-      {/* Recently Booked Units */}
       <DashboardRecentBookedUnits
         bookings={bookings}
         isLoading={bookingsQuery.isPending}
@@ -429,23 +437,37 @@ export function DashboardPage() {
             <ChevronRight className="size-3.5" aria-hidden />
           </Link>
         </div>
-        {upcomingBookings.length > 0 ? (
-          <div className="-mx-1 flex gap-4 overflow-x-auto pb-2">
-            {upcomingBookings.map((b) => (
-              <DashboardUpcomingBookingCard
-                key={b.id}
-                booking={b}
-                bookingHref={orgHref(`bookings/${b.id}`)}
-              />
-            ))}
-          </div>
-        ) : !bookingsQuery.isPending ? (
-          <div className="rounded-2xl border border-dashed border-border bg-card/40 p-5 text-center text-sm text-muted-foreground">
-            No upcoming bookings scheduled.
-          </div>
-        ) : (
-          <div className="h-32 animate-pulse rounded-2xl border border-border bg-card/60" />
-        )}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-x-auto pb-2">
+          {upcomingBookings.map((b) => (
+            <DashboardUpcomingBookingCard
+              key={b.id}
+              booking={b}
+              bookingHref={orgHref(`bookings/${b.id}`)}
+            />
+          ))}
+          <Link
+            to={orgHref("explore/units")}
+            className="flex w-full shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/50 p-6 text-center transition-colors hover:border-primary/40 hover:bg-accent/30"
+          >
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/15 text-primary">
+              <Plus className="size-6" aria-hidden />
+            </span>
+            <span className="text-sm font-semibold text-foreground">New booking</span>
+            <span className="text-xs text-muted-foreground">Check availability</span>
+          </Link>
+        </div>
+        {upcomingBookings.length === 0 && !bookingsQuery.isPending ? (
+          <p className="mt-2 text-sm text-muted-foreground">
+            No upcoming bookings —{" "}
+            <Link
+              to={orgHref("explore/units")}
+              className="font-medium text-primary hover:underline"
+            >
+              Book a space
+            </Link>
+            .
+          </p>
+        ) : null}
       </section>
 
       {activeHolds.length > 1 ? (
@@ -544,7 +566,7 @@ export function DashboardPage() {
         </section>
       ) : null}
 
-      {/* Stats row */}
+      {/* This month stats */}
       <section className="grid gap-4 sm:grid-cols-2">
         <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm transition-colors hover:border-primary/25">
           <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
@@ -575,50 +597,51 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-sm">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-primary-foreground/80">
+        <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm transition-colors hover:border-primary/25">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
             Contract status
           </p>
-          {leasesQuery.isPending ? (
-            <p className="mt-3 text-sm text-primary-foreground/90">Loading…</p>
+          {leasesLoading ? (
+            <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
+          ) : leasesError ? (
+            <>
+              <p className="mt-3 text-sm text-muted-foreground">
+                Couldn&apos;t load your contract right now.
+              </p>
+              <Button asChild size="sm" variant="outline" className="mt-4">
+                <Link to={orgHref("leases")}>View contracts</Link>
+              </Button>
+            </>
           ) : primaryContract ? (
             <>
-              <p className="mt-3 flex items-center gap-2 text-lg font-semibold">
-                <span className="size-2 rounded-full bg-primary-foreground" aria-hidden />
+              <p className="mt-3 flex items-center gap-2 text-lg font-semibold text-foreground">
+                <span className="size-2 rounded-full bg-primary" aria-hidden />
                 {primaryContract.status
                   ? `${leaseContractStatusLabel(primaryContract.status)}: ${leaseListTitle(primaryContract)}`
                   : leaseListTitle(primaryContract)}
               </p>
-              <p className="mt-1 text-sm text-primary-foreground/90">
+              <p className="mt-1 text-sm text-muted-foreground">
                 {renewalLine ??
                   leaseListSubtitle(primaryContract, primaryContractForm)}
               </p>
-              <Button
-                asChild
-                size="sm"
-                variant="secondary"
-                className="mt-4 border-0 bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25"
-              >
+              <Button asChild size="sm" variant="outline" className="mt-4">
                 <Link to={orgHref(`leases/${primaryContract.id}`)}>View agreement</Link>
               </Button>
             </>
           ) : (
             <>
-              <p className="mt-3 text-sm text-primary-foreground/90">
+              <p className="mt-3 text-sm text-muted-foreground">
                 No contract on file yet.
               </p>
-              <Button
-                asChild
-                size="sm"
-                variant="secondary"
-                className="mt-4 border-0 bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25"
-              >
+              <Button asChild size="sm" variant="outline" className="mt-4">
                 <Link to={orgHref("leases")}>View contracts</Link>
               </Button>
             </>
           )}
         </div>
       </section>
+
+      <DashboardSpacesTeaser />
 
       <AnnouncementDetailDialog
         announcement={detail}

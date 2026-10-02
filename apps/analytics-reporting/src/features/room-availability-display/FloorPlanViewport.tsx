@@ -23,6 +23,8 @@ type Props = {
   ariaLabel?: string;
   children: ReactNode;
   overlay?: ReactNode;
+  /** Hide zoom/pan toolbar and drag hint. */
+  showChrome?: boolean;
 };
 
 export function FloorPlanViewport({
@@ -35,6 +37,7 @@ export function FloorPlanViewport({
   ariaLabel = "Floor plan. Drag to pan, scroll to zoom.",
   children,
   overlay,
+  showChrome = true,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const roomByKeyRef = useRef(new Map(rooms.map((r) => [r.key, r])));
@@ -243,6 +246,7 @@ export function FloorPlanViewport({
 
   return (
     <div className={cn("relative h-full min-h-0 w-full", className)}>
+      {showChrome ? (
       <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between gap-2">
         <div
           className={cn(
@@ -316,6 +320,7 @@ export function FloorPlanViewport({
           <Move className="size-3" aria-hidden /> Drag to pan {isZoomLocked ? "· Zoom locked" : "· Scroll to zoom"}
         </div>
       </div>
+      ) : null}
 
       <div
         ref={containerRef}

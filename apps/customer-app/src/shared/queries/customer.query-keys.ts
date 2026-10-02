@@ -33,6 +33,8 @@ export const customerKeys = {
       [...customerKeys.explore.all(), "units-infinite", params] as const,
     unitThumbKeys: (idsKey: string) =>
       [...customerKeys.explore.all(), "unit-thumb-keys", idsKey] as const,
+    floorLayout: (floorId: number) =>
+      [...customerKeys.explore.all(), "floor-layout", floorId] as const,
   },
 
   floorCatalog: {
@@ -101,6 +103,12 @@ export const customerKeys = {
     all: () => [...customerKeys.all, "holding-deposits"] as const,
     page: (cursor: string) => [...customerKeys.holdingDeposits.all(), "page", cursor] as const,
     detail: (id: number) => [...customerKeys.holdingDeposits.all(), "detail", id] as const,
+  },
+
+  lilyUser: {
+    all: () => [...customerKeys.all, "lily-user"] as const,
+    byAuthServerId: (authServerUserId: string) =>
+      [...customerKeys.lilyUser.all(), "by-auth", authServerUserId] as const,
   },
 
   account: {

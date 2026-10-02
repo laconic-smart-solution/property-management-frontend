@@ -7,7 +7,7 @@ import {
   getAuthErrorMessage,
   useAuthSignInMutation,
 } from "../shared/queries/auth.query";
-import { resolvePostLoginRedirect } from "../lib/redirect";
+import { applyAuthRedirect, resolvePostLoginRedirect } from "../lib/redirect";
 import { orgScopedAuthSegment } from "../lib/auth-path";
 import { useAuthStore } from "../store/auth.store";
 import { useRouteOrganizationCode } from "./useRouteOrganizationCode";
@@ -85,10 +85,11 @@ export function useLogin() {
         user: finalUser,
       });
 
-      navigate(
+      applyAuthRedirect(
         resolvePostLoginRedirect(finalUser, returnUrl, {
           orgCode: routeOrgCode,
         }),
+        navigate,
       );
       return;
     } catch (e: unknown) {

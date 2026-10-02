@@ -1,13 +1,15 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Calendar, Clock, Compass, RotateCcw } from "lucide-react";
+import { ArrowRight, Compass, RotateCcw } from "lucide-react";
 import type { CustomerBooking } from "@repo/booking-reservation";
 import { Button, cn } from "@repo/ui";
 import { exploreUnitRouteId } from "@customer-app/features/booking/lib/booking-explore-unit-id";
 import {
   customerStatusLabel,
   formatBookingDateLabel,
+  formatCustomerBookingDurationLabel,
   formatSlotsRangeAmPm,
+  resolveCustomerBookingTimeWindow,
 } from "@customer-app/features/booking/lib/customer-booking-display";
 import { ExploreUnitImageFromStoredKey } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
 import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
@@ -29,14 +31,30 @@ function customerStatusBadgeClass(status: CustomerBooking["status"]): string {
   }
 }
 
-type UniqueRecentUnit = {
-  unitId: string;
-  unitName: string;
-  exploreUnitKey: string;
-  exploreEnabled: boolean;
-  latestBooking: CustomerBooking;
-  totalBookingsCount: number;
-};
+function bookingUnitName(booking: CustomerBooking): string {
+  const name = booking.unit_name?.trim();
+  if (name) return name;
+  const uId = booking.unit_id?.trim() || String(booking.prty_unit_id ?? "");
+  return uId ? `Unit ${uId}` : "Booking";
+}
+
+function sortBookingsNewestFirst(bookings: CustomerBooking[]): CustomerBooking[] {
+  return [...bookings].sort((a, b) => {
+    const dateA = a.booking_date || a.created_at || "";
+    const dateB = b.booking_date || b.created_at || "";
+    if (dateA !== dateB) return dateB.localeCompare(dateA);
+    return String(b.id).localeCompare(String(a.id));
+  });
+}
+
+function formatPrice(booking: CustomerBooking): string {
+  const amount = booking.total_price.toLocaleString(undefined, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+  const code = booking.currency_code?.trim();
+  return code ? `฿${amount} ${code}` : `฿${amount}`;
+}
 
 type DashboardRecentBookedUnitsProps = {
   bookings: CustomerBooking[];
@@ -49,47 +67,18 @@ export function DashboardRecentBookedUnits({
   isLoading,
   orgHref,
 }: DashboardRecentBookedUnitsProps) {
-  // Aggregate and sort by most recent booking date
-  const recentUnits = useMemo(() => {
-    if (!bookings || bookings.length === 0) return [];
-
-    // Sort bookings by date descending
-    const sorted = [...bookings].sort((a, b) => {
-      const dateA = a.booking_date || a.created_at || "";
-      const dateB = b.booking_date || b.created_at || "";
-      return dateB.localeCompare(dateA);
-    });
-
-    const unitMap = new Map<string, UniqueRecentUnit>();
-
-    for (const b of sorted) {
-      const uId = b.unit_id?.trim() || String(b.prty_unit_id ?? "");
-      if (!uId) continue;
-
-      if (!unitMap.has(uId)) {
-        const { key: exploreUnitKey, enabled: exploreEnabled } = exploreUnitRouteId(b);
-        const unitName = b.unit_name?.trim() || `Unit ${uId}`;
-        unitMap.set(uId, {
-          unitId: uId,
-          unitName,
-          exploreUnitKey,
-          exploreEnabled,
-          latestBooking: b,
-          totalBookingsCount: 1,
-        });
-      } else {
-        const existing = unitMap.get(uId)!;
-        existing.totalBookingsCount += 1;
-      }
-    }
-
-    return Array.from(unitMap.values()).slice(0, 4);
-  }, [bookings]);
-
-  const unitIdsForThumbs = useMemo(
-    () => recentUnits.map((u) => u.exploreUnitKey).filter(Boolean),
-    [recentUnits],
+  const sortedBookings = useMemo(
+    () => sortBookingsNewestFirst(bookings ?? []),
+    [bookings],
   );
+
+  const unitIdsForThumbs = useMemo(() => {
+    const keys = sortedBookings.map((b) => {
+      const explore = exploreUnitRouteId(b);
+      return explore.enabled ? explore.key : "";
+    });
+    return keys.filter(Boolean);
+  }, [sortedBookings]);
 
   const thumbsQuery = useExploreUnitThumbnailMap(unitIdsForThumbs);
   const thumbMap = thumbsQuery.data ?? {};
@@ -102,11 +91,11 @@ export function DashboardRecentBookedUnits({
             Recently booked units
           </h2>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((n) => (
+        <div className="space-y-3">
+          {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="h-64 animate-pulse rounded-2xl border border-border bg-card/60"
+              className="h-[7.5rem] animate-pulse rounded-2xl border border-border bg-card/60"
             />
           ))}
         </div>
@@ -114,8 +103,7 @@ export function DashboardRecentBookedUnits({
     );
   }
 
-  // If no recent bookings exist, show guidance telling customer where to explore units
-  if (recentUnits.length === 0) {
+  if (sortedBookings.length === 0) {
     return (
       <section className="rounded-2xl border border-dashed border-border bg-card/50 p-6 sm:p-8">
         <div className="mx-auto flex max-w-lg flex-col items-center text-center">
@@ -128,9 +116,6 @@ export function DashboardRecentBookedUnits({
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             You haven&apos;t reserved any spaces yet. Once you make a booking, your recently used units will appear here for quick access and rebooking.
           </p>
-          <div className="mt-4 rounded-xl bg-accent/40 px-4 py-3 text-xs text-muted-foreground">
-            💡 <strong className="font-medium text-foreground">Looking for spaces?</strong> Navigate to <span className="font-medium text-foreground">Spaces</span> in the top menu or click below to discover available units.
-          </div>
           <Button asChild className="mt-5 gap-2" size="sm">
             <Link to={orgHref("explore/units")}>
               Explore available spaces
@@ -144,7 +129,7 @@ export function DashboardRecentBookedUnits({
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-foreground">
             Recently booked units
@@ -155,90 +140,81 @@ export function DashboardRecentBookedUnits({
         </div>
         <Link
           to={orgHref("bookings")}
-          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
         >
           View all bookings
           <ArrowRight className="size-3.5" aria-hidden />
         </Link>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {recentUnits.map((item) => {
-          const storedKey = thumbMap[item.exploreUnitKey];
-          const b = item.latestBooking;
-          const explorePath = item.exploreEnabled
-            ? orgHref(`explore/${item.exploreUnitKey}`)
-            : orgHref(`bookings/${b.id}`);
+      <div className="max-h-[28rem] space-y-3 overflow-y-auto pr-0.5">
+        {sortedBookings.map((booking) => {
+          const explore = exploreUnitRouteId(booking);
+          const storedKey = explore.enabled ? thumbMap[explore.key] : undefined;
+          const unitName = bookingUnitName(booking);
+          const explorePath = explore.enabled
+            ? orgHref(`explore/${explore.key}`)
+            : orgHref(`bookings/${booking.id}`);
+          const timeLabel =
+            booking.slots && booking.slots.length > 0
+              ? formatSlotsRangeAmPm(booking.slots)
+              : "";
+          const window = resolveCustomerBookingTimeWindow(booking.slots, null);
+          const durationLabel = window
+            ? formatCustomerBookingDurationLabel(window.durationMinutes)
+            : "";
 
           return (
             <article
-              key={item.unitId}
-              className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
+              key={booking.id}
+              className="flex gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm sm:gap-4 sm:p-4"
             >
-              {/* Unit Image */}
-              <div className="relative h-36 overflow-hidden bg-muted/70">
+              <div className="relative size-[4.75rem] shrink-0 overflow-hidden rounded-xl bg-muted/70 sm:size-[5.5rem]">
                 {storedKey ? (
                   <ExploreUnitImageFromStoredKey
                     storedKey={storedKey}
-                    alt={item.unitName}
+                    alt={unitName}
                     className="block size-full min-h-0"
-                    imgClassName="size-full object-cover transition-transform duration-300 hover:scale-105"
+                    imgClassName="size-full object-cover"
                   />
                 ) : (
-                  <SpacePhotoPlaceholder
-                    className="size-full rounded-none"
-                    label=""
-                  />
+                  <SpacePhotoPlaceholder className="size-full rounded-none" label="" />
                 )}
-                {item.totalBookingsCount > 1 ? (
-                  <span className="absolute bottom-2 left-2 rounded-md bg-background/90 px-2 py-0.5 text-[10px] font-semibold text-foreground shadow-sm backdrop-blur-sm">
-                    Booked {item.totalBookingsCount} times
-                  </span>
-                ) : null}
               </div>
 
-              {/* Unit Content */}
-              <div className="flex flex-1 flex-col justify-between p-4">
-                <div>
-                  <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <h3 className="line-clamp-1 text-sm font-semibold text-foreground">
-                      {item.unitName}
+                      {unitName}
                     </h3>
                     <span
                       className={cn(
-                        "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium",
-                        customerStatusBadgeClass(b.status),
+                        "rounded-full px-2 py-0.5 text-[10px] font-medium",
+                        customerStatusBadgeClass(booking.status),
                       )}
                     >
-                      {customerStatusLabel(b.status)}
+                      {customerStatusLabel(booking.status)}
                     </span>
                   </div>
-
-                  <div className="mt-2 space-y-1 text-xs text-muted-foreground">
-                    <p className="flex items-center gap-1.5">
-                      <Calendar className="size-3.5 shrink-0 text-muted-foreground/80" aria-hidden />
-                      <span>Last: {formatBookingDateLabel(b.booking_date)}</span>
-                    </p>
-                    {b.slots && b.slots.length > 0 ? (
-                      <p className="flex items-center gap-1.5">
-                        <Clock className="size-3.5 shrink-0 text-muted-foreground/80" aria-hidden />
-                        <span>{formatSlotsRangeAmPm(b.slots)}</span>
-                      </p>
-                    ) : null}
-                  </div>
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    {formatBookingDateLabel(booking.booking_date)}
+                    {timeLabel ? ` · ${timeLabel}` : ""}
+                    {durationLabel ? ` · ${durationLabel}` : ""}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">
+                    {formatPrice(booking)}
+                  </p>
                 </div>
 
-                {/* Actions */}
-                <div className="mt-4 flex items-center gap-2 pt-2">
-                  <Button asChild size="sm" variant="default" className="flex-1 gap-1.5 text-xs">
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button asChild size="sm" variant="outline" className="text-xs">
+                    <Link to={orgHref(`bookings/${booking.id}`)}>Details</Link>
+                  </Button>
+                  <Button asChild size="sm" className="gap-1.5 text-xs">
                     <Link to={explorePath}>
                       <RotateCcw className="size-3.5" aria-hidden />
                       Book again
-                    </Link>
-                  </Button>
-                  <Button asChild size="sm" variant="outline" className="text-xs">
-                    <Link to={orgHref(`bookings/${b.id}`)}>
-                      Details
                     </Link>
                   </Button>
                 </div>
