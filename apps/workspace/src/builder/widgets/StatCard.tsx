@@ -18,7 +18,18 @@ export default function StatCard({
 }) {
   const navigate = useNavigate();
   const toneClass =
-    data.tone === "bad" ? "text-status-critical" : data.tone === "warn" ? "text-status-warning" : "text-foreground";
+    data?.tone === "bad" ? "text-status-critical" : data?.tone === "warn" ? "text-status-warning" : "text-foreground";
+
+  const rawValue = data?.value;
+  let displayValue = "0";
+  if (rawValue !== undefined && rawValue !== null) {
+    if (typeof rawValue === "number") {
+      const isCurrency = data?.format === "currency" || label.toLowerCase().includes("revenue") || label.toLowerCase().includes("rent");
+      displayValue = isCurrency ? `฿${rawValue.toLocaleString()}` : rawValue.toLocaleString();
+    } else {
+      displayValue = String(rawValue);
+    }
+  }
 
   return (
     <div className="flex h-full flex-col justify-between">
@@ -49,7 +60,7 @@ export default function StatCard({
           <ArrowUpRight className="size-3.5" />
         </button>
       </div>
-      <div className={`text-[26px] leading-tight font-bold ${toneClass}`}>{data.value}</div>
+      <div className={`text-[26px] leading-tight font-bold ${toneClass}`}>{displayValue}</div>
     </div>
   );
 }

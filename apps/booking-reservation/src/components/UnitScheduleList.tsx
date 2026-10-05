@@ -1,9 +1,17 @@
-import { Button, Input, cn } from "@repo/ui";
-import { Clock, Building2, Trash2, RotateCcw, Sparkles } from "lucide-react";
-import type { SelectedUnitItem } from "./PrtyUnitMultiSelect";
+import { Button, cn } from "@repo/ui";
+import { Clock, Building2, Trash2, RotateCcw, Sparkles, Users, Tag, AlertTriangle } from "lucide-react";
+import { resolveUnitCapacity, resolveUnitHourlyRate, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
+import {
+  findSlotConflict,
+  getUnitBookedSlotsForDate,
+  type ExistingBookingSlot,
+} from "../lib/booking-availability.utils";
+import { CustomTimePicker } from "./CustomTimePicker";
 
 export interface UnitScheduleListProps {
   units: SelectedUnitItem[];
+  scheduleDate?: string;
+  existingSlots?: ExistingBookingSlot[];
   defaultStartTime?: string;
   defaultEndTime?: string;
   onChange: (updatedUnits: SelectedUnitItem[]) => void;
@@ -30,6 +38,8 @@ export function computeSlotDuration(start?: string, end?: string): string {
 
 export function UnitScheduleList({
   units,
+  scheduleDate,
+  existingSlots = [],
   defaultStartTime = "09:00",
   defaultEndTime = "17:00",
   onChange,
@@ -114,18 +124,36 @@ export function UnitScheduleList({
           const uEnd = unit.endTime || defaultEndTime;
           const duration = computeSlotDuration(uStart, uEnd);
           const isCustom = uStart !== defaultStartTime || uEnd !== defaultEndTime;
+          const cap = resolveUnitCapacity(unit);
+          const hourly = resolveUnitHourlyRate(unit);
+
+          // Check if this unit has an existing booking conflict on this date
+          const conflict = scheduleDate
+            ? findSlotConflict(unit.id, scheduleDate, uStart, uEnd, existingSlots)
+            : null;
 
           return (
             <div
               key={unit.id}
               className={cn(
-                "group relative flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-lg border border-border bg-card p-2.5 transition-all shadow-2xs hover:border-border/80",
-                isCustom && "ring-1 ring-primary/20 bg-primary/5"
+                "group relative flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-lg border bg-card p-2.5 transition-all shadow-2xs",
+                conflict
+                  ? "border-destructive/60 bg-destructive/5 ring-1 ring-destructive/30"
+                  : isCustom
+                    ? "border-primary/40 ring-1 ring-primary/20 bg-primary/5 hover:border-primary/60"
+                    : "border-border hover:border-border/80"
               )}
             >
               {/* Left: Unit Identity */}
               <div className="flex items-center gap-2 min-w-0 flex-1">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-[10px] font-bold text-muted-foreground">
+                <span
+                  className={cn(
+                    "flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-bold",
+                    conflict
+                      ? "bg-destructive/15 text-destructive font-bold"
+                      : "bg-muted text-muted-foreground"
+                  )}
+                >
                   {idx + 1}
                 </span>
                 <div className="min-w-0">
@@ -138,9 +166,26 @@ export function UnitScheduleList({
                         {unit.code}
                       </span>
                     )}
-                    {isCustom && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.2 rounded bg-primary/10 text-primary border border-primary/20">
+                      <Users className="h-3 w-3" />
+                      <span>{cap} persons</span>
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold font-mono px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                      <Tag className="h-3 w-3" />
+                      <span>THB {hourly.toLocaleString()}/hr</span>
+                    </span>
+                    {isCustom && !conflict && (
                       <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
                         Custom time
+                      </span>
+                    )}
+                    {conflict && (
+                      <span
+                        className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-destructive/15 text-destructive border border-destructive/30 animate-pulse"
+                        title={`Overlaps with existing booking ${conflict.bookingRef || ""} (${conflict.startTime}–${conflict.endTime})`}
+                      >
+                        <AlertTriangle className="h-3 w-3" />
+                        <span>Booked ({conflict.startTime}–{conflict.endTime})</span>
                       </span>
                     )}
                   </div>
@@ -149,24 +194,32 @@ export function UnitScheduleList({
 
               {/* Right: Individual Time Slot Controls */}
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <div className="flex items-center gap-1.5 bg-background border border-border rounded-md px-2 py-1 shadow-2xs">
-                  <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                  <Input
-                    type="time"
+                <div
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-lg p-1 transition-colors",
+                    conflict
+                      ? "bg-destructive/10"
+                      : "bg-muted/30"
+                  )}
+                >
+                  <CustomTimePicker
                     value={uStart}
                     disabled={disabled}
-                    onChange={(e) => handleUpdateTime(unit.id, "startTime", e.target.value)}
-                    className="h-6 w-20 border-0 p-0 text-xs text-foreground font-mono focus-visible:ring-0 shadow-none bg-transparent"
-                    aria-label={`Start time for ${unit.name}`}
+                    bookedIntervals={scheduleDate ? getUnitBookedSlotsForDate(unit.id, scheduleDate, existingSlots) : []}
+                    onChange={(val) => handleUpdateTime(unit.id, "startTime", val)}
+                    isEndTime={false}
+                    maxTime={uEnd}
+                    ariaLabel={`Start time for ${unit.name}`}
                   />
                   <span className="text-xs text-muted-foreground font-semibold px-0.5">→</span>
-                  <Input
-                    type="time"
+                  <CustomTimePicker
                     value={uEnd}
                     disabled={disabled}
-                    onChange={(e) => handleUpdateTime(unit.id, "endTime", e.target.value)}
-                    className="h-6 w-20 border-0 p-0 text-xs text-foreground font-mono focus-visible:ring-0 shadow-none bg-transparent"
-                    aria-label={`End time for ${unit.name}`}
+                    bookedIntervals={scheduleDate ? getUnitBookedSlotsForDate(unit.id, scheduleDate, existingSlots) : []}
+                    onChange={(val) => handleUpdateTime(unit.id, "endTime", val)}
+                    isEndTime={true}
+                    minTime={uStart}
+                    ariaLabel={`End time for ${unit.name}`}
                   />
                 </div>
 

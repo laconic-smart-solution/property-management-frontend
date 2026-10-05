@@ -156,8 +156,16 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
       return;
     }
     let active = true;
+    const monthStart = toIsoDate(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const monthEnd = toIsoDate(year, month, lastDay);
+
+    const params = new URLSearchParams();
+    params.set("from", monthStart);
+    params.set("to", monthEnd);
+
     void lilyContractClient
-      .get<{ data?: PropertyBookingItem[] }>("/property-bookings")
+      .get<{ data?: PropertyBookingItem[] }>(`/property-bookings?${params.toString()}`)
       .then((res) => {
         if (!active) return;
         setAllBookings(res.data?.data || []);
@@ -169,7 +177,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
     return () => {
       active = false;
     };
-  }, [open, unit?.unitId, unit, refreshKey]);
+  }, [open, unit?.unitId, year, month, refreshKey]);
 
   const matchingSlots = useMemo(() => {
     if (!unit?.unitId) return [];

@@ -207,7 +207,7 @@ export function CustomerRootPage() {
                       </div>
                       <div className="mt-5 flex flex-1 flex-col justify-end">
                         <Link
-                          to={`/${encodeURIComponent(code)}/login`}
+                          to={`/${encodeURIComponent(code)}`}
                           className={cn(
                             buttonVariants({ size: "default" }),
                             "w-full gap-2 rounded-xl bg-[#E7AE59] text-[#5c4217] shadow-none hover:bg-[#d9a042] dark:text-[#2d1f0b]",

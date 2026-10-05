@@ -156,9 +156,20 @@ export function RoomAvailabilityDisplay({
   useEffect(() => {
     let active = true;
 
-    // Fetch exclusively from the unified Master Reservation table (PropertyBooking)
+    const monthStart = toIsoDate(year, month, 1);
+    const lastDay = daysInMonth(year, month);
+    const monthEnd = toIsoDate(year, month, lastDay);
+
+    const params = new URLSearchParams();
+    if (floor?.id) {
+      params.set("floorId", String(floor.id));
+    }
+    params.set("from", monthStart);
+    params.set("to", monthEnd);
+
+    // Fetch exclusively from the unified Master Reservation table (PropertyBooking) with floor and month filters
     void lilyContractClient
-      .get<{ data?: PropertyBookingItem[] }>("/property-bookings")
+      .get<{ data?: PropertyBookingItem[] }>(`/property-bookings?${params.toString()}`)
       .then((res) => {
         if (!active) return;
         setPropertyBookings(res.data?.data || []);
@@ -171,7 +182,7 @@ export function RoomAvailabilityDisplay({
     return () => {
       active = false;
     };
-  }, [floor?.id, refreshKey]);
+  }, [floor?.id, year, month, refreshKey]);
 
   // Orange dots on calendar: ONLY dates on which short-term bookings exist
   const floorMarkedDates = useMemo(() => {

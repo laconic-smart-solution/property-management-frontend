@@ -38,8 +38,9 @@ import QuickActionButton from "./QuickActionButton";
 import CustomerSnapshotGroup from "./CustomerSnapshotGroup";
 import RoomAvailabilityDisplay from "./RoomAvailabilityDisplay";
 import { ITEM_BY_TYPE } from "../catalog/itemCatalog";
-import { MOCK_DATA } from "../mock/mockData";
 import type { CardVariantKey, WidgetType } from "../catalog/card-variants";
+
+import { useWidgetsCards } from "../../shared/queries/widgets-cards.query";
 
 // Keyed dynamic dispatch across genuinely different prop shapes per widget —
 // `any` here is the pragmatic escape hatch; each concrete component above
@@ -89,8 +90,19 @@ const COMPONENTS: Record<WidgetType, ComponentType<any>> = {
 
 export default function WidgetRenderer({ itemType, variant }: { itemType: string; variant?: CardVariantKey }) {
   const item = ITEM_BY_TYPE[itemType];
+  const { data: liveCards } = useWidgetsCards();
+
   if (!item) return <div className="p-3 text-xs text-destructive">Unknown item: {itemType}</div>;
   const Component = COMPONENTS[item.widget];
-  const data = MOCK_DATA[itemType] ?? {};
+
+  // Resolve live card from /api/v1/widgets/cards if authorized and available
+  const liveCard = liveCards?.find(
+    (c) =>
+      c.permission === `widget.${itemType}` ||
+      c.permission === itemType ||
+      c.permission === `dashboard.${itemType}`,
+  );
+  const data = liveCard?.data ?? {};
+
   return <Component label={item.label} data={data} icon={item.icon} accent={item.accent} variant={variant} route={item.route} />;
 }

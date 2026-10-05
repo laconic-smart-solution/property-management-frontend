@@ -32,6 +32,8 @@ import {
   FileText,
   Maximize2,
   PenLine,
+  Printer,
+  AlertTriangle,
   RotateCcw,
   Sparkles,
   Tag,
@@ -47,9 +49,16 @@ import { generateSecurePassword } from "./walk-in-customer.utils";
 import { PrtyUnitMultiSelect, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
 import { DayScheduleCard, type DayScheduleItem } from "./DayScheduleCard";
 import { UnitScheduleList } from "./UnitScheduleList";
+import { CustomDatePicker } from "./CustomDatePicker";
+import { CustomTimePicker } from "./CustomTimePicker";
 import type { LilyUserDto } from "../shared/types/lily-user.types";
 import { lilyMainClient } from "../shared/api/lily-main-client";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import {
+  extractExistingBookingSlots,
+  validateScheduleSlotsAvailability,
+  type ExistingBookingSlot,
+} from "../lib/booking-availability.utils";
 
 export interface InitialUnitInput {
   id?: number | string | null;
@@ -271,9 +280,46 @@ export function CustomerBookingFormDialog({
   const [defaultEndTime, setDefaultEndTime] = useState(initialEndTime?.trim() || "17:00");
   const [defaultUnits, setDefaultUnits] = useState<SelectedUnitItem[]>([]);
 
-  // Per-Day Custom Schedule State
-  const [isCustomSchedule, setIsCustomSchedule] = useState(false);
+  // Per-Day Custom Schedule & Multi-Day Bulk Apply State
+  const [showBulkTimePanel, setShowBulkTimePanel] = useState(false);
+  const [bulkStartTime, setBulkStartTime] = useState(initialStartTime?.trim() || "09:00");
+  const [bulkEndTime, setBulkEndTime] = useState(initialEndTime?.trim() || "17:00");
   const [daySchedules, setDaySchedules] = useState<DayScheduleItem[]>([]);
+
+  // Existing Property Bookings & Slot Availability State
+  const [existingSlots, setExistingSlots] = useState<ExistingBookingSlot[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+
+    void lilyMainClient
+      .get<{ data?: unknown[] }>("/property-bookings")
+      .then((res) => {
+        if (!active) return;
+        const raw = res.data?.data || [];
+        const extracted = extractExistingBookingSlots(raw);
+        setExistingSlots(extracted);
+      })
+      .catch(() => {
+        if (!active) return;
+        setExistingSlots([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  // Dates with active bookings to mark on date pickers
+  const bookedDatesList = useMemo(() => {
+    return Array.from(new Set(existingSlots.map((s) => s.date).filter(Boolean)));
+  }, [existingSlots]);
+
+  // Real-time Schedule Conflict Calculation
+  const scheduleConflicts = useMemo(() => {
+    return validateScheduleSlotsAvailability(daySchedules, existingSlots);
+  }, [daySchedules, existingSlots]);
 
   // Contract Template State (Step 2)
   const [availableTemplates, setAvailableTemplates] = useState<FrmFormOption[]>([]);
@@ -384,14 +430,17 @@ export function CustomerBookingFormDialog({
   useEffect(() => {
     setDaySchedules((prev) => {
       const prevMap = new Map(prev.map((s) => [s.date, s]));
+      const templateUnits = prev[0]?.selectedUnits || defaultUnits;
+      const templateStart = prev[0]?.startTime || defaultStartTime;
+      const templateEnd = prev[0]?.endTime || defaultEndTime;
       return dateList.map((d) => {
         const existing = prevMap.get(d);
         if (existing) return existing;
         return {
           date: d,
-          startTime: defaultStartTime,
-          endTime: defaultEndTime,
-          selectedUnits: [...defaultUnits],
+          startTime: templateStart,
+          endTime: templateEnd,
+          selectedUnits: templateUnits.map((u) => ({ ...u })),
         };
       });
     });
@@ -402,15 +451,26 @@ export function CustomerBookingFormDialog({
     if (!open) return;
     setStep(1);
     setMaxStepReached(1);
+    setShowBulkTimePanel(false);
+    if (initialStartTime?.trim()) {
+      setDefaultStartTime(initialStartTime.trim());
+      setBulkStartTime(initialStartTime.trim());
+    }
+    if (initialEndTime?.trim()) {
+      setDefaultEndTime(initialEndTime.trim());
+      setBulkEndTime(initialEndTime.trim());
+    }
     if (initialUnit) {
       const rawId = initialUnit.id ?? initialUnit.unitId;
       if (rawId != null) {
         const hourly = resolveUnitHourlyRate(initialUnit);
+        const capacity = (initialUnit as { capacity?: number }).capacity ?? 5;
         const preselected: SelectedUnitItem = {
           id: Number(rawId),
           unitRef: initialUnit.unitRef || String(rawId),
           name: initialUnit.name || `Unit #${rawId}`,
           code: initialUnit.code,
+          capacity: capacity,
           pricePerHour: hourly,
           pricePerMinute: initialUnit.pricePerMinute,
           pricePerDay: initialUnit.pricePerDay,
@@ -418,12 +478,20 @@ export function CustomerBookingFormDialog({
           endTime: initialEndTime?.trim() || defaultEndTime || "17:00",
         };
         setDefaultUnits([preselected]);
-        setDaySchedules((prev) =>
-          prev.map((s) => ({
+        setDaySchedules((prev) => {
+          if (prev.length === 0) {
+            return dateList.map((d) => ({
+              date: d,
+              startTime: preselected.startTime || "09:00",
+              endTime: preselected.endTime || "17:00",
+              selectedUnits: [{ ...preselected }],
+            }));
+          }
+          return prev.map((s) => ({
             ...s,
             selectedUnits: [{ ...preselected }],
-          }))
-        );
+          }));
+        });
       }
     }
     if (initialDate?.trim()) {
@@ -437,41 +505,28 @@ export function CustomerBookingFormDialog({
         },
       }));
     }
-    if (initialStartTime?.trim()) setDefaultStartTime(initialStartTime.trim());
-    if (initialEndTime?.trim()) setDefaultEndTime(initialEndTime.trim());
   }, [open, initialUnit, initialDate, initialStartTime, initialEndTime]);
 
-  // Handle Default Time Updates
-  const handleDefaultStartTimeChange = (val: string) => {
-    setDefaultStartTime(val);
-    if (!isCustomSchedule) {
-      setDaySchedules((prev) => prev.map((s) => ({ ...s, startTime: val })));
-    }
-  };
-
-  const handleDefaultEndTimeChange = (val: string) => {
-    setDefaultEndTime(val);
-    if (!isCustomSchedule) {
-      setDaySchedules((prev) => prev.map((s) => ({ ...s, endTime: val })));
-    }
-  };
-
-  // Handle Default Units Updates
-  const handleDefaultUnitsChange = (units: SelectedUnitItem[]) => {
-    const enriched = units.map((u) => ({
-      ...u,
-      startTime: u.startTime || defaultStartTime,
-      endTime: u.endTime || defaultEndTime,
-    }));
-    setDefaultUnits(enriched);
-    if (!isCustomSchedule) {
-      setDaySchedules((prev) =>
-        prev.map((s) => ({
-          ...s,
-          selectedUnits: enriched.map((u) => ({ ...u })),
-        }))
-      );
-    }
+  // Handle Multi-Day Bulk Time Range Apply
+  const handleApplyBulkTimeToAllDays = () => {
+    setDaySchedules((prev) =>
+      prev.map((day) => ({
+        ...day,
+        startTime: bulkStartTime,
+        endTime: bulkEndTime,
+        selectedUnits: day.selectedUnits.map((u) => ({
+          ...u,
+          startTime: bulkStartTime,
+          endTime: bulkEndTime,
+        })),
+      }))
+    );
+    setDefaultStartTime(bulkStartTime);
+    setDefaultEndTime(bulkEndTime);
+    showToast.info({
+      title: "Time Range Applied",
+      description: `Applied ${bulkStartTime} – ${bulkEndTime} to all days and units.`,
+    });
   };
 
   // Handle individual day schedule updates
@@ -520,7 +575,7 @@ export function CustomerBookingFormDialog({
     });
   };
 
-  // Compute Active Schedule Entries & Units
+  // Compute Active Schedule Entries & Units from daySchedules
   const activeScheduleEntries = useMemo(() => {
     const list: Array<{
       date: string;
@@ -529,31 +584,18 @@ export function CustomerBookingFormDialog({
       endTime: string;
     }> = [];
 
-    if (!isCustomSchedule) {
-      for (const d of dateList) {
-        for (const u of defaultUnits) {
-          list.push({
-            date: d,
-            unit: u,
-            startTime: u.startTime || defaultStartTime,
-            endTime: u.endTime || defaultEndTime,
-          });
-        }
-      }
-    } else {
-      for (const ds of daySchedules) {
-        for (const u of ds.selectedUnits) {
-          list.push({
-            date: ds.date,
-            unit: u,
-            startTime: u.startTime || ds.startTime || defaultStartTime,
-            endTime: u.endTime || ds.endTime || defaultEndTime,
-          });
-        }
+    for (const ds of daySchedules) {
+      for (const u of ds.selectedUnits) {
+        list.push({
+          date: ds.date,
+          unit: u,
+          startTime: u.startTime || ds.startTime || defaultStartTime,
+          endTime: u.endTime || ds.endTime || defaultEndTime,
+        });
       }
     }
     return list;
-  }, [isCustomSchedule, dateList, defaultUnits, defaultStartTime, defaultEndTime, daySchedules]);
+  }, [daySchedules, defaultStartTime, defaultEndTime]);
 
   const totalSlotsCount = activeScheduleEntries.length;
 
@@ -621,7 +663,9 @@ export function CustomerBookingFormDialog({
     setDefaultStartTime("09:00");
     setDefaultEndTime("17:00");
     setDefaultUnits([]);
-    setIsCustomSchedule(false);
+    setShowBulkTimePanel(false);
+    setBulkStartTime("09:00");
+    setBulkEndTime("17:00");
     setDaySchedules([]);
     setSelectedTemplateId(null);
     setIsDocumentEdited(false);
@@ -673,6 +717,17 @@ export function CustomerBookingFormDialog({
       });
       return false;
     }
+    // Schedule conflict detection disabled for now
+    /*
+    if (scheduleConflicts.hasConflict && scheduleConflicts.conflicts.length > 0) {
+      const first = scheduleConflicts.conflicts[0];
+      showToast.error({
+        title: "Schedule conflict detected",
+        description: `Unit ${first.unitName} on ${first.date} (${first.requestedStart}–${first.requestedEnd}) conflicts with an existing booking${first.conflictingSlot.bookingRef ? ` (${first.conflictingSlot.bookingRef})` : ""}. Please select another time or unit.`,
+      });
+      return false;
+    }
+    */
     return true;
   };
 
@@ -890,6 +945,77 @@ export function CustomerBookingFormDialog({
     await submitPropertyBooking(false);
   };
 
+  const handlePrintInvoice = () => {
+    const previewEl = document.getElementById("tax-invoice-paper-preview");
+    if (!previewEl) {
+      window.print();
+      return;
+    }
+
+    const printFrame = document.createElement("iframe");
+    printFrame.style.position = "fixed";
+    printFrame.style.right = "0";
+    printFrame.style.bottom = "0";
+    printFrame.style.width = "0px";
+    printFrame.style.height = "0px";
+    printFrame.style.border = "0";
+    document.body.appendChild(printFrame);
+
+    const frameDoc = printFrame.contentWindow?.document;
+    if (!frameDoc) {
+      window.print();
+      return;
+    }
+
+    frameDoc.open();
+    frameDoc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Tax Invoice - ${invoiceData.document.taxInvoiceNumber}</title>
+          <style>
+            @page { size: A4 portrait; margin: 10mm; }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 0; background: #fff; color: #000; }
+            * {
+              box-sizing: border-box;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+              color-adjust: exact !important;
+            }
+            #tax-invoice-paper-preview {
+              width: 100% !important;
+              max-width: 100% !important;
+              border: none !important;
+              box-shadow: none !important;
+              margin: 0 !important;
+              padding: 0 !important;
+            }
+          </style>
+          ${Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+            .map((s) => s.outerHTML)
+            .join("\n")}
+        </head>
+        <body>
+          <div style="padding: 10px;">
+            ${previewEl.outerHTML}
+          </div>
+          <script>
+            window.onload = function() {
+              window.focus();
+              window.print();
+              setTimeout(function() {
+                if (window.frameElement) {
+                  window.frameElement.remove();
+                }
+              }, 1000);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    frameDoc.close();
+  };
+
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -918,6 +1044,16 @@ export function CustomerBookingFormDialog({
               <div className="shrink-0 flex items-center gap-2">
                 {step === 3 ? (
                   <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-3 text-xs font-semibold gap-1.5 cursor-pointer"
+                      onClick={handlePrintInvoice}
+                    >
+                      <Printer className="h-3.5 w-3.5 text-primary" />
+                      Print
+                    </Button>
                     <Button
                       type="button"
                       variant="outline"
@@ -1064,12 +1200,12 @@ export function CustomerBookingFormDialog({
                       <Label htmlFor="book-start-date" className="text-xs text-muted-foreground">
                         Start Date
                       </Label>
-                      <Input
+                      <CustomDatePicker
                         id="book-start-date"
-                        type="date"
+                        minDate={todayIso}
                         value={startDate}
-                        onChange={(e) => {
-                          const newStart = e.target.value;
+                        bookedDates={bookedDatesList}
+                        onChange={(newStart) => {
                           setStartDate(newStart);
                           if (endDate < newStart) setEndDate(newStart);
                           setInvoiceData((prev) => ({
@@ -1080,22 +1216,18 @@ export function CustomerBookingFormDialog({
                             },
                           }));
                         }}
-                        required
-                        className="bg-background"
                       />
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="book-end-date" className="text-xs text-muted-foreground">
                         End Date
                       </Label>
-                      <Input
+                      <CustomDatePicker
                         id="book-end-date"
-                        type="date"
-                        min={startDate}
+                        minDate={startDate || todayIso}
                         value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        required
-                        className="bg-background"
+                        bookedDates={bookedDatesList}
+                        onChange={(newEnd) => setEndDate(newEnd)}
                       />
                     </div>
                   </div>
@@ -1110,250 +1242,149 @@ export function CustomerBookingFormDialog({
                 </div>
 
                 {/* Schedules Mode: Single-Day vs Multi-Day */}
-                {!isMultiDay ? (
-                  /* Single Day Setup */
+                {/* Multi-Day Bulk Apply Action Header & Collapsible Setting Box (Only for Multi-Day) */}
+                {isMultiDay && (
                   <div className="rounded-lg border border-border bg-card p-4 space-y-4 shadow-xs">
-                    <div className="flex items-center justify-between border-b border-border pb-2">
-                      <div className="font-medium text-foreground text-sm flex items-center gap-2">
-                        <Clock className="h-4 w-4 text-primary" />
-                        Single Day Units &amp; Time Slots
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h4 className="font-medium text-foreground text-sm flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-primary" />
+                          Multi-Day Schedule Settings
+                        </h4>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Set unified time range for all days, or customize individual days below.
+                        </p>
                       </div>
-                      <span className="text-xs text-muted-foreground font-mono bg-muted/60 px-2.5 py-0.5 rounded-full border border-border">
-                        {defaultUnits.length} unit(s) selected
-                      </span>
+
+                      <Button
+                        type="button"
+                        variant={showBulkTimePanel ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setShowBulkTimePanel((prev) => !prev)}
+                        className="shrink-0 flex items-center gap-1.5 text-xs font-medium"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                        <span>Apply same time range for all day</span>
+                      </Button>
                     </div>
 
-                    {/* Day Base Time */}
-                    <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <Label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                          <Clock className="h-3.5 w-3.5 text-primary" />
-                          Default Base Time (Applied to newly selected units)
-                        </Label>
-                        {defaultUnits.length > 0 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              handleDefaultUnitsChange(
-                                defaultUnits.map((u) => ({
-                                  ...u,
-                                  startTime: defaultStartTime,
-                                  endTime: defaultEndTime,
-                                }))
-                              );
-                            }}
-                            className="h-6 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1"
-                          >
-                            <Sparkles className="h-3 w-3 text-amber-500" />
-                            <span>Apply {defaultStartTime} – {defaultEndTime} to all</span>
-                          </Button>
-                        )}
-                      </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="space-y-1">
-                          <Label htmlFor="single-start" className="text-[11px] text-muted-foreground">
-                            Start Time
-                          </Label>
-                          <Input
-                            id="single-start"
-                            type="time"
-                            value={defaultStartTime}
-                            onChange={(e) => handleDefaultStartTimeChange(e.target.value)}
-                            className="h-8.5 text-xs bg-background"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <Label htmlFor="single-end" className="text-[11px] text-muted-foreground">
-                            End Time
-                          </Label>
-                          <Input
-                            id="single-end"
-                            type="time"
-                            value={defaultEndTime}
-                            onChange={(e) => handleDefaultEndTimeChange(e.target.value)}
-                            className="h-8.5 text-xs bg-background"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Unit Selector */}
-                    <div className="space-y-1.5">
-                      <Label className="text-xs text-muted-foreground flex items-center gap-1.5">
-                        <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                        Select Units (Multiple allowed)
-                      </Label>
-                      <PrtyUnitMultiSelect
-                        selectedUnits={defaultUnits}
-                        onChange={handleDefaultUnitsChange}
-                        defaultStartTime={defaultStartTime}
-                        defaultEndTime={defaultEndTime}
-                        showChips={false}
-                        placeholder="Select one or more units..."
-                      />
-                    </div>
-
-                    {/* Individual Unit Times List */}
-                    {defaultUnits.length > 0 && (
-                      <UnitScheduleList
-                        units={defaultUnits}
-                        defaultStartTime={defaultStartTime}
-                        defaultEndTime={defaultEndTime}
-                        onChange={handleDefaultUnitsChange}
-                        title="Selected Units & Time Slots"
-                      />
-                    )}
-                  </div>
-                ) : (
-                  /* Multi Day Setup */
-                  <div className="space-y-4">
-                    <div className="rounded-lg border border-border bg-card p-4 space-y-4 shadow-xs">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
-                        <div>
-                          <h4 className="font-medium text-foreground text-sm flex items-center gap-2">
-                            <Clock className="h-4 w-4 text-primary" />
-                            Multi-Day Schedule Settings
-                          </h4>
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            {isCustomSchedule
-                              ? "Customized per-day and per-unit schedules are active."
-                              : "Unified times and units applied across all days in range."}
-                          </p>
-                        </div>
-
-                        <Button
-                          type="button"
-                          variant={isCustomSchedule ? "outline" : "default"}
-                          size="sm"
-                          onClick={() => setIsCustomSchedule(!isCustomSchedule)}
-                          className="shrink-0 flex items-center gap-1.5 text-xs font-medium"
-                        >
-                          <Sparkles className="h-3.5 w-3.5" />
-                          {isCustomSchedule ? "Collapse Custom Schedules" : "Customize Schedule Per Day & Unit"}
-                        </Button>
-                      </div>
-
-                      <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2">
+                    {/* Multi-Day Schedule Setting Section */}
+                    {showBulkTimePanel && (
+                      <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-4 transition-all">
                         <div className="flex items-center justify-between">
-                          <Label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                          <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                             <Clock className="h-3.5 w-3.5 text-primary" />
-                            Default Time Range (Applied across days)
+                            Time Range Settings (Applied to all days &amp; units)
                           </Label>
-                          {defaultUnits.length > 0 && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                handleDefaultUnitsChange(
-                                  defaultUnits.map((u) => ({
-                                    ...u,
-                                    startTime: defaultStartTime,
-                                    endTime: defaultEndTime,
-                                  }))
-                                );
-                              }}
-                              className="h-6 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1"
-                            >
-                              <Sparkles className="h-3 w-3 text-amber-500" />
-                              <span>Apply to all {defaultUnits.length} default units</span>
-                            </Button>
-                          )}
+                          <span className="text-[11px] text-muted-foreground">
+                            Applies across {daySchedules.length} day(s)
+                          </span>
                         </div>
+
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="space-y-1">
-                            <Label className="text-[11px] text-muted-foreground">Default Start Time</Label>
-                            <Input
-                              type="time"
-                              value={defaultStartTime}
-                              onChange={(e) => handleDefaultStartTimeChange(e.target.value)}
-                              className="h-8.5 text-xs bg-background"
+                            <Label htmlFor="bulk-start-time" className="text-[11px] text-muted-foreground">
+                              Start Time
+                            </Label>
+                            <CustomTimePicker
+                              id="bulk-start-time"
+                              value={bulkStartTime}
+                              onChange={(val) => setBulkStartTime(val)}
+                              isEndTime={false}
+                              maxTime={bulkEndTime}
+                              className="h-8.5 text-xs bg-background w-full"
                             />
                           </div>
                           <div className="space-y-1">
-                            <Label className="text-[11px] text-muted-foreground">Default End Time</Label>
-                            <Input
-                              type="time"
-                              value={defaultEndTime}
-                              onChange={(e) => handleDefaultEndTimeChange(e.target.value)}
-                              className="h-8.5 text-xs bg-background"
+                            <Label htmlFor="bulk-end-time" className="text-[11px] text-muted-foreground">
+                              End Time
+                            </Label>
+                            <CustomTimePicker
+                              id="bulk-end-time"
+                              value={bulkEndTime}
+                              onChange={(val) => setBulkEndTime(val)}
+                              isEndTime={true}
+                              minTime={bulkStartTime}
+                              className="h-8.5 text-xs bg-background w-full"
                             />
                           </div>
                         </div>
-                      </div>
 
-                      <div className="space-y-1.5">
-                        <Label className="text-xs text-muted-foreground flex items-center gap-1.5">
-                          <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                          Default Units (Applied across all days)
-                        </Label>
-                        <PrtyUnitMultiSelect
-                          selectedUnits={defaultUnits}
-                          onChange={handleDefaultUnitsChange}
-                          defaultStartTime={defaultStartTime}
-                          defaultEndTime={defaultEndTime}
-                          showChips={false}
-                          placeholder="Choose default units for all days..."
-                        />
-                      </div>
-
-                      {defaultUnits.length > 0 && (
-                        <UnitScheduleList
-                          units={defaultUnits}
-                          defaultStartTime={defaultStartTime}
-                          defaultEndTime={defaultEndTime}
-                          onChange={handleDefaultUnitsChange}
-                          title="Default Units & Time Slots"
-                        />
-                      )}
-                    </div>
-
-                    {isCustomSchedule && (
-                      <div className="space-y-3 pt-2">
-                        <div className="flex items-center justify-between px-1">
-                          <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            Daily Schedule Breakdown ({daySchedules.length} Days)
-                          </h4>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={handleCopyDay1ToAll}
-                              className="h-7 text-xs flex items-center gap-1"
-                            >
-                              <Copy className="h-3 w-3" />
-                              Copy Day 1 to All
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={handleResetToDefaults}
-                              className="h-7 text-xs flex items-center gap-1"
-                            >
-                              <RotateCcw className="h-3 w-3" />
-                              Reset All
-                            </Button>
-                          </div>
-                        </div>
-
-                        <div className="space-y-3">
-                          {daySchedules.map((schedule, idx) => (
-                            <DayScheduleCard
-                              key={schedule.date}
-                              dayIndex={idx}
-                              schedule={schedule}
-                              onChange={(updated) => handleUpdateDaySchedule(idx, updated)}
-                            />
-                          ))}
+                        {/* Apply Button at Bottom of Section */}
+                        <div className="flex justify-end pt-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={handleApplyBulkTimeToAllDays}
+                            className="h-8 px-4 text-xs font-semibold bg-primary text-primary-foreground flex items-center gap-1.5"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            Apply
+                          </Button>
                         </div>
                       </div>
                     )}
                   </div>
                 )}
+
+                {/* Daily Schedule Cards List (Rendered for both Single-Day and Multi-Day) */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between px-1">
+                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      {isMultiDay ? `Daily Schedule Breakdown (${daySchedules.length} Days)` : "Unit Schedule & Time Slot"}
+                    </h4>
+                    {isMultiDay && daySchedules.length > 1 && (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={handleCopyDay1ToAll}
+                          className="h-7 text-xs flex items-center gap-1"
+                        >
+                          <Copy className="h-3 w-3" />
+                          Copy Day 1 to All
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={handleResetToDefaults}
+                          className="h-7 text-xs flex items-center gap-1"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          Reset All
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {scheduleConflicts.hasConflict && (
+                    <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 flex items-start gap-3 shadow-2xs animate-in fade-in duration-200">
+                      <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+                      <div className="space-y-1 text-xs">
+                        <div className="font-bold text-destructive">
+                          Schedule Conflict Detected ({scheduleConflicts.conflicts.length})
+                        </div>
+                        <p className="text-muted-foreground">
+                          The requested time slot for {scheduleConflicts.conflicts.map((c) => `${c.unitName} (${c.date} ${c.requestedStart}–${c.requestedEnd})`).join(", ")} overlaps with an existing reservation. Please modify the unit schedule or pick another time slot.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-4">
+                    {daySchedules.map((schedule, idx) => (
+                      <DayScheduleCard
+                        key={schedule.date}
+                        dayIndex={idx}
+                        schedule={schedule}
+                        existingSlots={existingSlots}
+                        onChange={(updated) => handleUpdateDaySchedule(idx, updated)}
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -1556,6 +1587,16 @@ export function CustomerBookingFormDialog({
                       onClick={() => onOpenChange(false)}
                     >
                       Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-9 px-3.5 text-xs font-semibold gap-1.5 cursor-pointer"
+                      onClick={handlePrintInvoice}
+                    >
+                      <Printer className="h-3.5 w-3.5 text-primary" />
+                      Print
                     </Button>
                     <Button
                       type="button"

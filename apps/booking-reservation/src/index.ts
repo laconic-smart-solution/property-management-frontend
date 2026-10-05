@@ -20,6 +20,15 @@ export {
   type UnitScheduleListProps,
   computeSlotDuration,
 } from "./components/UnitScheduleList";
+export {
+  CustomDatePicker,
+  type CustomDatePickerProps,
+} from "./components/CustomDatePicker";
+export {
+  CustomTimePicker,
+  type CustomTimePickerProps,
+  type BookedInterval,
+} from "./components/CustomTimePicker";
 export type * from "./shared/types/booking.types";
 export type * from "./shared/types/booking-api.types";
 export {
@@ -33,3 +42,4 @@ export {
   slotToMinutes,
   slotsToRangeFields,
 } from "./shared";
+export * from "./lib/booking-availability.utils";

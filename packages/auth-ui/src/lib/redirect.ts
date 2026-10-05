@@ -31,20 +31,23 @@ export function resolvePostLoginRedirect(
     return "/home";
   }
 
-  if (user.role === "customer" && options.orgCode) {
-    const path = `/${encodeURIComponent(options.orgCode)}/dashboard`;
-    const customerBase = customer;
-    if (customerBase) {
-      try {
-        const origin = new URL(customerBase).origin;
-        if (typeof window === "undefined" || origin !== window.location.origin) {
-          return `${origin}${path}`;
+  if (options.orgCode) {
+    if (user.role === "customer") {
+      const path = `/${encodeURIComponent(options.orgCode)}/dashboard`;
+      const customerBase = customer;
+      if (customerBase) {
+        try {
+          const origin = new URL(customerBase).origin;
+          if (typeof window === "undefined" || origin !== window.location.origin) {
+            return `${origin}${path}`;
+          }
+        } catch {
+          /* fall through */
         }
-      } catch {
-        /* fall through */
       }
+      return path;
     }
-    return path;
+    return `/${encodeURIComponent(options.orgCode)}`;
   }
 
   return defaultRedirectForRole(user.role);

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { BOOKING_VOLUME_BY_PERIOD, type BookingVolumeData } from "../mock/mockData";
-import { customDailySeries, defaultCustomRange, type RangeFilter } from "../lib/dateRangeFilter";
+import type { BookingVolumeData } from "../mock/mockData";
+import { defaultCustomRange, type RangeFilter } from "../lib/dateRangeFilter";
 import { CustomRangeInputs, RangeSelect } from "./DateRangeFilterControl";
 import { GradientPeakChart } from "./GradientPeakChart";
 import { TrendBadge } from "./TrendBadge";
@@ -10,12 +10,7 @@ export default function BookingVolumeChart({ label, data }: { label: string; dat
   const [range, setRange] = useState<RangeFilter>("weekly");
   const [customRange, setCustomRange] = useState(defaultCustomRange);
 
-  const series =
-    range === "weekly"
-      ? (data.series ?? BOOKING_VOLUME_BY_PERIOD.weekly)
-      : range === "custom"
-        ? customDailySeries(customRange.from, customRange.to, 2, 9) // 2-9 bookings/day, same spread as the weekly mock
-        : BOOKING_VOLUME_BY_PERIOD[range];
+  const series = data?.series ?? [];
 
   const values = series.map((point) => point.value);
   const total = values.reduce((sum, value) => sum + value, 0);

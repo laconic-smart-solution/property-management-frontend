@@ -1064,7 +1064,7 @@ export function TaxInvoiceInteractiveEditor({
 
           {/* Paper Document Container */}
           <div className="rounded-xl border border-border/80 bg-stone-100/80 dark:bg-stone-900/40 p-3 sm:p-4 shadow-inner overflow-x-auto">
-            <div className="bg-white text-[11px] text-black shadow-md rounded-sm p-5 sm:p-6 border border-neutral-300 max-w-[680px] mx-auto min-w-[500px]">
+            <div id="tax-invoice-paper-preview" className="bg-white text-[11px] text-black shadow-md rounded-sm p-5 sm:p-6 border border-neutral-300 max-w-[680px] mx-auto min-w-[500px]">
               {/* Header Section (Seller Hotspot) */}
               <div
                 role="button"

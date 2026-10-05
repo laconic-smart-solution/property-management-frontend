@@ -595,6 +595,13 @@ export function CustomerRentFormDialog({
   };
 
   const handleNextToStep3 = () => {
+    if (paymentDueDay < 1 || paymentDueDay > 28) {
+      showToast.error({
+        title: "Invalid payment due day",
+        description: "Payment due day must be between 1 and 28 (to ensure compatibility with February).",
+      });
+      return;
+    }
     setStep(3);
     setMaxStepReached((prev) => Math.max(prev, 3) as 1 | 2 | 3 | 4);
   };
@@ -1292,9 +1299,14 @@ export function CustomerRentFormDialog({
                         <Input
                           type="number"
                           min={1}
-                          max={31}
+                          max={28}
                           value={paymentDueDay}
-                          onChange={(e) => setPaymentDueDay(Number(e.target.value) || 1)}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            if (!val || val < 1) setPaymentDueDay(1);
+                            else if (val > 28) setPaymentDueDay(28);
+                            else setPaymentDueDay(val);
+                          }}
                           className="h-10 text-xs font-medium"
                         />
                       </div>
@@ -1794,9 +1806,14 @@ export function CustomerRentFormDialog({
                         <Input
                           type="number"
                           min={1}
-                          max={31}
+                          max={28}
                           value={paymentDueDay}
-                          onChange={(e) => setPaymentDueDay(Number(e.target.value) || 1)}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            if (!val || val < 1) setPaymentDueDay(1);
+                            else if (val > 28) setPaymentDueDay(28);
+                            else setPaymentDueDay(val);
+                          }}
                           className="h-10 text-xs font-medium"
                         />
                       </div>
