@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
 import { FloorPlanViewer } from "../components/FloorPlanViewer";
@@ -7,11 +8,9 @@ import { clusterBlocksByUnit, clusterUnitId } from "../lib/group-units";
 import { usePrtyFloorCatalog } from "../hooks/use-prty-floor-catalog";
 import type { BookingRequest } from "../types";
 import { useSubmitCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
-export function FloorPlanViewerPage() {
-  const { orgHref } = useCustomerOrganization();
-  const { floorId } = useParams();
+
+export function FloorPlanViewerPage() {  const { floorId } = useParams();
   const navigate = useNavigate();
   const { floors, facilities, loading, error, reload } = usePrtyFloorCatalog();
   const submitBooking = useSubmitCustomerBooking();
@@ -19,9 +18,9 @@ export function FloorPlanViewerPage() {
   useEffect(() => {
     if (!floorId || floors.length === 0) return;
     if (!floors.some((f) => f.id === floorId)) {
-      navigate(orgHref("explore/floors"), { replace: true });
+      navigate(appHref("explore/floors"), { replace: true });
     }
-  }, [floorId, floors, navigate, orgHref]);
+  }, [floorId, floors, navigate, appHref]);
 
   const floor = useMemo(() => floors.find((f) => f.id === floorId), [floors, floorId]);
 
@@ -110,14 +109,14 @@ export function FloorPlanViewerPage() {
           needApproval: b.need_approval,
           currencyCode: "THB",
         });
-        navigate(orgHref(`bookings/${result.id}/confirmation`), {
+        navigate(appHref(`bookings/${result.id}/confirmation`), {
           state: { booking: result },
         });
       } catch {
         /* Error toast: CustomerQueryProvider default mutation onError */
       }
     },
-    [navigate, orgHref, submitBooking],
+    [navigate, appHref, submitBooking],
   );
 
   if (loading && floors.length === 0) {
@@ -158,7 +157,7 @@ export function FloorPlanViewerPage() {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <Button asChild variant="outline" size="sm">
-          <Link to={orgHref("explore/floors")}>Back to floors</Link>
+          <Link to={appHref("explore/floors")}>Back to floors</Link>
         </Button>
       </div>
 
@@ -234,7 +233,7 @@ export function FloorPlanViewerPage() {
                     {unit.prtyUnitId != null ? (
                       <Button asChild size="sm" className="w-full sm:w-auto">
                         <Link
-                          to={orgHref(`explore/${String(unit.prtyUnitId)}`)}
+                          to={appHref(`explore/${String(unit.prtyUnitId)}`)}
                         >
                           Open booking
                         </Link>

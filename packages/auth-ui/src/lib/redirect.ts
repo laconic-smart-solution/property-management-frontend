@@ -27,12 +27,12 @@ export function resolvePostLoginRedirect(
     return returnUrl;
   }
 
-  if (!options?.orgCode) {
-    return "/home";
-  }
-
-  if (user.role === "customer" && options.orgCode) {
-    const path = `/${encodeURIComponent(options.orgCode)}/dashboard`;
+  if (user.role === "customer") {
+    // Prefer legacy org-prefixed dashboard when an org code is still present
+    // (old deep links); otherwise use the platform-wide /dashboard route.
+    const path = options?.orgCode
+      ? `/${encodeURIComponent(options.orgCode)}/dashboard`
+      : "/dashboard";
     const customerBase = customer;
     if (customerBase) {
       try {

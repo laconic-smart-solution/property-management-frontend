@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@repo/ui";
@@ -17,7 +18,7 @@ import {
   type ExplorePillTabDef,
 } from "@customer-app/features/explore/components/ExplorePillTabs";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 
 const PROJECT_STATUS_TABS: ExplorePillTabDef[] = [
   { value: "", label: "All" },
@@ -26,9 +27,7 @@ const PROJECT_STATUS_TABS: ExplorePillTabDef[] = [
   { value: "CLOSED", label: "Closed", accentHex: "#c41e3a" },
 ];
 
-export function ExploreProjectsListPage() {
-  const { orgHref } = useCustomerOrganization();
-  const [search, setSearch] = useState("");
+export function ExploreProjectsListPage() {  const [search, setSearch] = useState("");
   const [countryId, setCountryId] = useState<number | "all">("all");
   const [cityId, setCityId] = useState<number | "all">("all");
   const [status, setStatus] = useState<"" | ProjectStatusDto>("");
@@ -249,7 +248,7 @@ export function ExploreProjectsListPage() {
                           size="sm"
                           className="w-full gap-1 bg-[#E7AE59] text-white hover:bg-[#D49A42]"
                         >
-                          <Link to={orgHref(`explore/projects/${id}/units`)}>
+                          <Link to={appHref(`explore/projects/${id}/units`)}>
                             View units
                           </Link>
                         </Button>

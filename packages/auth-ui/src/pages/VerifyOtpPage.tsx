@@ -9,6 +9,8 @@ import {
   verifyOtpFormSchema,
   type VerifyOtpFormValues,
 } from "../schemas/verify-otp-form.schema";
+import { AuthSplitLayout } from "../components/AuthSplitLayout";
+import otpImage from "../assets/auth-otp.jpg";
 
 function maskEmail(raw: string): string {
   const email = raw.trim();
@@ -39,78 +41,79 @@ export function VerifyOtpPage() {
   );
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm space-y-4">
-        <div className="flex flex-col items-center gap-2">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
-            <span className="text-lg font-bold">PM</span>
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Verify OTP
-          </h1>
-        </div>
-
-        <div className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          {email.trim() ? (
-            <p>
-              We&apos;ve sent a 6-digit code to{" "}
-              <span className="font-medium text-foreground">
-                {maskEmail(email)}
-              </span>
-              .
-            </p>
-          ) : (
-            <p>Missing email in the URL. Go back and request OTP again.</p>
-          )}
-        </div>
-
-        <Form {...form}>
-          <form
-            onSubmit={onSubmit}
-            className="space-y-4 flex flex-col justify-center items-center"
-          >
-            <FormOTPInput
-              form={form}
-              name="otp"
-              label="OTP code"
-              maxLength={6}
-              required
-            />
-
-            {error ? (
-              <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-
-            <Button
-              className="w-full"
-              type="submit"
-              disabled={!canSubmit || isVerifying}
-            >
-              {isVerifying ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : null}
-              {isForgotPasswordFlow
-                ? "Verify & set new password"
-                : "Verify & continue"}
-            </Button>
-
-            <Button
-              variant="outline"
-              className="w-full"
-              type="button"
-              disabled={!email.trim() || isResending}
-              onClick={() => resend(email.trim())}
-            >
-              {isResending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : null}
-              Resend OTP
-            </Button>
-          </form>
-        </Form>
+    <AuthSplitLayout
+      image={otpImage}
+      imageAlt="Hotel-style lobby seating"
+      panelEyebrow="Verification"
+      panelTitle="One last check."
+      panelCaption="Enter the six-digit code we sent so we know it’s you."
+    >
+      <div className="mb-8">
+        <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+          Security
+        </p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
+          Verify OTP
+        </h1>
       </div>
-    </div>
+
+      <div className="mb-6 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+        {email.trim() ? (
+          <p>
+            We&apos;ve sent a 6-digit code to{" "}
+            <span className="font-medium text-foreground">
+              {maskEmail(email)}
+            </span>
+            .
+          </p>
+        ) : (
+          <p>Missing email in the URL. Go back and request OTP again.</p>
+        )}
+      </div>
+
+      <Form {...form}>
+        <form onSubmit={onSubmit} className="space-y-4">
+          <FormOTPInput
+            form={form}
+            name="otp"
+            label="OTP code"
+            maxLength={6}
+            required
+          />
+
+          {error ? (
+            <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+
+          <Button
+            className="w-full"
+            type="submit"
+            disabled={!canSubmit || isVerifying}
+          >
+            {isVerifying ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : null}
+            {isForgotPasswordFlow
+              ? "Verify & set new password"
+              : "Verify & continue"}
+          </Button>
+
+          <Button
+            variant="outline"
+            className="w-full"
+            type="button"
+            disabled={!email.trim() || isResending}
+            onClick={() => resend(email.trim())}
+          >
+            {isResending ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : null}
+            Resend OTP
+          </Button>
+        </form>
+      </Form>
+    </AuthSplitLayout>
   );
 }

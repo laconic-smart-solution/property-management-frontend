@@ -1,4 +1,4 @@
-/** Route prefixes rendered under `AppLayout` (signed-in workspace), after `/:organizationCode`. */
+/** Route prefixes rendered under `AppLayout` (signed-in workspace). */
 const APP_SHELL_SEGMENTS = [
   "dashboard",
   "bookings",
@@ -11,16 +11,16 @@ const APP_SHELL_SEGMENTS = [
 ] as const;
 
 /**
- * True when `pathname` is an app-shell route for the org-scoped customer app
- * (e.g. `/acme/dashboard`, `/acme/leases/…`).
+ * True when `pathname` is an app-shell route
+ * (e.g. `/dashboard`, `/leases/…`).
  */
 export function isCustomerAppShellPath(pathname: string): boolean {
   const p = pathname.split("?")[0] ?? "";
   const parts = p.split("/").filter(Boolean);
-  if (parts.length < 2) return false;
-  const afterOrg = parts[1];
-  if (afterOrg == null) return false;
+  if (parts.length < 1) return false;
+  const first = parts[0];
+  if (first == null) return false;
   return APP_SHELL_SEGMENTS.some(
-    (seg) => afterOrg === seg || afterOrg.startsWith(`${seg}/`),
+    (seg) => first === seg || first.startsWith(`${seg}/`),
   );
 }

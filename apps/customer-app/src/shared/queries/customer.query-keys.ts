@@ -10,8 +10,7 @@ export const customerKeys = {
 
   explore: {
     all: () => [...customerKeys.all, "explore"] as const,
-    list: (organizationId?: number | null) =>
-      [...customerKeys.explore.all(), "list", organizationId ?? null] as const,
+    list: () => [...customerKeys.explore.all(), "list"] as const,
     detail: (unitId: string) => [...customerKeys.explore.all(), "detail", unitId] as const,
     unitImageStoredKeys: (unitId: string) =>
       [...customerKeys.explore.all(), "unit-image-stored-keys", unitId] as const,
@@ -116,9 +115,4 @@ export const customerKeys = {
     profile: () => [...customerKeys.account.all(), "profile"] as const,
   },
 
-  /** Public directory at `/` (no org in URL yet). */
-  organizationDirectory: {
-    all: () => [...customerKeys.all, "organization-directory"] as const,
-    list: () => [...customerKeys.organizationDirectory.all(), "list"] as const,
-  },
 };

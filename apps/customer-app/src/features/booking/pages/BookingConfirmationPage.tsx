@@ -1,4 +1,5 @@
 import { Calendar, Check, Clock, Copy, Hash, MapPin, Timer } from "lucide-react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button, cn } from "@repo/ui";
@@ -14,7 +15,7 @@ import {
 import { exploreUnitRouteId } from "@customer-app/features/booking/lib/booking-explore-unit-id";
 import { useExploreSpace } from "@customer-app/shared/queries/customer-explore.query";
 import { useMyCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 
 function statusBadgeClass(confirmed: boolean): string {
   return confirmed
@@ -22,9 +23,7 @@ function statusBadgeClass(confirmed: boolean): string {
     : "bg-orange-500/15 text-orange-800 ring-orange-500/25 dark:text-orange-300";
 }
 
-export function BookingConfirmationPage() {
-  const { orgHref } = useCustomerOrganization();
-  const { bookingId } = useParams();
+export function BookingConfirmationPage() {  const { bookingId } = useParams();
   const bookingQuery = useMyCustomerBooking(bookingId);
   const booking = bookingQuery.data ?? null;
   const { key: exploreUnitKey, enabled: exploreEnabled } = exploreUnitRouteId(booking);
@@ -60,7 +59,7 @@ export function BookingConfirmationPage() {
           {error ?? "We couldn't load this booking."}
         </p>
         <Button asChild className="mt-6">
-          <Link to={orgHref("bookings")}>Go to my bookings</Link>
+          <Link to={appHref("bookings")}>Go to my bookings</Link>
         </Button>
       </div>
     );
@@ -283,10 +282,10 @@ export function BookingConfirmationPage() {
           asChild
           className="h-11 w-full bg-[#E7AE59] text-white hover:bg-[#D49A42]"
         >
-          <Link to={orgHref("bookings")}>View my bookings</Link>
+          <Link to={appHref("bookings")}>View my bookings</Link>
         </Button>
         <Button asChild variant="outline" className="h-11 w-full">
-          <Link to={orgHref("explore/floor-plan")}>Book another space</Link>
+          <Link to={appHref("explore/floor-plan")}>Book another space</Link>
         </Button>
       </div>
 

@@ -19,6 +19,9 @@ export type ChatComposerProps = {
   uploadAttachment?: (file: File) => Promise<string | null | undefined>;
   disabled?: boolean;
   className?: string;
+  placeholder?: string;
+  /** Rounded single-line composer (customer support threads). */
+  variant?: "default" | "pill";
 };
 
 export function ChatComposer({
@@ -27,6 +30,8 @@ export function ChatComposer({
   uploadAttachment,
   disabled,
   className,
+  placeholder = "Type a message...",
+  variant = "default",
 }: ChatComposerProps) {
   const [message, setMessage] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -72,9 +77,11 @@ export function ChatComposer({
     }
   };
 
+  const pill = variant === "pill";
+
   return (
     <div className={cn("w-full px-4 py-4 md:px-6", className)}>
-      <div className="flex w-full items-end gap-3">
+      <div className={cn("flex w-full items-end gap-2", pill && "items-center gap-2")}>
         <Textarea
           value={message}
           onChange={(e) => setMessage(e.target.value)}
@@ -84,10 +91,13 @@ export function ChatComposer({
               handleSendText();
             }
           }}
-          placeholder="Type a message..."
+          placeholder={placeholder}
           disabled={disabled}
-          className="min-h-[52px] flex-1 resize-none"
-          rows={2}
+          className={cn(
+            "min-h-[52px] flex-1 resize-none",
+            pill && "min-h-11 rounded-full px-4 py-2.5 shadow-none",
+          )}
+          rows={pill ? 1 : 2}
         />
 
         {uploadAttachment ? (
@@ -121,14 +131,16 @@ export function ChatComposer({
         <Button
           type="button"
           size="icon"
-          className="shrink-0"
+          className={cn("shrink-0", pill && "size-11 rounded-full")}
           disabled={disabled || !canSendText}
           onClick={handleSendText}
         >
           <Send className="size-4" />
         </Button>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">Enter to send · Shift+Enter for new line</p>
+      {pill ? null : (
+        <p className="mt-2 text-xs text-muted-foreground">Enter to send · Shift+Enter for new line</p>
+      )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>

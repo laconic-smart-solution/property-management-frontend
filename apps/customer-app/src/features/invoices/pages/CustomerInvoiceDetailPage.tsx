@@ -1,16 +1,15 @@
 import { Link, Navigate, useParams } from "react-router-dom";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@repo/ui";
 import { BookingInvoiceSection } from "@customer-app/features/booking/components/BookingInvoiceSection";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 import {
   useCheckoutMyInvoice,
   useCustomerInvoiceMineSummary,
 } from "@customer-app/shared/queries/customer-invoice.query";
 
-export function CustomerInvoiceDetailPage() {
-  const { orgHref } = useCustomerOrganization();
-  const { invoiceId } = useParams();
+export function CustomerInvoiceDetailPage() {  const { invoiceId } = useParams();
   const parsed =
     invoiceId != null && /^\d+$/.test(invoiceId)
       ? Number.parseInt(invoiceId, 10)
@@ -21,13 +20,13 @@ export function CustomerInvoiceDetailPage() {
   const checkoutMutation = useCheckoutMyInvoice();
 
   if (invoiceId != null && id == null) {
-    return <Navigate to={orgHref("invoices")} replace />;
+    return <Navigate to={appHref("invoices")} replace />;
   }
 
   return (
     <div className="space-y-6">
       <Button asChild variant="ghost" size="sm" className="-ml-2 gap-2">
-        <Link to={orgHref("invoices")}>
+        <Link to={appHref("invoices")}>
           <ArrowLeft className="size-4" />
           All invoices
         </Link>

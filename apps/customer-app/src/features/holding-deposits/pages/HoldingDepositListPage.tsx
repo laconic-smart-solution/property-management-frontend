@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link } from "react-router-dom";
 import { ChevronRight, HandCoins } from "lucide-react";
 import { Button, Skeleton, cn } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 import { useCustomerHoldingDepositsPage } from "@customer-app/shared/queries/customer-holding-deposit.query";
 import type { CustomerHoldingDepositStatus } from "@customer-app/shared/types/customer-holding-deposit.types";
 import {
@@ -26,9 +27,7 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "CANCELLED", label: "Cancelled" },
 ];
 
-export function HoldingDepositListPage() {
-  const { orgHref } = useCustomerOrganization();
-  const [page, setPage] = useState(1);
+export function HoldingDepositListPage() {  const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(undefined);
   const pageSize = 15;
 
@@ -104,7 +103,7 @@ export function HoldingDepositListPage() {
               return (
                 <li key={row.id}>
                   <Link
-                    to={orgHref(`holding-deposits/${row.id}`)}
+                    to={appHref(`holding-deposits/${row.id}`)}
                     className="group flex flex-wrap items-center gap-3 px-4 py-4 transition-colors hover:bg-accent/30 sm:px-5"
                   >
                     <div className="min-w-0 flex-1">

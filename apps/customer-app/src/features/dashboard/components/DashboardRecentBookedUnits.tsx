@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link } from "react-router-dom";
 import { ArrowRight, Compass, RotateCcw } from "lucide-react";
 import type { CustomerBooking } from "@repo/booking-reservation";
@@ -59,13 +60,13 @@ function formatPrice(booking: CustomerBooking): string {
 type DashboardRecentBookedUnitsProps = {
   bookings: CustomerBooking[];
   isLoading: boolean;
-  orgHref: (path: string) => string;
+  appHref: (path: string) => string;
 };
 
 export function DashboardRecentBookedUnits({
   bookings,
   isLoading,
-  orgHref,
+  appHref,
 }: DashboardRecentBookedUnitsProps) {
   const sortedBookings = useMemo(
     () => sortBookingsNewestFirst(bookings ?? []),
@@ -117,7 +118,7 @@ export function DashboardRecentBookedUnits({
             You haven&apos;t reserved any spaces yet. Once you make a booking, your recently used units will appear here for quick access and rebooking.
           </p>
           <Button asChild className="mt-5 gap-2" size="sm">
-            <Link to={orgHref("explore/units")}>
+            <Link to={appHref("explore/units")}>
               Explore available spaces
               <ArrowRight className="size-4" aria-hidden />
             </Link>
@@ -139,7 +140,7 @@ export function DashboardRecentBookedUnits({
           </p>
         </div>
         <Link
-          to={orgHref("bookings")}
+          to={appHref("bookings")}
           className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
         >
           View all bookings
@@ -153,8 +154,8 @@ export function DashboardRecentBookedUnits({
           const storedKey = explore.enabled ? thumbMap[explore.key] : undefined;
           const unitName = bookingUnitName(booking);
           const explorePath = explore.enabled
-            ? orgHref(`explore/${explore.key}`)
-            : orgHref(`bookings/${booking.id}`);
+            ? appHref(`explore/${explore.key}`)
+            : appHref(`bookings/${booking.id}`);
           const timeLabel =
             booking.slots && booking.slots.length > 0
               ? formatSlotsRangeAmPm(booking.slots)
@@ -209,7 +210,7 @@ export function DashboardRecentBookedUnits({
 
                 <div className="flex shrink-0 items-center gap-2">
                   <Button asChild size="sm" variant="outline" className="text-xs">
-                    <Link to={orgHref(`bookings/${booking.id}`)}>Details</Link>
+                    <Link to={appHref(`bookings/${booking.id}`)}>Details</Link>
                   </Button>
                   <Button asChild size="sm" className="gap-1.5 text-xs">
                     <Link to={explorePath}>

@@ -3,7 +3,7 @@ import { attach401RefreshInterceptor } from "@repo/auth-ui";
 import { appEnv } from "@repo/config/public-env";
 import axios, { type AxiosInstance } from "axios";
 
-import { attachCustomerOrganizationIdInterceptor } from "@customer-app/shared/lib/customer-org-header";
+
 
 let customerImageAuthToken: string | null = null;
 
@@ -21,11 +21,7 @@ customerLilyImageClient.interceptors.request.use((config) => {
     (config.headers as Record<string, string>).Authorization = `Bearer ${token}`;
   }
   return config;
-});
-
-attachCustomerOrganizationIdInterceptor(customerLilyImageClient);
-
-attach401RefreshInterceptor(customerLilyImageClient, {
+});attach401RefreshInterceptor(customerLilyImageClient, {
   onAccessTokenUpdated: (accessToken) => {
     customerImageAuthToken = accessToken;
   },

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { ChevronRight, MapPin, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@repo/ui";
@@ -11,7 +12,7 @@ import {
   useExploreSpaces,
   useExploreUnitThumbnailMap,
 } from "@customer-app/shared/queries/customer-explore.query";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 
 const TEASER_LIMIT = 4;
@@ -52,11 +53,9 @@ function HourlyPrice({ space }: { space: ExploreSpace }) {
  * Compact Home teaser: up to 3 bookable spaces with hourly price + Browse all.
  * Replaces the full Property Explorer (no Book/Rent tabs) on /dashboard.
  */
-export function DashboardSpacesTeaser() {
-  const { orgHref, organization } = useCustomerOrganization();
-  const session = useAuthSession();
+export function DashboardSpacesTeaser() {  const session = useAuthSession();
 
-  const spacesQuery = useExploreSpaces(organization.id, {
+  const spacesQuery = useExploreSpaces({
     enabled: Boolean(session?.accessToken),
   });
 
@@ -94,7 +93,7 @@ export function DashboardSpacesTeaser() {
           </p>
         </div>
         <Link
-          to={orgHref("explore/units")}
+          to={appHref("explore/units")}
           className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
         >
           Browse all
@@ -105,7 +104,7 @@ export function DashboardSpacesTeaser() {
       {error ? (
         <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-6 text-center text-sm text-destructive">
           Could not load spaces.{" "}
-          <Link to={orgHref("explore/units")} className="font-medium underline">
+          <Link to={appHref("explore/units")} className="font-medium underline">
             Browse all
           </Link>
         </div>
@@ -129,7 +128,7 @@ export function DashboardSpacesTeaser() {
             return (
               <Link
                 key={space.id}
-                to={orgHref(`explore/${space.id}`)}
+                to={appHref(`explore/${space.id}`)}
                 className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition-colors hover:border-primary/35"
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-muted">
@@ -181,7 +180,7 @@ export function DashboardSpacesTeaser() {
             </p>
           </div>
           <Button asChild variant="outline" className="rounded-xl">
-            <Link to={orgHref("explore/units")}>Book a space</Link>
+            <Link to={appHref("explore/units")}>Book a space</Link>
           </Button>
         </div>
       ) : null}
