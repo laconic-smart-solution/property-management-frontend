@@ -568,7 +568,7 @@ export function RentalContractCreatePage() {
               inputMode="numeric"
               required
               min={1}
-              max={31}
+              max={28}
               placeholder="e.g. 15"
             />
             <ContractTermDateFields form={form as never} />

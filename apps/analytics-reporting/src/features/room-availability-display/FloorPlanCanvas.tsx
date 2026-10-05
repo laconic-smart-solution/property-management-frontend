@@ -114,34 +114,37 @@ function UnitShape({
 }) {
   const primary = blocks[0];
   const structural = primary ? isStructuralBlock(primary) : true;
-  const status = room?.status ?? "AVAILABLE";
+  const isFacility = Boolean(room?.isFacility || (room && !room.bookable && !room.rentable));
+  const status = isFacility ? "DISABLED" : (room?.status ?? "AVAILABLE");
   const sc = AVAILABILITY_PLAN_STYLES[status] ?? AVAILABILITY_PLAN_STYLES.AVAILABLE;
-  const clickable = Boolean(room) && !dimmed && !structural;
+  const clickable = Boolean(room) && !dimmed && !structural && !isFacility && Boolean(room?.bookable || room?.rentable);
 
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
-      if (!room || dimmed) return;
+      if (!room || dimmed || isFacility || (!room.bookable && !room.rentable)) return;
       onSelect(room);
     },
-    [dimmed, onSelect, room],
+    [dimmed, onSelect, room, isFacility],
   );
 
   return (
     <g
-      data-room-key={room?.key}
-      className={cn(clickable && "cursor-pointer hover:opacity-90", dimmed && "pointer-events-none")}
+      data-room-key={clickable ? room?.key : undefined}
+      className={cn(clickable ? "cursor-pointer hover:opacity-90" : "cursor-default", dimmed && "pointer-events-none")}
       role={clickable ? "button" : undefined}
       tabIndex={clickable ? 0 : undefined}
-      aria-disabled={dimmed || undefined}
+      aria-disabled={dimmed || isFacility || undefined}
       aria-label={
         room
-          ? `${room.code || room.name}, ${sc.label}`
+          ? isFacility
+            ? `${room.code || room.name}, Facility Area`
+            : `${room.code || room.name}, ${sc.label}`
           : structural
             ? "Corridor"
             : clusterKey
       }
-      onClick={handleClick}
+      onClick={clickable ? handleClick : undefined}
       onKeyDown={(e) => {
         if (!clickable) return;
         if (e.key !== "Enter" && e.key !== " ") return;

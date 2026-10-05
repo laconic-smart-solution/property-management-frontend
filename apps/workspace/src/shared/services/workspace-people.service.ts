@@ -1,26 +1,35 @@
-import {
-  getMockPeopleCards,
-  getMockPeopleCharts,
-} from "@workspace/shared/services/workspace-people.mock";
 import type { WorkspaceDateRange } from "@workspace/shared/lib/workspace-date-range";
 import type {
   WorkspaceCard,
   WorkspaceChart,
 } from "@workspace/shared/types/workspace-api.types";
-
-// NOTE: backend hasn't built the people dashboard endpoints yet, so these
-// serve mock data. Cards and charts both honor `from`/`to`.
+import { fetchWidgetsCards } from "./widgets-cards.service";
 
 export async function getPeopleCards(range: WorkspaceDateRange): Promise<WorkspaceCard[]> {
-  // const res = await workspaceClient.get<WorkspaceApiResponse<WorkspaceCard[]>>("/people/cards", {
-  //   params: { from: range.from, to: range.to },
-  // });
-  return getMockPeopleCards(range);
+  try {
+    const rawCards = await fetchWidgetsCards({
+      from: range.from,
+      to: range.to,
+    });
+    if (rawCards && rawCards.length > 0) {
+      return rawCards
+        .filter((rc) => rc.permission.includes("users"))
+        .map((rc) => ({
+          permission: {
+            code: rc.permission,
+            name: rc.name,
+          },
+          count: typeof rc.data?.value === "number" ? rc.data.value : Number(rc.data?.value) || 0,
+          format: "count",
+          scope: "live",
+        }));
+    }
+  } catch (err) {
+    console.warn("Failed to load people cards from /api/v1/widgets/cards:", err);
+  }
+  return [];
 }
 
-export async function getPeopleCharts(range: WorkspaceDateRange): Promise<WorkspaceChart[]> {
-  // const res = await workspaceClient.get<WorkspaceApiResponse<WorkspaceChart[]>>("/people/charts", {
-  //   params: { from: range.from, to: range.to },
-  // });
-  return getMockPeopleCharts(range);
+export async function getPeopleCharts(_range: WorkspaceDateRange): Promise<WorkspaceChart[]> {
+  return [];
 }

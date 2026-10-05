@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { REVENUE_TREND_BY_PERIOD, type RevenueTrendData } from "../mock/mockData";
-import { customDailySeries, defaultCustomRange, type RangeFilter } from "../lib/dateRangeFilter";
+import type { RevenueTrendData } from "../mock/mockData";
+import { defaultCustomRange, type RangeFilter } from "../lib/dateRangeFilter";
 import { CustomRangeInputs, RangeSelect } from "./DateRangeFilterControl";
 import { PlainTraceChart } from "./PlainTraceChart";
 import { TrendBadge } from "./TrendBadge";
@@ -23,12 +23,7 @@ export default function RevenueTrendChart({ label, data }: { label: string; data
   const [range, setRange] = useState<RangeFilter>("yearly");
   const [customRange, setCustomRange] = useState(defaultCustomRange);
 
-  const series =
-    range === "yearly"
-      ? (data.series ?? REVENUE_TREND_BY_PERIOD.yearly)
-      : range === "custom"
-        ? customDailySeries(customRange.from, customRange.to, 50000, 300000) // ฿50k-300k/day
-        : REVENUE_TREND_BY_PERIOD[range];
+  const series = data?.series ?? [];
 
   const values = series.map((point) => point.value);
   const latest = values[values.length - 1] ?? 0;

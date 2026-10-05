@@ -1,23 +1,53 @@
 import { useDebounce } from "@repo/hooks";
 import { Button, Input, cn } from "@repo/ui";
-import { Check, ChevronsUpDown, X, Building2, Search } from "lucide-react";
+import { Check, ChevronsUpDown, X, Building2, Search, Users, Tag } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { postPrtyUnitsPageable } from "../shared/api/prty-units-api";
 import type { PrtyUnitDto } from "@repo/property-management/src/shared/types/prty-api.types";
+
+import { getUnitAvailabilitySummary, type ExistingBookingSlot } from "../lib/booking-availability.utils";
 
 export interface SelectedUnitItem {
   id: number;
   unitRef: string;
   name: string;
-  code?: string;
-  pricePerSlot?: number;
+  code?: string | null;
+  capacity?: number | null;
+  pricePerMinute?: number | null;
+  pricePerHour?: number | null;
+  pricePerDay?: number | null;
+  pricePerSlot?: number | null;
+  startTime?: string;
+  endTime?: string;
 }
 
 export interface PrtyUnitMultiSelectProps {
   selectedUnits: SelectedUnitItem[];
+  scheduleDate?: string;
+  existingSlots?: ExistingBookingSlot[];
   onChange: (units: SelectedUnitItem[]) => void;
   disabled?: boolean;
   placeholder?: string;
+  defaultStartTime?: string;
+  defaultEndTime?: string;
+  showChips?: boolean;
+}
+
+export function resolveUnitCapacity(u: PrtyUnitDto | SelectedUnitItem | null | undefined): number {
+  if (!u) return 5;
+  const cap = (u as { capacity?: number | null }).capacity;
+  if (typeof cap === "number" && cap > 0) return cap;
+  return 5;
+}
+
+export function resolveUnitHourlyRate(u: PrtyUnitDto | SelectedUnitItem | null | undefined): number {
+  if (!u) return 500;
+  const uRaw = u as unknown as Record<string, unknown>;
+  if (typeof uRaw.pricePerHour === "number" && (uRaw.pricePerHour as number) > 0) return uRaw.pricePerHour as number;
+  if (typeof uRaw.price_per_hour === "number" && (uRaw.price_per_hour as number) > 0) return uRaw.price_per_hour as number;
+  if (typeof u.pricePerMinute === "number" && u.pricePerMinute > 0) return Math.round(u.pricePerMinute * 60);
+  if (typeof uRaw.price_per_minute === "number" && (uRaw.price_per_minute as number) > 0) return Math.round((uRaw.price_per_minute as number) * 60);
+  return 500;
 }
 
 function unitLabel(u: PrtyUnitDto | SelectedUnitItem): string {
@@ -27,25 +57,16 @@ function unitLabel(u: PrtyUnitDto | SelectedUnitItem): string {
   return name || code || `Unit #${u.id}`;
 }
 
-const FALLBACK_MOCK_UNITS: PrtyUnitDto[] = [
-  { id: 101, name: "23-101", code: "23-101", floorDisplayName: "23rd Floor", status: "AVAILABLE" },
-  { id: 102, name: "23-102", code: "23-102", floorDisplayName: "23rd Floor", status: "AVAILABLE" },
-  { id: 103, name: "23-103", code: "23-103", floorDisplayName: "23rd Floor", status: "AVAILABLE" },
-  { id: 104, name: "23-104", code: "23-104", floorDisplayName: "23rd Floor", status: "AVAILABLE" },
-  { id: 301, name: "23-301", code: "23-301", floorDisplayName: "23rd Floor", status: "AVAILABLE" },
-  { id: 302, name: "23-302", code: "23-302", floorDisplayName: "23rd Floor", status: "AVAILABLE" },
-  { id: 303, name: "23-303", code: "23-303", floorDisplayName: "23rd Floor", status: "AVAILABLE" },
-  { id: 304, name: "23-304", code: "23-304", floorDisplayName: "23rd Floor", status: "AVAILABLE" },
-  { id: 305, name: "23-305", code: "23-305", floorDisplayName: "23rd Floor", status: "AVAILABLE" },
-  { id: 401, name: "24-101", code: "24-101", floorDisplayName: "24th Floor", status: "AVAILABLE" },
-  { id: 402, name: "24-102", code: "24-102", floorDisplayName: "24th Floor", status: "AVAILABLE" },
-];
-
 export function PrtyUnitMultiSelect({
   selectedUnits,
+  scheduleDate,
+  existingSlots = [],
   onChange,
   disabled = false,
   placeholder = "Select units...",
+  defaultStartTime = "09:00",
+  defaultEndTime = "17:00",
+  showChips = true,
 }: PrtyUnitMultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -83,7 +104,7 @@ export function PrtyUnitMultiSelect({
     };
   }, [open]);
 
-  // Fetch or filter units
+  // Fetch real units
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -99,32 +120,11 @@ export function PrtyUnitMultiSelect({
       .then((res) => {
         if (!active) return;
         const items = res?.data ?? [];
-        if (items.length > 0) {
-          setUnits(items);
-        } else {
-          // Fallback filter
-          const qLower = q.toLowerCase();
-          const matches = FALLBACK_MOCK_UNITS.filter(
-            (u) =>
-              !qLower ||
-              u.name?.toLowerCase().includes(qLower) ||
-              u.code?.toLowerCase().includes(qLower) ||
-              u.floorDisplayName?.toLowerCase().includes(qLower)
-          );
-          setUnits(matches);
-        }
+        setUnits(items);
       })
       .catch(() => {
         if (!active) return;
-        const qLower = q.toLowerCase();
-        const matches = FALLBACK_MOCK_UNITS.filter(
-          (u) =>
-            !qLower ||
-            u.name?.toLowerCase().includes(qLower) ||
-            u.code?.toLowerCase().includes(qLower) ||
-            u.floorDisplayName?.toLowerCase().includes(qLower)
-        );
-        setUnits(matches);
+        setUnits([]);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -142,13 +142,22 @@ export function PrtyUnitMultiSelect({
     if (selectedIds.has(u.id)) {
       onChange(selectedUnits.filter((item) => item.id !== u.id));
     } else {
+      const capacity = resolveUnitCapacity(u);
+      const hourly = resolveUnitHourlyRate(u);
+
       onChange([
         ...selectedUnits,
         {
           id: u.id,
           unitRef: String(u.id),
           name: u.name || `Unit #${u.id}`,
-          code: u.code,
+          code: u.code ?? undefined,
+          capacity: capacity,
+          pricePerHour: hourly,
+          pricePerMinute: u.pricePerMinute ?? undefined,
+          pricePerDay: (u.pricePerDay as number | undefined) ?? undefined,
+          startTime: defaultStartTime || "09:00",
+          endTime: defaultEndTime || "17:00",
         },
       ]);
     }
@@ -184,11 +193,11 @@ export function PrtyUnitMultiSelect({
         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
       </Button>
 
-      {/* Floating Dropdown Card (Direct DOM child to enable native, smooth mouse wheel scrolling) */}
+      {/* Floating Dropdown Card */}
       {open && (
         <div
           ref={dropdownRef}
-          className="absolute z-50 left-0 top-full mt-1.5 w-full sm:w-[380px] rounded-xl border border-border bg-popover text-popover-foreground shadow-xl animate-in fade-in-50 zoom-in-95 duration-150 overflow-hidden flex flex-col"
+          className="absolute z-50 left-0 top-full mt-1.5 w-full sm:w-[400px] rounded-xl border border-border bg-popover text-popover-foreground shadow-xl animate-in fade-in-50 zoom-in-95 duration-150 overflow-hidden flex flex-col"
         >
           {/* Search Header */}
           <div className="p-2 border-b border-border bg-muted/30">
@@ -222,7 +231,7 @@ export function PrtyUnitMultiSelect({
 
           {/* Smooth Scrollable Unit List Container */}
           <div
-            className="max-h-60 overflow-y-auto overscroll-contain p-1 divide-y divide-border/40"
+            className="max-h-64 overflow-y-auto overscroll-contain p-1.5 divide-y divide-border/40 space-y-1"
             style={{
               scrollbarWidth: "thin",
             }}
@@ -242,22 +251,53 @@ export function PrtyUnitMultiSelect({
             {!loading &&
               units.map((u) => {
                 const isSelected = u.id != null && selectedIds.has(u.id);
+                const capacity = resolveUnitCapacity(u);
+                const hourly = resolveUnitHourlyRate(u);
+
+                const avail = scheduleDate && u.id
+                  ? getUnitAvailabilitySummary(u.id, scheduleDate, existingSlots)
+                  : null;
+
                 return (
                   <div
                     key={u.id}
                     onClick={() => toggleUnit(u)}
                     className={cn(
-                      "flex items-center justify-between p-2 rounded-lg cursor-pointer text-xs transition-colors hover:bg-accent/80",
+                      "flex items-center justify-between p-2.5 rounded-lg cursor-pointer text-xs transition-colors hover:bg-accent/80 gap-2",
                       isSelected && "bg-amber-500/10 dark:bg-amber-950/30"
                     )}
                   >
-                    <div className="flex flex-col min-w-0 pr-2">
-                      <span className={cn("font-medium text-foreground", isSelected && "font-bold text-amber-900 dark:text-amber-300")}>
-                        {unitLabel(u)}
-                      </span>
-                      {u.floorDisplayName && (
-                        <span className="text-[10px] text-muted-foreground">{u.floorDisplayName}</span>
-                      )}
+                    <div className="flex flex-col min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={cn("font-medium text-foreground text-xs", isSelected && "font-bold text-amber-900 dark:text-amber-300")}>
+                          {unitLabel(u)}
+                        </span>
+                        {avail && (
+                          <span
+                            className={cn(
+                              "text-[10px] px-1.5 py-0.2 rounded font-medium",
+                              avail.status === "AVAILABLE" && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20",
+                              avail.status === "PARTIALLY_BOOKED" && "bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30",
+                              avail.status === "FULLY_BOOKED" && "bg-destructive/15 text-destructive border border-destructive/30 font-bold"
+                            )}
+                          >
+                            {avail.summaryLabel}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5 text-[10px] text-muted-foreground flex-wrap">
+                        {u.floorDisplayName && <span>{u.floorDisplayName}</span>}
+                        {u.floorDisplayName && <span>•</span>}
+                        <span className="flex items-center gap-1 font-medium text-foreground/80">
+                          <Users className="h-3 w-3 text-primary shrink-0" />
+                          <span>{capacity} persons</span>
+                        </span>
+                        <span>•</span>
+                        <span className="flex items-center gap-0.5 font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+                          <Tag className="h-3 w-3 shrink-0" />
+                          <span>THB {hourly.toLocaleString()}/hr</span>
+                        </span>
+                      </div>
                     </div>
                     <div
                       className={cn(
@@ -293,26 +333,31 @@ export function PrtyUnitMultiSelect({
       )}
 
       {/* Selected Unit Badges / Chips */}
-      {selectedUnits.length > 0 && (
+      {showChips !== false && selectedUnits.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-1">
-          {selectedUnits.map((u) => (
-            <span
-              key={u.id}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-500/30"
-            >
-              <span>{unitLabel(u)}</span>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  removeUnit(u.id);
-                }}
-                className="text-amber-700/70 hover:text-amber-900 dark:text-amber-300/70 dark:hover:text-amber-100 cursor-pointer focus:outline-none"
+          {selectedUnits.map((u) => {
+            const cap = resolveUnitCapacity(u);
+            const hourly = resolveUnitHourlyRate(u);
+            return (
+              <span
+                key={u.id}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-500/30"
               >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          ))}
+                <span>{unitLabel(u)}</span>
+                <span className="text-[10px] opacity-80 font-normal">({cap} p. • ฿{hourly}/hr)</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeUnit(u.id);
+                  }}
+                  className="text-amber-700/70 hover:text-amber-900 dark:text-amber-300/70 dark:hover:text-amber-100 cursor-pointer focus:outline-none"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            );
+          })}
         </div>
       )}
     </div>

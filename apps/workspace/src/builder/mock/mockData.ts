@@ -1,4 +1,4 @@
-export type StatCardData = { value: string | number; tone?: "bad" | "warn" };
+export type StatCardData = { value: string | number; tone?: "bad" | "warn"; format?: "currency" | "count" };
 export type BarChartData = { values: number[]; labels: string[] };
 export type LabelValueSeries = { label: string; value: number };
 export type BookingVolumeSeries = LabelValueSeries;

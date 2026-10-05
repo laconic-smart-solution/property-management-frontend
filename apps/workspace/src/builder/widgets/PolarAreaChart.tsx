@@ -21,10 +21,14 @@ const BORDER_COLORS = [
   "rgba(59, 130, 246, 1)",
 ];
 
-export default function PolarAreaChart({ label, data }: { label: string; data: DonutSlice[] }) {
-  const slices = Array.isArray(data) ? data : [];
+export default function PolarAreaChart({ label, data }: { label: string; data: DonutSlice[] | { slices?: DonutSlice[] } }) {
+  const slices = Array.isArray(data) ? data : (data?.slices ?? []);
   const backgroundColors = slices.map((slice, i) => (slice.color ? `${slice.color}77` : BG_COLORS[i % BG_COLORS.length]));
   const borderColors = slices.map((slice, i) => slice.color ?? BORDER_COLORS[i % BORDER_COLORS.length]);
+
+  // Handle value, count, or pct from backend
+  const sliceValues = slices.map((s) => Number((s as any).value ?? (s as any).count ?? s.pct ?? 0));
+  const total = sliceValues.reduce((sum, v) => sum + v, 0);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -35,7 +39,7 @@ export default function PolarAreaChart({ label, data }: { label: string; data: D
             labels: slices.map((s) => s.label),
             datasets: [
               {
-                data: slices.map((s) => s.pct),
+                data: sliceValues,
                 backgroundColor: backgroundColors,
                 borderColor: borderColors,
                 borderWidth: 1,
@@ -62,7 +66,9 @@ export default function PolarAreaChart({ label, data }: { label: string; data: D
                 callbacks: {
                   label: (item) => {
                     const slice = slices[item.dataIndex];
-                    return slice ? ` ${slice.label}: ${slice.pct}%` : "";
+                    const val = sliceValues[item.dataIndex] ?? 0;
+                    const pct = total > 0 ? Math.round((val / total) * 100) : ((slice as any)?.pct ?? 0);
+                    return slice ? ` ${slice.label}: ${val} (${pct}%)` : "";
                   },
                 },
               },

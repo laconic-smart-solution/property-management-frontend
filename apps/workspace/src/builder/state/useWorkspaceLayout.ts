@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Layout } from "react-grid-layout";
-import { CARD_VARIANTS, variantsForWidget, type CardVariantKey } from "../catalog/card-variants";
+import {
+  CARD_VARIANTS,
+  variantsForWidget,
+  type CardVariantKey,
+} from "../catalog/card-variants";
 import { ITEM_BY_TYPE } from "../catalog/itemCatalog";
+import {
+  fetchRoleWorkspaceLayout,
+  saveRoleWorkspaceLayout,
+  type SaveWorkspaceLayoutItemInput,
+} from "@workspace/shared/services/workspace-layout.service";
+import { readOrganizationIdFromCookie } from "@repo/auth-shared";
 
 export type PlacedWidget = {
   id: string;
@@ -21,39 +31,110 @@ const storageKey = (role: string) => `workspace-layout:${role}`;
 function loadSavedState(role: string): SavedWorkspaceState {
   const saved = localStorage.getItem(storageKey(role));
   if (!saved) return EMPTY_STATE;
-  const parsed = JSON.parse(saved) as Partial<SavedWorkspaceState>;
-  return { widgets: parsed.widgets ?? [], layout: parsed.layout ?? [] };
+  try {
+    const parsed = JSON.parse(saved) as Partial<SavedWorkspaceState>;
+    return { widgets: parsed.widgets ?? [], layout: parsed.layout ?? [] };
+  } catch {
+    return EMPTY_STATE;
+  }
 }
 
-/** Read-only access to a role's saved builder layout — used by /dashboard
- * to render what was built, without pulling in the editing API. */
+/** Read-only access to a role's saved builder layout */
 export function loadSavedWorkspaceLayout(role: string): SavedWorkspaceState {
   return loadSavedState(role);
 }
 
-// Edits (drag, drop, resize, remove) only touch local state — nothing hits
-// localStorage until `save()` is called explicitly, mirroring how this will
-// work once a real API backs it (PUT the whole layout on Save, not on every
-// drag frame). `isDirty` compares the working state against the last saved
-// snapshot so the Save button can reflect whether there's anything to save.
-export function useWorkspaceLayout(role: string) {
+export function useWorkspaceLayout(role: string, roleId?: number | null) {
   const [widgets, setWidgets] = useState<PlacedWidget[]>([]);
   const [layout, setLayout] = useState<Layout[]>([]);
-  const [savedSnapshot, setSavedSnapshot] = useState<SavedWorkspaceState>(EMPTY_STATE);
+  const [savedSnapshot, setSavedSnapshot] =
+    useState<SavedWorkspaceState>(EMPTY_STATE);
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    const state = loadSavedState(role);
-    setWidgets(state.widgets);
-    setLayout(state.layout);
-    setSavedSnapshot(state);
-  }, [role]);
+    let cancelled = false;
+
+    async function load() {
+      setIsLoading(true);
+      const localState = loadSavedState(role);
+
+      if (roleId) {
+        try {
+          const orgRaw = readOrganizationIdFromCookie();
+          const orgId = orgRaw && !Number.isNaN(Number(orgRaw)) ? Number(orgRaw) : null;
+          const backendItems = await fetchRoleWorkspaceLayout(roleId, orgId);
+
+          if (!cancelled) {
+            if (backendItems.length > 0) {
+              const apiWidgets: PlacedWidget[] = backendItems.map((item) => {
+                const uniqueId = item.id ? `${item.widgetKey}-${item.id}` : item.widgetKey;
+                return {
+                  id: uniqueId,
+                  itemType: item.widgetKey,
+                  variant: (item.variant as CardVariantKey) || "medium",
+                };
+              });
+
+              const apiLayout: Layout[] = backendItems.map((item) => {
+                const uniqueId = item.id ? `${item.widgetKey}-${item.id}` : item.widgetKey;
+                return {
+                  i: uniqueId,
+                  x: item.xAxis,
+                  y: item.yAxis,
+                  w: item.width,
+                  h: item.height,
+                };
+              });
+
+              const state: SavedWorkspaceState = {
+                widgets: apiWidgets,
+                layout: apiLayout,
+              };
+              setWidgets(apiWidgets);
+              setLayout(apiLayout);
+              setSavedSnapshot(state);
+              localStorage.setItem(storageKey(role), JSON.stringify(state));
+              setIsLoading(false);
+              return;
+            } else {
+              // Backend returned 0 saved items for this role
+              setWidgets([]);
+              setLayout([]);
+              setSavedSnapshot(EMPTY_STATE);
+              localStorage.removeItem(storageKey(role));
+              setIsLoading(false);
+              return;
+            }
+          }
+        } catch (err) {
+          console.warn("Failed to load layout from backend, using local state", err);
+        }
+      }
+
+      if (!cancelled) {
+        setWidgets(localState.widgets);
+        setLayout(localState.layout);
+        setSavedSnapshot(localState);
+        setIsLoading(false);
+      }
+    }
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [role, roleId]);
 
   const addWidget = (itemType: string, position: Layout) => {
     const id = crypto.randomUUID();
     const catalogItem = ITEM_BY_TYPE[itemType];
     const { defaultVariant } = variantsForWidget(catalogItem?.widget);
     setWidgets((prev) => [...prev, { id, itemType, variant: defaultVariant }]);
-    setLayout((prev) => [...prev, { i: id, x: position.x, y: position.y, w: position.w, h: position.h }]);
+    setLayout((prev) => [
+      ...prev,
+      { i: id, x: position.x, y: position.y, w: position.w, h: position.h },
+    ]);
   };
 
   const removeWidget = (id: string) => {
@@ -70,15 +151,12 @@ export function useWorkspaceLayout(role: string) {
     setLayout(nextLayout);
   };
 
-  /**
-   * Resize a placed widget to a different variant — both width AND height
-   * change together as one fixed shape per variant (see CARD_VARIANTS),
-   * keeping it in-bounds horizontally.
-   */
   const setVariant = (id: string, variant: CardVariantKey, cols: number) => {
     const size = CARD_VARIANTS[variant];
     if (!size) return;
-    setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, variant } : w)));
+    setWidgets((prev) =>
+      prev.map((w) => (w.id === id ? { ...w, variant } : w)),
+    );
     setLayout((prev) =>
       prev.map((l) => {
         if (l.i !== id) return l;
@@ -88,16 +166,53 @@ export function useWorkspaceLayout(role: string) {
     );
   };
 
-  const save = useCallback(() => {
+  const save = useCallback(async () => {
     const next: SavedWorkspaceState = { widgets, layout };
     localStorage.setItem(storageKey(role), JSON.stringify(next));
     setSavedSnapshot(next);
-  }, [role, widgets, layout]);
+
+    if (roleId) {
+      try {
+        const orgRaw = readOrganizationIdFromCookie();
+        const orgId = orgRaw && !Number.isNaN(Number(orgRaw)) ? Number(orgRaw) : null;
+
+        const itemsToSave: SaveWorkspaceLayoutItemInput[] = widgets.map((w) => {
+          const l = layout.find((item) => item.i === w.id);
+          return {
+            widgetKey: w.itemType,
+            xAxis: l?.x ?? 0,
+            yAxis: l?.y ?? 0,
+            width: l?.w,
+            height: l?.h,
+            variant: w.variant,
+          };
+        });
+
+        const savedItems = await saveRoleWorkspaceLayout(roleId, itemsToSave, orgId);
+        return savedItems;
+      } catch (err) {
+        console.error("Failed to save layout to backend database:", err);
+        throw err;
+      }
+    }
+  }, [role, roleId, widgets, layout]);
 
   const isDirty = useMemo(
-    () => JSON.stringify({ widgets, layout }) !== JSON.stringify(savedSnapshot),
+    () =>
+      JSON.stringify({ widgets, layout }) !== JSON.stringify(savedSnapshot),
     [widgets, layout, savedSnapshot],
   );
 
-  return { widgets, layout, addWidget, removeWidget, removeAll, updateLayout, setVariant, save, isDirty };
+  return {
+    widgets,
+    layout,
+    addWidget,
+    removeWidget,
+    removeAll,
+    updateLayout,
+    setVariant,
+    save,
+    isDirty,
+    isLoading,
+  };
 }

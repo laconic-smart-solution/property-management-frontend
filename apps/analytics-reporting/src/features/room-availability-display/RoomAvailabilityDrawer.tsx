@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  bookingService,
   CustomerBookingFormDialog,
-  type CustomerBooking,
 } from "@repo/booking-reservation";
+import { lilyContractClient } from "../../shared/api/lily-contract-client";
 import {
   Button,
   Dialog,
@@ -35,10 +34,6 @@ import {
 } from "lucide-react";
 import type { FloorPlanRoom } from "./floor-plan-rooms";
 import {
-  getMockBookedRoomScenario,
-  type MockBookedScenario,
-} from "./room-availability-booked-mock";
-import {
   toIsoDate,
   unitDisplayName,
   computeDailyScheduleTimeline,
@@ -51,6 +46,7 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   unit: FloorPlanRoom | null;
   planDate: string;
+  onSuccess?: () => void;
 };
 
 function money(amount: number | null | undefined, currency = "THB") {
@@ -96,15 +92,53 @@ function formatShortDate(iso: string) {
   });
 }
 
-export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate }: Props) {
+export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onSuccess }: Props) {
   const plan = parseIso(planDate);
   const [year, setYear] = useState(plan.year);
   const [month, setMonth] = useState(plan.month);
   const [selectedDay, setSelectedDay] = useState(plan.day);
-  const [apiBookings, setApiBookings] = useState<CustomerBooking[]>([]);
+  type PropertyBookingSchedule = {
+    id: number;
+    unitId: number;
+    unitName?: string;
+    unitCode?: string;
+    scheduleDate?: string;
+    startTime?: string;
+    endTime?: string;
+    isFullDay?: boolean;
+    priceThb?: number;
+    status?: string;
+  };
+
+  type PropertyBookingItem = {
+    id: number;
+    customerName?: string;
+    customerEmail?: string;
+    bookingType: "BOOKING_CONTRACT" | "RENTAL_CONTRACT" | "HOLDING_DEPOSIT";
+    bookingReference?: string;
+    status?: string;
+    startDate?: string;
+    endDate?: string;
+    totalAmountThb?: number;
+    grandTotalThb?: number;
+    unitId?: number;
+    schedules?: PropertyBookingSchedule[];
+  };
+
+  const [allBookings, setAllBookings] = useState<PropertyBookingItem[]>([]);
   const [createBookingOpen, setCreateBookingOpen] = useState(false);
   const [rentNowOpen, setRentNowOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const handleBookingChanged = () => {
+      setRefreshKey((k) => k + 1);
+    };
+    window.addEventListener("property-booking-changed", handleBookingChanged);
+    return () => {
+      window.removeEventListener("property-booking-changed", handleBookingChanged);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open || !unit) return;
@@ -116,88 +150,95 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate }: P
 
   const selectedIso = toIsoDate(year, month, selectedDay);
 
-  const mockScenario: MockBookedScenario = useMemo(
-    () => getMockBookedRoomScenario(unit, year, month, selectedDay),
-    [unit, year, month, selectedDay],
-  );
-
   useEffect(() => {
     if (!open || unit?.unitId == null) {
-      setApiBookings([]);
+      setAllBookings([]);
       return;
     }
     let active = true;
-    void bookingService
-      .pageCustomerBookings({
-        pageNumber: 1,
-        pageSize: 50,
-        sortBy: "id",
-        sortOrder: "DESC",
-        filter: { prtyUnitId: unit.unitId },
-      })
-      .then((page) => {
+    const monthStart = toIsoDate(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    const monthEnd = toIsoDate(year, month, lastDay);
+
+    const params = new URLSearchParams();
+    params.set("from", monthStart);
+    params.set("to", monthEnd);
+
+    void lilyContractClient
+      .get<{ data?: PropertyBookingItem[] }>(`/property-bookings?${params.toString()}`)
+      .then((res) => {
         if (!active) return;
-        setApiBookings(page.data);
+        setAllBookings(res.data?.data || []);
       })
       .catch(() => {
         if (!active) return;
-        setApiBookings([]);
+        setAllBookings([]);
       });
     return () => {
       active = false;
     };
-  }, [open, unit?.unitId, unit, refreshKey]);
+  }, [open, unit?.unitId, year, month, refreshKey]);
 
-  const effectiveBookings = useMemo(() => {
-    if (mockScenario.bookings.length > 0) {
-      if (apiBookings.length === 0) return mockScenario.bookings;
-      const combined = [...mockScenario.bookings];
-      const dates = new Set(combined.map((b) => b.booking_date?.slice(0, 10)));
-      for (const b of apiBookings) {
-        const d = b.booking_date?.slice(0, 10);
-        if (d && !dates.has(d)) {
-          combined.push(b);
+  const matchingSlots = useMemo(() => {
+    if (!unit?.unitId) return [];
+    const slots: Array<{
+      id: string;
+      booking_reference: string;
+      customer_name?: string;
+      customer_email?: string;
+      total_price?: number;
+      status?: string;
+      timeSlot?: string;
+      isPaymentPending: boolean;
+    }> = [];
+
+    for (const b of allBookings) {
+      if (b.status === "CANCELLED") continue;
+      if (b.bookingType === "BOOKING_CONTRACT" && b.schedules) {
+        for (const s of b.schedules) {
+          if (
+            s.unitId === unit.unitId &&
+            s.scheduleDate?.slice(0, 10) === selectedIso &&
+            s.status !== "CANCELLED"
+          ) {
+            const timeSlot =
+              s.startTime && s.endTime
+                ? `${s.startTime.slice(0, 5)} - ${s.endTime.slice(0, 5)}`
+                : s.isFullDay
+                  ? "Full Day"
+                  : "09:00 - 17:00";
+
+            slots.push({
+              id: String(s.id || b.id),
+              booking_reference: b.bookingReference || `PB-${b.id}`,
+              customer_name: b.customerName,
+              customer_email: b.customerEmail,
+              total_price: s.priceThb ?? b.grandTotalThb ?? b.totalAmountThb,
+              status: b.status || s.status,
+              timeSlot,
+              isPaymentPending: b.status === "DRAFT",
+            });
+          }
         }
       }
-      return combined;
     }
-    return apiBookings;
-  }, [apiBookings, mockScenario.bookings]);
+    return slots;
+  }, [allBookings, unit?.unitId, selectedIso]);
 
-  const dayBookings = useMemo(
-    () => effectiveBookings.filter((row) => row.booking_date?.slice(0, 10) === selectedIso),
-    [effectiveBookings, selectedIso],
-  );
-
-  const isOccupied = unit?.status === "OCCUPIED" || mockScenario.isOccupied;
+  const isOccupied = unit?.status === "OCCUPIED";
   const isMaintenance = unit?.status === "MAINTENANCE";
-  const isBookedOnDate = dayBookings.length > 0;
-  const isPaymentPending = mockScenario.isPaymentPending;
-  const usersList = mockScenario.selectedDateUsers ?? [];
+  const isBookedOnDate = matchingSlots.length > 0;
+  const isPaymentPending = matchingSlots.some((b) => b.isPaymentPending);
 
   const timelineSlots = useMemo(() => {
     if (isOccupied || isMaintenance || !unit) return [];
-    if (dayBookings.length === 0) return [];
     return computeDailyScheduleTimeline(
-      usersList.length > 0
-        ? usersList.map((u) => ({
-            id: u.bookingId,
-            booking_reference: u.bookingRef,
-            customer_name: u.name,
-            company: u.company,
-            customer_email: u.email,
-            phone: u.phone,
-            total_price: u.totalPrice,
-            status: u.status,
-            timeSlot: u.timeSlot,
-            isPaymentPending: u.isPaymentPending,
-            qrHoldRemaining: u.qrHoldRemaining,
-          }))
-        : dayBookings,
+      matchingSlots,
       9,
       23,
+      unit.pricePerHour || 500,
     );
-  }, [isOccupied, isMaintenance, unit, usersList, dayBookings]);
+  }, [isOccupied, isMaintenance, unit, matchingSlots]);
 
   if (!unit) return null;
 
@@ -268,55 +309,25 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate }: P
 
           {/* Dialog Body (Compact, non-duplicated, structured layout) */}
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6">
-            {/* 1. SINGLE COMPACT SCHEDULE & USER ROSTER (Table/Row List) */}
+              {/* 1. SINGLE COMPACT SCHEDULE & USER ROSTER (Table/Row List) */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Clock className="size-4 text-primary" />
                   <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    {isMaintenance
-                      ? "Maintenance & Work Order Dispatch"
-                      : isOccupied
-                        ? "Active Tenancy & Occupancy Schedule"
-                        : `Daily Booking Schedule & Timeline (9:00 - 23:00)`}
+                    {isOccupied
+                      ? "Active Tenancy & Occupancy Schedule"
+                      : `Daily Booking Schedule & Timeline (9:00 - 23:00)`}
                   </h3>
                 </div>
-                {timelineSlots.length > 0 && !isOccupied && !isMaintenance && (
+                {timelineSlots.length > 0 && !isOccupied && (
                   <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
                     {timelineSlots.filter((s) => s.type === "BOOKED").length} Booked · {timelineSlots.filter((s) => s.type === "FREE").length} Available
                   </span>
                 )}
               </div>
 
-              {isMaintenance ? (
-                /* Compact Maintenance Row */
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-rose-500/20 text-rose-700 dark:text-rose-400">
-                        <Wrench className="size-5" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <p className="font-bold text-sm text-foreground">
-                            Work Order #WO-2026-0941 · HVAC Overhaul & Recertification
-                          </p>
-                          <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-800 dark:text-rose-300">
-                            Out of Service
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          Lead Engineer: <strong className="text-foreground">{mockScenario.user.name}</strong> · {mockScenario.user.company} ({mockScenario.user.phone})
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right sm:shrink-0 text-xs">
-                      <p className="font-semibold text-rose-700 dark:text-rose-400">Est. Completion: Sep 30, 2026</p>
-                      <p className="text-[11px] text-muted-foreground">Bookings disabled</p>
-                    </div>
-                  </div>
-                </div>
-              ) : isOccupied ? (
+              {isOccupied ? (
                 /* Compact Dedicated Tenancy Row */
                 <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -327,23 +338,23 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate }: P
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="font-bold text-sm text-foreground">
-                            {mockScenario.user.company}
+                            Active Rental Tenancy
                           </p>
                           <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800 dark:text-indigo-300">
-                            24-Month Corporate Tenancy
+                            Active Lease Contract
                           </span>
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          Primary Tenant: <strong className="text-foreground">{mockScenario.user.name}</strong> ({mockScenario.user.email} · {mockScenario.user.phone})
+                          Unit: <strong className="text-foreground">{unit.code || unit.name}</strong> · Dedicated 24/7 Access
                         </p>
                       </div>
                     </div>
                     <div className="text-right sm:shrink-0 text-xs">
                       <p className="font-mono font-bold text-sm text-foreground">
-                        {money(unit.pricePerMonth ?? 45000)} / mo
+                        {unit.pricePerMonth != null ? `${money(unit.pricePerMonth)} / mo` : "Active Contract"}
                       </p>
                       <p className="text-[11px] text-indigo-700 dark:text-indigo-400 font-medium">
-                        Dedicated 24/7 Access
+                        Rented & Occupied
                       </p>
                     </div>
                   </div>
@@ -538,38 +549,50 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate }: P
                 <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Room Specifications & Rates
                 </h3>
-                <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="grid grid-cols-4 gap-2 text-center">
                   <div className="rounded-lg bg-muted/40 p-2">
                     <p className="text-[10px] text-muted-foreground">Capacity</p>
                     <p className="text-xs font-bold text-foreground mt-0.5">
-                      {isMaintenance ? "0" : unit.capacity != null ? `${unit.capacity} Persons` : isOccupied ? "12 Desks" : "6 Persons"}
+                      {isMaintenance ? "0" : unit.capacity != null ? `${unit.capacity} Persons` : "—"}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-muted/40 p-2">
+                    <p className="text-[10px] text-muted-foreground">Area</p>
+                    <p className="text-xs font-bold text-foreground mt-0.5">
+                      {unit.totalAreaSqm != null ? `${unit.totalAreaSqm} sqm` : "—"}
                     </p>
                   </div>
                   <div className="rounded-lg bg-muted/40 p-2">
                     <p className="text-[10px] text-muted-foreground">Bookable</p>
                     <p className="text-xs font-bold text-foreground mt-0.5">
-                      {isMaintenance ? "No" : isOccupied ? "Dedicated" : unit.bookable ? "Yes" : "No"}
+                      {isMaintenance ? "No" : unit.bookable ? "Yes" : "No"}
                     </p>
                   </div>
                   <div className="rounded-lg bg-muted/40 p-2">
                     <p className="text-[10px] text-muted-foreground">Rentable</p>
                     <p className="text-xs font-bold text-foreground mt-0.5">
-                      {isMaintenance ? "No" : isOccupied ? "Leased" : unit.rentable ? "Yes" : "No"}
+                      {isMaintenance ? "No" : unit.rentable ? "Yes" : "No"}
                     </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border/60 text-xs">
+                <div className="grid grid-cols-3 gap-2 pt-1 border-t border-border/60 text-xs">
                   <div>
-                    <span className="text-muted-foreground text-[11px]">Monthly Lease Rate: </span>
-                    <span className="font-bold text-foreground">
-                      {isMaintenance ? "—" : money(unit.pricePerMonth ?? mockScenario.contract.monthlyRent)}
+                    <span className="text-muted-foreground text-[11px] block">Hourly Rate:</span>
+                    <span className="font-bold text-foreground text-xs">
+                      {isMaintenance ? "—" : `${money(unit.pricePerHour || 500)} / hr`}
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground text-[11px]">Daily Rate: </span>
-                    <span className="font-bold text-foreground">
-                      {isMaintenance ? "—" : money(4500)}
+                    <span className="text-muted-foreground text-[11px] block">Daily Rate:</span>
+                    <span className="font-bold text-foreground text-xs">
+                      {isMaintenance ? "—" : unit.pricePerDay != null ? `${money(unit.pricePerDay)} / day` : "—"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground text-[11px] block">Monthly Lease Rate:</span>
+                    <span className="font-bold text-foreground text-xs">
+                      {isMaintenance ? "—" : unit.pricePerMonth != null ? `${money(unit.pricePerMonth)} / mo` : "—"}
                     </span>
                   </div>
                 </div>
@@ -584,7 +607,19 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate }: P
                   </h3>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  {mockScenario.amenities.map((item) => (
+                  {(unit.bookable ? [
+                    "High-Speed Fiber WiFi (1 Gbps)",
+                    "4K UHD Smart Display [75-inch]",
+                    "Integrated Video Conferencing",
+                    "Magnetic Glass Whiteboard",
+                    "Ergonomic Task Chairs",
+                    "Complimentary Espresso & Tea"
+                  ] : [
+                    "Individual Climate Control",
+                    "RFID Keycard & Digital Lock",
+                    "High-Speed Fiber Internet",
+                    "Daily Housekeeping Included"
+                  ]).map((item) => (
                     <div key={item} className="flex items-center gap-1.5 text-xs text-foreground/90">
                       <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
                       <span className="truncate">{item}</span>
@@ -594,58 +629,41 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate }: P
               </div>
             </div>
 
-            {/* 3. AGREEMENT TERMS & ATTACHMENTS (Compact Overview) */}
+            {/* 3. AGREEMENT TERMS & ATTACHMENTS */}
             <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-xs">
               <div className="flex items-center justify-between border-b border-border/60 pb-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   {isMaintenance ? "Work Order & Safety Protocol" : "Agreement & Tenancy Framework"}
                 </h3>
                 <span className="font-mono text-xs font-semibold text-foreground">
-                  {mockScenario.contract.contractNumber}
+                  {isOccupied ? "CTR-COMMERCIAL-TENANCY" : "OPEN / AVAILABLE"}
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div>
-                  <p className="text-[10px] text-muted-foreground">Term / Duration</p>
-                  <p className="font-semibold text-foreground mt-0.5">
-                    {mockScenario.contract.termMonths} Months
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-muted-foreground">Validity Period</p>
-                  <p className="font-semibold text-foreground mt-0.5">
-                    {mockScenario.contract.startDate} – {mockScenario.contract.endDate}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-muted-foreground">Deposit Escrow</p>
-                  <p className="font-semibold text-foreground mt-0.5 truncate">
-                    {mockScenario.contract.depositStatus}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] text-muted-foreground">Payment Frequency</p>
-                  <p className="font-semibold text-foreground mt-0.5 truncate">
-                    {mockScenario.contract.billingFrequency}
-                  </p>
-                </div>
-              </div>
-
-              {/* Attached Documents */}
-              <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border/60">
-                <span className="text-[11px] text-muted-foreground font-medium mr-1">Documents:</span>
-                {mockScenario.contract.documents.slice(0, 3).map((doc) => (
-                  <div
-                    key={doc.name}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-muted/30 px-2 py-1 text-[11px] text-foreground"
-                  >
-                    <FileText className="size-3 text-primary" />
-                    <span className="max-w-[160px] truncate font-medium">{doc.name}</span>
-                    <span className="text-[10px] text-muted-foreground">({doc.size})</span>
+              {isOccupied ? (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <p className="text-[10px] text-muted-foreground">Term / Duration</p>
+                    <p className="font-semibold text-foreground mt-0.5">12 Months</p>
                   </div>
-                ))}
-              </div>
+                  <div>
+                    <p className="text-[10px] text-muted-foreground">Status</p>
+                    <p className="font-semibold text-foreground mt-0.5">Active Tenancy</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-muted-foreground">Deposit Escrow</p>
+                    <p className="font-semibold text-foreground mt-0.5">2 Months Security Deposit</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-muted-foreground">Billing Frequency</p>
+                    <p className="font-semibold text-foreground mt-0.5">Monthly in Advance</p>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  No active commercial tenancy lease. This unit is vacant and available for immediate short-term hourly booking or long-term lease contract.
+                </p>
+              )}
             </div>
           </div>
 
@@ -657,7 +675,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate }: P
                 : isOccupied
                   ? "ℹ️ Unit is occupied under long-term commercial tenancy."
                   : isBookedOnDate
-                    ? `● ${usersList.length} reservation(s) scheduled for this room.`
+                    ? `● ${matchingSlots.length} reservation(s) scheduled for this room on ${selectedIso}.`
                     : "✓ Unit is open and available for instant booking & rental."}
             </p>
             <div className="flex items-center gap-2">
@@ -705,12 +723,15 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate }: P
                 unitId: unit.unitId ?? (unit as any).id,
                 name: unit.name,
                 code: unit.code,
+                pricePerHour: unit.pricePerHour,
+                pricePerDay: unit.pricePerDay,
               }
             : null
         }
         initialDate={planDate}
         onSuccess={() => {
           setRefreshKey((k) => k + 1);
+          onSuccess?.();
         }}
       />
 
@@ -722,6 +743,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate }: P
         initialDate={selectedIso}
         onSuccess={() => {
           setRefreshKey((k) => k + 1);
+          onSuccess?.();
         }}
       />
     </>

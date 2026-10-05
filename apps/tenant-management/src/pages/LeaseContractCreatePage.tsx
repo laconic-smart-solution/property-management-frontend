@@ -836,18 +836,20 @@ export function LeaseContractCreatePage() {
                 </select>
               </Field>
             </div>
-            <Field label="Payment due day (1-31)">
+            <Field label="Payment due day (1-28)">
               <Input
                 type="number"
                 min={1}
-                max={31}
+                max={28}
                 value={form.rent.paymentDueDay}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  const clamped = !val || val < 1 ? 1 : val > 28 ? 28 : val;
                   update("rent", {
                     ...form.rent,
-                    paymentDueDay: Number(e.target.value) || 1,
-                  })
-                }
+                    paymentDueDay: clamped,
+                  });
+                }}
                 placeholder="Payment due day"
               />
             </Field>

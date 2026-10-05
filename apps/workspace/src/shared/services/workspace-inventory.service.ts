@@ -1,27 +1,35 @@
-import {
-  getMockInventoryCards,
-  getMockInventoryCharts,
-} from "@workspace/shared/services/workspace-inventory.mock";
 import type { WorkspaceDateRange } from "@workspace/shared/lib/workspace-date-range";
 import type {
   WorkspaceCard,
   WorkspaceChart,
 } from "@workspace/shared/types/workspace-api.types";
-
-// NOTE: backend hasn't built the inventory dashboard endpoints yet, so these
-// serve mock data. Cards and charts both honor `from`/`to`. Once the endpoints
-// exist, swap each body below for a real client call.
+import { fetchWidgetsCards } from "./widgets-cards.service";
 
 export async function getInventoryCards(range: WorkspaceDateRange): Promise<WorkspaceCard[]> {
-  // const res = await workspaceClient.get<WorkspaceApiResponse<WorkspaceCard[]>>("/inventory/cards", {
-  //   params: { from: range.from, to: range.to },
-  // });
-  return getMockInventoryCards(range);
+  try {
+    const rawCards = await fetchWidgetsCards({
+      from: range.from,
+      to: range.to,
+    });
+    if (rawCards && rawCards.length > 0) {
+      return rawCards
+        .filter((rc) => rc.permission.includes("property"))
+        .map((rc) => ({
+          permission: {
+            code: rc.permission,
+            name: rc.name,
+          },
+          count: typeof rc.data?.value === "number" ? rc.data.value : Number(rc.data?.value) || 0,
+          format: "count",
+          scope: "live",
+        }));
+    }
+  } catch (err) {
+    console.warn("Failed to load inventory cards from /api/v1/widgets/cards:", err);
+  }
+  return [];
 }
 
-export async function getInventoryCharts(range: WorkspaceDateRange): Promise<WorkspaceChart[]> {
-  // const res = await workspaceClient.get<WorkspaceApiResponse<WorkspaceChart[]>>("/inventory/charts", {
-  //   params: { from: range.from, to: range.to },
-  // });
-  return getMockInventoryCharts(range);
+export async function getInventoryCharts(_range: WorkspaceDateRange): Promise<WorkspaceChart[]> {
+  return [];
 }

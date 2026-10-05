@@ -125,12 +125,22 @@ export function computeDailyScheduleTimeline(
   closeHour: number = 23,
   hourlyRate: number = 500,
 ): DailyScheduleSlot[] {
-  if (!bookings || bookings.length === 0) {
-    return [];
-  }
-
   const openMin = openHour * 60;
   const closeMin = closeHour * 60;
+
+  if (!bookings || bookings.length === 0) {
+    const dur = closeHour - openHour;
+    return [
+      {
+        type: "FREE",
+        startMinutes: openMin,
+        endMinutes: closeMin,
+        timeSlotFormatted: `${formatMinutesToTime(openMin)} - ${formatMinutesToTime(closeMin)}`,
+        durationLabel: `${dur} hrs`,
+        estimatedRate: Math.round(dur * hourlyRate),
+      },
+    ];
+  }
 
   type ParsedBooking = {
     start: number;

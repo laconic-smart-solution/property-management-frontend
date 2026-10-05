@@ -8,7 +8,7 @@ import {
   RequirePermission,
   usePermissionAuthorization,
 } from "@repo/admin-access";
-import { usePagination } from "@repo/hooks";
+import { useDebounce, usePagination } from "@repo/hooks";
 import { Button, ConfirmAlertModal, EmptyState, Input, showToast, TableSkeletonRows } from "@repo/ui";
 import { useQueries } from "@tanstack/react-query";
 import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
@@ -37,7 +37,7 @@ import {
  * filters/paginates it client-side instead of trusting server paging.
  */
 const STATUS_FILTER_FETCH_SIZE = 500;
-type LifecycleFilter = "ALL" | "ACTIVE" | "EXPIRING_SOON";
+type LifecycleFilter = "ALL" | "ACTIVE" | "UPCOMING" | "EXPIRING_SOON" | "EXPIRED";
 
 const thbFormat = new Intl.NumberFormat("en-TH", {
   style: "currency",
@@ -100,54 +100,105 @@ export function RentalContractsListPage() {
   });
 
   const [customerUserIdFilter, setCustomerUserIdFilter] = useState("");
+  const [customerNameFilter, setCustomerNameFilter] = useState("");
+  const [entityTypeFilter, setEntityTypeFilter] = useState<string>("ALL");
+  const [entityIdFilter, setEntityIdFilter] = useState("");
+  const [startDateFromFilter, setStartDateFromFilter] = useState("");
+  const [startDateToFilter, setStartDateToFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<LifecycleFilter>("ALL");
   const [pendingDeleteRow, setPendingDeleteRow] = useState<RentalContractDto | null>(null);
 
-  const filter = useMemo(() => {
-    const t = customerUserIdFilter.trim();
-    if (!/^\d+$/.test(t)) return {};
-    const id = Number(t);
-    if (!Number.isFinite(id) || id < 1) return {};
-    return { customerUserId: id };
-  }, [customerUserIdFilter]);
+  // Debounce text inputs for smooth reactive filtering as user types
+  const debouncedCustomerUserId = useDebounce(customerUserIdFilter, 250);
+  const debouncedCustomerName = useDebounce(customerNameFilter, 250);
+  const debouncedEntityId = useDebounce(entityIdFilter, 250);
 
-  const isStatusFiltering = statusFilter !== "ALL";
+  const filter = useMemo(() => {
+    const f: Record<string, any> = {};
+
+    const cid = debouncedCustomerUserId.trim();
+    if (/^\d+$/.test(cid)) {
+      const id = Number(cid);
+      if (Number.isFinite(id) && id > 0) f.customerUserId = id;
+    }
+
+    const cname = debouncedCustomerName.trim();
+    if (cname) {
+      f.customerName = cname;
+    }
+
+    if (entityTypeFilter !== "ALL") {
+      f.entityType = entityTypeFilter;
+    }
+
+    const eid = debouncedEntityId.trim();
+    if (/^\d+$/.test(eid)) {
+      const id = Number(eid);
+      if (Number.isFinite(id) && id > 0) f.entityId = id;
+    }
+
+    if (startDateFromFilter) {
+      f.startDateFrom = startDateFromFilter;
+    }
+    if (startDateToFilter) {
+      f.startDateTo = startDateToFilter;
+    }
+
+    if (statusFilter !== "ALL") {
+      f.status = statusFilter;
+    }
+
+    return f;
+  }, [
+    debouncedCustomerUserId,
+    debouncedCustomerName,
+    entityTypeFilter,
+    debouncedEntityId,
+    startDateFromFilter,
+    startDateToFilter,
+    statusFilter,
+  ]);
+
+  const hasActiveFilters =
+    Boolean(customerUserIdFilter.trim()) ||
+    Boolean(customerNameFilter.trim()) ||
+    entityTypeFilter !== "ALL" ||
+    Boolean(entityIdFilter.trim()) ||
+    Boolean(startDateFromFilter) ||
+    Boolean(startDateToFilter) ||
+    statusFilter !== "ALL";
+
+  const clearAllFilters = () => {
+    setCustomerUserIdFilter("");
+    setCustomerNameFilter("");
+    setEntityTypeFilter("ALL");
+    setEntityIdFilter("");
+    setStartDateFromFilter("");
+    setStartDateToFilter("");
+    setStatusFilter("ALL");
+    setPage(1);
+  };
 
   const pageRequest = useMemo(
     () => ({
-      pageNumber: isStatusFiltering ? 1 : page,
-      pageSize: isStatusFiltering ? STATUS_FILTER_FETCH_SIZE : pageSize,
+      pageNumber: page,
+      pageSize: pageSize,
       sortBy: "updatedAt",
       sortOrder: "DESC" as const,
       filter,
     }),
-    [isStatusFiltering, page, pageSize, filter],
+    [page, pageSize, filter],
   );
 
   const apis = useMemo(() => createRentalContractApis(), []);
   const listQ = useRentalContractsPageableQuery(apis, pageRequest);
   const deleteMut = useDeleteRentalContractMutation(apis);
 
-  const rows = listQ.data?.items ?? [];
+  const displayRows = listQ.data?.items ?? [];
   const meta = listQ.data?.meta;
 
-  const statusFilteredRows = useMemo(() => {
-    if (!isStatusFiltering) return rows;
-    return rows.filter((r) => {
-      const status = rentalContractLifecycleStatus(r);
-      return statusFilter === "ACTIVE" ? status === "active" : status === "expiring_soon";
-    });
-  }, [rows, isStatusFiltering, statusFilter]);
-
-  const totalPages = isStatusFiltering
-    ? Math.max(1, Math.ceil(statusFilteredRows.length / pageSize))
-    : Math.max(1, Number(meta?.totalPages ?? 1));
-  const totalCount = isStatusFiltering
-    ? statusFilteredRows.length
-    : Number(meta?.totalElements ?? rows.length);
-  const displayRows = isStatusFiltering
-    ? statusFilteredRows.slice((page - 1) * pageSize, page * pageSize)
-    : rows;
+  const totalPages = Math.max(1, Number(meta?.totalPages ?? 1));
+  const totalCount = Number(meta?.totalElements ?? displayRows.length);
   const listReady = listQ.isSuccess && displayRows.length > 0;
 
   const customerIds = useMemo(() => {
@@ -180,7 +231,7 @@ export function RentalContractsListPage() {
   }, [customerIds, userQueries]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
         title="Rental contracts"
         description="Rental service contracts from Lily (POST /rental-contracts/pageable)."
@@ -198,52 +249,167 @@ export function RentalContractsListPage() {
         }
       />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
-        <div className="relative max-w-xs flex-1">
-          <label htmlFor="rs-customer-filter" className="mb-1 block text-sm text-muted-foreground">
-            Filter by customer user id
-          </label>
-          <Input
-            id="rs-customer-filter"
-            value={customerUserIdFilter}
-            onChange={(e) => {
-              setCustomerUserIdFilter(e.target.value);
-              setPage(1);
-            }}
-            placeholder="e.g. 42"
-            inputMode="numeric"
-            className="font-mono"
-          />
+      {/* Comprehensive Filter Toolbar */}
+      <div className="rounded-xl border border-stone-200/80 bg-white p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+            Filter Contracts
+          </span>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="text-xs font-medium text-amber-600 hover:text-amber-700 hover:underline"
+            >
+              Reset all filters
+            </button>
+          )}
         </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="rs-status-filter" className="mb-1 block text-sm text-muted-foreground">
-            Status
-          </label>
-          <select
-            id="rs-status-filter"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as LifecycleFilter);
-              setPage(1);
-            }}
-            className="h-9 w-full rounded-md border border-stone-200 bg-white px-3 text-sm sm:w-[160px]"
-          >
-            <option value="ALL">All statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="EXPIRING_SOON">Expiring soon</option>
-          </select>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 items-end">
+          {/* 1. Customer User ID */}
+          <div>
+            <label htmlFor="rs-customer-id-filter" className="mb-1 block text-xs font-medium text-stone-600">
+              Customer ID
+            </label>
+            <Input
+              id="rs-customer-id-filter"
+              value={customerUserIdFilter}
+              onChange={(e) => {
+                setCustomerUserIdFilter(e.target.value);
+                setPage(1);
+              }}
+              placeholder="e.g. 64"
+              inputMode="numeric"
+              className="h-9 text-xs font-mono"
+            />
+          </div>
+
+          {/* 2. Customer Name */}
+          <div>
+            <label htmlFor="rs-customer-name-filter" className="mb-1 block text-xs font-medium text-stone-600">
+              Customer Name
+            </label>
+            <Input
+              id="rs-customer-name-filter"
+              value={customerNameFilter}
+              onChange={(e) => {
+                setCustomerNameFilter(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search name/email..."
+              className="h-9 text-xs"
+            />
+          </div>
+
+          {/* 3. Entity (Type & ID) */}
+          <div className="flex gap-1.5">
+            <div className="flex-1">
+              <label htmlFor="rs-entity-type-filter" className="mb-1 block text-xs font-medium text-stone-600">
+                Entity
+              </label>
+              <select
+                id="rs-entity-type-filter"
+                value={entityTypeFilter}
+                onChange={(e) => {
+                  setEntityTypeFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="h-9 w-full rounded-md border border-stone-200 bg-white px-2 text-xs"
+              >
+                <option value="ALL">All Entities</option>
+                <option value="UNIT">Unit</option>
+                <option value="FLOOR">Floor</option>
+                <option value="BUILDING">Building</option>
+                <option value="PROJECT">Project</option>
+              </select>
+            </div>
+            <div className="w-20">
+              <label htmlFor="rs-entity-id-filter" className="mb-1 block text-xs font-medium text-stone-600">
+                Entity ID
+              </label>
+              <Input
+                id="rs-entity-id-filter"
+                value={entityIdFilter}
+                onChange={(e) => {
+                  setEntityIdFilter(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="e.g. 40"
+                inputMode="numeric"
+                className="h-9 text-xs font-mono px-2"
+              />
+            </div>
+          </div>
+
+          {/* 4. Date Range */}
+          <div>
+            <label htmlFor="rs-start-date-from" className="mb-1 block text-xs font-medium text-stone-600">
+              Start Date From
+            </label>
+            <input
+              type="date"
+              id="rs-start-date-from"
+              value={startDateFromFilter}
+              onChange={(e) => {
+                setStartDateFromFilter(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 w-full rounded-md border border-stone-200 bg-white px-2.5 text-xs"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="rs-start-date-to" className="mb-1 block text-xs font-medium text-stone-600">
+              Start Date To
+            </label>
+            <input
+              type="date"
+              id="rs-start-date-to"
+              value={startDateToFilter}
+              onChange={(e) => {
+                setStartDateToFilter(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 w-full rounded-md border border-stone-200 bg-white px-2.5 text-xs"
+            />
+          </div>
+
+          {/* 5. Status & Refresh */}
+          <div className="flex gap-2 items-center">
+            <div className="flex-1">
+              <label htmlFor="rs-status-filter" className="mb-1 block text-xs font-medium text-stone-600">
+                Status
+              </label>
+              <select
+                id="rs-status-filter"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value as LifecycleFilter);
+                  setPage(1);
+                }}
+                className="h-9 w-full rounded-md border border-stone-200 bg-white px-2 text-xs font-medium"
+              >
+                <option value="ALL">All statuses</option>
+                <option value="ACTIVE">Active</option>
+                <option value="EXPIRING_SOON">Expiring soon</option>
+                <option value="EXPIRED">Expired</option>
+                <option value="UPCOMING">Upcoming</option>
+              </select>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1 px-2.5 mt-5"
+              disabled={listQ.isFetching}
+              onClick={() => void listQ.refetch()}
+              title="Refresh list"
+            >
+              <RefreshCw className={`size-3.5 ${listQ.isFetching ? "animate-spin" : ""}`} aria-hidden />
+            </Button>
+          </div>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="gap-1.5"
-          disabled={listQ.isFetching}
-          onClick={() => void listQ.refetch()}
-        >
-          <RefreshCw className={`size-3.5 ${listQ.isFetching ? "animate-spin" : ""}`} aria-hidden />
-          Refresh
-        </Button>
       </div>
 
       {listQ.isError ? (
@@ -256,18 +422,14 @@ export function RentalContractsListPage() {
       ) : !listQ.isLoading && displayRows.length === 0 ? (
         <EmptyState
           title={
-            isStatusFiltering
-              ? "No matching contracts"
-              : customerUserIdFilter.trim()
-                ? "No matching contracts"
-                : "No rental contracts yet"
+            hasActiveFilters
+              ? "No matching rental contracts"
+              : "No rental contracts yet"
           }
           description={
-            isStatusFiltering
-              ? "Try a different status filter."
-              : customerUserIdFilter.trim()
-                ? "Try clearing the customer user filter or use a different id."
-                : "Create a rental contract or adjust org access if the list should show data."
+            hasActiveFilters
+              ? "Try adjusting or clearing your filter criteria to see more results."
+              : "Create a rental contract or adjust org access if the list should show data."
           }
         />
       ) : (

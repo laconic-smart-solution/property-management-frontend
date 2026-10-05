@@ -116,6 +116,9 @@ export function SpaceDetailPage() {
     slots: string[];
     totalPrice: number;
   }): Promise<CustomerBooking> {
+    if (!unit) {
+      throw new Error("Unit not found");
+    }
     return submitBookingMutation.mutateAsync({
       unitId: space.bookingUnitId || space.id,
       date: input.date,

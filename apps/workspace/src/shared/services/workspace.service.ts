@@ -1,43 +1,47 @@
-import {
-  getMockWorkspaceCards,
-  getMockWorkspaceCharts,
-} from "@workspace/shared/services/workspace.mock";
 import type { WorkspaceFilters } from "@workspace/shared/lib/workspace-filters";
 import type {
   WorkspaceCard,
   WorkspaceChart,
 } from "@workspace/shared/types/workspace-api.types";
-
-// NOTE: backend hasn't built `GET /api/v1/dashboard/cards` / `/charts` yet, so
-// these serve mock data for now (see dashboard.mock.ts). Cards and charts both
-// honor `from`/`to` and `customerId`; `workspace-client.ts` already has the authenticated
-// axios instance ready — once the endpoints exist, swap each body below for
-// the commented-out call and delete the mock import.
+import { fetchWidgetsCards } from "./widgets-cards.service";
 
 export async function getWorkspaceCards(
   filters: WorkspaceFilters,
 ): Promise<WorkspaceCard[]> {
-  // const res = await workspaceClient.get<WorkspaceApiResponse<WorkspaceCard[]>>("/cards", {
-  //   params: { from: filters.range.from, to: filters.range.to, customerId: filters.customerId },
-  // });
-  // const payload = res.data;
-  // if (!payload.success || !payload.data) {
-  //   throw new Error(payload.message || "Failed to load dashboard cards");
-  // }
-  // return payload.data;
-  return getMockWorkspaceCards(filters.range, filters.customerId);
+  try {
+    const rawCards = await fetchWidgetsCards({
+      from: filters.range.from,
+      to: filters.range.to,
+      customerId: filters.customerId,
+    });
+    if (rawCards && rawCards.length > 0) {
+      return rawCards.map((rc) => ({
+        permission: {
+          code: rc.permission,
+          name: rc.name,
+        },
+        count:
+          typeof rc.data?.value === "number"
+            ? rc.data.value
+            : Number(String(rc.data?.value ?? "0").replace(/[^0-9.-]+/g, "")) || 0,
+        format:
+          (typeof rc.data?.value === "string" && rc.data.value.includes("฿")) ||
+          rc.data?.format === "currency" ||
+          rc.permission?.includes("revenue") ||
+          rc.permission?.includes("avgRent")
+            ? "currency"
+            : "count",
+        scope: "live",
+      }));
+    }
+  } catch (err) {
+    console.warn("Failed to load cards from /api/v1/widgets/cards:", err);
+  }
+  return [];
 }
 
 export async function getWorkspaceCharts(
-  filters: WorkspaceFilters,
+  _filters: WorkspaceFilters,
 ): Promise<WorkspaceChart[]> {
-  // const res = await workspaceClient.get<WorkspaceApiResponse<WorkspaceChart[]>>("/charts", {
-  //   params: { from: filters.range.from, to: filters.range.to, customerId: filters.customerId },
-  // });
-  // const payload = res.data;
-  // if (!payload.success || !payload.data) {
-  //   throw new Error(payload.message || "Failed to load dashboard charts");
-  // }
-  // return payload.data;
-  return getMockWorkspaceCharts(filters.range, filters.customerId);
+  return [];
 }

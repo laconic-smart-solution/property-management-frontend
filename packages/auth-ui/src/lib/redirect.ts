@@ -6,7 +6,6 @@ import {
 import {
   adminOrigin,
   customerOrigin,
-  defaultRedirectForRole,
   getTrustedReturnOrigins,
 } from "./env";
 
@@ -47,7 +46,11 @@ export function resolvePostLoginRedirect(
     return path;
   }
 
-  return defaultRedirectForRole(user.role);
+  if (!options?.orgCode) {
+    return "/home";
+  }
+
+  return `/${encodeURIComponent(options.orgCode)}`;
 }
 
 /** React Router `navigate()` only accepts in-app paths, not absolute URLs. */

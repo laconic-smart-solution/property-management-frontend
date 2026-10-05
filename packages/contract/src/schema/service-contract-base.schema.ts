@@ -64,7 +64,7 @@ const serviceContractCoreSchema = z.object({
     contractEndDate: z.string().min(1, "End date is required"),
     invoiceDueDayOfMonth: z.preprocess(
       (val) => (val === "" || val == null ? undefined : val),
-      z.coerce.number().int().min(1).max(31).optional(),
+      z.coerce.number().int().min(1).max(28).optional(),
     ),
     billingDayOfMonth: z.preprocess(
       (val) => (val === "" || val == null ? undefined : val),
@@ -154,10 +154,10 @@ export const serviceContractBaseSchema = serviceContractCoreSchema
 
     if (data.billingCycle !== "CUSTOM") {
       const d = data.invoiceDueDayOfMonth;
-      if (d == null || !Number.isFinite(d) || d < 1 || d > 31) {
+      if (d == null || !Number.isFinite(d) || d < 1 || d > 28) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Enter payment due day (1–31 of the month).",
+          message: "Enter payment due day (1–28 of the month).",
           path: ["invoiceDueDayOfMonth"],
         });
       }
