@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { ArrowDown } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -33,6 +34,7 @@ export type ChatMessageViewportProps = {
   onEditMessage?: (messageId: number, newMessage: string, senderId: number) => void;
   onDeleteMessage?: (messageId: number, senderId: number) => void;
   className?: string;
+  emptyContent?: ReactNode;
 };
 
 export function ChatMessageViewport({
@@ -49,6 +51,7 @@ export function ChatMessageViewport({
   onEditMessage,
   onDeleteMessage,
   className,
+  emptyContent,
 }: ChatMessageViewportProps) {
   const messages = useChatStore((s) => s.messages);
   const setMessages = useChatStore((s) => s.setMessages);
@@ -166,8 +169,10 @@ export function ChatMessageViewport({
         </div>
 
         {messages.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            No messages yet. Say hi!
+          <div className="flex flex-1 items-center justify-center px-2">
+            {emptyContent ?? (
+              <p className="text-sm text-muted-foreground">No messages yet. Say hi!</p>
+            )}
           </div>
         ) : (
           messages.map((msg, index) => {

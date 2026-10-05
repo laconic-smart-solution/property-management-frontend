@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
 import { UrgentAnnouncementBanner } from "@customer-app/features/announcements/components/UrgentAnnouncementBanner";
 import { BookingAssistantWidget } from "@customer-app/features/faq/components/BookingAssistantWidget";
+import { BreadcrumbLabelProvider } from "@customer-app/features/shell/components/BreadcrumbLabelContext";
+import { SiteBreadcrumb } from "@customer-app/features/shell/components/SiteBreadcrumb";
 import { SiteFooter } from "@customer-app/features/shell/components/SiteFooter";
 import { MaintenanceTicketsProvider } from "@customer-app/features/maintenance/context/MaintenanceTicketsContext";
 import { useMaintenanceTickets } from "@customer-app/features/maintenance/context/MaintenanceTicketsContext";
@@ -12,22 +14,44 @@ import { useCustomerNotificationSocket } from "@customer-app/shared/hooks/useCus
 import { resolveAuthServerUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
+function isMessagesPath(pathname: string): boolean {
+  const path = pathname.split("?")[0] ?? "";
+  return path === "/messages" || path.startsWith("/messages/");
+}
+
+function isMultiBookingDeskPath(pathname: string): boolean {
+  const path = pathname.split("?")[0] ?? "";
+  return path === "/bookings/new";
+}
+
 /**
  * Signed-in / app area: top navigation only (no sidebar, no bottom tab bar).
  */
 export function AppLayout() {
   const session = useAuthSession();
+  const { pathname } = useLocation();
+  const messagesLayout = isMessagesPath(pathname);
+  const deskLayout = isMultiBookingDeskPath(pathname);
+  const fullBleedLayout = messagesLayout || deskLayout;
   const authServerUserId = resolveAuthServerUserId(session);
   useCustomerNotificationSocket(authServerUserId);
   const [openAnnouncement, setOpenAnnouncement] =
     useState<CustomerAnnouncement | null>(null);
 
   return (
+    <BreadcrumbLabelProvider>
     <div className="flex min-h-screen flex-col bg-background">
       <SiteHeader />
+      {deskLayout ? null : <SiteBreadcrumb />}
       <UrgentAnnouncementBanner onView={setOpenAnnouncement} />
-      <main className="flex-1">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="flex min-h-0 flex-1 flex-col">
+        <div
+          className={
+            fullBleedLayout
+              ? "flex min-h-0 flex-1 flex-col"
+              : "mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6"
+          }
+        >
           <MaintenanceTicketsProvider>
             <AppContent />
           </MaintenanceTicketsProvider>
@@ -40,9 +64,10 @@ export function AppLayout() {
           if (!next) setOpenAnnouncement(null);
         }}
       />
-      <SiteFooter variant="app" />
-      <BookingAssistantWidget />
+      {fullBleedLayout ? null : <SiteFooter variant="app" />}
+      {deskLayout ? null : <BookingAssistantWidget />}
     </div>
+    </BreadcrumbLabelProvider>
   );
 }
 
@@ -53,5 +78,9 @@ function AppContent() {
     void refresh();
   }, [refresh]);
 
-  return <Outlet />;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Outlet />
+    </div>
+  );
 }

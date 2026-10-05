@@ -1,5 +1,13 @@
 import { useMemo, useState } from "react";
-import { Calendar, ChevronRight, CreditCard, FileText, HandCoins, MessageSquare, Plus } from "lucide-react";
+import { appHref } from "@customer-app/shared/lib/app-href";
+import {
+  Calendar,
+  Compass,
+  CreditCard,
+  FileText,
+  HandCoins,
+  MessageSquare,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button, showToast } from "@repo/ui";
 import { extractApiErrorMessage, type CustomerBooking } from "@repo/booking-reservation";
@@ -30,13 +38,15 @@ import {
   isAnnouncementActionCompleted,
   relativeTimeFromDate,
 } from "@customer-app/shared/lib/customer-announcement.utils";
-import { formatSlotsRangeAmPm } from "@customer-app/features/booking/lib/customer-booking-display";
-import { DashboardSpacesTeaser } from "@customer-app/features/dashboard/components/DashboardSpacesTeaser";
-import { DashboardRecentBookedUnits } from "@customer-app/features/dashboard/components/DashboardRecentBookedUnits";
-import { DashboardUpcomingBookingCard } from "@customer-app/features/dashboard/components/DashboardUpcomingBookingCard";
+import {
+  formatBookingDateLabel,
+  formatSlotsRangeAmPm,
+} from "@customer-app/features/booking/lib/customer-booking-display";
 import { DashboardUnpaidInvoicesAlert } from "@customer-app/features/dashboard/components/DashboardUnpaidInvoicesAlert";
+import { DashboardActionDialog } from "@customer-app/features/dashboard/components/DashboardActionDialog";
+import type { DashboardAction } from "@customer-app/features/dashboard/components/DashboardActionDialog";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 import type { TnntLeaseContractDto } from "@customer-app/shared/types/cust-lease-api.types";
 import {
   useCheckoutMyInvoice,
@@ -92,68 +102,65 @@ function formatLeaseRenewalLine(contract: TnntLeaseContractDto): string | null {
   })}`;
 }
 
-function buildWelcomeSubtitle(
-  upcomingCount: number,
-  activeHolds: number,
-  actionAnnouncements: number,
-): string {
-  const parts: string[] = [];
-  if (upcomingCount > 0) {
-    parts.push(
-      `${upcomingCount} booking${upcomingCount === 1 ? "" : "s"} scheduled`,
-    );
-  }
-  if (activeHolds > 0) {
-    parts.push(`${activeHolds} active unit hold${activeHolds === 1 ? "" : "s"}`);
-  }
-  if (actionAnnouncements > 0) {
-    parts.push(
-      `${actionAnnouncements} announcement${actionAnnouncements === 1 ? "" : "s"} needing attention`,
-    );
-  }
-  if (parts.length === 0) {
-    return "You're all caught up for today. Explore spaces or review your agreements anytime.";
-  }
-  return `Everything looks great today. You have ${parts.join(" and ")}.`;
+function greetingPhrase(name: string | null): string {
+  const hour = new Date().getHours();
+  const part =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  return name ? `${part}, ${name}` : part;
 }
 
-export function DashboardPage() {
-  const { orgHref } = useCustomerOrganization();
+function todayDateLabel(): string {
+  return new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+function formatBaht(amount: number): string {
+  return amount.toLocaleString(undefined, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
+}
+
+function DashboardPage() {
   const quickActions = [
     {
-      to: orgHref("bookings"),
+      action: "bookings" as const,
       label: "My bookings",
+      hint: "Upcoming and past visits",
       icon: Calendar,
-      iconClass: "bg-primary/15 text-primary",
     },
     {
-      to: orgHref("leases"),
+      action: "contracts" as const,
       label: "My contracts",
+      hint: "Agreements and renewals",
       icon: FileText,
-      iconClass: "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200",
     },
     {
-      to: orgHref("invoices"),
-      label: "Invoices & billing",
+      action: "invoices" as const,
+      label: "Invoices",
+      hint: "Pay and download receipts",
       icon: CreditCard,
-      iconClass: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200",
     },
     {
-      to: orgHref("messages"),
-      label: "Chat with support",
+      action: "chat" as const,
+      label: "Support chat",
+      hint: "Message the property team",
       icon: MessageSquare,
-      iconClass: "bg-muted text-muted-foreground",
     },
-  ] as const;
+  ];
 
   const [detail, setDetail] = useState<CustomerAnnouncement | null>(null);
+  const [action, setAction] = useState<DashboardAction | null>(null);
   const session = useAuthSession();
   const user = toCustomerUserView(session);
   const bookingsQuery = useMyCustomerBookings();
-  const leasesQuery = useCustomerLeaseContractsPage(1, 5);
+  const leasesQuery = useCustomerLeaseContractsPage(1, 20);
   const holdsQuery = useCustomerHoldingDepositsPage({
     pageNumber: 1,
-    pageSize: 3,
+    pageSize: 20,
     filter: { status: "ACTIVE" },
   });
   const announcementsQuery = useCustomerActiveAnnouncements();
@@ -208,11 +215,6 @@ export function DashboardPage() {
   const ym = currentYearMonth();
   const prevYm = previousYearMonth();
 
-  const todayBooking = useMemo(
-    () => bookings.find((b) => b.booking_date === t && isUpcomingBooking(b, t)),
-    [bookings, t],
-  );
-
   const upcomingBookings = useMemo(
     () => bookings.filter((b) => isUpcomingBooking(b, t)).slice(0, 6),
     [bookings, t],
@@ -247,7 +249,7 @@ export function DashboardPage() {
         .sort((a: CustomerAnnouncement, b: CustomerAnnouncement) =>
           b.publishDate.localeCompare(a.publishDate),
         )
-        .slice(0, 2),
+        .slice(0, 3),
     [announcements],
   );
 
@@ -259,223 +261,348 @@ export function DashboardPage() {
     ? formatLeaseRenewalLine(primaryContract)
     : null;
 
-  /** Never booked: bookings query succeeded with an empty list (no upcoming or past). */
-  const neverBooked =
-    bookingsQuery.isSuccess && bookings.length === 0;
-
-  const hasNextUpItem = Boolean(
-    todayBooking || activeHolds[0] || actionAnnouncements[0],
-  );
+  const neverBooked = bookingsQuery.isSuccess && bookings.length === 0;
 
   const greetName = customerGreetingName(user);
+  const unpaidTotal = unpaidIssuedInvoices.reduce((sum, inv) => sum + (inv.amount || 0), 0);
+  const overdueCount = unpaidIssuedInvoices.filter((i) => i.status === "OVERDUE").length;
 
-  const welcomeSubtitle = neverBooked
-    ? "Ready when you are."
-    : buildWelcomeSubtitle(
-        upcomingBookings.length,
-        activeHolds.length,
-        actionAnnouncements.length,
-      );
-
-  /**
-   * TanStack Query v5: disabled queries stay `isPending` forever while `isLoading`
-   * is false (isPending && isFetching). useCustomerLeaseContractsPage is disabled
-   * when customerUserId is missing — never hang on "Loading…".
-   */
   const leasesLoading = leasesQuery.isLoading;
   const leasesError = leasesQuery.isError;
 
-  return (
-    <div className="space-y-8">
-      {invoicesPageQuery.isLoading || unpaidIssuedInvoices.length > 0 ? (
-        <DashboardUnpaidInvoicesAlert
-          orgHref={orgHref}
-          invoices={unpaidIssuedInvoices}
-          isLoading={invoicesPageQuery.isLoading}
-          checkoutPending={checkoutInvoiceMutation.isPending}
-          manualPaymentPending={manualPaymentMutation.isPending}
-          onPayNow={payNowInvoice}
-        />
-      ) : null}
+  const needsAttention =
+    unpaidIssuedInvoices.length > 0 ||
+    upcomingBookings.length > 0 ||
+    Boolean(activeHolds[0] || actionAnnouncements[0]);
+  const forTodayExtras = Boolean(activeHolds[0] || actionAnnouncements[0]);
 
-      <header className="flex flex-col gap-5 border-b border-border/70 pb-8 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
-        <div className="min-w-0 space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-            Dashboard
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            {greetName ? `Welcome back, ${greetName}` : "Welcome back"}
+  return (
+    <div className="space-y-4 pb-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm text-muted-foreground">{todayDateLabel()}</p>
+          <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            {greetingPhrase(greetName)}
           </h1>
-          <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-            {welcomeSubtitle}
+          <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+            {neverBooked
+              ? "Ready when you are. Browse a space and book your first visit."
+              : needsAttention
+                ? "Here's what needs attention and what's coming up."
+                : "You're all caught up. Nothing needs attention right now."}
           </p>
         </div>
-        {neverBooked ? (
-          <Button asChild className="shrink-0 sm:mb-0.5">
-            <Link to={orgHref("explore/units")}>Book your first space</Link>
-          </Button>
-        ) : null}
+        <Button asChild className="shrink-0 gap-2 self-start sm:self-end">
+          <Link to={appHref("explore/units")}>
+            <Compass className="size-4" aria-hidden />
+            {neverBooked ? "Book your first space" : "Browse spaces"}
+          </Link>
+        </Button>
       </header>
 
-      {!neverBooked && hasNextUpItem ? (
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-          <h2 className="text-sm font-semibold text-foreground">Next up</h2>
-          <ul className="mt-3 divide-y divide-border/70">
-            {todayBooking ? (
-              <li>
-                <Link
-                  to={orgHref(`bookings/${todayBooking.id}`)}
-                  className="flex items-center gap-3 rounded-xl py-2.5 transition-colors hover:bg-accent/40 sm:px-1"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-                    <Calendar className="size-5" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {bookingUnitLabel(todayBooking)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatSlotsRangeAmPm(todayBooking.slots) || "Today"}
-                    </p>
-                  </span>
-                  <span className="shrink-0 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
-                    Active
-                  </span>
-                </Link>
-              </li>
-            ) : null}
-            {activeHolds[0] ? (
-              <li>
-                <Link
-                  to={orgHref(`holding-deposits/${activeHolds[0].id}`)}
-                  className="flex items-center gap-3 rounded-xl py-2.5 transition-colors hover:bg-accent/40 sm:px-1"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                    <HandCoins className="size-5" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {holdingDepositUnitTitle(activeHolds[0])}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Hold until {formatHoldingDepositDate(activeHolds[0].holdEndDate)}
-                    </p>
-                  </span>
-                  <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                    On hold
-                  </span>
-                </Link>
-              </li>
-            ) : null}
-            {actionAnnouncements[0] ? (
-              <li>
+      <section
+        className="grid overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:grid-cols-2 lg:grid-cols-4"
+        aria-label="At a glance"
+      >
+        <KpiCell
+          accent="bg-sky-500"
+          label="Upcoming"
+          value={String(upcomingBookings.length)}
+          hint={
+            upcomingBookings.length === 1
+              ? "1 visit scheduled"
+              : `${upcomingBookings.length} visits scheduled`
+          }
+          onClick={() => setAction("upcoming")}
+        />
+        <KpiCell
+          accent={overdueCount > 0 ? "bg-red-500" : "bg-amber-500"}
+          label="Unpaid invoices"
+          value={unpaidIssuedInvoices.length === 0 ? "0" : `฿${formatBaht(unpaidTotal)}`}
+          hint={
+            unpaidIssuedInvoices.length === 0
+              ? "All paid"
+              : overdueCount > 0
+                ? `${overdueCount} overdue`
+                : `${unpaidIssuedInvoices.length} awaiting payment`
+          }
+          onClick={() => setAction("unpaid")}
+        />
+        <KpiCell
+          accent="bg-emerald-500"
+          label="Active holds"
+          value={String(activeHolds.length)}
+          hint={
+            activeHolds.length === 0
+              ? "No unit on hold"
+              : `${activeHolds.length} holding deposit${activeHolds.length === 1 ? "" : "s"}`
+          }
+          onClick={() => setAction("holds")}
+        />
+        <KpiCell
+          accent="bg-violet-500"
+          label="This month"
+          value={String(bookingsThisMonth.length)}
+          hint={
+            monthDelta === 0
+              ? "Same as last month"
+              : `${monthDelta > 0 ? "+" : ""}${monthDelta} vs last month`
+          }
+          onClick={() => setAction("month")}
+        />
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
+        <div className="flex min-h-0 flex-col gap-4">
+          {invoicesPageQuery.isLoading || unpaidIssuedInvoices.length > 0 ? (
+            <DashboardUnpaidInvoicesAlert
+              appHref={appHref}
+              invoices={unpaidIssuedInvoices}
+              isLoading={invoicesPageQuery.isLoading}
+              checkoutPending={checkoutInvoiceMutation.isPending}
+              manualPaymentPending={manualPaymentMutation.isPending}
+              onPayNow={payNowInvoice}
+            />
+          ) : null}
+
+          {forTodayExtras ? (
+            <section className="rounded-2xl border border-border bg-card shadow-sm">
+              <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+                <h2 className="text-sm font-semibold text-foreground">Needs attention</h2>
+              </div>
+              <ul className="divide-y divide-border">
+                {activeHolds[0] ? (
+                  <li>
+                    <Link
+                      to={appHref(`holding-deposits/${activeHolds[0].id}`)}
+                      className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/40"
+                    >
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                        <HandCoins className="size-4" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {holdingDepositUnitTitle(activeHolds[0])}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Hold until {formatHoldingDepositDate(activeHolds[0].holdEndDate)}
+                        </p>
+                      </span>
+                      <span className="rounded-full border border-border px-2.5 py-1 text-xs font-medium">
+                        Review
+                      </span>
+                    </Link>
+                  </li>
+                ) : null}
+                {actionAnnouncements[0] ? (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setDetail(actionAnnouncements[0]!)}
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/40"
+                    >
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-800">
+                        <MessageSquare className="size-4" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {actionAnnouncements[0].title}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {relativeTimeFromDate(actionAnnouncements[0].publishDate)}
+                        </p>
+                      </span>
+                      <span className="rounded-full border border-border px-2.5 py-1 text-xs font-medium">
+                        Review
+                      </span>
+                    </button>
+                  </li>
+                ) : null}
+              </ul>
+            </section>
+          ) : null}
+
+          <section className="rounded-2xl border border-border bg-card shadow-sm">
+            <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+              <h2 className="text-sm font-semibold text-foreground">Upcoming visits</h2>
+              <button
+                type="button"
+                onClick={() => setAction("upcoming")}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                See all
+              </button>
+            </div>
+            {upcomingBookings.length === 0 ? (
+              <div className="flex flex-1 flex-col justify-center px-4 py-6">
+                <p className="text-sm font-medium text-foreground">No upcoming visits</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Book a space when you need a room.
+                </p>
+                <Button asChild size="sm" className="mt-3 w-fit">
+                  <Link to={appHref("explore/units")}>Browse spaces</Link>
+                </Button>
+              </div>
+            ) : (
+              <ul className="divide-y divide-border">
+                {upcomingBookings.map((b) => (
+                  <li key={b.id}>
+                    <Link
+                      to={appHref(`bookings/${b.id}`)}
+                      className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/40"
+                    >
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
+                        <Calendar className="size-4" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {bookingUnitLabel(b)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {b.booking_date === t
+                            ? "Today"
+                            : formatBookingDateLabel(b.booking_date)}
+                          {b.slots?.length
+                            ? ` · ${formatSlotsRangeAmPm(b.slots)}`
+                            : ""}
+                        </p>
+                      </span>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums">
+                        ฿{b.total_price.toLocaleString()}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <h2 className="text-sm font-semibold text-foreground">Quick actions</h2>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {quickActions.map((a) => (
                 <button
+                  key={a.action}
                   type="button"
-                  onClick={() => setDetail(actionAnnouncements[0]!)}
-                  className="flex w-full items-center gap-3 rounded-xl py-2.5 text-left transition-colors hover:bg-accent/40 sm:px-1"
+                  onClick={() => setAction(a.action)}
+                  className="flex flex-col gap-1.5 rounded-xl border border-border bg-background px-3 py-2.5 text-left transition-colors hover:border-primary/30 hover:bg-accent/30"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300">
-                    <MessageSquare className="size-5" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {actionAnnouncements[0].title}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {relativeTimeFromDate(actionAnnouncements[0].publishDate)}
-                    </p>
-                  </span>
-                  <span className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
-                    Action
+                  <a.icon className="size-4 text-primary" aria-hidden />
+                  <span className="text-sm font-medium text-foreground">{a.label}</span>
+                  <span className="text-[11px] leading-snug text-muted-foreground">
+                    {a.hint}
                   </span>
                 </button>
-              </li>
-            ) : null}
-          </ul>
-        </section>
-      ) : null}
+              ))}
+            </div>
+          </section>
 
-      <DashboardRecentBookedUnits
-        bookings={bookings}
-        isLoading={bookingsQuery.isPending}
-        orgHref={orgHref}
-      />
-
-      {/* Quick actions */}
-      <section>
-        <h2 className="mb-3 text-base font-semibold text-foreground">Quick actions</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {quickActions.map((a) => (
-            <Link
-              key={a.to}
-              to={a.to}
-              className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:border-primary/30 hover:bg-accent/20"
-            >
-              <span
-                className={cn(
-                  "flex h-10 w-10 items-center justify-center rounded-xl",
-                  a.iconClass,
-                )}
+          <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-foreground">Contract</h2>
+              <button
+                type="button"
+                onClick={() => setAction("contracts")}
+                className="text-xs font-medium text-primary hover:underline"
               >
-                <a.icon className="size-5" aria-hidden />
-              </span>
-              <span className="text-sm font-medium text-foreground">{a.label}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
+                All contracts
+              </button>
+            </div>
+            {leasesLoading ? (
+              <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
+            ) : leasesError ? (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Couldn&apos;t load your contract right now.
+              </p>
+            ) : primaryContract ? (
+              <>
+                <p className="mt-3 text-sm font-semibold text-foreground">
+                  {primaryContract.status
+                    ? `${leaseContractStatusLabel(primaryContract.status)}: ${leaseListTitle(primaryContract)}`
+                    : leaseListTitle(primaryContract)}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {renewalLine ??
+                    leaseListSubtitle(primaryContract, primaryContractForm)}
+                </p>
+                <Button asChild size="sm" variant="outline" className="mt-3 w-full">
+                  <Link to={appHref(`leases/${primaryContract.id}`)}>View agreement</Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="mt-3 text-sm text-muted-foreground">No contract on file yet.</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-3 w-full"
+                  onClick={() => setAction("contracts")}
+                >
+                  View contracts
+                </Button>
+              </>
+            )}
+          </section>
 
-      {/* Upcoming bookings */}
-      <section>
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-foreground">Upcoming bookings</h2>
-          <Link
-            to={orgHref("bookings")}
-            className="inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline"
-          >
-            See all
-            <ChevronRight className="size-3.5" aria-hidden />
-          </Link>
+          {dashboardAnnouncements.length > 0 ? (
+            <section className="flex-1 rounded-2xl border border-border bg-card shadow-sm">
+              <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+                <h2 className="text-sm font-semibold text-foreground">Activity</h2>
+                <Link
+                  to={`${appHref("notifications")}?tab=announcements`}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  See all
+                </Link>
+              </div>
+              <ul className="divide-y divide-border">
+                {dashboardAnnouncements.map((a) => (
+                  <li key={a.id}>
+                    <button
+                      type="button"
+                      onClick={() => setDetail(a)}
+                      className="w-full px-4 py-3 text-left transition-colors hover:bg-accent/40"
+                    >
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        {a.priority === "IMPORTANT" ? (
+                          <span className="font-medium text-orange-600">Important</span>
+                        ) : (
+                          <span>Announcement</span>
+                        )}
+                        <span>·</span>
+                        <span>{relativeTimeFromDate(a.publishDate)}</span>
+                      </div>
+                      <h3 className="mt-1 line-clamp-1 text-sm font-semibold text-foreground">
+                        {a.title}
+                      </h3>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                        {a.body}
+                      </p>
+                      {a.requiresAction === true ? (
+                        <p className="mt-1.5 text-[11px] font-semibold text-emerald-800">
+                          {isAnnouncementActionCompleted(a)
+                            ? completedAnnouncementActionHeadline(a.actionType)
+                            : "Action required"}
+                        </p>
+                      ) : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-x-auto pb-2">
-          {upcomingBookings.map((b) => (
-            <DashboardUpcomingBookingCard
-              key={b.id}
-              booking={b}
-              bookingHref={orgHref(`bookings/${b.id}`)}
-            />
-          ))}
-          <Link
-            to={orgHref("explore/units")}
-            className="flex w-full shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/50 p-6 text-center transition-colors hover:border-primary/40 hover:bg-accent/30"
-          >
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/15 text-primary">
-              <Plus className="size-6" aria-hidden />
-            </span>
-            <span className="text-sm font-semibold text-foreground">New booking</span>
-            <span className="text-xs text-muted-foreground">Check availability</span>
-          </Link>
-        </div>
-        {upcomingBookings.length === 0 && !bookingsQuery.isPending ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            No upcoming bookings —{" "}
-            <Link
-              to={orgHref("explore/units")}
-              className="font-medium text-primary hover:underline"
-            >
-              Book a space
-            </Link>
-            .
-          </p>
-        ) : null}
-      </section>
+      </div>
 
       {activeHolds.length > 1 ? (
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-base font-semibold text-foreground">Active unit holds</h2>
             <Link
-              to={orgHref("holding-deposits")}
+              to={appHref("holding-deposits")}
               className="text-xs font-medium text-primary hover:underline"
             >
               See all
@@ -487,10 +614,10 @@ export function DashboardPage() {
               return (
                 <li key={hold.id}>
                   <Link
-                    to={orgHref(`holding-deposits/${hold.id}`)}
+                    to={appHref(`holding-deposits/${hold.id}`)}
                     className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:border-primary/30 hover:bg-accent/20"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
                       <HandCoins className="size-5" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -504,9 +631,6 @@ export function DashboardPage() {
                           : null}
                       </p>
                     </span>
-                    <span className="shrink-0 text-xs font-medium text-primary">
-                      View →
-                    </span>
                   </Link>
                 </li>
               );
@@ -515,134 +639,6 @@ export function DashboardPage() {
         </section>
       ) : null}
 
-      {dashboardAnnouncements.length > 0 ? (
-        <section>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-foreground">Announcements</h2>
-            <Link
-              to={`${orgHref("notifications")}?tab=announcements`}
-              className="text-xs font-medium text-primary hover:underline"
-            >
-              See all →
-            </Link>
-          </div>
-          <ul className="space-y-3">
-            {dashboardAnnouncements.map((a) => (
-              <li key={a.id}>
-                <button
-                  type="button"
-                  onClick={() => setDetail(a)}
-                  className="w-full overflow-hidden rounded-xl border border-border bg-card p-4 text-left shadow-sm transition-all hover:border-primary/30"
-                >
-                  <div className="flex items-center gap-2 text-xs">
-                    {a.priority === "IMPORTANT" ? (
-                      <span className="inline-flex items-center gap-1 text-orange-600">
-                        <span className="size-1.5 rounded-full bg-orange-500" />
-                        <span className="font-medium">Important</span>
-                      </span>
-                    ) : (
-                      <span className="font-medium text-muted-foreground">Normal</span>
-                    )}
-                    <span className="text-muted-foreground/50">·</span>
-                    <span className="text-muted-foreground">
-                      {relativeTimeFromDate(a.publishDate)}
-                    </span>
-                  </div>
-                  <h3 className="mt-1.5 line-clamp-1 text-sm font-semibold text-foreground">
-                    {a.title}
-                  </h3>
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{a.body}</p>
-                  {a.requiresAction === true ? (
-                    <p className="mt-2 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
-                      {isAnnouncementActionCompleted(a)
-                        ? completedAnnouncementActionHeadline(a.actionType)
-                        : "Action required"}
-                    </p>
-                  ) : null}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {/* This month stats */}
-      <section className="grid gap-4 sm:grid-cols-2">
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm transition-colors hover:border-primary/25">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Bookings this month
-          </p>
-          <div className="mt-2 flex items-end gap-2">
-            <p className="text-4xl font-semibold tabular-nums text-foreground">
-              {bookingsThisMonth.length}
-            </p>
-            {monthDelta !== 0 ? (
-              <span
-                className={cn(
-                  "mb-1 text-xs font-medium",
-                  monthDelta > 0
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-red-600 dark:text-red-400",
-                )}
-              >
-                {monthDelta > 0 ? "+" : ""}
-                {monthDelta} vs last mo
-              </span>
-            ) : null}
-          </div>
-          <p className="mt-2 max-w-[220px] text-xs leading-relaxed text-muted-foreground">
-            {bookingsThisMonth.length > 0
-              ? `${bookingsThisMonth.length} reservation${bookingsThisMonth.length === 1 ? "" : "s"} on your calendar this month.`
-              : "Book a space to start filling your calendar."}
-          </p>
-        </div>
-
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm transition-colors hover:border-primary/25">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Contract status
-          </p>
-          {leasesLoading ? (
-            <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
-          ) : leasesError ? (
-            <>
-              <p className="mt-3 text-sm text-muted-foreground">
-                Couldn&apos;t load your contract right now.
-              </p>
-              <Button asChild size="sm" variant="outline" className="mt-4">
-                <Link to={orgHref("leases")}>View contracts</Link>
-              </Button>
-            </>
-          ) : primaryContract ? (
-            <>
-              <p className="mt-3 flex items-center gap-2 text-lg font-semibold text-foreground">
-                <span className="size-2 rounded-full bg-primary" aria-hidden />
-                {primaryContract.status
-                  ? `${leaseContractStatusLabel(primaryContract.status)}: ${leaseListTitle(primaryContract)}`
-                  : leaseListTitle(primaryContract)}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {renewalLine ??
-                  leaseListSubtitle(primaryContract, primaryContractForm)}
-              </p>
-              <Button asChild size="sm" variant="outline" className="mt-4">
-                <Link to={orgHref(`leases/${primaryContract.id}`)}>View agreement</Link>
-              </Button>
-            </>
-          ) : (
-            <>
-              <p className="mt-3 text-sm text-muted-foreground">
-                No contract on file yet.
-              </p>
-              <Button asChild size="sm" variant="outline" className="mt-4">
-                <Link to={orgHref("leases")}>View contracts</Link>
-              </Button>
-            </>
-          )}
-        </div>
-      </section>
-
-      <DashboardSpacesTeaser />
-
       <AnnouncementDetailDialog
         announcement={detail}
         open={!!detail}
@@ -650,6 +646,54 @@ export function DashboardPage() {
           if (!open) setDetail(null);
         }}
       />
+      <DashboardActionDialog
+        action={action}
+        onOpenChange={(open) => {
+          if (!open) setAction(null);
+        }}
+        bookings={bookings}
+        upcomingBookings={upcomingBookings}
+        bookingsThisMonth={bookingsThisMonth}
+        invoices={invoicesPageQuery.data?.data ?? []}
+        unpaidInvoices={unpaidIssuedInvoices}
+        holds={activeHolds}
+        contracts={leasesQuery.data?.data ?? []}
+        checkoutPending={checkoutInvoiceMutation.isPending}
+        manualPaymentPending={manualPaymentMutation.isPending}
+        onPayNow={payNowInvoice}
+      />
     </div>
+  );
+}
+
+export { DashboardPage };
+export default DashboardPage;
+
+function KpiCell({
+  accent,
+  label,
+  value,
+  hint,
+  onClick,
+}: {
+  accent: string;
+  label: string;
+  value: string;
+  hint: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="relative px-4 py-3 text-left transition-colors hover:bg-accent/30 sm:px-5"
+    >
+      <span className={cn("absolute inset-x-0 top-0 h-0.5", accent)} aria-hidden />
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+    </button>
   );
 }

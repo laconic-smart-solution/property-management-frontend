@@ -6,7 +6,7 @@ import type {
   CustomerAssistantRequest,
   CustomerAssistantResponse,
 } from "@customer-app/shared/types/customer-assistant.types";
-import { attachCustomerOrganizationIdInterceptor } from "@customer-app/shared/lib/customer-org-header";
+
 
 const bookingAssistantClient = axios.create({
   baseURL: `${appEnv.bookingsApiOrigin}/api/v1/bookings`,
@@ -20,11 +20,7 @@ bookingAssistantClient.interceptors.request.use((config) => {
     (config.headers as Record<string, string>).Authorization = `Bearer ${token}`;
   }
   return config;
-});
-
-attachCustomerOrganizationIdInterceptor(bookingAssistantClient);
-
-export const customerAssistantService = {
+});export const customerAssistantService = {
   askBookingAssistant: async (
     payload: CustomerAssistantRequest,
   ): Promise<CustomerAssistantResponse> => {

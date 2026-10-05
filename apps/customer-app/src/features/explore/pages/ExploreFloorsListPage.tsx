@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Skeleton } from "@repo/ui";
@@ -20,7 +21,7 @@ import {
   type ExplorePillTabDef,
 } from "@customer-app/features/explore/components/ExplorePillTabs";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 
 const FLOOR_STATUS_TABS: ExplorePillTabDef[] = [
   { value: "", label: "All" },
@@ -36,9 +37,7 @@ function floorTitle(displayName: string | undefined, floorNumber: number | undef
   return "Floor";
 }
 
-export function ExploreFloorsListPage() {
-  const { orgHref } = useCustomerOrganization();
-  const [search, setSearch] = useState("");
+export function ExploreFloorsListPage() {  const [search, setSearch] = useState("");
   const [countryId, setCountryId] = useState<number | "all">("all");
   const [cityId, setCityId] = useState<number | "all">("all");
   const [status, setStatus] = useState<"" | FloorStatusDto>("");
@@ -241,7 +240,7 @@ export function ExploreFloorsListPage() {
                 </p>
                 {canOpen ? (
                   <Button asChild size="sm" className="mt-3 w-full">
-                    <Link to={orgHref(`explore/floors/${id}`)}>
+                    <Link to={appHref(`explore/floors/${id}`)}>
                       View units
                     </Link>
                   </Button>

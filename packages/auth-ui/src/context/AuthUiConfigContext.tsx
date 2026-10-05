@@ -8,9 +8,18 @@ export type AuthUiConfig = {
    * Use `""` for flat `/login`, or `"/my-org"` so links resolve to `/my-org/login`.
    */
   authRoutePrefix: string;
+  homeHref: string;
+  termsHref: string;
+  privacyHref: string;
 };
 
-const defaultConfig: AuthUiConfig = { allowSignUp: true, authRoutePrefix: "" };
+const defaultConfig: AuthUiConfig = {
+  allowSignUp: true,
+  authRoutePrefix: "",
+  homeHref: "/",
+  termsHref: "/terms",
+  privacyHref: "/privacy",
+};
 
 const AuthUiConfigContext = createContext<AuthUiConfig>(defaultConfig);
 

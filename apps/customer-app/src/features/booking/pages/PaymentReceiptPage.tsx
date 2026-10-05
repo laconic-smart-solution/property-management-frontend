@@ -1,15 +1,14 @@
 import { Link, useParams } from "react-router-dom";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { ArrowLeft } from "lucide-react";
 import { Button, Skeleton } from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 import { PaymentReceiptDocument } from "@customer-app/features/booking/components/PaymentReceiptDocument";
 import { useMyCustomerBooking } from "@customer-app/shared/queries/customer-booking.query";
 import { useMyBookingReceipt } from "@customer-app/shared/queries/customer-invoice.query";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
-export function PaymentReceiptPage() {
-  const { orgHref } = useCustomerOrganization();
-  const { bookingId } = useParams();
+
+export function PaymentReceiptPage() {  const { bookingId } = useParams();
   const bookingQuery = useMyCustomerBooking(bookingId, {
     enabled: Boolean(bookingId?.trim()),
   });
@@ -47,7 +46,7 @@ export function PaymentReceiptPage() {
     return (
       <div className="mx-auto max-w-2xl space-y-4 pb-8">
         <Button asChild variant="ghost" size="sm" className="w-fit gap-1.5">
-          <Link to={orgHref(`bookings/${booking.id}`)}>
+          <Link to={appHref(`bookings/${booking.id}`)}>
             <ArrowLeft className="size-4" />
             Back to booking
           </Link>
@@ -61,7 +60,7 @@ export function PaymentReceiptPage() {
     return (
       <div className="mx-auto max-w-2xl space-y-4 pb-8">
         <Button asChild variant="ghost" size="sm" className="w-fit gap-1.5">
-          <Link to={orgHref(`bookings/${booking.id}`)}>
+          <Link to={appHref(`bookings/${booking.id}`)}>
             <ArrowLeft className="size-4" />
             Back to booking
           </Link>
@@ -77,7 +76,7 @@ export function PaymentReceiptPage() {
     return (
       <div className="mx-auto max-w-2xl space-y-4 pb-8">
         <Button asChild variant="ghost" size="sm" className="w-fit gap-1.5">
-          <Link to={orgHref(`bookings/${booking.id}`)}>
+          <Link to={appHref(`bookings/${booking.id}`)}>
             <ArrowLeft className="size-4" />
             Back to booking
           </Link>
@@ -102,7 +101,7 @@ export function PaymentReceiptPage() {
         size="sm"
         className="-ml-2 w-fit gap-1.5 text-muted-foreground hover:text-foreground"
       >
-        <Link to={orgHref(`bookings/${booking.id}`)}>
+        <Link to={appHref(`bookings/${booking.id}`)}>
           <ArrowLeft className="size-4" />
           Back to booking
         </Link>

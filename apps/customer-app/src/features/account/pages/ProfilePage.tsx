@@ -1,4 +1,5 @@
 import { useMemo, type ComponentType } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import {
   Bell,
   CalendarDays,
@@ -20,8 +21,7 @@ import { toCustomerUserView } from "@customer-app/shared/lib/customer-user";
 import { useMyCustomerBookings } from "@customer-app/shared/queries/customer-booking.query";
 import { useCustomerHoldingDepositsPage } from "@customer-app/shared/queries/customer-holding-deposit.query";
 import { useCustomerLeaseContractsPage } from "@customer-app/shared/queries/customer-lease-contract.query";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
-import { customerOrganizationDisplayName } from "@customer-app/shared/lib/customer-org-brand";
+
 import type { CustomerBooking } from "@repo/booking-reservation";
 
 type SettingsLinkProps = {
@@ -114,15 +114,9 @@ function isUpcomingBooking(b: CustomerBooking, today: string): boolean {
 }
 
 export function ProfilePage() {
-  const { orgHref, organization, organizationCode } = useCustomerOrganization();
   const session = useAuthSession();
   const user = toCustomerUserView(session);
   const t = todayIso();
-
-  const orgBrandName = customerOrganizationDisplayName(
-    organization,
-    organizationCode,
-  );
 
   const bookingsQuery = useMyCustomerBookings();
   const holdsQuery = useCustomerHoldingDepositsPage({
@@ -142,28 +136,28 @@ export function ProfilePage() {
 
   const accountSettings: SettingsLinkProps[] = [
     {
-      to: orgHref("profile/edit"),
+      to: appHref("profile/edit"),
       title: "Profile info",
       description: "Name, email, and contact details",
       icon: User,
       iconClassName: "bg-primary/15 text-primary",
     },
     {
-      to: orgHref("profile/notifications"),
+      to: appHref("profile/notifications"),
       title: "Notification preferences",
       description: "Alerts and email updates",
       icon: Bell,
       iconClassName: "bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-200",
     },
     {
-      to: orgHref("profile/documents"),
+      to: appHref("profile/documents"),
       title: "Documents",
       description: "Leases, IDs, and uploaded files",
       icon: FileText,
       iconClassName: "bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200",
     },
     {
-      to: orgHref("profile/edit"),
+      to: appHref("profile/edit"),
       title: "Security",
       description: "Password and sign-in via your account provider",
       icon: Shield,
@@ -204,7 +198,7 @@ export function ProfilePage() {
           </div>
         </div>
         <Button asChild variant="outline" className="shrink-0 self-center sm:self-auto">
-          <Link to={orgHref("profile/edit")}>Edit profile</Link>
+          <Link to={appHref("profile/edit")}>Edit profile</Link>
         </Button>
       </section>
 
@@ -225,25 +219,25 @@ export function ProfilePage() {
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
             <h2 className="text-base font-semibold text-foreground">Quick access</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Jump to the parts of {orgBrandName} you use most.
+              Jump to the parts of the portal you use most.
             </p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               <QuickLink
-                to={orgHref("dashboard")}
+                to={appHref("dashboard")}
                 label="Dashboard"
                 hint="Overview and shortcuts"
                 icon={LayoutDashboard}
                 iconClassName="bg-primary/15 text-primary"
               />
               <QuickLink
-                to={orgHref("explore/units")}
+                to={appHref("explore/units")}
                 label="Browse spaces"
                 hint="Book or rent a unit"
                 icon={MapPin}
                 iconClassName="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
               />
               <QuickLink
-                to={orgHref("bookings")}
+                to={appHref("bookings")}
                 label="My bookings"
                 hint={
                   upcomingBookings > 0
@@ -254,7 +248,7 @@ export function ProfilePage() {
                 iconClassName="bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-200"
               />
               <QuickLink
-                to={orgHref("leases")}
+                to={appHref("leases")}
                 label="My contracts"
                 hint={
                   contractCount > 0
@@ -265,7 +259,7 @@ export function ProfilePage() {
                 iconClassName="bg-muted text-muted-foreground"
               />
               <QuickLink
-                to={orgHref("holding-deposits")}
+                to={appHref("holding-deposits")}
                 label="Holding deposits"
                 hint={
                   activeHolds > 0 ? `${activeHolds} active hold` : "Unit hold requests"
@@ -274,7 +268,7 @@ export function ProfilePage() {
                 iconClassName="bg-teal-100 text-teal-800 dark:bg-teal-950/40 dark:text-teal-200"
               />
               <QuickLink
-                to={orgHref("invoices")}
+                to={appHref("invoices")}
                 label="Invoices"
                 hint="Billing history"
                 icon={Receipt}
@@ -290,7 +284,7 @@ export function ProfilePage() {
               we will get back to you.
             </p>
             <Button asChild className="mt-4 gap-2 bg-card text-foreground hover:bg-card/90">
-              <Link to={orgHref("messages")}>
+              <Link to={appHref("messages")}>
                 <MessageSquare className="size-4" aria-hidden />
                 Contact support
               </Link>
@@ -302,11 +296,11 @@ export function ProfilePage() {
       <p className="text-center text-xs text-muted-foreground">
         Profile details are synced from your sign-in account. Contract and billing
         information is available under{" "}
-        <Link to={orgHref("leases")} className="font-medium text-primary hover:underline">
+        <Link to={appHref("leases")} className="font-medium text-primary hover:underline">
           My contracts
         </Link>{" "}
         and{" "}
-        <Link to={orgHref("invoices")} className="font-medium text-primary hover:underline">
+        <Link to={appHref("invoices")} className="font-medium text-primary hover:underline">
           Invoices
         </Link>
         .

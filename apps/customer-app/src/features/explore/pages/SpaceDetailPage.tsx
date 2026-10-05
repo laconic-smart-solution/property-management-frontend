@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft,
   Clock,
   MapPin,
   MessageSquare,
@@ -12,7 +12,7 @@ import type { CustomerBooking } from "@repo/booking-reservation";
 import { Button, cn } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import { UnitImageHeroDialog } from "@customer-app/features/explore/components/UnitImageHeroDialog";
-import { SpaceBookStepperDialog } from "@customer-app/features/explore/components/SpaceBookStepperDialog";
+import { SpaceBookStepperPanel } from "@customer-app/features/explore/components/SpaceBookStepperPanel";
 import { SpaceFloorPlanPreview } from "@customer-app/features/explore/components/SpaceFloorPlanPreview";
 import {
   useExploreSpace,
@@ -24,10 +24,9 @@ import {
   buildCustomerReturnUrl,
   customerSignInUrl,
 } from "@customer-app/shared/lib/auth-actions";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 import { UnitHoldingDepositRequestForm } from "@customer-app/features/holding-deposits/components/UnitHoldingDepositRequestForm";
 import { exploreListedHourlyThb } from "@customer-app/features/explore/lib/explore-price-rounding";
-import { formatMinBookingLabel } from "@customer-app/features/explore/lib/space-booking-time";
+import { useBreadcrumbCurrentLabel } from "@customer-app/features/shell/components/BreadcrumbLabelContext";
 
 function displayUnitTypeLabel(raw: string | undefined): string {
   const t = (raw ?? "").trim().replace(/_/g, " ");
@@ -36,7 +35,6 @@ function displayUnitTypeLabel(raw: string | undefined): string {
 }
 
 export function SpaceDetailPage() {
-  const { orgHref } = useCustomerOrganization();
   const navigate = useNavigate();
   const { unitId } = useParams();
   const session = useAuthSession();
@@ -45,6 +43,7 @@ export function SpaceDetailPage() {
   const unitImagesQuery = useExploreUnitImageStoredKeys(unitId);
   const submitBookingMutation = useSubmitCustomerBooking();
   const unit = spaceQuery.data ?? null;
+  useBreadcrumbCurrentLabel(unit?.name);
   const unitImageStoredKeys = unitImagesQuery.data ?? [];
   const loading = spaceQuery.isPending || unitImagesQuery.isPending;
   const error =
@@ -53,21 +52,19 @@ export function SpaceDetailPage() {
       extractApiErrorMessage(unitImagesQuery.error)) ||
     null;
 
-  const [bookOpen, setBookOpen] = useState(false);
   const [rentRequestOpen, setRentRequestOpen] = useState(false);
 
   useEffect(() => {
-    setBookOpen(false);
     setRentRequestOpen(false);
   }, [unitId]);
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1200px] space-y-4 px-4 pb-8 sm:px-6">
-        <div className="h-64 w-full animate-pulse rounded-2xl bg-muted" />
-        <div className="h-6 w-2/3 animate-pulse rounded bg-muted" />
-        <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
-        <div className="grid grid-cols-3 gap-3">
+      <div className="space-y-4 px-4 pb-8 sm:px-6 lg:px-8">
+        <div className="h-64 w-full max-w-[1200px] animate-pulse rounded-2xl bg-muted" />
+        <div className="h-6 w-2/3 max-w-[1200px] animate-pulse rounded bg-muted" />
+        <div className="h-4 w-1/2 max-w-[1200px] animate-pulse rounded bg-muted" />
+        <div className="grid max-w-[1200px] grid-cols-3 gap-3">
           <div className="h-20 animate-pulse rounded-xl bg-muted" />
           <div className="h-20 animate-pulse rounded-xl bg-muted" />
           <div className="h-20 animate-pulse rounded-xl bg-muted" />
@@ -87,34 +84,31 @@ export function SpaceDetailPage() {
           {error ?? "This space may have been removed or the link is invalid."}
         </p>
         <Button asChild variant="outline">
-          <Link to={orgHref("explore/units")}>Back to Browse spaces</Link>
+          <Link to={appHref("explore/units")}>Back to Browse spaces</Link>
         </Button>
       </div>
     );
   }
 
-  const typeLabel = displayUnitTypeLabel(unit.type);
+  const space = unit;
+  const typeLabel = displayUnitTypeLabel(space.type);
   const placeLine = [
-    unit.projectName,
-    unit.buildingName,
-    unit.floorLabel,
-    unit.cityName,
+    space.projectName,
+    space.buildingName,
+    space.floorLabel,
+    space.cityName,
   ]
     .filter(Boolean)
     .join(" · ");
-  const listedHourlyThb = exploreListedHourlyThb(unit.pricePerMinute);
-  const slotSelectable = unit.availability !== "unavailable";
+  const listedHourlyThb = exploreListedHourlyThb(space.pricePerMinute);
+  const slotSelectable = space.availability !== "unavailable";
 
   function openBookFlow() {
-    if (!session?.accessToken) {
-      const returnPath =
-        unitId != null && String(unitId).trim() !== ""
-          ? orgHref(`explore/${unitId}`)
-          : orgHref("explore/units");
-      navigate(customerSignInUrl(buildCustomerReturnUrl(returnPath)));
-      return;
-    }
-    setBookOpen(true);
+    const returnPath =
+      unitId != null && String(unitId).trim() !== ""
+        ? appHref(`explore/${unitId}`)
+        : appHref("explore/units");
+    navigate(customerSignInUrl(buildCustomerReturnUrl(returnPath)));
   }
 
   async function submitBooking(input: {
@@ -123,32 +117,22 @@ export function SpaceDetailPage() {
     totalPrice: number;
   }): Promise<CustomerBooking> {
     return submitBookingMutation.mutateAsync({
-      unitId: unit.bookingUnitId || unit.id,
+      unitId: space.bookingUnitId || space.id,
       date: input.date,
       slots: input.slots,
       totalPrice: input.totalPrice,
-      needApproval: unit.needApproval,
+      needApproval: space.needApproval,
       currencyCode: "THB",
     });
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-5 px-4 pb-8 sm:px-6">
-      <Link
-        to={orgHref("explore/units")}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-[#8B6520]"
-      >
-        <ArrowLeft className="size-4" />
-        Browse spaces
-      </Link>
-
-      <div className="overflow-hidden rounded-2xl border border-border shadow-sm">
-        <UnitImageHeroDialog
-          imageStoredKeys={unitImageStoredKeys}
-          spaceTitle={unit.name}
-          variant="gallery"
-        />
-      </div>
+    <div className="space-y-5 px-4 pb-8 sm:px-6 lg:px-8">
+      <UnitImageHeroDialog
+        imageStoredKeys={unitImageStoredKeys}
+        spaceTitle={unit.name}
+        variant="gallery"
+      />
 
       <div>
         <div className="flex flex-wrap items-center gap-2">
@@ -286,44 +270,41 @@ export function SpaceDetailPage() {
 
         <aside className="space-y-4 lg:sticky lg:top-24">
           {unit.bookable ? (
-            <section className="overflow-hidden rounded-2xl border border-[#E7AE59]/35 bg-card shadow-md">
-              <div className="h-1 w-full bg-gradient-to-r from-[#efb968] via-[#e7ae59] to-[#d9a04a]" />
-              <div className="space-y-3 px-4 py-4 sm:px-5">
-                <h2 className="text-base font-semibold text-foreground">Book this space</h2>
-                <p className="text-xs text-muted-foreground">
-                  Min {formatMinBookingLabel(unit.minimumReservationTimeHours)} · incl. VAT
-                </p>
-                <div className="flex items-baseline gap-1">
-                  {listedHourlyThb > 0 ? (
-                    <>
-                      <span className="text-2xl font-bold tracking-tight text-foreground">
-                        ฿{listedHourlyThb.toLocaleString()}
-                      </span>
-                      <span className="text-sm font-medium text-muted-foreground">/ hr</span>
-                    </>
-                  ) : (
-                    <span className="text-sm text-muted-foreground">Rate unavailable</span>
-                  )}
-                </div>
-                <Button
-                  className="h-11 w-full bg-[#e7ae59] text-base font-semibold text-stone-900 hover:bg-[#D49A42]"
-                  onClick={openBookFlow}
-                  disabled={!slotSelectable}
+            <>
+              <SpaceBookStepperPanel
+                unit={unit}
+                pending={submitBookingMutation.isPending}
+                signedIn={Boolean(session?.accessToken)}
+                slotSelectable={slotSelectable}
+                onRequireSignIn={openBookFlow}
+                onConfirm={submitBooking}
+              />
+              <Button asChild variant="outline" className="h-9 w-full">
+                <Link
+                  to={
+                    session?.accessToken
+                      ? `${appHref("bookings/new")}?unitId=${encodeURIComponent(space.id)}`
+                      : customerSignInUrl(
+                          buildCustomerReturnUrl(
+                            `${appHref("bookings/new")}?unitId=${encodeURIComponent(space.id)}`,
+                          ),
+                        )
+                  }
                 >
-                  {session?.accessToken ? "Book" : "Sign in to book"}
-                </Button>
-                {unit.rentable ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-9 w-full"
-                    onClick={() => setRentRequestOpen(true)}
-                  >
-                    Request to rent
-                  </Button>
-                ) : null}
-              </div>
-            </section>
+                  Book with other spaces
+                </Link>
+              </Button>
+            </>
+          ) : null}
+          {unit.bookable && unit.rentable ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 w-full"
+              onClick={() => setRentRequestOpen(true)}
+            >
+              Request to rent
+            </Button>
           ) : null}
 
           {unit.rentable && !unit.bookable ? (
@@ -351,7 +332,7 @@ export function SpaceDetailPage() {
                 Need help with terms or availability? Message the property team.
               </p>
               <Button asChild variant="outline" size="sm" className="mt-3 w-full gap-2">
-                <Link to={orgHref("messages")}>
+                <Link to={appHref("messages")}>
                   <MessageSquare className="size-3.5 shrink-0" />
                   Open messages
                 </Link>
@@ -367,13 +348,6 @@ export function SpaceDetailPage() {
         </aside>
       </div>
 
-      <SpaceBookStepperDialog
-        open={bookOpen}
-        onOpenChange={setBookOpen}
-        unit={unit}
-        pending={submitBookingMutation.isPending}
-        onConfirm={submitBooking}
-      />
       {unit.rentable ? (
         <UnitHoldingDepositRequestForm
           unit={unit}

@@ -3,7 +3,7 @@ import { attach401RefreshInterceptor } from "@repo/auth-ui";
 import { appEnv } from "@repo/config/public-env";
 import axios from "axios";
 
-import { attachCustomerOrganizationIdInterceptor } from "@customer-app/shared/lib/customer-org-header";
+
 
 let customerInvoiceAuthToken: string | null = null;
 
@@ -20,11 +20,7 @@ customerInvoiceClient.interceptors.request.use((config) => {
       `Bearer ${token}`;
   }
   return config;
-});
-
-attachCustomerOrganizationIdInterceptor(customerInvoiceClient);
-
-attach401RefreshInterceptor(customerInvoiceClient, {
+});attach401RefreshInterceptor(customerInvoiceClient, {
   onAccessTokenUpdated: (accessToken) => {
     customerInvoiceAuthToken = accessToken;
   },

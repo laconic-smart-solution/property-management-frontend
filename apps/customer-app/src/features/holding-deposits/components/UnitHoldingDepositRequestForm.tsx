@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
@@ -23,7 +24,7 @@ import {
   unitHoldingDepositRequestSchema,
   type UnitHoldingDepositRequestFormValues,
 } from "@customer-app/features/holding-deposits/schemas/unit-holding-deposit-request.schema";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 import {
   useCreateCustomerHoldingDeposit,
   useCustomerHoldingDepositsPage,
@@ -64,9 +65,7 @@ export function UnitHoldingDepositRequestForm({
   unit,
   open,
   onOpenChange,
-}: UnitHoldingDepositRequestFormProps) {
-  const { orgHref } = useCustomerOrganization();
-  const navigate = useNavigate();
+}: UnitHoldingDepositRequestFormProps) {  const navigate = useNavigate();
   const session = useAuthSession();
   const signedIn = Boolean(session?.accessToken && session.user?.role === "customer");
   const user = toCustomerUserView(session);
@@ -144,7 +143,7 @@ export function UnitHoldingDepositRequestForm({
 
   async function onSubmit(values: UnitHoldingDepositRequestFormValues) {
     if (!signedIn) {
-      navigate(customerSignInUrl(buildCustomerReturnUrl(orgHref(`explore/${unit.id}`))));
+      navigate(customerSignInUrl(buildCustomerReturnUrl(appHref(`explore/${unit.id}`))));
       return;
     }
     if (!Number.isFinite(unitNumericId)) {
@@ -179,9 +178,9 @@ export function UnitHoldingDepositRequestForm({
           : "This unit is now on hold for the dates you selected.",
       });
       if (created?.id) {
-        navigate(orgHref(`holding-deposits/${created.id}`));
+        navigate(appHref(`holding-deposits/${created.id}`));
       } else {
-        navigate(orgHref("holding-deposits"));
+        navigate(appHref("holding-deposits"));
       }
     } catch (e) {
       showToast.error({
@@ -211,10 +210,10 @@ export function UnitHoldingDepositRequestForm({
           </div>
           <DialogFooter className="gap-2 border-t border-border px-5 py-4 sm:justify-start">
             <Button type="button" asChild>
-              <Link to={orgHref(`holding-deposits/${activeHold.id}`)}>View agreement</Link>
+              <Link to={appHref(`holding-deposits/${activeHold.id}`)}>View agreement</Link>
             </Button>
             <Button type="button" variant="outline" asChild className="gap-2">
-              <Link to={orgHref("messages")}>
+              <Link to={appHref("messages")}>
                 <MessageSquare className="size-4" aria-hidden />
                 Message admin
               </Link>
@@ -237,7 +236,7 @@ export function UnitHoldingDepositRequestForm({
           </DialogHeader>
           <DialogFooter className="gap-2 border-t border-border px-5 py-4 sm:justify-start">
             <Button type="button" variant="outline" asChild className="gap-2">
-              <Link to={orgHref("messages")}>
+              <Link to={appHref("messages")}>
                 <MessageSquare className="size-4" aria-hidden />
                 Contact admin
               </Link>
@@ -436,7 +435,7 @@ export function UnitHoldingDepositRequestForm({
           </Button>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Button type="button" variant="outline" asChild className="gap-2">
-              <Link to={orgHref("messages")}>
+              <Link to={appHref("messages")}>
                 <MessageSquare className="size-4" aria-hidden />
                 Contact admin
               </Link>

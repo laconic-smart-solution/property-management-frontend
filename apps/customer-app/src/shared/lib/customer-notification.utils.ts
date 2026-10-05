@@ -15,7 +15,7 @@ function parsePositiveId(value: unknown): number | null {
   return null;
 }
 
-/** Path segments after `/:organizationCode` for router `Link`s. */
+/** In-app path segments for router `Link`s. */
 export function toNotificationTargetPath(n: CustomerNotification): string {
   const type = String(n.type ?? "").toUpperCase();
   const relatedType = (n.relatedEntityType ?? "").toUpperCase();
