@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import {
   Download,
   ExternalLink,
@@ -19,7 +20,7 @@ import {
   isCustomerTaxInvoicePaid,
   isCustomerTaxInvoiceUnpaidForModifyCancel,
 } from "@customer-app/shared/types/customer-invoice.types";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 import { CustomerManualPaymentDialog } from "@customer-app/features/invoices/components/CustomerManualPaymentDialog";
 import {
   customerInvoiceStatusBadgeClass,
@@ -75,13 +76,11 @@ export function BookingInvoiceSection({
   invoiceLoading,
   checkoutInvoiceMutation,
   variant = "section",
-}: BookingInvoiceSectionProps) {
-  const { orgHref } = useCustomerOrganization();
-  const manualPaymentMutation = useSubmitMyInvoiceManualPayment();
+}: BookingInvoiceSectionProps) {  const manualPaymentMutation = useSubmitMyInvoiceManualPayment();
   const [manualPayOpen, setManualPayOpen] = useState(false);
   const resolvedReceiptPath =
     paidReceiptHref?.trim() ||
-    (bookingId?.trim() ? orgHref(`bookings/${bookingId}/receipt`) : "");
+    (bookingId?.trim() ? appHref(`bookings/${bookingId}/receipt`) : "");
   const invoiceStatus = invoice?.status ?? "ISSUED";
   /** ISSUED/OVERDUE only — do not require `payniRedirectUrl` on the cached row: API often omits it until Payni session exists; checkout refetches detail. */
   const canPay =

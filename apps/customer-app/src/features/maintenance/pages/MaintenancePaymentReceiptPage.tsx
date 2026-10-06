@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { ArrowLeft } from "lucide-react";
 import { Button, Skeleton } from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
@@ -6,11 +7,9 @@ import { PaymentReceiptDocument } from "@customer-app/features/booking/component
 import { parseLeaseContractRouteId } from "@customer-app/features/leases/lib/parse-lease-route-id";
 import { useCustomerLeaseContract } from "@customer-app/shared/queries/customer-lease-contract.query";
 import { useMyMaintenanceTicketReceipt } from "@customer-app/shared/queries/customer-invoice.query";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
-export function MaintenancePaymentReceiptPage() {
-  const { orgHref } = useCustomerOrganization();
-  const { leaseId, ticketId } = useParams();
+
+export function MaintenancePaymentReceiptPage() {  const { leaseId, ticketId } = useParams();
   const contractId = parseLeaseContractRouteId(leaseId);
   const leaseQuery = useCustomerLeaseContract(contractId);
   const contract = leaseQuery.data;
@@ -51,7 +50,7 @@ export function MaintenancePaymentReceiptPage() {
     return (
       <div className="mx-auto max-w-2xl space-y-4 pb-8">
         <Button asChild variant="ghost" size="sm" className="w-fit gap-1.5">
-          <Link to={orgHref(`leases/${idStr}/maintenance/${ticketId}`)}>
+          <Link to={appHref(`leases/${idStr}/maintenance/${ticketId}`)}>
             <ArrowLeft className="size-4" />
             Back to request
           </Link>
@@ -65,7 +64,7 @@ export function MaintenancePaymentReceiptPage() {
     return (
       <div className="mx-auto max-w-2xl space-y-4 pb-8">
         <Button asChild variant="ghost" size="sm" className="w-fit gap-1.5">
-          <Link to={orgHref(`leases/${idStr}/maintenance/${ticketId}`)}>
+          <Link to={appHref(`leases/${idStr}/maintenance/${ticketId}`)}>
             <ArrowLeft className="size-4" />
             Back to request
           </Link>
@@ -81,7 +80,7 @@ export function MaintenancePaymentReceiptPage() {
     return (
       <div className="mx-auto max-w-2xl space-y-4 pb-8">
         <Button asChild variant="ghost" size="sm" className="w-fit gap-1.5">
-          <Link to={orgHref(`leases/${idStr}/maintenance/${ticketId}`)}>
+          <Link to={appHref(`leases/${idStr}/maintenance/${ticketId}`)}>
             <ArrowLeft className="size-4" />
             Back to request
           </Link>
@@ -106,7 +105,7 @@ export function MaintenancePaymentReceiptPage() {
         size="sm"
         className="-ml-2 w-fit gap-1.5 text-muted-foreground hover:text-foreground"
       >
-        <Link to={orgHref(`leases/${idStr}/maintenance/${ticketId}`)}>
+        <Link to={appHref(`leases/${idStr}/maintenance/${ticketId}`)}>
           <ArrowLeft className="size-4" />
           Back to request
         </Link>

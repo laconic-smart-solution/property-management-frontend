@@ -17,15 +17,12 @@ import { prtyUnitTypeService } from "@property-management/shared/services/prty-u
 import { customerExploreService } from "@customer-app/shared/services/customer-explore.service";
 import { customerKeys } from "./customer.query-keys";
 
-export function useExploreSpaces(
-  organizationId: number | undefined,
-  options: { enabled?: boolean } = {},
-) {
+export function useExploreSpaces(options: { enabled?: boolean } = {}) {
   const { enabled = true } = options;
   return useQuery({
-    queryKey: customerKeys.explore.list(organizationId),
+    queryKey: customerKeys.explore.list(),
     queryFn: () => customerExploreService.listSpaces(),
-    enabled: enabled && organizationId != null,
+    enabled,
   });
 }
 
@@ -33,19 +30,26 @@ export function useExploreCatalogBundle() {
   return useQuery({
     queryKey: customerKeys.explore.catalogBundle(),
     queryFn: async () => {
-      const [{ floors, buildings, projects, cities }, unitTypes] = await Promise.all([
-        loadCustomerExploreCatalogRelations(),
-        prtyUnitTypeService.getAll(),
-      ]);
+      const [{ floors, buildings, projects, cities }, unitTypesPage] =
+        await Promise.all([
+          loadCustomerExploreCatalogRelations(),
+          prtyUnitTypeService.page({
+            pageNumber: 1,
+            pageSize: 50,
+            sortBy: "type",
+            sortOrder: "ASC",
+          }),
+        ]);
       return {
         floors,
         buildings,
         projects,
         cities,
-        unitTypes,
+        unitTypes: unitTypesPage.data,
       };
     },
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 60 * 10,
+    gcTime: 1000 * 60 * 30,
   });
 }
 
@@ -53,19 +57,18 @@ const LANDING_UNITS_PREVIEW = 8;
 
 /** Featured units for the marketing landing page (public property API). */
 export function useLandingUnitsPreview() {
+  const catalog = useExploreCatalogBundle();
   return useQuery({
     queryKey: customerKeys.explore.landingPreview(LANDING_UNITS_PREVIEW),
+    enabled: catalog.isSuccess,
     queryFn: async (): Promise<ExploreSpace[]> => {
-      const [{ floors, buildings, projects, cities }, unitTypes] = await Promise.all([
-        loadCustomerExploreCatalogRelations(),
-        prtyUnitTypeService.getAll(),
-      ]);
+      const bundle = catalog.data!;
       const ctx = buildExploreHydrationContext(
-        floors,
-        buildings,
-        projects,
-        cities,
-        unitTypes,
+        bundle.floors,
+        bundle.buildings,
+        bundle.projects,
+        bundle.cities,
+        bundle.unitTypes,
       );
       const filter = buildCustomerExploreUnitFilter(
         {
@@ -95,6 +98,7 @@ export type ExploreUnitsPageChunk = {
   pageNumber: number;
   totalPages: number;
   totalCount: number;
+  rowCount: number;
 };
 
 export function useExploreUnitsInfinite(
@@ -104,6 +108,7 @@ export function useExploreUnitsInfinite(
 ) {
   const { enabled = true } = options;
   const catalog = useExploreCatalogBundle();
+  const pageSize = customerExploreUnitsPageSize;
 
   return useInfiniteQuery({
     queryKey: customerKeys.explore.unitsInfinite({
@@ -118,6 +123,7 @@ export function useExploreUnitsInfinite(
     }),
     enabled: enabled && catalog.isSuccess,
     initialPageParam: 1,
+    staleTime: 30_000,
     queryFn: async ({ pageParam }): Promise<ExploreUnitsPageChunk> => {
       const bundle = catalog.data!;
       const ctx = buildExploreHydrationContext(
@@ -130,7 +136,7 @@ export function useExploreUnitsInfinite(
       const filter = buildCustomerExploreUnitFilter(filters, scope);
       const result = await prtyUnitService.page({
         pageNumber: pageParam as number,
-        pageSize: customerExploreUnitsPageSize,
+        pageSize,
         sortBy: "name",
         sortOrder: "ASC",
         filter,
@@ -144,22 +150,61 @@ export function useExploreUnitsInfinite(
         pageNumber: pageParam as number,
         totalPages: result.totalPages,
         totalCount: result.totalCount,
+        rowCount: result.data.length,
       };
     },
-    getNextPageParam: (last) =>
-      last.pageNumber < last.totalPages ? last.pageNumber + 1 : undefined,
+    getNextPageParam: (last, allPages) => {
+      if (last.rowCount === 0) return undefined;
+      // API ignored pageSize and dumped a full catalog — do not keep paging.
+      if (last.rowCount > pageSize) return undefined;
+      if (last.rowCount < pageSize) return undefined;
+      if (last.pageNumber >= last.totalPages) return undefined;
+      if (allPages.length >= 40) return undefined;
+      return last.pageNumber + 1;
+    },
   });
 }
 
+const thumbMemory = new Map<string, string | null>();
+
 export function useExploreUnitThumbnailMap(unitIds: string[]) {
-  const uniqueSorted = [...new Set(unitIds)].sort();
-  const sortedKey = uniqueSorted.join("|");
-  return useQuery({
-    queryKey: customerKeys.explore.unitThumbKeys(sortedKey),
-    queryFn: () => customerExploreService.getUnitFirstStoredKeyMap(uniqueSorted),
-    enabled: uniqueSorted.length > 0,
-    staleTime: 60_000,
+  const uniqueSorted = [...new Set(unitIds.map((id) => id.trim()).filter(Boolean))];
+  const missing = uniqueSorted.filter((id) => !thumbMemory.has(id)).sort();
+  const missingKey = missing.join("|");
+
+  const query = useQuery({
+    queryKey: customerKeys.explore.unitThumbKeys(missingKey || "none"),
+    queryFn: async () => {
+      if (missing.length === 0) {
+        return Object.fromEntries(
+          [...thumbMemory.entries()].filter((entry): entry is [string, string] =>
+            Boolean(entry[1]),
+          ),
+        );
+      }
+      const fetched = await customerExploreService.getUnitFirstStoredKeyMap(missing);
+      for (const id of missing) {
+        thumbMemory.set(id, fetched[id] ?? null);
+      }
+      return Object.fromEntries(
+        [...thumbMemory.entries()].filter((entry): entry is [string, string] =>
+          Boolean(entry[1]),
+        ),
+      );
+    },
+    enabled: missing.length > 0,
+    staleTime: 5 * 60_000,
+    placeholderData: (previous) => previous,
   });
+
+  const data: Record<string, string> = {};
+  for (const id of uniqueSorted) {
+    const cached = thumbMemory.get(id);
+    if (cached) data[id] = cached;
+    else if (query.data?.[id]) data[id] = query.data[id];
+  }
+
+  return { ...query, data };
 }
 
 export function useExploreSpace(

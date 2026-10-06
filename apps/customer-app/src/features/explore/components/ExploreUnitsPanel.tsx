@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   MapPin,
@@ -8,10 +9,16 @@ import {
   Ruler,
   ArrowRight,
   Map,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Button,
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
   Label,
   Select,
   SelectContent,
@@ -19,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui";
+import { ExploreBrowseSidebar } from "@customer-app/features/explore/components/ExploreBrowseSidebar";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import type { PrtyUnitTypeDto } from "@property-management/shared/types/prty-api.types";
 import { ExploreUnitImageFromStoredKey } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
@@ -27,9 +35,11 @@ import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components
 import {
   applyExploreSpacePriceFilters,
   exploreSpaceListPrice,
+  exploreSpacePriceSortTriggerLabel,
   isExploreSpacePriceFilterActive,
   priceFilterSummary,
   type ExploreSpacePriceFilter,
+  type ExploreSpacePriceSort,
 } from "@customer-app/features/explore/lib/explore-space-price";
 import type {
   CustomerExploreListingMode,
@@ -46,7 +56,6 @@ import {
   useExploreUnitThumbnailMap,
   useExploreUnitsInfinite,
 } from "@customer-app/shared/queries/customer-explore.query";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 import { RoomAvailabilityDisplay } from "@repo/analytics-reporting";
 
 function availabilityDot(a: "available" | "limited" | "unavailable") {
@@ -134,7 +143,6 @@ export function ExploreUnitsPanel({
   emptyHint,
   browseChrome = false,
 }: ExploreUnitsPanelProps) {
-  const { orgHref } = useCustomerOrganization();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const listingMode = parseListingMode(searchParams.get("mode"));
@@ -220,6 +228,7 @@ export function ExploreUnitsPanel({
   const unitsQ = useExploreUnitsInfinite(filters, effectiveScope, {
     enabled: catalog.isSuccess,
   });
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const loadedSpaces = useMemo(
     () => unitsQ.data?.pages.flatMap((p) => p.spaces) ?? [],
@@ -312,6 +321,22 @@ export function ExploreUnitsPanel({
   const loading =
     catalog.isPending || (unitsQ.isPending && spaces.length === 0);
 
+  useEffect(() => {
+    if (!unitsQ.hasNextPage || unitsQ.isFetchingNextPage) return;
+    const el = loadMoreRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting) return;
+        if (!unitsQ.hasNextPage || unitsQ.isFetchingNextPage) return;
+        void unitsQ.fetchNextPage();
+      },
+      { root: null, rootMargin: "200px 0px", threshold: 0 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [unitsQ.hasNextPage, unitsQ.isFetchingNextPage, unitsQ.fetchNextPage]);
+
   const filtersActive =
     countryId !== "all" ||
     cityId !== "all" ||
@@ -332,74 +357,140 @@ export function ExploreUnitsPanel({
     setPriceFilter({ sort: "relevance", min: undefined, max: undefined });
   }
 
-  const resultCountLabel = loading
-    ? "…"
-    : `${spaces.length} space${spaces.length === 1 ? "" : "s"}`;
-
   const resultsHeading =
     listingMode === "book" ? "Bookable spaces" : "Rentable spaces";
 
-  const modeHint =
-    listingMode === "book"
-      ? "Hourly bookings · prices shown per hour"
-      : "Lease-style rentals · prices shown per month";
+  const sidebar = (
+    <ExploreBrowseSidebar
+      listingMode={listingMode}
+      onListingModeChange={setListingMode}
+      search={searchDraft}
+      onSearchChange={setSearchDraft}
+      countries={countries}
+      cities={cities}
+      countryId={countryId}
+      cityId={cityId}
+      onCountryChange={setCountryId}
+      onCityChange={setCityId}
+      showPlaceFilters={showProjectBuildingFilters}
+      projects={sortedProjects}
+      buildings={buildingsForProject}
+      projectId={projectId}
+      buildingId={buildingId}
+      onProjectChange={setProjectId}
+      onBuildingChange={setBuildingId}
+      unitTypes={sortedUnitTypes}
+      unitTypeId={unitTypeId}
+      onUnitTypeChange={setUnitTypeId}
+      unitTypeLabel={displayUnitTypeLabel}
+      priceFilter={priceFilter}
+      onPriceFilterChange={setPriceFilter}
+      filtersActive={filtersActive}
+      onClear={clearFilters}
+      catalogPending={catalog.isPending}
+    />
+  );
 
   return (
-    <div className="space-y-5">
+    <div className={cn(browseChrome && "flex w-full items-start")}>
       {browseChrome ? (
-        <header className="flex flex-col gap-4 pt-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
-          <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Browse spaces
-              </h1>
-              <span className="text-sm text-muted-foreground">
-                {resultCountLabel}
-              </span>
-            </div>
-            <p className="max-w-xl text-sm text-muted-foreground">
-              Find a desk, room, or office to book by the hour or rent monthly.
-            </p>
+        <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-[15.75rem] shrink-0 overflow-y-auto no-scrollbar border-r border-border bg-muted/30 px-3 py-4 lg:block">
+          {sidebar}
+        </aside>
+      ) : null}
+
+      <div
+        className={cn(
+          "space-y-5",
+          browseChrome && "min-w-0 flex-1 px-4 pb-12 pt-4 sm:px-6 lg:px-8",
+        )}
+      >
+      {browseChrome ? (
+        <header className="space-y-3">
+          <div className="flex items-center justify-between gap-3 lg:hidden">
+            <Drawer>
+              <DrawerTrigger asChild>
+                <Button variant="outline" size="sm" className="gap-2">
+                  <SlidersHorizontal className="size-3.5" />
+                  Filters
+                </Button>
+              </DrawerTrigger>
+              <DrawerContent className="max-h-[90vh]">
+                <DrawerHeader>
+                  <DrawerTitle>Filter results</DrawerTitle>
+                </DrawerHeader>
+                <div className="overflow-y-auto px-4 pb-10">{sidebar}</div>
+              </DrawerContent>
+            </Drawer>
           </div>
 
-          <div className="shrink-0 sm:pt-1">
-            <div
-              className="inline-flex rounded-xl bg-muted/60 p-1"
-              role="tablist"
-              aria-label="Listing mode"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={listingMode === "book"}
-                onClick={() => setListingMode("book")}
-                className={cn(
-                  "rounded-lg px-4 py-2 text-sm font-semibold transition-all",
-                  listingMode === "book"
-                    ? "bg-card text-foreground shadow-sm ring-1 ring-border/80"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+              {resultsHeading}{" "}
+              <span className="font-normal text-muted-foreground">
+                ({loading ? "…" : spaces.length.toLocaleString()} results)
+              </span>
+            </h1>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Sort by</span>
+              <Select
+                value={priceFilter.sort}
+                onValueChange={(v) =>
+                  setPriceFilter({
+                    ...priceFilter,
+                    sort: v as ExploreSpacePriceSort,
+                  })
+                }
               >
-                Book
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={listingMode === "rent"}
-                onClick={() => setListingMode("rent")}
-                className={cn(
-                  "rounded-lg px-4 py-2 text-sm font-semibold transition-all",
-                  listingMode === "rent"
-                    ? "bg-card text-foreground shadow-sm ring-1 ring-border/80"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                Rent
-              </button>
+                <SelectTrigger className="h-8 w-auto min-w-[9rem] rounded-md border-border bg-background px-2.5 text-sm font-medium">
+                  <SelectValue>
+                    {exploreSpacePriceSortTriggerLabel(priceFilter.sort) ===
+                    "Sort"
+                      ? "Popular"
+                      : exploreSpacePriceSortTriggerLabel(priceFilter.sort)}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="relevance">Popular</SelectItem>
+                  <SelectItem value="price-asc">Price · low to high</SelectItem>
+                  <SelectItem value="price-desc">Price · high to low</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-            <p className="mt-1.5 text-[11px] text-muted-foreground sm:text-right">
-              {modeHint}
-            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setUnitTypeId(undefined)}
+              className={cn(
+                "rounded-md border px-2.5 py-1 text-xs font-medium",
+                unitTypeId == null
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+              )}
+            >
+              All
+            </button>
+            {sortedUnitTypes.map((ut) => {
+              const id = ut.id!;
+              const active = unitTypeId === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setUnitTypeId(id)}
+                  className={cn(
+                    "rounded-md border px-2.5 py-1 text-xs font-medium",
+                    active
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+                  )}
+                >
+                  {displayUnitTypeLabel(ut.type, id)}
+                </button>
+              );
+            })}
           </div>
         </header>
       ) : (
@@ -441,7 +532,7 @@ export function ExploreUnitsPanel({
         </div>
       )}
 
-      {/* Compact horizontal filter bar — sticky under SiteHeader (h-16) on lg+ */}
+      {!browseChrome ? (
       <section
         className={cn(
           "rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur-md sm:p-4",
@@ -636,9 +727,15 @@ export function ExploreUnitsPanel({
           </div>
         ) : null}
       </section>
+      ) : message ? (
+        <div className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          {message}
+        </div>
+      ) : null}
 
       {/* Results grid — hero */}
       <section className="min-w-0 space-y-4">
+        {!browseChrome ? (
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold tracking-tight text-foreground">
@@ -659,9 +756,10 @@ export function ExploreUnitsPanel({
             </p>
           </div>
         </div>
+        ) : null}
 
         {loading ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
@@ -682,7 +780,7 @@ export function ExploreUnitsPanel({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
               {spaces.map((u) => {
                 const av = availabilityDot(u.availability);
                 const thumbKey = thumbsQ.data?.[u.id];
@@ -693,7 +791,7 @@ export function ExploreUnitsPanel({
                 return (
                   <Link
                     key={u.id}
-                    to={orgHref(`explore/${u.id}`)}
+                    to={appHref(`explore/${u.id}`)}
                     className={cn(
                       "group relative flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition-all",
                       isUnavailable
@@ -854,7 +952,11 @@ export function ExploreUnitsPanel({
               })}
             </div>
 
-            {!loading && !message && spaces.length === 0 ? (
+            {!loading &&
+            !message &&
+            spaces.length === 0 &&
+            !unitsQ.hasNextPage &&
+            !unitsQ.isFetchingNextPage ? (
               <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/20 py-14 text-center">
                 <div className="flex size-12 items-center justify-center rounded-xl bg-muted">
                   <Search className="size-5 text-muted-foreground" />
@@ -902,95 +1004,25 @@ export function ExploreUnitsPanel({
               </div>
             ) : null}
 
-            {!loading && unitsQ.hasNextPage ? (
-              <div className="flex justify-center pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-w-44 rounded-xl"
-                  disabled={unitsQ.isFetchingNextPage}
-                  onClick={() => void unitsQ.fetchNextPage()}
-                >
-                  {unitsQ.isFetchingNextPage ? "Loading…" : "Load more spaces"}
-                </Button>
+            {!loading && (spaces.length > 0 || unitsQ.hasNextPage) ? (
+              <div
+                ref={loadMoreRef}
+                className="flex min-h-10 items-center justify-center pt-2"
+                aria-hidden={!unitsQ.hasNextPage}
+              >
+                {unitsQ.isFetchingNextPage ? (
+                  <p className="text-sm text-muted-foreground">Loading more spaces…</p>
+                ) : unitsQ.hasNextPage ? (
+                  <p className="text-xs text-muted-foreground">Scroll for more</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">End of list</p>
+                )}
               </div>
             ) : null}
           </>
         )}
       </section>
-
-      {/* Floor plan — demoted below results */}
-      <section className="rounded-2xl border border-border/70 bg-muted/15">
-        <button
-          type="button"
-          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left sm:px-5"
-          aria-expanded={floorPlanOpen}
-          onClick={() => setFloorPlanOpen((o) => !o)}
-        >
-          <span className="flex min-w-0 items-center gap-2.5">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-              <Map className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-medium text-foreground">
-                Floor plan
-              </span>
-              <span className="block text-[11px] text-muted-foreground">
-                Optional map view · not required to browse spaces
-              </span>
-            </span>
-          </span>
-          <ChevronDown
-            className={cn(
-              "size-4 shrink-0 text-muted-foreground transition-transform",
-              floorPlanOpen && "rotate-180",
-            )}
-            aria-hidden
-          />
-        </button>
-
-        {floorPlanOpen ? (
-          <div className="space-y-3 border-t border-border/60 px-3 pb-4 pt-3 sm:px-4">
-            <div className="overflow-hidden rounded-xl border border-border/60 bg-card">
-              <RoomAvailabilityDisplay
-                className="h-auto w-full"
-                height={280}
-                showCalendar={false}
-                onSelectRoom={(room) => {
-                  if (room.unitId == null) return;
-                  navigate(orgHref(`explore/${room.unitId}`));
-                }}
-              />
-            </div>
-            <div className="flex flex-wrap gap-2 px-1">
-              <Button asChild variant="outline" size="sm" className="rounded-xl">
-                <Link to={orgHref("explore/floors")}>Browse floors</Link>
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2 border-t border-border/40 px-4 py-2.5 sm:px-5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-8 rounded-lg px-2 text-xs text-muted-foreground"
-              onClick={() => setFloorPlanOpen(true)}
-            >
-              View floor plan
-            </Button>
-            <span className="text-muted-foreground/40" aria-hidden>
-              ·
-            </span>
-            <Link
-              to={orgHref("explore/floors")}
-              className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-            >
-              Floors
-            </Link>
-          </div>
-        )}
-      </section>
+      </div>
     </div>
   );
 }

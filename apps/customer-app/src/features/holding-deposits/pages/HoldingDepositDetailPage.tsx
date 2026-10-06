@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -23,7 +24,7 @@ import {
   showToast,
 } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 import {
   useAddCustomerHoldingDepositExtension,
   useCustomerHoldingDepositDetail,
@@ -56,9 +57,7 @@ function minExtendDate(holdEndDate: string | null | undefined): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function HoldingDepositDetailPage() {
-  const { orgHref } = useCustomerOrganization();
-  const { agreementId: agreementIdParam } = useParams<{ agreementId: string }>();
+export function HoldingDepositDetailPage() {  const { agreementId: agreementIdParam } = useParams<{ agreementId: string }>();
   const agreementId = parseRouteId(agreementIdParam);
   const detailQ = useCustomerHoldingDepositDetail(agreementId);
   const extendMut = useAddCustomerHoldingDepositExtension();
@@ -143,7 +142,7 @@ export function HoldingDepositDetailPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="ghost" size="sm" className="gap-1.5" asChild>
-          <Link to={orgHref("holding-deposits")}>
+          <Link to={appHref("holding-deposits")}>
             <ArrowLeft className="size-4" aria-hidden />
             Back
           </Link>

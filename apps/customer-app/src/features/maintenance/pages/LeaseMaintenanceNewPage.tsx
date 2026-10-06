@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Wrench } from "lucide-react";
 import { Button, Input, Label, Textarea } from "@repo/ui";
@@ -15,11 +16,9 @@ import { useCustomerLeaseContract } from "@customer-app/shared/queries/customer-
 import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { toCustomerUserView } from "@customer-app/shared/lib/customer-user";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
-export function LeaseMaintenanceNewPage() {
-  const { orgHref } = useCustomerOrganization();
-  const { leaseId } = useParams();
+
+export function LeaseMaintenanceNewPage() {  const { leaseId } = useParams();
   const navigate = useNavigate();
   const contractId = parseLeaseContractRouteId(leaseId);
   const leaseQuery = useCustomerLeaseContract(contractId);
@@ -48,7 +47,7 @@ export function LeaseMaintenanceNewPage() {
   }, [maintenanceFees]);
 
   if (leaseId != null && contractId == null) {
-    return <Navigate to={orgHref("leases")} replace />;
+    return <Navigate to={appHref("leases")} replace />;
   }
 
   const loading = leaseQuery.isPending;
@@ -58,7 +57,7 @@ export function LeaseMaintenanceNewPage() {
   const idStr = contractId != null ? String(contractId) : "";
 
   if (!loading && !error && contract == null && contractId != null) {
-    return <Navigate to={orgHref("leases")} replace />;
+    return <Navigate to={appHref("leases")} replace />;
   }
 
   if (
@@ -67,7 +66,7 @@ export function LeaseMaintenanceNewPage() {
     contract != null &&
     isInactiveCustomerLeaseStatus(contract.status)
   ) {
-    return <Navigate to={orgHref("leases")} replace />;
+    return <Navigate to={appHref("leases")} replace />;
   }
 
   if (
@@ -76,7 +75,7 @@ export function LeaseMaintenanceNewPage() {
     contract != null &&
     !leaseContractHasMaintenanceEntity(contract)
   ) {
-    return <Navigate to={orgHref(`leases/${idStr}`)} replace />;
+    return <Navigate to={appHref(`leases/${idStr}`)} replace />;
   }
 
   const form = contract ? leaseFormDataForContract(contract) : null;
@@ -103,7 +102,7 @@ export function LeaseMaintenanceNewPage() {
         ? { feeTypeId: Number(feeTypeId) }
         : {}),
     });
-    navigate(orgHref(`leases/${idStr}/maintenance/${created.id}`));
+    navigate(appHref(`leases/${idStr}/maintenance/${created.id}`));
   };
 
   return (
@@ -114,7 +113,7 @@ export function LeaseMaintenanceNewPage() {
         size="sm"
         className="-ml-2 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
       >
-        <Link to={orgHref(`leases/${idStr}`)}>
+        <Link to={appHref(`leases/${idStr}`)}>
           <ArrowLeft className="size-4" />
           {contract ? leaseListTitle(contract) : "Lease"}
         </Link>
@@ -255,7 +254,7 @@ export function LeaseMaintenanceNewPage() {
                 className="w-full sm:w-auto"
                 asChild
               >
-                <Link to={orgHref(`leases/${idStr}/maintenance`)}>Cancel</Link>
+                <Link to={appHref(`leases/${idStr}/maintenance`)}>Cancel</Link>
               </Button>
               <Button
                 type="submit"

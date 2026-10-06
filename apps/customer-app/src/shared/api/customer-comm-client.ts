@@ -3,7 +3,7 @@ import { attach401RefreshInterceptor } from "@repo/auth-ui";
 import { appEnv } from "@repo/config/public-env";
 import axios from "axios";
 
-import { attachCustomerOrganizationIdInterceptor } from "@customer-app/shared/lib/customer-org-header";
+
 
 let customerCommAuthToken: string | null = null;
 
@@ -20,11 +20,7 @@ customerCommClient.interceptors.request.use((config) => {
       `Bearer ${token}`;
   }
   return config;
-});
-
-attachCustomerOrganizationIdInterceptor(customerCommClient);
-
-attach401RefreshInterceptor(customerCommClient, {
+});attach401RefreshInterceptor(customerCommClient, {
   onAccessTokenUpdated: (accessToken) => {
     customerCommAuthToken = accessToken;
   },

@@ -1,50 +1,45 @@
 /**
- * Tenant-facing capabilities derived from Attachment 2 (Software Features & Functions).
- * Maps platform modules to what customers can do in this app.
+ * Tenant-facing capabilities shown on the marketing landing page.
  */
 export const TENANT_CAPABILITY_GROUPS = [
   {
-    title: "Booking & reservations",
+    title: "Book spaces",
     description:
-      "See live availability, create and change reservations, use a booking calendar, and review history.",
-    bullets: [
-      "Availability & reservation creation",
-      "Calendar scheduling & modifications",
-      "Reservation history",
-    ],
+      "Browse live availability and reserve hot desks, meeting rooms, and private offices.",
     href: "explore/units",
-    cta: "Explore spaces",
+    cta: "Browse spaces",
+    icon: "calendar" as const,
   },
   {
-    title: "Payments on your bookings",
+    title: "Pay from bookings",
     description:
-      "See payment status, complete checkout, and download receipts from each booking — no separate billing area.",
-    bullets: ["Invoice & pay from booking detail", "Payment status & receipts", "History via My bookings"],
+      "Check payment status, complete checkout, and download receipts from each reservation.",
     href: "bookings",
     cta: "My bookings",
+    icon: "receipt" as const,
   },
   {
-    title: "Maintenance & service",
+    title: "Request service",
     description:
-      "Submit requests from a lease, track status (pending, doing, resolved), and review history.",
-    bullets: ["Lease-scoped requests", "Simple status tracking", "Request history per lease"],
+      "Submit maintenance from your lease and follow progress until it is resolved.",
     href: "leases",
     cta: "My leases",
+    icon: "wrench" as const,
   },
   {
-    title: "Communication & notifications",
+    title: "Stay in touch",
     description:
-      "Message property teams, receive booking and maintenance updates, and see announcements.",
-    bullets: ["In-app messaging", "Email & booking alerts", "Announcements"],
+      "Message your property team and get booking, payment, and announcement updates.",
     href: "messages",
     cta: "Messages",
+    icon: "message" as const,
   },
   {
-    title: "Your account & lease",
+    title: "Manage your account",
     description:
-      "Manage your profile, lease, documents, and notification preferences in one place.",
-    bullets: ["Profile & lease", "Document storage", "Notification settings"],
+      "Keep your profile, lease documents, and notification preferences in one place.",
     href: "profile",
     cta: "Account",
+    icon: "user" as const,
   },
 ] as const;

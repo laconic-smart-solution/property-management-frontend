@@ -17,6 +17,7 @@
 @source "../../../../apps/rental-service/src/**/*.{ts,tsx}";
 @source "../../../../apps/role-and-permission/src/**/*.{ts,tsx}";
 @source "../../../../apps/workspace/src/**/*.{ts,tsx}";
+@source "../../../../packages/auth-ui/src/**/*.{ts,tsx}";
 @source "../../**/*.{ts,tsx}";
 
 @custom-variant dark (&:is(.dark *));

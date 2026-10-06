@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { cn } from "@customer-app/lib/cn";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 
 type ExploreHubNavProps = {
   className?: string;
@@ -11,12 +12,10 @@ type ExploreHubNavProps = {
 export function ExploreHubNav({
   className,
   variant = "pills",
-}: ExploreHubNavProps) {
-  const { orgHref } = useCustomerOrganization();
-  const links = [
-    { to: orgHref("explore/units"), label: "All spaces" },
-    { to: orgHref("explore/projects"), label: "Projects" },
-    { to: orgHref("explore/buildings"), label: "Buildings" },
+}: ExploreHubNavProps) {  const links = [
+    { to: appHref("explore/units"), label: "All spaces" },
+    { to: appHref("explore/projects"), label: "Projects" },
+    { to: appHref("explore/buildings"), label: "Buildings" },
   ] as const;
 
   const { pathname } = useLocation();
@@ -35,7 +34,7 @@ export function ExploreHubNav({
       {links.map((item, index) => {
         const active =
           pathname === item.to ||
-          (item.to !== orgHref("explore/units") &&
+          (item.to !== appHref("explore/units") &&
             pathname.startsWith(`${item.to}/`));
         if (text) {
           return (

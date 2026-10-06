@@ -18,6 +18,9 @@ import { useAuthStore } from "../store/auth.store";
 import { readSessionFromCookies } from "@repo/auth-shared";
 import { apiClient } from "../api/client";
 import { authService } from "../shared/services/auth.service";
+import { AuthSplitLayout } from "../components/AuthSplitLayout";
+import { AuthTermsCheckbox } from "../components/AuthTermsCheckbox";
+import loginImage from "../assets/auth-login.jpg";
 
 export function LoginPage() {
   const join = useAuthJoinPath();
@@ -40,7 +43,7 @@ export function LoginPage() {
   const { mutate, isPending, error, clearError } = useLogin();
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
-    defaultValues: { identifier: "", password: "" },
+    defaultValues: { identifier: "", password: "", acceptTerms: false },
   });
 
   // Handle Magic QR Auto-Login Ticket
@@ -192,7 +195,6 @@ export function LoginPage() {
         if (routeOrgCode) {
           navigate(`/${routeOrgCode}${cleanDest}`, { replace: true });
         } else if (orgParam && cleanDest.startsWith("/dashboard")) {
-          // If at root login but tenant org is specified
           navigate(cleanDest, { replace: true });
         } else {
           navigate(cleanDest, { replace: true });
@@ -236,7 +238,10 @@ export function LoginPage() {
 
   const handleSubmit = form.handleSubmit((values) => {
     clearError();
-    mutate(values);
+    mutate({
+      identifier: values.identifier,
+      password: values.password,
+    });
   });
 
   if (magicLoggingIn) {
@@ -255,98 +260,101 @@ export function LoginPage() {
 
   if (!isHydrated || isAuthenticated || isPending) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
+      <AuthSplitLayout
+        image={loginImage}
+        imageAlt="Sunlit coworking lounge"
+        panelEyebrow="Welcome back"
+        panelTitle="A quieter way to start the day."
+        panelCaption="Sign in to manage bookings, visits, and the spaces you already use."
+      >
+        <div className="flex justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      </AuthSplitLayout>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center gap-3">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
-            <span className="text-lg font-bold">PM</span>
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Ai PMS
-          </h1>
-          <p className="text-center text-sm text-muted-foreground">
-            Sign in to continue to the admin console or tenant app.
-          </p>
-        </div>
-
-        {magicError ? (
-          <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3.5 text-xs text-destructive flex items-start gap-2">
-            <AlertCircle className="size-4 shrink-0 mt-0.5" />
-            <span>{magicError}</span>
-          </div>
-        ) : null}
-
-        <Form {...form}>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <FormTextInput
-              form={form}
-              name="identifier"
-              label="Email or username"
-              type="text"
-              autoComplete="username"
-              placeholder="you@company.com or jane.doe"
-              required
-            />
-            <div className="space-y-2">
-              <FormTextInput
-                form={form}
-                name="password"
-                label="Password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="••••••••"
-                required
-              />
-              <div className="text-right">
-                <Link
-                  className="text-xs text-primary underline underline-offset-2"
-                  to={join("/forgot-password")}
-                >
-                  Forgot password?
-                </Link>
-              </div>
-            </div>
-
-            {error ? (
-              <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-
-            <Button type="submit" className="w-full" disabled={isPending}>
-              {isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : null}
-              Sign in
-            </Button>
-            {allowSignUp ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                asChild
-              >
-                <Link to={join(orgScopedAuthSegment(routeOrgCode, "sign-up"))}>
-                  Create account
-                </Link>
-              </Button>
-            ) : null}
-          </form>
-        </Form>
-
-        <p className="mt-6 text-center text-xs text-muted-foreground">
-          Demo: use an email or username containing{" "}
-          <span className="font-medium text-foreground">admin</span> for staff,
-          or any other value for customer.
+    <AuthSplitLayout
+      image={loginImage}
+      imageAlt="Sunlit coworking lounge"
+      panelEyebrow="Welcome back"
+      panelTitle="A quieter way to start the day."
+      panelCaption="Sign in to manage bookings, visits, and the spaces you already use."
+    >
+      <div className="mb-8">
+        <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+          Sign in
+        </p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
+          Welcome back
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Enter your details to continue.
         </p>
       </div>
-    </div>
+
+      {magicError ? (
+        <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3.5 text-xs text-destructive flex items-start gap-2">
+          <AlertCircle className="size-4 shrink-0 mt-0.5" />
+          <span>{magicError}</span>
+        </div>
+      ) : null}
+
+      <Form {...form}>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <FormTextInput
+            form={form}
+            name="identifier"
+            label="Email or username"
+            type="text"
+            autoComplete="username"
+            placeholder="you@company.com or jane.doe"
+            required
+          />
+          <div className="space-y-2">
+            <FormTextInput
+              form={form}
+              name="password"
+              label="Password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="••••••••"
+              required
+            />
+            <div className="text-right">
+              <Link
+                className="text-xs text-primary underline underline-offset-2"
+                to={join("/forgot-password")}
+              >
+                Forgot password?
+              </Link>
+            </div>
+          </div>
+
+          <AuthTermsCheckbox form={form} name="acceptTerms" />
+
+          {error ? (
+            <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+
+          <Button type="submit" className="w-full" disabled={isPending}>
+            {isPending ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : null}
+            Sign in
+          </Button>
+          {allowSignUp ? (
+            <Button type="button" variant="outline" className="w-full" asChild>
+              <Link to={join(orgScopedAuthSegment(routeOrgCode, "sign-up"))}>
+                Create account
+              </Link>
+            </Button>
+          ) : null}
+        </form>
+      </Form>
+    </AuthSplitLayout>
   );
 }

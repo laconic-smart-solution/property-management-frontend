@@ -6,7 +6,6 @@ import {
 import {
   adminOrigin,
   customerOrigin,
-  defaultRedirectForRole,
   getTrustedReturnOrigins,
 } from "./env";
 
@@ -27,30 +26,31 @@ export function resolvePostLoginRedirect(
     return returnUrl;
   }
 
+  if (user.role === "customer") {
+    // Prefer legacy org-prefixed dashboard when an org code is still present
+    // (old deep links); otherwise use the platform-wide /dashboard route.
+    const path = options?.orgCode
+      ? `/${encodeURIComponent(options.orgCode)}/dashboard`
+      : "/dashboard";
+    const customerBase = customer;
+    if (customerBase) {
+      try {
+        const origin = new URL(customerBase).origin;
+        if (typeof window === "undefined" || origin !== window.location.origin) {
+          return `${origin}${path}`;
+        }
+      } catch {
+        /* fall through */
+      }
+    }
+    return path;
+  }
+
   if (!options?.orgCode) {
     return "/home";
   }
 
-  if (options.orgCode) {
-    if (user.role === "customer") {
-      const path = `/${encodeURIComponent(options.orgCode)}/dashboard`;
-      const customerBase = customer;
-      if (customerBase) {
-        try {
-          const origin = new URL(customerBase).origin;
-          if (typeof window === "undefined" || origin !== window.location.origin) {
-            return `${origin}${path}`;
-          }
-        } catch {
-          /* fall through */
-        }
-      }
-      return path;
-    }
-    return `/${encodeURIComponent(options.orgCode)}`;
-  }
-
-  return defaultRedirectForRole(user.role);
+  return `/${encodeURIComponent(options.orgCode)}`;
 }
 
 /** React Router `navigate()` only accepts in-app paths, not absolute URLs. */
