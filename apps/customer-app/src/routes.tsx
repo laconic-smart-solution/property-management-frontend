@@ -1,5 +1,5 @@
 import type { RouteObject } from "react-router-dom";
-import { authShellRoutes } from "@repo/auth-ui";
+import { authShellRoutes, LoginPage } from "@repo/auth-ui";
 import { BookingConfirmationPage } from "@customer-app/features/booking/pages/BookingConfirmationPage";
 import { BookingDetailPage } from "@customer-app/features/booking/pages/BookingDetailPage";
 import { PaymentReceiptPage } from "@customer-app/features/booking/pages/PaymentReceiptPage";
@@ -47,108 +47,123 @@ import {
   OrganizationRouteLayout,
 } from "@customer-app/shared/context/CustomerOrganizationContext";
 import { CustomerRootPage } from "@customer-app/pages/CustomerRootPage";
+import { MagicLoginPage } from "@customer-app/pages/MagicLoginPage";
 import { NotFoundPage } from "@customer-app/pages/NotFoundPage";
 
-/** Customer routes: `/:organizationCode/*` (org from URL + GET `/api/v1/organizations/code/{code}`); `/` is a short explainer only. */
+const marketingRouteChildren: RouteObject[] = [
+  { index: true, element: <LandingPage /> },
+  { path: "about", element: <AboutPage /> },
+  { path: "contact", element: <ContactPage /> },
+  { path: "terms", element: <TermsOfServicePage /> },
+  { path: "privacy", element: <PrivacyPolicyPage /> },
+  { path: "cookies", element: <CookiePolicyPage /> },
+  {
+    path: "explore",
+    element: <NavigateOrgTo to="explore/units" />,
+  },
+  { path: "explore/units", element: <ExploreAllUnitsPage /> },
+  {
+    path: "explore/projects/:projectId/units",
+    element: <ExploreProjectUnitsPage />,
+  },
+  { path: "explore/projects", element: <ExploreProjectsListPage /> },
+  {
+    path: "explore/buildings/:buildingId/units",
+    element: <ExploreBuildingUnitsPage />,
+  },
+  { path: "explore/buildings", element: <ExploreBuildingsListPage /> },
+  { path: "explore/floors/:floorId", element: <ExploreFloorUnitsPage /> },
+  { path: "explore/floors", element: <ExploreFloorsListPage /> },
+  {
+    path: "explore/floor-plan",
+    element: <NavigateOrgTo to="explore/units" />,
+  },
+  { path: "explore/:unitId", element: <SpaceDetailPage /> },
+];
+
+const appRouteChildren: RouteObject[] = [
+  { path: "dashboard", element: <DashboardPage /> },
+  {
+    path: "bookings/:bookingId/confirmation",
+    element: <BookingConfirmationPage />,
+  },
+  { path: "bookings/:bookingId/modify", element: <ModifyBookingPage /> },
+  { path: "bookings/:bookingId/receipt", element: <PaymentReceiptPage /> },
+  { path: "bookings/:bookingId", element: <BookingDetailPage /> },
+  { path: "bookings", element: <BookingsPage /> },
+  { path: "invoices", element: <CustomerInvoiceListPage /> },
+  { path: "invoices/:invoiceId", element: <CustomerInvoiceDetailPage /> },
+  { path: "holding-deposits", element: <HoldingDepositListPage /> },
+  {
+    path: "holding-deposits/:agreementId",
+    element: <HoldingDepositDetailPage />,
+  },
+  { path: "leases", element: <LeaseListPage /> },
+  { path: "leases/rental/:rentalContractId", element: <RentalContractDetailPage /> },
+  {
+    path: "leases/:leaseId/agreement-preview",
+    element: <LeaseAgreementPreviewPage />,
+  },
+  { path: "leases/:leaseId", element: <LeaseDetailPage /> },
+  { path: "leases/:leaseId/maintenance/new", element: <LeaseMaintenanceNewPage /> },
+  {
+    path: "leases/:leaseId/maintenance/:ticketId/receipt",
+    element: <MaintenancePaymentReceiptPage />,
+  },
+  {
+    path: "leases/:leaseId/maintenance/:ticketId",
+    element: <LeaseMaintenanceDetailPage />,
+  },
+  { path: "leases/:leaseId/maintenance", element: <LeaseMaintenanceListPage /> },
+  {
+    path: "maintenance",
+    element: <NavigateOrgTo to="leases" />,
+  },
+  {
+    path: "maintenance/*",
+    element: <NavigateOrgTo to="leases" />,
+  },
+  { path: "messages/:conversationId", element: <ChatThreadPage /> },
+  { path: "messages", element: <MessagesPage /> },
+  { path: "notifications", element: <NotificationsPage /> },
+  { path: "profile/edit", element: <ProfileEditPage /> },
+  { path: "profile/documents", element: <ProfileDocumentsPage /> },
+  {
+    path: "profile/notifications",
+    element: <ProfileNotificationSettingsPage />,
+  },
+  { path: "profile/lease", element: <ProfileLeasePage /> },
+  { path: "profile", element: <ProfilePage /> },
+];
+
+/** Customer routes: supports flat `/login`, `/dashboard`, etc., as well as `/:organizationCode/*`. */
 export const customerRoutes: RouteObject[] = [
-  { path: "/", element: <CustomerRootPage /> },
+  ...authShellRoutes,
+  { path: "magic-login", element: <MagicLoginPage /> },
+  {
+    element: <AppLayout />,
+    children: appRouteChildren,
+  },
   {
     path: ":organizationCode",
     element: <OrganizationRouteLayout />,
     children: [
+      { path: "magic-login", element: <MagicLoginPage /> },
       ...authShellRoutes,
       {
         element: <MarketingLayout />,
-        children: [
-          { index: true, element: <LandingPage /> },
-          { path: "about", element: <AboutPage /> },
-          { path: "contact", element: <ContactPage /> },
-          { path: "terms", element: <TermsOfServicePage /> },
-          { path: "privacy", element: <PrivacyPolicyPage /> },
-          { path: "cookies", element: <CookiePolicyPage /> },
-          {
-            path: "explore",
-            element: <NavigateOrgTo to="explore/units" />,
-          },
-          { path: "explore/units", element: <ExploreAllUnitsPage /> },
-          {
-            path: "explore/projects/:projectId/units",
-            element: <ExploreProjectUnitsPage />,
-          },
-          { path: "explore/projects", element: <ExploreProjectsListPage /> },
-          {
-            path: "explore/buildings/:buildingId/units",
-            element: <ExploreBuildingUnitsPage />,
-          },
-          { path: "explore/buildings", element: <ExploreBuildingsListPage /> },
-          { path: "explore/floors/:floorId", element: <ExploreFloorUnitsPage /> },
-          { path: "explore/floors", element: <ExploreFloorsListPage /> },
-          {
-            path: "explore/floor-plan",
-            element: <NavigateOrgTo to="explore/units" />,
-          },
-          { path: "explore/:unitId", element: <SpaceDetailPage /> },
-          { path: "*", element: <NotFoundPage /> },
-        ],
+        children: [...marketingRouteChildren, { path: "*", element: <NotFoundPage /> }],
       },
       {
         element: <AppLayout />,
-        children: [
-          { path: "dashboard", element: <DashboardPage /> },
-          {
-            path: "bookings/:bookingId/confirmation",
-            element: <BookingConfirmationPage />,
-          },
-          { path: "bookings/:bookingId/modify", element: <ModifyBookingPage /> },
-          { path: "bookings/:bookingId/receipt", element: <PaymentReceiptPage /> },
-          { path: "bookings/:bookingId", element: <BookingDetailPage /> },
-          { path: "bookings", element: <BookingsPage /> },
-          { path: "invoices", element: <CustomerInvoiceListPage /> },
-          { path: "invoices/:invoiceId", element: <CustomerInvoiceDetailPage /> },
-          { path: "holding-deposits", element: <HoldingDepositListPage /> },
-          {
-            path: "holding-deposits/:agreementId",
-            element: <HoldingDepositDetailPage />,
-          },
-          { path: "leases", element: <LeaseListPage /> },
-          { path: "leases/rental/:rentalContractId", element: <RentalContractDetailPage /> },
-          {
-            path: "leases/:leaseId/agreement-preview",
-            element: <LeaseAgreementPreviewPage />,
-          },
-          { path: "leases/:leaseId", element: <LeaseDetailPage /> },
-          { path: "leases/:leaseId/maintenance/new", element: <LeaseMaintenanceNewPage /> },
-          {
-            path: "leases/:leaseId/maintenance/:ticketId/receipt",
-            element: <MaintenancePaymentReceiptPage />,
-          },
-          {
-            path: "leases/:leaseId/maintenance/:ticketId",
-            element: <LeaseMaintenanceDetailPage />,
-          },
-          { path: "leases/:leaseId/maintenance", element: <LeaseMaintenanceListPage /> },
-          {
-            path: "maintenance",
-            element: <NavigateOrgTo to="leases" />,
-          },
-          {
-            path: "maintenance/*",
-            element: <NavigateOrgTo to="leases" />,
-          },
-          { path: "messages/:conversationId", element: <ChatThreadPage /> },
-          { path: "messages", element: <MessagesPage /> },
-          { path: "notifications", element: <NotificationsPage /> },
-          { path: "profile/edit", element: <ProfileEditPage /> },
-          { path: "profile/documents", element: <ProfileDocumentsPage /> },
-          {
-            path: "profile/notifications",
-            element: <ProfileNotificationSettingsPage />,
-          },
-          { path: "profile/lease", element: <ProfileLeasePage /> },
-          { path: "profile", element: <ProfilePage /> },
-          { path: "*", element: <NotFoundPage /> },
-        ],
+        children: [...appRouteChildren, { path: "*", element: <NotFoundPage /> }],
       },
     ],
   },
+  { path: "/", element: <CustomerRootPage /> },
+  {
+    element: <MarketingLayout />,
+    children: [...marketingRouteChildren, { path: "*", element: <NotFoundPage /> }],
+  },
+  { path: "*", element: <NotFoundPage /> },
 ];

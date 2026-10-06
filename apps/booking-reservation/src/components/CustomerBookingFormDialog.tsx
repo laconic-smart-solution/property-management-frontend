@@ -30,15 +30,23 @@ import {
   ExternalLink,
   FileCode2,
   FileText,
+  Loader2,
   Maximize2,
   PenLine,
   Printer,
   AlertTriangle,
   RotateCcw,
+  Eye,
+  EyeOff,
+  Mail,
+  MessageSquare,
+  QrCode,
+  Share2,
   Sparkles,
   Tag,
   User,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { LilyUserCombobox } from "./LilyUserCombobox";
 import {
   CustomerIdentificationSection,
@@ -236,6 +244,59 @@ export function CustomerBookingFormDialog({
   // Wizard Step (1: Booking Details & Schedule, 2: Booking Contract & Agreement, 3: Tax Invoice)
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [maxStepReached, setMaxStepReached] = useState<1 | 2 | 3>(1);
+
+  // Follow-up Waiting for Payment Dialog State (Post-Issuance)
+  const [paymentPendingOpen, setPaymentPendingOpen] = useState(false);
+  const [issuedPaymentInfo, setIssuedPaymentInfo] = useState<{
+    invoiceId: number | null;
+    invoiceNumber: string;
+    bookingId: number | null;
+    customerUserId: number | null;
+    customerName: string;
+    username: string;
+    email: string;
+    password?: string;
+    amount: number;
+    dueDate: string;
+  } | null>(null);
+  const [markingAsPaid, setMarkingAsPaid] = useState(false);
+  const [paymentCompleted, setPaymentCompleted] = useState(false);
+
+  // Magic Login Ticket & Notification state
+  const [magicTicket, setMagicTicket] = useState<{
+    ticket: string;
+    magicLoginUrl: string;
+    expiresAt: string;
+  } | null>(null);
+  const [generatingTicket, setGeneratingTicket] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [sendingLine, setSendingLine] = useState(false);
+  const [credentialsSentEmail, setCredentialsSentEmail] = useState(false);
+  const [credentialsSentLine, setCredentialsSentLine] = useState(false);
+  const [customerAppBaseUrl, setCustomerAppBaseUrl] = useState<string>("https://dev-ai-pms.laconic.co.th");
+  const [targetOrgCode, setTargetOrgCode] = useState<string>("zenichub");
+
+  const activeMagicLoginUrl = useMemo(() => {
+    const cleanBase = customerAppBaseUrl.replace(/\/+$/, "");
+    if (!magicTicket?.ticket) {
+      return `${cleanBase}/login`;
+    }
+    const params = new URLSearchParams();
+    params.set("ticket", magicTicket.ticket);
+    if (targetOrgCode) {
+      params.set("org", targetOrgCode);
+    }
+    if (issuedPaymentInfo?.username && issuedPaymentInfo?.password) {
+      try {
+        const payload = btoa(`${issuedPaymentInfo.username}:${issuedPaymentInfo.password}`);
+        params.set("magic", payload);
+      } catch {
+        // fallback
+      }
+    }
+    return `${cleanBase}/login?${params.toString()}`;
+  }, [customerAppBaseUrl, targetOrgCode, magicTicket, issuedPaymentInfo]);
 
   // Customer Identification State (Matching Rent Flow)
   const [customerMode, setCustomerMode] = useState<CustomerIdentificationMode>("SEARCH");
@@ -905,25 +966,76 @@ export function CustomerBookingFormDialog({
         slots: slotsPayload,
       };
 
-      await lilyMainClient.post("/property-bookings", payload);
+      const bookingRes = await lilyMainClient.post<{
+        data?: { id?: number; taxInvoiceId?: number; taxInvoiceNumber?: string };
+      }>("/property-bookings", payload);
 
       if (isDraft) {
         showToast.success({
           title: "Booking Draft Saved",
           description: `Draft for ${invoiceData.customer.name} (${invoiceData.document.taxInvoiceNumber}) saved successfully.`,
         });
+        resetForm();
+        onOpenChange(false);
+        onSuccess?.();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("property-booking-changed"));
+        }
       } else {
+        const invNumber = invoiceData.document.taxInvoiceNumber;
+        const total = invoiceData.grandTotal != null ? invoiceData.grandTotal : grandTotal;
+        let createdInvoiceId: number | null = bookingRes.data?.data?.taxInvoiceId ?? null;
+        if (!createdInvoiceId) {
+          try {
+            const invRes = await lilyMainClient.post<{ data?: Array<{ id: number; taxInvoiceNumber: string }> }>(
+              "/billing/tax-invoices/pageable",
+              {
+                filter: { taxInvoiceNumber: invNumber },
+                page: 0,
+                size: 1,
+              }
+            );
+            createdInvoiceId = invRes.data?.data?.[0]?.id ?? null;
+          } catch (e) {
+            console.warn("Could not query created invoice ID:", e);
+          }
+        }
+
+        const createdBookingId: number | null = bookingRes.data?.data?.id ?? null;
+        const customerUserIdentifier =
+          customerMode === "WALK_IN"
+            ? (walkInData.username?.trim() || walkInData.email.trim().split("@")[0] || walkInData.email.trim())
+            : (selectedUser?.username || selectedUser?.email || "");
+        const customerPassword = customerMode === "WALK_IN" ? walkInData.password : undefined;
+
         showToast.success({
           title: "Booking Contract & Invoice Issued!",
-          description: `Successfully created Booking Contract & Tax Invoice ${invoiceData.document.taxInvoiceNumber} for ${invoiceData.items.length} line item(s).`,
+          description: `Invoice ${invNumber} issued with status ISSUED (unpaid).`,
         });
-      }
 
-      resetForm();
-      onOpenChange(false);
-      onSuccess?.();
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("property-booking-changed"));
+        const info = {
+          invoiceId: createdInvoiceId,
+          invoiceNumber: invNumber,
+          bookingId: createdBookingId,
+          customerUserId,
+          customerName: invoiceData.customer.name,
+          username: customerUserIdentifier,
+          email: customerMode === "WALK_IN" ? walkInData.email.trim() : (selectedUser?.email || ""),
+          password: customerPassword,
+          amount: total,
+          dueDate: startDate || todayIso,
+        };
+
+        setIssuedPaymentInfo(info);
+        setPaymentCompleted(false);
+        setPaymentPendingOpen(true);
+
+        void ensureMagicTicket({
+          customerUserId,
+          username: customerUserIdentifier,
+          password: customerPassword,
+          bookingId: createdBookingId,
+        });
       }
     } catch (err) {
       showToast.error({
@@ -932,6 +1044,362 @@ export function CustomerBookingFormDialog({
       });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const ensureMagicTicket = async (info: {
+    customerUserId: number;
+    username: string;
+    password?: string;
+    bookingId: number | null;
+  }) => {
+    try {
+      setGeneratingTicket(true);
+      const res = await lilyMainClient.post<{
+        ticket: string;
+        magicLoginUrl: string;
+        expiresAt: string;
+      }>("/auth/magic-login-ticket", {
+        userId: info.customerUserId,
+        identifier: info.username,
+        password: info.password,
+        bookingId: info.bookingId,
+        targetRoute: "/explore",
+        organizationCode: targetOrgCode,
+        ttlMinutes: 60,
+      });
+      if (res.data) {
+        setMagicTicket(res.data);
+      }
+    } catch (e) {
+      console.warn("Could not generate magic login ticket:", e);
+    } finally {
+      setGeneratingTicket(false);
+    }
+  };
+
+  const handleMarkAsPaid = async () => {
+    if (!issuedPaymentInfo) return;
+    setMarkingAsPaid(true);
+    try {
+      let targetId = issuedPaymentInfo.invoiceId;
+      if (!targetId) {
+        const invRes = await lilyMainClient.post<{ data?: Array<{ id: number; taxInvoiceNumber: string }> }>(
+          "/billing/tax-invoices/pageable",
+          {
+            filter: { taxInvoiceNumber: issuedPaymentInfo.invoiceNumber },
+            page: 0,
+            size: 1,
+          }
+        );
+        targetId = invRes.data?.data?.[0]?.id ?? null;
+      }
+
+      if (targetId) {
+        await lilyMainClient.patch(`/billing/tax-invoices/${targetId}/status`, {
+          status: "PAID",
+        });
+      } else {
+        throw new Error("Could not find invoice ID to mark as paid.");
+      }
+
+      setPaymentCompleted(true);
+      showToast.success({
+        title: "Payment Received",
+        description: `Invoice ${issuedPaymentInfo.invoiceNumber} has been updated to PAID.`,
+      });
+
+      if (!magicTicket && issuedPaymentInfo.customerUserId) {
+        void ensureMagicTicket({
+          customerUserId: issuedPaymentInfo.customerUserId,
+          username: issuedPaymentInfo.username,
+          password: issuedPaymentInfo.password,
+          bookingId: issuedPaymentInfo.bookingId,
+        });
+      }
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("property-booking-changed"));
+        window.dispatchEvent(new CustomEvent("tax-invoice-changed"));
+      }
+      onSuccess?.();
+    } catch (err) {
+      showToast.error({
+        title: "Failed to mark invoice as paid",
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setMarkingAsPaid(false);
+    }
+  };
+
+  const handleCopyText = (text: string, label: string) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    showToast.success({
+      title: "Copied to Clipboard",
+      description: `${label} copied.`,
+    });
+  };
+
+  const handleSendCredentialsEmail = async () => {
+    if (!issuedPaymentInfo) return;
+    setSendingEmail(true);
+    try {
+      const bId = issuedPaymentInfo.bookingId ?? 0;
+      await lilyMainClient.post(`/property-bookings/${bId}/send-credentials`, {
+        channel: "EMAIL",
+        recipientEmail: issuedPaymentInfo.email,
+        password: issuedPaymentInfo.password,
+        ticket: magicTicket?.ticket,
+      });
+      setCredentialsSentEmail(true);
+      showToast.success({
+        title: "Email Sent Successfully",
+        description: `Login credentials & magic pass sent to ${issuedPaymentInfo.email}.`,
+      });
+    } catch (err) {
+      showToast.error({
+        title: "Failed to send email",
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  const handleSendCredentialsLine = async () => {
+    if (!issuedPaymentInfo) return;
+    setSendingLine(true);
+    try {
+      const bId = issuedPaymentInfo.bookingId ?? 0;
+      try {
+        await lilyMainClient.post(`/property-bookings/${bId}/send-credentials`, {
+          channel: "LINE",
+          password: issuedPaymentInfo.password,
+          ticket: magicTicket?.ticket,
+        });
+      } catch (e) {
+        console.warn("LINE direct notification returned error, falling back to LINE share link:", e);
+      }
+
+      const magicUrl = activeMagicLoginUrl;
+      const msg = `🎉 Welcome to your reservation!\nCustomer Portal: ${magicUrl}\n\nLogin Details:\nUsername: ${issuedPaymentInfo.username}\nPassword: ${issuedPaymentInfo.password || "(Your registered password)"}\n\nTap link to auto-login.`;
+
+      window.open(`https://line.me/R/msg/text/?${encodeURIComponent(msg)}`, "_blank");
+      setCredentialsSentLine(true);
+      showToast.success({
+        title: "LINE Share Ready",
+        description: "Credentials shared via LINE.",
+      });
+    } catch (err) {
+      showToast.error({
+        title: "Failed to share via LINE",
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setSendingLine(false);
+    }
+  };
+
+  const handlePrintCustomerPass = () => {
+    if (!issuedPaymentInfo) return;
+    const qrSvg = document.getElementById("magic-login-qr-svg")?.outerHTML || "";
+
+    const printFrame = document.createElement("iframe");
+    printFrame.style.position = "fixed";
+    printFrame.style.right = "0";
+    printFrame.style.bottom = "0";
+    printFrame.style.width = "0px";
+    printFrame.style.height = "0px";
+    printFrame.style.border = "0";
+    document.body.appendChild(printFrame);
+
+    const frameDoc = printFrame.contentWindow?.document;
+    if (!frameDoc) {
+      window.print();
+      return;
+    }
+
+    frameDoc.open();
+    frameDoc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Customer Access Pass - ${issuedPaymentInfo.customerName}</title>
+          <style>
+            @page { size: auto; margin: 12mm; }
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+              margin: 0;
+              padding: 24px;
+              color: #1e293b;
+              background: #fff;
+            }
+            .pass-card {
+              max-width: 480px;
+              margin: 0 auto;
+              border: 2px dashed #cbd5e1;
+              border-radius: 16px;
+              padding: 28px 24px;
+              text-align: center;
+            }
+            .header {
+              border-bottom: 1px solid #e2e8f0;
+              padding-bottom: 16px;
+              margin-bottom: 20px;
+            }
+            .title {
+              font-size: 20px;
+              font-weight: 800;
+              color: #0f172a;
+              margin: 0 0 4px 0;
+              letter-spacing: -0.02em;
+            }
+            .subtitle {
+              font-size: 13px;
+              color: #64748b;
+              margin: 0;
+            }
+            .badge-paid {
+              display: inline-block;
+              background: #ecfdf5;
+              color: #059669;
+              border: 1px solid #a7f3d0;
+              font-size: 12px;
+              font-weight: 700;
+              padding: 4px 14px;
+              border-radius: 9999px;
+              margin-top: 10px;
+            }
+            .instructions {
+              font-size: 13px;
+              color: #334155;
+              font-weight: 600;
+              margin: 16px 0;
+              line-height: 1.4;
+            }
+            .qr-container {
+              display: flex;
+              justify-content: center;
+              margin: 16px 0;
+            }
+            .qr-box {
+              padding: 12px;
+              background: #f8fafc;
+              border-radius: 12px;
+              border: 1px solid #e2e8f0;
+              display: inline-block;
+            }
+            .credentials-table {
+              width: 100%;
+              border-collapse: collapse;
+              margin: 16px 0;
+              text-align: left;
+              background: #f8fafc;
+              border-radius: 10px;
+              overflow: hidden;
+              font-size: 13px;
+            }
+            .credentials-table td {
+              padding: 9px 14px;
+              border-bottom: 1px solid #f1f5f9;
+            }
+            .credentials-table td.label {
+              color: #64748b;
+              font-weight: 500;
+              width: 35%;
+            }
+            .credentials-table td.value {
+              font-weight: 600;
+              color: #0f172a;
+              font-family: monospace;
+            }
+            .footer-notes {
+              font-size: 11px;
+              color: #94a3b8;
+              margin-top: 16px;
+              line-height: 1.4;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="pass-card">
+            <div class="header">
+              <h1 class="title">CUSTOMER ACCESS PASS</h1>
+              <p class="subtitle">Property Reservation & Portal Access</p>
+              <div class="badge-paid">PAYMENT RECEIVED • THB ${issuedPaymentInfo.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+            </div>
+
+            <div class="instructions">
+              📷 Scan this QR code with your phone camera to instantly log in to your Customer Portal without entering username or password.
+            </div>
+
+            <div class="qr-container">
+              <div class="qr-box">
+                ${qrSvg}
+              </div>
+            </div>
+
+            <table class="credentials-table">
+              <tr>
+                <td class="label">Invoice No:</td>
+                <td class="value">${issuedPaymentInfo.invoiceNumber}</td>
+              </tr>
+              <tr>
+                <td class="label">Customer Name:</td>
+                <td class="value" style="font-family: inherit;">${issuedPaymentInfo.customerName}</td>
+              </tr>
+              <tr>
+                <td class="label">Username:</td>
+                <td class="value">${issuedPaymentInfo.username}</td>
+              </tr>
+              <tr>
+                <td class="label">Email:</td>
+                <td class="value">${issuedPaymentInfo.email || "—"}</td>
+              </tr>
+              ${issuedPaymentInfo.password ? `
+              <tr>
+                <td class="label">Password:</td>
+                <td class="value">${issuedPaymentInfo.password}</td>
+              </tr>` : ""}
+              <tr>
+                <td class="label">Portal URL:</td>
+                <td class="value" style="font-size: 11px;">${activeMagicLoginUrl}</td>
+              </tr>
+            </table>
+
+            <div class="footer-notes">
+              This one-time magic QR pass is valid for 60 minutes. You can also sign in manually anytime with your username and password.
+            </div>
+          </div>
+        </body>
+      </html>
+    `);
+    frameDoc.close();
+
+    setTimeout(() => {
+      printFrame.contentWindow?.focus();
+      printFrame.contentWindow?.print();
+      setTimeout(() => {
+        document.body.removeChild(printFrame);
+      }, 1000);
+    }, 400);
+  };
+
+  const handleClosePaymentPending = () => {
+    setPaymentPendingOpen(false);
+    setIssuedPaymentInfo(null);
+    setPaymentCompleted(false);
+    setMagicTicket(null);
+    setCredentialsSentEmail(false);
+    setCredentialsSentLine(false);
+    setShowPassword(false);
+    resetForm();
+    onOpenChange(false);
+    onSuccess?.();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("property-booking-changed"));
     }
   };
 
@@ -1018,7 +1486,7 @@ export function CustomerBookingFormDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open && !paymentPendingOpen} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-6xl w-[96vw] h-[90vh] max-h-[92vh] overflow-hidden flex flex-col p-0 bg-background sm:rounded-2xl border border-border shadow-2xl transition-all duration-300">
           {/* Fixed Header */}
           <DialogHeader className="shrink-0 border-b border-border/70 px-6 py-4 bg-muted/20">
@@ -1621,6 +2089,446 @@ export function CustomerBookingFormDialog({
                 </>
               )}
             </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Waiting for Payment Dialog (Shown immediately after Complete & Issue Invoice) */}
+      <Dialog
+        open={paymentPendingOpen}
+        onOpenChange={(next) => {
+          if (!next && !markingAsPaid) {
+            handleClosePaymentPending();
+          }
+        }}
+      >
+        <DialogContent
+          className={cn(
+            "w-[94vw] p-0 overflow-hidden rounded-2xl border border-border shadow-2xl bg-card transition-all flex flex-col",
+            paymentCompleted ? "max-w-2xl max-h-[92vh]" : "max-w-md"
+          )}
+        >
+          {/* Header Banner */}
+          <div
+            className={cn(
+              "p-6 pb-5 border-b border-border/70 text-center flex flex-col items-center justify-center shrink-0 transition-colors",
+              paymentCompleted ? "bg-emerald-500/10" : "bg-amber-500/10"
+            )}
+          >
+            <div
+              className={cn(
+                "flex size-14 items-center justify-center rounded-2xl shadow-xs mb-3 transition-colors",
+                paymentCompleted
+                  ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+                  : "bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30"
+              )}
+            >
+              {paymentCompleted ? (
+                <CheckCircle2 className="size-8 stroke-[2.5]" />
+              ) : (
+                <Clock className="size-8 animate-pulse stroke-[2.5]" />
+              )}
+            </div>
+
+            <DialogTitle className="text-xl font-bold text-foreground">
+              {paymentCompleted ? "Payment Received!" : "Waiting for Payment"}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground mt-1 max-w-sm">
+              {paymentCompleted
+                ? `Invoice ${issuedPaymentInfo?.invoiceNumber || ""} has been updated to PAID.`
+                : "Tax invoice has been issued. Awaiting customer payment."}
+            </DialogDescription>
+
+            {/* Status Pill */}
+            <div className="mt-3">
+              {paymentCompleted ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                  <span className="size-2 rounded-full bg-emerald-500" />
+                  Status: PAID
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-400">
+                  <span className="size-2 rounded-full bg-amber-500 animate-ping" />
+                  Status: ISSUED (Unpaid)
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Details Body */}
+          <div className="p-6 space-y-4 overflow-y-auto max-h-[calc(92vh-140px)]">
+            {/* Amount Box */}
+            <div className="rounded-xl border border-border bg-muted/30 p-4 text-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {paymentCompleted ? "Total Amount Paid" : "Total Amount Due"}
+              </p>
+              <p className="text-3xl font-extrabold font-mono text-foreground mt-1">
+                THB {formatNumberThb(issuedPaymentInfo?.amount ?? 0)}
+              </p>
+            </div>
+
+            {/* Summary Key-Value List */}
+            <div className="rounded-xl border border-border bg-card p-3.5 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground font-medium">Invoice Number</span>
+                <span className="font-mono font-bold text-foreground">
+                  {issuedPaymentInfo?.invoiceNumber || "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground font-medium">Customer</span>
+                <span className="font-semibold text-foreground">
+                  {issuedPaymentInfo?.customerName || "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground font-medium">Due Date</span>
+                <span className="font-medium text-foreground">
+                  {issuedPaymentInfo?.dueDate ? formatToDmyDate(issuedPaymentInfo.dueDate) : "—"}
+                </span>
+              </div>
+            </div>
+
+            {/* Notice / Guidance Box (Waiting State) */}
+            {!paymentCompleted ? (
+              <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-muted-foreground flex items-start gap-2.5">
+                <Sparkles className="size-4 text-amber-600 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  The customer can now pay via the <strong className="text-foreground">Client App</strong> (PromptPay / Card). If paying at the front desk (cash / EDC machine), click <strong className="text-foreground font-semibold">Mark as Paid</strong> below.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* 1. Magic Login QR Code Section */}
+                <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/10 via-emerald-500/5 to-transparent p-5 text-center space-y-3">
+                  <div className="flex items-center justify-center gap-2">
+                    <QrCode className="size-5 text-emerald-600 dark:text-emerald-400" />
+                    <h4 className="text-sm font-bold text-foreground">
+                      Customer App Auto-Login QR Code
+                    </h4>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                      No Password / OTP Needed
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                    Customer can scan this QR code directly with their phone camera to open the Customer App login page and automatically sign in immediately.
+                  </p>
+
+                  {/* App Host Switcher (Remote vs Localhost) */}
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                    <span className="text-[11px] text-muted-foreground font-medium mr-1">Target App:</span>
+                    <button
+                      type="button"
+                      onClick={() => setCustomerAppBaseUrl("https://dev-ai-pms.laconic.co.th")}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer",
+                        customerAppBaseUrl === "https://dev-ai-pms.laconic.co.th"
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                          : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      🌐 Remote (dev-ai-pms)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCustomerAppBaseUrl("http://localhost:7007")}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer",
+                        customerAppBaseUrl.includes("7007")
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                          : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      💻 Local (localhost:7007)
+                    </button>
+                  </div>
+
+                  <div className="flex justify-center py-1">
+                    <div className="bg-white p-3.5 rounded-2xl border border-emerald-500/20 shadow-md inline-block">
+                      {generatingTicket ? (
+                        <div className="size-40 flex flex-col items-center justify-center text-xs text-muted-foreground gap-2">
+                          <Loader2 className="size-6 animate-spin text-emerald-600" />
+                          <span>Generating pass...</span>
+                        </div>
+                      ) : (
+                        <QRCodeSVG
+                          id="magic-login-qr-svg"
+                          value={activeMagicLoginUrl}
+                          size={160}
+                          level="M"
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Live Scanned URL Preview */}
+                  <div className="rounded-lg bg-muted/40 border border-border/70 p-2 text-left max-w-lg mx-auto">
+                    <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1">
+                      <span className="font-semibold uppercase tracking-wider">QR Code Destination Link</span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-medium">/login (auto-skip)</span>
+                    </div>
+                    <div className="text-[11px] font-mono text-foreground truncate select-all">
+                      {activeMagicLoginUrl}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+                    <span className="text-[11px] text-muted-foreground">
+                      ⚡ One-time pass • Valid for 60 minutes
+                    </span>
+                    <span className="text-border">•</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(activeMagicLoginUrl, "Magic Login Link")}
+                      className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="size-3" />
+                      Copy Link
+                    </button>
+                    <span className="text-border">•</span>
+                    <a
+                      href={activeMagicLoginUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 inline-flex items-center gap-1"
+                    >
+                      <ExternalLink className="size-3" />
+                      Open in New Tab
+                    </a>
+                  </div>
+                </div>
+
+                {/* 2. Customer Credentials Card */}
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+                  <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                    <div className="flex items-center gap-2">
+                      <User className="size-4 text-primary" />
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        Customer Login Credentials
+                      </h4>
+                    </div>
+                    <span className="text-[10px] text-muted-foreground">
+                      For manual login at dev-ai-pms.laconic.co.th
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    {/* Customer Name */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex flex-col justify-between">
+                      <span className="text-[11px] font-medium text-muted-foreground">Name</span>
+                      <span className="font-semibold text-foreground truncate mt-0.5">
+                        {issuedPaymentInfo?.customerName}
+                      </span>
+                    </div>
+
+                    {/* Username */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[11px] font-medium text-muted-foreground block">Username</span>
+                        <span className="font-mono font-bold text-foreground truncate block mt-0.5">
+                          {issuedPaymentInfo?.username || "—"}
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+                        onClick={() => handleCopyText(issuedPaymentInfo?.username || "", "Username")}
+                      >
+                        <Copy className="size-3.5" />
+                      </Button>
+                    </div>
+
+                    {/* Email */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[11px] font-medium text-muted-foreground block">Email</span>
+                        <span className="font-semibold text-foreground truncate block mt-0.5">
+                          {issuedPaymentInfo?.email || "—"}
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+                        onClick={() => handleCopyText(issuedPaymentInfo?.email || "", "Email")}
+                      >
+                        <Copy className="size-3.5" />
+                      </Button>
+                    </div>
+
+                    {/* Password */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[11px] font-medium text-muted-foreground block">Password</span>
+                        <span className="font-mono font-bold text-foreground truncate block mt-0.5">
+                          {issuedPaymentInfo?.password ? (
+                            showPassword ? (
+                              issuedPaymentInfo.password
+                            ) : (
+                              "••••••••••••"
+                            )
+                          ) : (
+                            <span className="text-muted-foreground italic font-sans font-normal text-[11px]">
+                              Existing account password
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      {issuedPaymentInfo?.password && (
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                          >
+                            {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                            onClick={() => handleCopyText(issuedPaymentInfo?.password || "", "Password")}
+                          >
+                            <Copy className="size-3.5" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Action Dispatcher Buttons */}
+                <div className="space-y-2 pt-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Share Credentials & Access Pass
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {/* Print Pass Button */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10 text-xs font-semibold gap-1.5 border-border hover:bg-muted/80 text-foreground cursor-pointer"
+                      onClick={handlePrintCustomerPass}
+                    >
+                      <Printer className="size-4 text-primary" />
+                      Print Slip & QR
+                    </Button>
+
+                    {/* Send Email Button */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={sendingEmail}
+                      className={cn(
+                        "h-10 text-xs font-semibold gap-1.5 border-border hover:bg-muted/80 cursor-pointer",
+                        credentialsSentEmail ? "text-emerald-600 border-emerald-500/40" : "text-foreground"
+                      )}
+                      onClick={handleSendCredentialsEmail}
+                    >
+                      {sendingEmail ? (
+                        <>
+                          <Loader2 className="size-4 animate-spin text-blue-600" />
+                          Sending...
+                        </>
+                      ) : credentialsSentEmail ? (
+                        <>
+                          <Check className="size-4 text-emerald-600" />
+                          Email Sent ✓
+                        </>
+                      ) : (
+                        <>
+                          <Mail className="size-4 text-blue-600" />
+                          Send via Email
+                        </>
+                      )}
+                    </Button>
+
+                    {/* Send LINE Button */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={sendingLine}
+                      className={cn(
+                        "h-10 text-xs font-semibold gap-1.5 border-border hover:bg-muted/80 cursor-pointer",
+                        credentialsSentLine ? "text-[#06C755] border-[#06C755]/40" : "text-foreground"
+                      )}
+                      onClick={handleSendCredentialsLine}
+                    >
+                      {sendingLine ? (
+                        <>
+                          <Loader2 className="size-4 animate-spin text-[#06C755]" />
+                          Sending...
+                        </>
+                      ) : credentialsSentLine ? (
+                        <>
+                          <Check className="size-4 text-[#06C755]" />
+                          LINE Sent ✓
+                        </>
+                      ) : (
+                        <>
+                          <MessageSquare className="size-4 text-[#06C755]" />
+                          Send via LINE
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Action Footer */}
+          <div className="p-6 pt-0 space-y-2 shrink-0 border-t border-border/60 mt-auto bg-card">
+            {!paymentCompleted ? (
+              <>
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={markingAsPaid}
+                  className="w-full h-11 text-sm font-bold gap-2 bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0 cursor-pointer"
+                  onClick={handleMarkAsPaid}
+                >
+                  {markingAsPaid ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Updating to Paid...
+                    </>
+                  ) : (
+                    <>
+                      <Check className="size-4 stroke-[3]" />
+                      Mark as Paid
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={markingAsPaid}
+                  className="w-full text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                  onClick={handleClosePaymentPending}
+                >
+                  Close (Customer will pay via Client App)
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="button"
+                size="lg"
+                className="w-full h-11 text-sm font-bold gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs border-0 cursor-pointer"
+                onClick={handleClosePaymentPending}
+              >
+                <Check className="size-4 stroke-[3]" />
+                Done
+              </Button>
+            )}
           </div>
         </DialogContent>
       </Dialog>

@@ -156,9 +156,8 @@ export function OrganizationRouteLayout() {
   );
 }
 
-/** Route segment redirect helper (Navigate cannot read params statically in route configs). */
 export function NavigateOrgTo({ to }: { to: string }) {
   const { organizationCode = "" } = useParams<{ organizationCode: string }>();
   const path = to.replace(/^\/+/, "");
-  return <Navigate replace to={`/${organizationCode}/${path}`} />;
+  return <Navigate replace to={organizationCode ? `/${organizationCode}/${path}` : `/${path}`} />;
 }
