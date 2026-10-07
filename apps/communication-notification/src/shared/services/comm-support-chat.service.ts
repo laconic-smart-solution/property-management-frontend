@@ -6,6 +6,7 @@ import type {
   SupportChatConversation,
   SupportMessagePageRequest,
   SupportConversationPageRequest,
+  SendSupportMessageRequest,
 } from "@communication-notification/shared/types/comm-api.types";
 
 function toSenderId(authId: string | null | undefined): number {
@@ -57,5 +58,13 @@ export const commSupportChatService = {
     );
     const rows = Array.isArray(res.data.data) ? res.data.data : [];
     return rows.map(toChatMessage);
+  },
+
+  sendMessage: async (body: SendSupportMessageRequest): Promise<ChatMessage> => {
+    const res = await commClient.post<CommApiEnvelope<SupportChatMessage>>(
+      "/support-chats/messages",
+      body,
+    );
+    return toChatMessage(res.data.data);
   },
 };

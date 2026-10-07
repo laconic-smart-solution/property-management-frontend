@@ -162,7 +162,10 @@ function toUpdateContractBody(
     contractEndDate: v.contractEndDate,
     contractTermMonths: v.contractTermMonths,
     ...(v.billingCycle !== "CUSTOM"
-      ? { invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth) }
+      ? {
+          invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth),
+          billingDayOfMonth: Number(v.billingDayOfMonth),
+        }
       : {}),
     renew: v.renew,
     billingCycle: v.billingCycle,
@@ -193,14 +196,28 @@ function toUpdateContractBody(
   };
 }
 
-export function ServiceOfferContractEditPage() {
+export type ServiceOfferContractEditPageProps = {
+  /** When set (e.g. list dialog), use instead of the route param. */
+  contractId?: number;
+  /** Hide shell navigation; use onCancel / onSuccess instead of leaving the page. */
+  embedded?: boolean;
+  onCancel?: () => void;
+  onSuccess?: (contractId: number) => void;
+};
+
+export function ServiceOfferContractEditPage({
+  contractId: contractIdProp,
+  embedded = false,
+  onCancel,
+  onSuccess,
+}: ServiceOfferContractEditPageProps = {}) {
   const navigate = useNavigate();
   const { serviceId: serviceIdParam, contractId: contractIdParam } = useParams<{
     serviceId?: string;
     contractId: string;
   }>();
   const serviceOfferId = parseId(serviceIdParam);
-  const contractId = parseId(contractIdParam);
+  const contractId = contractIdProp ?? parseId(contractIdParam);
 
   const apis = useMemo(() => createContractApis(), []);
   const formsQ = useFrmFormsQuery(apis);
@@ -222,6 +239,7 @@ export function ServiceOfferContractEditPage() {
       contractTermMonths: 12,
       contractEndDate: "",
       invoiceDueDayOfMonth: 1,
+      billingDayOfMonth: 1,
       renew: true,
       billingCycle: "MONTHLY",
       cancellationNoticePeriod: 30,
@@ -473,6 +491,7 @@ export function ServiceOfferContractEditPage() {
         contractQ.data.invoiceDueDayOfMonth ??
         dayFromLegacyInvoiceDueDate(contractQ.data.invoiceDueDate) ??
         1,
+      billingDayOfMonth: contractQ.data.billingDayOfMonth ?? 1,
       renew: Boolean(contractQ.data.renew),
       billingCycle: (contractQ.data.billingCycle as ServiceContractBaseFormValues["billingCycle"]) ?? "MONTHLY",
       cancellationNoticePeriod: contractQ.data.cancellationNoticePeriod ?? 0,
@@ -557,7 +576,8 @@ export function ServiceOfferContractEditPage() {
         },
       });
       showToast.success({ title: "Additional form saved" });
-      navigate(`/contracts/${contractId}`, { replace: true });
+      if (embedded) onSuccess?.(contractId);
+      else navigate(`/contracts/${contractId}`, { replace: true });
     } catch (e) {
       showToast.error({
         title: "Could not save additional form",
@@ -600,7 +620,8 @@ export function ServiceOfferContractEditPage() {
           body: toUpdateContractBody(values, submittedByUserId, rows),
         });
         showToast.success({ title: "Contract updated" });
-        navigate(`/contracts/${contractId}`, { replace: true });
+        if (embedded) onSuccess?.(contractId);
+        else navigate(`/contracts/${contractId}`, { replace: true });
       } catch (e) {
         showToast.error({
           title: "Could not update contract",
@@ -618,15 +639,17 @@ export function ServiceOfferContractEditPage() {
 
   if (contractId == null) {
     return (
-      <div className="mx-auto max-w-3xl p-4 sm:p-6">
+      <div className={embedded ? "mx-auto max-w-3xl" : "mx-auto max-w-3xl p-4 sm:p-6"}>
         <ErrorState
           variant="muted"
           title="Invalid contract link"
           description="Missing contract id."
         >
-          <Link to="/contracts" className="text-sm font-medium text-primary hover:underline">
-            Back to contracts
-          </Link>
+          {embedded && onCancel ? (
+            <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+              Close
+            </Button>
+          ) : null}
         </ErrorState>
       </div>
     );
@@ -634,7 +657,7 @@ export function ServiceOfferContractEditPage() {
 
   if (contractQ.isLoading) {
     return (
-      <div className="mx-auto max-w-3xl space-y-3 p-4 sm:p-6">
+      <div className={embedded ? "mx-auto max-w-3xl space-y-3" : "mx-auto max-w-3xl space-y-3 p-4 sm:p-6"}>
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-24 w-full" />
       </div>
@@ -643,7 +666,7 @@ export function ServiceOfferContractEditPage() {
 
   if (contractQ.isError || !contractQ.data) {
     return (
-      <div className="mx-auto max-w-3xl p-4 sm:p-6">
+      <div className={embedded ? "mx-auto max-w-3xl" : "mx-auto max-w-3xl p-4 sm:p-6"}>
         <ErrorState
           variant="muted"
           title="Could not load contract"
@@ -658,16 +681,18 @@ export function ServiceOfferContractEditPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
-      <PageHeader
-        breadcrumbs={[
-          { label: "Contracts & agreements", to: "/contracts" },
-          { label: `Contract #${contractId}`, to: `/contracts/${contractId}` },
-          { label: "Edit" },
-        ]}
-        title={`Edit contract #${contractId}`}
-        description="Update contract details and additional form answers."
-      />
+    <div className={embedded ? "mx-auto max-w-3xl space-y-6" : "mx-auto max-w-3xl space-y-6 p-4 sm:p-6"}>
+      {!embedded ? (
+        <PageHeader
+          breadcrumbs={[
+            { label: "Contracts & agreements", to: "/contracts" },
+            { label: `Contract #${contractId}`, to: `/contracts/${contractId}` },
+            { label: "Edit" },
+          ]}
+          title={`Edit contract #${contractId}`}
+          description="Update contract details and additional form answers."
+        />
+      ) : null}
 
       <Form {...form}>
         <form className="space-y-4" onSubmit={(e) => void onUpdate(e)}>
@@ -779,17 +804,30 @@ export function ServiceOfferContractEditPage() {
             ) : null}
             <ContractTermDateFields form={form} />
             {billingCycleWatch !== "CUSTOM" ? (
-              <FormTextInput
-                form={form}
-                name="invoiceDueDayOfMonth"
-                label="Payment due day (of month)"
-                type="number"
-                inputMode="numeric"
-                required
-                min={1}
-                max={31}
-                placeholder="e.g. 15"
-              />
+              <>
+                <FormTextInput
+                  form={form}
+                  name="invoiceDueDayOfMonth"
+                  label="Payment due day (of month)"
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min={1}
+                  max={28}
+                  placeholder="e.g. 15"
+                />
+                <FormTextInput
+                  form={form}
+                  name="billingDayOfMonth"
+                  label="Billing day (of month)"
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min={1}
+                  max={31}
+                  placeholder="e.g. 1"
+                />
+              </>
             ) : (
               <p className="text-muted-foreground text-sm sm:col-span-2">
                 Custom billing uses payment milestones instead of a fixed day of the month.
@@ -1003,9 +1041,15 @@ export function ServiceOfferContractEditPage() {
                 "Save changes"
               )}
             </Button>
-            <Button type="button" variant="outline" asChild>
-              <Link to={`/contracts/${contractId}`}>Cancel</Link>
-            </Button>
+            {embedded ? (
+              <Button type="button" variant="outline" onClick={() => onCancel?.()}>
+                Cancel
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" asChild>
+                <Link to={`/contracts/${contractId}`}>Cancel</Link>
+              </Button>
+            )}
           </div>
         </form>
       </Form>

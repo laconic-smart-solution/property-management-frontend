@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePagination } from "@repo/hooks";
-import { ConfirmAlertModal } from "@repo/ui";
+import { ConfirmAlertModal, TableSkeletonRows } from "@repo/ui";
 import { Search } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import { currentLocationKey } from "../shared/lib/customer-booking-breadcrumbs";
 import { bookingService } from "../shared/services/booking.service";
 import type {
   Reservation,
@@ -58,6 +59,8 @@ function formatStatus(status: Reservation["status"]): string {
 
 export function ReservationListPage() {
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const fromKey = currentLocationKey(pathname, search);
   const [rows, setRows] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -295,13 +298,9 @@ export function ReservationListPage() {
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-stone-100">
+          <tbody className="divide-y divide-stone-100" aria-busy={loading || undefined}>
             {loading ? (
-              <tr>
-                <td className="px-4 py-6 text-sm text-stone-500" colSpan={8}>
-                  Loading reservations…
-                </td>
-              </tr>
+              <TableSkeletonRows columnCount={8} rowCount={Math.min(Math.max(pageSize, 5), 10)} />
             ) : (
               paged.map((r) => (
                 <tr
@@ -317,12 +316,15 @@ export function ReservationListPage() {
                     ) {
                       return;
                     }
-                    navigate(`/bookings/${r.id}`);
+                    navigate(`/bookings/customer-bookings/${r.id}`, {
+                      state: { from: fromKey },
+                    });
                   }}
                 >
                   <td className="px-4 py-3">
                     <Link
-                      to={`/bookings/${r.id}`}
+                      to={`/bookings/customer-bookings/${r.id}`}
+                      state={{ from: fromKey }}
                       className="font-mono text-sm font-medium text-stone-900 hover:text-[#D49A42]"
                     >
                       {r.reservation_code}

@@ -6,7 +6,6 @@ import {
 import {
   adminOrigin,
   customerOrigin,
-  defaultRedirectForRole,
   getTrustedReturnOrigins,
 } from "./env";
 
@@ -27,26 +26,53 @@ export function resolvePostLoginRedirect(
     return returnUrl;
   }
 
-  if (!options?.orgCode) {
-    return "/home";
-  }
-
-  if (user.role === "customer" && options.orgCode) {
-    const path = `/${encodeURIComponent(options.orgCode)}/dashboard`;
+  if (user.role === "customer") {
+    // Prefer legacy org-prefixed dashboard when an org code is still present
+    // (old deep links); otherwise use the platform-wide /dashboard route.
+    const path = options?.orgCode
+      ? `/${encodeURIComponent(options.orgCode)}/dashboard`
+      : "/dashboard";
     const customerBase = customer;
     if (customerBase) {
       try {
         const origin = new URL(customerBase).origin;
-        return `${origin}${path}`;
+        if (typeof window === "undefined" || origin !== window.location.origin) {
+          return `${origin}${path}`;
+        }
       } catch {
         /* fall through */
       }
     }
-    if (typeof window !== "undefined") {
-      return `${window.location.origin}${path}`;
-    }
     return path;
   }
 
-  return defaultRedirectForRole(user.role);
+  if (!options?.orgCode) {
+    return "/home";
+  }
+
+  return `/${encodeURIComponent(options.orgCode)}`;
+}
+
+/** React Router `navigate()` only accepts in-app paths, not absolute URLs. */
+export function applyAuthRedirect(
+  dest: string,
+  navigate: (to: string, opts?: { replace?: boolean }) => void,
+  options?: { replace?: boolean },
+) {
+  if (/^https?:\/\//i.test(dest)) {
+    try {
+      const url = new URL(dest);
+      if (typeof window !== "undefined" && url.origin === window.location.origin) {
+        navigate(`${url.pathname}${url.search}${url.hash}`, {
+          replace: options?.replace,
+        });
+        return;
+      }
+    } catch {
+      /* fall through */
+    }
+    window.location.assign(dest);
+    return;
+  }
+  navigate(dest, { replace: options?.replace });
 }

@@ -1,6 +1,4 @@
-import { Link, useParams } from "react-router-dom";
-import { Button } from "@repo/ui";
-import { ArrowLeft } from "lucide-react";
+import { useParams } from "react-router-dom";
 import {
   LeaseAgreementPreviewScreen,
   parseLeaseFormJsonForPdf,
@@ -31,10 +29,7 @@ export function LeaseAgreementPreviewPage() {
   if (contractId === undefined) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        Invalid contract id.{" "}
-        <Link to="/tenants" className="font-medium text-primary hover:underline">
-          Back to users
-        </Link>
+        Invalid contract id.
       </div>
     );
   }
@@ -42,10 +37,7 @@ export function LeaseAgreementPreviewPage() {
   if (!loading && !error && contract == null) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        Lease not found.{" "}
-        <Link to="/tenants" className="font-medium text-primary hover:underline">
-          Back to users
-        </Link>
+        Lease not found.
       </div>
     );
   }
@@ -55,29 +47,12 @@ export function LeaseAgreementPreviewPage() {
   const downloadFileName =
     contract != null ? leasePdfDownloadName(contract) : "lease-agreement.pdf";
 
-  const customerId = contract?.customerId;
-  const backTo =
-    customerId != null ? `/tenants/${customerId}` : "/tenants";
-
   return (
     <LeaseAgreementPreviewScreen
       data={pdfData}
       downloadFileName={downloadFileName}
       isLoading={loading}
       loadError={error}
-      headerStart={
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="shrink-0 gap-1.5"
-        >
-          <Link to={backTo}>
-            <ArrowLeft className="size-4" />
-            Back
-          </Link>
-        </Button>
-      }
     />
   );
 }

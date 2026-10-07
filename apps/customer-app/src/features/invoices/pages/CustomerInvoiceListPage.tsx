@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { useSearchParams } from "react-router-dom";
 import {
   Receipt,
@@ -7,7 +8,7 @@ import {
 } from "lucide-react";
 import { Button, cn, Skeleton, showToast, Tabs, TabsList, TabsTrigger } from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
 import { CustomerManualPaymentDialog } from "@customer-app/features/invoices/components/CustomerManualPaymentDialog";
 import { CustomerInvoiceListItemPrimary } from "@customer-app/features/invoices/components/CustomerInvoiceListItemPrimary";
@@ -40,9 +41,7 @@ function formatBaht(amount: number): string {
   });
 }
 
-export function CustomerInvoiceListPage() {
-  const { orgHref } = useCustomerOrganization();
-  const [searchParams, setSearchParams] = useSearchParams();
+export function CustomerInvoiceListPage() {  const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = parseCustomerInvoiceListTab(searchParams.get("tab"));
   const [page, setPage] = useState(1);
   const pageSize = 20;
@@ -152,7 +151,7 @@ export function CustomerInvoiceListPage() {
                 <CustomerInvoiceListItemPrimary
                   row={row}
                   labels={labels}
-                  detailHref={orgHref(`invoices/${row.id}`)}
+                  detailHref={appHref(`invoices/${row.id}`)}
                 />
                 <div className="flex flex-wrap items-center gap-3">
                   <span

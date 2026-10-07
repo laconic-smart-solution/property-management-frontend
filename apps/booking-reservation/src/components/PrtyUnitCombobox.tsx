@@ -20,11 +20,11 @@ import type { PrtyUnitDto } from "@repo/property-management/src/shared/types/prt
 
 const PAGE_SIZE = 20;
 
-/** Value sent to booking APIs: prefer unit code, else numeric id string. */
+/** Value sent to booking APIs: prefer numeric id string, else unit code. */
 export function unitRefForBooking(u: PrtyUnitDto): string {
+  if (u.id != null && Number.isFinite(u.id)) return String(Math.trunc(u.id));
   const code = u.code?.trim();
   if (code) return code;
-  if (u.id != null && Number.isFinite(u.id)) return String(Math.trunc(u.id));
   return "";
 }
 

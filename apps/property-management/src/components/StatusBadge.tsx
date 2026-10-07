@@ -10,6 +10,19 @@ const toneClass: Record<Tone, string> = {
   neutral: "bg-stone-100 text-stone-700",
 };
 
+/**
+ * DB enum-style status → user-facing label.
+ * e.g. AVAILABLE → Available, ON_HOLD → On Hold
+ */
+export function formatStatusLabel(raw: string): string {
+  const t = raw.trim();
+  if (!t) return t;
+  return t
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export function statusToneFromLabel(label: string): Tone {
   const u = label.toUpperCase().trim();
 
@@ -20,13 +33,14 @@ export function statusToneFromLabel(label: string): Tone {
   if (u === "MAINTENANCE") return "warning";
   if (u === "DISABLED") return "danger";
 
-  if (
-    u.includes("ACTIVE") ||
-    u.includes("AVAILABLE")
-  ) {
+  if (u.includes("ACTIVE") || u.includes("AVAILABLE")) {
     return "success";
   }
-  if (u.includes("MAINTENANCE") || u.includes("RESTRICTED") || u.includes("PENDING")) {
+  if (
+    u.includes("MAINTENANCE") ||
+    u.includes("RESTRICTED") ||
+    u.includes("PENDING")
+  ) {
     return "warning";
   }
   if (u.includes("CLOSED") || u.includes("DISABLED")) {
@@ -47,7 +61,13 @@ export function StatusBadge({
   className?: string;
   tone?: Tone;
 }) {
-  const t = tone ?? statusToneFromLabel(String(children));
+  const raw = String(children ?? "");
+  const t = tone ?? statusToneFromLabel(raw);
+  const label =
+    typeof children === "string" || typeof children === "number"
+      ? formatStatusLabel(raw)
+      : children;
+
   return (
     <span
       className={cn(
@@ -56,7 +76,7 @@ export function StatusBadge({
         className,
       )}
     >
-      {children}
+      {label}
     </span>
   );
 }

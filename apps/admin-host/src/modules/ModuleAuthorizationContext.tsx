@@ -7,10 +7,8 @@ import {
   type ReactNode,
 } from "react";
 import { usePermissionAuthorization } from "@repo/admin-access";
-import {
-  readSessionFromCookies,
-  ADMIN_ORGANIZATION_SELECTION_CHANGED,
-} from "@repo/auth-shared";
+import { ADMIN_ORGANIZATION_SELECTION_CHANGED } from "@repo/auth-shared";
+import { useAuthStore } from "@repo/auth-ui";
 import type { ModuleId } from "./module-ids";
 import { ModuleId as M } from "./module-ids";
 import { fetchAllowedModules } from "./fetch-allowed-modules";
@@ -37,6 +35,10 @@ export function ModuleAuthorizationProvider({
   const [orgModuleIds, setOrgModuleIds] = useState<ModuleId[] | null>(null);
   const [orgFetchError, setOrgFetchError] = useState<Error | null>(null);
   const [orgEpoch, setOrgEpoch] = useState(0);
+  const authRevision = useAuthStore(
+    (s) => `${s.isAuthenticated}:${s.user?.id ?? ""}:${s.user?.role ?? ""}`,
+  );
+  const sessionRole = useAuthStore((s) => s.user?.role ?? null);
 
   useEffect(() => {
     const onOrgChanged = () => setOrgEpoch((e) => e + 1);
@@ -51,6 +53,7 @@ export function ModuleAuthorizationProvider({
   useEffect(() => {
     let cancelled = false;
     setOrgFetchError(null);
+    setOrgModuleIds(null);
 
     fetchAllowedModules()
       .then((ids) => {
@@ -67,14 +70,13 @@ export function ModuleAuthorizationProvider({
     return () => {
       cancelled = true;
     };
-  }, [orgEpoch]);
+  }, [orgEpoch, authRevision]);
 
   const loadingPermissionsForNav = useMemo(() => {
-    const session = readSessionFromCookies();
-    if (session?.user?.role === "admin") return false;
+    if (sessionRole === "admin") return false;
     if (isFullAccess) return false;
     return !permissionsReady;
-  }, [isFullAccess, permissionsReady]);
+  }, [isFullAccess, permissionsReady, sessionRole]);
 
   const allowedModules = useMemo(() => {
     const set = new Set<string>([M.Core]);
@@ -82,8 +84,7 @@ export function ModuleAuthorizationProvider({
       return set;
     }
 
-    const session = readSessionFromCookies();
-    const platformAdmin = session?.user?.role === "admin";
+    const platformAdmin = sessionRole === "admin";
 
     let modules: ModuleId[] = [...orgModuleIds];
     if (platformAdmin) {
@@ -102,8 +103,8 @@ export function ModuleAuthorizationProvider({
     isFullAccess,
     loadingPermissionsForNav,
     orgModuleIds,
+    sessionRole,
   ]);
-
   const isLoading = useMemo(() => {
     if (orgModuleIds === null && orgFetchError === null) return true;
     if (loadingPermissionsForNav) return true;

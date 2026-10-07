@@ -134,6 +134,10 @@ export type ServiceContractDto = {
   contractTermMonths?: number | null;
   /** Day of month (1-31) for recurring billing; primary field when set. */
   invoiceDueDayOfMonth?: number | null;
+  /** Day of month (1-31) on which the recurring invoice is billed. */
+  billingDayOfMonth?: number | null;
+  /** True after customer sign-off; this activates repayment-schedule invoice automation. */
+  customerSigned: boolean;
   /** Legacy absolute due date; server may return null after migrate. */
   invoiceDueDate?: string | null;
   renew: boolean;
@@ -149,10 +153,29 @@ export type ServiceContractDto = {
     ownerFeePercentage?: number;
   }>;
   paymentTerms?: ServiceContractPaymentTerm[];
+  repaymentSchedule?: ServiceContractRepaymentScheduleDto[];
   /** When set, recurring billing uses this amount instead of summing catalog standard prices. */
   agreedPaymentAmountThb?: number | null;
   securityDepositThb?: number | null;
   organizationId?: number | null;
+};
+
+export type ServiceContractRepaymentScheduleStatus =
+  | "SCHEDULED"
+  | "INVOICED"
+  | "PAID"
+  | "CANCELLED";
+
+export type ServiceContractRepaymentScheduleDto = {
+  id: number;
+  installmentNumber: number;
+  periodStartDate?: string | null;
+  periodEndDate?: string | null;
+  billingDate: string;
+  dueDate: string;
+  amountThb: number;
+  status: ServiceContractRepaymentScheduleStatus;
+  notes?: string | null;
 };
 
 export type ServiceContractAdditionalFormValueDto = {
@@ -196,6 +219,8 @@ export type ServiceContractCreateBody = {
   contractTermMonths?: number | null;
   /** Day of month (1-31) for recurring billing; primary field when set. */
   invoiceDueDayOfMonth?: number | null;
+  /** Day of month (1-31) on which the recurring invoice is billed. */
+  billingDayOfMonth?: number | null;
   /** Legacy absolute due date; server may return null after migrate. */
   invoiceDueDate?: string | null;
   renew: boolean;

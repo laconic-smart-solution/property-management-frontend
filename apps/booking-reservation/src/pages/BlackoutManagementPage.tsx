@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { usePagination } from "@repo/hooks";
+import { TableSkeletonRows } from "@repo/ui";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { bookingService } from "../shared/services/booking.service";
@@ -72,11 +73,18 @@ export function BlackoutManagementPage() {
         <thead className="bg-stone-50 text-left text-stone-500">
           <tr><th className="px-3 py-2">Unit</th><th className="px-3 py-2">Start</th><th className="px-3 py-2">End</th><th className="px-3 py-2">Duration</th><th className="px-3 py-2">Reason</th><th className="px-3 py-2">Created by</th></tr>
         </thead>
-        <tbody>
+        <tbody aria-busy={loading || undefined}>
           {loading ? (
+            <TableSkeletonRows
+              columnCount={6}
+              rowCount={Math.min(Math.max(pageSize, 5), 10)}
+              tdClassName="px-3 py-2"
+            />
+          ) : null}
+          {!loading && paged.length === 0 ? (
             <tr>
-              <td className="px-3 py-6 text-stone-500" colSpan={6}>
-                Loading blackouts…
+              <td className="px-3 py-10 text-center text-stone-500" colSpan={6}>
+                No blackout dates available.
               </td>
             </tr>
           ) : null}

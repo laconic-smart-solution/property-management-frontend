@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   Button,
   Dialog,
@@ -12,7 +11,6 @@ import {
   Label,
   showToast,
 } from "@repo/ui";
-import { rbacPath } from "@role-and-permission/lib/routes.paths";
 import { createRole } from "@role-and-permission/shared/api/lily-rbac-api";
 
 export function CreateRoleDialog({
@@ -24,9 +22,9 @@ export function CreateRoleDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   organizationId: number | null;
-  onCreated?: () => void;
+  /** Called with the new role so the list can open permissions in-place. */
+  onCreated?: (role: { id: number; name: string }) => void;
 }) {
-  const navigate = useNavigate();
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -55,11 +53,10 @@ export function CreateRoleDialog({
         systemRole: false,
         permissionIds: [],
       });
-      onCreated?.();
       onOpenChange(false);
       reset();
       showToast.success({ title: "Role created" });
-      navigate(rbacPath.roleDetail(String(row.id)));
+      onCreated?.({ id: row.id, name: row.name?.trim() || trimmed });
     } catch (e) {
       showToast.error({
         title: "Create failed",
@@ -83,7 +80,7 @@ export function CreateRoleDialog({
           <DialogTitle>Create role</DialogTitle>
           <DialogDescription>
             Creates a role in Lily for the selected organization. Assign
-            permissions on the next screen.
+            permissions next without leaving this page.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 py-1">

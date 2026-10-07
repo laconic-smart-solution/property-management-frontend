@@ -18,12 +18,13 @@ import {
 } from "@property-management/shared/queries/prty-building.query";
 import type { PrtyBuildingDto } from "@property-management/shared/types/prty-api.types";
 import { BuildingStatus } from "@property-management/types/erd";
+import { formatStatusLabel } from "@property-management/components/StatusBadge";
 
 export const BUILDING_FORM_ID = "prty-building-form";
 
 const STATUS_OPTIONS = Object.values(BuildingStatus).map((s) => ({
   value: s,
-  label: s,
+  label: formatStatusLabel(s),
 }));
 
 type Props = {

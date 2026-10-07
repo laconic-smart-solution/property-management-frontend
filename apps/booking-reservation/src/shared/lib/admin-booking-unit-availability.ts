@@ -64,8 +64,8 @@ export function isPrtyUnitFreeForAdminSlotSelection(
   if (u.reservable === false) return false;
   if (u.facility === true) return false;
 
-  const fromM = parseTimeFieldToMinutes(u.availableFromTime, 9 * 60);
-  const toM = parseTimeFieldToMinutes(u.availableToTime, 18 * 60);
+  const fromM = parseTimeFieldToMinutes(u.availableFromTime, 8 * 60);
+  const toM = parseTimeFieldToMinutes(u.availableToTime, 22 * 60);
   const minHours = u.minimumReservationTimeHours ?? 1;
   const minDur = Math.max(1, Math.round(Number(minHours) * 60));
   if (requestedSlots.length === 0 || stepMinutes <= 0) return false;

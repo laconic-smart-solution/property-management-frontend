@@ -1,4 +1,5 @@
 import { Link, Navigate, useParams } from "react-router-dom";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Button } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import {
@@ -21,7 +22,7 @@ import {
   maintenanceStatusLabel,
 } from "../lib/maintenance-display";
 import type { MaintenanceTicket } from "../maintenance.types";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 
 function formatSubmitted(iso: string) {
   try {
@@ -40,16 +41,14 @@ function previewDescription(text: string, max = 72) {
   return `${t.slice(0, max).trim()}…`;
 }
 
-export function LeaseMaintenanceListPage() {
-  const { orgHref } = useCustomerOrganization();
-  const { leaseId } = useParams();
+export function LeaseMaintenanceListPage() {  const { leaseId } = useParams();
   const contractId = parseLeaseContractRouteId(leaseId);
   const leaseQuery = useCustomerLeaseContract(contractId);
   const contract = leaseQuery.data;
   const { tickets, loading: maintenanceLoading } = useMaintenanceTickets();
 
   if (leaseId != null && contractId == null) {
-    return <Navigate to={orgHref("leases")} replace />;
+    return <Navigate to={appHref("leases")} replace />;
   }
 
   const loading = leaseQuery.isPending;
@@ -59,7 +58,7 @@ export function LeaseMaintenanceListPage() {
   const idStr = contractId != null ? String(contractId) : "";
 
   if (!loading && !error && contract == null && contractId != null) {
-    return <Navigate to={orgHref("leases")} replace />;
+    return <Navigate to={appHref("leases")} replace />;
   }
 
   if (
@@ -68,7 +67,7 @@ export function LeaseMaintenanceListPage() {
     contract != null &&
     isInactiveCustomerLeaseStatus(contract.status)
   ) {
-    return <Navigate to={orgHref("leases")} replace />;
+    return <Navigate to={appHref("leases")} replace />;
   }
 
   if (
@@ -77,7 +76,7 @@ export function LeaseMaintenanceListPage() {
     contract != null &&
     !leaseContractHasMaintenanceEntity(contract)
   ) {
-    return <Navigate to={orgHref(`leases/${idStr}`)} replace />;
+    return <Navigate to={appHref(`leases/${idStr}`)} replace />;
   }
 
   const forLease = tickets.filter((t) => t.leaseId === idStr);
@@ -90,7 +89,7 @@ export function LeaseMaintenanceListPage() {
         size="sm"
         className="-ml-2 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
       >
-        <Link to={orgHref(`leases/${idStr}`)}>
+        <Link to={appHref(`leases/${idStr}`)}>
           <ArrowLeft className="size-4" />
           {contract ? leaseListTitle(contract) : "Lease"}
         </Link>
@@ -127,7 +126,7 @@ export function LeaseMaintenanceListPage() {
             asChild
             className="h-10 shrink-0 gap-2 self-start shadow-sm sm:self-center"
           >
-            <Link to={orgHref(`leases/${idStr}/maintenance/new`)}>
+            <Link to={appHref(`leases/${idStr}/maintenance/new`)}>
               <Plus className="size-4" />
               New request
             </Link>
@@ -158,7 +157,7 @@ export function LeaseMaintenanceListPage() {
             You will see status updates as the team works on it.
           </p>
           <Button asChild className="mt-6 gap-2">
-            <Link to={orgHref(`leases/${idStr}/maintenance/new`)}>
+            <Link to={appHref(`leases/${idStr}/maintenance/new`)}>
               <Wrench className="size-4" />
               Create first request
             </Link>
@@ -183,13 +182,11 @@ function RequestRow({
 }: {
   ticket: MaintenanceTicket;
   idStr: string;
-}) {
-  const { orgHref } = useCustomerOrganization();
-  const preview = previewDescription(ticket.description);
+}) {  const preview = previewDescription(ticket.description);
 
   return (
     <Link
-      to={orgHref(`leases/${idStr}/maintenance/${ticket.id}`)}
+      to={appHref(`leases/${idStr}/maintenance/${ticket.id}`)}
       className="group flex gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm transition-all hover:border-primary/25 hover:bg-accent/20 hover:shadow-md"
     >
       <div className="min-w-0 flex-1">

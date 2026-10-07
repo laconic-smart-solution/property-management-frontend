@@ -1,12 +1,11 @@
 import { Link, useParams } from "react-router-dom";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Button } from "@repo/ui";
 import { ExploreHubNav } from "@customer-app/features/explore/components/ExploreHubNav";
 import { ExploreUnitsPanel } from "@customer-app/features/explore/components/ExploreUnitsPanel";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
-export function ExploreProjectUnitsPage() {
-  const { orgHref } = useCustomerOrganization();
-  const { projectId } = useParams();
+
+export function ExploreProjectUnitsPage() {  const { projectId } = useParams();
   const id = Number(projectId);
 
   if (!Number.isFinite(id)) {
@@ -30,7 +29,7 @@ export function ExploreProjectUnitsPage() {
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link to={orgHref("explore/projects")}>All projects</Link>
+          <Link to={appHref("explore/projects")}>All projects</Link>
         </Button>
       </div>
       <ExploreHubNav />

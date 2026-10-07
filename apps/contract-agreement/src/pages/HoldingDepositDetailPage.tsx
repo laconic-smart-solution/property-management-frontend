@@ -1,5 +1,5 @@
 import { usePermissionAuthorization } from "@repo/admin-access";
-import { Button, ConfirmAlertModal, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, showToast } from "@repo/ui";
+import { Button, ConfirmAlertModal, Input, showToast } from "@repo/ui";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
@@ -87,18 +87,29 @@ function LinkedContractCard({
   );
 }
 
-export function HoldingDepositDetailPage() {
+export type HoldingDepositDetailPageProps = {
+  agreementId?: number;
+  /** Hide shell navigation; use onClose / onEdit instead of leaving the page. */
+  embedded?: boolean;
+  onClose?: () => void;
+  onEdit?: (agreementId: number) => void;
+};
+
+export function HoldingDepositDetailPage({
+  agreementId: agreementIdProp,
+  embedded = false,
+  onClose,
+  onEdit,
+}: HoldingDepositDetailPageProps = {}) {
   const navigate = useNavigate();
   const { hasSomePermission, isLoading: permsLoading } = usePermissionAuthorization();
   const { agreementId: agreementIdParam } = useParams<{ agreementId: string }>();
-  const agreementId = parseId(agreementIdParam);
+  const agreementId = agreementIdProp ?? parseId(agreementIdParam);
   const canRead = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("read"));
   const canUpdate = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("update"));
   const canSubmit = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("submit"));
   const canAddExtension =
     !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("extensionCreate"));
-  const canCreateServiceContract =
-    !permsLoading && hasSomePermission(["contract-agreement.service-contract.create"]);
   const canCreateRentalContract =
     !permsLoading && hasSomePermission(["rental-service.rental-contract.create"]);
   const detailQ = useHoldingDepositDetail(agreementId, { enabled: canRead });
@@ -124,7 +135,7 @@ export function HoldingDepositDetailPage() {
   const canExportPdf = canRead && agreement != null && agreement.status === "ACTIVE";
   const canSubmitDraft = canSubmit && agreement != null && agreement.status === "DRAFT";
   const canResolve = canUpdate && agreement != null && agreement.status === "ACTIVE";
-  const canCreateContract =
+  const canCreateRentalServiceContract =
     agreement != null &&
     agreement.status === "ACTIVE" &&
     agreement.customerUserId != null &&
@@ -132,23 +143,16 @@ export function HoldingDepositDetailPage() {
     agreement.entityType === "UNIT" &&
     agreement.entityId != null &&
     agreement.entityId > 0 &&
-    (canCreateServiceContract || canCreateRentalContract);
+    canCreateRentalContract;
 
-  const [createContractDialogOpen, setCreateContractDialogOpen] = useState(false);
-
-  const createContractSearchParams = useMemo(() => {
-    if (!agreement || !canCreateContract) return "";
+  const createRentalContractSearchParams = useMemo(() => {
+    if (!agreement || !canCreateRentalServiceContract) return "";
     return buildCreateContractSearchParamsFromHda(agreement);
-  }, [agreement, canCreateContract]);
-
-  const onCreateServiceContract = () => {
-    if (!createContractSearchParams) return;
-    navigate(`/contracts/new?${createContractSearchParams}`);
-  };
+  }, [agreement, canCreateRentalServiceContract]);
 
   const onCreateRentalContract = () => {
-    if (!createContractSearchParams) return;
-    navigate(`/rental-service/new?${createContractSearchParams}`);
+    if (!createRentalContractSearchParams) return;
+    navigate(`/rental-service/new?${createRentalContractSearchParams}`);
   };
 
   const [applyOnSign, setApplyOnSign] = useState<HoldingDepositApplyOnSign>("FIRST_MONTH_RENT");
@@ -261,58 +265,105 @@ export function HoldingDepositDetailPage() {
   );
   const hasLinkedContracts = linkedServiceContracts.length > 0 || linkedRentalContracts.length > 0;
 
+  const actionButtons = (
+    <div className="flex flex-wrap gap-2">
+      {agreementId && canUpdate ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="border-primary/50 text-primary hover:bg-primary/10 hover:text-primary"
+          onClick={() => {
+            if (embedded) onEdit?.(agreementId);
+            else navigate(holdingDepositEditPath(agreementId));
+          }}
+        >
+          Edit
+        </Button>
+      ) : null}
+      {canSubmitDraft ? (
+        <Button type="button" onClick={() => setConfirm("submit")} disabled={submitMut.isPending}>
+          {submitMut.isPending ? "Submitting…" : "Submit (Hold unit)"}
+        </Button>
+      ) : null}
+      {canCreateRentalServiceContract ? (
+        <Button type="button" variant="secondary" onClick={onCreateRentalContract}>
+          Create rental service contract
+        </Button>
+      ) : null}
+      {canResolve ? (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => setConfirm("forfeit")}
+            disabled={forfeitMut.isPending}
+          >
+            {forfeitMut.isPending ? "Forfeiting…" : "Forfeit"}
+          </Button>
+          <Button type="button" onClick={() => setConfirm("convert")} disabled={convertMut.isPending}>
+            {convertMut.isPending ? "Converting…" : "Convert (Sign)"}
+          </Button>
+        </>
+      ) : null}
+      {canExportPdf ? (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+            onClick={() => setConfirm("previewPdf")}
+          >
+            Preview PDF
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+            onClick={() => setConfirm("downloadPdf")}
+          >
+            Download PDF
+          </Button>
+        </>
+      ) : null}
+      {embedded && onClose ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="border-stone-300 text-stone-600 hover:bg-stone-50 hover:text-stone-800"
+          onClick={onClose}
+        >
+          Close
+        </Button>
+      ) : null}
+    </div>
+  );
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-      <PageHeader
-        breadcrumbs={[
-          { label: "Holding deposit agreements", to: holdingDepositListPath() },
-          { label: agreement?.documentRef || "Detail" },
-        ]}
-        title={agreement?.documentRef || "Holding Deposit Agreement"}
-        description="Legal snapshot and extension history."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {agreementId && canUpdate ? (
-              <Button type="button" variant="outline" onClick={() => navigate(holdingDepositEditPath(agreementId))}>
-                Edit
-              </Button>
-            ) : null}
-            {canSubmitDraft ? (
-              <Button type="button" onClick={() => setConfirm("submit")} disabled={submitMut.isPending}>
-                {submitMut.isPending ? "Submitting…" : "Submit (Hold unit)"}
-              </Button>
-            ) : null}
-            {canCreateContract ? (
-              <Button type="button" variant="secondary" onClick={() => setCreateContractDialogOpen(true)}>
-                Create contract
-              </Button>
-            ) : null}
-            {canResolve ? (
-              <>
-                <Button type="button" variant="outline" onClick={() => setConfirm("forfeit")} disabled={forfeitMut.isPending}>
-                  {forfeitMut.isPending ? "Forfeiting…" : "Forfeit"}
-                </Button>
-                <Button type="button" onClick={() => setConfirm("convert")} disabled={convertMut.isPending}>
-                  {convertMut.isPending ? "Converting…" : "Convert (Sign)"}
-                </Button>
-              </>
-            ) : null}
-            {canExportPdf ? (
-              <>
-                <Button type="button" variant="outline" onClick={() => setConfirm("previewPdf")}>
-                  Preview PDF
-                </Button>
-                <Button type="button" variant="outline" onClick={() => setConfirm("downloadPdf")}>
-                  Download PDF
-                </Button>
-              </>
-            ) : null}
-            <Button type="button" variant="outline" asChild>
-              <Link to={holdingDepositListPath()}>Back to list</Link>
-            </Button>
+    <div className={embedded ? "mx-auto max-w-5xl space-y-6" : "mx-auto max-w-5xl space-y-6 p-4 sm:p-6"}>
+      {!embedded ? (
+        <PageHeader
+          breadcrumbs={[
+            { label: "Holding deposit agreements", to: holdingDepositListPath() },
+            { label: agreement?.documentRef || "Detail" },
+          ]}
+          title={agreement?.documentRef || "Holding Deposit Agreement"}
+          description="Legal snapshot and extension history."
+          actions={actionButtons}
+        />
+      ) : (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">
+                {agreement?.documentRef || "Holding Deposit Agreement"}
+              </h2>
+              <p className="text-sm text-muted-foreground">Legal snapshot and extension history.</p>
+            </div>
+            {actionButtons}
           </div>
-        }
-      />
+        </div>
+      )}
 
       {!permsLoading && !canRead ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -423,7 +474,13 @@ export function HoldingDepositDetailPage() {
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h3 className="font-medium">Customer</h3>
                   {agreement.customerUserId != null && agreement.customerUserId > 0 ? (
-                    <Button type="button" variant="outline" size="sm" asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+                      asChild
+                    >
                       <Link to={`/tenants/${agreement.customerUserId}`}>View detail</Link>
                     </Button>
                   ) : null}
@@ -441,7 +498,13 @@ export function HoldingDepositDetailPage() {
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h3 className="font-medium">Unit</h3>
                   {agreement.entityType === "UNIT" && agreement.entityId != null && agreement.entityId > 0 ? (
-                    <Button type="button" variant="outline" size="sm" asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+                      asChild
+                    >
                       <Link to={`/properties/units/${agreement.entityId}`}>View detail</Link>
                     </Button>
                   ) : null}
@@ -584,30 +647,6 @@ export function HoldingDepositDetailPage() {
           if (confirm === "addExtension") await onAddExtension();
         }}
       />
-
-      <Dialog open={createContractDialogOpen} onOpenChange={setCreateContractDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Create contract from holding deposit</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Choose whether to create a service contract or a rental service contract. Customer, unit, and holding
-            deposit agreement will be prefilled.
-          </p>
-          <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-start">
-            {canCreateServiceContract ? (
-              <Button type="button" onClick={onCreateServiceContract}>
-                Create service contract
-              </Button>
-            ) : null}
-            {canCreateRentalContract ? (
-              <Button type="button" variant="secondary" onClick={onCreateRentalContract}>
-                Create rental service contract
-              </Button>
-            ) : null}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

@@ -14,10 +14,10 @@ export function NotFoundPage() {
       <EmptyState
         icon={FileQuestion}
         title="Nothing here"
-        description="Use the sidebar to open a module, or return to analytics."
+        description="Use Modules in the top bar to open a module, or return home."
       />
       <Button asChild>
-        <Link to="/analytics">Go to analytics</Link>
+        <Link to="/home">Go to home</Link>
       </Button>
     </div>
   );

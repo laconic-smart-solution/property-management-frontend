@@ -8,8 +8,8 @@ import {
   RequirePermission,
   usePermissionAuthorization,
 } from "@repo/admin-access";
-import { usePagination } from "@repo/hooks";
-import { Button, ConfirmAlertModal, EmptyState, Input, showToast } from "@repo/ui";
+import { useDebounce, usePagination } from "@repo/hooks";
+import { Button, ConfirmAlertModal, EmptyState, Input, showToast, TableSkeletonRows } from "@repo/ui";
 import { useQueries } from "@tanstack/react-query";
 import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
@@ -17,6 +17,12 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { PageHeader } from "@rental-service/components/PageHeader";
 import { cn } from "@rental-service/lib/cn";
+import {
+  rentalContractLifecycleBadgeClass,
+  rentalContractLifecycleDotClass,
+  rentalContractLifecycleLabel,
+  rentalContractLifecycleStatus,
+} from "@rental-service/lib/rental-contract-lifecycle";
 import { getLilyUserById } from "@rental-service/shared/api/lily-users-api";
 import type { LilyUserDto } from "@rental-service/shared/types/lily-user.types";
 import {
@@ -24,6 +30,14 @@ import {
   rentalContractDetailPath,
   tenantCustomerDetailPath,
 } from "@rental-service/shared/lib/admin-shell-paths";
+
+/**
+ * The pageable endpoint has no status filter (contracts have no backend
+ * status field), so an active status filter fetches a large batch and
+ * filters/paginates it client-side instead of trusting server paging.
+ */
+const STATUS_FILTER_FETCH_SIZE = 500;
+type LifecycleFilter = "ALL" | "ACTIVE" | "UPCOMING" | "EXPIRING_SOON" | "EXPIRED";
 
 const thbFormat = new Intl.NumberFormat("en-TH", {
   style: "currency",
@@ -86,20 +100,89 @@ export function RentalContractsListPage() {
   });
 
   const [customerUserIdFilter, setCustomerUserIdFilter] = useState("");
+  const [customerNameFilter, setCustomerNameFilter] = useState("");
+  const [entityTypeFilter, setEntityTypeFilter] = useState<string>("ALL");
+  const [entityIdFilter, setEntityIdFilter] = useState("");
+  const [startDateFromFilter, setStartDateFromFilter] = useState("");
+  const [startDateToFilter, setStartDateToFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<LifecycleFilter>("ALL");
   const [pendingDeleteRow, setPendingDeleteRow] = useState<RentalContractDto | null>(null);
 
+  // Debounce text inputs for smooth reactive filtering as user types
+  const debouncedCustomerUserId = useDebounce(customerUserIdFilter, 250);
+  const debouncedCustomerName = useDebounce(customerNameFilter, 250);
+  const debouncedEntityId = useDebounce(entityIdFilter, 250);
+
   const filter = useMemo(() => {
-    const t = customerUserIdFilter.trim();
-    if (!/^\d+$/.test(t)) return {};
-    const id = Number(t);
-    if (!Number.isFinite(id) || id < 1) return {};
-    return { customerUserId: id };
-  }, [customerUserIdFilter]);
+    const f: Record<string, any> = {};
+
+    const cid = debouncedCustomerUserId.trim();
+    if (/^\d+$/.test(cid)) {
+      const id = Number(cid);
+      if (Number.isFinite(id) && id > 0) f.customerUserId = id;
+    }
+
+    const cname = debouncedCustomerName.trim();
+    if (cname) {
+      f.customerName = cname;
+    }
+
+    if (entityTypeFilter !== "ALL") {
+      f.entityType = entityTypeFilter;
+    }
+
+    const eid = debouncedEntityId.trim();
+    if (/^\d+$/.test(eid)) {
+      const id = Number(eid);
+      if (Number.isFinite(id) && id > 0) f.entityId = id;
+    }
+
+    if (startDateFromFilter) {
+      f.startDateFrom = startDateFromFilter;
+    }
+    if (startDateToFilter) {
+      f.startDateTo = startDateToFilter;
+    }
+
+    if (statusFilter !== "ALL") {
+      f.status = statusFilter;
+    }
+
+    return f;
+  }, [
+    debouncedCustomerUserId,
+    debouncedCustomerName,
+    entityTypeFilter,
+    debouncedEntityId,
+    startDateFromFilter,
+    startDateToFilter,
+    statusFilter,
+  ]);
+
+  const hasActiveFilters =
+    Boolean(customerUserIdFilter.trim()) ||
+    Boolean(customerNameFilter.trim()) ||
+    entityTypeFilter !== "ALL" ||
+    Boolean(entityIdFilter.trim()) ||
+    Boolean(startDateFromFilter) ||
+    Boolean(startDateToFilter) ||
+    statusFilter !== "ALL";
+
+  const clearAllFilters = () => {
+    setCustomerUserIdFilter("");
+    setCustomerNameFilter("");
+    setEntityTypeFilter("ALL");
+    setEntityIdFilter("");
+    setStartDateFromFilter("");
+    setStartDateToFilter("");
+    setStatusFilter("ALL");
+    setPage(1);
+  };
 
   const pageRequest = useMemo(
     () => ({
       pageNumber: page,
-      pageSize,
+      pageSize: pageSize,
       sortBy: "updatedAt",
       sortOrder: "DESC" as const,
       filter,
@@ -111,21 +194,22 @@ export function RentalContractsListPage() {
   const listQ = useRentalContractsPageableQuery(apis, pageRequest);
   const deleteMut = useDeleteRentalContractMutation(apis);
 
-  const rows = listQ.data?.items ?? [];
+  const displayRows = listQ.data?.items ?? [];
   const meta = listQ.data?.meta;
+
   const totalPages = Math.max(1, Number(meta?.totalPages ?? 1));
-  const totalCount = Number(meta?.totalElements ?? rows.length);
-  const listReady = listQ.isSuccess && rows.length > 0;
+  const totalCount = Number(meta?.totalElements ?? displayRows.length);
+  const listReady = listQ.isSuccess && displayRows.length > 0;
 
   const customerIds = useMemo(() => {
     const s = new Set<number>();
-    for (const r of rows) {
+    for (const r of displayRows) {
       if (typeof r.customerUserId === "number" && r.customerUserId > 0) {
         s.add(r.customerUserId);
       }
     }
     return [...s];
-  }, [rows]);
+  }, [displayRows]);
 
   const userQueries = useQueries({
     queries: customerIds.map((id) => ({
@@ -147,7 +231,7 @@ export function RentalContractsListPage() {
   }, [customerIds, userQueries]);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
+    <div className="space-y-6">
       <PageHeader
         title="Rental contracts"
         description="Rental service contracts from Lily (POST /rental-contracts/pageable)."
@@ -156,7 +240,7 @@ export function RentalContractsListPage() {
             <Button
               type="button"
               className="gap-2"
-              onClick={() => navigate("new", { relative: "path" })}
+              onClick={() => navigate("/rental-service/new")}
             >
               <Plus className="size-4" />
               New rental contract
@@ -165,34 +249,167 @@ export function RentalContractsListPage() {
         }
       />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
-        <div className="relative max-w-xs flex-1">
-          <label htmlFor="rs-customer-filter" className="mb-1 block text-sm text-muted-foreground">
-            Filter by customer user id
-          </label>
-          <Input
-            id="rs-customer-filter"
-            value={customerUserIdFilter}
-            onChange={(e) => {
-              setCustomerUserIdFilter(e.target.value);
-              setPage(1);
-            }}
-            placeholder="e.g. 42"
-            inputMode="numeric"
-            className="font-mono"
-          />
+      {/* Comprehensive Filter Toolbar */}
+      <div className="rounded-xl border border-stone-200/80 bg-white p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+            Filter Contracts
+          </span>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="text-xs font-medium text-amber-600 hover:text-amber-700 hover:underline"
+            >
+              Reset all filters
+            </button>
+          )}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="gap-1.5"
-          disabled={listQ.isFetching}
-          onClick={() => void listQ.refetch()}
-        >
-          <RefreshCw className={`size-3.5 ${listQ.isFetching ? "animate-spin" : ""}`} aria-hidden />
-          Refresh
-        </Button>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 items-end">
+          {/* 1. Customer User ID */}
+          <div>
+            <label htmlFor="rs-customer-id-filter" className="mb-1 block text-xs font-medium text-stone-600">
+              Customer ID
+            </label>
+            <Input
+              id="rs-customer-id-filter"
+              value={customerUserIdFilter}
+              onChange={(e) => {
+                setCustomerUserIdFilter(e.target.value);
+                setPage(1);
+              }}
+              placeholder="e.g. 64"
+              inputMode="numeric"
+              className="h-9 text-xs font-mono"
+            />
+          </div>
+
+          {/* 2. Customer Name */}
+          <div>
+            <label htmlFor="rs-customer-name-filter" className="mb-1 block text-xs font-medium text-stone-600">
+              Customer Name
+            </label>
+            <Input
+              id="rs-customer-name-filter"
+              value={customerNameFilter}
+              onChange={(e) => {
+                setCustomerNameFilter(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search name/email..."
+              className="h-9 text-xs"
+            />
+          </div>
+
+          {/* 3. Entity (Type & ID) */}
+          <div className="flex gap-1.5">
+            <div className="flex-1">
+              <label htmlFor="rs-entity-type-filter" className="mb-1 block text-xs font-medium text-stone-600">
+                Entity
+              </label>
+              <select
+                id="rs-entity-type-filter"
+                value={entityTypeFilter}
+                onChange={(e) => {
+                  setEntityTypeFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="h-9 w-full rounded-md border border-stone-200 bg-white px-2 text-xs"
+              >
+                <option value="ALL">All Entities</option>
+                <option value="UNIT">Unit</option>
+                <option value="FLOOR">Floor</option>
+                <option value="BUILDING">Building</option>
+                <option value="PROJECT">Project</option>
+              </select>
+            </div>
+            <div className="w-20">
+              <label htmlFor="rs-entity-id-filter" className="mb-1 block text-xs font-medium text-stone-600">
+                Entity ID
+              </label>
+              <Input
+                id="rs-entity-id-filter"
+                value={entityIdFilter}
+                onChange={(e) => {
+                  setEntityIdFilter(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="e.g. 40"
+                inputMode="numeric"
+                className="h-9 text-xs font-mono px-2"
+              />
+            </div>
+          </div>
+
+          {/* 4. Date Range */}
+          <div>
+            <label htmlFor="rs-start-date-from" className="mb-1 block text-xs font-medium text-stone-600">
+              Start Date From
+            </label>
+            <input
+              type="date"
+              id="rs-start-date-from"
+              value={startDateFromFilter}
+              onChange={(e) => {
+                setStartDateFromFilter(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 w-full rounded-md border border-stone-200 bg-white px-2.5 text-xs"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="rs-start-date-to" className="mb-1 block text-xs font-medium text-stone-600">
+              Start Date To
+            </label>
+            <input
+              type="date"
+              id="rs-start-date-to"
+              value={startDateToFilter}
+              onChange={(e) => {
+                setStartDateToFilter(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 w-full rounded-md border border-stone-200 bg-white px-2.5 text-xs"
+            />
+          </div>
+
+          {/* 5. Status & Refresh */}
+          <div className="flex gap-2 items-center">
+            <div className="flex-1">
+              <label htmlFor="rs-status-filter" className="mb-1 block text-xs font-medium text-stone-600">
+                Status
+              </label>
+              <select
+                id="rs-status-filter"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value as LifecycleFilter);
+                  setPage(1);
+                }}
+                className="h-9 w-full rounded-md border border-stone-200 bg-white px-2 text-xs font-medium"
+              >
+                <option value="ALL">All statuses</option>
+                <option value="ACTIVE">Active</option>
+                <option value="EXPIRING_SOON">Expiring soon</option>
+                <option value="EXPIRED">Expired</option>
+                <option value="UPCOMING">Upcoming</option>
+              </select>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1 px-2.5 mt-5"
+              disabled={listQ.isFetching}
+              onClick={() => void listQ.refetch()}
+              title="Refresh list"
+            >
+              <RefreshCw className={`size-3.5 ${listQ.isFetching ? "animate-spin" : ""}`} aria-hidden />
+            </Button>
+          </div>
+        </div>
       </div>
 
       {listQ.isError ? (
@@ -202,14 +419,16 @@ export function RentalContractsListPage() {
             Try again
           </Button>
         </div>
-      ) : listQ.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading rental contracts…</p>
-      ) : rows.length === 0 ? (
+      ) : !listQ.isLoading && displayRows.length === 0 ? (
         <EmptyState
-          title={customerUserIdFilter.trim() ? "No matching contracts" : "No rental contracts yet"}
+          title={
+            hasActiveFilters
+              ? "No matching rental contracts"
+              : "No rental contracts yet"
+          }
           description={
-            customerUserIdFilter.trim()
-              ? "Try clearing the customer user filter or use a different id."
+            hasActiveFilters
+              ? "Try adjusting or clearing your filter criteria to see more results."
               : "Create a rental contract or adjust org access if the list should show data."
           }
         />
@@ -223,14 +442,22 @@ export function RentalContractsListPage() {
                   <th className="px-3 py-2 font-medium">Customer</th>
                   <th className="px-3 py-2 font-medium">Entity</th>
                   <th className="px-3 py-2 font-medium">Period</th>
+                  <th className="px-3 py-2 font-medium">Status</th>
                   <th className="px-3 py-2 font-medium">Billing</th>
                   <th className="px-3 py-2 font-medium text-right">Rent (THB)</th>
                   <th className="px-3 py-2 font-medium">Updated</th>
                   {canDelete ? <th className="w-14 px-3 py-2 font-medium text-right">Actions</th> : null}
                 </tr>
               </thead>
-              <tbody>
-                {rows.map((r: RentalContractDto) => {
+              <tbody aria-busy={listQ.isLoading || undefined}>
+                {listQ.isLoading ? (
+                  <TableSkeletonRows
+                    columnCount={canDelete ? 9 : 8}
+                    rowCount={Math.min(Math.max(pageSize, 5), 10)}
+                    tdClassName="px-3 py-2"
+                  />
+                ) : (
+                displayRows.map((r: RentalContractDto) => {
                   const cid = typeof r.customerUserId === "number" ? r.customerUserId : 0;
                   const userLabel = cid > 0 ? userNameById.get(cid) : undefined;
                   const customerQueryIdx = cid > 0 ? customerIds.indexOf(cid) : -1;
@@ -295,6 +522,22 @@ export function RentalContractsListPage() {
                       <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
                         {formatDate(r.contractStartDate)} → {formatDate(r.contractEndDate)}
                       </td>
+                      <td className="px-3 py-2">
+                        {(() => {
+                          const status = rentalContractLifecycleStatus(r);
+                          return (
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
+                                rentalContractLifecycleBadgeClass(status),
+                              )}
+                            >
+                              <span className={cn("size-1.5 rounded-full", rentalContractLifecycleDotClass(status))} />
+                              {rentalContractLifecycleLabel(status)}
+                            </span>
+                          );
+                        })()}
+                      </td>
                       <td className="px-3 py-2 text-xs">{r.billingCycle}</td>
                       <td className="whitespace-nowrap px-3 py-2 text-right text-xs tabular-nums">
                         {formatAgreedPriceThb(r.agreedPaymentAmountThb)}
@@ -320,7 +563,8 @@ export function RentalContractsListPage() {
                       ) : null}
                     </tr>
                   );
-                })}
+                })
+                )}
               </tbody>
             </table>
           </div>

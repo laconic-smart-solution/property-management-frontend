@@ -1,11 +1,13 @@
 import type { RouteObject } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { authShellRoutes } from "@repo/auth-ui";
 import { BookingConfirmationPage } from "@customer-app/features/booking/pages/BookingConfirmationPage";
 import { BookingDetailPage } from "@customer-app/features/booking/pages/BookingDetailPage";
 import { PaymentReceiptPage } from "@customer-app/features/booking/pages/PaymentReceiptPage";
 import { BookingsPage } from "@customer-app/features/booking/pages/BookingsPage";
+import { MultiBookingPage } from "@customer-app/features/booking/pages/MultiBookingPage";
 import { ModifyBookingPage } from "@customer-app/features/booking/pages/ModifyBookingPage";
-import { DashboardPage } from "@customer-app/features/dashboard/pages/DashboardPage";
+import DashboardPage from "@customer-app/features/dashboard/pages/DashboardPage";
 import { SpaceDetailPage } from "@customer-app/features/explore/pages/SpaceDetailPage";
 import { ExploreAllUnitsPage } from "@customer-app/features/explore/pages/ExploreAllUnitsPage";
 import { ExploreBuildingUnitsPage } from "@customer-app/features/explore/pages/ExploreBuildingUnitsPage";
@@ -42,113 +44,104 @@ import { ProfileNotificationSettingsPage } from "@customer-app/features/account/
 import { ProfilePage } from "@customer-app/features/account/pages/ProfilePage";
 import { AppLayout } from "@customer-app/features/shell/layouts/AppLayout";
 import { MarketingLayout } from "@customer-app/features/shell/layouts/MarketingLayout";
-import {
-  NavigateOrgTo,
-  OrganizationRouteLayout,
-} from "@customer-app/shared/context/CustomerOrganizationContext";
-import { CustomerRootPage } from "@customer-app/pages/CustomerRootPage";
+import { MagicLoginPage } from "@customer-app/pages/MagicLoginPage";
 import { NotFoundPage } from "@customer-app/pages/NotFoundPage";
 
-/** Customer routes: `/:organizationCode/*` (org from URL + GET `/api/v1/organizations/code/{code}`); `/` is a short explainer only. */
+/** Platform-wide customer routes (no organization prefix). */
 export const customerRoutes: RouteObject[] = [
-  { path: "/", element: <CustomerRootPage /> },
+  ...authShellRoutes,
+  { path: "magic-login", element: <MagicLoginPage /> },
   {
-    path: ":organizationCode",
-    element: <OrganizationRouteLayout />,
+    element: <MarketingLayout />,
     children: [
-      ...authShellRoutes,
+      { index: true, element: <LandingPage /> },
+      { path: "about", element: <AboutPage /> },
+      { path: "contact", element: <ContactPage /> },
+      { path: "terms", element: <TermsOfServicePage /> },
+      { path: "privacy", element: <PrivacyPolicyPage /> },
+      { path: "cookies", element: <CookiePolicyPage /> },
       {
-        element: <MarketingLayout />,
-        children: [
-          { index: true, element: <LandingPage /> },
-          { path: "about", element: <AboutPage /> },
-          { path: "contact", element: <ContactPage /> },
-          { path: "terms", element: <TermsOfServicePage /> },
-          { path: "privacy", element: <PrivacyPolicyPage /> },
-          { path: "cookies", element: <CookiePolicyPage /> },
-          {
-            path: "explore",
-            element: <NavigateOrgTo to="explore/units" />,
-          },
-          { path: "explore/units", element: <ExploreAllUnitsPage /> },
-          {
-            path: "explore/projects/:projectId/units",
-            element: <ExploreProjectUnitsPage />,
-          },
-          { path: "explore/projects", element: <ExploreProjectsListPage /> },
-          {
-            path: "explore/buildings/:buildingId/units",
-            element: <ExploreBuildingUnitsPage />,
-          },
-          { path: "explore/buildings", element: <ExploreBuildingsListPage /> },
-          { path: "explore/floors/:floorId", element: <ExploreFloorUnitsPage /> },
-          { path: "explore/floors", element: <ExploreFloorsListPage /> },
-          {
-            path: "explore/floor-plan",
-            element: <NavigateOrgTo to="explore/units" />,
-          },
-          { path: "explore/:unitId", element: <SpaceDetailPage /> },
-          { path: "*", element: <NotFoundPage /> },
-        ],
+        path: "explore",
+        element: <Navigate to="/explore/units" replace />,
+      },
+      { path: "explore/units", element: <ExploreAllUnitsPage /> },
+      {
+        path: "explore/projects/:projectId/units",
+        element: <ExploreProjectUnitsPage />,
+      },
+      { path: "explore/projects", element: <ExploreProjectsListPage /> },
+      {
+        path: "explore/buildings/:buildingId/units",
+        element: <ExploreBuildingUnitsPage />,
+      },
+      { path: "explore/buildings", element: <ExploreBuildingsListPage /> },
+      { path: "explore/floors/:floorId", element: <ExploreFloorUnitsPage /> },
+      { path: "explore/floors", element: <ExploreFloorsListPage /> },
+      {
+        path: "explore/floor-plan",
+        element: <Navigate to="/explore/units" replace />,
+      },
+      { path: "explore/:unitId", element: <SpaceDetailPage /> },
+      { path: "*", element: <NotFoundPage /> },
+    ],
+  },
+  {
+    element: <AppLayout />,
+    children: [
+      { path: "dashboard", element: <DashboardPage /> },
+      { path: "bookings/new", element: <MultiBookingPage /> },
+      {
+        path: "bookings/:bookingId/confirmation",
+        element: <BookingConfirmationPage />,
+      },
+      { path: "bookings/:bookingId/modify", element: <ModifyBookingPage /> },
+      { path: "bookings/:bookingId/receipt", element: <PaymentReceiptPage /> },
+      { path: "bookings/:bookingId", element: <BookingDetailPage /> },
+      { path: "bookings", element: <BookingsPage /> },
+      { path: "invoices", element: <CustomerInvoiceListPage /> },
+      { path: "invoices/:invoiceId", element: <CustomerInvoiceDetailPage /> },
+      { path: "holding-deposits", element: <HoldingDepositListPage /> },
+      {
+        path: "holding-deposits/:agreementId",
+        element: <HoldingDepositDetailPage />,
+      },
+      { path: "leases", element: <LeaseListPage /> },
+      { path: "leases/rental/:rentalContractId", element: <RentalContractDetailPage /> },
+      {
+        path: "leases/:leaseId/agreement-preview",
+        element: <LeaseAgreementPreviewPage />,
+      },
+      { path: "leases/:leaseId", element: <LeaseDetailPage /> },
+      { path: "leases/:leaseId/maintenance/new", element: <LeaseMaintenanceNewPage /> },
+      {
+        path: "leases/:leaseId/maintenance/:ticketId/receipt",
+        element: <MaintenancePaymentReceiptPage />,
       },
       {
-        element: <AppLayout />,
-        children: [
-          { path: "dashboard", element: <DashboardPage /> },
-          {
-            path: "bookings/:bookingId/confirmation",
-            element: <BookingConfirmationPage />,
-          },
-          { path: "bookings/:bookingId/modify", element: <ModifyBookingPage /> },
-          { path: "bookings/:bookingId/receipt", element: <PaymentReceiptPage /> },
-          { path: "bookings/:bookingId", element: <BookingDetailPage /> },
-          { path: "bookings", element: <BookingsPage /> },
-          { path: "invoices", element: <CustomerInvoiceListPage /> },
-          { path: "invoices/:invoiceId", element: <CustomerInvoiceDetailPage /> },
-          { path: "holding-deposits", element: <HoldingDepositListPage /> },
-          {
-            path: "holding-deposits/:agreementId",
-            element: <HoldingDepositDetailPage />,
-          },
-          { path: "leases", element: <LeaseListPage /> },
-          { path: "leases/rental/:rentalContractId", element: <RentalContractDetailPage /> },
-          {
-            path: "leases/:leaseId/agreement-preview",
-            element: <LeaseAgreementPreviewPage />,
-          },
-          { path: "leases/:leaseId", element: <LeaseDetailPage /> },
-          { path: "leases/:leaseId/maintenance/new", element: <LeaseMaintenanceNewPage /> },
-          {
-            path: "leases/:leaseId/maintenance/:ticketId/receipt",
-            element: <MaintenancePaymentReceiptPage />,
-          },
-          {
-            path: "leases/:leaseId/maintenance/:ticketId",
-            element: <LeaseMaintenanceDetailPage />,
-          },
-          { path: "leases/:leaseId/maintenance", element: <LeaseMaintenanceListPage /> },
-          {
-            path: "maintenance",
-            element: <NavigateOrgTo to="leases" />,
-          },
-          {
-            path: "maintenance/*",
-            element: <NavigateOrgTo to="leases" />,
-          },
-          { path: "messages/:conversationId", element: <ChatThreadPage /> },
-          { path: "messages", element: <MessagesPage /> },
-          { path: "notifications", element: <NotificationsPage /> },
-          { path: "profile/edit", element: <ProfileEditPage /> },
-          { path: "profile/documents", element: <ProfileDocumentsPage /> },
-          {
-            path: "profile/notifications",
-            element: <ProfileNotificationSettingsPage />,
-          },
-          { path: "profile/lease", element: <ProfileLeasePage /> },
-          { path: "profile", element: <ProfilePage /> },
-          { path: "*", element: <NotFoundPage /> },
-        ],
+        path: "leases/:leaseId/maintenance/:ticketId",
+        element: <LeaseMaintenanceDetailPage />,
       },
+      { path: "leases/:leaseId/maintenance", element: <LeaseMaintenanceListPage /> },
+      {
+        path: "maintenance",
+        element: <Navigate to="/leases" replace />,
+      },
+      {
+        path: "maintenance/*",
+        element: <Navigate to="/leases" replace />,
+      },
+      { path: "messages/:conversationId", element: <ChatThreadPage /> },
+      { path: "messages", element: <MessagesPage /> },
+      { path: "notifications", element: <NotificationsPage /> },
+      { path: "profile/edit", element: <ProfileEditPage /> },
+      { path: "profile/documents", element: <ProfileDocumentsPage /> },
+      {
+        path: "profile/notifications",
+        element: <ProfileNotificationSettingsPage />,
+      },
+      { path: "profile/lease", element: <ProfileLeasePage /> },
+      { path: "profile", element: <ProfilePage /> },
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
 ];

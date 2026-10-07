@@ -60,6 +60,8 @@ export function useVerifyOtp() {
             String(me.roleName).toLowerCase() === "admin"
               ? ("admin" as const)
               : ("customer" as const),
+          roleId: me.roleId ?? (String(me.roleName).toLowerCase().includes("admin") ? 2 : undefined),
+          roleName: me.roleName,
           avatarUrl: null,
           phoneNumber: null,
           profilePictureUrl: null,

@@ -8,6 +8,7 @@ export type ChatStoreState = {
   setMessages: (messages: ChatMessage[]) => void;
   addMessage: (message: ChatMessage) => void;
   updateMessage: (message: ChatMessage) => void;
+  replaceMessage: (targetId: number, nextMessage: ChatMessage) => void;
   removeMessage: (messageId: number) => void;
   checkMessage: (messageId: number) => boolean;
   clear: () => void;
@@ -26,6 +27,19 @@ export const useChatStore = create<ChatStoreState>((set, get) => ({
         m.messageId === message.messageId ? message : m,
       ),
     })),
+  replaceMessage: (targetId, nextMessage) =>
+    set((state) => {
+      const idx = state.messages.findIndex((m) => m.messageId === targetId);
+      if (idx === -1) {
+        if (!state.messages.some((m) => m.messageId === nextMessage.messageId)) {
+          return { messages: [...state.messages, nextMessage] };
+        }
+        return state;
+      }
+      const clone = [...state.messages];
+      clone[idx] = nextMessage;
+      return { messages: clone };
+    }),
   removeMessage: (messageId) =>
     set((state) => ({
       messages: state.messages.filter((m) => m.messageId !== messageId),

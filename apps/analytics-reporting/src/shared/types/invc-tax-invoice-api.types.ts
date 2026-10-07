@@ -17,4 +17,8 @@ export type TaxInvoiceSummaryDto = {
   overdue: number;
   recurringCount: number;
   revenue: number | string | null;
+  collectionEfficiencyPercent?: number | null;
+  expectedInflow7Days?: number | string | null;
+  overdueHighRiskAmount?: number | string | null;
+  overdueHighRiskCount?: number | null;
 };

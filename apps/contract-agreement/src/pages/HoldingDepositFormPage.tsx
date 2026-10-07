@@ -132,11 +132,24 @@ function SnapshotValue({ value, multiline = false }: { value?: string | number |
   );
 }
 
-export function HoldingDepositFormPage() {
+export type HoldingDepositFormPageProps = {
+  agreementId?: number;
+  /** Hide shell navigation; use onCancel / onSuccess instead of leaving the page. */
+  embedded?: boolean;
+  onCancel?: () => void;
+  onSuccess?: (savedId: number) => void;
+};
+
+export function HoldingDepositFormPage({
+  agreementId: agreementIdProp,
+  embedded = false,
+  onCancel,
+  onSuccess,
+}: HoldingDepositFormPageProps = {}) {
   const navigate = useNavigate();
   const { hasSomePermission, isLoading: permsLoading } = usePermissionAuthorization();
   const { agreementId: agreementIdParam } = useParams<{ agreementId: string }>();
-  const agreementId = parseId(agreementIdParam);
+  const agreementId = agreementIdProp ?? parseId(agreementIdParam);
   const isEdit = agreementId != null;
   const canCreate = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("create"));
   const canUpdate = !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("update"));
@@ -343,7 +356,8 @@ export function HoldingDepositFormPage() {
         ? await updateMut.mutateAsync({ id: agreementId, body: payload })
         : await createMut.mutateAsync(payload);
       showToast.success({ title: "Draft saved" });
-      navigate(holdingDepositDetailPath(saved.id), { replace: true });
+      if (embedded) onSuccess?.(saved.id);
+      else navigate(holdingDepositDetailPath(saved.id), { replace: true });
     } catch (e) {
       showToast.error({ title: "Could not save draft", description: e instanceof Error ? e.message : "Unknown error" });
     } finally {
@@ -364,7 +378,8 @@ export function HoldingDepositFormPage() {
         : await createMut.mutateAsync(payload);
       await submitMut.mutateAsync(saved.id);
       showToast.success({ title: "Agreement submitted" });
-      navigate(holdingDepositDetailPath(saved.id), { replace: true });
+      if (embedded) onSuccess?.(saved.id);
+      else navigate(holdingDepositDetailPath(saved.id), { replace: true });
     } catch (e) {
       showToast.error({ title: "Could not submit agreement", description: e instanceof Error ? e.message : "Unknown error" });
     } finally {
@@ -424,15 +439,25 @@ export function HoldingDepositFormPage() {
   ]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-      <PageHeader
-        breadcrumbs={[
-          { label: "Holding deposit agreements", to: holdingDepositListPath() },
-          { label: isEdit ? "Edit" : "New" },
-        ]}
-        title={title}
-        description="Use customer/unit selectors to auto-fill agreement snapshots. Save as draft anytime, then submit when legal details are complete."
-      />
+    <div className={embedded ? "mx-auto max-w-5xl space-y-6" : "mx-auto max-w-5xl space-y-6 p-4 sm:p-6"}>
+      {!embedded ? (
+        <PageHeader
+          breadcrumbs={[
+            { label: "Holding deposit agreements", to: holdingDepositListPath() },
+            { label: isEdit ? "Edit" : "New" },
+          ]}
+          title={title}
+          description="Use customer/unit selectors to auto-fill agreement snapshots. Save as draft anytime, then submit when legal details are complete."
+        />
+      ) : (
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+          <p className="text-sm text-muted-foreground">
+            Use customer/unit selectors to auto-fill agreement snapshots. Save as draft anytime, then
+            submit when legal details are complete.
+          </p>
+        </div>
+      )}
 
       {!permsLoading && !mayEditForm ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -793,7 +818,7 @@ export function HoldingDepositFormPage() {
             {savingMode === "submit" ? "Submitting…" : "Submit agreement"}
           </Button>
         ) : null}
-        {isEdit && agreementId && canRead ? (
+        {isEdit && agreementId && canRead && !embedded ? (
           <Button type="button" variant="outline" asChild>
             <Link to={holdingDepositDetailPath(agreementId)}>View detail</Link>
           </Button>
@@ -808,9 +833,11 @@ export function HoldingDepositFormPage() {
             </Button>
           </>
         ) : null}
-        <Button type="button" variant="outline" asChild>
-          <Link to={holdingDepositListPath()}>Back to list</Link>
-        </Button>
+        {embedded ? (
+          <Button type="button" variant="outline" onClick={() => onCancel?.()}>
+            Cancel
+          </Button>
+        ) : null}
       </div>
     </div>
   );

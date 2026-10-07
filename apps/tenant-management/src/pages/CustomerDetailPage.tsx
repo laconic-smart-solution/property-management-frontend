@@ -5,13 +5,12 @@ import { usePagination } from "@repo/hooks";
 import {
   Button,
   EmptyState,
-  Skeleton,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@repo/ui";
-import { FileText, Loader2, Mail, Pencil, Plus, ShieldCheck, Trash2, UserCog } from "lucide-react";
+import { FileText, Loader2, Mail, Pencil, Plus, Receipt, ShieldCheck, Trash2, UserCog } from "lucide-react";
 import { type MouseEvent, type ReactNode, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
@@ -24,13 +23,14 @@ import {
   useRentalContractsPageableQuery,
   type RentalContractDto,
 } from "@repo/rental-contract";
+import { CustomerInvoicesTabPanel } from "@tenant-management/features/customer/components/CustomerInvoicesTabPanel";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@tenant-management/components/ConfirmAlertDialog";
 import type { Column } from "@tenant-management/components/DataTable";
 import { PageHeader } from "@tenant-management/components/PageHeader";
 import { ServerPagedTable } from "@tenant-management/components/ServerPagedTable";
 import { StatusBadge } from "@tenant-management/components/StatusBadge";
-import { CustomerDrawer } from "@tenant-management/features/customer/components/CustomerDrawer";
+import { CustomerEditDialog } from "@tenant-management/features/customer/components/CustomerEditDialog";
 import { ChangeUserCredentialsDialog } from "@tenant-management/features/customer/components/ChangeUserCredentialsDialog";
 import { cn } from "@tenant-management/lib/cn";
 import { parseRouteId } from "@tenant-management/lib/parse-route-id";
@@ -226,7 +226,7 @@ export function CustomerDetailPage() {
   const customerQuery = useTnntCustomer(customerId);
   const deleteCustomer = useDeleteTnntCustomer();
   const verifyOtp = useVerifyUserOtp();
-  const [editDrawerOpen, setEditDrawerOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [verifyOtpOpen, setVerifyOtpOpen] = useState(false);
   const [changeRoleOpen, setChangeRoleOpen] = useState(false);
@@ -587,10 +587,7 @@ export function CustomerDetailPage() {
   if (customerId === undefined) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        Invalid user id.{" "}
-        <Link to="/tenants" className="font-medium text-primary hover:underline">
-          Back to users
-        </Link>
+        Invalid user id.
       </div>
     );
   }
@@ -608,10 +605,7 @@ export function CustomerDetailPage() {
   if (customerQuery.isError || !customer || customer.id == null) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center text-stone-600">
-        User not found.{" "}
-        <Link to="/tenants" className="font-medium text-primary hover:underline">
-          Back to users
-        </Link>
+        User not found.
       </div>
     );
   }
@@ -647,7 +641,7 @@ export function CustomerDetailPage() {
     <div className="space-y-6">
       <PageHeader
         breadcrumbs={[
-          { label: "Users", to: "/tenants" },
+          { label: "Users", to: "/home?module=tenants" },
           { label: title },
         ]}
         title={
@@ -672,6 +666,7 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="border-sky-500/50 text-sky-700 hover:bg-sky-50 hover:text-sky-800"
                 onClick={() => setCredentialsOpen(true)}
               >
                 <Mail className="size-4" />
@@ -680,6 +675,7 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="border-violet-500/50 text-violet-700 hover:bg-violet-50 hover:text-violet-800"
                 onClick={() => setChangeRoleOpen(true)}
               >
                 <UserCog className="size-4" />
@@ -688,6 +684,7 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
+                className="border-teal-500/50 text-teal-700 hover:bg-teal-50 hover:text-teal-800"
                 onClick={() => setVerifyOtpOpen(true)}
               >
                 <ShieldCheck className="size-4" />
@@ -696,7 +693,8 @@ export function CustomerDetailPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setEditDrawerOpen(true)}
+                className="border-primary/50 text-primary hover:bg-primary/10 hover:text-primary"
+                onClick={() => setEditOpen(true)}
               >
                 <Pencil className="size-4" />
                 Edit
@@ -730,6 +728,9 @@ export function CustomerDetailPage() {
           </TabsTrigger>
           <TabsTrigger value="rental-contracts" className={tabsTriggerCls}>
             Rental Contracts
+          </TabsTrigger>
+          <TabsTrigger value="invoices" className={tabsTriggerCls}>
+            Invoices
           </TabsTrigger>
         </TabsList>
 
@@ -879,8 +880,6 @@ export function CustomerDetailPage() {
                 <div className="rounded-lg border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-900">
                   Could not load service contracts. Try again shortly.
                 </div>
-              ) : serviceContractsQ.isFetching && serviceRows.length === 0 ? (
-                <Skeleton className="h-48 w-full rounded-lg" />
               ) : (
                 <ServerPagedTable
                   columns={serviceColumns}
@@ -891,10 +890,7 @@ export function CustomerDetailPage() {
                   totalPages={serviceTotalPages}
                   totalCount={serviceTotalCount}
                   onPageChange={setPage}
-                  onPageSizeChange={(size) => {
-                    setPageSize(size);
-                    setPage(1);
-                  }}
+                  onPageSizeChange={setPageSize}
                   isLoading={serviceContractsQ.isFetching}
                   onRowClick={(r) => {
                     navigate(lilyServiceContractAdminDetailPath(r.id));
@@ -938,8 +934,6 @@ export function CustomerDetailPage() {
                 <div className="rounded-lg border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-900">
                   Could not load rental contracts. Try again shortly.
                 </div>
-              ) : rentalContractsQ.isFetching && rentalRows.length === 0 ? (
-                <Skeleton className="h-48 w-full rounded-lg" />
               ) : (
                 <ServerPagedTable
                   columns={rentalColumns}
@@ -950,10 +944,7 @@ export function CustomerDetailPage() {
                   totalPages={rentalTotalPages}
                   totalCount={rentalTotalCount}
                   onPageChange={setRentalPage}
-                  onPageSizeChange={(size) => {
-                    setRentalPageSize(size);
-                    setRentalPage(1);
-                  }}
+                  onPageSizeChange={setRentalPageSize}
                   isLoading={rentalContractsQ.isFetching}
                   onRowClick={(r) => {
                     navigate(lilyRentalContractAdminDetailPath(r.id));
@@ -972,11 +963,15 @@ export function CustomerDetailPage() {
             </div>
           )}
         </TabsContent>
+
+        <TabsContent value="invoices" className="mt-6 focus-visible:ring-0">
+          <CustomerInvoicesTabPanel customerUserId={lilyUserIdForActions} customerName={title} />
+        </TabsContent>
       </Tabs>
 
-      <CustomerDrawer
-        open={editDrawerOpen}
-        onOpenChange={setEditDrawerOpen}
+      <CustomerEditDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
         customer={customer}
       />
 

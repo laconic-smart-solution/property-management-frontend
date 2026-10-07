@@ -1,4 +1,5 @@
 import { ChevronRight, Eye } from "lucide-react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
@@ -26,7 +27,7 @@ import {
   rentalContractStatusBadgeClass,
   rentalContractStatusLabel,
 } from "../lib/rental-contract-view";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 
 type LeaseTab = "rental" | "other";
 
@@ -57,9 +58,7 @@ function ContractListShell({
   return children;
 }
 
-export function LeaseListPage() {
-  const { orgHref } = useCustomerOrganization();
-  const [searchParams, setSearchParams] = useSearchParams();
+export function LeaseListPage() {  const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = parseLeaseTab(searchParams.get("tab"));
 
   const rentalQ = useCustomerRentalContractsPage(1, 50);
@@ -69,8 +68,8 @@ export function LeaseListPage() {
   const otherRows = otherQ.data?.data ?? [];
   const { unitById, serviceNameById } = useLeaseListEnrichment(rentalRows, otherRows);
 
-  const rentalLoading = rentalQ.isPending;
-  const otherLoading = otherQ.isPending;
+  const rentalLoading = rentalQ.isLoading;
+  const otherLoading = otherQ.isLoading;
   const rentalError = rentalQ.isError ? extractApiErrorMessage(rentalQ.error) : null;
   const otherError = otherQ.isError ? extractApiErrorMessage(otherQ.error) : null;
 
@@ -124,7 +123,7 @@ export function LeaseListPage() {
                   return (
                     <li key={id}>
                       <Link
-                        to={orgHref(`leases/rental/${id}`)}
+                        to={appHref(`leases/rental/${id}`)}
                         className="group block rounded-2xl border border-border/90 bg-card/80 p-4 shadow-none ring-0 transition-colors hover:border-border hover:bg-accent/20"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -186,7 +185,7 @@ export function LeaseListPage() {
                   return (
                     <li key={id}>
                       <Link
-                        to={orgHref(`leases/${id}`)}
+                        to={appHref(`leases/${id}`)}
                         className="group block rounded-2xl border border-border/90 bg-card/80 p-4 shadow-none ring-0 transition-colors hover:border-border hover:bg-accent/20"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">

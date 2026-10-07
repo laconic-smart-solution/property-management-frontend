@@ -10,26 +10,27 @@ import type {
   PrtyProjectDto,
 } from "@property-management/shared/types/prty-api.types";
 
-/** Matches OpenAPI max pageSize on prty page endpoints (api-docs.json). */
-const PAGE_SIZE = 500;
+const PAGE_SIZE = 50;
+const MAX_PAGES = 20;
 
 async function fetchAllViaPageable<T>(
   loadPage: (pageNumber: number) => Promise<PrtyPageResult<T>>,
 ): Promise<T[]> {
   let pageNumber = 1;
   const acc: T[] = [];
-  while (true) {
+  while (pageNumber <= MAX_PAGES) {
     const res = await loadPage(pageNumber);
     acc.push(...res.data);
-    if (pageNumber >= res.totalPages || res.data.length === 0) break;
+    if (res.data.length === 0 || res.data.length < PAGE_SIZE) break;
+    if (pageNumber >= res.totalPages) break;
     pageNumber += 1;
   }
   return acc;
 }
 
 /**
- * Loads full project/building/floor/city catalogs via POST …/pageable only (no GET list).
- * Used to hydrate unit listing (`units/pageable`) responses.
+ * Loads project/building/floor/city catalogs via pageable (page size 50).
+ * Used to hydrate unit listing and browse filters.
  */
 export async function loadCustomerExploreCatalogRelations(): Promise<{
   floors: PrtyFloorDto[];

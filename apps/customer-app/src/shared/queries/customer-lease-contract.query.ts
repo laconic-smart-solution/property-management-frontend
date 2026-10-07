@@ -1,21 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
-import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
-import { resolveCustomerNumericUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
+import { useCustomerLilyNumericUserId } from "./customer-lily-user.query";
 import { customerLeaseContractService } from "../services/customer-lease-contract.service";
 import { customerKeys } from "./customer.query-keys";
 
 const DEFAULT_PAGE = { pageNumber: 1, pageSize: 50 };
 
-/** Lists service contracts for the current customer user via `POST .../service-contracts/pageable`. */
+/**
+ * Lists service contracts for the current customer via `POST .../service-contracts/pageable`.
+ */
 export function useCustomerLeaseContractsPage(
   pageNumber: number = DEFAULT_PAGE.pageNumber,
   pageSize: number = DEFAULT_PAGE.pageSize,
 ) {
-  const session = useAuthSession();
-  const customerUserId = resolveCustomerNumericUserId(session);
+  const { customerUserId, isResolving } = useCustomerLilyNumericUserId();
   const hasCustomerUserId = customerUserId != null;
 
-  return useQuery({
+  const query = useQuery({
     queryKey: customerKeys.leases.list({
       pageNumber,
       pageSize,
@@ -31,6 +31,11 @@ export function useCustomerLeaseContractsPage(
       }),
     enabled: hasCustomerUserId,
   });
+
+  return {
+    ...query,
+    isLoading: isResolving || query.isLoading,
+  };
 }
 
 export function useCustomerLeaseContract(contractId: number | undefined) {

@@ -82,9 +82,6 @@ export function MaintenanceUnitsPage() {
         <p className="mt-2 text-xs">
           You need View Maintenance Units in Roles → Module &amp; permissions.
         </p>
-        <Button asChild variant="outline" className="mt-4">
-          <Link to="/maintenance">Back</Link>
-        </Button>
       </div>
     );
   }
@@ -206,7 +203,6 @@ export function MaintenanceUnitsPage() {
                 value={String(pageSize)}
                 onValueChange={(v) => {
                   setPageSize(Number(v));
-                  setPage(1);
                 }}
               >
                 <SelectTrigger className="w-[88px]">

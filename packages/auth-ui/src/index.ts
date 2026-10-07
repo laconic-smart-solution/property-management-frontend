@@ -15,6 +15,7 @@ export {
 export { AuthHydrate } from "./components/AuthHydrate";
 export { AuthQueryProvider } from "./shared/providers/AuthQueryProvider";
 export { authShellRoutes, authShellRoutesAdminHost } from "./routes";
+export { LoginPage } from "./pages/LoginPage";
 export { useAuthStore } from "./store/auth.store";
 export type { AuthState } from "./store/auth.store";
 export { resolvePostLoginRedirect } from "./lib/redirect";

@@ -29,14 +29,14 @@ import {
 import { FloorPlanTab } from "@property-management/features/floor-plan/components/FloorPlanTab";
 import { LayoutGrid, Package, Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppDrawer, DrawerFooterActions } from "@property-management/components/AppDrawer";
 import { ConfirmAlertDialog } from "@property-management/components/ConfirmAlertDialog";
 import { type Column } from "@property-management/components/DataTable";
 import { FilterBar } from "@property-management/components/FilterBar";
 import { PageHeader } from "@property-management/components/PageHeader";
 import { ServerPagedTable } from "@property-management/components/ServerPagedTable";
-import { StatusBadge } from "@property-management/components/StatusBadge";
+import { StatusBadge, formatStatusLabel } from "@property-management/components/StatusBadge";
 import { UnitActionsMenu } from "@property-management/features/units/components/UnitActionsMenu";
 import { FloorFormDialog } from "@property-management/features/floors/components/FloorFormDialog";
 import { UnitFormDialog } from "@property-management/features/units/components/UnitFormDialog";
@@ -107,6 +107,9 @@ function unitToUpdateBody(u: PrtyUnitDto): PrtyUnitUpdateRequest {
 
 export function FloorDetailPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const floorTab =
+    searchParams.get("tab") === "floor-plan" ? "floor-plan" : "units";
   const {
     projectId: projectIdParam = "",
     buildingId: buildingIdParam = "",
@@ -217,14 +220,7 @@ export function FloorDetailPage() {
         variant="muted"
         title="Invalid link"
         description="The URL is missing a project, building, or floor id."
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -243,14 +239,7 @@ export function FloorDetailPage() {
         title="Could not load project"
         description={getApiErrorMessage(projectQuery.error)}
         onRetry={() => void projectQuery.refetch()}
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -260,14 +249,7 @@ export function FloorDetailPage() {
         title="Could not load building"
         description={getApiErrorMessage(buildingQuery.error)}
         onRetry={() => void buildingQuery.refetch()}
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -277,14 +259,7 @@ export function FloorDetailPage() {
         title="Could not load floor"
         description={getApiErrorMessage(floorQuery.error)}
         onRetry={() => void floorQuery.refetch()}
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -303,14 +278,7 @@ export function FloorDetailPage() {
         variant="muted"
         title="Floor not found"
         description="It may have been removed or the link is wrong."
-      >
-        <Link
-          to="/properties"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Back to properties
-        </Link>
-      </ErrorState>
+      />
     );
   }
 
@@ -490,7 +458,7 @@ export function FloorDetailPage() {
     <div className="space-y-6">
       <PageHeader
         breadcrumbs={[
-          { label: "Properties", to: "/properties" },
+          { label: "Properties", to: "/home?module=property-management" },
           { label: pr.name ?? "Project", to: `/properties/${String(pid)}` },
           {
             label: bd.name ?? "Building",
@@ -522,7 +490,20 @@ export function FloorDetailPage() {
         }
       />
 
-      <Tabs defaultValue="units">
+      <Tabs
+        value={floorTab}
+        onValueChange={(next) => {
+          setSearchParams(
+            (prev) => {
+              const p = new URLSearchParams(prev);
+              if (next === "units") p.delete("tab");
+              else p.set("tab", next);
+              return p;
+            },
+            { replace: true },
+          );
+        }}
+      >
         <TabsList className="inline-flex h-auto justify-start gap-1 rounded-lg border border-stone-200 bg-stone-50 p-1">
           {[
             { id: "units", label: "Units" },
@@ -633,7 +614,7 @@ export function FloorDetailPage() {
                 <SelectItem value="ALL">All statuses</SelectItem>
                 {Object.values(UnitStatus).map((t) => (
                   <SelectItem key={t} value={t}>
-                    {t}
+                    {formatStatusLabel(t)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -864,7 +845,7 @@ export function FloorDetailPage() {
                 <SelectContent>
                   {Object.values(UnitStatus).map((s) => (
                     <SelectItem key={s} value={s}>
-                      {s}
+                      {formatStatusLabel(s)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -972,7 +953,7 @@ export function FloorDetailPage() {
                         htmlFor={sid}
                         className="cursor-pointer text-sm font-semibold text-stone-900"
                       >
-                        {status}
+                        {formatStatusLabel(status)}
                       </Label>
                       <p className="mt-0.5 text-xs leading-snug text-stone-600">
                         {description}

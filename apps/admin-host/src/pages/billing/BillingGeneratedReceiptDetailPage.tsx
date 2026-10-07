@@ -14,9 +14,10 @@ import {
 } from "@/pages/billing/tax-invoice-entity";
 import { InvoicePreview } from "@/features/billing/component/Invoice";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { taxReceiptEditorPath } from "@/pages/billing/tax-invoice-document-kind";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { Button, cn, Skeleton } from "@repo/ui";
-import { ArrowLeft } from "lucide-react";
+import { Pencil } from "lucide-react";
 
 function formatIsoInstant(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -107,7 +108,7 @@ export function BillingGeneratedReceiptDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <Skeleton className="h-9 w-2/3 max-w-md" />
         <div className="grid gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">
           <Skeleton className="h-64 rounded-xl" />
@@ -119,18 +120,12 @@ export function BillingGeneratedReceiptDetailPage() {
 
   if (error || !detail || !previewValues) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <PageHeader
           breadcrumbs={[{ label: "Billing & Payment" }, { label: "Receipt" }]}
           title="Could not load receipt"
         />
         <p className="text-sm text-destructive">{error ?? "Unknown error."}</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/billing">
-            <ArrowLeft className="size-4" />
-            Back to invoices
-          </Link>
-        </Button>
       </div>
     );
   }
@@ -141,19 +136,19 @@ export function BillingGeneratedReceiptDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeader
-          breadcrumbs={[{ label: "Billing & Payment" }, { label: titleNo }]}
-          title="Generated receipt"
-          description="Received-by on the document uses Lily receipt fields (approveByUserId, approveByUserName, approveByUserEmail, approvedDate), not the invoice signature line."
-        />
-        <Button asChild variant="outline" className="shrink-0">
-          <Link to="/billing">
-            <ArrowLeft className="size-4" />
-            Back to list
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        breadcrumbs={[{ label: "Billing & Payment" }, { label: titleNo }]}
+        title="Generated receipt"
+        description="Received-by on the document uses Lily receipt fields (approveByUserId, approveByUserName, approveByUserEmail, approvedDate), not the invoice signature line."
+        actions={
+          <Button asChild variant="default" className="shrink-0 gap-2">
+            <Link to={taxReceiptEditorPath(receiptId)}>
+              <Pencil className="size-4" />
+              Edit receipt
+            </Link>
+          </Button>
+        }
+      />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">
         <aside className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">

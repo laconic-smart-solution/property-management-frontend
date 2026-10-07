@@ -1,12 +1,19 @@
 import { useMemo } from "react";
+import { PanelLeft, PanelLeftClose } from "lucide-react";
 import { cn } from "@repo/ui";
 import { readSessionFromCookies } from "@repo/auth-shared";
 import { ModuleId, useModuleAuthorization } from "@/modules";
 import { buildSidebarNavEntries } from "@/modules/sidebar-nav-structure";
-import { OrganizationSidebarSection } from "@/components/shell/OrganizationSidebarSection";
 import { SidebarNavEntryRow } from "@/components/shell/SidebarNavEntry";
+import { SidebarOrganizationSwitcher } from "@/components/shell/SidebarOrganizationSwitcher";
 
-export function Sidebar({ collapsed }: { collapsed: boolean }) {
+export function Sidebar({
+  collapsed,
+  onToggle,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
   const { allowedModules } = useModuleAuthorization();
 
   const session = useMemo(() => readSessionFromCookies(), []);
@@ -40,22 +47,12 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
     >
       <div
         className={cn(
-          "flex shrink-0 items-center gap-2 border-b border-stone-800 px-3 py-3",
-          collapsed ? "justify-center px-2" : "min-w-0",
+          "flex shrink-0 items-center border-b border-stone-800 px-2 py-2.5",
+          collapsed ? "justify-center" : "min-w-0",
         )}
-        title={collapsed ? "Ai PMS" : undefined}
       >
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground shadow-sm">
-          P
-        </div>
-        {!collapsed ? (
-          <span className="min-w-0 truncate font-semibold tracking-tight text-stone-100">
-            Ai PMS
-          </span>
-        ) : null}
+        <SidebarOrganizationSwitcher collapsed={collapsed} />
       </div>
-
-      <OrganizationSidebarSection collapsed={collapsed} />
 
       <nav
         className={cn(
@@ -71,27 +68,46 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         )}
         aria-label="Main navigation"
       >
-          {mainNav.map((entry) => (
-            <SidebarNavEntryRow
-              key={entry.kind === "group" ? entry.id : entry.item.to}
-              entry={entry}
-              collapsed={collapsed}
-            />
-          ))}
-          {lowerNav.length > 0 ? (
-            <div
-              className="my-3 border-t border-stone-700/80"
-              role="separator"
-            />
-          ) : null}
-          {lowerNav.map((entry) => (
-            <SidebarNavEntryRow
-              key={entry.kind === "group" ? entry.id : entry.item.to}
-              entry={entry}
-              collapsed={collapsed}
-            />
-          ))}
+        {mainNav.map((entry) => (
+          <SidebarNavEntryRow
+            key={entry.kind === "group" ? entry.id : entry.item.to}
+            entry={entry}
+            collapsed={collapsed}
+          />
+        ))}
+        {lowerNav.length > 0 ? (
+          <div className="my-3 border-t border-stone-700/80" role="separator" />
+        ) : null}
+        {lowerNav.map((entry) => (
+          <SidebarNavEntryRow
+            key={entry.kind === "group" ? entry.id : entry.item.to}
+            entry={entry}
+            collapsed={collapsed}
+          />
+        ))}
       </nav>
+
+      <div className="shrink-0 border-t border-stone-800 p-2">
+        <button
+          type="button"
+          onClick={onToggle}
+          className={cn(
+            "flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium text-stone-400 transition-colors hover:bg-stone-800 hover:text-stone-100",
+            collapsed && "justify-center px-0",
+          )}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? (
+            <PanelLeft className="size-5 shrink-0" aria-hidden />
+          ) : (
+            <>
+              <PanelLeftClose className="size-5 shrink-0" aria-hidden />
+              <span>Collapse</span>
+            </>
+          )}
+        </button>
+      </div>
     </aside>
   );
 }

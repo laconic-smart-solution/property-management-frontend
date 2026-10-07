@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { CustomerBookingFormDialog } from "../components/CustomerBookingFormDialog";
 import { usePagination } from "@repo/hooks";
 import {
   Button,
@@ -22,9 +23,14 @@ import {
   cn,
 } from "@repo/ui";
 import { CheckCircle2, Eye, MoreHorizontal, Pencil, Plus, RefreshCw, Search, XCircle } from "lucide-react";
+import { PageHeader } from "../components/PageHeader";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { canAdminEditCustomerBookingStatus } from "../shared/lib/admin-customer-booking-edit";
+import {
+  customerBookingBreadcrumbs,
+  currentLocationKey,
+} from "../shared/lib/customer-booking-breadcrumbs";
 import { bookingService } from "../shared/services/booking.service";
 import type {
   CustomerBooking,
@@ -53,8 +59,8 @@ function customerStatusBadgeClass(status: CustomerBookingStatus): string {
     PENDING_APPROVAL: "bg-orange-50 text-orange-700",
     APPROVED: "bg-sky-50 text-sky-700",
     CONFIRMED: "bg-teal-50 text-teal-700",
-    CANCELLED: "bg-red-50 text-red-700",
-    REJECTED: "bg-stone-100 text-stone-700",
+    CANCELLED: "bg-stone-100 text-stone-700",
+    REJECTED: "bg-red-50 text-red-700",
   };
   return map[status];
 }
@@ -65,6 +71,9 @@ function formatCustomerStatus(status: CustomerBookingStatus): string {
 
 export function CustomerBookingsPage() {
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const showModuleHeader = pathname.startsWith("/bookings");
+  const fromKey = currentLocationKey(pathname, search);
   const [rows, setRows] = useState<CustomerBooking[]>([]);
   const [summary, setSummary] = useState<ReservationSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -77,6 +86,8 @@ export function CustomerBookingsPage() {
     defaultPage: 1,
     defaultPageSize: 10,
   });
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [confirmAction, setConfirmAction] = useState<{
     id: string;
     nextStatus: CustomerBookingStatus;
@@ -105,7 +116,17 @@ export function CustomerBookingsPage() {
 
   useEffect(() => {
     refetchSummary();
-  }, [refetchSummary]);
+  }, [refetchSummary, refreshKey]);
+
+  useEffect(() => {
+    const handleBookingChanged = () => {
+      setRefreshKey((k) => k + 1);
+    };
+    window.addEventListener("property-booking-changed", handleBookingChanged);
+    return () => {
+      window.removeEventListener("property-booking-changed", handleBookingChanged);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -137,7 +158,7 @@ export function CustomerBookingsPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, pageSize, debouncedQuery, statusFilter]);
+  }, [page, pageSize, debouncedQuery, statusFilter, refreshKey]);
 
   useEffect(() => {
     setPage(1);
@@ -185,6 +206,9 @@ export function CustomerBookingsPage() {
           description: `${statusModalRow.booking_reference || statusModalRow.id} → ${formatCustomerStatus(statusModalValue)}`,
         });
         refetchSummary();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("property-booking-changed"));
+        }
       }
       setStatusModalRow(null);
     } catch (e: unknown) {
@@ -199,6 +223,12 @@ export function CustomerBookingsPage() {
 
   return (
     <div className="space-y-4">
+      {showModuleHeader ? (
+        <PageHeader
+          breadcrumbs={customerBookingBreadcrumbs({ moduleIsCurrent: true })}
+          title="Customer bookings"
+        />
+      ) : null}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <button
           type="button"
@@ -293,11 +323,9 @@ export function CustomerBookingsPage() {
           <option value="REJECTED">Rejected</option>
           <option value="CANCELLED">Cancelled</option>
         </select>
-        <Button variant="default" size="sm" className="shrink-0 md:ml-auto" asChild>
-          <Link to="/bookings/customer-bookings/new">
-            <Plus className="size-4" />
-            New booking
-          </Link>
+        <Button variant="default" size="sm" className="shrink-0 md:ml-auto" onClick={() => setShowCreateDialog(true)}>
+          <Plus className="size-4" />
+          New booking
         </Button>
       </div>
 
@@ -343,14 +371,14 @@ export function CustomerBookingsPage() {
                       return;
                     }
                     navigate(`/bookings/customer-bookings/${r.id}`, {
-                      state: { booking: r },
+                      state: { booking: r, from: fromKey },
                     });
                   }}
                 >
                   <td className="px-4 py-3">
                     <Link
                       to={`/bookings/customer-bookings/${r.id}`}
-                      state={{ booking: r }}
+                      state={{ booking: r, from: fromKey }}
                       className="font-mono text-sm font-medium text-stone-900 hover:text-[#D49A42]"
                     >
                       {r.booking_reference || r.id}
@@ -384,7 +412,7 @@ export function CustomerBookingsPage() {
                         <DropdownMenuItem asChild>
                           <Link
                             to={`/bookings/customer-bookings/${r.id}`}
-                            state={{ booking: r }}
+                            state={{ booking: r, from: fromKey }}
                           >
                             <Eye className="size-4" />
                             View detail
@@ -540,6 +568,12 @@ export function CustomerBookingsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <CustomerBookingFormDialog
+        open={showCreateDialog}
+        onOpenChange={setShowCreateDialog}
+        onSuccess={() => setRefreshKey((k) => k + 1)}
+      />
     </div>
   );
 }

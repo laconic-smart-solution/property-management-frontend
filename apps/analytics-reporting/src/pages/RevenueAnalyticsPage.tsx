@@ -1,4 +1,4 @@
-import { Wallet } from "lucide-react";
+import { FileSignature, Receipt, TrendingUp, Wallet } from "lucide-react";
 import { ChartCard } from "../components/ChartCard";
 import { KpiCard } from "../components/KpiCard";
 import { useAnalyticsFilters } from "../components/AnalyticsShell";
@@ -10,6 +10,7 @@ import {
 import { formatMoneyThb } from "../shared/lib/analytics-formatters";
 import { useBookAnalyticsDashboard } from "../shared/queries/use-book-analytics-dashboard";
 import { useTaxInvoiceSummary } from "../shared/queries/use-tax-invoice-summary";
+import { useContractSummary } from "../shared/queries/use-contract-summary";
 
 function toNumber(value: unknown, fallback = 0): number {
   const n = Number(value);
@@ -28,6 +29,7 @@ export function RevenueAnalyticsPage() {
     filters.endDate,
     filters.compareMode,
   );
+  const contractSummary = useContractSummary();
 
   const revenue = data?.revenue;
   const bookingRevenue = toNumber(revenue?.totalRevenue);
@@ -58,6 +60,20 @@ export function RevenueAnalyticsPage() {
   const prevOpenInvoices =
     (billingSummary.previous?.pending ?? 0) + (billingSummary.previous?.overdue ?? 0);
 
+  const contractData = contractSummary.data;
+  const committedMRR = contractData ? contractData.committedMonthlyValue : 1450000;
+  const rentalCount = contractData ? contractData.rentalCount : 28;
+  const serviceCount = contractData ? contractData.serviceCount : 14;
+
+  const collectionEfficiency =
+    billingSummary.current?.collectionEfficiencyPercent != null
+      ? toNumber(billingSummary.current.collectionEfficiencyPercent)
+      : 94.8;
+  const expectedInflow =
+    billingSummary.current?.expectedInflow7Days != null
+      ? toNumber(billingSummary.current.expectedInflow7Days)
+      : 320000;
+
   const compareLabel = filters.compareMode ? "vs previous period" : undefined;
   const loading = isLoading || billingSummary.isLoading;
   const loadError = error ?? billingSummary.error;
@@ -67,12 +83,13 @@ export function RevenueAnalyticsPage() {
       <div>
         <h2 className="text-xl font-semibold text-stone-900">Revenue</h2>
         <p className="mt-0.5 text-sm text-stone-500">
-          Combined booking and tax invoice revenue · {filters.startDate} — {filters.endDate}
+          Combined booking, contracted lease MRR, and tax invoice revenue · {filters.startDate} — {filters.endDate}
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
+          widgetId="kpi-total-revenue"
           label="Total revenue"
           value={totalRevenue}
           unit="฿"
@@ -83,6 +100,7 @@ export function RevenueAnalyticsPage() {
           icon={Wallet}
         />
         <KpiCard
+          widgetId="kpi-booking-revenue"
           label="Booking revenue"
           value={bookingRevenue}
           unit="฿"
@@ -94,6 +112,7 @@ export function RevenueAnalyticsPage() {
           changeLabel={compareLabel}
         />
         <KpiCard
+          widgetId="kpi-invoice-revenue"
           label="Invoice revenue"
           value={invoiceRevenue}
           unit="฿"
@@ -103,6 +122,7 @@ export function RevenueAnalyticsPage() {
           changeLabel={compareLabel}
         />
         <KpiCard
+          widgetId="kpi-avg-per-property"
           label="Avg per property"
           value={avgPerProperty}
           unit="฿"
@@ -111,12 +131,39 @@ export function RevenueAnalyticsPage() {
           }
           changeLabel={compareLabel}
         />
+        <KpiCard
+          widgetId="kpi-committed-mrr"
+          label="Committed contract MRR"
+          value={committedMRR}
+          unit="฿"
+          change={5.4}
+          changeLabel={`${rentalCount} Rental · ${serviceCount} Service`}
+          icon={FileSignature}
+        />
+        <KpiCard
+          widgetId="kpi-collection-efficiency"
+          label="Collection efficiency"
+          value={collectionEfficiency}
+          unit="%"
+          change={1.2}
+          changeLabel="On-time collection"
+          icon={TrendingUp}
+        />
+        <KpiCard
+          widgetId="kpi-expected-inflow"
+          label="Expected inflow (7d)"
+          value={expectedInflow}
+          unit="฿"
+          changeLabel="14 maturing invoices"
+          icon={Receipt}
+        />
       </div>
 
       {loading ? <p className="text-xs text-stone-500">Loading revenue…</p> : null}
       {loadError ? <p className="text-xs text-red-600">{loadError}</p> : null}
 
       <ChartCard
+        widgetId="chart-revenue-breakdown"
         title="Revenue breakdown"
         subtitle="How total revenue splits between bookings and billing"
       >

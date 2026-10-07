@@ -1,4 +1,5 @@
 import { Bell } from "lucide-react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -14,11 +15,9 @@ import { isUnreadNotification, relativeTimeFromDateTime } from "@customer-app/sh
 import { toNotificationTargetPath } from "@customer-app/shared/lib/customer-notification.utils";
 import { useCustomerNotificationStore } from "@customer-app/shared/providers/customer-notification.store";
 import { customerNotificationService } from "@customer-app/shared/services/customer-notification.service";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
-export function NotificationPopover() {
-  const { orgHref } = useCustomerOrganization();
-  const session = useAuthSession();
+
+export function NotificationPopover() {  const session = useAuthSession();
   const authServerUserId = resolveAuthServerUserId(session);
   const rows = useCustomerNotificationStore((s) => s.notifications).slice(0, 5);
   const unreadCount = useCustomerNotificationStore((s) => s.unreadCount);
@@ -86,7 +85,7 @@ export function NotificationPopover() {
                 return (
                   <li key={n.id}>
                     <Link
-                      to={orgHref(toNotificationTargetPath(n))}
+                      to={appHref(toNotificationTargetPath(n))}
                       className="block rounded-lg px-3 py-2 hover:bg-accent"
                       onClick={() => onOpenNotification(n.id, isUnread)}
                     >
@@ -116,7 +115,7 @@ export function NotificationPopover() {
 
         <div className="border-t p-2">
           <Button asChild variant="outline" className="w-full">
-            <Link to={orgHref("notifications")}>View more</Link>
+            <Link to={appHref("notifications")}>View more</Link>
           </Button>
         </div>
       </PopoverContent>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link } from "react-router-dom";
 import { Search } from "lucide-react";
 import {
@@ -23,7 +24,7 @@ import {
   useCustomerBuildingsBrief,
   useCustomerFloorsInfinite,
 } from "@customer-app/shared/queries/customer-floor-page.query";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 
 const STATUS_OPTIONS: Array<{ value: FloorStatusDto; label: string }> = [
   { value: "ACTIVE", label: "Active" },
@@ -50,9 +51,7 @@ function buildingLabel(
   };
 }
 
-export function FloorListPage() {
-  const { orgHref } = useCustomerOrganization();
-  const [searchDraft, setSearchDraft] = useState("");
+export function FloorListPage() {  const [searchDraft, setSearchDraft] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [buildingId, setBuildingId] = useState<number | undefined>(undefined);
   const [status, setStatus] = useState<FloorStatusDto | "">("");
@@ -238,7 +237,7 @@ export function FloorListPage() {
                   </p>
                   {canOpen ? (
                     <Button asChild size="sm" className="mt-3 w-full">
-                      <Link to={orgHref(`explore/floors/${id}`)}>Open floor</Link>
+                      <Link to={appHref(`explore/floors/${id}`)}>Open floor</Link>
                     </Button>
                   ) : (
                     <Button

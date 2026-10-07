@@ -4,7 +4,8 @@
     "baseUrl": ".",
     "paths": {
       "@customer-app/*": ["./src/*"],
-      "@property-management/*": ["../property-management/src/*"]
+      "@property-management/*": ["../property-management/src/*"],
+      "@analytics-reporting/*": ["../analytics-reporting/src/*"]
     }
   },
   "include": ["src/**/*"]

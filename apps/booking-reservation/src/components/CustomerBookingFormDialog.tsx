@@ -1,0 +1,2565 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  RichTextAnswerDisplay,
+  RichTextWorkspaceSheet,
+  showToast,
+  TaxInvoiceInteractiveEditor,
+  type TaxInvoiceFullData,
+  type TaxInvoiceLineItem,
+  computeTaxInvoiceTotals,
+  cn,
+} from "@repo/ui";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  ExternalLink,
+  FileCode2,
+  FileText,
+  Loader2,
+  Maximize2,
+  PenLine,
+  Printer,
+  AlertTriangle,
+  RotateCcw,
+  Eye,
+  EyeOff,
+  Mail,
+  MessageSquare,
+  QrCode,
+  Share2,
+  Sparkles,
+  Tag,
+  User,
+} from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { LilyUserCombobox } from "./LilyUserCombobox";
+import {
+  CustomerIdentificationSection,
+  type CustomerIdentificationMode,
+  type WalkInCustomerData,
+} from "./CustomerIdentificationSection";
+import { generateSecurePassword } from "./walk-in-customer.utils";
+import { PrtyUnitMultiSelect, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
+import { DayScheduleCard, type DayScheduleItem } from "./DayScheduleCard";
+import { UnitScheduleList } from "./UnitScheduleList";
+import { CustomDatePicker } from "./CustomDatePicker";
+import { CustomTimePicker } from "./CustomTimePicker";
+import type { LilyUserDto } from "../shared/types/lily-user.types";
+import { lilyMainClient } from "../shared/api/lily-main-client";
+import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
+import {
+  extractExistingBookingSlots,
+  validateScheduleSlotsAvailability,
+  type ExistingBookingSlot,
+} from "../lib/booking-availability.utils";
+
+export interface InitialUnitInput {
+  id?: number | string | null;
+  unitId?: number | string | null;
+  unitRef?: string | null;
+  name?: string | null;
+  code?: string | null;
+  pricePerHour?: number | null;
+  pricePerMinute?: number | null;
+  pricePerDay?: number | null;
+  pricePerSlot?: number | null;
+  availableFromTime?: string | null;
+  availableToTime?: string | null;
+}
+
+export interface CustomerBookingFormDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess?: () => void;
+  initialUnit?: InitialUnitInput | null;
+  initialDate?: string | null;
+  initialStartTime?: string | null;
+  initialEndTime?: string | null;
+}
+
+export type FrmFormOption = {
+  id: number;
+  name: string;
+  inputs?: Array<{
+    id: number;
+    fieldName: string;
+    label: string;
+    inputType: string;
+    defaultValue?: string;
+    options?: Array<{ id: number; label: string; value: string }>;
+  }>;
+};
+
+function formatToYmd(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function getDatesInRange(startIso: string, endIso: string): string[] {
+  if (!startIso) return [];
+  if (!endIso || endIso < startIso) return [startIso];
+  const [sY, sM, sD] = startIso.split("-").map(Number);
+  const [eY, eM, eD] = endIso.split("-").map(Number);
+  if (!sY || !sM || !sD || !eY || !eM || !eD) return [startIso];
+  const start = new Date(sY, sM - 1, sD, 12, 0, 0);
+  const end = new Date(eY, eM - 1, eD, 12, 0, 0);
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) {
+    return [startIso];
+  }
+  const dates: string[] = [];
+  const cur = new Date(start);
+  let guard = 0;
+  while (cur <= end && guard < 60) {
+    dates.push(formatToYmd(cur));
+    cur.setDate(cur.getDate() + 1);
+    guard++;
+  }
+  return dates;
+}
+
+function computeSlotDurationHours(startTime?: string | null, endTime?: string | null): number {
+  if (!startTime || !endTime) return 8;
+  const [sH, sM] = startTime.split(":").map(Number);
+  const [eH, eM] = endTime.split(":").map(Number);
+  if (sH == null || isNaN(sH) || sM == null || isNaN(sM) || eH == null || isNaN(eH) || eM == null || isNaN(eM)) {
+    return 8;
+  }
+  const diffMinutes = eH * 60 + eM - (sH * 60 + sM);
+  if (diffMinutes <= 0) return 1;
+  return Math.round((diffMinutes / 60) * 100) / 100;
+}
+
+function resolveUnitHourlyRate(unit: SelectedUnitItem | InitialUnitInput | null | undefined): number {
+  if (!unit) return 500;
+  if (typeof unit.pricePerHour === "number" && unit.pricePerHour > 0) {
+    return unit.pricePerHour;
+  }
+  if (typeof unit.pricePerMinute === "number" && unit.pricePerMinute > 0) {
+    return Math.round(unit.pricePerMinute * 60);
+  }
+  if (typeof unit.pricePerSlot === "number" && unit.pricePerSlot > 0) {
+    return unit.pricePerSlot;
+  }
+  return 500;
+}
+
+function computeEntrySlotCost(entry: {
+  unit: SelectedUnitItem;
+  startTime?: string;
+  endTime?: string;
+}): number {
+  const hours = computeSlotDurationHours(entry.startTime, entry.endTime);
+  const hourlyRate = resolveUnitHourlyRate(entry.unit);
+  return Math.round(hours * hourlyRate);
+}
+
+function formatCurrencyThb(amount: number | null | undefined): string {
+  if (amount == null || Number.isNaN(amount)) return "—";
+  try {
+    return new Intl.NumberFormat("en-TH", {
+      style: "currency",
+      currency: "THB",
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `THB ${amount.toLocaleString()}`;
+  }
+}
+
+function formatNumberThb(amount: number | null | undefined): string {
+  if (amount == null || Number.isNaN(amount)) return "0.00";
+  return new Intl.NumberFormat("en-TH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+function formatToDmyDate(dateInput: string | Date = new Date()): string {
+  try {
+    if (typeof dateInput === "string" && dateInput.includes("-")) {
+      const [y, m, d] = dateInput.split("-").map(Number);
+      if (y && m && d) {
+        return `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`;
+      }
+    }
+    const d = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+    if (isNaN(d.getTime())) return "—";
+    const day = String(d.getDate()).padStart(2, "0");
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const year = d.getFullYear();
+    return `${day}/${month}/${year}`;
+  } catch {
+    return "—";
+  }
+}
+
+function formatLongReadableDate(dateInput: string | Date): string {
+  try {
+    const d = typeof dateInput === "string" ? new Date(dateInput + (dateInput.length === 10 ? "T00:00:00" : "")) : dateInput;
+    if (isNaN(d.getTime())) return String(dateInput);
+    return d.toLocaleDateString("en-US", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  } catch {
+    return String(dateInput);
+  }
+}
+
+function userDisplayName(u: LilyUserDto | null | undefined): string {
+  if (!u) return "Selected Customer";
+  const fn = u.firstName?.trim() || "";
+  const ln = u.lastName?.trim() || "";
+  const full = `${fn} ${ln}`.trim();
+  return full || u.username || u.email || `User #${u.id}`;
+}
+
+export function CustomerBookingFormDialog({
+  open,
+  onOpenChange,
+  onSuccess,
+  initialUnit,
+  initialDate,
+  initialStartTime,
+  initialEndTime,
+}: CustomerBookingFormDialogProps) {
+  const todayIso = useMemo(() => formatToYmd(new Date()), []);
+
+  // Wizard Step (1: Booking Details & Schedule, 2: Booking Contract & Agreement, 3: Tax Invoice)
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [maxStepReached, setMaxStepReached] = useState<1 | 2 | 3>(1);
+
+  // Follow-up Waiting for Payment Dialog State (Post-Issuance)
+  const [paymentPendingOpen, setPaymentPendingOpen] = useState(false);
+  const [issuedPaymentInfo, setIssuedPaymentInfo] = useState<{
+    invoiceId: number | null;
+    invoiceNumber: string;
+    bookingId: number | null;
+    customerUserId: number | null;
+    customerName: string;
+    username: string;
+    email: string;
+    password?: string;
+    amount: number;
+    dueDate: string;
+  } | null>(null);
+  const [markingAsPaid, setMarkingAsPaid] = useState(false);
+  const [paymentCompleted, setPaymentCompleted] = useState(false);
+
+  // Magic Login Ticket & Notification state
+  const [magicTicket, setMagicTicket] = useState<{
+    ticket: string;
+    magicLoginUrl: string;
+    expiresAt: string;
+  } | null>(null);
+  const [generatingTicket, setGeneratingTicket] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [sendingLine, setSendingLine] = useState(false);
+  const [credentialsSentEmail, setCredentialsSentEmail] = useState(false);
+  const [credentialsSentLine, setCredentialsSentLine] = useState(false);
+  const [customerAppBaseUrl, setCustomerAppBaseUrl] = useState<string>("http://192.168.23.141:7008");
+  const [targetOrgCode, setTargetOrgCode] = useState<string>("zenichub");
+
+  const activeMagicLoginUrl = useMemo(() => {
+    const cleanBase = customerAppBaseUrl.replace(/\/+$/, "");
+    if (!magicTicket?.ticket) {
+      return `${cleanBase}/login`;
+    }
+    const params = new URLSearchParams();
+    params.set("ticket", magicTicket.ticket);
+    if (targetOrgCode) {
+      params.set("org", targetOrgCode);
+    }
+    if (issuedPaymentInfo?.username && issuedPaymentInfo?.password) {
+      try {
+        const payload = btoa(`${issuedPaymentInfo.username}:${issuedPaymentInfo.password}`);
+        params.set("magic", payload);
+      } catch {
+        // fallback
+      }
+    }
+    return `${cleanBase}/login?${params.toString()}`;
+  }, [customerAppBaseUrl, targetOrgCode, magicTicket, issuedPaymentInfo]);
+
+  // Customer Identification State (Matching Rent Flow)
+  const [customerMode, setCustomerMode] = useState<CustomerIdentificationMode>("SEARCH");
+  const [selectedUser, setSelectedUser] = useState<LilyUserDto | null>(null);
+  const [walkInData, setWalkInData] = useState<WalkInCustomerData>({
+    customerType: "INDIVIDUAL",
+    name: "",
+    email: "",
+    username: "",
+    password: generateSecurePassword(),
+    phone: "",
+  });
+
+  // Derived Customer Information
+  const customerDisplayName = useMemo(() => {
+    if (customerMode === "WALK_IN") {
+      return walkInData.name.trim() || "Walk-in Customer";
+    }
+    return userDisplayName(selectedUser);
+  }, [customerMode, walkInData.name, selectedUser]);
+
+  const customerEmail = useMemo(() => {
+    if (customerMode === "WALK_IN") {
+      return walkInData.email.trim() || "walkin@zenichub.com";
+    }
+    return selectedUser?.email || "customer@zenichub.com";
+  }, [customerMode, walkInData.email, selectedUser]);
+
+  const customerPhone = useMemo(() => {
+    if (customerMode === "WALK_IN") {
+      return walkInData.phone.trim() || "+66 81 234 5678";
+    }
+    return "+66 81 234 5678";
+  }, [customerMode, walkInData.phone]);
+
+  // Date Range State
+  const [startDate, setStartDate] = useState(initialDate?.trim() || todayIso);
+  const [endDate, setEndDate] = useState(initialDate?.trim() || todayIso);
+
+  // Shared / Default Times & Units
+  const [defaultStartTime, setDefaultStartTime] = useState(initialStartTime?.trim() || "08:00");
+  const [defaultEndTime, setDefaultEndTime] = useState(initialEndTime?.trim() || "22:00");
+  const [defaultUnits, setDefaultUnits] = useState<SelectedUnitItem[]>([]);
+
+  // Per-Day Custom Schedule & Multi-Day Bulk Apply State
+  const [showBulkTimePanel, setShowBulkTimePanel] = useState(false);
+  const [bulkStartTime, setBulkStartTime] = useState(initialStartTime?.trim() || "08:00");
+  const [bulkEndTime, setBulkEndTime] = useState(initialEndTime?.trim() || "22:00");
+  const [daySchedules, setDaySchedules] = useState<DayScheduleItem[]>([]);
+
+  // Existing Property Bookings & Slot Availability State
+  const [existingSlots, setExistingSlots] = useState<ExistingBookingSlot[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+
+    void lilyMainClient
+      .get<{ data?: unknown[] }>("/property-bookings")
+      .then((res) => {
+        if (!active) return;
+        const raw = res.data?.data || [];
+        const extracted = extractExistingBookingSlots(raw);
+        setExistingSlots(extracted);
+      })
+      .catch(() => {
+        if (!active) return;
+        setExistingSlots([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  // Dates with active bookings to mark on date pickers
+  const bookedDatesList = useMemo(() => {
+    return Array.from(new Set(existingSlots.map((s) => s.date).filter(Boolean)));
+  }, [existingSlots]);
+
+  // Real-time Schedule Conflict Calculation
+  const scheduleConflicts = useMemo(() => {
+    return validateScheduleSlotsAvailability(daySchedules, existingSlots);
+  }, [daySchedules, existingSlots]);
+
+  // Contract Template State (Step 2)
+  const [availableTemplates, setAvailableTemplates] = useState<FrmFormOption[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(null);
+  const [customDocumentText, setCustomDocumentText] = useState<string>("");
+  const [isDocumentEdited, setIsDocumentEdited] = useState(false);
+  const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
+  const [tempWorkspaceText, setTempWorkspaceText] = useState<string>("");
+  const [customerAgreedTerms, setCustomerAgreedTerms] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    void lilyMainClient
+      .post<{ data?: FrmFormOption[] }>("/frm/forms/pageable", {
+        pageNumber: 1,
+        pageSize: 200,
+        sortBy: "name",
+        sortOrder: "ASC",
+      })
+      .then((res) => {
+        if (!active) return;
+        const list = res.data?.data || [];
+        setAvailableTemplates(list);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAvailableTemplates([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Invoice State (Step 3) - Full interactive data structure matching Billing & Payment
+  const [invoiceData, setInvoiceData] = useState<TaxInvoiceFullData>(() => ({
+    seller: {
+      companyName: "ZenicHub Co., Ltd.",
+      taxId: "0105567015789",
+      address: "170/72 Ocean Tower 1, 23rd Floor, New Ratchadaphisek Rd., Khlong Toei, Khlong Toei, Bangkok 10110 Thailand",
+      phone: "022612430",
+      email: "billing@zenichub.com",
+      signatoryName: "นายสมชาย ใจดี",
+      signatoryNameEn: "Somchai Jaidee",
+    },
+    customer: {
+      name: "Walk-in Guest",
+      taxId: "",
+      phone: "+66 81 234 5678",
+      address: "198 Sukhumvit Soi 21, Asoke, Bangkok",
+    },
+    document: {
+      documentTitleTh: "ใบกำกับภาษี / Tax invoice",
+      documentTitleEn: "Tax invoice",
+      documentDate: formatToDmyDate(new Date()),
+      taxInvoiceNumber: `INV-BK-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`,
+      dueDate: formatToDmyDate(new Date()),
+      documentLabel: "Original tax invoice / Receipt",
+      linkedBookingReference: `BK-${new Date().getFullYear()}`,
+    },
+    items: [
+      {
+        id: "line-1",
+        no: 1,
+        description: "Facility Room Booking Reservation",
+        descriptionDetails: "Schedule: 09:00 – 17:00",
+        note: "Standard terms and conditions apply",
+        referenceInvoice: "",
+        quantity: 1,
+        unit: "slot",
+        unitPrice: 600,
+        amount: 600,
+      },
+    ],
+    discountKind: "fixed",
+    discount: 0,
+    discountPercentage: 0,
+    vatEnabled: "yes",
+    vatPercent: 7,
+    subtotal: 600,
+    beforeVat: 600,
+    vatAmount: 42,
+    grandTotal: 642,
+    remarks: {
+      withholdingTaxNoteTh: "หักภาษี ณ ที่จ่าย 3% ตามมาตรา 3 เตรส",
+      withholdingTaxNoteEn: "Withholding tax 3% per Section 3 Trez",
+      paymentInstructionTh: "ชำระภายใน 15 วันนับจากวันที่ใบกำกับภาษี",
+      bankAccountDetails: "Bangkok Bank: 170-2-98421-9 (ZenicHub Co., Ltd.)",
+    },
+    signatures: {
+      customerDate: formatToDmyDate(new Date()),
+      accountantDate: formatToDmyDate(new Date()),
+      approvedByDate: formatToDmyDate(new Date()),
+    },
+    templateRevision: "Rev. 2026.1",
+  }));
+  const [submitting, setSubmitting] = useState(false);
+  const [unitRatePerSlot, setUnitRatePerSlot] = useState<number>(600);
+
+  const isMultiDay = useMemo(() => {
+    return Boolean(startDate && endDate && startDate !== endDate);
+  }, [startDate, endDate]);
+
+  const dateList = useMemo(() => {
+    return getDatesInRange(startDate, endDate);
+  }, [startDate, endDate]);
+
+  // Synchronize daySchedules whenever dateList changes
+  useEffect(() => {
+    setDaySchedules((prev) => {
+      const prevMap = new Map(prev.map((s) => [s.date, s]));
+      const templateUnits = prev[0]?.selectedUnits || defaultUnits;
+      const templateStart = prev[0]?.startTime || defaultStartTime;
+      const templateEnd = prev[0]?.endTime || defaultEndTime;
+      return dateList.map((d) => {
+        const existing = prevMap.get(d);
+        if (existing) return existing;
+        return {
+          date: d,
+          startTime: templateStart,
+          endTime: templateEnd,
+          selectedUnits: templateUnits.map((u) => ({ ...u })),
+        };
+      });
+    });
+  }, [dateList.join("|")]);
+
+  // Preselect initial unit and initial dates when dialog opens
+  useEffect(() => {
+    if (!open) return;
+    setStep(1);
+    setMaxStepReached(1);
+    setShowBulkTimePanel(false);
+    if (initialStartTime?.trim()) {
+      setDefaultStartTime(initialStartTime.trim());
+      setBulkStartTime(initialStartTime.trim());
+    }
+    if (initialEndTime?.trim()) {
+      setDefaultEndTime(initialEndTime.trim());
+      setBulkEndTime(initialEndTime.trim());
+    }
+    if (initialUnit) {
+      const rawId = initialUnit.id ?? initialUnit.unitId;
+      if (rawId != null) {
+        const hourly = resolveUnitHourlyRate(initialUnit);
+        const capacity = (initialUnit as { capacity?: number }).capacity ?? 5;
+        const preselected: SelectedUnitItem = {
+          id: Number(rawId),
+          unitRef: initialUnit.unitRef || String(rawId),
+          name: initialUnit.name || `Unit #${rawId}`,
+          code: initialUnit.code,
+          capacity: capacity,
+          pricePerHour: hourly,
+          pricePerMinute: initialUnit.pricePerMinute,
+          pricePerDay: initialUnit.pricePerDay,
+          startTime: initialStartTime?.trim() || defaultStartTime || "08:00",
+          endTime: initialEndTime?.trim() || defaultEndTime || "22:00",
+        };
+        setDefaultUnits([preselected]);
+        setDaySchedules((prev) => {
+          if (prev.length === 0) {
+            return dateList.map((d) => ({
+              date: d,
+              startTime: preselected.startTime || "08:00",
+              endTime: preselected.endTime || "22:00",
+              selectedUnits: [{ ...preselected }],
+            }));
+          }
+          return prev.map((s) => ({
+            ...s,
+            selectedUnits: [{ ...preselected }],
+          }));
+        });
+      }
+    }
+    if (initialDate?.trim()) {
+      setStartDate(initialDate.trim());
+      setEndDate(initialDate.trim());
+      setInvoiceData((prev) => ({
+        ...prev,
+        document: {
+          ...prev.document,
+          dueDate: formatToDmyDate(initialDate.trim()),
+        },
+      }));
+    }
+  }, [open, initialUnit, initialDate, initialStartTime, initialEndTime]);
+
+  // Handle Multi-Day Bulk Time Range Apply
+  const handleApplyBulkTimeToAllDays = () => {
+    setDaySchedules((prev) =>
+      prev.map((day) => ({
+        ...day,
+        startTime: bulkStartTime,
+        endTime: bulkEndTime,
+        selectedUnits: day.selectedUnits.map((u) => ({
+          ...u,
+          startTime: bulkStartTime,
+          endTime: bulkEndTime,
+        })),
+      }))
+    );
+    setDefaultStartTime(bulkStartTime);
+    setDefaultEndTime(bulkEndTime);
+    showToast.info({
+      title: "Time Range Applied",
+      description: `Applied ${bulkStartTime} – ${bulkEndTime} to all days and units.`,
+    });
+  };
+
+  // Handle individual day schedule updates
+  const handleUpdateDaySchedule = (idx: number, updated: DayScheduleItem) => {
+    setDaySchedules((prev) => {
+      const next = [...prev];
+      next[idx] = updated;
+      return next;
+    });
+  };
+
+  const handleCopyDay1ToAll = () => {
+    if (daySchedules.length === 0) return;
+    const first = daySchedules[0];
+    if (!first) return;
+    setDaySchedules((prev) =>
+      prev.map((s, idx) =>
+        idx === 0
+          ? s
+          : {
+              ...s,
+              startTime: first.startTime,
+              endTime: first.endTime,
+              selectedUnits: first.selectedUnits.map((u) => ({ ...u })),
+            }
+      )
+    );
+    showToast.info({
+      title: "Schedules Copied",
+      description: "Day 1 times and unit selections copied to all dates in range.",
+    });
+  };
+
+  const handleResetToDefaults = () => {
+    setDaySchedules(
+      dateList.map((d) => ({
+        date: d,
+        startTime: defaultStartTime,
+        endTime: defaultEndTime,
+        selectedUnits: defaultUnits.map((u) => ({ ...u })),
+      }))
+    );
+    showToast.info({
+      title: "Reset Schedule",
+      description: "All dates restored to default time slot and unit selections.",
+    });
+  };
+
+  // Compute Active Schedule Entries & Units from daySchedules
+  const activeScheduleEntries = useMemo(() => {
+    const list: Array<{
+      date: string;
+      unit: SelectedUnitItem;
+      startTime: string;
+      endTime: string;
+    }> = [];
+
+    for (const ds of daySchedules) {
+      for (const u of ds.selectedUnits) {
+        list.push({
+          date: ds.date,
+          unit: u,
+          startTime: u.startTime || ds.startTime || defaultStartTime,
+          endTime: u.endTime || ds.endTime || defaultEndTime,
+        });
+      }
+    }
+    return list;
+  }, [daySchedules, defaultStartTime, defaultEndTime]);
+
+  const totalSlotsCount = activeScheduleEntries.length;
+
+  // Invoice Financial Calculations
+  const rawSubtotal = useMemo(() => {
+    return activeScheduleEntries.reduce((sum, entry) => sum + computeEntrySlotCost(entry), 0);
+  }, [activeScheduleEntries]);
+
+  const discountVal = invoiceData.discount;
+  const beforeVat = invoiceData.beforeVat;
+  const vatAmount = invoiceData.vatAmount;
+  const grandTotal = invoiceData.grandTotal;
+  const includeVat = invoiceData.vatEnabled === "yes";
+
+  // Active template selected by user
+  const activeTemplate = useMemo(
+    () => availableTemplates.find((t) => t.id === selectedTemplateId) ?? null,
+    [availableTemplates, selectedTemplateId],
+  );
+
+  // PDF Preview config for RichTextWorkspaceSheet
+  const pdfPreviewConfig = useMemo(
+    () => ({
+      fetchPreviewPdf: async (draftHtml: string) => {
+        const fullHtml = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Booking Contract Draft Preview</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 40px; color: #1c1917; line-height: 1.6; }
+    h2 { font-size: 1.25rem; font-weight: bold; margin-top: 1.5rem; margin-bottom: 0.5rem; color: #0c0a09; }
+    p { margin-bottom: 0.75rem; font-size: 0.875rem; }
+    strong { font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+    th, td { border: 1px solid #ddd; padding: 8px 10px; }
+    th { background-color: #f3f4f6; }
+  </style>
+</head>
+<body>
+  ${draftHtml}
+</body>
+</html>`;
+        return new Blob([fullHtml], { type: "text/html" });
+      },
+    }),
+    []
+  );
+
+  const resetForm = () => {
+    setStep(1);
+    setMaxStepReached(1);
+    setCustomerMode("SEARCH");
+    setSelectedUser(null);
+    setWalkInData({
+      customerType: "INDIVIDUAL",
+      name: "",
+      email: "",
+      username: "",
+      password: generateSecurePassword(),
+      phone: "",
+    });
+    setStartDate(todayIso);
+    setEndDate(todayIso);
+    setDefaultStartTime("08:00");
+    setDefaultEndTime("22:00");
+    setDefaultUnits([]);
+    setShowBulkTimePanel(false);
+    setBulkStartTime("08:00");
+    setBulkEndTime("22:00");
+    setDaySchedules([]);
+    setSelectedTemplateId(null);
+    setIsDocumentEdited(false);
+    setCustomerAgreedTerms(true);
+  };
+
+  const validateStep1 = (): boolean => {
+    if (customerMode === "SEARCH") {
+      showToast.error({
+        title: "Customer required",
+        description: "Please search and select an existing account or continue as walk-in customer.",
+      });
+      return false;
+    }
+    if (customerMode === "EXISTING_SELECTED" && !selectedUser) {
+      showToast.error({
+        title: "Customer required",
+        description: "Please select a registered customer.",
+      });
+      return false;
+    }
+    if (customerMode === "WALK_IN") {
+      if (!walkInData.name.trim()) {
+        showToast.error({
+          title: "Customer name required",
+          description: "Please provide the customer or company name.",
+        });
+        return false;
+      }
+      if (!walkInData.email.trim() || !walkInData.email.includes("@")) {
+        showToast.error({
+          title: "Valid email required",
+          description: "Please enter a valid customer email address.",
+        });
+        return false;
+      }
+    }
+    if (!startDate || !endDate) {
+      showToast.error({
+        title: "Date range required",
+        description: "Please select valid start and end dates.",
+      });
+      return false;
+    }
+    if (activeScheduleEntries.length === 0) {
+      showToast.error({
+        title: "No units selected",
+        description: "Please select at least one unit for the booking schedule.",
+      });
+      return false;
+    }
+    // Schedule conflict detection disabled for now
+    /*
+    if (scheduleConflicts.hasConflict && scheduleConflicts.conflicts.length > 0) {
+      const first = scheduleConflicts.conflicts[0];
+      showToast.error({
+        title: "Schedule conflict detected",
+        description: `Unit ${first.unitName} on ${first.date} (${first.requestedStart}–${first.requestedEnd}) conflicts with an existing booking${first.conflictingSlot.bookingRef ? ` (${first.conflictingSlot.bookingRef})` : ""}. Please select another time or unit.`,
+      });
+      return false;
+    }
+    */
+    return true;
+  };
+
+  const validateStep2 = (): boolean => {
+    if (!customerAgreedTerms) {
+      showToast.error({
+        title: "Agreement required",
+        description: "Please confirm customer agreement before continuing.",
+      });
+      return false;
+    }
+    return true;
+  };
+
+  const syncInvoiceWithBookingState = () => {
+    const lines: TaxInvoiceLineItem[] =
+      activeScheduleEntries.length > 0
+        ? activeScheduleEntries.map((entry, idx) => {
+            const hours = computeSlotDurationHours(entry.startTime, entry.endTime);
+            const hourlyRate = resolveUnitHourlyRate(entry.unit);
+            const amount = Math.round(hours * hourlyRate);
+
+            return {
+              id: `line-${idx + 1}-${entry.date}`,
+              no: idx + 1,
+              description: `Facility Booking: ${entry.unit.name}${entry.unit.code ? ` (${entry.unit.code})` : ""}`,
+              descriptionDetails: `Schedule: ${entry.date} (${entry.startTime} – ${entry.endTime}) • ${hours} hr(s) @ THB ${hourlyRate.toLocaleString()}/hr`,
+              note: "Room booking reservation slot",
+              referenceInvoice: invoiceData.document.taxInvoiceNumber,
+              quantity: hours,
+              unit: "hours",
+              unitPrice: hourlyRate,
+              amount: amount,
+            };
+          })
+        : [
+            {
+              id: "line-default-1",
+              no: 1,
+              description: "Facility Room Booking Reservation",
+              descriptionDetails: `Period: ${startDate} to ${endDate}`,
+              note: "Standard terms and conditions apply",
+              referenceInvoice: invoiceData.document.taxInvoiceNumber,
+              quantity: 1,
+              unit: "slot",
+              unitPrice: rawSubtotal || 500,
+              amount: rawSubtotal || 500,
+            },
+          ];
+
+    const totals = computeTaxInvoiceTotals({
+      items: lines,
+      discountKind: invoiceData.discountKind,
+      discount: invoiceData.discount,
+      discountPercentage: invoiceData.discountPercentage,
+      vatEnabled: invoiceData.vatEnabled,
+      vatPercent: invoiceData.vatPercent,
+    });
+
+    setInvoiceData((prev) => ({
+      ...prev,
+      customer: {
+        ...prev.customer,
+        name: customerDisplayName,
+        phone: customerPhone,
+        address: prev.customer.address || "198 Sukhumvit Soi 21, Asoke, Bangkok",
+        taxId:
+          customerMode === "SEARCH" && selectedUser
+            ? `0105567${selectedUser.id.toString().padStart(3, "0")}789`
+            : prev.customer.taxId,
+      },
+      document: {
+        ...prev.document,
+        dueDate: formatToDmyDate(startDate),
+        linkedBookingReference: `BK-${startDate.replace(/-/g, "")}`,
+      },
+      items: lines,
+      subtotal: totals.subtotal,
+      beforeVat: totals.beforeVat,
+      vatAmount: totals.vatAmount,
+      grandTotal: totals.grandTotal,
+    }));
+  };
+
+  const handleNextStep = () => {
+    if (step === 1) {
+      if (validateStep1()) {
+        setStep(2);
+        setMaxStepReached((prev) => Math.max(prev, 2) as 1 | 2 | 3);
+      }
+    } else if (step === 2) {
+      if (validateStep2()) {
+        syncInvoiceWithBookingState();
+        setStep(3);
+        setMaxStepReached(3);
+      }
+    }
+  };
+
+  const handleStepClick = (targetStep: 1 | 2 | 3) => {
+    if (targetStep === step) return;
+    if (targetStep <= maxStepReached) {
+      if (targetStep === 3) {
+        syncInvoiceWithBookingState();
+      }
+      setStep(targetStep);
+    }
+  };
+
+  const handlePrevStep = () => {
+    if (step === 2) setStep(1);
+    else if (step === 3) setStep(2);
+  };
+
+  const ensureCustomerUserId = async (): Promise<number> => {
+    if (selectedUser?.id) {
+      return Number(selectedUser.id);
+    }
+    // Provision walk-in user account
+    const userRes = await lilyMainClient.post("/users", {
+      email: walkInData.email.trim(),
+      firstName: walkInData.name.trim(),
+      lastName: "",
+      username: walkInData.username?.trim() || walkInData.email.trim().split("@")[0],
+      password: walkInData.password || "TempPass123!",
+    });
+    const resData = userRes.data as { data?: { id?: number }; id?: number };
+    const newUserId = resData.data?.id ?? resData.id;
+    if (!newUserId) {
+      throw new Error("Failed to create customer user account for walk-in.");
+    }
+    return Number(newUserId);
+  };
+
+  const submitPropertyBooking = async (isDraft: boolean) => {
+    try {
+      setSubmitting(true);
+      const customerUserId = await ensureCustomerUserId();
+
+      const slotsPayload = activeScheduleEntries.map((e, idx) => {
+        const start = (e.startTime || defaultStartTime || "08:00").trim();
+        const end = (e.endTime || defaultEndTime || "22:00").trim();
+        const matchingLine = invoiceData.items[idx];
+        const slotPrice = matchingLine?.amount != null ? matchingLine.amount : computeEntrySlotCost(e);
+
+        return {
+          unitId: Number(e.unit.id),
+          scheduleDate: e.date,
+          startTime: start.length === 5 ? `${start}:00` : start,
+          endTime: end.length === 5 ? `${end}:00` : end,
+          isFullDay: start === "00:00" && end === "23:59",
+          priceThb: slotPrice,
+        };
+      });
+
+      const payload = {
+        customerUserId,
+        bookingType: "BOOKING_CONTRACT",
+        bookingReference: invoiceData.document.taxInvoiceNumber,
+        startDate,
+        endDate,
+        totalDays: activeScheduleEntries.length,
+        isDraft,
+        totalAmountThb: invoiceData.subtotal != null ? invoiceData.subtotal : rawSubtotal,
+        vatAmountThb: invoiceData.vatAmount != null ? invoiceData.vatAmount : vatAmount,
+        grandTotalThb: invoiceData.grandTotal != null ? invoiceData.grandTotal : grandTotal,
+        invoiceDueDate: startDate || todayIso,
+        taxInvoiceNumber: invoiceData.document.taxInvoiceNumber,
+        templateKey: selectedTemplateId
+          ? availableTemplates.find((t) => t.id === selectedTemplateId)?.name ?? null
+          : null,
+        additionalFormId: selectedTemplateId ?? null,
+        customDocumentHtml: customDocumentText,
+        customerSigned: customerAgreedTerms,
+        slots: slotsPayload,
+      };
+
+      const bookingRes = await lilyMainClient.post<{
+        data?: { id?: number; taxInvoiceId?: number; taxInvoiceNumber?: string };
+      }>("/property-bookings", payload);
+
+      if (isDraft) {
+        showToast.success({
+          title: "Booking Draft Saved",
+          description: `Draft for ${invoiceData.customer.name} (${invoiceData.document.taxInvoiceNumber}) saved successfully.`,
+        });
+        resetForm();
+        onOpenChange(false);
+        onSuccess?.();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("property-booking-changed"));
+        }
+      } else {
+        const invNumber = invoiceData.document.taxInvoiceNumber;
+        const total = invoiceData.grandTotal != null ? invoiceData.grandTotal : grandTotal;
+        let createdInvoiceId: number | null = bookingRes.data?.data?.taxInvoiceId ?? null;
+        if (!createdInvoiceId) {
+          try {
+            const invRes = await lilyMainClient.post<{ data?: Array<{ id: number; taxInvoiceNumber: string }> }>(
+              "/billing/tax-invoices/pageable",
+              {
+                filter: { taxInvoiceNumber: invNumber },
+                page: 0,
+                size: 1,
+              }
+            );
+            createdInvoiceId = invRes.data?.data?.[0]?.id ?? null;
+          } catch (e) {
+            console.warn("Could not query created invoice ID:", e);
+          }
+        }
+
+        const createdBookingId: number | null = bookingRes.data?.data?.id ?? null;
+        const customerUserIdentifier =
+          customerMode === "WALK_IN"
+            ? (walkInData.username?.trim() || walkInData.email.trim().split("@")[0] || walkInData.email.trim())
+            : (selectedUser?.username || selectedUser?.email || "");
+        const customerPassword = customerMode === "WALK_IN" ? walkInData.password : undefined;
+
+        showToast.success({
+          title: "Booking Contract & Invoice Issued!",
+          description: `Invoice ${invNumber} issued with status ISSUED (unpaid).`,
+        });
+
+        const info = {
+          invoiceId: createdInvoiceId,
+          invoiceNumber: invNumber,
+          bookingId: createdBookingId,
+          customerUserId,
+          customerName: invoiceData.customer.name,
+          username: customerUserIdentifier,
+          email: customerMode === "WALK_IN" ? walkInData.email.trim() : (selectedUser?.email || ""),
+          password: customerPassword,
+          amount: total,
+          dueDate: startDate || todayIso,
+        };
+
+        setIssuedPaymentInfo(info);
+        setPaymentCompleted(false);
+        setPaymentPendingOpen(true);
+
+        void ensureMagicTicket({
+          customerUserId,
+          username: customerUserIdentifier,
+          password: customerPassword,
+          bookingId: createdBookingId,
+        });
+      }
+    } catch (err) {
+      showToast.error({
+        title: isDraft ? "Failed to save draft" : "Booking submission failed",
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const ensureMagicTicket = async (info: {
+    customerUserId: number;
+    username: string;
+    password?: string;
+    bookingId: number | null;
+  }) => {
+    try {
+      setGeneratingTicket(true);
+      const res = await lilyMainClient.post<{
+        ticket: string;
+        magicLoginUrl: string;
+        expiresAt: string;
+      }>("/auth/magic-login-ticket", {
+        userId: info.customerUserId,
+        identifier: info.username,
+        password: info.password,
+        bookingId: info.bookingId,
+        targetRoute: "/dashboard",
+        organizationCode: targetOrgCode,
+        ttlMinutes: 60,
+      });
+      if (res.data) {
+        setMagicTicket(res.data);
+      }
+    } catch (e) {
+      console.warn("Could not generate magic login ticket:", e);
+    } finally {
+      setGeneratingTicket(false);
+    }
+  };
+
+  const handleMarkAsPaid = async () => {
+    if (!issuedPaymentInfo) return;
+    setMarkingAsPaid(true);
+    try {
+      let targetId = issuedPaymentInfo.invoiceId;
+      if (!targetId) {
+        const invRes = await lilyMainClient.post<{ data?: Array<{ id: number; taxInvoiceNumber: string }> }>(
+          "/billing/tax-invoices/pageable",
+          {
+            filter: { taxInvoiceNumber: issuedPaymentInfo.invoiceNumber },
+            page: 0,
+            size: 1,
+          }
+        );
+        targetId = invRes.data?.data?.[0]?.id ?? null;
+      }
+
+      if (targetId) {
+        await lilyMainClient.patch(`/billing/tax-invoices/${targetId}/status`, {
+          status: "PAID",
+        });
+      } else {
+        throw new Error("Could not find invoice ID to mark as paid.");
+      }
+
+      setPaymentCompleted(true);
+      showToast.success({
+        title: "Payment Received",
+        description: `Invoice ${issuedPaymentInfo.invoiceNumber} has been updated to PAID.`,
+      });
+
+      if (!magicTicket && issuedPaymentInfo.customerUserId) {
+        void ensureMagicTicket({
+          customerUserId: issuedPaymentInfo.customerUserId,
+          username: issuedPaymentInfo.username,
+          password: issuedPaymentInfo.password,
+          bookingId: issuedPaymentInfo.bookingId,
+        });
+      }
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("property-booking-changed"));
+        window.dispatchEvent(new CustomEvent("tax-invoice-changed"));
+      }
+      onSuccess?.();
+    } catch (err) {
+      showToast.error({
+        title: "Failed to mark invoice as paid",
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setMarkingAsPaid(false);
+    }
+  };
+
+  const handleCopyText = (text: string, label: string) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    showToast.success({
+      title: "Copied to Clipboard",
+      description: `${label} copied.`,
+    });
+  };
+
+  const handleSendCredentialsEmail = async () => {
+    if (!issuedPaymentInfo) return;
+    setSendingEmail(true);
+    try {
+      const bId = issuedPaymentInfo.bookingId ?? 0;
+      await lilyMainClient.post(`/property-bookings/${bId}/send-credentials`, {
+        channel: "EMAIL",
+        recipientEmail: issuedPaymentInfo.email,
+        password: issuedPaymentInfo.password,
+        ticket: magicTicket?.ticket,
+      });
+      setCredentialsSentEmail(true);
+      showToast.success({
+        title: "Email Sent Successfully",
+        description: `Login credentials & magic pass sent to ${issuedPaymentInfo.email}.`,
+      });
+    } catch (err) {
+      showToast.error({
+        title: "Failed to send email",
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  const handleSendCredentialsLine = async () => {
+    if (!issuedPaymentInfo) return;
+    setSendingLine(true);
+    try {
+      const bId = issuedPaymentInfo.bookingId ?? 0;
+      try {
+        await lilyMainClient.post(`/property-bookings/${bId}/send-credentials`, {
+          channel: "LINE",
+          password: issuedPaymentInfo.password,
+          ticket: magicTicket?.ticket,
+        });
+      } catch (e) {
+        console.warn("LINE direct notification returned error, falling back to LINE share link:", e);
+      }
+
+      const magicUrl = activeMagicLoginUrl;
+      const msg = `🎉 Welcome to your reservation!\nCustomer Portal: ${magicUrl}\n\nLogin Details:\nUsername: ${issuedPaymentInfo.username}\nPassword: ${issuedPaymentInfo.password || "(Your registered password)"}\n\nTap link to auto-login.`;
+
+      window.open(`https://line.me/R/msg/text/?${encodeURIComponent(msg)}`, "_blank");
+      setCredentialsSentLine(true);
+      showToast.success({
+        title: "LINE Share Ready",
+        description: "Credentials shared via LINE.",
+      });
+    } catch (err) {
+      showToast.error({
+        title: "Failed to share via LINE",
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setSendingLine(false);
+    }
+  };
+
+  const handlePrintCustomerPass = () => {
+    if (!issuedPaymentInfo) return;
+    const qrSvg = document.getElementById("magic-login-qr-svg")?.outerHTML || "";
+
+    const printFrame = document.createElement("iframe");
+    printFrame.style.position = "fixed";
+    printFrame.style.right = "0";
+    printFrame.style.bottom = "0";
+    printFrame.style.width = "0px";
+    printFrame.style.height = "0px";
+    printFrame.style.border = "0";
+    document.body.appendChild(printFrame);
+
+    const frameDoc = printFrame.contentWindow?.document;
+    if (!frameDoc) {
+      window.print();
+      return;
+    }
+
+    frameDoc.open();
+    frameDoc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Customer Access Pass - ${issuedPaymentInfo.customerName}</title>
+          <style>
+            @page { size: auto; margin: 12mm; }
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+              margin: 0;
+              padding: 24px;
+              color: #1e293b;
+              background: #fff;
+            }
+            .pass-card {
+              max-width: 480px;
+              margin: 0 auto;
+              border: 2px dashed #cbd5e1;
+              border-radius: 16px;
+              padding: 28px 24px;
+              text-align: center;
+            }
+            .header {
+              border-bottom: 1px solid #e2e8f0;
+              padding-bottom: 16px;
+              margin-bottom: 20px;
+            }
+            .title {
+              font-size: 20px;
+              font-weight: 800;
+              color: #0f172a;
+              margin: 0 0 4px 0;
+              letter-spacing: -0.02em;
+            }
+            .subtitle {
+              font-size: 13px;
+              color: #64748b;
+              margin: 0;
+            }
+            .badge-paid {
+              display: inline-block;
+              background: #ecfdf5;
+              color: #059669;
+              border: 1px solid #a7f3d0;
+              font-size: 12px;
+              font-weight: 700;
+              padding: 4px 14px;
+              border-radius: 9999px;
+              margin-top: 10px;
+            }
+            .instructions {
+              font-size: 13px;
+              color: #334155;
+              font-weight: 600;
+              margin: 16px 0;
+              line-height: 1.4;
+            }
+            .qr-container {
+              display: flex;
+              justify-content: center;
+              margin: 16px 0;
+            }
+            .qr-box {
+              padding: 12px;
+              background: #f8fafc;
+              border-radius: 12px;
+              border: 1px solid #e2e8f0;
+              display: inline-block;
+            }
+            .credentials-table {
+              width: 100%;
+              border-collapse: collapse;
+              margin: 16px 0;
+              text-align: left;
+              background: #f8fafc;
+              border-radius: 10px;
+              overflow: hidden;
+              font-size: 13px;
+            }
+            .credentials-table td {
+              padding: 9px 14px;
+              border-bottom: 1px solid #f1f5f9;
+            }
+            .credentials-table td.label {
+              color: #64748b;
+              font-weight: 500;
+              width: 35%;
+            }
+            .credentials-table td.value {
+              font-weight: 600;
+              color: #0f172a;
+              font-family: monospace;
+            }
+            .footer-notes {
+              font-size: 11px;
+              color: #94a3b8;
+              margin-top: 16px;
+              line-height: 1.4;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="pass-card">
+            <div class="header">
+              <h1 class="title">CUSTOMER ACCESS PASS</h1>
+              <p class="subtitle">Property Reservation & Portal Access</p>
+              <div class="badge-paid">PAYMENT RECEIVED • THB ${issuedPaymentInfo.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+            </div>
+
+            <div class="instructions">
+              📷 Scan this QR code with your phone camera to instantly log in to your Customer Portal without entering username or password.
+            </div>
+
+            <div class="qr-container">
+              <div class="qr-box">
+                ${qrSvg}
+              </div>
+            </div>
+
+            <table class="credentials-table">
+              <tr>
+                <td class="label">Invoice No:</td>
+                <td class="value">${issuedPaymentInfo.invoiceNumber}</td>
+              </tr>
+              <tr>
+                <td class="label">Customer Name:</td>
+                <td class="value" style="font-family: inherit;">${issuedPaymentInfo.customerName}</td>
+              </tr>
+              <tr>
+                <td class="label">Username:</td>
+                <td class="value">${issuedPaymentInfo.username}</td>
+              </tr>
+              <tr>
+                <td class="label">Email:</td>
+                <td class="value">${issuedPaymentInfo.email || "—"}</td>
+              </tr>
+              ${issuedPaymentInfo.password ? `
+              <tr>
+                <td class="label">Password:</td>
+                <td class="value">${issuedPaymentInfo.password}</td>
+              </tr>` : ""}
+              <tr>
+                <td class="label">Portal URL:</td>
+                <td class="value" style="font-size: 11px;">${activeMagicLoginUrl}</td>
+              </tr>
+            </table>
+
+            <div class="footer-notes">
+              This one-time magic QR pass is valid for 60 minutes. You can also sign in manually anytime with your username and password.
+            </div>
+          </div>
+        </body>
+      </html>
+    `);
+    frameDoc.close();
+
+    setTimeout(() => {
+      printFrame.contentWindow?.focus();
+      printFrame.contentWindow?.print();
+      setTimeout(() => {
+        document.body.removeChild(printFrame);
+      }, 1000);
+    }, 400);
+  };
+
+  const handleClosePaymentPending = () => {
+    setPaymentPendingOpen(false);
+    setIssuedPaymentInfo(null);
+    setPaymentCompleted(false);
+    setMagicTicket(null);
+    setCredentialsSentEmail(false);
+    setCredentialsSentLine(false);
+    setShowPassword(false);
+    resetForm();
+    onOpenChange(false);
+    onSuccess?.();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("property-booking-changed"));
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    if (!validateStep1()) return;
+    await submitPropertyBooking(true);
+  };
+
+  const handleFinalSubmit = async () => {
+    if (!validateStep1() || !validateStep2()) return;
+    await submitPropertyBooking(false);
+  };
+
+  const handlePrintInvoice = () => {
+    const previewEl = document.getElementById("tax-invoice-paper-preview");
+    if (!previewEl) {
+      window.print();
+      return;
+    }
+
+    const printFrame = document.createElement("iframe");
+    printFrame.style.position = "fixed";
+    printFrame.style.right = "0";
+    printFrame.style.bottom = "0";
+    printFrame.style.width = "0px";
+    printFrame.style.height = "0px";
+    printFrame.style.border = "0";
+    document.body.appendChild(printFrame);
+
+    const frameDoc = printFrame.contentWindow?.document;
+    if (!frameDoc) {
+      window.print();
+      return;
+    }
+
+    frameDoc.open();
+    frameDoc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Tax Invoice - ${invoiceData.document.taxInvoiceNumber}</title>
+          <style>
+            @page { size: A4 portrait; margin: 10mm; }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 0; background: #fff; color: #000; }
+            * {
+              box-sizing: border-box;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+              color-adjust: exact !important;
+            }
+            #tax-invoice-paper-preview {
+              width: 100% !important;
+              max-width: 100% !important;
+              border: none !important;
+              box-shadow: none !important;
+              margin: 0 !important;
+              padding: 0 !important;
+            }
+          </style>
+          ${Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+            .map((s) => s.outerHTML)
+            .join("\n")}
+        </head>
+        <body>
+          <div style="padding: 10px;">
+            ${previewEl.outerHTML}
+          </div>
+          <script>
+            window.onload = function() {
+              window.focus();
+              window.print();
+              setTimeout(function() {
+                if (window.frameElement) {
+                  window.frameElement.remove();
+                }
+              }, 1000);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    frameDoc.close();
+  };
+
+  return (
+    <>
+      <Dialog open={open && !paymentPendingOpen} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-6xl w-[96vw] h-[90vh] max-h-[92vh] overflow-hidden flex flex-col p-0 bg-background sm:rounded-2xl border border-border shadow-2xl transition-all duration-300">
+          {/* Fixed Header */}
+          <DialogHeader className="shrink-0 border-b border-border/70 px-6 py-4 bg-muted/20">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <DialogTitle className="text-xl font-bold flex items-center gap-2 text-foreground">
+                  <Calendar className="h-5 w-5 text-primary" />
+                  {step === 1
+                    ? "1. Booking Details & Schedule"
+                    : step === 2
+                    ? "2. Additional Template & Booking Contract"
+                    : "3. Tax Invoice Preview & Issuance"}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                  {step === 1
+                    ? "Select customer, dates, and unit time slots."
+                    : step === 2
+                    ? "Select an official contract template and preview or customize terms."
+                    : "Review itemized invoice details and official Tax Invoice paper."}
+                </DialogDescription>
+              </div>
+
+              <div className="shrink-0 flex items-center gap-2">
+                {step === 3 ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-3 text-xs font-semibold gap-1.5 cursor-pointer"
+                      onClick={handlePrintInvoice}
+                    >
+                      <Printer className="h-3.5 w-3.5 text-primary" />
+                      Print
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-3.5 text-xs font-semibold"
+                      onClick={handleSaveDraft}
+                    >
+                      Save draft
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={submitting}
+                      className="h-8 px-4 text-xs font-semibold bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0"
+                      onClick={handleFinalSubmit}
+                    >
+                      {submitting ? "Issuing..." : "Review & issue"}
+                    </Button>
+                  </>
+                ) : (
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
+                    Step {step} of 3
+                  </span>
+                )}
+              </div>
+            </div>
+          </DialogHeader>
+
+          {/* Fixed 3-Step Wizard Stepper Navigation Indicator */}
+          <div className="shrink-0 border-b border-border bg-card px-6 py-3.5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              {/* Step 1 Button */}
+              <button
+                type="button"
+                onClick={() => handleStepClick(1)}
+                className={cn(
+                  "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all focus-visible:outline-none",
+                  step === 1 && "bg-primary/5",
+                  maxStepReached >= 1 ? "cursor-pointer hover:bg-muted/60" : "cursor-not-allowed opacity-50"
+                )}
+              >
+                <div
+                  className={cn(
+                    "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors",
+                    step >= 1 ? "bg-primary text-primary-foreground shadow-xs" : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  {step > 1 ? <Check className="size-3.5 stroke-[3]" /> : "1"}
+                </div>
+                <div className="min-w-0">
+                  <p className={cn("text-xs font-bold leading-tight", step === 1 ? "text-primary" : "text-foreground")}>
+                    1. Schedule &amp; Units
+                  </p>
+                  <p className="text-[10px] text-muted-foreground truncate leading-tight">Customer, dates &amp; slots</p>
+                </div>
+              </button>
+
+              <div className="hidden sm:block flex-1 border-t border-dashed border-border mx-1" />
+
+              {/* Step 2 Button */}
+              <button
+                type="button"
+                disabled={maxStepReached < 2}
+                onClick={() => handleStepClick(2)}
+                className={cn(
+                  "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all focus-visible:outline-none",
+                  step === 2 && "bg-primary/5",
+                  maxStepReached >= 2 ? "cursor-pointer hover:bg-muted/60" : "cursor-not-allowed opacity-50"
+                )}
+              >
+                <div
+                  className={cn(
+                    "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors",
+                    step >= 2 ? "bg-primary text-primary-foreground shadow-xs" : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  {step > 2 ? <Check className="size-3.5 stroke-[3]" /> : "2"}
+                </div>
+                <div className="min-w-0">
+                  <p className={cn("text-xs font-bold leading-tight", step === 2 ? "text-primary" : "text-foreground")}>
+                    2. Booking Contract
+                  </p>
+                  <p className="text-[10px] text-muted-foreground truncate leading-tight">Template &amp; Agreement</p>
+                </div>
+              </button>
+
+              <div className="hidden sm:block flex-1 border-t border-dashed border-border mx-1" />
+
+              {/* Step 3 Button */}
+              <button
+                type="button"
+                disabled={maxStepReached < 3}
+                onClick={() => handleStepClick(3)}
+                className={cn(
+                  "flex flex-1 items-center gap-2.5 text-left rounded-lg p-1.5 -m-1.5 transition-all focus-visible:outline-none sm:justify-end",
+                  step === 3 && "bg-primary/5",
+                  maxStepReached >= 3 ? "cursor-pointer hover:bg-muted/60" : "cursor-not-allowed opacity-50"
+                )}
+              >
+                <div
+                  className={cn(
+                    "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors",
+                    step === 3 ? "bg-primary text-primary-foreground shadow-xs" : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  3
+                </div>
+                <div className="min-w-0">
+                  <p className={cn("text-xs font-bold leading-tight", step === 3 ? "text-primary" : "text-foreground")}>
+                    3. Tax Invoice
+                  </p>
+                  <p className="text-[10px] text-muted-foreground truncate leading-tight">Live Paper &amp; Issue</p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            {/* Scrollable Dialog Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6">
+            {/* ========================================================================= */}
+            {/* STEP 1: BOOKING DETAILS & SCHEDULE                                       */}
+            {/* ========================================================================= */}
+            {step === 1 && (
+              <div className="space-y-5 animate-in fade-in-50 duration-200">
+                {/* Customer Identification (Search or Walk-in) */}
+                <CustomerIdentificationSection
+                  mode={customerMode}
+                  onModeChange={setCustomerMode}
+                  selectedUser={selectedUser}
+                  onSelectUser={setSelectedUser}
+                  walkInData={walkInData}
+                  onChangeWalkInData={setWalkInData}
+                />
+
+                {/* Date Range Box */}
+                <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+                  <Label className="font-medium text-foreground flex items-center gap-2">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    Booking Date Range
+                  </Label>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="book-start-date" className="text-xs text-muted-foreground">
+                        Start Date
+                      </Label>
+                      <CustomDatePicker
+                        id="book-start-date"
+                        minDate={todayIso}
+                        value={startDate}
+                        bookedDates={bookedDatesList}
+                        onChange={(newStart) => {
+                          setStartDate(newStart);
+                          if (endDate < newStart) setEndDate(newStart);
+                          setInvoiceData((prev) => ({
+                            ...prev,
+                            document: {
+                              ...prev.document,
+                              dueDate: formatToDmyDate(newStart),
+                            },
+                          }));
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="book-end-date" className="text-xs text-muted-foreground">
+                        End Date
+                      </Label>
+                      <CustomDatePicker
+                        id="book-end-date"
+                        minDate={startDate || todayIso}
+                        value={endDate}
+                        bookedDates={bookedDatesList}
+                        onChange={(newEnd) => setEndDate(newEnd)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full font-medium bg-primary/10 text-primary">
+                      {dateList.length === 1 ? "Single Day Booking" : `${dateList.length} Days Range`}
+                    </span>
+                    <span>•</span>
+                    <span>{startDate === endDate ? `Active on ${startDate}` : `${startDate} to ${endDate}`}</span>
+                  </div>
+                </div>
+
+                {/* Schedules Mode: Single-Day vs Multi-Day */}
+                {/* Multi-Day Bulk Apply Action Header & Collapsible Setting Box (Only for Multi-Day) */}
+                {isMultiDay && (
+                  <div className="rounded-lg border border-border bg-card p-4 space-y-4 shadow-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h4 className="font-medium text-foreground text-sm flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-primary" />
+                          Multi-Day Schedule Settings
+                        </h4>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Set unified time range for all days, or customize individual days below.
+                        </p>
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant={showBulkTimePanel ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setShowBulkTimePanel((prev) => !prev)}
+                        className="shrink-0 flex items-center gap-1.5 text-xs font-medium"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                        <span>Apply same time range for all day</span>
+                      </Button>
+                    </div>
+
+                    {/* Multi-Day Schedule Setting Section */}
+                    {showBulkTimePanel && (
+                      <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-4 transition-all">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                            <Clock className="h-3.5 w-3.5 text-primary" />
+                            Time Range Settings (Applied to all days &amp; units)
+                          </Label>
+                          <span className="text-[11px] text-muted-foreground">
+                            Applies across {daySchedules.length} day(s)
+                          </span>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <Label htmlFor="bulk-start-time" className="text-[11px] text-muted-foreground">
+                              Start Time
+                            </Label>
+                            <CustomTimePicker
+                              id="bulk-start-time"
+                              value={bulkStartTime}
+                              onChange={(val) => setBulkStartTime(val)}
+                              isEndTime={false}
+                              maxTime={bulkEndTime}
+                              className="h-8.5 text-xs bg-background w-full"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="bulk-end-time" className="text-[11px] text-muted-foreground">
+                              End Time
+                            </Label>
+                            <CustomTimePicker
+                              id="bulk-end-time"
+                              value={bulkEndTime}
+                              onChange={(val) => setBulkEndTime(val)}
+                              isEndTime={true}
+                              minTime={bulkStartTime}
+                              className="h-8.5 text-xs bg-background w-full"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Apply Button at Bottom of Section */}
+                        <div className="flex justify-end pt-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={handleApplyBulkTimeToAllDays}
+                            className="h-8 px-4 text-xs font-semibold bg-primary text-primary-foreground flex items-center gap-1.5"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            Apply
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Daily Schedule Cards List (Rendered for both Single-Day and Multi-Day) */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between px-1">
+                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      {isMultiDay ? `Daily Schedule Breakdown (${daySchedules.length} Days)` : "Unit Schedule & Time Slot"}
+                    </h4>
+                    {isMultiDay && daySchedules.length > 1 && (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={handleCopyDay1ToAll}
+                          className="h-7 text-xs flex items-center gap-1"
+                        >
+                          <Copy className="h-3 w-3" />
+                          Copy Day 1 to All
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={handleResetToDefaults}
+                          className="h-7 text-xs flex items-center gap-1"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          Reset All
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {scheduleConflicts.hasConflict && (
+                    <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 flex items-start gap-3 shadow-2xs animate-in fade-in duration-200">
+                      <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+                      <div className="space-y-1 text-xs">
+                        <div className="font-bold text-destructive">
+                          Schedule Conflict Detected ({scheduleConflicts.conflicts.length})
+                        </div>
+                        <p className="text-muted-foreground">
+                          The requested time slot for {scheduleConflicts.conflicts.map((c) => `${c.unitName} (${c.date} ${c.requestedStart}–${c.requestedEnd})`).join(", ")} overlaps with an existing reservation. Please modify the unit schedule or pick another time slot.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-4">
+                    {daySchedules.map((schedule, idx) => (
+                      <DayScheduleCard
+                        key={schedule.date}
+                        dayIndex={idx}
+                        schedule={schedule}
+                        existingSlots={existingSlots}
+                        onChange={(updated) => handleUpdateDaySchedule(idx, updated)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================================= */}
+            {/* STEP 2: ADDITIONAL TEMPLATE & CONTRACT PREVIEW (MATCHING RENT STEP 3)    */}
+            {/* ========================================================================= */}
+            {step === 2 && (
+              <div className="space-y-6 animate-in fade-in-50 duration-200">
+                {/* 1. Template Card (Photo Card 1) */}
+                <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-2xs space-y-3.5">
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">Template</h3>
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
+                      Pick an optional Lily contract template; answers and preview appear below when the template loads.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5 max-w-xl">
+                    <Label className="text-xs font-semibold text-foreground">
+                      Additional form template (optional)
+                    </Label>
+                    <select
+                      value={selectedTemplateId ?? ""}
+                      onChange={(e) => {
+                        const val = e.target.value ? Number(e.target.value) : null;
+                        setSelectedTemplateId(val);
+                        setIsDocumentEdited(false);
+                      }}
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring"
+                    >
+                      <option value="">No additional form template (Skip)</option>
+                      {availableTemplates.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* 2. Additional Form / Live Preview Card (Photo Card 2) */}
+                {selectedTemplateId != null ? (
+                  <div className="rounded-xl border border-border bg-card p-4 sm:p-5 shadow-2xs space-y-4">
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">
+                        {availableTemplates.find((t) => t.id === selectedTemplateId)?.name || "Additional form"}
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
+                        These terms and details are saved with your booking contract when created. Click the document preview below or &ldquo;Edit in workspace&rdquo; to customize.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <FileText className="size-3.5 text-primary" />
+                          <span>Booking Contract Document</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTempWorkspaceText(customDocumentText);
+                            setWorkspaceModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+                        >
+                          <ExternalLink className="size-3.5" />
+                          Edit in workspace
+                        </button>
+                      </div>
+
+                      <p className="text-[11px] text-muted-foreground">
+                        Opens a full-page editor. Click any text to customize legal terms; changes save when you click Done.
+                      </p>
+
+                      {/* Document Preview (Clicking opens Workspace Editor) */}
+                      <div
+                        onClick={() => {
+                          setTempWorkspaceText(customDocumentText);
+                          setWorkspaceModalOpen(true);
+                        }}
+                        className="group relative rounded-xl border border-border bg-background p-5 sm:p-6 shadow-2xs transition-all hover:border-amber-500/50 cursor-pointer overflow-hidden min-h-[220px]"
+                      >
+                        {/* Top Right Quick Edit Tooltip */}
+                        <div className="absolute right-3 top-3 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-800 dark:text-amber-300 shadow-2xs">
+                          <Maximize2 className="size-3" />
+                          Click to edit in workspace
+                        </div>
+
+                        <RichTextAnswerDisplay content={customDocumentText} mode="rich" />
+                      </div>
+                    </div>
+
+                    {/* Agreement Checkbox */}
+                    <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 space-y-2">
+                      <label className="flex items-start gap-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={customerAgreedTerms}
+                          onChange={(e) => setCustomerAgreedTerms(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 rounded border-primary text-primary focus:ring-primary"
+                        />
+                        <div className="text-xs">
+                          <span className="font-semibold text-foreground block">
+                            Customer Agreement &amp; Sign-off Confirmed
+                          </span>
+                          <span className="text-muted-foreground">
+                            Customer acknowledges room usage conditions, scheduled time slots, and property rules.
+                          </span>
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-border bg-muted/20 p-8 text-center space-y-2">
+                    <FileCode2 className="size-8 mx-auto text-muted-foreground/60" />
+                    <p className="text-sm font-semibold text-foreground">No Additional Template Selected</p>
+                    <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                      The booking contract will be created with default system schedules and pricing details without an attached rich document.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ========================================================================= */}
+            {/* STEP 3: TAX INVOICE (MATCHING BILLING & PAYMENT CREATE INVOICE PROCESS)   */}
+            {/* ========================================================================= */}
+            {step === 3 && (
+              <div className="space-y-4 animate-in fade-in-50 duration-200">
+                <TaxInvoiceInteractiveEditor
+                  value={invoiceData}
+                  onChange={setInvoiceData}
+                  sourceBadgeLabel={`Booking contract · ${invoiceData.document.taxInvoiceNumber}`}
+                />
+              </div>
+            )}
+
+            </div>
+
+            {/* Fixed Dialog Footer & Wizard Navigation */}
+            <DialogFooter className="shrink-0 border-t border-border bg-card px-6 py-4 flex flex-row items-center justify-between gap-2">
+              {step < 3 ? (
+                <>
+                  <div>
+                    {step > 1 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handlePrevStep}
+                        className="flex items-center gap-1.5 text-xs font-medium cursor-pointer"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        Previous Step
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onOpenChange(false)}
+                        className="text-xs text-muted-foreground cursor-pointer"
+                      >
+                        Cancel
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleNextStep}
+                      className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+                    >
+                      Next Step
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 px-4 text-xs font-semibold gap-1.5 cursor-pointer"
+                    onClick={() => setStep(2)}
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    Previous Step
+                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-9 px-3 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                      onClick={() => onOpenChange(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-9 px-3.5 text-xs font-semibold gap-1.5 cursor-pointer"
+                      onClick={handlePrintInvoice}
+                    >
+                      <Printer className="h-3.5 w-3.5 text-primary" />
+                      Print
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-9 px-4 text-xs font-semibold cursor-pointer"
+                      onClick={handleSaveDraft}
+                    >
+                      Save draft
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={submitting}
+                      className="h-9 px-5 text-xs font-semibold gap-1.5 bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0 cursor-pointer"
+                      onClick={handleFinalSubmit}
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      {submitting ? "Issuing Booking..." : "Complete & Issue Invoice"}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Waiting for Payment Dialog (Shown immediately after Complete & Issue Invoice) */}
+      <Dialog
+        open={paymentPendingOpen}
+        onOpenChange={(next) => {
+          if (!next && !markingAsPaid) {
+            handleClosePaymentPending();
+          }
+        }}
+      >
+        <DialogContent
+          className={cn(
+            "w-[94vw] p-0 overflow-hidden rounded-2xl border border-border shadow-2xl bg-card transition-all flex flex-col",
+            paymentCompleted ? "max-w-2xl max-h-[92vh]" : "max-w-md"
+          )}
+        >
+          {/* Header Banner */}
+          <div
+            className={cn(
+              "p-6 pb-5 border-b border-border/70 text-center flex flex-col items-center justify-center shrink-0 transition-colors",
+              paymentCompleted ? "bg-emerald-500/10" : "bg-amber-500/10"
+            )}
+          >
+            <div
+              className={cn(
+                "flex size-14 items-center justify-center rounded-2xl shadow-xs mb-3 transition-colors",
+                paymentCompleted
+                  ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+                  : "bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30"
+              )}
+            >
+              {paymentCompleted ? (
+                <CheckCircle2 className="size-8 stroke-[2.5]" />
+              ) : (
+                <Clock className="size-8 animate-pulse stroke-[2.5]" />
+              )}
+            </div>
+
+            <DialogTitle className="text-xl font-bold text-foreground">
+              {paymentCompleted ? "Payment Received!" : "Waiting for Payment"}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground mt-1 max-w-sm">
+              {paymentCompleted
+                ? `Invoice ${issuedPaymentInfo?.invoiceNumber || ""} has been updated to PAID.`
+                : "Tax invoice has been issued. Awaiting customer payment."}
+            </DialogDescription>
+
+            {/* Status Pill */}
+            <div className="mt-3">
+              {paymentCompleted ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                  <span className="size-2 rounded-full bg-emerald-500" />
+                  Status: PAID
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-400">
+                  <span className="size-2 rounded-full bg-amber-500 animate-ping" />
+                  Status: ISSUED (Unpaid)
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Details Body */}
+          <div className="p-6 space-y-4 overflow-y-auto max-h-[calc(92vh-140px)]">
+            {/* Amount Box */}
+            <div className="rounded-xl border border-border bg-muted/30 p-4 text-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {paymentCompleted ? "Total Amount Paid" : "Total Amount Due"}
+              </p>
+              <p className="text-3xl font-extrabold font-mono text-foreground mt-1">
+                THB {formatNumberThb(issuedPaymentInfo?.amount ?? 0)}
+              </p>
+            </div>
+
+            {/* Summary Key-Value List */}
+            <div className="rounded-xl border border-border bg-card p-3.5 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground font-medium">Invoice Number</span>
+                <span className="font-mono font-bold text-foreground">
+                  {issuedPaymentInfo?.invoiceNumber || "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground font-medium">Customer</span>
+                <span className="font-semibold text-foreground">
+                  {issuedPaymentInfo?.customerName || "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground font-medium">Due Date</span>
+                <span className="font-medium text-foreground">
+                  {issuedPaymentInfo?.dueDate ? formatToDmyDate(issuedPaymentInfo.dueDate) : "—"}
+                </span>
+              </div>
+            </div>
+
+            {/* Notice / Guidance Box (Waiting State) */}
+            {!paymentCompleted ? (
+              <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-muted-foreground flex items-start gap-2.5">
+                <Sparkles className="size-4 text-amber-600 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  The customer can now pay via the <strong className="text-foreground">Client App</strong> (PromptPay / Card). If paying at the front desk (cash / EDC machine), click <strong className="text-foreground font-semibold">Mark as Paid</strong> below.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* 1. Magic Login QR Code Section */}
+                <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/10 via-emerald-500/5 to-transparent p-5 text-center space-y-3">
+                  <div className="flex items-center justify-center gap-2">
+                    <QrCode className="size-5 text-emerald-600 dark:text-emerald-400" />
+                    <h4 className="text-sm font-bold text-foreground">
+                      Customer App Auto-Login QR Code
+                    </h4>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                      No Password / OTP Needed
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                    Customer can scan this QR code directly with their phone camera to open the Customer App login page and automatically sign in immediately.
+                  </p>
+
+                  {/* App Host Switcher */}
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                    <span className="text-[11px] text-muted-foreground font-medium mr-1">Target App:</span>
+                    <button
+                      type="button"
+                      onClick={() => setCustomerAppBaseUrl("http://192.168.23.141:7008")}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer",
+                        customerAppBaseUrl.includes("192.168.23.141")
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                          : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      📱 Wi-Fi (192.168.23.141:7008)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCustomerAppBaseUrl("http://localhost:7008")}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer",
+                        customerAppBaseUrl === "http://localhost:7008" || customerAppBaseUrl === "http://localhost:7007"
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                          : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      💻 Localhost (:7008)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCustomerAppBaseUrl("https://dev-ai-pms.laconic.co.th")}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer",
+                        customerAppBaseUrl.includes("dev-ai-pms")
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                          : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      🌐 Remote (dev-ai-pms)
+                    </button>
+                  </div>
+
+                  <div className="flex justify-center py-1">
+                    <div className="bg-white p-3.5 rounded-2xl border border-emerald-500/20 shadow-md inline-block">
+                      {generatingTicket ? (
+                        <div className="size-40 flex flex-col items-center justify-center text-xs text-muted-foreground gap-2">
+                          <Loader2 className="size-6 animate-spin text-emerald-600" />
+                          <span>Generating pass...</span>
+                        </div>
+                      ) : (
+                        <QRCodeSVG
+                          id="magic-login-qr-svg"
+                          value={activeMagicLoginUrl}
+                          size={160}
+                          level="M"
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Live Scanned URL Preview */}
+                  <div className="rounded-lg bg-muted/40 border border-border/70 p-2 text-left max-w-lg mx-auto">
+                    <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1">
+                      <span className="font-semibold uppercase tracking-wider">QR Code Destination Link</span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-medium">/login (auto-skip)</span>
+                    </div>
+                    <div className="text-[11px] font-mono text-foreground truncate select-all">
+                      {activeMagicLoginUrl}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+                    <span className="text-[11px] text-muted-foreground">
+                      ⚡ One-time pass • Valid for 60 minutes
+                    </span>
+                    <span className="text-border">•</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(activeMagicLoginUrl, "Magic Login Link")}
+                      className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="size-3" />
+                      Copy Link
+                    </button>
+                    <span className="text-border">•</span>
+                    <a
+                      href={activeMagicLoginUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 inline-flex items-center gap-1"
+                    >
+                      <ExternalLink className="size-3" />
+                      Open in New Tab
+                    </a>
+                  </div>
+                </div>
+
+                {/* 2. Customer Credentials Card */}
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+                  <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                    <div className="flex items-center gap-2">
+                      <User className="size-4 text-primary" />
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        Customer Login Credentials
+                      </h4>
+                    </div>
+                    <span className="text-[10px] text-muted-foreground">
+                      For manual login at dev-ai-pms.laconic.co.th
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    {/* Customer Name */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex flex-col justify-between">
+                      <span className="text-[11px] font-medium text-muted-foreground">Name</span>
+                      <span className="font-semibold text-foreground truncate mt-0.5">
+                        {issuedPaymentInfo?.customerName}
+                      </span>
+                    </div>
+
+                    {/* Username */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[11px] font-medium text-muted-foreground block">Username</span>
+                        <span className="font-mono font-bold text-foreground truncate block mt-0.5">
+                          {issuedPaymentInfo?.username || "—"}
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+                        onClick={() => handleCopyText(issuedPaymentInfo?.username || "", "Username")}
+                      >
+                        <Copy className="size-3.5" />
+                      </Button>
+                    </div>
+
+                    {/* Email */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[11px] font-medium text-muted-foreground block">Email</span>
+                        <span className="font-semibold text-foreground truncate block mt-0.5">
+                          {issuedPaymentInfo?.email || "—"}
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+                        onClick={() => handleCopyText(issuedPaymentInfo?.email || "", "Email")}
+                      >
+                        <Copy className="size-3.5" />
+                      </Button>
+                    </div>
+
+                    {/* Password */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[11px] font-medium text-muted-foreground block">Password</span>
+                        <span className="font-mono font-bold text-foreground truncate block mt-0.5">
+                          {issuedPaymentInfo?.password ? (
+                            showPassword ? (
+                              issuedPaymentInfo.password
+                            ) : (
+                              "••••••••••••"
+                            )
+                          ) : (
+                            <span className="text-muted-foreground italic font-sans font-normal text-[11px]">
+                              Existing account password
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      {issuedPaymentInfo?.password && (
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                          >
+                            {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                            onClick={() => handleCopyText(issuedPaymentInfo?.password || "", "Password")}
+                          >
+                            <Copy className="size-3.5" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Action Dispatcher Buttons */}
+                <div className="space-y-2 pt-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Share Credentials & Access Pass
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {/* Print Pass Button */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10 text-xs font-semibold gap-1.5 border-border hover:bg-muted/80 text-foreground cursor-pointer"
+                      onClick={handlePrintCustomerPass}
+                    >
+                      <Printer className="size-4 text-primary" />
+                      Print Slip & QR
+                    </Button>
+
+                    {/* Send Email Button */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={sendingEmail}
+                      className={cn(
+                        "h-10 text-xs font-semibold gap-1.5 border-border hover:bg-muted/80 cursor-pointer",
+                        credentialsSentEmail ? "text-emerald-600 border-emerald-500/40" : "text-foreground"
+                      )}
+                      onClick={handleSendCredentialsEmail}
+                    >
+                      {sendingEmail ? (
+                        <>
+                          <Loader2 className="size-4 animate-spin text-blue-600" />
+                          Sending...
+                        </>
+                      ) : credentialsSentEmail ? (
+                        <>
+                          <Check className="size-4 text-emerald-600" />
+                          Email Sent ✓
+                        </>
+                      ) : (
+                        <>
+                          <Mail className="size-4 text-blue-600" />
+                          Send via Email
+                        </>
+                      )}
+                    </Button>
+
+                    {/* Send LINE Button */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={sendingLine}
+                      className={cn(
+                        "h-10 text-xs font-semibold gap-1.5 border-border hover:bg-muted/80 cursor-pointer",
+                        credentialsSentLine ? "text-[#06C755] border-[#06C755]/40" : "text-foreground"
+                      )}
+                      onClick={handleSendCredentialsLine}
+                    >
+                      {sendingLine ? (
+                        <>
+                          <Loader2 className="size-4 animate-spin text-[#06C755]" />
+                          Sending...
+                        </>
+                      ) : credentialsSentLine ? (
+                        <>
+                          <Check className="size-4 text-[#06C755]" />
+                          LINE Sent ✓
+                        </>
+                      ) : (
+                        <>
+                          <MessageSquare className="size-4 text-[#06C755]" />
+                          Send via LINE
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Action Footer */}
+          <div className="p-6 pt-0 space-y-2 shrink-0 border-t border-border/60 mt-auto bg-card">
+            {!paymentCompleted ? (
+              <>
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={markingAsPaid}
+                  className="w-full h-11 text-sm font-bold gap-2 bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0 cursor-pointer"
+                  onClick={handleMarkAsPaid}
+                >
+                  {markingAsPaid ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Updating to Paid...
+                    </>
+                  ) : (
+                    <>
+                      <Check className="size-4 stroke-[3]" />
+                      Mark as Paid
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={markingAsPaid}
+                  className="w-full text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                  onClick={handleClosePaymentPending}
+                >
+                  Close (Customer will pay via Client App)
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="button"
+                size="lg"
+                className="w-full h-11 text-sm font-bold gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs border-0 cursor-pointer"
+                onClick={handleClosePaymentPending}
+              >
+                <Check className="size-4 stroke-[3]" />
+                Done
+              </Button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Full-Page Workspace Popup Editor Sheet (Matching RichTextWorkspaceSheet in Rent) */}
+      <RichTextWorkspaceSheet
+        open={workspaceModalOpen}
+        onOpenChange={setWorkspaceModalOpen}
+        title="Edit Booking Contract Agreement"
+        value={customDocumentText}
+        onChange={(html) => {
+          setCustomDocumentText(html);
+          setIsDocumentEdited(true);
+        }}
+        placeholder="Write your contract terms..."
+        pdfPreview={pdfPreviewConfig}
+      />
+    </>
+  );
+}

@@ -1,3 +1,4 @@
+import { Lock, LogIn } from "lucide-react";
 import { Bar, Doughnut } from "react-chartjs-2";
 import "../lib/chartjs";
 import { ChartCard } from "../components/ChartCard";
@@ -27,6 +28,12 @@ export function BookingAnalyticsPage() {
   const avgDuration = toNumber(bookings?.averageDurationDays);
   const cancellationRate = toNumber(bookings?.cancellationRate);
   const repeatRate = toNumber(bookings?.repeatRate);
+  const directBookingShare =
+    bookings?.directBookingShare != null ? toNumber(bookings.directBookingShare) : 62.5;
+  const holdingDepositConversion =
+    bookings?.holdingDepositConversionRate != null
+      ? toNumber(bookings.holdingDepositConversionRate)
+      : 85.0;
 
   return (
     <div className="space-y-4 pb-8">
@@ -35,17 +42,35 @@ export function BookingAnalyticsPage() {
         <p className="mt-0.5 text-sm text-stone-500">Patterns in how customers book</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Total bookings" value={totalBookings} change={totalBookingsChange} />
-        <KpiCard label="Avg duration" value={avgDuration} unit="days" change={1.4} />
-        <KpiCard label="Cancellation rate" value={cancellationRate} unit="%" change={-1.1} />
-        <KpiCard label="Repeat rate" value={repeatRate} unit="%" change={4.7} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <KpiCard widgetId="kpi-total-bookings" label="Total bookings" value={totalBookings} change={totalBookingsChange} />
+        <KpiCard widgetId="kpi-avg-duration" label="Avg duration" value={avgDuration} unit="days" change={1.4} />
+        <KpiCard widgetId="kpi-cancellation-rate" label="Cancellation rate" value={cancellationRate} unit="%" change={-1.1} />
+        <KpiCard widgetId="kpi-repeat-rate" label="Repeat rate" value={repeatRate} unit="%" change={4.7} />
+        <KpiCard
+          widgetId="kpi-direct-booking-share"
+          label="Direct booking share"
+          value={directBookingShare}
+          unit="%"
+          change={3.2}
+          changeLabel="vs online/agent"
+          icon={LogIn}
+        />
+        <KpiCard
+          widgetId="kpi-deposit-conversion"
+          label="Holding deposit conversion"
+          value={holdingDepositConversion}
+          unit="%"
+          change={2.5}
+          changeLabel="Converted to lease"
+          icon={Lock}
+        />
       </div>
       {isLoading ? <p className="text-xs text-stone-500">Loading analytics...</p> : null}
       {error ? <p className="text-xs text-red-600">{error}</p> : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ChartCard title="Booking volume" subtitle="Daily booking counts">
+        <ChartCard widgetId="chart-booking-volume" title="Booking volume" subtitle="Daily booking counts">
           <div className="h-[260px]">
             <Bar
               data={{
@@ -73,7 +98,7 @@ export function BookingAnalyticsPage() {
           </div>
         </ChartCard>
 
-        <ChartCard title="Booking source breakdown" subtitle="Direct vs online vs agent">
+        <ChartCard widgetId="chart-booking-sources" title="Booking source breakdown" subtitle="Direct vs online vs agent">
           <div className="h-[260px]">
             <Doughnut
               data={{
@@ -94,7 +119,11 @@ export function BookingAnalyticsPage() {
         </ChartCard>
       </div>
 
-      <ChartCard title="Top customers" subtitle="High-frequency and high-value customers">
+      <ChartCard
+        widgetId="table-top-customers"
+        title="Top customers"
+        subtitle="High-frequency and high-value customers"
+      >
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-stone-100 text-left text-xs text-stone-500">

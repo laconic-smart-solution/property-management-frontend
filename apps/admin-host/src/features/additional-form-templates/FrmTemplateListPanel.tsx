@@ -118,10 +118,14 @@ export function FrmTemplateListPanel() {
       </div>
 
       {listQ.isLoading ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" aria-hidden />
-          Loading templates…
-        </p>
+        <div
+          className="flex min-h-[280px] flex-col items-center justify-center gap-3 text-muted-foreground"
+          role="status"
+          aria-live="polite"
+        >
+          <Loader2 className="size-10 animate-spin" aria-hidden />
+          <span className="text-sm">Loading templates…</span>
+        </div>
       ) : listQ.isError ? (
         <p className="text-sm text-destructive">
           Could not load templates.{" "}

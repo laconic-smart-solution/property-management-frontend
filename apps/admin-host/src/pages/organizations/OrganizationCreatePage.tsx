@@ -5,7 +5,7 @@ import {
   useState,
 } from "react";
 import { AxiosError } from "axios";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   Button,
   Checkbox,
@@ -501,11 +501,6 @@ export function OrganizationCreatePage() {
                 onClick={() => setActiveStep(1)}
               >
                 Back
-              </Button>
-            ) : null}
-            {activeStep === 1 ? (
-              <Button variant="outline" className="w-full sm:w-auto" asChild>
-                <Link to="/organizations">Back to list</Link>
               </Button>
             ) : null}
           </div>

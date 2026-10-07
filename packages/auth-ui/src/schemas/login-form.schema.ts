@@ -21,6 +21,9 @@ export const loginFormSchema = z.object({
       });
     }),
   password: z.string().min(1, "Password is required."),
+  acceptTerms: z.boolean().refine((value) => value === true, {
+    message: "Please accept the terms and conditions.",
+  }),
 });
 
 export type LoginFormValues = z.infer<typeof loginFormSchema>;

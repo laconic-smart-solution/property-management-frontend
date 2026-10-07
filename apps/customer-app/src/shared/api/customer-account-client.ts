@@ -8,7 +8,7 @@ import axios, {
   type AxiosResponse,
 } from "axios";
 
-import { attachCustomerOrganizationIdInterceptor } from "@customer-app/shared/lib/customer-org-header";
+
 
 function isFailureEnvelope(data: unknown): boolean {
   if (!data || typeof data !== "object") return false;
@@ -59,11 +59,7 @@ customerAccountClient.interceptors.request.use((config) => {
       `Bearer ${token}`;
   }
   return config;
-});
-
-attachCustomerOrganizationIdInterceptor(customerAccountClient);
-
-attach401RefreshInterceptor(customerAccountClient, {
+});attach401RefreshInterceptor(customerAccountClient, {
   onAccessTokenUpdated: (accessToken) => {
     customerAccountAuthToken = accessToken;
   },
