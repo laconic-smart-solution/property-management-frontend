@@ -67,7 +67,8 @@ function formatMinBookingLabel(hours: number | undefined): string {
   return `${normalized.toFixed(2).replace(/\.?0+$/, "")}h`;
 }
 
-export function ModifyBookingPage() {  const { bookingId } = useParams();
+export function ModifyBookingPage() {
+  const { bookingId } = useParams();
   const navigate = useNavigate();
   const bookingQuery = useMyCustomerBooking(bookingId, {
     enabled: Boolean(bookingId?.trim()),
@@ -97,8 +98,8 @@ export function ModifyBookingPage() {  const { bookingId } = useParams();
   });
 
   const slotSelectable = unit?.availability !== "unavailable";
-  const availableFromMinutes = toMinutes(unit?.availableFromTime) ?? 9 * 60;
-  const availableToMinutes = toMinutes(unit?.availableToTime) ?? 18 * 60;
+  const availableFromMinutes = toMinutes(unit?.availableFromTime) ?? 8 * 60;
+  const availableToMinutes = toMinutes(unit?.availableToTime) ?? 22 * 60;
   const minDurationMinutes = Math.max(
     1,
     Math.round(((unit?.minimumReservationTimeHours ?? 1) || 1) * 60),

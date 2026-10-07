@@ -599,10 +599,14 @@ export function RoomAvailabilityDisplay({
                 code: activeSelectedRoom.code,
                 pricePerHour: activeSelectedRoom.pricePerHour,
                 pricePerDay: activeSelectedRoom.pricePerDay,
+                availableFromTime: activeSelectedRoom.availableFromTime || "08:00",
+                availableToTime: activeSelectedRoom.availableToTime || "22:00",
               }
             : null
         }
         initialDate={date}
+        initialStartTime={activeSelectedRoom?.availableFromTime?.slice(0, 5) || "08:00"}
+        initialEndTime={activeSelectedRoom?.availableToTime?.slice(0, 5) || "22:00"}
         onSuccess={() => {
           setRefreshKey((k) => k + 1);
         }}

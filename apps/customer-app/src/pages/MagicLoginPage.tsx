@@ -12,6 +12,8 @@ interface ExchangeResponse {
   email: string;
   name?: string;
   targetRoute?: string;
+  accessToken?: string;
+  refreshToken?: string;
 }
 
 export function MagicLoginPage() {
@@ -51,8 +53,19 @@ export function MagicLoginPage() {
         if (!isMounted) return;
         setCustomerName(data.name || data.identifier);
 
-        // 2. Perform authentic SSO Sign-In if password available
-        if (data.password) {
+        // 2. Perform authentic sign-in using returned JWT or SSO credentials
+        if (data.accessToken) {
+          login({
+            accessToken: data.accessToken,
+            refreshToken: data.refreshToken || data.accessToken,
+            user: {
+              id: String(data.userId),
+              email: data.email,
+              name: data.name || data.email,
+              role: "customer",
+            },
+          });
+        } else if (data.password) {
           const ssoRes = await authService.signInToSSO({
             identifier: data.identifier,
             password: data.password,

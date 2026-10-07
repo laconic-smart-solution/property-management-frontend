@@ -85,8 +85,8 @@ export function SpaceBookStepperPanel({
   const [endMinutes, setEndMinutes] = useState(0);
   const [stepError, setStepError] = useState<string | null>(null);
 
-  const availableFromMinutes = toMinutes(unit.availableFromTime) ?? 9 * 60;
-  const availableToMinutes = toMinutes(unit.availableToTime) ?? 18 * 60;
+  const availableFromMinutes = toMinutes(unit.availableFromTime) ?? 8 * 60;
+  const availableToMinutes = toMinutes(unit.availableToTime) ?? 22 * 60;
   const minDurationMinutes = Math.max(
     1,
     Math.round(((unit.minimumReservationTimeHours ?? 1) || 1) * 60),

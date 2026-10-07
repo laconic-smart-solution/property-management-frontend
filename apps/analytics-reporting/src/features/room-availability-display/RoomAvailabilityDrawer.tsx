@@ -37,6 +37,7 @@ import {
   toIsoDate,
   unitDisplayName,
   computeDailyScheduleTimeline,
+  formatMinutesToTime,
 } from "./room-availability-display.utils";
 
 import { CustomerRentFormDialog } from "./CustomerRentFormDialog";
@@ -129,6 +130,57 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
   const [createBookingOpen, setCreateBookingOpen] = useState(false);
   const [rentNowOpen, setRentNowOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const [dbUnit, setDbUnit] = useState<{
+    availableFromTime?: string | null;
+    availableToTime?: string | null;
+    pricePerHour?: number | null;
+    pricePerDay?: number | null;
+    pricePerMonth?: number | null;
+    capacity?: number | null;
+    minimumReservationTimeHours?: number | null;
+  } | null>(null);
+  const [selectedBookingSlot, setSelectedBookingSlot] = useState<{ start?: string; end?: string } | null>(null);
+
+  useEffect(() => {
+    if (!open || !unit?.unitId) {
+      setDbUnit(null);
+      return;
+    }
+    let active = true;
+    void lilyContractClient
+      .get<{ data?: Record<string, unknown> }>(`/prty/units/${unit.unitId}`)
+      .then((res) => {
+        if (!active) return;
+        const data = res.data?.data;
+        if (data) {
+          const ppm = data.pricePerMinute as number | undefined;
+          const pph = data.pricePerHour as number | undefined;
+          const hourly =
+            typeof ppm === "number" && ppm > 0
+              ? Math.round(ppm * 60)
+              : typeof pph === "number" && pph > 0
+                ? pph
+                : null;
+          setDbUnit({
+            availableFromTime: (data.availableFromTime as string) || null,
+            availableToTime: (data.availableToTime as string) || null,
+            pricePerHour: hourly,
+            pricePerDay: (data.pricePerDay as number) || null,
+            pricePerMonth: (data.pricePerMonth as number) || null,
+            capacity: (data.capacity as number) || null,
+            minimumReservationTimeHours: (data.minimumReservationTimeHours as number) || null,
+          });
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setDbUnit(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, unit?.unitId]);
 
   useEffect(() => {
     const handleBookingChanged = () => {
@@ -230,15 +282,21 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
   const isBookedOnDate = matchingSlots.length > 0;
   const isPaymentPending = matchingSlots.some((b) => b.isPaymentPending);
 
+  const rawFromTime = dbUnit?.availableFromTime || unit?.availableFromTime || "08:00";
+  const rawToTime = dbUnit?.availableToTime || unit?.availableToTime || "22:00";
+  const fromTimeClean = rawFromTime.slice(0, 5);
+  const toTimeClean = rawToTime.slice(0, 5);
+  const hourlyRate = dbUnit?.pricePerHour || unit?.pricePerHour || 500;
+
   const timelineSlots = useMemo(() => {
     if (isOccupied || isMaintenance || !unit) return [];
     return computeDailyScheduleTimeline(
       matchingSlots,
-      9,
-      23,
-      unit.pricePerHour || 500,
+      fromTimeClean,
+      toTimeClean,
+      hourlyRate,
     );
-  }, [isOccupied, isMaintenance, unit, matchingSlots]);
+  }, [isOccupied, isMaintenance, unit, matchingSlots, fromTimeClean, toTimeClean, hourlyRate]);
 
   if (!unit) return null;
 
@@ -317,7 +375,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                   <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     {isOccupied
                       ? "Active Tenancy & Occupancy Schedule"
-                      : `Daily Booking Schedule & Timeline (9:00 - 23:00)`}
+                      : `Daily Booking Schedule & Timeline (${fromTimeClean} - ${toTimeClean})`}
                   </h3>
                 </div>
                 {timelineSlots.length > 0 && !isOccupied && (
@@ -482,7 +540,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
 
                           {/* Rate Info */}
                           <div className="md:w-[24%] text-xs text-muted-foreground space-y-0.5">
-                            <p className="text-[11px]">Rate: <strong className="text-foreground">THB 500 / hr</strong></p>
+                            <p className="text-[11px]">Rate: <strong className="text-foreground">{money(hourlyRate)} / hr</strong></p>
                             <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">Ready to reserve</p>
                           </div>
 
@@ -492,7 +550,13 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                               size="sm"
                               variant="outline"
                               className="h-7 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 shadow-2xs"
-                              onClick={() => setCreateBookingOpen(true)}
+                              onClick={() => {
+                                setSelectedBookingSlot({
+                                  start: formatMinutesToTime(slot.startMinutes),
+                                  end: formatMinutesToTime(slot.endMinutes),
+                                });
+                                setCreateBookingOpen(true);
+                              }}
                             >
                               <CalendarCheck className="size-3 mr-1" />
                               Book Slot
@@ -532,7 +596,13 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                     <Button
                       size="sm"
                       className="h-8 text-xs font-semibold px-3 shadow-xs"
-                      onClick={() => setCreateBookingOpen(true)}
+                      onClick={() => {
+                        setSelectedBookingSlot({
+                          start: fromTimeClean,
+                          end: toTimeClean,
+                        });
+                        setCreateBookingOpen(true);
+                      }}
                     >
                       <CalendarCheck className="size-3.5 mr-1" />
                       Book Now
@@ -580,19 +650,19 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                   <div>
                     <span className="text-muted-foreground text-[11px] block">Hourly Rate:</span>
                     <span className="font-bold text-foreground text-xs">
-                      {isMaintenance ? "—" : `${money(unit.pricePerHour || 500)} / hr`}
+                      {isMaintenance ? "—" : `${money(hourlyRate)} / hr`}
                     </span>
                   </div>
                   <div>
                     <span className="text-muted-foreground text-[11px] block">Daily Rate:</span>
                     <span className="font-bold text-foreground text-xs">
-                      {isMaintenance ? "—" : unit.pricePerDay != null ? `${money(unit.pricePerDay)} / day` : "—"}
+                      {isMaintenance ? "—" : (dbUnit?.pricePerDay ?? unit.pricePerDay) != null ? `${money(dbUnit?.pricePerDay ?? unit.pricePerDay)} / day` : "—"}
                     </span>
                   </div>
                   <div>
                     <span className="text-muted-foreground text-[11px] block">Monthly Lease Rate:</span>
                     <span className="font-bold text-foreground text-xs">
-                      {isMaintenance ? "—" : unit.pricePerMonth != null ? `${money(unit.pricePerMonth)} / mo` : "—"}
+                      {isMaintenance ? "—" : (dbUnit?.pricePerMonth ?? unit.pricePerMonth) != null ? `${money(dbUnit?.pricePerMonth ?? unit.pricePerMonth)} / mo` : "—"}
                     </span>
                   </div>
                 </div>
@@ -702,7 +772,13 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                 size="sm"
                 className="h-9 px-4 text-xs font-semibold"
                 disabled={isMaintenance || isOccupied}
-                onClick={() => setCreateBookingOpen(true)}
+                onClick={() => {
+                  setSelectedBookingSlot({
+                    start: fromTimeClean,
+                    end: toTimeClean,
+                  });
+                  setCreateBookingOpen(true);
+                }}
               >
                 <CalendarCheck className="size-3.5 mr-1.5" />
                 Book Now
@@ -715,7 +791,10 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
       {/* Embedded Booking Modal */}
       <CustomerBookingFormDialog
         open={createBookingOpen}
-        onOpenChange={setCreateBookingOpen}
+        onOpenChange={(next) => {
+          setCreateBookingOpen(next);
+          if (!next) setSelectedBookingSlot(null);
+        }}
         initialUnit={
           unit
             ? {
@@ -723,12 +802,16 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                 unitId: unit.unitId ?? (unit as any).id,
                 name: unit.name,
                 code: unit.code,
-                pricePerHour: unit.pricePerHour,
-                pricePerDay: unit.pricePerDay,
+                pricePerHour: hourlyRate,
+                pricePerDay: dbUnit?.pricePerDay ?? unit.pricePerDay,
+                availableFromTime: fromTimeClean,
+                availableToTime: toTimeClean,
               }
             : null
         }
         initialDate={planDate}
+        initialStartTime={selectedBookingSlot?.start || fromTimeClean}
+        initialEndTime={selectedBookingSlot?.end || toTimeClean}
         onSuccess={() => {
           setRefreshKey((k) => k + 1);
           onSuccess?.();

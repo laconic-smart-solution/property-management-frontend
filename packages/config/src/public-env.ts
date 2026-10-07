@@ -30,7 +30,14 @@ declare global {
  */
 
 function normalizeBaseUrl(raw: string): string {
-  return String(raw).trim().replace(/\/$/, "");
+  let url = String(raw).trim().replace(/\/$/, "");
+  if (typeof window !== "undefined" && window.location?.hostname) {
+    const currentHost = window.location.hostname;
+    if (currentHost && currentHost !== "localhost" && currentHost !== "127.0.0.1") {
+      url = url.replace("//localhost", `//${currentHost}`).replace("//127.0.0.1", `//${currentHost}`);
+    }
+  }
+  return url;
 }
 
 const raw =

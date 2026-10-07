@@ -21,6 +21,8 @@ export type FloorPlanRoom = {
   pricePerMonth: number | null;
   totalAreaSqm: number | null;
   unitTypeName: string | null;
+  availableFromTime?: string | null;
+  availableToTime?: string | null;
 };
 
 export function roomsFromFloorLayout(
@@ -102,6 +104,17 @@ export function roomsFromFloorLayout(
           ? "Private Executive Suite"
           : "Commercial Unit");
 
+    const availableFromTime =
+      (typeof ud.available_from_time === "string" && ud.available_from_time.trim()) ||
+      (typeof udRaw.availableFromTime === "string" && (udRaw.availableFromTime as string).trim()) ||
+      (typeof udRaw.available_from_time === "string" && (udRaw.available_from_time as string).trim()) ||
+      null;
+    const availableToTime =
+      (typeof ud.available_to_time === "string" && ud.available_to_time.trim()) ||
+      (typeof udRaw.availableToTime === "string" && (udRaw.availableToTime as string).trim()) ||
+      (typeof udRaw.available_to_time === "string" && (udRaw.available_to_time as string).trim()) ||
+      null;
+
     rooms.push({
       key,
       unitId: Number.isFinite(parsed) ? parsed : null,
@@ -117,6 +130,8 @@ export function roomsFromFloorLayout(
       pricePerMonth,
       totalAreaSqm,
       unitTypeName,
+      availableFromTime,
+      availableToTime,
     });
   }
   rooms.sort((a, b) =>
