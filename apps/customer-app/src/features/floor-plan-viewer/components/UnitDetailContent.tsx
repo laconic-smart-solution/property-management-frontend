@@ -91,10 +91,10 @@ export function UnitDetailContent({
   );
   const minDurationMinutes = 60 * (ud.minimum_reservation_time_hours ?? 1);
   const hasValidWindow = availableMinutes.length > 0;
-  const availableFromMinutes = hasValidWindow ? availableMinutes[0]! : 9 * 60;
+  const availableFromMinutes = hasValidWindow ? availableMinutes[0]! : 8 * 60;
   const availableToMinutes = hasValidWindow
     ? availableMinutes[availableMinutes.length - 1]! + minDurationMinutes
-    : 18 * 60;
+    : 22 * 60;
   const selectedStartMinutes = timeRange[0];
   const selectedEndMinutes = timeRange[1];
   const selectedDurationMinutes =

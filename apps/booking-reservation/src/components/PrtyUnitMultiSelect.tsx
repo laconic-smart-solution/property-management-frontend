@@ -64,8 +64,8 @@ export function PrtyUnitMultiSelect({
   onChange,
   disabled = false,
   placeholder = "Select units...",
-  defaultStartTime = "09:00",
-  defaultEndTime = "17:00",
+  defaultStartTime = "08:00",
+  defaultEndTime = "22:00",
   showChips = true,
 }: PrtyUnitMultiSelectProps) {
   const [open, setOpen] = useState(false);
@@ -156,8 +156,8 @@ export function PrtyUnitMultiSelect({
           pricePerHour: hourly,
           pricePerMinute: u.pricePerMinute ?? undefined,
           pricePerDay: (u.pricePerDay as number | undefined) ?? undefined,
-          startTime: defaultStartTime || "09:00",
-          endTime: defaultEndTime || "17:00",
+          startTime: (u.availableFromTime ? u.availableFromTime.slice(0, 5) : defaultStartTime) || "08:00",
+          endTime: (u.availableToTime ? u.availableToTime.slice(0, 5) : defaultEndTime) || "22:00",
         },
       ]);
     }

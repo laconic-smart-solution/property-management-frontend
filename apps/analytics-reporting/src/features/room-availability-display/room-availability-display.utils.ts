@@ -102,9 +102,21 @@ export function formatMinutesToTime(minutes: number): string {
   return `${pad2(h)}:${pad2(m)}`;
 }
 
+function parseTimeToMinutes(t: string | number | undefined, defaultMinutes: number): number {
+  if (t == null) return defaultMinutes;
+  if (typeof t === "number") {
+    return t <= 24 ? t * 60 : t;
+  }
+  const parts = String(t).trim().split(":");
+  const h = parseInt(parts[0] || "0", 10);
+  const m = parseInt(parts[1] || "0", 10);
+  if (isNaN(h)) return defaultMinutes;
+  return h * 60 + (isNaN(m) ? 0 : m);
+}
+
 /**
  * Calculates ordered day schedule intervals (interleaving booked and free slots)
- * between opening (e.g. 09:00) and closing (e.g. 23:00) for meeting / bookable rooms.
+ * between opening and closing operating hours for meeting / bookable rooms.
  */
 export function computeDailyScheduleTimeline(
   bookings: Array<{
@@ -121,23 +133,24 @@ export function computeDailyScheduleTimeline(
     isPaymentPending?: boolean;
     qrHoldRemaining?: string;
   }>,
-  openHour: number = 9,
-  closeHour: number = 23,
+  openTime: string | number = "08:00",
+  closeTime: string | number = "22:00",
   hourlyRate: number = 500,
 ): DailyScheduleSlot[] {
-  const openMin = openHour * 60;
-  const closeMin = closeHour * 60;
+  const openMin = parseTimeToMinutes(openTime, 8 * 60);
+  const closeMin = parseTimeToMinutes(closeTime, 22 * 60);
 
   if (!bookings || bookings.length === 0) {
-    const dur = closeHour - openHour;
+    const durHours = (closeMin - openMin) / 60;
+    const durLabel = durHours % 1 === 0 ? `${durHours} hrs` : `${durHours.toFixed(1)} hrs`;
     return [
       {
         type: "FREE",
         startMinutes: openMin,
         endMinutes: closeMin,
         timeSlotFormatted: `${formatMinutesToTime(openMin)} - ${formatMinutesToTime(closeMin)}`,
-        durationLabel: `${dur} hrs`,
-        estimatedRate: Math.round(dur * hourlyRate),
+        durationLabel: durLabel,
+        estimatedRate: Math.round(durHours * hourlyRate),
       },
     ];
   }

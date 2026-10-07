@@ -61,6 +61,7 @@ export function LoginPage() {
         let authEmail = "";
         let authName = "";
         let targetRoute = "/dashboard";
+        let exchangeErrorDetail: string | null = null;
 
         // 1. First attempt: Exchange single-use Magic Ticket via backend API
         if (ticket) {
@@ -73,10 +74,29 @@ export function LoginPage() {
               email: string;
               name?: string;
               targetRoute?: string;
+              accessToken?: string;
+              refreshToken?: string;
             }>("/api/v1/auth/exchange-magic-ticket", { ticket });
 
             const data = exchangeRes.data;
-            if (data?.identifier && data?.password) {
+            if (data?.accessToken) {
+              loginStore({
+                accessToken: data.accessToken,
+                refreshToken: data.refreshToken || data.accessToken,
+                user: {
+                  id: String(data.userId),
+                  email: data.email,
+                  name: data.name || data.email,
+                  role: "customer",
+                },
+              });
+
+              authUserId = data.userId;
+              authEmail = data.email;
+              authName = data.name || data.email;
+              if (data.targetRoute) targetRoute = data.targetRoute;
+              authenticated = true;
+            } else if (data?.identifier && data?.password) {
               const ssoRes = await authService.signInToSSO({
                 identifier: data.identifier,
                 password: data.password,
@@ -118,7 +138,11 @@ export function LoginPage() {
               if (data.targetRoute) targetRoute = data.targetRoute;
               authenticated = true;
             }
-          } catch (exchangeErr) {
+          } catch (exchangeErr: any) {
+            exchangeErrorDetail =
+              exchangeErr?.response?.data?.message ||
+              exchangeErr?.message ||
+              null;
             console.warn("Backend ticket exchange unreached or expired, checking fallback:", exchangeErr);
           }
         }
@@ -162,7 +186,9 @@ export function LoginPage() {
         }
 
         if (!authenticated) {
-          throw new Error("Magic QR pass is invalid or expired. Please sign in below.");
+          throw new Error(
+            exchangeErrorDetail || "Magic QR pass is invalid or expired. Please sign in below."
+          );
         }
 
         // Attempt getMe profile enrichment

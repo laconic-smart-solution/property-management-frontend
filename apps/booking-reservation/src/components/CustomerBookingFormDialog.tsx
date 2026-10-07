@@ -78,6 +78,8 @@ export interface InitialUnitInput {
   pricePerMinute?: number | null;
   pricePerDay?: number | null;
   pricePerSlot?: number | null;
+  availableFromTime?: string | null;
+  availableToTime?: string | null;
 }
 
 export interface CustomerBookingFormDialogProps {
@@ -274,7 +276,7 @@ export function CustomerBookingFormDialog({
   const [sendingLine, setSendingLine] = useState(false);
   const [credentialsSentEmail, setCredentialsSentEmail] = useState(false);
   const [credentialsSentLine, setCredentialsSentLine] = useState(false);
-  const [customerAppBaseUrl, setCustomerAppBaseUrl] = useState<string>("https://dev-ai-pms.laconic.co.th");
+  const [customerAppBaseUrl, setCustomerAppBaseUrl] = useState<string>("http://192.168.23.141:7008");
   const [targetOrgCode, setTargetOrgCode] = useState<string>("zenichub");
 
   const activeMagicLoginUrl = useMemo(() => {
@@ -337,14 +339,14 @@ export function CustomerBookingFormDialog({
   const [endDate, setEndDate] = useState(initialDate?.trim() || todayIso);
 
   // Shared / Default Times & Units
-  const [defaultStartTime, setDefaultStartTime] = useState(initialStartTime?.trim() || "09:00");
-  const [defaultEndTime, setDefaultEndTime] = useState(initialEndTime?.trim() || "17:00");
+  const [defaultStartTime, setDefaultStartTime] = useState(initialStartTime?.trim() || "08:00");
+  const [defaultEndTime, setDefaultEndTime] = useState(initialEndTime?.trim() || "22:00");
   const [defaultUnits, setDefaultUnits] = useState<SelectedUnitItem[]>([]);
 
   // Per-Day Custom Schedule & Multi-Day Bulk Apply State
   const [showBulkTimePanel, setShowBulkTimePanel] = useState(false);
-  const [bulkStartTime, setBulkStartTime] = useState(initialStartTime?.trim() || "09:00");
-  const [bulkEndTime, setBulkEndTime] = useState(initialEndTime?.trim() || "17:00");
+  const [bulkStartTime, setBulkStartTime] = useState(initialStartTime?.trim() || "08:00");
+  const [bulkEndTime, setBulkEndTime] = useState(initialEndTime?.trim() || "22:00");
   const [daySchedules, setDaySchedules] = useState<DayScheduleItem[]>([]);
 
   // Existing Property Bookings & Slot Availability State
@@ -535,16 +537,16 @@ export function CustomerBookingFormDialog({
           pricePerHour: hourly,
           pricePerMinute: initialUnit.pricePerMinute,
           pricePerDay: initialUnit.pricePerDay,
-          startTime: initialStartTime?.trim() || defaultStartTime || "09:00",
-          endTime: initialEndTime?.trim() || defaultEndTime || "17:00",
+          startTime: initialStartTime?.trim() || defaultStartTime || "08:00",
+          endTime: initialEndTime?.trim() || defaultEndTime || "22:00",
         };
         setDefaultUnits([preselected]);
         setDaySchedules((prev) => {
           if (prev.length === 0) {
             return dateList.map((d) => ({
               date: d,
-              startTime: preselected.startTime || "09:00",
-              endTime: preselected.endTime || "17:00",
+              startTime: preselected.startTime || "08:00",
+              endTime: preselected.endTime || "22:00",
               selectedUnits: [{ ...preselected }],
             }));
           }
@@ -721,12 +723,12 @@ export function CustomerBookingFormDialog({
     });
     setStartDate(todayIso);
     setEndDate(todayIso);
-    setDefaultStartTime("09:00");
-    setDefaultEndTime("17:00");
+    setDefaultStartTime("08:00");
+    setDefaultEndTime("22:00");
     setDefaultUnits([]);
     setShowBulkTimePanel(false);
-    setBulkStartTime("09:00");
-    setBulkEndTime("17:00");
+    setBulkStartTime("08:00");
+    setBulkEndTime("22:00");
     setDaySchedules([]);
     setSelectedTemplateId(null);
     setIsDocumentEdited(false);
@@ -929,8 +931,8 @@ export function CustomerBookingFormDialog({
       const customerUserId = await ensureCustomerUserId();
 
       const slotsPayload = activeScheduleEntries.map((e, idx) => {
-        const start = (e.startTime || defaultStartTime || "09:00").trim();
-        const end = (e.endTime || defaultEndTime || "17:00").trim();
+        const start = (e.startTime || defaultStartTime || "08:00").trim();
+        const end = (e.endTime || defaultEndTime || "22:00").trim();
         const matchingLine = invoiceData.items[idx];
         const slotPrice = matchingLine?.amount != null ? matchingLine.amount : computeEntrySlotCost(e);
 
@@ -1064,7 +1066,7 @@ export function CustomerBookingFormDialog({
         identifier: info.username,
         password: info.password,
         bookingId: info.bookingId,
-        targetRoute: "/explore",
+        targetRoute: "/dashboard",
         organizationCode: targetOrgCode,
         ttlMinutes: 60,
       });
@@ -2215,32 +2217,44 @@ export function CustomerBookingFormDialog({
                     Customer can scan this QR code directly with their phone camera to open the Customer App login page and automatically sign in immediately.
                   </p>
 
-                  {/* App Host Switcher (Remote vs Localhost) */}
+                  {/* App Host Switcher */}
                   <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
                     <span className="text-[11px] text-muted-foreground font-medium mr-1">Target App:</span>
+                    <button
+                      type="button"
+                      onClick={() => setCustomerAppBaseUrl("http://192.168.23.141:7008")}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer",
+                        customerAppBaseUrl.includes("192.168.23.141")
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                          : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      📱 Wi-Fi (192.168.23.141:7008)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCustomerAppBaseUrl("http://localhost:7008")}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer",
+                        customerAppBaseUrl === "http://localhost:7008" || customerAppBaseUrl === "http://localhost:7007"
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                          : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      💻 Localhost (:7008)
+                    </button>
                     <button
                       type="button"
                       onClick={() => setCustomerAppBaseUrl("https://dev-ai-pms.laconic.co.th")}
                       className={cn(
                         "px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer",
-                        customerAppBaseUrl === "https://dev-ai-pms.laconic.co.th"
+                        customerAppBaseUrl.includes("dev-ai-pms")
                           ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                           : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
                       )}
                     >
                       🌐 Remote (dev-ai-pms)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCustomerAppBaseUrl("http://localhost:7007")}
-                      className={cn(
-                        "px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer",
-                        customerAppBaseUrl.includes("7007")
-                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                          : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
-                      )}
-                    >
-                      💻 Local (localhost:7007)
                     </button>
                   </div>
 

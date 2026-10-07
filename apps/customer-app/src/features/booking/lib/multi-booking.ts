@@ -128,8 +128,8 @@ export function prtyUnitToMultiBookingUnit(
         ? unit.pricePerDay
         : undefined,
     minimumReservationTimeHours: minHours,
-    availableFromTime: unit.availableFromTime?.trim() || "09:00",
-    availableToTime: unit.availableToTime?.trim() || "18:00",
+    availableFromTime: unit.availableFromTime?.trim() || "08:00",
+    availableToTime: unit.availableToTime?.trim() || "22:00",
     needApproval: unit.needApproval === true,
   };
 }
@@ -148,8 +148,8 @@ export function exploreSpaceToMultiBookingUnit(
     pricePerMinute: space.pricePerMinute,
     pricePerDay: space.pricePerDay,
     minimumReservationTimeHours: space.minimumReservationTimeHours,
-    availableFromTime: space.availableFromTime || "09:00",
-    availableToTime: space.availableToTime || "18:00",
+    availableFromTime: space.availableFromTime || "08:00",
+    availableToTime: space.availableToTime || "22:00",
     needApproval: space.needApproval,
   };
 }
@@ -176,8 +176,8 @@ export function buildMultiBookingLine(input: {
   const { date, unit, startTime, endTime } = input;
   const startMinutes = toMinutes(startTime) ?? 0;
   const endMinutes = toMinutes(endTime) ?? 0;
-  const windowStart = toMinutes(unit.availableFromTime) ?? 9 * 60;
-  const windowEnd = toMinutes(unit.availableToTime) ?? 18 * 60;
+  const windowStart = toMinutes(unit.availableFromTime) ?? 8 * 60;
+  const windowEnd = toMinutes(unit.availableToTime) ?? 22 * 60;
   const step = unitMinimumReservationMinutes(unit.minimumReservationTimeHours);
   const durationMinutes = endMinutes > startMinutes ? endMinutes - startMinutes : 0;
   const isFullDay =
