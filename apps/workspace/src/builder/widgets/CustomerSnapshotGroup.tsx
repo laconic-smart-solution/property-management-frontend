@@ -66,9 +66,23 @@ function scaleFactorForCustomer(customerId: string, customers: { id: string }[])
   return CUSTOMER_SHARE[index] ?? 0.2;
 }
 
+function formatMoneyThb(value: string | number | null | undefined): string {
+  if (value == null) return "—";
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return new Intl.NumberFormat("th-TH", {
+    style: "currency",
+    currency: "THB",
+    maximumFractionDigits: 2,
+  }).format(n);
+}
+
 function formatValue(raw: number, format: CustomerSnapshotFormat | undefined): string {
+  if (format === "currency") {
+    return formatMoneyThb(raw);
+  }
   const rounded = Math.round(raw);
-  return format === "currency" ? `฿${rounded.toLocaleString()}` : rounded.toLocaleString();
+  return rounded.toLocaleString();
 }
 
 export default function CustomerSnapshotGroup({

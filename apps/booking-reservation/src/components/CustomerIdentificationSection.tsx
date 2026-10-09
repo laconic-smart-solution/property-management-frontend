@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { postLilyUsersPageable } from "../shared/api/lily-users-api";
+import { lilyMainClient } from "../shared/api/lily-main-client";
 import { lilyUserSearchFilter } from "../shared/lib/lily-user-search-filter";
 import type { LilyUserDto } from "../shared/types/lily-user.types";
 import {
@@ -33,6 +34,7 @@ export type WalkInCustomerData = {
   username: string;
   password: string;
   phone: string;
+  lineId?: string;
 };
 
 export type CustomerIdentificationProps = {
@@ -119,9 +121,24 @@ export function CustomerIdentificationSection({
     };
   }, [debouncedSearch, mode]);
 
-  const handleSelectExisting = (u: LilyUserDto) => {
+  const handleSelectExisting = async (u: LilyUserDto) => {
     onSelectUser(u);
     onModeChange("EXISTING_SELECTED");
+    try {
+      const res = await lilyMainClient.get<{ data?: { lineId?: string; phoneNumber?: string } }>(
+        `/user-profiles/by-user/${u.id}`
+      );
+      const profile = res.data?.data || (res.data as any);
+      if (profile) {
+        onChangeWalkInData({
+          ...walkInData,
+          lineId: profile.lineId || walkInData.lineId || "",
+          phone: profile.phoneNumber || walkInData.phone || "",
+        });
+      }
+    } catch {
+      // ignore
+    }
   };
 
   const handleStartWalkIn = () => {
@@ -296,36 +313,55 @@ export function CustomerIdentificationSection({
 
       {/* MODE 2: EXISTING CUSTOMER SELECTED */}
       {mode === "EXISTING_SELECTED" && selectedUser && (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold text-sm">
-              {(selectedUser.firstName || selectedUser.username || "U").charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <p className="font-bold text-sm text-foreground truncate">
-                  {[selectedUser.firstName, selectedUser.lastName].filter(Boolean).join(" ") ||
-                    selectedUser.username}
-                </p>
-                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800 dark:text-emerald-300">
-                  Registered Account
-                </span>
+        <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold text-sm">
+                {(selectedUser.firstName || selectedUser.username || "U").charAt(0).toUpperCase()}
               </div>
-              <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                {selectedUser.email} {selectedUser.username ? `· @${selectedUser.username}` : ""}{" "}
-                · ID #{selectedUser.id}
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="font-bold text-sm text-foreground truncate">
+                    {[selectedUser.firstName, selectedUser.lastName].filter(Boolean).join(" ") ||
+                      selectedUser.username}
+                  </p>
+                  <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800 dark:text-emerald-300">
+                    Registered Account
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                  {selectedUser.email} {selectedUser.username ? `· @${selectedUser.username}` : ""}{" "}
+                  · ID #{selectedUser.id}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleResetToSearch}
+              className="h-7 text-xs border-border shrink-0"
+            >
+              Change
+            </Button>
+          </div>
+
+          {/* Quick LINE ID indicator / input for existing customer */}
+          <div className="pt-2 border-t border-emerald-500/20 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-[11px] text-foreground font-medium">
+              <span className="inline-block size-2 rounded-full bg-[#06C755]" />
+              <span>Customer LINE ID / Account:</span>
+            </div>
+            <div className="flex items-center gap-2 max-w-[240px] flex-1">
+              <Input
+                type="text"
+                placeholder="e.g. @somchai (for bot push)"
+                value={walkInData.lineId || ""}
+                onChange={(e) => onChangeWalkInData({ ...walkInData, lineId: e.target.value })}
+                className="h-7 text-[11px] bg-background"
+              />
             </div>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleResetToSearch}
-            className="h-7 text-xs border-border shrink-0"
-          >
-            Change
-          </Button>
         </div>
       )}
 
@@ -454,16 +490,34 @@ export function CustomerIdentificationSection({
             </div>
           </div>
 
-          {/* Phone Number */}
-          <div className="space-y-1">
-            <Label className="text-[11px] font-semibold text-muted-foreground">Phone Number (Optional)</Label>
-            <Input
-              type="tel"
-              placeholder="+66 81 234 5678"
-              value={walkInData.phone}
-              onChange={(e) => onChangeWalkInData({ ...walkInData, phone: e.target.value })}
-              className="h-8 text-xs bg-background"
-            />
+          {/* Phone Number & LINE ID */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label className="text-[11px] font-semibold text-muted-foreground">Phone Number (Optional)</Label>
+              <Input
+                type="tel"
+                placeholder="+66 81 234 5678"
+                value={walkInData.phone}
+                onChange={(e) => onChangeWalkInData({ ...walkInData, phone: e.target.value })}
+                className="h-8 text-xs bg-background"
+              />
+            </div>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <Label className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
+                  <span className="inline-block size-2 rounded-full bg-[#06C755]" />
+                  LINE ID / Account (Optional)
+                </Label>
+                <span className="text-[10px] text-muted-foreground">For Bot Push</span>
+              </div>
+              <Input
+                type="text"
+                placeholder="e.g. @somchai or LINE ID"
+                value={walkInData.lineId || ""}
+                onChange={(e) => onChangeWalkInData({ ...walkInData, lineId: e.target.value })}
+                className="h-8 text-xs bg-background"
+              />
+            </div>
           </div>
         </div>
       )}

@@ -60,6 +60,7 @@ import { UnitScheduleList } from "./UnitScheduleList";
 import { CustomDatePicker } from "./CustomDatePicker";
 import { CustomTimePicker } from "./CustomTimePicker";
 import type { LilyUserDto } from "../shared/types/lily-user.types";
+import { postLilyUsersPageable } from "../shared/api/lily-users-api";
 import { lilyMainClient } from "../shared/api/lily-main-client";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import {
@@ -258,6 +259,7 @@ export function CustomerBookingFormDialog({
     username: string;
     email: string;
     password?: string;
+    lineId?: string;
     amount: number;
     dueDate: string;
   } | null>(null);
@@ -273,31 +275,37 @@ export function CustomerBookingFormDialog({
   const [generatingTicket, setGeneratingTicket] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
-  const [sendingLine, setSendingLine] = useState(false);
   const [credentialsSentEmail, setCredentialsSentEmail] = useState(false);
   const [credentialsSentLine, setCredentialsSentLine] = useState(false);
-  const [customerAppBaseUrl, setCustomerAppBaseUrl] = useState<string>("http://192.168.23.141:7008");
+  const [customerAppBaseUrl, setCustomerAppBaseUrl] = useState<string>("https://ai-pms.laconic.co.th");
   const [targetOrgCode, setTargetOrgCode] = useState<string>("zenichub");
 
   const activeMagicLoginUrl = useMemo(() => {
-    const cleanBase = customerAppBaseUrl.replace(/\/+$/, "");
-    if (!magicTicket?.ticket) {
-      return `${cleanBase}/login`;
+    let targetUrl = magicTicket?.magicLoginUrl;
+    if (!targetUrl) {
+      const cleanBase = customerAppBaseUrl.replace(/\/+$/, "");
+      targetUrl = `${cleanBase}/login`;
     }
-    const params = new URLSearchParams();
-    params.set("ticket", magicTicket.ticket);
-    if (targetOrgCode) {
-      params.set("org", targetOrgCode);
-    }
-    if (issuedPaymentInfo?.username && issuedPaymentInfo?.password) {
+
+    if (magicTicket?.ticket) {
       try {
-        const payload = btoa(`${issuedPaymentInfo.username}:${issuedPaymentInfo.password}`);
-        params.set("magic", payload);
+        const u = new URL(targetUrl);
+        if (!u.searchParams.has("ticket")) {
+          u.searchParams.set("ticket", magicTicket.ticket);
+        }
+        if (targetOrgCode && !u.searchParams.has("org")) {
+          u.searchParams.set("org", targetOrgCode);
+        }
+        if (issuedPaymentInfo?.username && issuedPaymentInfo?.password && !u.searchParams.has("magic")) {
+          const payload = btoa(`${issuedPaymentInfo.username}:${issuedPaymentInfo.password}`);
+          u.searchParams.set("magic", payload);
+        }
+        return u.toString();
       } catch {
         // fallback
       }
     }
-    return `${cleanBase}/login?${params.toString()}`;
+    return targetUrl;
   }, [customerAppBaseUrl, targetOrgCode, magicTicket, issuedPaymentInfo]);
 
   // Customer Identification State (Matching Rent Flow)
@@ -310,6 +318,7 @@ export function CustomerBookingFormDialog({
     username: "",
     password: generateSecurePassword(),
     phone: "",
+    lineId: "",
   });
 
   // Derived Customer Information
@@ -368,6 +377,16 @@ export function CustomerBookingFormDialog({
         if (!active) return;
         setExistingSlots([]);
       });
+
+    void lilyMainClient
+      .get<{ customerAppUrl?: string }>("/auth/magic-login-config")
+      .then((res) => {
+        if (!active) return;
+        if (res.data?.customerAppUrl) {
+          setCustomerAppBaseUrl(res.data.customerAppUrl);
+        }
+      })
+      .catch(() => {});
 
     return () => {
       active = false;
@@ -906,23 +925,71 @@ export function CustomerBookingFormDialog({
   };
 
   const ensureCustomerUserId = async (): Promise<number> => {
+    let uid: number | undefined;
     if (selectedUser?.id) {
-      return Number(selectedUser.id);
+      uid = Number(selectedUser.id);
+    } else {
+      const email = walkInData.email.trim();
+      const rawName = walkInData.name.trim();
+      const nameParts = rawName.split(/\s+/);
+      const firstName = nameParts[0] || email.split("@")[0] || "Customer";
+      const lastName = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "-";
+      const username =
+        walkInData.username?.trim() ||
+        `${email.split("@")[0] || "cust"}_${Math.floor(100 + Math.random() * 900)}`;
+
+      // 1. Check if user with this email already exists in system
+      try {
+        const searchRes = await postLilyUsersPageable({
+          pageNumber: 1,
+          pageSize: 5,
+          filter: { email },
+        });
+        const match = searchRes.items.find(
+          (u) => u.email?.toLowerCase() === email.toLowerCase()
+        );
+        if (match?.id) {
+          uid = Number(match.id);
+        }
+      } catch (err) {
+        console.warn("Could not check existing user by email:", err);
+      }
+
+      // 2. If not found, provision customer user account
+      if (!uid) {
+        const userRes = await lilyMainClient.post("/users", {
+          email,
+          firstName,
+          lastName,
+          username,
+          password: walkInData.password || "TempPass123!",
+          roleName: "Customer",
+        });
+        const resData = userRes.data as { data?: { id?: number }; id?: number };
+        const newUserId = resData.data?.id ?? resData.id;
+        if (!newUserId) {
+          throw new Error("Failed to create customer user account for walk-in.");
+        }
+        uid = Number(newUserId);
+      }
     }
-    // Provision walk-in user account
-    const userRes = await lilyMainClient.post("/users", {
-      email: walkInData.email.trim(),
-      firstName: walkInData.name.trim(),
-      lastName: "",
-      username: walkInData.username?.trim() || walkInData.email.trim().split("@")[0],
-      password: walkInData.password || "TempPass123!",
-    });
-    const resData = userRes.data as { data?: { id?: number }; id?: number };
-    const newUserId = resData.data?.id ?? resData.id;
-    if (!newUserId) {
-      throw new Error("Failed to create customer user account for walk-in.");
+
+    // Save or update phone & LINE ID to user profile
+    if (walkInData.phone?.trim() || walkInData.lineId?.trim()) {
+      try {
+        const lid = walkInData.lineId?.trim() || "";
+        const isLineUserId = lid.startsWith("U") && lid.length === 33;
+        await lilyMainClient.put(`/user-profiles/by-user/${uid}`, {
+          phoneNumber: walkInData.phone?.trim() || undefined,
+          lineId: lid || undefined,
+          lineUserId: isLineUserId ? lid : undefined,
+        });
+      } catch (err) {
+        console.warn("Could not save user profile phone/lineId:", err);
+      }
     }
-    return Number(newUserId);
+
+    return uid;
   };
 
   const submitPropertyBooking = async (isDraft: boolean) => {
@@ -1024,6 +1091,7 @@ export function CustomerBookingFormDialog({
           username: customerUserIdentifier,
           email: customerMode === "WALK_IN" ? walkInData.email.trim() : (selectedUser?.email || ""),
           password: customerPassword,
+          lineId: walkInData.lineId?.trim() || "",
           amount: total,
           dueDate: startDate || todayIso,
         };
@@ -1072,6 +1140,14 @@ export function CustomerBookingFormDialog({
       });
       if (res.data) {
         setMagicTicket(res.data);
+        if (res.data.magicLoginUrl) {
+          try {
+            const u = new URL(res.data.magicLoginUrl);
+            setCustomerAppBaseUrl(u.origin);
+          } catch {
+            // ignore
+          }
+        }
       }
     } catch (e) {
       console.warn("Could not generate magic login ticket:", e);
@@ -1170,38 +1246,37 @@ export function CustomerBookingFormDialog({
     }
   };
 
-  const handleSendCredentialsLine = async () => {
-    if (!issuedPaymentInfo) return;
-    setSendingLine(true);
-    try {
-      const bId = issuedPaymentInfo.bookingId ?? 0;
-      try {
-        await lilyMainClient.post(`/property-bookings/${bId}/send-credentials`, {
-          channel: "LINE",
-          password: issuedPaymentInfo.password,
-          ticket: magicTicket?.ticket,
-        });
-      } catch (e) {
-        console.warn("LINE direct notification returned error, falling back to LINE share link:", e);
-      }
-
-      const magicUrl = activeMagicLoginUrl;
-      const msg = `🎉 Welcome to your reservation!\nCustomer Portal: ${magicUrl}\n\nLogin Details:\nUsername: ${issuedPaymentInfo.username}\nPassword: ${issuedPaymentInfo.password || "(Your registered password)"}\n\nTap link to auto-login.`;
-
-      window.open(`https://line.me/R/msg/text/?${encodeURIComponent(msg)}`, "_blank");
-      setCredentialsSentLine(true);
-      showToast.success({
-        title: "LINE Share Ready",
-        description: "Credentials shared via LINE.",
+  const handleOpenCustomerLineProfile = (rawLineId?: string) => {
+    if (!rawLineId) {
+      showToast.info({
+        title: "No LINE ID",
+        description: "Customer does not have a LINE ID recorded.",
       });
-    } catch (err) {
-      showToast.error({
-        title: "Failed to share via LINE",
-        description: extractApiErrorMessage(err),
-      });
-    } finally {
-      setSendingLine(false);
+      return;
     }
+    const cleanId = rawLineId.trim().replace(/^@/, "");
+    window.open(`https://line.me/ti/p/~${cleanId}`, "_blank");
+  };
+
+  const handleShareLineDirect = () => {
+    if (!issuedPaymentInfo) return;
+    const magicUrl = activeMagicLoginUrl;
+    const msg = `🎉 Welcome to your reservation!\nCustomer Portal: ${magicUrl}\n\nLogin Details:\nUsername: ${issuedPaymentInfo.username}\nPassword: ${issuedPaymentInfo.password || "(Your registered password)"}\n\nTap link to auto-login without password.`;
+
+    try {
+      if (navigator?.clipboard?.writeText) {
+        navigator.clipboard.writeText(msg).catch(() => {});
+      }
+    } catch {
+      // clipboard fallback
+    }
+
+    window.open(`https://line.me/R/msg/text/?${encodeURIComponent(msg)}`, "_blank");
+    setCredentialsSentLine(true);
+    showToast.success({
+      title: "LINE Share Ready! 📲",
+      description: "Direct message link opened in LINE. Details copied to clipboard.",
+    });
   };
 
   const handlePrintCustomerPass = () => {
@@ -1512,42 +1587,9 @@ export function CustomerBookingFormDialog({
               </div>
 
               <div className="shrink-0 flex items-center gap-2">
-                {step === 3 ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 px-3 text-xs font-semibold gap-1.5 cursor-pointer"
-                      onClick={handlePrintInvoice}
-                    >
-                      <Printer className="h-3.5 w-3.5 text-primary" />
-                      Print
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 px-3.5 text-xs font-semibold"
-                      onClick={handleSaveDraft}
-                    >
-                      Save draft
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={submitting}
-                      className="h-8 px-4 text-xs font-semibold bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0"
-                      onClick={handleFinalSubmit}
-                    >
-                      {submitting ? "Issuing..." : "Review & issue"}
-                    </Button>
-                  </>
-                ) : (
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
-                    Step {step} of 3
-                  </span>
-                )}
+                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
+                  Step {step} of 3
+                </span>
               </div>
             </div>
           </DialogHeader>
@@ -2217,48 +2259,7 @@ export function CustomerBookingFormDialog({
                     Customer can scan this QR code directly with their phone camera to open the Customer App login page and automatically sign in immediately.
                   </p>
 
-                  {/* App Host Switcher */}
-                  <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-                    <span className="text-[11px] text-muted-foreground font-medium mr-1">Target App:</span>
-                    <button
-                      type="button"
-                      onClick={() => setCustomerAppBaseUrl("http://192.168.23.141:7008")}
-                      className={cn(
-                        "px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer",
-                        customerAppBaseUrl.includes("192.168.23.141")
-                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                          : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
-                      )}
-                    >
-                      📱 Wi-Fi (192.168.23.141:7008)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCustomerAppBaseUrl("http://localhost:7008")}
-                      className={cn(
-                        "px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer",
-                        customerAppBaseUrl === "http://localhost:7008" || customerAppBaseUrl === "http://localhost:7007"
-                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                          : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
-                      )}
-                    >
-                      💻 Localhost (:7008)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCustomerAppBaseUrl("https://dev-ai-pms.laconic.co.th")}
-                      className={cn(
-                        "px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer",
-                        customerAppBaseUrl.includes("dev-ai-pms")
-                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                          : "bg-muted/40 text-muted-foreground border-border hover:bg-muted hover:text-foreground"
-                      )}
-                    >
-                      🌐 Remote (dev-ai-pms)
-                    </button>
-                  </div>
-
-                  <div className="flex justify-center py-1">
+                  <div className="flex justify-center py-2">
                     <div className="bg-white p-3.5 rounded-2xl border border-emerald-500/20 shadow-md inline-block">
                       {generatingTicket ? (
                         <div className="size-40 flex flex-col items-center justify-center text-xs text-muted-foreground gap-2">
@@ -2273,17 +2274,6 @@ export function CustomerBookingFormDialog({
                           level="M"
                         />
                       )}
-                    </div>
-                  </div>
-
-                  {/* Live Scanned URL Preview */}
-                  <div className="rounded-lg bg-muted/40 border border-border/70 p-2 text-left max-w-lg mx-auto">
-                    <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1">
-                      <span className="font-semibold uppercase tracking-wider">QR Code Destination Link</span>
-                      <span className="text-emerald-600 dark:text-emerald-400 font-medium">/login (auto-skip)</span>
-                    </div>
-                    <div className="text-[11px] font-mono text-foreground truncate select-all">
-                      {activeMagicLoginUrl}
                     </div>
                   </div>
 
@@ -2323,7 +2313,7 @@ export function CustomerBookingFormDialog({
                       </h4>
                     </div>
                     <span className="text-[10px] text-muted-foreground">
-                      For manual login at dev-ai-pms.laconic.co.th
+                      For manual login in Customer Portal
                     </span>
                   </div>
 
@@ -2415,6 +2405,50 @@ export function CustomerBookingFormDialog({
                         </div>
                       )}
                     </div>
+
+                    {/* LINE Account */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5 block">
+                          <span className="inline-block size-2 rounded-full bg-[#06C755]" />
+                          Customer LINE ID
+                        </span>
+                        <span className="font-semibold text-foreground truncate block mt-0.5">
+                          {issuedPaymentInfo?.lineId ? (
+                            <span className="text-[#06C755] font-mono text-xs">{issuedPaymentInfo.lineId}</span>
+                          ) : (
+                            <span className="text-muted-foreground italic font-sans font-normal text-[11px]">
+                              Not provided
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      {issuedPaymentInfo?.lineId && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-6 text-[10px] px-2 gap-1 text-[#06C755] border-[#06C755]/30 hover:bg-[#06C755]/10 cursor-pointer"
+                            onClick={() => handleOpenCustomerLineProfile(issuedPaymentInfo.lineId)}
+                            title="Open Customer Profile in LINE directly"
+                          >
+                            <ExternalLink className="size-3" />
+                            Open Profile
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-6 text-muted-foreground hover:text-foreground cursor-pointer"
+                            onClick={() => handleCopyText(issuedPaymentInfo.lineId || "", "LINE ID")}
+                            title="Copy LINE ID"
+                          >
+                            <Copy className="size-3" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -2464,31 +2498,25 @@ export function CustomerBookingFormDialog({
                       )}
                     </Button>
 
-                    {/* Send LINE Button */}
+                    {/* Share via LINE Button (Direct 1-Tap Share) */}
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={sendingLine}
                       className={cn(
-                        "h-10 text-xs font-semibold gap-1.5 border-border hover:bg-muted/80 cursor-pointer",
-                        credentialsSentLine ? "text-[#06C755] border-[#06C755]/40" : "text-foreground"
+                        "h-10 text-xs font-semibold gap-1.5 border-border hover:bg-muted/80 cursor-pointer text-[#06C755] hover:text-[#05A344] hover:border-[#06C755]/40",
+                        credentialsSentLine && "border-[#06C755]/50 bg-[#06C755]/5"
                       )}
-                      onClick={handleSendCredentialsLine}
+                      onClick={handleShareLineDirect}
                     >
-                      {sendingLine ? (
-                        <>
-                          <Loader2 className="size-4 animate-spin text-[#06C755]" />
-                          Sending...
-                        </>
-                      ) : credentialsSentLine ? (
+                      {credentialsSentLine ? (
                         <>
                           <Check className="size-4 text-[#06C755]" />
-                          LINE Sent ✓
+                          LINE Shared ✓
                         </>
                       ) : (
                         <>
-                          <MessageSquare className="size-4 text-[#06C755]" />
-                          Send via LINE
+                          <Share2 className="size-4 text-[#06C755]" />
+                          Share via LINE
                         </>
                       )}
                     </Button>
@@ -2546,6 +2574,8 @@ export function CustomerBookingFormDialog({
           </div>
         </DialogContent>
       </Dialog>
+
+
 
       {/* Full-Page Workspace Popup Editor Sheet (Matching RichTextWorkspaceSheet in Rent) */}
       <RichTextWorkspaceSheet
