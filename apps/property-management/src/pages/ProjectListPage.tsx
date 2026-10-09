@@ -45,7 +45,7 @@ import {
   ServerPagedTable,
   type Column,
 } from "@property-management/components/ServerPagedTable";
-import { StatusBadge } from "@property-management/components/StatusBadge";
+import { StatusBadge, formatStatusLabel } from "@property-management/components/StatusBadge";
 import { CitiesManageDialog } from "@property-management/features/cities/components/CitiesManageDialog";
 import { CityCreateDialog } from "@property-management/features/cities/components/CityCreateDialog";
 import { CountriesManageDialog } from "@property-management/features/countries/components/CountriesManageDialog";
@@ -176,7 +176,7 @@ export function ProjectListPage() {
     if (statusFilter) {
       out.push({
         id: "status",
-        label: `Status: ${statusFilter}`,
+        label: `Status: ${formatStatusLabel(statusFilter)}`,
         onRemove: () => setStatusFilter(""),
       });
     }
@@ -334,7 +334,7 @@ export function ProjectListPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          breadcrumbs={[{ label: "Properties", to: "/properties" }]}
+          breadcrumbs={[{ label: "Properties", to: "/home?module=property-management" }]}
           title="Properties"
         />
         <ErrorState
@@ -349,7 +349,7 @@ export function ProjectListPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        breadcrumbs={[{ label: "Properties", to: "/properties" }]}
+        breadcrumbs={[{ label: "Properties", to: "/home?module=property-management" }]}
         title="Properties"
         actions={
           <>
@@ -398,7 +398,7 @@ export function ProjectListPage() {
                 <SelectItem value="__all__">All statuses</SelectItem>
                 {STATUSES.map((s) => (
                   <SelectItem key={s} value={s}>
-                    {s}
+                    {formatStatusLabel(s)}
                   </SelectItem>
                 ))}
               </SelectContent>

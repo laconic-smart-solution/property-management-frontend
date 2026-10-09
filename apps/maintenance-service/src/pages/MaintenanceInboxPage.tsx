@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { usePagination } from "@repo/hooks";
-import { Button, cn, ErrorState, Skeleton } from "@repo/ui";
+import { Button, cn, ErrorState, Skeleton, TableSkeletonRows } from "@repo/ui";
 import { usePermissionAuthorization } from "@repo/admin-access";
 import { maintenanceTicketsQueryKeys } from "../context/MaintenanceTicketsContext";
 import type { MaintenanceTicket, MaintenanceTicketStatus } from "../shared/maintenance.types";
@@ -379,7 +379,32 @@ export function MaintenanceInboxPage() {
         </div>
       </div>
 
-      {listLoading ? (
+      {listLoading && viewMode === "table" ? (
+        <div className="overflow-hidden rounded-lg border border-border">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead className="border-b border-border bg-muted/40">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Title</th>
+                  <th className="px-3 py-2 font-medium">Unit / location</th>
+                  <th className="px-3 py-2 font-medium">Created by</th>
+                  <th className="px-3 py-2 font-medium">Submitted</th>
+                  <th className="px-3 py-2 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody aria-busy>
+                <TableSkeletonRows
+                  columnCount={5}
+                  rowCount={Math.min(Math.max(pageSize, 5), 10)}
+                  tdClassName="px-3 py-2"
+                />
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+
+      {listLoading && viewMode !== "table" ? (
         <div className="space-y-2">
           <Skeleton className="h-10 w-full rounded-lg" />
           <Skeleton className="h-48 w-full rounded-lg" />

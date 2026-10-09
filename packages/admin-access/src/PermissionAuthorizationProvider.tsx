@@ -11,6 +11,7 @@ import {
   ADMIN_ORGANIZATION_SELECTION_CHANGED,
   readSessionFromCookies,
 } from "@repo/auth-shared";
+import { useAuthStore } from "@repo/auth-ui";
 
 import { fetchEffectivePermissionCodes } from "./lily-me-permissions-client";
 
@@ -46,6 +47,10 @@ export function PermissionAuthorizationProvider({
   );
   const [error, setError] = useState<Error | null>(null);
   const [orgEpoch, setOrgEpoch] = useState(0);
+  // Re-resolve permissions after SPA login/logout (providers stay mounted across /login → /home).
+  const authRevision = useAuthStore(
+    (s) => `${s.isAuthenticated}:${s.user?.id ?? ""}:${s.user?.role ?? ""}`,
+  );
 
   useEffect(() => {
     const onOrgChanged = () => setOrgEpoch((e) => e + 1);
@@ -61,7 +66,15 @@ export function PermissionAuthorizationProvider({
     let cancelled = false;
 
     const session = readSessionFromCookies();
-    if (session?.user?.role === "admin") {
+    if (!session?.accessToken || !session.user) {
+      setIsFullAccess(false);
+      setPermissionsReady(true);
+      setPermissionCodes(new Set());
+      setError(null);
+      return undefined;
+    }
+
+    if (session.user.role === "admin") {
       setIsFullAccess(true);
       setPermissionsReady(true);
       setPermissionCodes(new Set());
@@ -91,7 +104,7 @@ export function PermissionAuthorizationProvider({
     return () => {
       cancelled = true;
     };
-  }, [orgEpoch]);
+  }, [orgEpoch, authRevision]);
 
   const hasPermission = useCallback(
     (code: string) => {

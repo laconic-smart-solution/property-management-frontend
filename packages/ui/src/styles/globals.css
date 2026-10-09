@@ -12,6 +12,12 @@
 @source "../../../../apps/communication-notification/src/**/*.{ts,tsx}";
 @source "../../../../apps/analytics-reporting/src/**/*.{ts,tsx}";
 @source "../../../../apps/maintenance-service/src/**/*.{ts,tsx}";
+@source "../../../../apps/service-offer/src/**/*.{ts,tsx}";
+@source "../../../../apps/contract-agreement/src/**/*.{ts,tsx}";
+@source "../../../../apps/rental-service/src/**/*.{ts,tsx}";
+@source "../../../../apps/role-and-permission/src/**/*.{ts,tsx}";
+@source "../../../../apps/workspace/src/**/*.{ts,tsx}";
+@source "../../../../packages/auth-ui/src/**/*.{ts,tsx}";
 @source "../../**/*.{ts,tsx}";
 
 @custom-variant dark (&:is(.dark *));
@@ -42,6 +48,10 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-status-good: var(--status-good);
+  --color-status-warning: var(--status-warning);
+  --color-status-serious: var(--status-serious);
+  --color-status-critical: var(--status-critical);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -86,6 +96,13 @@
   --chart-3: #6366f1;
   --chart-4: #f97316;
   --chart-5: #dc2626;
+  /* Status scale (fixed, never themed): good -> warning -> serious -> critical.
+     Same steps in light/dark. Warning/serious sit below 3:1 on light by design —
+     always pair with an icon + label, never color alone. */
+  --status-good: #0ca30c;
+  --status-warning: #fab219;
+  --status-serious: #ec835a;
+  --status-critical: #d03b3b;
   --sidebar: #1c1917;
   --sidebar-foreground: #a8a29e;
   --sidebar-primary: #e7ae59;
@@ -122,6 +139,10 @@
   --chart-3: #818cf8;
   --chart-4: #fb923c;
   --chart-5: #f87171;
+  --status-good: #0ca30c;
+  --status-warning: #fab219;
+  --status-serious: #ec835a;
+  --status-critical: #d03b3b;
   --sidebar: #0c0a09;
   --sidebar-foreground: #a8a29e;
   --sidebar-primary: #e7ae59;
@@ -139,4 +160,13 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
+}
+
+/* Guaranteed dim + blur behind dialogs/drawers (Tailwind utilities alone can miss). */
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"],
+[data-slot="drawer-overlay"] {
+  background-color: rgb(28 25 23 / 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }

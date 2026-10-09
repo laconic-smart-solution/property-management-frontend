@@ -6,6 +6,8 @@ export interface AuthUser {
   email: string;
   name: string;
   role: AuthRole;
+  roleId?: number;
+  roleName?: string;
   /** Optional profile URL from IdP / `/auth/me`. */
   avatarUrl?: string | null;
   phoneNumber?: string | null;

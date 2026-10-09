@@ -192,8 +192,8 @@ function mapSpace(
     listedBookHourlyThb,
     listedRentMonthlyThb,
     minimumReservationTimeHours,
-    availableFromTime: unit.availableFromTime ?? "09:00:00",
-    availableToTime: unit.availableToTime ?? "18:00:00",
+    availableFromTime: unit.availableFromTime ?? "08:00:00",
+    availableToTime: unit.availableToTime ?? "22:00:00",
     needApproval: unit.needApproval ?? false,
     virtualOffice: isVirtualOffice || undefined,
     virtualOfficeMaxSlots:

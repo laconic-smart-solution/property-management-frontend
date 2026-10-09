@@ -42,6 +42,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useWatch } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
+import { cn } from "@contract-agreement/lib/cn";
 import { ContractHoldingDepositBanner } from "@contract-agreement/features/contracts/ContractHoldingDepositBanner";
 import { ContractSelectedUnitPanel } from "@contract-agreement/features/contracts/ContractSelectedUnitPanel";
 import { LilyUserCombobox } from "@contract-agreement/features/contracts/LilyUserCombobox";
@@ -67,6 +68,7 @@ const STEP1_FIELD_NAMES: (keyof ServiceContractBaseFormValues)[] = [
   "contractTermMonths",
   "contractEndDate",
   "invoiceDueDayOfMonth",
+  "billingDayOfMonth",
   "cancellationNoticePeriod",
   "agreedPaymentAmountThb",
   "securityDepositThb",
@@ -94,7 +96,10 @@ function toCreateContractBody(
     contractEndDate: v.contractEndDate,
     contractTermMonths: v.contractTermMonths,
     ...(v.billingCycle !== "CUSTOM"
-      ? { invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth) }
+      ? {
+          invoiceDueDayOfMonth: Number(v.invoiceDueDayOfMonth),
+          billingDayOfMonth: Number(v.billingDayOfMonth),
+        }
       : {}),
     renew: v.renew,
     billingCycle: v.billingCycle,
@@ -167,7 +172,17 @@ function parsePositiveIntParam(raw: string | null): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-export function ContractCreatePage() {
+export type ContractCreatePageProps = {
+  embedded?: boolean;
+  onCancel?: () => void;
+  onSuccess?: (createdId?: number) => void;
+};
+
+export function ContractCreatePage({
+  embedded = false,
+  onCancel,
+  onSuccess,
+}: ContractCreatePageProps = {}) {
   const navigate = useNavigate();
   const { hasSomePermission, isLoading: permsLoading } = usePermissionAuthorization();
   const canReadHoldingDeposit =
@@ -224,6 +239,7 @@ export function ContractCreatePage() {
       contractTermMonths: 12,
       contractEndDate: "",
       invoiceDueDayOfMonth: 1,
+      billingDayOfMonth: 1,
       renew: true,
       billingCycle: "MONTHLY",
       cancellationNoticePeriod: 30,
@@ -520,11 +536,19 @@ export function ContractCreatePage() {
         const tmplForSubmission =
           typeof aid === "number" && aid > 0 && frmQ.data?.id === aid ? frmQ.data : null;
         const additionalFormValues = collectAdditionalFormValues(tmplForSubmission, values);
-        await createMut.mutateAsync(
+        const created = await createMut.mutateAsync(
           toCreateContractBody(values, submittedByUserId, additionalFormValues),
         );
         showToast.success({ title: "Contract created" });
-        navigate("/contracts", { replace: true });
+        if (embedded) {
+          onSuccess?.(
+            created && typeof created === "object" && "id" in created
+              ? Number((created as { id: number }).id)
+              : undefined,
+          );
+        } else {
+          navigate("/contracts", { replace: true });
+        }
       } catch (e) {
         showToast.error({
           title: "Could not create contract",
@@ -542,19 +566,21 @@ export function ContractCreatePage() {
   );
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
-      <PageHeader
-        breadcrumbs={[
-          { label: "Contracts & agreements", to: "/contracts" },
-          { label: "New contract" },
-        ]}
-        title="New contract"
-        description={
-          holdingDepositFromPreset
-            ? "Customer and unit are prefilled from the holding deposit agreement. Review terms, then continue."
-            : "Create a Lily service contract in two steps: core terms first, then any template answers."
-        }
-      />
+    <div className={cn("mx-auto max-w-3xl space-y-6", embedded ? "p-0" : "p-4 sm:p-6")}>
+      {!embedded ? (
+        <PageHeader
+          breadcrumbs={[
+            { label: "Contracts & agreements", to: "/contracts" },
+            { label: "New contract" },
+          ]}
+          title="New contract"
+          description={
+            holdingDepositFromPreset
+              ? "Customer and unit are prefilled from the holding deposit agreement. Review terms, then continue."
+              : "Create a Lily service contract in two steps: core terms first, then any template answers."
+          }
+        />
+      ) : null}
 
       <nav
         className="border-border bg-card rounded-xl border p-4 shadow-sm"
@@ -698,17 +724,30 @@ export function ContractCreatePage() {
 
             <ContractTermDateFields form={form} />
             {billingCycleWatch !== "CUSTOM" ? (
-              <FormTextInput
-                form={form}
-                name="invoiceDueDayOfMonth"
-                label="Payment due day (of month)"
-                type="number"
-                inputMode="numeric"
-                required
-                min={1}
-                max={31}
-                placeholder="e.g. 15"
-              />
+              <>
+                <FormTextInput
+                  form={form}
+                  name="invoiceDueDayOfMonth"
+                  label="Payment due day (of month)"
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min={1}
+                  max={28}
+                  placeholder="e.g. 15"
+                />
+                <FormTextInput
+                  form={form}
+                  name="billingDayOfMonth"
+                  label="Billing day (of month)"
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min={1}
+                  max={31}
+                  placeholder="e.g. 1"
+                />
+              </>
             ) : (
               <p className="text-muted-foreground text-sm sm:col-span-2">
                 Custom billing uses payment milestones instead of a fixed day of the month.
@@ -953,13 +992,21 @@ export function ContractCreatePage() {
                     <ArrowLeft className="size-4" aria-hidden />
                     Back
                   </Button>
-                  <Button type="button" variant="ghost" asChild>
-                    <Link to="/contracts">Cancel</Link>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => (embedded ? onCancel?.() : navigate("/contracts"))}
+                  >
+                    Cancel
                   </Button>
                 </>
               ) : (
-                <Button type="button" variant="outline" asChild>
-                  <Link to="/contracts">Cancel</Link>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => (embedded ? onCancel?.() : navigate("/contracts"))}
+                >
+                  Cancel
                 </Button>
               )}
             </div>

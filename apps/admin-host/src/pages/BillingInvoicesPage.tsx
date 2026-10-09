@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getSessionUserNumericId } from "@/shared/auth/session-user-id";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
   getReceiptByInvoiceId,
-  postGenerateReceipt,
   receiptDetailNumericId,
-  RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE,
-  RECEIPT_GENERATE_FIXED_FOOTER_LABEL,
 } from "@/shared/api/lily-receipt-api";
 import {
   postTaxInvoiceSummary,
@@ -17,6 +13,7 @@ import {
   TAX_INVOICE_STATUS_DESCRIPTIONS,
   TAX_INVOICE_STATUS_OPTIONS,
   patchTaxInvoiceStatus,
+  deleteAutoPrefixedTaxInvoices,
   postTaxInvoicesPageable,
 } from "@/shared/api/lily-tax-invoice-api";
 import {
@@ -34,6 +31,7 @@ import {
 } from "@/pages/billing/tax-invoice-document-kind";
 import {
   Button,
+  ConfirmAlertModal,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -48,27 +46,35 @@ import {
   RadioGroup,
   RadioGroupItem,
   Input,
-  Skeleton,
   showToast,
-  todayDmyString,
+  TableSkeletonRows,
   cn,
 } from "@repo/ui";
 import {
+  CreditCard,
   Eye,
   FilePlus2,
   FileText,
+  History,
   MoreVertical,
   Pencil,
   Plus,
   RefreshCw,
   Stamp,
+  Trash2,
 } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { TaxInvoicePayDialog } from "@/pages/billing/TaxInvoicePayDialog";
+import { TaxInvoiceTransactionsDialog } from "@/pages/billing/TaxInvoiceTransactionsDialog";
+import { ContractDetailDialog } from "@repo/contract-agreement";
 
 function statusBadgeClass(status: string | null | undefined) {
   const s = status ?? "";
   if (s === "PAID" || s === "ISSUED") {
     return "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200";
+  }
+  if (s === "RECORDED") {
+    return "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200";
   }
   if (s === "CANCELLED" || s === "FAILED" || s === "REFUNDED") {
     return "bg-rose-50 text-rose-700 ring-1 ring-rose-200";
@@ -127,32 +133,6 @@ function dueStateBadgeClass(dueState: string | null | undefined) {
   return "bg-slate-50 text-slate-500 ring-1 ring-slate-200";
 }
 
-const DMY_RE = /^\d{2}\/\d{2}\/\d{4}$/;
-
-/** Parse Lily / API `detail.documentDate` or ISO date into DD/MM/YYYY. */
-function normalizeDetailDateToDmy(
-  raw: string | null | undefined,
-): string | null {
-  if (!raw?.trim()) return null;
-  const t = raw.trim();
-  if (DMY_RE.test(t)) return t;
-  const isoM = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
-  if (isoM) {
-    const [, y, mo, d] = isoM;
-    return `${d}/${mo}/${y}`;
-  }
-  const d = new Date(t);
-  if (Number.isNaN(d.getTime())) return null;
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
-}
-
-function taxInvoiceListDocumentDateToDmy(
-  iso: string | null | undefined,
-): string | null {
-  if (!iso?.trim()) return null;
-  return normalizeDetailDateToDmy(iso);
-}
-
 function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
   const entityType = row.entityType;
   const entityId = row.entityId ?? null;
@@ -161,6 +141,11 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
   if (entityType === "CUSTOMER_BOOKING") {
     const id = entityId ?? bookingId;
     return id != null && id > 0 ? `/bookings/customer-bookings/${id}` : null;
+  }
+  if (entityType === "RENTAL_CONTRACT") {
+    return entityId != null && entityId > 0
+      ? `/rental-service/${entityId}`
+      : null;
   }
   if (entityType === "SERVICE_OFFER") {
     return entityId != null && entityId > 0
@@ -183,11 +168,18 @@ export function BillingInvoicesPage() {
   const [pageSize] = useState(20);
   const [totalPages, setTotalPages] = useState(1);
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [selectedContractId, setSelectedContractId] = useState<number | null>(
+    null,
+  );
   const [statusModalRow, setStatusModalRow] =
     useState<TaxInvoiceListItem | null>(null);
   const [statusModalValue, setStatusModalValue] =
     useState<TaxInvoiceStatusValue>("PENDING");
   const [approveRow, setApproveRow] = useState<TaxInvoiceListItem | null>(null);
+  const [paymentTargetRow, setPaymentTargetRow] =
+    useState<TaxInvoiceListItem | null>(null);
+  const [transactionHistoryRow, setTransactionHistoryRow] =
+    useState<TaxInvoiceListItem | null>(null);
   const [sourceFilter, setSourceFilter] = useState<
     "all" | TaxInvoiceEntityType
   >("all");
@@ -197,52 +189,45 @@ export function BillingInvoicesPage() {
   const [dueQuickFilter, setDueQuickFilter] = useState<"DUE_SOON" | "OVERDUE" | null>(
     null,
   );
-  const [recurringQuickFilter, setRecurringQuickFilter] = useState(false);
-  const [taxInvoiceNumberQuery, setTaxInvoiceNumberQuery] = useState("");
-  const [debouncedTaxInvoiceNumberQuery, setDebouncedTaxInvoiceNumberQuery] =
-    useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
+  const [dueDateFrom, setDueDateFrom] = useState("");
+  const [dueDateTo, setDueDateTo] = useState("");
   /** Lily receipt id per tax invoice id (`null` = none). Filled after `/receipts/by-invoice/{id}` checks. */
   const [receiptIdByInvoiceId, setReceiptIdByInvoiceId] = useState<
     Record<number, number | null>
   >({});
-  const [generateReceiptRow, setGenerateReceiptRow] =
-    useState<TaxInvoiceListItem | null>(null);
-  const [generateReceiptPrefillLoading, setGenerateReceiptPrefillLoading] =
-    useState(false);
-  const [generateReceiptDocumentDate, setGenerateReceiptDocumentDate] =
-    useState("");
-  const [generateReceiptDocumentTitle, setGenerateReceiptDocumentTitle] =
-    useState("");
-  const [generateReceiptFooterLabel, setGenerateReceiptFooterLabel] =
-    useState("");
-
-  const closeGenerateReceiptDialog = useCallback(() => {
-    setGenerateReceiptRow(null);
-    setGenerateReceiptDocumentDate("");
-    setGenerateReceiptDocumentTitle("");
-    setGenerateReceiptFooterLabel("");
-  }, []);
+  const [deleteAutoOpen, setDeleteAutoOpen] = useState(false);
+  const [deleteAutoPending, setDeleteAutoPending] = useState(false);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
-      setDebouncedTaxInvoiceNumberQuery(taxInvoiceNumberQuery.trim());
+      setDebouncedSearchQuery(searchQuery.trim());
     }, 350);
     return () => window.clearTimeout(t);
-  }, [taxInvoiceNumberQuery]);
+  }, [searchQuery]);
 
   const listScopeFilter = useMemo(() => {
     const f: {
       entityType?: TaxInvoiceEntityType;
-      taxInvoiceNumber?: string;
+      search?: string;
+      dueDateFrom?: string;
+      dueDateTo?: string;
     } = {};
     if (sourceFilter !== "all") {
       f.entityType = sourceFilter;
     }
-    if (debouncedTaxInvoiceNumberQuery) {
-      f.taxInvoiceNumber = debouncedTaxInvoiceNumberQuery;
+    if (debouncedSearchQuery) {
+      f.search = debouncedSearchQuery;
+    }
+    if (dueDateFrom) {
+      f.dueDateFrom = dueDateFrom;
+    }
+    if (dueDateTo) {
+      f.dueDateTo = dueDateTo;
     }
     return f;
-  }, [sourceFilter, debouncedTaxInvoiceNumberQuery]);
+  }, [sourceFilter, debouncedSearchQuery, dueDateFrom, dueDateTo]);
 
   const loadInvoices = useCallback(
     async (opts: { silent?: boolean } = {}) => {
@@ -261,7 +246,6 @@ export function BillingInvoicesPage() {
             ...listScopeFilter,
             ...(statusFilter !== "all" ? { status: statusFilter } : {}),
             ...(dueQuickFilter ? { dueState: dueQuickFilter } : {}),
-            ...(recurringQuickFilter ? { recurringOnly: true } : {}),
           },
         }),
         postTaxInvoiceSummary({ filter: listScopeFilter }),
@@ -279,7 +263,6 @@ export function BillingInvoicesPage() {
       listScopeFilter,
       statusFilter,
       dueQuickFilter,
-      recurringQuickFilter,
     ],
   );
 
@@ -305,9 +288,10 @@ export function BillingInvoicesPage() {
   }, [
     sourceFilter,
     statusFilter,
-    debouncedTaxInvoiceNumberQuery,
+    debouncedSearchQuery,
+    dueDateFrom,
+    dueDateTo,
     dueQuickFilter,
-    recurringQuickFilter,
   ]);
 
   useEffect(() => {
@@ -338,125 +322,6 @@ export function BillingInvoicesPage() {
       cancelled = true;
     };
   }, [rows]);
-
-  const openGenerateReceiptDialog = useCallback(
-    async (row: TaxInvoiceListItem) => {
-      setGenerateReceiptRow(row);
-      setGenerateReceiptPrefillLoading(true);
-      try {
-        const existing = await getReceiptByInvoiceId(row.id);
-        const fromDetail = normalizeDetailDateToDmy(
-          existing?.detail?.documentDate,
-        );
-        const fromList = taxInvoiceListDocumentDateToDmy(row.documentDate);
-        setGenerateReceiptDocumentDate(
-          fromDetail ?? fromList ?? todayDmyString(),
-        );
-        const existingTitle = existing?.detail?.documentTitle?.trim();
-        const existingFooter = existing?.detail?.footerDocumentLabel?.trim();
-        setGenerateReceiptDocumentTitle(
-          existingTitle && existingTitle.length > 0
-            ? existingTitle
-            : RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE,
-        );
-        setGenerateReceiptFooterLabel(
-          existingFooter && existingFooter.length > 0
-            ? existingFooter
-            : RECEIPT_GENERATE_FIXED_FOOTER_LABEL,
-        );
-      } catch (e: unknown) {
-        showToast.error({
-          title: "Could not load receipt defaults",
-          description: axiosErrorMessage(e, "Using invoice date on the form."),
-        });
-        setGenerateReceiptDocumentDate(
-          taxInvoiceListDocumentDateToDmy(row.documentDate) ?? todayDmyString(),
-        );
-        setGenerateReceiptDocumentTitle(RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE);
-        setGenerateReceiptFooterLabel(RECEIPT_GENERATE_FIXED_FOOTER_LABEL);
-      } finally {
-        setGenerateReceiptPrefillLoading(false);
-      }
-    },
-    [],
-  );
-
-  const submitGenerateReceiptFromDialog = useCallback(async () => {
-    if (!generateReceiptRow) return;
-    const receiveByUserId = getSessionUserNumericId();
-    if (receiveByUserId == null) {
-      showToast.error({
-        title: "Missing user id",
-        description:
-          "Sign in again so your Lily user id is available for “received by”.",
-      });
-      return;
-    }
-    const dmy = generateReceiptDocumentDate.trim();
-    if (!DMY_RE.test(dmy)) {
-      showToast.error({
-        title: "Invalid document date",
-        description: "Use DD/MM/YYYY.",
-      });
-      return;
-    }
-    const docTitle = generateReceiptDocumentTitle.trim();
-    const footerLbl = generateReceiptFooterLabel.trim();
-    if (!docTitle) {
-      showToast.error({
-        title: "Document title required",
-        description: "Enter a document title for the receipt.",
-      });
-      return;
-    }
-    if (!footerLbl) {
-      showToast.error({
-        title: "Footer label required",
-        description: "Enter a footer document label for the receipt.",
-      });
-      return;
-    }
-    setSavingId(generateReceiptRow.id);
-    try {
-      const created = await postGenerateReceipt({
-        invoiceId: generateReceiptRow.id,
-        approveByUserId: receiveByUserId,
-        approvedDate: new Date().toISOString(),
-        detail: {
-          documentTitle: docTitle,
-          documentDate: dmy,
-          footerDocumentLabel: footerLbl,
-        },
-      });
-      const rid = receiptDetailNumericId(created);
-      if (rid != null) {
-        setReceiptIdByInvoiceId((prev) => ({
-          ...prev,
-          [generateReceiptRow.id]: rid,
-        }));
-      }
-      showToast.success({
-        title: "Receipt generated",
-        description: `${generateReceiptRow.taxInvoiceNumber ?? `#${generateReceiptRow.id}`} — recorded as received by you.`,
-      });
-      closeGenerateReceiptDialog();
-      await loadInvoices({ silent: true });
-    } catch (e: unknown) {
-      showToast.error({
-        title: "Could not generate receipt",
-        description: axiosErrorMessage(e, "Unknown error"),
-      });
-    } finally {
-      setSavingId(null);
-    }
-  }, [
-    closeGenerateReceiptDialog,
-    generateReceiptDocumentDate,
-    generateReceiptDocumentTitle,
-    generateReceiptFooterLabel,
-    generateReceiptRow,
-    loadInvoices,
-  ]);
 
   async function saveStatus(
     row: TaxInvoiceListItem,
@@ -529,10 +394,30 @@ export function BillingInvoicesPage() {
   const content = useMemo(() => {
     if (loading) {
       return (
-        <div className="space-y-2">
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-muted-foreground">
+                <th className="px-3 py-2">Invoice #</th>
+                <th className="px-3 py-2">Customer</th>
+                <th className="px-3 py-2">Amount</th>
+                <th className="px-3 py-2">Source</th>
+                <th className="px-3 py-2">Linked entity</th>
+                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Billing date</th>
+                <th className="px-3 py-2">Issued date</th>
+                <th className="px-3 py-2">Due</th>
+                <th className="px-3 py-2 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody aria-busy>
+              <TableSkeletonRows
+                columnCount={10}
+                rowCount={8}
+                tdClassName="px-3 py-2"
+              />
+            </tbody>
+          </table>
         </div>
       );
     }
@@ -550,12 +435,13 @@ export function BillingInvoicesPage() {
           <thead>
             <tr className="border-b text-left text-muted-foreground">
               <th className="px-3 py-2">Invoice #</th>
-              <th className="px-3 py-2">Date</th>
               <th className="px-3 py-2">Customer</th>
               <th className="px-3 py-2">Amount</th>
               <th className="px-3 py-2">Source</th>
               <th className="px-3 py-2">Linked entity</th>
               <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Billing date</th>
+              <th className="px-3 py-2">Issued date</th>
               <th className="px-3 py-2">Due</th>
               <th className="px-3 py-2 text-right">Actions</th>
             </tr>
@@ -581,9 +467,6 @@ export function BillingInvoicesPage() {
                 <td className="px-3 py-2 font-medium">
                   {row.taxInvoiceNumber?.trim() || "—"}
                 </td>
-                <td className="px-3 py-2">
-                  {formatDocumentDate(row.documentDate)}
-                </td>
                 <td
                   className="max-w-[200px] truncate px-3 py-2"
                   title={row.customerName ?? ""}
@@ -596,13 +479,30 @@ export function BillingInvoicesPage() {
                 <td className="px-3 py-2">
                   {row.entityType != null &&
                   isTaxInvoiceEntityType(row.entityType) ? (
-                    <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${taxInvoiceEntityBadgeClass(
-                        row.entityType,
-                      )}`}
-                    >
-                      {TAX_INVOICE_ENTITY_TYPE_LABEL[row.entityType]}
-                    </span>
+                    row.entityType === "SERVICE_CONTRACT" &&
+                    row.entityId != null &&
+                    row.entityId > 0 ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedContractId(row.entityId!);
+                        }}
+                        className={`inline-flex cursor-pointer rounded-full px-2 py-0.5 text-xs font-semibold transition-opacity hover:opacity-80 ${taxInvoiceEntityBadgeClass(
+                          row.entityType,
+                        )}`}
+                      >
+                        {TAX_INVOICE_ENTITY_TYPE_LABEL[row.entityType]}
+                      </button>
+                    ) : (
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${taxInvoiceEntityBadgeClass(
+                          row.entityType,
+                        )}`}
+                      >
+                        {TAX_INVOICE_ENTITY_TYPE_LABEL[row.entityType]}
+                      </span>
+                    )
                   ) : row.bookingId != null ? (
                     <span
                       className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${taxInvoiceEntityBadgeClass(
@@ -626,30 +526,61 @@ export function BillingInvoicesPage() {
                     },
                   )}
                 >
-                  {resolveLinkedEntityTo(row) ? (
-                    <Link
-                      to={resolveLinkedEntityTo(row)!}
-                      className="font-medium text-primary hover:underline"
-                    >
-                      {formatTaxInvoiceEntitySummary(
-                        row.entityType,
-                        row.entityId ?? null,
-                        {
-                          bookingId: row.bookingId,
-                          linkedBookingReference: row.linkedBookingReference,
-                        },
-                      )}
-                    </Link>
-                  ) : (
-                    formatTaxInvoiceEntitySummary(
+                  {(() => {
+                    if (
+                      row.entityType === "SERVICE_CONTRACT" &&
+                      row.entityId != null &&
+                      row.entityId > 0
+                    ) {
+                      return (
+                        <button
+                          type="button"
+                          className="max-w-full truncate text-left font-medium text-primary hover:underline cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedContractId(row.entityId!);
+                          }}
+                        >
+                          {formatTaxInvoiceEntitySummary(
+                            row.entityType,
+                            row.entityId,
+                            {
+                              bookingId: row.bookingId,
+                              linkedBookingReference:
+                                row.linkedBookingReference,
+                            },
+                          )}
+                        </button>
+                      );
+                    }
+                    const targetLink = resolveLinkedEntityTo(row);
+                    if (targetLink) {
+                      return (
+                        <Link
+                          to={targetLink}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {formatTaxInvoiceEntitySummary(
+                            row.entityType,
+                            row.entityId ?? null,
+                            {
+                              bookingId: row.bookingId,
+                              linkedBookingReference:
+                                row.linkedBookingReference,
+                            },
+                          )}
+                        </Link>
+                      );
+                    }
+                    return formatTaxInvoiceEntitySummary(
                       row.entityType,
                       row.entityId ?? null,
                       {
                         bookingId: row.bookingId,
                         linkedBookingReference: row.linkedBookingReference,
                       },
-                    )
-                  )}
+                    );
+                  })()}
                 </td>
                 <td className="px-3 py-2">
                   <span
@@ -659,6 +590,12 @@ export function BillingInvoicesPage() {
                   >
                     {row.status || "—"}
                   </span>
+                </td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatDocumentDate(row.billingDate ?? row.documentDate)}
+                </td>
+                <td className="px-3 py-2 tabular-nums">
+                  {formatDocumentDate(row.documentDate)}
                 </td>
                 <td className="px-3 py-2">
                   <div className="flex flex-col gap-1">
@@ -706,19 +643,31 @@ export function BillingInvoicesPage() {
                           (row.status ?? "").toUpperCase() === "PENDING";
                         if (genRid != null && genRid > 0) {
                           return (
-                            <DropdownMenuItem asChild>
-                              <Link to={`/billing/generated-receipt/${genRid}`}>
-                                <FileText className="size-4" />
-                                View generated receipt
-                              </Link>
-                            </DropdownMenuItem>
+                            <>
+                              <DropdownMenuItem asChild>
+                                <Link to={`/billing/generated-receipt/${genRid}`}>
+                                  <FileText className="size-4" />
+                                  View generated receipt
+                                </Link>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem asChild>
+                                <Link
+                                  to={`/billing/receipt/new?receiptId=${genRid}`}
+                                >
+                                  <Pencil className="size-4" />
+                                  Edit receipt
+                                </Link>
+                              </DropdownMenuItem>
+                            </>
                           );
                         }
                         if (Object.hasOwn(receiptIdByInvoiceId, row.id)) {
                           return (
                             <DropdownMenuItem
                               onSelect={() =>
-                                void openGenerateReceiptDialog(row)
+                                navigate(
+                                  `/billing/receipt/new?fromInvoiceId=${row.id}`,
+                                )
                               }
                               disabled={savingId === row.id || isPendingInvoice}
                             >
@@ -752,6 +701,22 @@ export function BillingInvoicesPage() {
                           Approve receipt
                         </DropdownMenuItem>
                       ) : null}
+                      {(row.status ?? "").toUpperCase() !== "PAID" ? (
+                        <DropdownMenuItem
+                          onSelect={() => setPaymentTargetRow(row)}
+                          disabled={savingId === row.id}
+                        >
+                          <CreditCard className="size-4 text-emerald-600 dark:text-emerald-400" />
+                          Pay
+                        </DropdownMenuItem>
+                      ) : null}
+                      <DropdownMenuItem
+                        onSelect={() => setTransactionHistoryRow(row)}
+                        disabled={savingId === row.id}
+                      >
+                        <History className="size-4 text-indigo-600 dark:text-indigo-400" />
+                        View transaction history
+                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => openStatusModal(row)}>
                         <RefreshCw className="size-4" />
                         Change status
@@ -768,7 +733,7 @@ export function BillingInvoicesPage() {
   }, [
     error,
     loading,
-    openGenerateReceiptDialog,
+    navigate,
     receiptIdByInvoiceId,
     rows,
     savingId,
@@ -781,12 +746,24 @@ export function BillingInvoicesPage() {
         title="Tax invoices"
         description="Tax invoices linked to a customer booking, service offer, or maintenance request (entityType + entityId)."
         actions={
-          <Button size="sm" className="gap-1.5" asChild>
-            <Link to="/billing/tax-invoice/new">
-              <Plus className="size-3.5" aria-hidden />
-              Create invoice
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10"
+              onClick={() => setDeleteAutoOpen(true)}
+            >
+              <Trash2 className="size-3.5" aria-hidden />
+              Delete AUTO invoices
+            </Button>
+            <Button size="sm" className="gap-1.5" asChild>
+              <Link to="/billing/tax-invoice/new">
+                <Plus className="size-3.5" aria-hidden />
+                Create invoice
+              </Link>
+            </Button>
+          </div>
         }
       />
       <div className="space-y-4">
@@ -795,14 +772,11 @@ export function BillingInvoicesPage() {
             type="button"
             className={cn(
               invoiceSummaryCardCls(
-                statusFilter === "PENDING" &&
-                  !dueQuickFilter &&
-                  !recurringQuickFilter,
+                statusFilter === "PENDING" && !dueQuickFilter,
               ),
               "border-orange-200 bg-orange-50/50",
             )}
             onClick={() => {
-              setRecurringQuickFilter(false);
               setDueQuickFilter(null);
               setStatusFilter("PENDING");
             }}
@@ -819,14 +793,11 @@ export function BillingInvoicesPage() {
             type="button"
             className={cn(
               invoiceSummaryCardCls(
-                statusFilter === "PAID" &&
-                  !dueQuickFilter &&
-                  !recurringQuickFilter,
+                statusFilter === "PAID" && !dueQuickFilter,
               ),
               "border-emerald-200 bg-emerald-50/50",
             )}
             onClick={() => {
-              setRecurringQuickFilter(false);
               setDueQuickFilter(null);
               setStatusFilter("PAID");
             }}
@@ -847,7 +818,6 @@ export function BillingInvoicesPage() {
               "border-amber-200 bg-amber-50/50",
             )}
             onClick={() => {
-              setRecurringQuickFilter(false);
               setStatusFilter("all");
               setDueQuickFilter("DUE_SOON");
             }}
@@ -867,7 +837,6 @@ export function BillingInvoicesPage() {
               "border-rose-200 bg-rose-50/50",
             )}
             onClick={() => {
-              setRecurringQuickFilter(false);
               setStatusFilter("all");
               setDueQuickFilter("OVERDUE");
             }}
@@ -878,26 +847,6 @@ export function BillingInvoicesPage() {
             </div>
             <p className="mt-1 text-2xl font-semibold text-rose-900">
               {summary?.overdue ?? 0}
-            </p>
-          </button>
-          <button
-            type="button"
-            className={cn(
-              invoiceSummaryCardCls(recurringQuickFilter),
-              "border-indigo-200 bg-indigo-50/50",
-            )}
-            onClick={() => {
-              setDueQuickFilter(null);
-              setStatusFilter("all");
-              setRecurringQuickFilter(true);
-            }}
-          >
-            <div className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-indigo-500" />
-              <p className="text-xs font-medium text-indigo-700">Recurring</p>
-            </div>
-            <p className="mt-1 text-2xl font-semibold text-indigo-900">
-              {summary?.recurringCount ?? 0}
             </p>
           </button>
           <Link
@@ -915,13 +864,55 @@ export function BillingInvoicesPage() {
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Input
-          className="h-9 w-full max-w-[520px] min-w-[320px]"
-          placeholder="Search invoice #..."
-          value={taxInvoiceNumberQuery}
-          onChange={(e) => setTaxInvoiceNumberQuery(e.target.value)}
-          aria-label="Search by tax invoice number"
-        />
+        <div className="flex w-full max-w-[720px] min-w-[320px] flex-wrap items-center gap-2">
+          <Input
+            className="h-9 min-w-[220px] flex-1"
+            placeholder="Search invoice # or customer..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search by tax invoice number or customer name"
+          />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-sm text-muted-foreground whitespace-nowrap">
+              Due:
+            </span>
+            <Input
+              type="date"
+              className="h-9 w-[150px]"
+              value={dueDateFrom}
+              onChange={(e) => {
+                setDueQuickFilter(null);
+                setDueDateFrom(e.target.value);
+              }}
+              aria-label="Due date from"
+            />
+            <span className="text-sm text-muted-foreground">–</span>
+            <Input
+              type="date"
+              className="h-9 w-[150px]"
+              value={dueDateTo}
+              onChange={(e) => {
+                setDueQuickFilter(null);
+                setDueDateTo(e.target.value);
+              }}
+              aria-label="Due date to"
+            />
+            {dueDateFrom || dueDateTo ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-9 px-2"
+                onClick={() => {
+                  setDueDateFrom("");
+                  setDueDateTo("");
+                }}
+              >
+                Clear
+              </Button>
+            ) : null}
+          </div>
+        </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <span className="text-sm text-muted-foreground">Source:</span>
           <select
@@ -929,7 +920,6 @@ export function BillingInvoicesPage() {
             value={sourceFilter}
             onChange={(e) => {
               setDueQuickFilter(null);
-              setRecurringQuickFilter(false);
               setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType);
             }}
             aria-label="Filter by invoice source"
@@ -947,7 +937,6 @@ export function BillingInvoicesPage() {
             value={statusFilter}
             onChange={(e) => {
               setDueQuickFilter(null);
-              setRecurringQuickFilter(false);
               setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue);
             }}
             aria-label="Filter by invoice status"
@@ -1062,98 +1051,6 @@ export function BillingInvoicesPage() {
         </DialogContent>
       </Dialog>
       <Dialog
-        open={generateReceiptRow != null}
-        onOpenChange={(open) => {
-          if (!open) {
-            closeGenerateReceiptDialog();
-          }
-        }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Generate receipt</DialogTitle>
-            <DialogDescription>
-              {generateReceiptRow?.taxInvoiceNumber?.trim() ||
-                (generateReceiptRow ? `Invoice #${generateReceiptRow.id}` : "")}
-              . Title, footer, and date are editable. Values prefilled from{" "}
-              <span className="font-medium">GET /receipts/by-invoice</span> and
-              invoice date when available.
-            </DialogDescription>
-          </DialogHeader>
-          {generateReceiptPrefillLoading ? (
-            <div className="space-y-2 py-2">
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-            </div>
-          ) : (
-            <div className="grid gap-4 py-1">
-              <div className="space-y-2">
-                <Label htmlFor="gen-receipt-doc-title">Document title</Label>
-                <Input
-                  id="gen-receipt-doc-title"
-                  value={generateReceiptDocumentTitle}
-                  onChange={(e) =>
-                    setGenerateReceiptDocumentTitle(e.target.value)
-                  }
-                  placeholder={RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE}
-                  autoComplete="off"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="gen-receipt-doc-date">Document date</Label>
-                <Input
-                  id="gen-receipt-doc-date"
-                  value={generateReceiptDocumentDate}
-                  onChange={(e) =>
-                    setGenerateReceiptDocumentDate(e.target.value)
-                  }
-                  placeholder="DD/MM/YYYY"
-                  autoComplete="off"
-                />
-                <p className="text-xs text-stone-500">Editable — DD/MM/YYYY</p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="gen-receipt-footer">
-                  Footer document label
-                </Label>
-                <Input
-                  id="gen-receipt-footer"
-                  value={generateReceiptFooterLabel}
-                  onChange={(e) =>
-                    setGenerateReceiptFooterLabel(e.target.value)
-                  }
-                  placeholder={RECEIPT_GENERATE_FIXED_FOOTER_LABEL}
-                  autoComplete="off"
-                />
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                closeGenerateReceiptDialog();
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={() => void submitGenerateReceiptFromDialog()}
-              disabled={
-                generateReceiptRow == null ||
-                generateReceiptPrefillLoading ||
-                (savingId != null && savingId === generateReceiptRow.id)
-              }
-            >
-              {generateReceiptRow && savingId === generateReceiptRow.id
-                ? "Generating…"
-                : "Generate receipt"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog
         open={approveRow != null}
         onOpenChange={(open) => !open && setApproveRow(null)}
       >
@@ -1187,6 +1084,72 @@ export function BillingInvoicesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmAlertModal
+        open={deleteAutoOpen}
+        onOpenChange={setDeleteAutoOpen}
+        title="Delete all AUTO invoices?"
+        description="This removes every tax invoice whose number starts with AUTO (for example AUTO-SC, AUTO-RC, AUTO-CB). This cannot be undone."
+        destructive
+        confirmLabel="Delete all"
+        pending={deleteAutoPending}
+        onConfirm={async () => {
+          setDeleteAutoPending(true);
+          try {
+            const result = await deleteAutoPrefixedTaxInvoices();
+            showToast.success({
+              title: "AUTO invoices deleted",
+              description:
+                result.deletedCount > 0
+                  ? `${result.deletedCount} invoice${result.deletedCount === 1 ? "" : "s"} removed.`
+                  : "No matching invoices were found.",
+            });
+            setDeleteAutoOpen(false);
+            await loadInvoices();
+          } catch (e: unknown) {
+            showToast.error({
+              title: "Delete failed",
+              description: axiosErrorMessage(e, "Could not delete AUTO invoices"),
+            });
+          } finally {
+            setDeleteAutoPending(false);
+          }
+        }}
+      />
+
+      <TaxInvoicePayDialog
+        open={paymentTargetRow != null}
+        onOpenChange={(open) => {
+          if (!open) setPaymentTargetRow(null);
+        }}
+        invoiceId={paymentTargetRow?.id ?? null}
+        invoiceNumber={paymentTargetRow?.taxInvoiceNumber}
+        defaultAmount={paymentTargetRow?.grandTotal}
+        customerName={paymentTargetRow?.customerName}
+        onSuccess={() => {
+          void loadInvoices({ silent: true });
+        }}
+      />
+
+      <TaxInvoiceTransactionsDialog
+        open={transactionHistoryRow != null}
+        onOpenChange={(open) => {
+          if (!open) setTransactionHistoryRow(null);
+        }}
+        invoiceId={transactionHistoryRow?.id ?? null}
+        invoiceNumber={transactionHistoryRow?.taxInvoiceNumber}
+        customerName={transactionHistoryRow?.customerName}
+      />
+
+      {selectedContractId != null ? (
+        <ContractDetailDialog
+          open={selectedContractId != null}
+          onOpenChange={(open) => {
+            if (!open) setSelectedContractId(null);
+          }}
+          contractId={selectedContractId}
+        />
+      ) : null}
     </div>
   );
 }

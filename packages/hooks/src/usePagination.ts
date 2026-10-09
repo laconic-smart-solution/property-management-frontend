@@ -89,6 +89,11 @@ export type UseUrlQueryParamOptions = {
   replace?: boolean;
   /** URL param names to remove when this param changes (default: `["page"]`). */
   resetParamsOnChange?: readonly string[];
+  /**
+   * Keep the current scroll position when the param changes.
+   * Needed when a param drives in-page UI (e.g. home module tabs) that scrolls itself.
+   */
+  preventScrollReset?: boolean;
 };
 
 /**
@@ -102,6 +107,7 @@ export function useUrlQueryParam(
   const [searchParams, setSearchParams] = useSearchParams();
   const replace = hookOptions?.replace ?? true;
   const resetParams = hookOptions?.resetParamsOnChange ?? DEFAULT_PAGE_RESET;
+  const preventScrollReset = hookOptions?.preventScrollReset ?? false;
 
   const value = searchParams.get(key) ?? defaultValue;
 
@@ -117,10 +123,17 @@ export function useUrlQueryParam(
           else p.set(key, next);
           return p;
         },
-        { replace },
+        { replace, preventScrollReset },
       );
     },
-    [key, defaultValue, replace, resetParams, setSearchParams],
+    [
+      key,
+      defaultValue,
+      replace,
+      resetParams,
+      preventScrollReset,
+      setSearchParams,
+    ],
   );
 
   return [value, setValue] as const;

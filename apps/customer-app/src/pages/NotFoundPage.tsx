@@ -1,12 +1,11 @@
 import { Link } from "react-router-dom";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Button, EmptyState } from "@repo/ui";
 import { FileQuestion } from "lucide-react";
 
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
 
-export function NotFoundPage() {
-  const { orgHref } = useCustomerOrganization();
-  return (
+
+export function NotFoundPage() {  return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center px-4 py-16">
       <EmptyState
         icon={FileQuestion}
@@ -15,10 +14,10 @@ export function NotFoundPage() {
       />
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Button asChild>
-          <Link to={orgHref("")}>Home</Link>
+          <Link to={appHref("")}>Home</Link>
         </Button>
         <Button variant="outline" asChild>
-          <Link to={orgHref("explore/units")}>Browse spaces</Link>
+          <Link to={appHref("explore/units")}>Browse spaces</Link>
         </Button>
       </div>
     </div>

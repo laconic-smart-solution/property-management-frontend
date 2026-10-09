@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { ArrowDown } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -22,6 +23,7 @@ export type ChatMessageViewportProps = {
   roomId: string;
   currentUserId: number;
   currentUserAuthServerUserId?: string | null;
+  isViewerAdmin?: boolean;
   /** Server history (newest page first or mixed); replaced into the store when present. */
   historyMessages?: ChatMessage[];
   isLoadingInitial?: boolean;
@@ -32,12 +34,14 @@ export type ChatMessageViewportProps = {
   onEditMessage?: (messageId: number, newMessage: string, senderId: number) => void;
   onDeleteMessage?: (messageId: number, senderId: number) => void;
   className?: string;
+  emptyContent?: ReactNode;
 };
 
 export function ChatMessageViewport({
   roomId,
   currentUserId,
   currentUserAuthServerUserId,
+  isViewerAdmin,
   historyMessages,
   isLoadingInitial,
   isErrorInitial,
@@ -47,6 +51,7 @@ export function ChatMessageViewport({
   onEditMessage,
   onDeleteMessage,
   className,
+  emptyContent,
 }: ChatMessageViewportProps) {
   const messages = useChatStore((s) => s.messages);
   const setMessages = useChatStore((s) => s.setMessages);
@@ -121,9 +126,11 @@ export function ChatMessageViewport({
   }, []);
 
   useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
     if (prevHeight.current > 0) return;
-    scrollChatToBottom(scrollRef.current, "auto");
-  }, [messages.length]);
+    scrollChatToBottom(el, "smooth");
+  }, [messages]);
 
   const { handleDelete, handleEdit } = useChatActions(
     updateMessage,
@@ -154,7 +161,7 @@ export function ChatMessageViewport({
     <div className={cn("relative h-full min-h-0", className)}>
       <div
         ref={scrollRef}
-        className="flex h-full flex-col overflow-y-auto px-4 py-2"
+        className="flex h-full flex-col overflow-y-auto px-4 pt-2 pb-6"
       >
         <div ref={loaderRef} className="flex h-10 justify-center text-xs text-muted-foreground">
           {isFetchingNextPage ? <span>Loading…</span> : null}
@@ -162,8 +169,10 @@ export function ChatMessageViewport({
         </div>
 
         {messages.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            No messages yet. Say hi!
+          <div className="flex flex-1 items-center justify-center px-2">
+            {emptyContent ?? (
+              <p className="text-sm text-muted-foreground">No messages yet. Say hi!</p>
+            )}
           </div>
         ) : (
           messages.map((msg, index) => {
@@ -175,6 +184,7 @@ export function ChatMessageViewport({
                 message={msg}
                 currentUserId={currentUserId}
                 currentUserAuthServerUserId={currentUserAuthServerUserId}
+                isViewerAdmin={isViewerAdmin}
                 isShowAvatar={isShowAvatar}
                 onDelete={handleDelete}
                 onEdit={handleEdit}

@@ -30,7 +30,14 @@ declare global {
  */
 
 function normalizeBaseUrl(raw: string): string {
-  return String(raw).trim().replace(/\/$/, "");
+  let url = String(raw).trim().replace(/\/$/, "");
+  if (typeof window !== "undefined" && window.location?.hostname) {
+    const currentHost = window.location.hostname;
+    if (currentHost && currentHost !== "localhost" && currentHost !== "127.0.0.1") {
+      url = url.replace("//localhost", `//${currentHost}`).replace("//127.0.0.1", `//${currentHost}`);
+    }
+  }
+  return url;
 }
 
 const raw =
@@ -42,8 +49,21 @@ const raw =
 /** API / app origin (no trailing slash). */
 export const baseURL = normalizeBaseUrl(raw);
 
+function defaultWebSocketUrl(httpBase: string): string {
+  const base = normalizeBaseUrl(httpBase);
+  if (!base) return "";
+  if (base.startsWith("https://")) {
+    return base.replace(/^https:\/\//, "wss://") + "/ws";
+  }
+  if (base.startsWith("http://")) {
+    return base.replace(/^http:\/\//, "ws://") + "/ws";
+  }
+  return "";
+}
+
+const rawWs = import.meta.env.VITE_WEBSOCKET_SERVER_URL;
 export const websocketServerURL =
-  import.meta.env.VITE_WEBSOCKET_SERVER_URL ?? "";
+  rawWs && rawWs.trim() ? rawWs.trim() : defaultWebSocketUrl(baseURL);
 
 /** Same as `baseURL`; prty axios uses `${prtyApiOrigin}/api/prty/v1`. */
 export const prtyApiOrigin = baseURL;

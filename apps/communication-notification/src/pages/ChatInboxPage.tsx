@@ -1,13 +1,55 @@
-import { useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import { usePermissionAuthorization } from "@repo/admin-access";
-import { ChatConversationList, ChatSplitView } from "@repo/ui";
+import { Button, ChatConversationList, ChatSplitView } from "@repo/ui";
 import { COMM_PERM } from "@communication-notification/lib/comm-permission-codes";
 import { useSupportChatConversationsPage } from "@communication-notification/shared/queries/comm-support-chat.query";
 
+const ChatThreadPanel = lazy(async () => {
+  const m = await import(
+    "@communication-notification/features/chats/components/ChatThreadPanel"
+  );
+  return { default: m.ChatThreadPanel };
+});
+
+/**
+ * Chats inbox + thread on one page.
+ * - On `/communications/chats/:id` the selection syncs to the URL.
+ * - When embedded (e.g. Home), selection stays in local state — no route change.
+ */
 export function ChatInboxPage() {
   const navigate = useNavigate();
-  const { hasSomePermission, isLoading: permLoading } = usePermissionAuthorization();
+  const location = useLocation();
+  const { conversationId: routeConversationId } = useParams<{
+    conversationId?: string;
+  }>();
+
+  const onModuleChatsRoute = location.pathname.startsWith("/communications/chats");
+  const [localRoomId, setLocalRoomId] = useState<string | null>(null);
+
+  const activeRoomId = onModuleChatsRoute
+    ? routeConversationId?.trim() || null
+    : localRoomId;
+
+  const selectRoom = (id: string) => {
+    if (onModuleChatsRoute) {
+      navigate(`/communications/chats/${encodeURIComponent(id)}`);
+      return;
+    }
+    setLocalRoomId(id);
+  };
+
+  const clearRoom = () => {
+    if (onModuleChatsRoute) {
+      navigate("/communications/chats");
+      return;
+    }
+    setLocalRoomId(null);
+  };
+
+  const { hasSomePermission, isLoading: permLoading } =
+    usePermissionAuthorization();
   const canListConversations =
     !permLoading &&
     hasSomePermission([COMM_PERM.viewChats, COMM_PERM.supportConversationList]);
@@ -46,10 +88,10 @@ export function ChatInboxPage() {
     [data],
   );
 
+  const activeSummary = items.find((i) => i.id === activeRoomId);
+
   if (permLoading) {
-    return (
-      <p className="text-sm text-muted-foreground">Checking access…</p>
-    );
+    return <p className="text-sm text-muted-foreground">Checking access…</p>;
   }
 
   if (!canListConversations) {
@@ -71,7 +113,7 @@ export function ChatInboxPage() {
       </p>
 
       <ChatSplitView
-        className="h-full"
+        className="h-[min(720px,75vh)]"
         sidebar={
           <div className="flex h-full min-h-0 flex-col">
             <div className="border-b border-border px-4 py-3">
@@ -80,19 +122,45 @@ export function ChatInboxPage() {
             <ChatConversationList
               className="min-h-0 flex-1"
               items={items}
-              activeId={null}
-              onSelect={(id) =>
-                navigate(`/communications/chats/${encodeURIComponent(id)}`)
-              }
+              activeId={activeRoomId}
+              onSelect={selectRoom}
             />
           </div>
         }
         main={
-          <div className="flex h-full min-h-0 items-center justify-center p-6 text-center text-sm text-muted-foreground">
-            {isLoading
-              ? "Loading conversations..."
-              : "Select a conversation to open the thread."}
-          </div>
+          activeRoomId ? (
+            <Suspense
+              fallback={
+                <div className="flex h-full items-center justify-center p-6 text-sm text-muted-foreground">
+                  Loading conversation…
+                </div>
+              }
+            >
+              <ChatThreadPanel
+                roomId={activeRoomId}
+                title={activeSummary?.title}
+                subtitle={activeSummary?.subtitle}
+                headerLeading={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0"
+                    onClick={clearRoom}
+                    aria-label="Back to conversation list"
+                  >
+                    <ArrowLeft className="size-5" />
+                  </Button>
+                }
+              />
+            </Suspense>
+          ) : (
+            <div className="flex h-full min-h-0 items-center justify-center p-6 text-center text-sm text-muted-foreground">
+              {isLoading
+                ? "Loading conversations..."
+                : "Select a conversation to open the thread."}
+            </div>
+          )
         }
       />
     </div>

@@ -1,21 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { Form, FormTextInput, showToast } from "@repo/ui";
 import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Form,
-  FormTextInput,
-  showToast,
-} from "@repo/ui";
+  AppDialog,
+  DialogActions,
+} from "@tenant-management/components/AppDialog";
 import { useChangeUserCredentials } from "@tenant-management/shared/queries/tnnt-customer.query";
+
+const FORM_ID = "change-user-credentials-form";
 
 const changeUserCredentialsSchema = z.object({
   newEmail: z
@@ -39,7 +33,7 @@ type ChangeUserCredentialsFormValues = z.infer<typeof changeUserCredentialsSchem
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  userId: number;
+  userId: number | null;
   currentEmail: string;
   currentUsername: string;
 };
@@ -77,6 +71,14 @@ export function ChangeUserCredentialsDialog({
   };
 
   const onSubmit = form.handleSubmit(async (values) => {
+    if (userId == null || userId <= 0) {
+      showToast.error({
+        title: "Cannot change credentials",
+        description: "This user has no linked Lily user id.",
+      });
+      return;
+    }
+
     const emailChanged =
       values.newEmail.trim().toLowerCase() !== currentEmail.trim().toLowerCase();
     const usernameChanged = values.newUsername.trim() !== currentUsername.trim();
@@ -89,81 +91,56 @@ export function ChangeUserCredentialsDialog({
       return;
     }
 
-    try {
-      await changeCredentials.mutateAsync({
-        userId,
-        body: {
-          ...(emailChanged ? { newEmail: values.newEmail.trim() } : {}),
-          ...(usernameChanged ? { newUsername: values.newUsername.trim() } : {}),
-        },
-      });
-      showToast.success({ title: "Login details updated" });
-      onOpenChange(false);
-    } catch (error: unknown) {
-      showToast.error({
-        title: "Could not update login details",
-        description: error instanceof Error ? error.message : "Please try again.",
-      });
-    }
+    await changeCredentials.mutateAsync({
+      userId,
+      body: {
+        ...(emailChanged ? { newEmail: values.newEmail.trim() } : {}),
+        ...(usernameChanged ? { newUsername: values.newUsername.trim() } : {}),
+      },
+    });
+    showToast.success({ title: "Login details updated" });
+    onOpenChange(false);
   });
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[min(90vh,640px)] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Change email &amp; username</DialogTitle>
-          <DialogDescription>
-            Updates this member&apos;s sign-in email and username in the identity server and Lily.
-            No password is required for admin changes.
-          </DialogDescription>
-        </DialogHeader>
-
-        <Form {...form}>
-          <form className="space-y-4" onSubmit={onSubmit} noValidate>
-            <FormTextInput
-              form={form}
-              name="newEmail"
-              type="email"
-              label="Email"
-              autoComplete="off"
-              inputMode="email"
-              placeholder="user@example.com"
-              disabled={pending}
-              required
-            />
-            <FormTextInput
-              form={form}
-              name="newUsername"
-              label="Username"
-              autoComplete="off"
-              placeholder="username"
-              disabled={pending}
-              required
-            />
-
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={() => handleOpenChange(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={pending}>
-                {pending ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    Saving…
-                  </>
-                ) : (
-                  "Save changes"
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+    <AppDialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      title="Change email & username"
+      description="Updates this member's sign-in email and username in the identity server and Lily. No password is required for admin changes."
+      footer={
+        <DialogActions
+          onCancel={() => handleOpenChange(false)}
+          saveLabel="Save changes"
+          saving={pending}
+          submitFormId={FORM_ID}
+        />
+      }
+    >
+      <Form {...form}>
+        <form id={FORM_ID} className="space-y-4" onSubmit={onSubmit} noValidate>
+          <FormTextInput
+            form={form}
+            name="newEmail"
+            type="email"
+            label="Email"
+            autoComplete="off"
+            inputMode="email"
+            placeholder="user@example.com"
+            disabled={pending}
+            required
+          />
+          <FormTextInput
+            form={form}
+            name="newUsername"
+            label="Username"
+            autoComplete="off"
+            placeholder="username"
+            disabled={pending}
+            required
+          />
+        </form>
+      </Form>
+    </AppDialog>
   );
 }

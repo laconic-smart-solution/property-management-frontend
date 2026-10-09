@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Button, EmptyState, ErrorState, Skeleton } from "@repo/ui";
+import { EmptyState, ErrorState, Skeleton } from "@repo/ui";
 import { usePagination } from "@repo/hooks";
 import { Building2 } from "lucide-react";
 import { PageHeader } from "@property-management/components/PageHeader";
@@ -125,15 +125,10 @@ export function PropertyHierarchyPage() {
     <div className="space-y-6">
       <PageHeader
         breadcrumbs={[
-          { label: "Properties", to: "/properties" },
+          { label: "Properties", to: "/home?module=property-management" },
           { label: "Overall navigator" },
         ]}
         title="Overall Property Navigator"
-        actions={
-          <Button asChild variant="outline">
-            <Link to="/properties">Back to project list</Link>
-          </Button>
-        }
       />
 
       {projects.length === 0 ? (

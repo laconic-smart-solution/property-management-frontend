@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { prtyUnitService } from "@property-management/shared/services/prty-unit.service";
@@ -6,7 +7,7 @@ import { extractApiErrorMessage } from "@property-management/shared/api/extract-
 import { useCustomerRentalContract } from "@customer-app/shared/queries/customer-rental-contract.query";
 import { customerRentalContractService } from "@customer-app/shared/services/customer-rental-contract.service";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 import {
   Button,
   RichTextAnswerDisplay,
@@ -32,9 +33,7 @@ function parseRentalContractRouteId(raw: string | undefined): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-export function RentalContractDetailPage() {
-  const { orgHref } = useCustomerOrganization();
-  const { rentalContractId: rentalContractIdParam } = useParams();
+export function RentalContractDetailPage() {  const { rentalContractId: rentalContractIdParam } = useParams();
   const contractId = parseRentalContractRouteId(rentalContractIdParam);
   const contractQ = useCustomerRentalContract(contractId ?? undefined);
   const [pdfLoading, setPdfLoading] = useState(false);
@@ -57,7 +56,7 @@ export function RentalContractDetailPage() {
   );
 
   if (contractId == null) {
-    return <Navigate to={orgHref("leases")} replace />;
+    return <Navigate to={appHref("leases")} replace />;
   }
 
   if (contractQ.isPending) {
@@ -73,7 +72,7 @@ export function RentalContractDetailPage() {
     return (
       <div className="space-y-4">
         <Button variant="ghost" size="sm" className="gap-2" asChild>
-          <Link to={orgHref("leases")}>
+          <Link to={appHref("leases")}>
             <ArrowLeft className="size-4" aria-hidden />
             Back to contracts
           </Link>
@@ -117,7 +116,7 @@ export function RentalContractDetailPage() {
   return (
     <div className="space-y-6">
       <Button variant="ghost" size="sm" className="gap-2" asChild>
-        <Link to={orgHref("leases")}>
+        <Link to={appHref("leases")}>
           <ArrowLeft className="size-4" aria-hidden />
           Back to contracts
         </Link>

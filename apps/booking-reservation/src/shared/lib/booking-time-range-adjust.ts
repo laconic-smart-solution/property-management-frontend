@@ -8,8 +8,8 @@ export function adminOperatingWindowMinutes(unit: PrtyUnitDto | null): { fromM: 
     return { fromM: 0, toM: 24 * 60 };
   }
   return {
-    fromM: parseTimeFieldToMinutes(unit.availableFromTime, 9 * 60),
-    toM: parseTimeFieldToMinutes(unit.availableToTime, 18 * 60),
+    fromM: parseTimeFieldToMinutes(unit.availableFromTime, 8 * 60),
+    toM: parseTimeFieldToMinutes(unit.availableToTime, 22 * 60),
   };
 }
 

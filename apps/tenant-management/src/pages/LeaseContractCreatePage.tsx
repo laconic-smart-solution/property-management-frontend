@@ -19,7 +19,6 @@ import {
 import { Check, ChevronsUpDown, Download, Eye } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Link,
   useNavigate,
   useParams,
   useSearchParams,
@@ -429,12 +428,6 @@ export function LeaseContractCreatePage() {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <Link
-          to={customerId != null ? `/tenants/${customerId}` : "/tenants"}
-          className="text-sm text-stone-500 hover:text-stone-700"
-        >
-          &larr; Back to leases
-        </Link>
         <h1 className="text-2xl font-semibold text-stone-900">
           {isEditMode ? "Edit lease agreement" : "New lease agreement"}
         </h1>
@@ -843,18 +836,20 @@ export function LeaseContractCreatePage() {
                 </select>
               </Field>
             </div>
-            <Field label="Payment due day (1-31)">
+            <Field label="Payment due day (1-28)">
               <Input
                 type="number"
                 min={1}
-                max={31}
+                max={28}
                 value={form.rent.paymentDueDay}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  const clamped = !val || val < 1 ? 1 : val > 28 ? 28 : val;
                   update("rent", {
                     ...form.rent,
-                    paymentDueDay: Number(e.target.value) || 1,
-                  })
-                }
+                    paymentDueDay: clamped,
+                  });
+                }}
                 placeholder="Payment due day"
               />
             </Field>

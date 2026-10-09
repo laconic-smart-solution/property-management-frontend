@@ -9,6 +9,7 @@ import {
   FileText,
   KeyRound,
   Landmark,
+  LayoutDashboard,
   MessageSquare,
   Package,
   Shield,
@@ -17,11 +18,13 @@ import {
   Vault,
 } from "lucide-react";
 import type { RouteObject } from "react-router-dom";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { authShellRoutesAdminHost } from "@repo/auth-ui";
+import { Button, RouteErrorFallback } from "@repo/ui";
 import { analyticsReportingRoutes } from "@repo/analytics-reporting";
 import { bookingReservationRoutes } from "@repo/booking-reservation";
 import { contractAgreementRoutes, holdingDepositAgreementRoutes } from "@repo/contract-agreement";
+import { workspaceRoutes } from "@repo/workspace";
 import { rentalServiceRoutes } from "@repo/rental-service";
 import { communicationNotificationRoutes } from "@repo/communication-notification";
 import { maintenanceServiceRoutes } from "@repo/maintenance-service";
@@ -42,7 +45,7 @@ import { AdditionalFormsLayout } from "@/pages/additional-forms/AdditionalFormsL
 import { AdditionalFormTemplateEditorPage } from "@/pages/AdditionalFormTemplateEditorPage";
 import { AdditionalFormTemplatesPage } from "@/pages/AdditionalFormTemplatesPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
-import { AdminHomePage } from "@/pages/AdminHomePage";
+import { HomePage } from "@/pages/HomePage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OrganizationsLayout } from "@/pages/organizations/OrganizationsLayout";
@@ -73,6 +76,13 @@ const PLACEHOLDER_ROUTES: Array<{
 ];
 
 export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
+  {
+    moduleId: ModuleId.Workspace,
+    to: "/workspace",
+    label: "My workspace",
+    icon: LayoutDashboard,
+    section: "main",
+  },
   // Keep analytics first in sidebar as requested.
   {
     moduleId: ModuleId.Analytics,
@@ -185,7 +195,10 @@ export function isModuleAllowed(
   allowed: ReadonlySet<string>,
   moduleId: ModuleId,
 ): boolean {
-  return moduleId === ModuleId.Core || allowed.has(moduleId);
+  // Dashboard has no backend RBAC module ID yet (not in organization-module-nav's
+  // catalog), so treat it as always-on like Core until the backend assigns one.
+  if (moduleId === ModuleId.Core || moduleId === ModuleId.Workspace) return true;
+  return allowed.has(moduleId);
 }
 
 function isAllowed(allowed: ReadonlySet<string>, moduleId: ModuleId): boolean {
@@ -207,14 +220,20 @@ export function filterNavItemsForAllowedModules(allowed: ReadonlySet<string>): {
 }
 
 /**
- * Route tree for the admin shell: dashboard (core) plus gated placeholder and module routes.
+ * Route tree for the admin shell: workspace (core) plus gated placeholder and module routes.
  */
+function RedirectDashboardToWorkspace() {
+  const { pathname, search, hash } = useLocation();
+  const next = `${pathname.replace(/^\/dashboard/, "/workspace")}${search}${hash}`;
+  return <Navigate to={next} replace />;
+}
+
 export function createAdminRouteObjects(
   allowed: ReadonlySet<string>,
 ): RouteObject[] {
   const children: RouteObject[] = [
-    { index: true, element: <Navigate to="/analytics" replace /> },
-    { path: "home", element: <AdminHomePage /> },
+    { index: true, element: <Navigate to="/home" replace /> },
+    { path: "home", element: <HomePage /> },
   ];
 
   for (const def of PLACEHOLDER_ROUTES) {
@@ -226,6 +245,17 @@ export function createAdminRouteObjects(
     }
   }
 
+  if (isAllowed(allowed, ModuleId.Workspace)) {
+    children.push({
+      path: "dashboard/*",
+      element: <RedirectDashboardToWorkspace />,
+    });
+    children.push({
+      path: "dashboard",
+      element: <RedirectDashboardToWorkspace />,
+    });
+    children.push(workspaceRoutes);
+  }
   if (isAllowed(allowed, ModuleId.PropertyManagement)) {
     children.push(propertyManagementRoutes);
   }
@@ -318,6 +348,13 @@ export function createAdminRouteObjects(
         <RequireAdminSession>
           <AdminLayout />
         </RequireAdminSession>
+      ),
+      errorElement: (
+        <RouteErrorFallback>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/home">Go to home</Link>
+          </Button>
+        </RouteErrorFallback>
       ),
       children,
     },

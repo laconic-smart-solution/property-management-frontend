@@ -13,10 +13,21 @@ type UseTaxInvoiceSummaryState = {
   error: string | null;
 };
 
+function defaultDateWindow() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
+  return {
+    startDate: `${y}-${m}-01`,
+    endDate: `${y}-${m}-${String(lastDay).padStart(2, "0")}`,
+  };
+}
+
 export function useTaxInvoiceSummary(
-  startDate: string,
-  endDate: string,
-  comparePrevious: boolean,
+  startDate = defaultDateWindow().startDate,
+  endDate = defaultDateWindow().endDate,
+  comparePrevious = false,
 ) {
   const [state, setState] = useState<UseTaxInvoiceSummaryState>({
     current: null,

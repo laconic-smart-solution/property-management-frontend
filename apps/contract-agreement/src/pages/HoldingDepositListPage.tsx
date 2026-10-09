@@ -1,17 +1,26 @@
 import { RequireAnyPermission, usePermissionAuthorization } from "@repo/admin-access";
 import { usePagination } from "@repo/hooks";
-import { Button, EmptyState, Input } from "@repo/ui";
+import { Button, EmptyState, Input, TableSkeletonRows } from "@repo/ui";
 import { Plus, RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Suspense, lazy, useMemo, useState } from "react";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
 import { holdingDepositPermissionCodesFor } from "@contract-agreement/lib/holding-deposit-permissions";
-import {
-  holdingDepositDetailPath,
-  holdingDepositNewPath,
-} from "@contract-agreement/lib/holding-deposit-paths";
 import { useHoldingDepositPage } from "@contract-agreement/shared/queries/holding-deposit.query";
 import type { HoldingDepositAgreementStatus } from "@contract-agreement/shared/types/holding-deposit.types";
+
+const HoldingDepositDetailDialog = lazy(async () => {
+  const m = await import(
+    "@contract-agreement/features/holding-deposit/HoldingDepositDetailDialog"
+  );
+  return { default: m.HoldingDepositDetailDialog };
+});
+
+const HoldingDepositFormDialog = lazy(async () => {
+  const m = await import(
+    "@contract-agreement/features/holding-deposit/HoldingDepositFormDialog"
+  );
+  return { default: m.HoldingDepositFormDialog };
+});
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso?.trim()) return "—";
@@ -38,7 +47,6 @@ function statusClass(status: HoldingDepositAgreementStatus | null | undefined): 
 }
 
 export function HoldingDepositListPage() {
-  const navigate = useNavigate();
   const { hasSomePermission, isLoading: permsLoading } = usePermissionAuthorization();
   const canOpenDetail =
     !permsLoading && hasSomePermission(holdingDepositPermissionCodesFor("read"));
@@ -50,6 +58,9 @@ export function HoldingDepositListPage() {
 
   const [documentRef, setDocumentRef] = useState("");
   const [status, setStatus] = useState<"" | HoldingDepositAgreementStatus>("");
+  const [viewingId, setViewingId] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const filter = useMemo(
     () => ({
@@ -76,16 +87,16 @@ export function HoldingDepositListPage() {
   const totalCount = Number(listQ.data?.meta?.totalElements ?? rows.length);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
+    <div className="space-y-8">
       <PageHeader
         breadcrumbs={[{ label: "Holding deposit agreements" }]}
         title="Holding deposit agreements"
         description="Create and manage holding deposits with draft lifecycle, legal snapshots, and extension addendums."
         actions={
           <RequireAnyPermission codes={holdingDepositPermissionCodesFor("create")}>
-            <Button type="button" className="gap-2" onClick={() => navigate(holdingDepositNewPath())}>
+            <Button type="button" className="gap-2 px-5" onClick={() => setCreating(true)}>
               <Plus className="size-4" />
-              New Holding Deposit Agreement
+              New
             </Button>
           </RequireAnyPermission>
         }
@@ -147,9 +158,7 @@ export function HoldingDepositListPage() {
             Try again
           </Button>
         </div>
-      ) : listQ.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading agreements…</p>
-      ) : rows.length === 0 ? (
+      ) : !listQ.isLoading && rows.length === 0 ? (
         <EmptyState title="No holding deposit agreements" description="Create one to start drafting legal terms and hold windows." />
       ) : (
         <div className="space-y-4">
@@ -166,8 +175,15 @@ export function HoldingDepositListPage() {
                   <th className="px-3 py-2 font-medium">Updated</th>
                 </tr>
               </thead>
-              <tbody>
-                {rows.map((row) => (
+              <tbody aria-busy={listQ.isLoading || undefined}>
+                {listQ.isLoading ? (
+                  <TableSkeletonRows
+                    columnCount={7}
+                    rowCount={Math.min(Math.max(pageSize, 5), 10)}
+                    tdClassName="px-3 py-2"
+                  />
+                ) : (
+                  rows.map((row) => (
                   <tr
                     key={row.id}
                     className={`border-b border-stone-100 transition-colors last:border-0 ${
@@ -175,7 +191,7 @@ export function HoldingDepositListPage() {
                     }`}
                     onClick={
                       canOpenDetail
-                        ? () => navigate(holdingDepositDetailPath(row.id))
+                        ? () => setViewingId(row.id)
                         : undefined
                     }
                   >
@@ -193,7 +209,8 @@ export function HoldingDepositListPage() {
                     </td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">{formatDate(row.updatedAt)}</td>
                   </tr>
-                ))}
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -232,6 +249,53 @@ export function HoldingDepositListPage() {
           </div>
         </div>
       )}
+
+      {creating ? (
+        <Suspense fallback={null}>
+          <HoldingDepositFormDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setCreating(false);
+            }}
+            onSaved={(id) => {
+              void listQ.refetch();
+              setViewingId(id);
+            }}
+          />
+        </Suspense>
+      ) : null}
+
+      {editingId != null ? (
+        <Suspense fallback={null}>
+          <HoldingDepositFormDialog
+            open
+            agreementId={editingId}
+            onOpenChange={(open) => {
+              if (!open) setEditingId(null);
+            }}
+            onSaved={(id) => {
+              void listQ.refetch();
+              setViewingId(id);
+            }}
+          />
+        </Suspense>
+      ) : null}
+
+      {viewingId != null ? (
+        <Suspense fallback={null}>
+          <HoldingDepositDetailDialog
+            open
+            agreementId={viewingId}
+            onOpenChange={(open) => {
+              if (!open) setViewingId(null);
+            }}
+            onEdit={(id) => {
+              setViewingId(null);
+              setEditingId(id);
+            }}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

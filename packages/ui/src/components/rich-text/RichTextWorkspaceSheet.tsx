@@ -13,8 +13,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogOverlay,
-  DialogPortal,
   DialogTitle,
 } from "../ui/dialog";
 import { RichTextEditor } from "./RichTextEditor";
@@ -148,15 +146,13 @@ export function RichTextWorkspaceSheet({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPortal>
-        <DialogOverlay />
-        <DialogContent
-          className="fixed inset-0 left-0 top-0 z-50 flex h-screen w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 shadow-none duration-200 sm:rounded-none"
-          aria-describedby={undefined}
-          onPointerDownOutside={preventWorkspaceCloseOnMentionMenu}
-          onInteractOutside={preventWorkspaceCloseOnMentionMenu}
-          onFocusOutside={preventWorkspaceCloseOnMentionMenu}
-        >
+      <DialogContent
+        className="fixed inset-0 left-0 top-0 z-50 flex h-screen w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 shadow-none duration-200 sm:rounded-none"
+        aria-describedby={undefined}
+        onPointerDownOutside={preventWorkspaceCloseOnMentionMenu}
+        onInteractOutside={preventWorkspaceCloseOnMentionMenu}
+        onFocusOutside={preventWorkspaceCloseOnMentionMenu}
+      >
           <DialogTitle className="sr-only">{title}</DialogTitle>
           <DialogDescription className="sr-only">
             Full-screen editor for formatted text and images.
@@ -267,7 +263,6 @@ export function RichTextWorkspaceSheet({
             </div>
           )}
         </DialogContent>
-      </DialogPortal>
     </Dialog>
   );
 }

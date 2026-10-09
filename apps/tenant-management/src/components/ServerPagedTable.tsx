@@ -1,5 +1,6 @@
-import { ChevronDown, ChevronUp } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Button, TableSkeletonRows } from "@repo/ui";
 import { PaginationBar } from "@tenant-management/components/PaginationBar";
 import { cn } from "@tenant-management/lib/cn";
 import type { Column, SortDir } from "@tenant-management/components/DataTable";
@@ -22,6 +23,11 @@ type ServerPagedTableProps<T> = {
   /** When set, the row is clickable for navigation/detail (omit for header-only clicks). */
   onRowClick?: (row: T) => void;
   getRowAriaLabel?: (row: T) => string;
+  /** Expanded row keys (controlled). When set with {@link renderExpandedRow}, shows reveal UI. */
+  expandedRowKeys?: ReadonlySet<string>;
+  onToggleExpand?: (rowKey: string) => void;
+  renderExpandedRow?: (row: T) => ReactNode;
+  getExpandAriaLabel?: (row: T, expanded: boolean) => string;
 };
 
 export function ServerPagedTable<T>({
@@ -39,8 +45,14 @@ export function ServerPagedTable<T>({
   empty,
   onRowClick,
   getRowAriaLabel,
+  expandedRowKeys,
+  onToggleExpand,
+  renderExpandedRow,
+  getExpandAriaLabel,
 }: ServerPagedTableProps<T>) {
   const [sort, setSort] = useState<{ id: string; dir: SortDir } | null>(null);
+  const expandable = Boolean(renderExpandedRow && onToggleExpand);
+  const colSpan = columns.length + (expandable ? 1 : 0);
 
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -73,6 +85,11 @@ export function ServerPagedTable<T>({
         <table className="min-w-full border-collapse text-left text-sm">
           <thead className="border-b border-stone-200 bg-stone-50/80">
             <tr>
+              {expandable ? (
+                <th scope="col" className="w-10 px-2 py-3">
+                  <span className="sr-only">Expand</span>
+                </th>
+              ) : null}
               {columns.map((c) => {
                 const active = sort?.id === c.id;
                 return (
@@ -105,28 +122,79 @@ export function ServerPagedTable<T>({
               })}
             </tr>
           </thead>
-          <tbody className={cn(isLoading && "opacity-60")}>
-            {sorted.map((row) => (
-              <tr
-                key={getRowKey(row)}
-                aria-label={
-                  onRowClick
-                    ? (getRowAriaLabel?.(row) ?? undefined)
-                    : undefined
-                }
-                className={cn(
-                  "border-b border-stone-100 transition-colors hover:bg-stone-100",
-                  onRowClick && "cursor-pointer",
-                )}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-              >
-                {columns.map((c) => (
-                  <td key={c.id} className={cn("px-4 py-3 text-stone-800", c.className)}>
-                    {c.cell(row)}
-                  </td>
-                ))}
-              </tr>
-            ))}
+          <tbody
+            className={cn(isLoading && sorted.length > 0 && "opacity-60")}
+            aria-busy={isLoading || undefined}
+          >
+            {isLoading && sorted.length === 0 ? (
+              <TableSkeletonRows
+                columnCount={colSpan}
+                rowCount={Math.min(Math.max(pageSize, 5), 10)}
+              />
+            ) : (
+              sorted.map((row) => {
+                const key = getRowKey(row);
+                const expanded = expandedRowKeys?.has(key) ?? false;
+                return (
+                  <Fragment key={key}>
+                    <tr
+                      aria-label={
+                        onRowClick
+                          ? (getRowAriaLabel?.(row) ?? undefined)
+                          : undefined
+                      }
+                      className={cn(
+                        "border-b border-stone-100 transition-colors hover:bg-stone-100",
+                        onRowClick && "cursor-pointer",
+                        expanded && "bg-stone-50/80",
+                      )}
+                      onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    >
+                      {expandable ? (
+                        <td className="px-2 py-3 align-middle">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            aria-expanded={expanded}
+                            aria-label={
+                              getExpandAriaLabel?.(row, expanded) ??
+                              (expanded ? "Hide details" : "Show details")
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleExpand?.(key);
+                            }}
+                          >
+                            {expanded ? (
+                              <ChevronDown className="size-4" aria-hidden />
+                            ) : (
+                              <ChevronRight className="size-4" aria-hidden />
+                            )}
+                          </Button>
+                        </td>
+                      ) : null}
+                      {columns.map((c) => (
+                        <td
+                          key={c.id}
+                          className={cn("px-4 py-3 text-stone-800", c.className)}
+                        >
+                          {c.cell(row)}
+                        </td>
+                      ))}
+                    </tr>
+                    {expandable && expanded ? (
+                      <tr className="border-b border-stone-100 bg-stone-50/60">
+                        <td colSpan={colSpan} className="px-4 py-4">
+                          {renderExpandedRow?.(row)}
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>

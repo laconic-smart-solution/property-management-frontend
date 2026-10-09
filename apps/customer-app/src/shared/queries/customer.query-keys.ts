@@ -10,8 +10,7 @@ export const customerKeys = {
 
   explore: {
     all: () => [...customerKeys.all, "explore"] as const,
-    list: (organizationId?: number | null) =>
-      [...customerKeys.explore.all(), "list", organizationId ?? null] as const,
+    list: () => [...customerKeys.explore.all(), "list"] as const,
     detail: (unitId: string) => [...customerKeys.explore.all(), "detail", unitId] as const,
     unitImageStoredKeys: (unitId: string) =>
       [...customerKeys.explore.all(), "unit-image-stored-keys", unitId] as const,
@@ -33,6 +32,8 @@ export const customerKeys = {
       [...customerKeys.explore.all(), "units-infinite", params] as const,
     unitThumbKeys: (idsKey: string) =>
       [...customerKeys.explore.all(), "unit-thumb-keys", idsKey] as const,
+    floorLayout: (floorId: number) =>
+      [...customerKeys.explore.all(), "floor-layout", floorId] as const,
   },
 
   floorCatalog: {
@@ -103,14 +104,15 @@ export const customerKeys = {
     detail: (id: number) => [...customerKeys.holdingDeposits.all(), "detail", id] as const,
   },
 
+  lilyUser: {
+    all: () => [...customerKeys.all, "lily-user"] as const,
+    byAuthServerId: (authServerUserId: string) =>
+      [...customerKeys.lilyUser.all(), "by-auth", authServerUserId] as const,
+  },
+
   account: {
     all: () => [...customerKeys.all, "account"] as const,
     profile: () => [...customerKeys.account.all(), "profile"] as const,
   },
 
-  /** Public directory at `/` (no org in URL yet). */
-  organizationDirectory: {
-    all: () => [...customerKeys.all, "organization-directory"] as const,
-    list: () => [...customerKeys.organizationDirectory.all(), "list"] as const,
-  },
 };

@@ -67,3 +67,8 @@ export function taxInvoiceDraftEditorPath(row: {
     ? `/billing/receipt/new?${q}`
     : `/billing/tax-invoice/new?${q}`;
 }
+
+/** Editor URL for an existing receipt snapshot. */
+export function taxReceiptEditorPath(receiptId: number): string {
+  return `/billing/receipt/new?receiptId=${receiptId}`;
+}

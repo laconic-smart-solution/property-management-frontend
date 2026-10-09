@@ -6,4 +6,42 @@ body,
 #root {
   height: 100%;
   overflow: hidden;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+#root::-webkit-scrollbar,
+main::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Back-to-top FAB: soft primary border pulse while visible. */
+@keyframes back-to-top-border {
+  0%,
+  100% {
+    border-color: var(--primary);
+    box-shadow:
+      0 1px 2px 0 rgb(0 0 0 / 0.05),
+      0 0 0 0 color-mix(in srgb, var(--primary) 0%, transparent);
+  }
+  50% {
+    border-color: color-mix(in srgb, var(--primary) 65%, white);
+    box-shadow:
+      0 1px 2px 0 rgb(0 0 0 / 0.05),
+      0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+  }
+}
+
+.back-to-top-fab {
+  animation: back-to-top-border 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back-to-top-fab {
+    animation: none;
+  }
 }

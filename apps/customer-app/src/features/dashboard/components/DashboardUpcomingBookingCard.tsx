@@ -66,8 +66,8 @@ export function DashboardUpcomingBookingCard({
   const title = bookingUnitLabel(booking);
 
   return (
-    <article className="flex min-w-[260px] max-w-[280px] shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-      <div className="relative h-32 overflow-hidden bg-muted/80">
+    <article className="flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="relative aspect-[16/11] overflow-hidden bg-muted/80">
         {unitImagesQuery.isPending ? (
           <div className="h-full w-full animate-pulse bg-muted" aria-hidden />
         ) : firstImageKey ? (
@@ -78,7 +78,7 @@ export function DashboardUpcomingBookingCard({
             imgClassName="size-full object-cover"
           />
         ) : (
-          <SpacePhotoPlaceholder className="size-full rounded-none" label="" />
+          <SpacePhotoPlaceholder className="size-full rounded-none" title={title} />
         )}
       </div>
       <div className="flex flex-1 flex-col p-4">

@@ -6,12 +6,12 @@ import {
 } from "@repo/contract";
 import { RequirePermission, usePermissionAuthorization } from "@repo/admin-access";
 import { usePagination } from "@repo/hooks";
-import { Button, ConfirmAlertModal, EmptyState, Input, showToast } from "@repo/ui";
+import { Button, ConfirmAlertModal, EmptyState, Input, showToast, TableSkeletonRows } from "@repo/ui";
 import { useQueries } from "@tanstack/react-query";
 import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
-import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Suspense, lazy, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { PageHeader } from "@contract-agreement/components/PageHeader";
 import { cn } from "@contract-agreement/lib/cn";
 import { getLilyUserById } from "@contract-agreement/shared/api/lily-users-api";
@@ -19,10 +19,30 @@ import { getSvoServiceOfferById } from "@contract-agreement/shared/api/svo-servi
 import type { LilyUserDto } from "@contract-agreement/shared/types/lily-user.types";
 import {
   contractLinkedEntityDetailPath,
-  lilyServiceContractAdminDetailPath,
   serviceOfferDetailPath,
   tenantCustomerDetailPath,
 } from "@contract-agreement/shared/lib/admin-shell-paths";
+
+const ContractDetailDialog = lazy(async () => {
+  const m = await import(
+    "@contract-agreement/features/contracts/ContractDetailDialog"
+  );
+  return { default: m.ContractDetailDialog };
+});
+
+const ContractCreateDialog = lazy(async () => {
+  const m = await import(
+    "@contract-agreement/features/contracts/ContractCreateDialog"
+  );
+  return { default: m.ContractCreateDialog };
+});
+
+const ContractEditDialog = lazy(async () => {
+  const m = await import(
+    "@contract-agreement/features/contracts/ContractEditDialog"
+  );
+  return { default: m.ContractEditDialog };
+});
 
 const thbFormat = new Intl.NumberFormat("en-TH", {
   style: "currency",
@@ -82,7 +102,6 @@ const P = {
 } as const;
 
 export function ContractsListPage() {
-  const navigate = useNavigate();
   const { hasPermission, hasSomePermission, isLoading: permsLoading } =
     usePermissionAuthorization();
 
@@ -97,6 +116,10 @@ export function ContractsListPage() {
     defaultPageSize: 10,
     maxPageSize: 500,
   });
+
+  const [viewingId, setViewingId] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const [customerUserIdFilter, setCustomerUserIdFilter] = useState("");
   const [pendingDeleteRow, setPendingDeleteRow] = useState<ServiceContractDto | null>(null);
@@ -201,7 +224,7 @@ export function ContractsListPage() {
   }, [offerIds, offerQueries]);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-4 pb-10 sm:p-6 lg:p-8">
+    <div className="space-y-8">
       <PageHeader
         title="Contracts & agreements"
         description="Service contracts from Lily (POST /service-contracts/pageable)."
@@ -210,7 +233,7 @@ export function ContractsListPage() {
             <Button
               type="button"
               className="gap-2"
-              onClick={() => navigate("new", { relative: "path" })}
+              onClick={() => setCreating(true)}
             >
               <Plus className="size-4" />
               New Contract
@@ -264,9 +287,7 @@ export function ContractsListPage() {
             Try again
           </Button>
         </div>
-      ) : listQ.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading contracts…</p>
-      ) : rows.length === 0 ? (
+      ) : !listQ.isLoading && rows.length === 0 ? (
         <EmptyState
           title={customerUserIdFilter.trim() ? "No matching contracts" : "No contracts yet"}
           description={
@@ -294,8 +315,15 @@ export function ContractsListPage() {
                   ) : null}
                 </tr>
               </thead>
-              <tbody>
-                {rows.map((r: ServiceContractDto) => {
+              <tbody aria-busy={listQ.isLoading || undefined}>
+                {listQ.isLoading ? (
+                  <TableSkeletonRows
+                    columnCount={canDeleteContract ? 9 : 8}
+                    rowCount={Math.min(Math.max(pageSize, 5), 10)}
+                    tdClassName="px-3 py-2"
+                  />
+                ) : (
+                rows.map((r: ServiceContractDto) => {
                   const cid = typeof r.customerUserId === "number" ? r.customerUserId : 0;
                   const serviceIdsUi = serviceIdsForRow(r);
 
@@ -321,7 +349,7 @@ export function ContractsListPage() {
                       key={r.id}
                       onClick={() => {
                         if (canOpenContractDetail) {
-                          navigate(lilyServiceContractAdminDetailPath(r.id));
+                          setViewingId(r.id);
                         }
                       }}
                       aria-label={`Open service contract ${r.id}`}
@@ -483,7 +511,8 @@ export function ContractsListPage() {
                       ) : null}
                     </tr>
                   );
-                })}
+                })
+                )}
               </tbody>
             </table>
           </div>
@@ -564,6 +593,63 @@ export function ContractsListPage() {
           }
         }}
       />
+
+      {creating ? (
+        <Suspense fallback={null}>
+          <ContractCreateDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setCreating(false);
+            }}
+            onCreated={(id) => {
+              void listQ.refetch();
+              if (id != null && Number.isFinite(id) && id > 0) {
+                setViewingId(id);
+              }
+            }}
+          />
+        </Suspense>
+      ) : null}
+
+      {editingId != null ? (
+        <Suspense fallback={null}>
+          <ContractEditDialog
+            open
+            contractId={editingId}
+            onOpenChange={(open) => {
+              if (!open) setEditingId(null);
+            }}
+            onSaved={(id) => {
+              void listQ.refetch();
+              setViewingId(id);
+            }}
+          />
+        </Suspense>
+      ) : null}
+
+      {viewingId != null ? (
+        <Suspense fallback={null}>
+          <ContractDetailDialog
+            open
+            contractId={viewingId}
+            onOpenChange={(open) => {
+              if (!open) setViewingId(null);
+            }}
+            onDeleted={() => {
+              setViewingId(null);
+              void listQ.refetch();
+            }}
+            onEdit={(id) => {
+              setViewingId(null);
+              setEditingId(id);
+            }}
+            onDuplicated={(id) => {
+              void listQ.refetch();
+              setViewingId(id);
+            }}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

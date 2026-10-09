@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import {
@@ -67,7 +68,7 @@ import {
   leasePaymentHintLines,
   premisesLines,
 } from "../lib/lease-contract-view";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 
 const THB_FORMAT = new Intl.NumberFormat(undefined, {
   style: "currency",
@@ -157,9 +158,7 @@ function ReferenceChips({
   );
 }
 
-export function LeaseDetailPage() {
-  const { orgHref } = useCustomerOrganization();
-  const { leaseId } = useParams();
+export function LeaseDetailPage() {  const { leaseId } = useParams();
   const [pdfLoading, setPdfLoading] = useState(false);
   const [serviceOfferDetailDialog, setServiceOfferDetailDialog] =
     useState<CustomerSvoServiceOfferDetail | null>(null);
@@ -203,11 +202,11 @@ export function LeaseDetailPage() {
   );
 
   if (leaseId != null && contractId == null) {
-    return <Navigate to={orgHref("leases")} replace />;
+    return <Navigate to={appHref("leases")} replace />;
   }
 
   if (!loading && !error && contract == null && contractId != null) {
-    return <Navigate to={orgHref("leases")} replace />;
+    return <Navigate to={appHref("leases")} replace />;
   }
 
   if (
@@ -216,7 +215,7 @@ export function LeaseDetailPage() {
     contract != null &&
     isInactiveCustomerLeaseStatus(contract.status)
   ) {
-    return <Navigate to={orgHref("leases")} replace />;
+    return <Navigate to={appHref("leases")} replace />;
   }
 
   const form = contract ? leaseFormDataForContract(contract) : null;
@@ -300,7 +299,7 @@ export function LeaseDetailPage() {
           size="sm"
           className="-ml-2 mb-4 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
         >
-          <Link to={orgHref("leases")}>
+          <Link to={appHref("leases")}>
             <ArrowLeft className="size-4" />
             All contracts
           </Link>
@@ -805,14 +804,14 @@ export function LeaseDetailPage() {
                 <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                   <Button asChild className="gap-2 shadow-sm">
                     <Link
-                      to={orgHref(`leases/${String(contract.id)}/maintenance`)}
+                      to={appHref(`leases/${String(contract.id)}/maintenance`)}
                     >
                       View maintenance requests
                     </Link>
                   </Button>
                   <Button variant="outline" asChild className="gap-2">
                     <Link
-                      to={orgHref(`leases/${String(contract.id)}/maintenance/new`)}
+                      to={appHref(`leases/${String(contract.id)}/maintenance/new`)}
                     >
                       New maintenance request
                     </Link>

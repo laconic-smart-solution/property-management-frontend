@@ -5,10 +5,13 @@
     "paths": {
       "@/*": ["./src/*"],
       "@analytics-reporting/*": ["../analytics-reporting/src/*"],
+      "@workspace/*": ["../workspace/src/*"],
       "@property-management/*": ["../property-management/src/*"],
       "@tenant-management/*": ["../tenant-management/src/*"],
+      "@booking-reservation/*": ["../booking-reservation/src/*"],
       "@communication-notification/*": ["../communication-notification/src/*"],
       "@role-and-permission/*": ["../role-and-permission/src/*"],
+      "@maintenance-service/*": ["../maintenance-service/src/*"],
       "@service-offer/*": ["../service-offer/src/*"],
       "@contract-agreement/*": ["../contract-agreement/src/*"],
       "@rental-service/*": ["../rental-service/src/*"]

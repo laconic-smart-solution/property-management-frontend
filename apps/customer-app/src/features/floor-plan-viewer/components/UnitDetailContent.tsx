@@ -9,6 +9,7 @@ import {
   validateGuestBookableIsoDate,
 } from "@customer-app/features/booking/lib/customer-guest-booking-date";
 import { ExploreUnitImageFromStoredKey } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
+import { SpacePhotoPlaceholder } from "@customer-app/features/explore/components/SpacePhotoPlaceholder";
 import type { BlockData } from "@property-management/features/floor-plan/floor-plan.types";
 import { STATUS_COLORS, unitTypeLabel, unitTypeStyle } from "../constants";
 import type { BookingRequest, UnitAvailability } from "../types";
@@ -90,10 +91,10 @@ export function UnitDetailContent({
   );
   const minDurationMinutes = 60 * (ud.minimum_reservation_time_hours ?? 1);
   const hasValidWindow = availableMinutes.length > 0;
-  const availableFromMinutes = hasValidWindow ? availableMinutes[0]! : 9 * 60;
+  const availableFromMinutes = hasValidWindow ? availableMinutes[0]! : 8 * 60;
   const availableToMinutes = hasValidWindow
     ? availableMinutes[availableMinutes.length - 1]! + minDurationMinutes
-    : 18 * 60;
+    : 22 * 60;
   const selectedStartMinutes = timeRange[0];
   const selectedEndMinutes = timeRange[1];
   const selectedDurationMinutes =
@@ -225,9 +226,10 @@ export function UnitDetailContent({
             imgClassName="h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-            Space photo
-          </div>
+          <SpacePhotoPlaceholder
+            className="h-full w-full rounded-lg"
+            title={ud.name || "Space"}
+          />
         )}
       </div>
 

@@ -1,0 +1,1339 @@
+import React, { useCallback, useId, useRef, useState } from "react";
+import {
+  Building2,
+  Calculator,
+  FileText,
+  LayoutTemplate,
+  ListOrdered,
+  PenLine,
+  Plus,
+  Trash2,
+  UserRound,
+} from "lucide-react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "../ui/accordion";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { Label } from "../ui/label";
+import { Textarea } from "../ui/textarea";
+import { cn } from "../../lib/utils";
+import type {
+  DiscountKind,
+  TaxInvoiceFullData,
+  TaxInvoiceLineItem,
+  TaxInvoicePreviewNavTarget,
+} from "./types";
+import {
+  computeTaxInvoiceTotals,
+  lineAmount,
+  roundMoney,
+} from "./totals";
+
+function formatThb(n: number | null | undefined): string {
+  if (n == null || Number.isNaN(n)) return "0.00";
+  return new Intl.NumberFormat("en-TH", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(n);
+}
+
+function formatThaiTaxIdDisplay(raw?: string): string {
+  const t = (raw ?? "").trim();
+  if (!t) return "";
+  const d = t.replace(/\D/g, "");
+  if (d.length !== 13) return t;
+  return `${d.slice(0, 1)}-${d.slice(1, 5)}-${d.slice(5, 10)}-${d.slice(10, 12)}-${d.slice(12, 13)}`;
+}
+
+const COMMON_UNIT_OPTIONS = [
+  "slot",
+  "month",
+  "Pack",
+  "hour",
+  "sqm",
+  "room",
+  "contract",
+  "day",
+  "set",
+  "job",
+  "person",
+  "item",
+  "booking",
+  "unit",
+];
+
+export interface TaxInvoiceInteractiveEditorProps {
+  value: TaxInvoiceFullData;
+  onChange: (data: TaxInvoiceFullData) => void;
+  className?: string;
+  sourceBadgeLabel?: string;
+}
+
+export function TaxInvoiceInteractiveEditor({
+  value,
+  onChange,
+  className,
+  sourceBadgeLabel,
+}: TaxInvoiceInteractiveEditorProps) {
+  const [accordionOpen, setAccordionOpen] = useState<string[]>([
+    "seller",
+    "customer",
+    "document",
+    "lines",
+    "totals",
+    "remarks",
+    "signatures",
+    "template",
+  ]);
+
+  const editorContainerRef = useRef<HTMLDivElement>(null);
+
+  // Recalculate totals dynamically
+  const currentTotals = computeTaxInvoiceTotals({
+    items: value.items,
+    discountKind: value.discountKind,
+    discount: value.discount,
+    discountPercentage: value.discountPercentage,
+    vatEnabled: value.vatEnabled,
+    vatPercent: value.vatPercent,
+  });
+
+  // Helper updates
+  const updateSeller = (patch: Partial<TaxInvoiceFullData["seller"]>) => {
+    onChange({
+      ...value,
+      seller: { ...value.seller, ...patch },
+    });
+  };
+
+  const updateCustomer = (patch: Partial<TaxInvoiceFullData["customer"]>) => {
+    onChange({
+      ...value,
+      customer: { ...value.customer, ...patch },
+    });
+  };
+
+  const updateDocument = (patch: Partial<TaxInvoiceFullData["document"]>) => {
+    onChange({
+      ...value,
+      document: { ...value.document, ...patch },
+    });
+  };
+
+  const updateLineItem = (index: number, patch: Partial<TaxInvoiceLineItem>) => {
+    const nextItems = [...value.items];
+    const target = nextItems[index];
+    if (!target) return;
+    const updated = { ...target, ...patch };
+    updated.amount = lineAmount(updated.quantity, updated.unitPrice);
+    nextItems[index] = updated;
+
+    const totals = computeTaxInvoiceTotals({
+      items: nextItems,
+      discountKind: value.discountKind,
+      discount: value.discount,
+      discountPercentage: value.discountPercentage,
+      vatEnabled: value.vatEnabled,
+      vatPercent: value.vatPercent,
+    });
+
+    onChange({
+      ...value,
+      items: nextItems,
+      subtotal: totals.subtotal,
+      beforeVat: totals.beforeVat,
+      vatAmount: totals.vatAmount,
+      grandTotal: totals.grandTotal,
+    });
+  };
+
+  const addLineItem = () => {
+    const nextNo = value.items.length + 1;
+    const newItem: TaxInvoiceLineItem = {
+      id: `line-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      no: nextNo,
+      description: "",
+      descriptionDetails: "",
+      note: "",
+      referenceInvoice: "",
+      quantity: 1,
+      unit: "slot",
+      unitPrice: 0,
+      amount: 0,
+    };
+    const nextItems = [...value.items, newItem];
+    const totals = computeTaxInvoiceTotals({
+      items: nextItems,
+      discountKind: value.discountKind,
+      discount: value.discount,
+      discountPercentage: value.discountPercentage,
+      vatEnabled: value.vatEnabled,
+      vatPercent: value.vatPercent,
+    });
+
+    onChange({
+      ...value,
+      items: nextItems,
+      subtotal: totals.subtotal,
+      beforeVat: totals.beforeVat,
+      vatAmount: totals.vatAmount,
+      grandTotal: totals.grandTotal,
+    });
+  };
+
+  const removeLineItem = (index: number) => {
+    if (value.items.length <= 1) return;
+    const nextItems = value.items
+      .filter((_, i) => i !== index)
+      .map((item, i) => ({ ...item, no: i + 1 }));
+    const totals = computeTaxInvoiceTotals({
+      items: nextItems,
+      discountKind: value.discountKind,
+      discount: value.discount,
+      discountPercentage: value.discountPercentage,
+      vatEnabled: value.vatEnabled,
+      vatPercent: value.vatPercent,
+    });
+
+    onChange({
+      ...value,
+      items: nextItems,
+      subtotal: totals.subtotal,
+      beforeVat: totals.beforeVat,
+      vatAmount: totals.vatAmount,
+      grandTotal: totals.grandTotal,
+    });
+  };
+
+  const updateDiscountKind = (discountKind: DiscountKind) => {
+    const totals = computeTaxInvoiceTotals({
+      items: value.items,
+      discountKind,
+      discount: value.discount,
+      discountPercentage: value.discountPercentage,
+      vatEnabled: value.vatEnabled,
+      vatPercent: value.vatPercent,
+    });
+    onChange({
+      ...value,
+      discountKind,
+      subtotal: totals.subtotal,
+      beforeVat: totals.beforeVat,
+      vatAmount: totals.vatAmount,
+      grandTotal: totals.grandTotal,
+    });
+  };
+
+  const updateDiscount = (discount: number) => {
+    const totals = computeTaxInvoiceTotals({
+      items: value.items,
+      discountKind: value.discountKind,
+      discount,
+      discountPercentage: value.discountPercentage,
+      vatEnabled: value.vatEnabled,
+      vatPercent: value.vatPercent,
+    });
+    onChange({
+      ...value,
+      discount,
+      subtotal: totals.subtotal,
+      beforeVat: totals.beforeVat,
+      vatAmount: totals.vatAmount,
+      grandTotal: totals.grandTotal,
+    });
+  };
+
+  const updateDiscountPercentage = (discountPercentage: number) => {
+    const totals = computeTaxInvoiceTotals({
+      items: value.items,
+      discountKind: value.discountKind,
+      discount: value.discount,
+      discountPercentage,
+      vatEnabled: value.vatEnabled,
+      vatPercent: value.vatPercent,
+    });
+    onChange({
+      ...value,
+      discountPercentage,
+      subtotal: totals.subtotal,
+      beforeVat: totals.beforeVat,
+      vatAmount: totals.vatAmount,
+      grandTotal: totals.grandTotal,
+    });
+  };
+
+  const updateVatEnabled = (vatEnabled: "yes" | "no") => {
+    const totals = computeTaxInvoiceTotals({
+      items: value.items,
+      discountKind: value.discountKind,
+      discount: value.discount,
+      discountPercentage: value.discountPercentage,
+      vatEnabled,
+      vatPercent: value.vatPercent,
+    });
+    onChange({
+      ...value,
+      vatEnabled,
+      subtotal: totals.subtotal,
+      beforeVat: totals.beforeVat,
+      vatAmount: totals.vatAmount,
+      grandTotal: totals.grandTotal,
+    });
+  };
+
+  const updateVatPercent = (vatPercent: number) => {
+    const totals = computeTaxInvoiceTotals({
+      items: value.items,
+      discountKind: value.discountKind,
+      discount: value.discount,
+      discountPercentage: value.discountPercentage,
+      vatEnabled: value.vatEnabled,
+      vatPercent,
+    });
+    onChange({
+      ...value,
+      vatPercent,
+      subtotal: totals.subtotal,
+      beforeVat: totals.beforeVat,
+      vatAmount: totals.vatAmount,
+      grandTotal: totals.grandTotal,
+    });
+  };
+
+  const updateRemarks = (patch: Partial<TaxInvoiceFullData["remarks"]>) => {
+    onChange({
+      ...value,
+      remarks: { ...value.remarks, ...patch },
+    });
+  };
+
+  const updateSignatures = (patch: Partial<TaxInvoiceFullData["signatures"]>) => {
+    onChange({
+      ...value,
+      signatures: { ...value.signatures, ...patch },
+    });
+  };
+
+  const updateTemplateRevision = (templateRevision: string) => {
+    onChange({
+      ...value,
+      templateRevision,
+    });
+  };
+
+  // Hotspot navigation: jump to section and open accordion
+  const handleHotspotNavigate = useCallback((target: TaxInvoicePreviewNavTarget) => {
+    let sectionKey = "";
+    let elementId = "";
+
+    switch (target.kind) {
+      case "seller":
+        sectionKey = "seller";
+        elementId = "tax-inv-section-seller";
+        break;
+      case "customer":
+        sectionKey = "customer";
+        elementId = "tax-inv-section-customer";
+        break;
+      case "document":
+        sectionKey = "document";
+        elementId = "tax-inv-section-document";
+        break;
+      case "line":
+        sectionKey = "lines";
+        elementId = `tax-inv-line-${target.index}`;
+        break;
+      case "totals":
+        sectionKey = "totals";
+        elementId = "tax-inv-section-totals";
+        break;
+      case "remarks":
+        sectionKey = "remarks";
+        elementId = "tax-inv-section-remarks";
+        break;
+      case "signatures":
+        sectionKey = "signatures";
+        elementId = "tax-inv-section-signatures";
+        break;
+      case "template":
+        sectionKey = "template";
+        elementId = "tax-inv-section-template";
+        break;
+    }
+
+    if (sectionKey) {
+      setAccordionOpen((prev) =>
+        prev.includes(sectionKey) ? prev : [...prev, sectionKey],
+      );
+      setTimeout(() => {
+        const el = document.getElementById(elementId);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }, 80);
+    }
+  }, []);
+
+  const contactBits = [
+    value.seller.phone?.trim() ? `Tel: ${value.seller.phone.trim()}` : null,
+    value.seller.email?.trim() ? value.seller.email.trim() : null,
+    value.seller.taxId ? `Tax ID: ${formatThaiTaxIdDisplay(value.seller.taxId)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+
+  return (
+    <div className={cn("space-y-4", className)} ref={editorContainerRef}>
+      {/* Source Notice Banner */}
+      <div className="rounded-xl border border-amber-300/80 bg-amber-50/90 dark:bg-amber-950/40 dark:border-amber-800/60 p-3.5 text-xs text-amber-950 dark:text-amber-200 shadow-2xs leading-relaxed">
+        <span className="font-bold">Invoice source: </span>
+        {sourceBadgeLabel || `Invoice #${value.document.taxInvoiceNumber || "—"}`}
+        <span className="text-amber-900/90 dark:text-amber-300/90">
+          {" "}
+          — line items, seller, customer, discount, and VAT are fully editable with live interactive preview.
+        </span>
+      </div>
+
+      {/* 2-Column Responsive Layout */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Form Accordion Sections */}
+        <div className="xl:col-span-5 space-y-4">
+          <Accordion
+            type="multiple"
+            value={accordionOpen}
+            onValueChange={setAccordionOpen}
+            className="w-full space-y-3"
+          >
+            {/* Section 1: Seller */}
+            <AccordionItem
+              value="seller"
+              id="tax-inv-section-seller"
+              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+            >
+              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
+                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Building2 className="size-4 text-[#D49A42]" aria-hidden />
+                  Company (seller)
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="p-4 space-y-4 pt-2">
+                <p className="text-xs text-muted-foreground">
+                  Legal name, tax ID, and address appear on the printed tax invoice.
+                </p>
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">
+                      Company name <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      value={value.seller.companyName}
+                      onChange={(e) => updateSeller({ companyName: e.target.value })}
+                      placeholder="e.g. ZenicHub Co., Ltd."
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">
+                      Company tax ID <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      value={value.seller.taxId}
+                      onChange={(e) => updateSeller({ taxId: e.target.value })}
+                      placeholder="0105567015789"
+                      className="h-9 text-xs font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Registered address</Label>
+                    <Textarea
+                      value={value.seller.address}
+                      onChange={(e) => updateSeller({ address: e.target.value })}
+                      rows={3}
+                      className="text-xs resize-none"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Phone</Label>
+                      <Input
+                        value={value.seller.phone || ""}
+                        onChange={(e) => updateSeller({ phone: e.target.value })}
+                        placeholder="02-123-4567"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Email</Label>
+                      <Input
+                        value={value.seller.email || ""}
+                        onChange={(e) => updateSeller({ email: e.target.value })}
+                        placeholder="billing@zenichub.com"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Signatory Name (Thai)</Label>
+                      <Input
+                        value={value.seller.signatoryName || ""}
+                        onChange={(e) => updateSeller({ signatoryName: e.target.value })}
+                        placeholder="นายสมชาย ใจดี"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Signatory Name (EN)</Label>
+                      <Input
+                        value={value.seller.signatoryNameEn || ""}
+                        onChange={(e) => updateSeller({ signatoryNameEn: e.target.value })}
+                        placeholder="Somchai Jaidee"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+
+            {/* Section 2: Customer */}
+            <AccordionItem
+              value="customer"
+              id="tax-inv-section-customer"
+              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+            >
+              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
+                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <UserRound className="size-4 text-[#D49A42]" aria-hidden />
+                  Customer (buyer)
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="p-4 space-y-4 pt-2">
+                <p className="text-xs text-muted-foreground">
+                  Buyer details for tax reporting and legal receipt generation.
+                </p>
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">
+                      Customer / Legal Name <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      value={value.customer.name}
+                      onChange={(e) => updateCustomer({ name: e.target.value })}
+                      placeholder="Customer name"
+                      className="h-9 text-xs font-medium"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Customer Tax ID</Label>
+                      <Input
+                        value={value.customer.taxId || ""}
+                        onChange={(e) => updateCustomer({ taxId: e.target.value })}
+                        placeholder="0105567000000"
+                        className="h-9 text-xs font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Phone</Label>
+                      <Input
+                        value={value.customer.phone || ""}
+                        onChange={(e) => updateCustomer({ phone: e.target.value })}
+                        placeholder="081-234-5678"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Billing Address</Label>
+                    <Textarea
+                      value={value.customer.address || ""}
+                      onChange={(e) => updateCustomer({ address: e.target.value })}
+                      rows={3}
+                      placeholder="เลขที่ / อาคาร / ถนน / แขวง / เขต / จังหวัด / รหัสไปรษณีย์"
+                      className="text-xs resize-none"
+                    />
+                  </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+
+            {/* Section 3: Document */}
+            <AccordionItem
+              value="document"
+              id="tax-inv-section-document"
+              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+            >
+              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
+                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <FileText className="size-4 text-[#D49A42]" aria-hidden />
+                  Document
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="p-4 space-y-4 pt-2">
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Document Title (Thai)</Label>
+                      <Input
+                        value={value.document.documentTitleTh}
+                        onChange={(e) => updateDocument({ documentTitleTh: e.target.value })}
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Document Title (EN)</Label>
+                      <Input
+                        value={value.document.documentTitleEn}
+                        onChange={(e) => updateDocument({ documentTitleEn: e.target.value })}
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Document Date</Label>
+                      <Input
+                        value={value.document.documentDate}
+                        onChange={(e) => updateDocument({ documentDate: e.target.value })}
+                        placeholder="DD/MM/YYYY"
+                        className="h-9 text-xs font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Tax Invoice Number</Label>
+                      <Input
+                        value={value.document.taxInvoiceNumber}
+                        onChange={(e) => updateDocument({ taxInvoiceNumber: e.target.value })}
+                        placeholder="INV-BK-202604-001"
+                        className="h-9 text-xs font-mono font-medium"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Payment Due Date</Label>
+                      <Input
+                        value={value.document.dueDate || ""}
+                        onChange={(e) => updateDocument({ dueDate: e.target.value })}
+                        placeholder="DD/MM/YYYY"
+                        className="h-9 text-xs font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Footer Label</Label>
+                      <Input
+                        value={value.document.documentLabel || ""}
+                        onChange={(e) => updateDocument({ documentLabel: e.target.value })}
+                        placeholder="Original tax invoice / Receipt"
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+
+            {/* Section 4: Line Items */}
+            <AccordionItem
+              value="lines"
+              id="tax-inv-section-lines"
+              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+            >
+              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
+                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <ListOrdered className="size-4 text-[#D49A42]" aria-hidden />
+                  Line items ({value.items.length})
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="p-4 space-y-4 pt-2">
+                <p className="text-xs text-muted-foreground">
+                  Quantity × Unit price in THB. Add custom lines for cleaning, equipment, or deposits.
+                </p>
+
+                <div className="space-y-3">
+                  {value.items.map((item, idx) => (
+                    <div
+                      key={item.id || idx}
+                      id={`tax-inv-line-${idx}`}
+                      className="scroll-mt-28 rounded-xl border border-border bg-muted/20 p-3.5 space-y-3 shadow-2xs transition-all hover:border-[#D49A42]/50"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
+                        <span className="text-xs font-bold text-foreground">
+                          Line {idx + 1}
+                        </span>
+                        {value.items.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                            onClick={() => removeLineItem(idx)}
+                          >
+                            <Trash2 className="size-3 mr-1" />
+                            Remove
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="space-y-2.5">
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold">Description (Details)</Label>
+                          <Input
+                            value={item.description}
+                            onChange={(e) => updateLineItem(idx, { description: e.target.value })}
+                            placeholder="e.g. Facility Room Booking / Rental Payment"
+                            className="h-8 text-xs font-medium"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold">Sub-detail (Date &amp; Time)</Label>
+                            <Input
+                              value={item.descriptionDetails || ""}
+                              onChange={(e) =>
+                                updateLineItem(idx, { descriptionDetails: e.target.value })
+                              }
+                              placeholder="e.g. 29 Sep 2026, 09:00 - 12:00"
+                              className="h-8 text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold">Reference Ref / Note</Label>
+                            <Input
+                              value={item.referenceInvoice || item.note || ""}
+                              onChange={(e) =>
+                                updateLineItem(idx, { referenceInvoice: e.target.value })
+                              }
+                              placeholder="e.g. BK-202609-01"
+                              className="h-8 text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-12 gap-2 pt-1 border-t border-border/50">
+                          <div className="col-span-3 space-y-1">
+                            <Label className="text-[11px] font-semibold">Qty</Label>
+                            <Input
+                              type="number"
+                              min={0.01}
+                              step={1}
+                              value={item.quantity}
+                              onChange={(e) =>
+                                updateLineItem(idx, {
+                                  quantity: Math.max(0, Number(e.target.value) || 0),
+                                })
+                              }
+                              className="h-8 text-xs font-mono"
+                            />
+                          </div>
+                          <div className="col-span-4 space-y-1">
+                            <Label className="text-[11px] font-semibold">Unit</Label>
+                            <select
+                              value={item.unit}
+                              onChange={(e) => updateLineItem(idx, { unit: e.target.value })}
+                              className="w-full h-8 px-2 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
+                            >
+                              {COMMON_UNIT_OPTIONS.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                              {!COMMON_UNIT_OPTIONS.includes(item.unit) && (
+                                <option value={item.unit}>{item.unit}</option>
+                              )}
+                            </select>
+                          </div>
+                          <div className="col-span-5 space-y-1">
+                            <Label className="text-[11px] font-semibold">Unit Price (THB)</Label>
+                            <Input
+                              type="number"
+                              min={0}
+                              value={item.unitPrice}
+                              onChange={(e) =>
+                                updateLineItem(idx, {
+                                  unitPrice: Math.max(0, Number(e.target.value) || 0),
+                                })
+                              }
+                              className="h-8 text-xs font-mono"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs pt-1">
+                          <span className="text-muted-foreground font-medium">Line Amount:</span>
+                          <span className="font-mono font-bold text-foreground">
+                            THB {formatThb(item.amount)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full h-9 text-xs font-semibold gap-1.5 border-dashed"
+                    onClick={addLineItem}
+                  >
+                    <Plus className="size-3.5" />
+                    Add line item
+                  </Button>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+
+            {/* Section 5: Totals & VAT */}
+            <AccordionItem
+              value="totals"
+              id="tax-inv-section-totals"
+              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+            >
+              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
+                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Calculator className="size-4 text-[#D49A42]" aria-hidden />
+                  Totals &amp; VAT
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="p-4 space-y-4 pt-2">
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Discount Type</Label>
+                      <select
+                        value={value.discountKind}
+                        onChange={(e) => updateDiscountKind(e.target.value as DiscountKind)}
+                        className="w-full h-9 px-2.5 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
+                      >
+                        <option value="fixed">Fixed amount (THB)</option>
+                        <option value="percent">Percentage (%)</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">
+                        {value.discountKind === "percent" ? "Discount (%)" : "Discount (THB)"}
+                      </Label>
+                      {value.discountKind === "percent" ? (
+                        <Input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={value.discountPercentage}
+                          onChange={(e) =>
+                            updateDiscountPercentage(Math.max(0, Number(e.target.value) || 0))
+                          }
+                          className="h-9 text-xs font-mono"
+                        />
+                      ) : (
+                        <Input
+                          type="number"
+                          min={0}
+                          value={value.discount}
+                          onChange={(e) =>
+                            updateDiscount(Math.max(0, Number(e.target.value) || 0))
+                          }
+                          className="h-9 text-xs font-mono"
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold">Apply VAT</Label>
+                      <select
+                        value={value.vatEnabled}
+                        onChange={(e) => updateVatEnabled(e.target.value as "yes" | "no")}
+                        className="w-full h-9 px-2.5 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
+                      >
+                        <option value="yes">Yes (Include VAT)</option>
+                        <option value="no">No (0% VAT)</option>
+                      </select>
+                    </div>
+
+                    {value.vatEnabled === "yes" && (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">VAT %</Label>
+                        <select
+                          value={value.vatPercent}
+                          onChange={(e) => updateVatPercent(Number(e.target.value) || 7)}
+                          className="w-full h-9 px-2.5 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
+                        >
+                          <option value={7}>7% (Thailand Standard)</option>
+                          <option value={0}>0%</option>
+                          <option value={10}>10%</option>
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Calculated Totals Summary Box */}
+                  <div className="rounded-xl border border-border/80 bg-muted/30 p-3.5 space-y-2 text-xs">
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Subtotal</span>
+                      <span className="font-mono font-medium text-foreground">
+                        {formatThb(currentTotals.subtotal)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>
+                        Discount
+                        {value.discountKind === "percent"
+                          ? ` (${value.discountPercentage}%)`
+                          : ""}
+                      </span>
+                      <span className="font-mono font-medium text-rose-600">
+                        − {formatThb(currentTotals.discountAppliedThb)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Before VAT</span>
+                      <span className="font-mono font-medium text-foreground">
+                        {formatThb(currentTotals.beforeVat)}
+                      </span>
+                    </div>
+                    {value.vatEnabled === "yes" && (
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>VAT ({value.vatPercent}%)</span>
+                        <span className="font-mono font-medium text-foreground">
+                          {formatThb(currentTotals.vatAmount)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between pt-2 border-t border-border font-bold text-sm text-foreground">
+                      <span>Grand Total (THB)</span>
+                      <span className="font-mono text-[#D49A42]">
+                        {formatThb(currentTotals.grandTotal)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+
+            {/* Section 6: Remarks & Payment */}
+            <AccordionItem
+              value="remarks"
+              id="tax-inv-section-remarks"
+              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+            >
+              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
+                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <PenLine className="size-4 text-[#D49A42]" aria-hidden />
+                  Notes &amp; Payment
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="p-4 space-y-4 pt-2">
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Withholding Tax Note (Thai)</Label>
+                    <Input
+                      value={value.remarks.withholdingTaxNoteTh || ""}
+                      onChange={(e) => updateRemarks({ withholdingTaxNoteTh: e.target.value })}
+                      placeholder="e.g. หักภาษี ณ ที่จ่าย 3% ตามมาตรา 3 เตรส"
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Withholding Tax Note (EN)</Label>
+                    <Input
+                      value={value.remarks.withholdingTaxNoteEn || ""}
+                      onChange={(e) => updateRemarks({ withholdingTaxNoteEn: e.target.value })}
+                      placeholder="e.g. Withholding tax 3% per Section 3 Trez"
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Payment Instruction (Thai)</Label>
+                    <Input
+                      value={value.remarks.paymentInstructionTh || ""}
+                      onChange={(e) => updateRemarks({ paymentInstructionTh: e.target.value })}
+                      placeholder="e.g. ชำระภายใน 15 วันนับจากวันที่ใบกำกับภาษี"
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Bank Account Details</Label>
+                    <Textarea
+                      value={value.remarks.bankAccountDetails || ""}
+                      onChange={(e) => updateRemarks({ bankAccountDetails: e.target.value })}
+                      rows={3}
+                      placeholder="Bank name, branch, account name, account no."
+                      className="text-xs resize-none"
+                    />
+                  </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+
+            {/* Section 7: Signature Dates */}
+            <AccordionItem
+              value="signatures"
+              id="tax-inv-section-signatures"
+              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+            >
+              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
+                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <PenLine className="size-4 text-[#D49A42]" aria-hidden />
+                  Signature dates
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="p-4 space-y-4 pt-2">
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Customer Date</Label>
+                    <Input
+                      value={value.signatures.customerDate || ""}
+                      onChange={(e) => updateSignatures({ customerDate: e.target.value })}
+                      placeholder="DD/MM/YYYY"
+                      className="h-9 text-xs font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Accountant Date</Label>
+                    <Input
+                      value={value.signatures.accountantDate || ""}
+                      onChange={(e) => updateSignatures({ accountantDate: e.target.value })}
+                      placeholder="DD/MM/YYYY"
+                      className="h-9 text-xs font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Approved Date</Label>
+                    <Input
+                      value={value.signatures.approvedByDate || ""}
+                      onChange={(e) => updateSignatures({ approvedByDate: e.target.value })}
+                      placeholder="DD/MM/YYYY"
+                      className="h-9 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+
+            {/* Section 8: Template Revision */}
+            <AccordionItem
+              value="template"
+              id="tax-inv-section-template"
+              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+            >
+              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
+                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <LayoutTemplate className="size-4 text-[#D49A42]" aria-hidden />
+                  Template Revision
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="p-4 space-y-4 pt-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Template Revision Identifier</Label>
+                  <Input
+                    value={value.templateRevision || ""}
+                    onChange={(e) => updateTemplateRevision(e.target.value)}
+                    placeholder="e.g. 22-12-17 or Rev. 2026.1"
+                    className="h-9 text-xs"
+                  />
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        </div>
+
+        {/* Right Column: Live Paper Preview with Hotspot Click Navigation */}
+        <div className="xl:col-span-7 space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-1 h-3.5 bg-[#D49A42] rounded-full" />
+              <span className="text-[11px] font-bold tracking-wider text-foreground uppercase">
+                LIVE PREVIEW
+              </span>
+            </div>
+            <span className="text-[10px] text-muted-foreground">
+              Click any section to edit
+            </span>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Thai B2B/B2C template with live paper layout. Click anywhere on the preview to jump to matching fields.
+          </p>
+
+          {/* Paper Document Container */}
+          <div className="rounded-xl border border-border/80 bg-stone-100/80 dark:bg-stone-900/40 p-3 sm:p-4 shadow-inner overflow-x-auto">
+            <div id="tax-invoice-paper-preview" className="bg-white text-[11px] text-black shadow-md rounded-sm p-5 sm:p-6 border border-neutral-300 max-w-[680px] mx-auto min-w-[500px]">
+              {/* Header Section (Seller Hotspot) */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => handleHotspotNavigate({ kind: "seller" })}
+                className="cursor-pointer text-center pb-3 border-b border-black text-gray-800 transition-colors hover:bg-amber-100/70 p-1.5 rounded-sm"
+              >
+                <h1 className="text-xl font-bold tracking-tight text-gray-950">
+                  {value.seller.companyName}
+                </h1>
+                <p className="text-[10px] font-medium leading-tight mt-0.5">
+                  {value.seller.address}
+                </p>
+                {contactBits ? (
+                  <p className="text-[10px] text-gray-600 mt-0.5">{contactBits}</p>
+                ) : null}
+              </div>
+
+              {/* Customer & Document Metadata Row */}
+              <div className="flex justify-between py-3 gap-3 text-[11px] leading-snug">
+                {/* Customer Hotspot */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleHotspotNavigate({ kind: "customer" })}
+                  className="cursor-pointer space-y-0.5 max-w-[58%] text-left transition-colors hover:bg-amber-100/70 p-1.5 rounded-sm"
+                >
+                  <p>
+                    <span className="font-bold">CUSTOMER NAME:</span>{" "}
+                    <span className="font-semibold text-gray-900">{value.customer.name}</span>
+                  </p>
+                  <p>
+                    <span className="font-bold">TAX ID:</span>{" "}
+                    <span>{formatThaiTaxIdDisplay(value.customer.taxId) || "—"}</span>
+                  </p>
+                  <p>
+                    <span className="font-bold">PHONE:</span>{" "}
+                    <span>{value.customer.phone || "—"}</span>
+                  </p>
+                  <p>
+                    <span className="font-bold">ADDRESS:</span>{" "}
+                    <span>{value.customer.address || "—"}</span>
+                  </p>
+                </div>
+
+                {/* Document Metadata Hotspot */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleHotspotNavigate({ kind: "document" })}
+                  className="cursor-pointer text-right space-y-0.5 min-w-[180px] transition-colors hover:bg-amber-100/70 p-1.5 rounded-sm"
+                >
+                  <p className="font-bold uppercase tracking-wider text-xs text-gray-950">
+                    {value.document.documentTitleEn || "ORIGINAL INVOICE"}
+                  </p>
+                  <p>
+                    <span className="font-bold">DATE:</span>{" "}
+                    <span>{value.document.documentDate}</span>
+                  </p>
+                  <p>
+                    <span className="font-bold">INVOICE NO:</span>{" "}
+                    <span className="font-mono font-semibold">{value.document.taxInvoiceNumber}</span>
+                  </p>
+                  {value.document.dueDate ? (
+                    <p>
+                      <span className="font-bold">DUE DATE:</span>{" "}
+                      <span>{value.document.dueDate}</span>
+                    </p>
+                  ) : null}
+                  <p className="text-[10px] text-gray-600">
+                    {value.document.documentLabel || "Tax Invoice / Receipt"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Line Items Table */}
+              <table className="w-full border-collapse border border-black text-[11px]">
+                <thead>
+                  <tr className="bg-[#D49A42] text-black font-bold text-center border-b border-black">
+                    <th className="border-r border-black p-1.5 w-10 text-center">No.</th>
+                    <th className="border-r border-black p-1.5 text-center">Details</th>
+                    <th className="border-r border-black p-1.5 w-14 text-center">Qty</th>
+                    <th className="border-r border-black p-1.5 w-16 text-center">Unit</th>
+                    <th className="border-r border-black p-1.5 w-24 text-center">Unit Price</th>
+                    <th className="p-1.5 w-24 text-center">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {value.items.map((item, idx) => (
+                    <tr
+                      key={item.id || idx}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handleHotspotNavigate({ kind: "line", index: idx })}
+                      className="cursor-pointer border-b border-black align-top transition-colors hover:bg-amber-100/70"
+                    >
+                      <td className="border-r border-black p-2 text-center">{item.no}</td>
+                      <td className="border-r border-black p-2">
+                        <p className="font-bold text-gray-900">{item.description}</p>
+                        {item.descriptionDetails ? (
+                          <p className="text-[10px] text-gray-700 mt-0.5">
+                            {item.descriptionDetails}
+                          </p>
+                        ) : null}
+                        {item.referenceInvoice ? (
+                          <p className="text-[9px] text-gray-500 mt-0.5">
+                            Ref: {item.referenceInvoice}
+                          </p>
+                        ) : null}
+                      </td>
+                      <td className="border-r border-black p-2 text-center font-mono">
+                        {formatThb(item.quantity)}
+                      </td>
+                      <td className="border-r border-black p-2 text-center">{item.unit}</td>
+                      <td className="border-r border-black p-2 text-right font-mono">
+                        {formatThb(item.unitPrice)}
+                      </td>
+                      <td className="p-2 text-right font-mono font-medium">
+                        {formatThb(item.amount)}
+                      </td>
+                    </tr>
+                  ))}
+
+                  {/* Print Visual Spacing Row */}
+                  <tr className="h-8 border-b border-black">
+                    <td className="border-r border-black"></td>
+                    <td className="border-r border-black"></td>
+                    <td className="border-r border-black"></td>
+                    <td className="border-r border-black"></td>
+                    <td className="border-r border-black"></td>
+                    <td></td>
+                  </tr>
+                </tbody>
+              </table>
+
+              {/* Totals Table */}
+              <table
+                role="button"
+                tabIndex={0}
+                onClick={() => handleHotspotNavigate({ kind: "totals" })}
+                className="cursor-pointer w-full border-collapse border-x border-b border-black text-[11px] transition-colors hover:bg-amber-100/70"
+              >
+                <tbody>
+                  <tr className="border-b border-black">
+                    <td className="p-1.5 text-right font-medium">ยอดรวม / Subtotal (THB)</td>
+                    <td className="p-1.5 text-right font-mono w-24 bg-[#D49A42]/30 border-l border-black">
+                      {formatThb(currentTotals.subtotal)}
+                    </td>
+                  </tr>
+                  <tr className="border-b border-black">
+                    <td className="p-1.5 text-right font-medium">
+                      ส่วนลด / Discount
+                      {value.discountKind === "percent"
+                        ? ` (${value.discountPercentage}%)`
+                        : ""}
+                    </td>
+                    <td className="p-1.5 text-right font-mono w-24 bg-[#D49A42]/30 border-l border-black">
+                      {formatThb(currentTotals.discountAppliedThb)}
+                    </td>
+                  </tr>
+                  <tr className="border-b border-black">
+                    <td className="p-1.5 text-right font-medium">
+                      ก่อนภาษีมูลค่าเพิ่ม / Before VAT (THB)
+                    </td>
+                    <td className="p-1.5 text-right font-mono w-24 bg-[#D49A42]/30 border-l border-black">
+                      {formatThb(currentTotals.beforeVat)}
+                    </td>
+                  </tr>
+                  {value.vatEnabled === "yes" && (
+                    <tr className="border-b border-black">
+                      <td className="p-1.5 text-right font-medium">
+                        ภาษีมูลค่าเพิ่ม / VAT {value.vatPercent}%
+                      </td>
+                      <td className="p-1.5 text-right font-mono w-24 bg-[#D49A42]/30 border-l border-black">
+                        {formatThb(currentTotals.vatAmount)}
+                      </td>
+                    </tr>
+                  )}
+                  <tr className="border-b border-black font-bold">
+                    <td className="p-1.5 text-right">ยอดรวมสุทธิ / Grand Total (THB)</td>
+                    <td className="p-1.5 text-right font-mono w-24 bg-[#D49A42] border-l border-black text-black">
+                      {formatThb(currentTotals.grandTotal)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              {/* Footer Remarks & Signature */}
+              <div className="border-x border-b border-black p-3 relative flex flex-col justify-between min-h-[140px]">
+                {/* Remarks Hotspot */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleHotspotNavigate({ kind: "remarks" })}
+                  className="cursor-pointer space-y-1 max-w-[65%] text-[10px] leading-relaxed transition-colors hover:bg-amber-100/70 p-1 rounded-sm"
+                >
+                  {(value.remarks.withholdingTaxNoteTh || value.remarks.withholdingTaxNoteEn) && (
+                    <p className="font-semibold text-gray-900">
+                      <span className="font-bold">Remark: </span>
+                      {value.remarks.withholdingTaxNoteTh}
+                      {value.remarks.withholdingTaxNoteTh && value.remarks.withholdingTaxNoteEn
+                        ? " — "
+                        : ""}
+                      {value.remarks.withholdingTaxNoteEn}
+                    </p>
+                  )}
+                  {value.remarks.paymentInstructionTh && (
+                    <p className="text-gray-800">{value.remarks.paymentInstructionTh}</p>
+                  )}
+                  {value.remarks.bankAccountDetails && (
+                    <p className="text-gray-600">{value.remarks.bankAccountDetails}</p>
+                  )}
+                  {value.templateRevision && (
+                    <p
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleHotspotNavigate({ kind: "template" });
+                      }}
+                      className="text-gray-500 pt-1 hover:underline"
+                    >
+                      Template {value.templateRevision}
+                    </p>
+                  )}
+                </div>
+
+                {/* Authorized Signatory Block */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleHotspotNavigate({ kind: "seller" })}
+                  className="cursor-pointer absolute right-4 top-3 text-right transition-colors hover:bg-amber-100/70 p-1 rounded-sm"
+                >
+                  <p className="font-bold text-xs text-gray-900">{value.seller.companyName}</p>
+                  <p className="text-[10px] text-gray-600 mt-6">Authorized signature</p>
+                  {value.seller.signatoryName && (
+                    <p className="text-[10px] text-gray-700">{value.seller.signatoryName}</p>
+                  )}
+                  {value.seller.signatoryNameEn && (
+                    <p className="text-[9px] text-gray-500">({value.seller.signatoryNameEn})</p>
+                  )}
+                </div>
+
+                {/* Signatures Dates Hotspot */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleHotspotNavigate({ kind: "signatures" })}
+                  className="cursor-pointer grid grid-cols-3 gap-2 pt-6 border-t border-dashed border-gray-300 text-[10px] text-center text-gray-600 mt-4 transition-colors hover:bg-amber-100/70 p-1 rounded-sm"
+                >
+                  <div>
+                    <span className="block font-medium">Customer</span>
+                    <span>{value.signatures.customerDate || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="block font-medium">Accountant</span>
+                    <span>{value.signatures.accountantDate || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="block font-medium">Approved by</span>
+                    <span>{value.signatures.approvedByDate || "—"}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

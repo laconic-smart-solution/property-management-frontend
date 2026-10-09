@@ -75,7 +75,15 @@ export type RentalContractFilter = {
   entityType?: string;
   entityId?: number;
   customerUserId?: number;
+  customerName?: string;
   holdingDepositAgreementId?: number;
+  startDateFrom?: string;
+  startDateTo?: string;
+  endDateFrom?: string;
+  endDateTo?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  status?: string;
 };
 
 /** Body for `POST /rental-contracts/pageable`. */

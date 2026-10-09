@@ -11,12 +11,15 @@ export const signUpFieldsSchema = z.object({
   phoneNumber: z.string().trim().optional(),
 });
 
-export const signUpFormSchema = signUpFieldsSchema.refine(
-  (v) => v.password === v.confirmPassword,
-  {
+export const signUpFormSchema = signUpFieldsSchema
+  .extend({
+    acceptTerms: z.boolean().refine((value) => value === true, {
+      message: "Please accept the terms and conditions.",
+    }),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
     path: ["confirmPassword"],
     message: "Passwords do not match.",
-  },
-);
+  });
 
 export type SignUpFormValues = z.infer<typeof signUpFormSchema>;

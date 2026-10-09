@@ -38,7 +38,7 @@ const rentalContractCoreSchema = z.object({
       message: "Select contract term",
     }),
   contractEndDate: z.string().min(1, "End date is required"),
-  invoiceDueDayOfMonth: z.coerce.number().int().min(1).max(31),
+  invoiceDueDayOfMonth: z.coerce.number().int().min(1).max(28),
   billingCycle: z.enum(RENTAL_CONTRACT_BILLING_CYCLES),
   cancellationNoticePeriod: z.coerce.number().int().min(0),
   additionalFormId: z.coerce.number().int().positive().nullable().optional(),

@@ -61,3 +61,14 @@ export type CustomerSupportMessagePageRequest = {
   sortOrder?: SortOrder;
   filter?: CustomerSupportMessageFilter;
 };
+
+export type SendCustomerSupportMessageRequest = {
+  conversationId?: number;
+  roomId?: string;
+  senderAuthServerUserId: string;
+  senderName: string;
+  senderRole: SupportSenderRole;
+  message: string;
+  status?: SupportMessageStatus;
+};
+

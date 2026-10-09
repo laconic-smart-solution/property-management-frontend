@@ -6,8 +6,6 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogOverlay,
-  DialogPortal,
   DialogTitle,
   Form,
   FormTextInput,
@@ -65,54 +63,51 @@ export function InvoiceUnitCreateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPortal>
-        <DialogOverlay />
-        <DialogContent className="max-w-md border-stone-200">
-          <DialogHeader>
-            <DialogTitle>Add invoice unit</DialogTitle>
-            <DialogDescription>
-              Create a new unit of measure for invoice line items. It will be
-              available globally for all organizations.
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...form}>
-            <div
-              className="grid gap-4"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.defaultPrevented) {
-                  e.preventDefault();
-                  handleCreateClick();
-                }
-              }}
-            >
-              <FormTextInput
-                form={form}
-                name="unitName"
-                label="Unit name"
-                required
-                placeholder="e.g. Session"
-              />
-            </div>
-          </Form>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={create.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={handleCreateClick}
-              disabled={create.isPending}
-            >
-              {create.isPending ? "Saving…" : "Create"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </DialogPortal>
+      <DialogContent className="max-w-md border-stone-200">
+        <DialogHeader>
+          <DialogTitle>Add invoice unit</DialogTitle>
+          <DialogDescription>
+            Create a new unit of measure for invoice line items. It will be
+            available globally for all organizations.
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <div
+            className="grid gap-4"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.defaultPrevented) {
+                e.preventDefault();
+                handleCreateClick();
+              }
+            }}
+          >
+            <FormTextInput
+              form={form}
+              name="unitName"
+              label="Unit name"
+              required
+              placeholder="e.g. Session"
+            />
+          </div>
+        </Form>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={create.isPending}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            onClick={handleCreateClick}
+            disabled={create.isPending}
+          >
+            {create.isPending ? "Saving…" : "Create"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 }

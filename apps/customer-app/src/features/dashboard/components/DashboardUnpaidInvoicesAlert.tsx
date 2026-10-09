@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ChevronRight, ExternalLink, Upload } from "lucide-react";
+import { AlertTriangle, ExternalLink, Upload } from "lucide-react";
 import { Button, cn, Skeleton } from "@repo/ui";
 import { CustomerManualPaymentDialog } from "@customer-app/features/invoices/components/CustomerManualPaymentDialog";
 import { CustomerInvoiceListItemPrimary } from "@customer-app/features/invoices/components/CustomerInvoiceListItemPrimary";
@@ -13,13 +14,6 @@ function formatBaht(amount: number): string {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
-}
-
-function statusStripeClass(status: string): string {
-  if (status === "OVERDUE") {
-    return "bg-red-600 dark:bg-red-500";
-  }
-  return "bg-amber-500 dark:bg-amber-500";
 }
 
 function rowBadgeClass(status: string): string {
@@ -36,7 +30,7 @@ function rowStatusLabel(status: string): string {
 }
 
 type DashboardUnpaidInvoicesAlertProps = {
-  orgHref: (path: string) => string;
+  appHref: (path: string) => string;
   invoices: CustomerTaxInvoiceListItem[];
   isLoading: boolean;
   checkoutPending: boolean;
@@ -44,10 +38,10 @@ type DashboardUnpaidInvoicesAlertProps = {
   onPayNow: (inv: CustomerTaxInvoiceListItem) => void;
 };
 
-const MAX_VISIBLE = 4;
+const MAX_VISIBLE = 3;
 
 export function DashboardUnpaidInvoicesAlert({
-  orgHref,
+  appHref,
   invoices,
   isLoading,
   checkoutPending,
@@ -60,13 +54,10 @@ export function DashboardUnpaidInvoicesAlert({
 
   if (isLoading) {
     return (
-      <div className="overflow-hidden rounded-2xl border border-amber-500/35 bg-amber-50/50 shadow-md dark:border-amber-500/25 dark:bg-amber-950/20">
-        <div className="h-1 w-full bg-amber-500/70 dark:bg-amber-500/50" aria-hidden />
-        <div className="p-4 sm:p-5">
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="mt-2 h-4 w-full max-w-md" />
-          <Skeleton className="mt-4 h-14 w-full rounded-xl" />
-        </div>
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="mt-3 h-8 w-40" />
+        <Skeleton className="mt-4 h-14 w-full rounded-xl" />
       </div>
     );
   }
@@ -75,142 +66,123 @@ export function DashboardUnpaidInvoicesAlert({
 
   const visible = invoices.slice(0, MAX_VISIBLE);
   const moreCount = invoices.length - visible.length;
+  const overdue = invoices.filter((i) => i.status === "OVERDUE");
+  const total = invoices.reduce((sum, inv) => sum + (inv.amount || 0), 0);
+  const currency = invoices[0]?.currencyCode || "THB";
 
   return (
     <>
-    <section
-      className="overflow-hidden rounded-2xl border-2 border-amber-500/45 bg-linear-to-br from-amber-50 via-card to-orange-50/40 shadow-lg ring-1 ring-amber-500/20 dark:border-red-900/50 dark:from-red-950/45 dark:via-card dark:to-red-950/25 dark:ring-red-500/15"
-      aria-labelledby="dashboard-unpaid-invoices-heading"
-    >
-      <div
-        className={cn(
-          "h-1.5 w-full",
-          invoices.some((i) => i.status === "OVERDUE")
-            ? "bg-gradient-to-r from-red-600 via-amber-500 to-red-600 dark:from-red-500 dark:via-amber-600 dark:to-red-500"
-            : "bg-gradient-to-r from-amber-500 via-orange-400 to-amber-500",
-        )}
-        aria-hidden
-      />
-      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6 sm:p-5">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-800 dark:bg-red-500/20 dark:text-red-100">
-              <AlertTriangle className="size-5" aria-hidden />
-            </span>
+      <section
+        className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+        aria-labelledby="dashboard-unpaid-invoices-heading"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Payments due</p>
             <h2
               id="dashboard-unpaid-invoices-heading"
-              className="text-base font-bold tracking-tight text-amber-950 dark:text-amber-50"
+              className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-foreground"
             >
-              {invoices.length === 1 ? "Invoice needs payment" : "Invoices need payment"}
+              ฿{formatBaht(total)}
             </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {currency} · {invoices.length} invoice{invoices.length === 1 ? "" : "s"}
+            </p>
           </div>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-amber-950/85 dark:text-amber-100/85">
-            You have{" "}
-            <span className="font-semibold text-amber-950 dark:text-amber-50">
-              {invoices.length} unpaid issued invoice{invoices.length === 1 ? "" : "s"}
-            </span>
-            . Pay now to stay current and avoid interruptions.
-          </p>
+          <Button asChild variant="outline" size="sm">
+            <Link to={appHref("invoices")}>Review all</Link>
+          </Button>
         </div>
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="shrink-0 border-amber-800/25 bg-card/80 text-amber-950 hover:bg-card dark:border-amber-400/20 dark:text-amber-50 dark:hover:bg-amber-950/30"
-        >
-          <Link
-            to={orgHref("invoices")}
-            className="inline-flex items-center gap-1 font-semibold"
-          >
-            All invoices
-            <ChevronRight className="size-3.5" aria-hidden />
-          </Link>
-        </Button>
-      </div>
 
-      <ul className="divide-y divide-amber-800/10 dark:divide-red-500/15">
-        {visible.map((inv) => {
-          const labels = labelsForRow(inv);
-          return (
-          <li
-            key={inv.id}
-            className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"
-          >
-            <div className="flex min-w-0 flex-1 items-start gap-3">
-              <span
-                className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", statusStripeClass(inv.status))}
-                aria-hidden
-              />
-              <CustomerInvoiceListItemPrimary
-                row={inv}
-                labels={labels}
-                detailHref={orgHref(`invoices/${inv.id}`)}
-                className="min-w-0"
-              />
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-              <span
-                className={cn(
-                  "rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1",
-                  rowBadgeClass(inv.status),
-                )}
-              >
-                {rowStatusLabel(inv.status)}
-              </span>
-              <span className="tabular-nums text-sm font-bold text-foreground">
-                ฿{formatBaht(inv.amount)} {inv.currencyCode}
-              </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="gap-1.5 font-semibold"
-                disabled={checkoutPending || manualPaymentPending}
-                onClick={() => setManualPayInvoice(inv)}
-              >
-                <Upload className="size-3.5" aria-hidden />
-                Manual pay
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                className="gap-1.5 bg-red-600 font-semibold text-white shadow-md hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-500"
-                disabled={checkoutPending || manualPaymentPending}
-                onClick={() => onPayNow(inv)}
-              >
-                <ExternalLink className="size-3.5" aria-hidden />
-                Pay now
-              </Button>
-            </div>
-          </li>
-          );
-        })}
-      </ul>
+        {overdue.length > 0 ? (
+          <div className="mx-4 mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 dark:border-red-900/50 dark:bg-red-950/30 sm:mx-5">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-700 dark:text-red-300" />
+            <p className="text-xs leading-relaxed text-red-900 dark:text-red-100">
+              Action required: {overdue.length} overdue invoice
+              {overdue.length === 1 ? "" : "s"}. Pay now to avoid interruptions.
+            </p>
+          </div>
+        ) : null}
 
-      {moreCount > 0 ? (
-        <div className="border-t border-amber-800/10 px-4 py-3 text-center dark:border-red-500/15 sm:px-5">
-          <Link
-            to={orgHref("invoices")}
-            className="text-xs font-semibold text-amber-900 hover:underline dark:text-amber-200"
-          >
-            +{moreCount} more on the invoices page →
-          </Link>
-        </div>
-      ) : null}
-    </section>
-    <CustomerManualPaymentDialog
-      open={manualPayInvoice != null}
-      onOpenChange={(open) => {
-        if (!open) setManualPayInvoice(null);
-      }}
-      invoiceId={manualPayInvoice?.id ?? null}
-      invoiceLabel={
-        manualPayInvoice
-          ? invoiceDisplayLabel(labelsForRow(manualPayInvoice))
-          : undefined
-      }
-      onSuccess={() => setManualPayInvoice(null)}
-    />
+        <ul className="divide-y divide-border">
+          {visible.map((inv) => {
+            const labels = labelsForRow(inv);
+            return (
+              <li
+                key={inv.id}
+                className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+              >
+                <div className="min-w-0 flex-1">
+                  <CustomerInvoiceListItemPrimary
+                    row={inv}
+                    labels={labels}
+                    detailHref={appHref(`invoices/${inv.id}`)}
+                    className="min-w-0"
+                  />
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                  <span
+                    className={cn(
+                      "rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1",
+                      rowBadgeClass(inv.status),
+                    )}
+                  >
+                    {rowStatusLabel(inv.status)}
+                  </span>
+                  <span className="tabular-nums text-sm font-semibold text-foreground">
+                    ฿{formatBaht(inv.amount)}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    disabled={checkoutPending || manualPaymentPending}
+                    onClick={() => setManualPayInvoice(inv)}
+                  >
+                    <Upload className="size-3.5" aria-hidden />
+                    Manual
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="gap-1.5"
+                    disabled={checkoutPending || manualPaymentPending}
+                    onClick={() => onPayNow(inv)}
+                  >
+                    <ExternalLink className="size-3.5" aria-hidden />
+                    Pay now
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        {moreCount > 0 ? (
+          <div className="border-t border-border px-4 py-3 text-center sm:px-5">
+            <Link
+              to={appHref("invoices")}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              +{moreCount} more on invoices
+            </Link>
+          </div>
+        ) : null}
+      </section>
+      <CustomerManualPaymentDialog
+        open={manualPayInvoice != null}
+        onOpenChange={(open) => {
+          if (!open) setManualPayInvoice(null);
+        }}
+        invoiceId={manualPayInvoice?.id ?? null}
+        invoiceLabel={
+          manualPayInvoice
+            ? invoiceDisplayLabel(labelsForRow(manualPayInvoice))
+            : undefined
+        }
+        onSuccess={() => setManualPayInvoice(null)}
+      />
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useForm, useFormState } from "react-hook-form";
 import { ArrowLeft, Calendar, Clock, MapPin } from "lucide-react";
@@ -38,7 +39,7 @@ import {
   useUpdateMyCustomerBooking,
 } from "@customer-app/shared/queries/customer-booking.query";
 import { useExploreSpace } from "@customer-app/shared/queries/customer-explore.query";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 
 /** Property unit id for explore APIs: prefer API `prtyUnitId`, else numeric `unitId` string. */
 function exploreUnitRouteId(booking: CustomerBooking | null): {
@@ -67,7 +68,6 @@ function formatMinBookingLabel(hours: number | undefined): string {
 }
 
 export function ModifyBookingPage() {
-  const { orgHref } = useCustomerOrganization();
   const { bookingId } = useParams();
   const navigate = useNavigate();
   const bookingQuery = useMyCustomerBooking(bookingId, {
@@ -98,8 +98,8 @@ export function ModifyBookingPage() {
   });
 
   const slotSelectable = unit?.availability !== "unavailable";
-  const availableFromMinutes = toMinutes(unit?.availableFromTime) ?? 9 * 60;
-  const availableToMinutes = toMinutes(unit?.availableToTime) ?? 18 * 60;
+  const availableFromMinutes = toMinutes(unit?.availableFromTime) ?? 8 * 60;
+  const availableToMinutes = toMinutes(unit?.availableToTime) ?? 22 * 60;
   const minDurationMinutes = Math.max(
     1,
     Math.round(((unit?.minimumReservationTimeHours ?? 1) || 1) * 60),
@@ -232,7 +232,7 @@ export function ModifyBookingPage() {
       });
       if (updated) {
         showToast.success({ title: "Booking updated" });
-        navigate(orgHref(`bookings/${updated.id}`));
+        navigate(appHref(`bookings/${updated.id}`));
       }
     } catch (err: unknown) {
       showToast.error({
@@ -271,7 +271,7 @@ export function ModifyBookingPage() {
         size="sm"
         className="-ml-2 w-fit gap-1.5 text-muted-foreground hover:text-foreground"
       >
-        <Link to={orgHref(`bookings/${b.id}`)}>
+        <Link to={appHref(`bookings/${b.id}`)}>
           <ArrowLeft className="size-4" />
           Back to booking
         </Link>
@@ -517,7 +517,7 @@ export function ModifyBookingPage() {
             {updateMutation.isPending ? "Saving…" : "Save changes"}
           </Button>
           <Button asChild variant="outline" className="mt-2 w-full">
-            <Link to={orgHref(`bookings/${b.id}`)}>Cancel</Link>
+            <Link to={appHref(`bookings/${b.id}`)}>Cancel</Link>
           </Button>
         </div>
       </section>

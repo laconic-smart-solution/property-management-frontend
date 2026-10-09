@@ -1,7 +1,6 @@
 import {
   createDocumentApis,
-  DocumentManager,
-  useDistinctDocumentEntityIds,
+  UploadDocumentsModal,
   type EntityType,
 } from "@repo/document-manager";
 import { usePagination } from "@repo/hooks";
@@ -10,15 +9,34 @@ import {
   Skeleton,
   cn,
 } from "@repo/ui";
-import { getAccessToken } from "@repo/auth-shared";
+import {
+  getAccessToken,
+  readOrganizationIdFromCookie,
+} from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
+import {
+  createContractApis,
+  useServiceContractsPageableQuery,
+} from "@repo/contract";
+import { bookingService } from "@repo/booking-reservation";
 import {
   ALL_KNOWN_MODULES_FOR_ROUTING,
   ModuleId,
   useModuleAuthorization,
 } from "@/modules";
 import type { ReactNode } from "react";
-import { useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { postLilyUsersPageable } from "@/shared/api/lily-users-api";
+import {
+  lilyUserPrimaryLabel,
+  lilyUserSubtitle,
+} from "@/shared/lib/lily-user-display";
+import { usePrtyBuildingsPage } from "@property-management/shared/queries/prty-building.query";
+import { usePrtyFloorsPage } from "@property-management/shared/queries/prty-floor.query";
+import { usePrtyProjectsPage } from "@property-management/shared/queries/prty-project.query";
+import { usePrtyUnitsPage } from "@property-management/shared/queries/prty-unit.query";
+import { svoServiceOfferService } from "@service-offer/shared/services/svo-service-offer.service";
 import {
   ArrowLeft,
   Building2,
@@ -29,8 +47,15 @@ import {
   Layers,
   Loader2,
   Package,
+  Upload,
   Users,
 } from "lucide-react";
+
+const EntityDocumentsDrawer = lazy(async () => {
+  const m = await import("@/features/documents/EntityDocumentsDrawer");
+  return { default: m.EntityDocumentsDrawer };
+});
+
 const PARAM_DOMAIN = "docDomain";
 const PARAM_SUBTYPE = "docSubtype";
 const PARAM_ENTITY_ID = "docEntityId";
@@ -47,6 +72,12 @@ export type DocumentsExplorerDomain =
 
 /** URL values for {@link PARAM_SUBTYPE} when domain is property. */
 export type DocumentsExplorerPropertySubtype = "project" | "building" | "floor" | "unit";
+
+type ExplorerListRow = {
+  id: number;
+  title: string;
+  subtitle?: string;
+};
 
 const DOMAIN_OPTIONS: {
   domain: DocumentsExplorerDomain;
@@ -140,23 +171,23 @@ function idsListIntro(
   if (!dm) return "";
   switch (dm) {
     case "user":
-      return "These IDs are Lily users that already have files stored. Pick one to open the same documents panel as on the user profile.";
+      return "All users in this organization. Open a person to browse or upload documents (same panel as on their profile).";
     case "service-offer":
-      return "Services that already have uploads. Pick one to open that service’s documents.";
+      return "All catalog services. Open one to browse or upload documents (same panel as on the service detail).";
     case "booking":
-      return "Bookings that already have uploads. Pick one to open that booking’s documents.";
+      return "All customer bookings. Open one to browse or upload documents (same panel as on the booking detail).";
     case "contract":
-      return "Service contracts that already have uploads. Pick one to open the same documents panel as on the contract detail.";
+      return "All service contracts. Open one to browse or upload documents (same panel as on the contract detail).";
     case "property":
       switch (st) {
         case "project":
-          return "Projects that already have uploads. Pick one to open that project’s documents.";
+          return "All projects. Open one to browse or upload documents (same panel as on the project detail).";
         case "building":
-          return "Buildings that already have uploads. Pick one to open that building’s documents.";
+          return "All buildings. Open one to browse or upload documents (same panel as on the building detail).";
         case "floor":
-          return "Floors that already have uploads. Pick one to open that floor’s documents.";
+          return "All floors. Open one to browse or upload documents (same panel as on the floor detail).";
         case "unit":
-          return "Units that already have uploads. Pick one to open that unit’s documents.";
+          return "All units. Open one to browse or upload documents (same panel as on the unit detail).";
         default:
           return "Choose a property level above.";
       }
@@ -209,6 +240,25 @@ function DomainChoiceIcon({ domain }: { domain: DocumentsExplorerDomain }) {
   }
 }
 
+function ListRowIcon({
+  domain,
+  subtype,
+}: {
+  domain: DocumentsExplorerDomain | null;
+  subtype: DocumentsExplorerPropertySubtype | null;
+}) {
+  const cls = "size-[18px]";
+  if (domain === "user") return <Users className={cls} aria-hidden />;
+  if (domain === "service-offer") return <Package className={cls} aria-hidden />;
+  if (domain === "booking") return <CalendarCheck className={cls} aria-hidden />;
+  if (domain === "contract") return <FileSignature className={cls} aria-hidden />;
+  if (domain === "property") {
+    if (subtype === "unit") return <Layers className={cls} aria-hidden />;
+    return <Building2 className={cls} aria-hidden />;
+  }
+  return <FolderOpen className={cls} aria-hidden />;
+}
+
 function parseDomain(raw: string | null): DocumentsExplorerDomain | null {
   if (
     raw === "user" ||
@@ -251,6 +301,11 @@ function resolveEntityType(
   return sub?.entityType ?? null;
 }
 
+function toPositiveId(raw: string | number | null | undefined): number | null {
+  const n = typeof raw === "number" ? raw : Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 export type AdminStructuredDocumentsExplorerProps = {
   uploadedBy: string;
   documentTypeManageDialog: (ctx: {
@@ -272,6 +327,13 @@ export function AdminStructuredDocumentsExplorer({
       }),
     [],
   );
+  const contractApis = useMemo(() => createContractApis(), []);
+
+  const [listUploadEntityId, setListUploadEntityId] = useState<number | null>(null);
+  const [viewingEntity, setViewingEntity] = useState<{
+    id: number;
+    title: string;
+  } | null>(null);
 
   const {
     page,
@@ -338,10 +400,8 @@ export function AdminStructuredDocumentsExplorer({
     });
   }
 
-  function goEntity(id: number) {
-    patchSearchParams({
-      [PARAM_ENTITY_ID]: String(id),
-    });
+  function goEntity(row: ExplorerListRow) {
+    setViewingEntity({ id: row.id, title: row.title });
   }
 
   function clearEntityLeaf() {
@@ -382,90 +442,360 @@ export function AdminStructuredDocumentsExplorer({
 
   const needsSubtypeChoice = domain === "property" && subtype == null;
   const idsListEnabled =
-    entityTypeResolved != null && entityIdLeaf == null && !needsSubtypeChoice;
+    entityTypeResolved != null && !needsSubtypeChoice;
 
-  const distinctQ = useDistinctDocumentEntityIds(
-    apis,
+  const organizationId = (() => {
+    const raw = readOrganizationIdFromCookie();
+    const n = raw ? Number(raw) : NaN;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  })();
+
+  const usersQ = useQuery({
+    queryKey: [
+      "documents-explorer",
+      "users",
+      organizationId,
+      page,
+      pageSize,
+    ] as const,
+    queryFn: () =>
+      postLilyUsersPageable(
+        {
+          pageNumber: page,
+          pageSize,
+          sortBy: "username",
+          sortOrder: "ASC",
+          filter: {},
+        },
+        { organizationId },
+      ),
+    enabled: idsListEnabled && domain === "user",
+    placeholderData: (prev) => prev,
+  });
+
+  const projectsQ = usePrtyProjectsPage(
     {
-      entityType: entityTypeResolved ?? "",
       pageNumber: page,
       pageSize,
+      sortBy: "name",
+      sortOrder: "ASC",
     },
-    { enabled: idsListEnabled },
+    { enabled: idsListEnabled && domain === "property" && subtype === "project" },
   );
 
-  const breadcrumbs: { label: string; onActivate?: () => void }[] = [{ label: "Browse", onActivate: goRoot }];
-  if (domain) {
-    const label = DOMAIN_OPTIONS.find((x) => x.domain === domain)?.label ?? domain;
-    breadcrumbs.push({
-      label,
-      onActivate: () =>
-        patchSearchParams({
-          [PARAM_SUBTYPE]: undefined,
-          [PARAM_ENTITY_ID]: undefined,
-          docIdsPage: undefined,
-          docIdsPageSize: undefined,
-        }),
-    });
-  }
-  if (domain === "property" && subtype) {
-    const sl = PROPERTY_SUBTYPE_OPTIONS.find((x) => x.subtype === subtype)?.label ?? subtype;
-    breadcrumbs.push({ label: sl, onActivate: () => patchSearchParams({ [PARAM_ENTITY_ID]: undefined }) });
-  }
-  if (entityIdLeaf != null) {
-    breadcrumbs.push({ label: `ID ${entityIdLeaf}` });
-  }
+  const buildingsQ = usePrtyBuildingsPage(
+    {
+      pageNumber: page,
+      pageSize,
+      sortBy: "name",
+      sortOrder: "ASC",
+    },
+    { enabled: idsListEnabled && domain === "property" && subtype === "building" },
+  );
 
-  if (entityIdLeaf != null && entityTypeResolved != null) {
-    return (
-      <div className="w-full space-y-4">
-        <div className="rounded-xl border border-stone-200 bg-stone-50/80 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
-            {breadcrumbs.map((b, i) => (
-              <span key={`${b.label}-${i}`} className="inline-flex items-center gap-2">
-                {i > 0 ? <ChevronRight className="size-3.5 shrink-0 text-stone-300" aria-hidden /> : null}
-                {b.onActivate && i < breadcrumbs.length - 1 ? (
-                  <button
-                    type="button"
-                    onClick={b.onActivate}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    {b.label}
-                  </button>
-                ) : (
-                  <span
-                    className={i === breadcrumbs.length - 1 ? "font-semibold text-stone-900" : "font-medium"}
-                  >
-                    {b.label}
-                  </span>
-                )}
-              </span>
-            ))}
-          </div>
-          <p className="mt-2 text-xs text-stone-500">
-            You are viewing the same uploads and folder tree as on the corresponding record in the app.
-          </p>
-        </div>
-        <Button type="button" variant="outline" size="sm" className="gap-2" onClick={clearEntityLeaf}>
-          <ArrowLeft className="size-4" />
-          Back to list
-        </Button>
-        <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
-          <DocumentManager
-            entityType={entityTypeResolved}
-            entityId={entityIdLeaf}
-            title="Documents"
-            uploadedBy={uploadedBy}
-            paginationPageParam="docPage"
-            paginationPageSizeParam="docPageSize"
-            prtyApiOrigin={appEnv.prtyApiOrigin}
-            getAccessToken={() => getAccessToken() ?? undefined}
-            documentTypeManageDialog={documentTypeManageDialog}
-          />
-        </div>
-      </div>
+  const floorsQ = usePrtyFloorsPage(
+    {
+      pageNumber: page,
+      pageSize,
+      sortBy: "floorNumber",
+      sortOrder: "ASC",
+    },
+    { enabled: idsListEnabled && domain === "property" && subtype === "floor" },
+  );
+
+  const unitsQ = usePrtyUnitsPage(
+    {
+      pageNumber: page,
+      pageSize,
+      sortBy: "name",
+      sortOrder: "ASC",
+    },
+    { enabled: idsListEnabled && domain === "property" && subtype === "unit" },
+  );
+
+  const serviceOffersQ = useQuery({
+    queryKey: [
+      "documents-explorer",
+      "service-offers",
+      page,
+      pageSize,
+    ] as const,
+    queryFn: () =>
+      svoServiceOfferService.listPage({
+        pageNumber: page,
+        pageSize,
+        sortBy: "updatedAt",
+        sortOrder: "DESC",
+      }),
+    enabled: idsListEnabled && domain === "service-offer",
+    placeholderData: (prev) => prev,
+  });
+
+  const bookingsQ = useQuery({
+    queryKey: ["documents-explorer", "bookings", page, pageSize] as const,
+    queryFn: () =>
+      bookingService.pageCustomerBookings({
+        pageNumber: page,
+        pageSize,
+        sortBy: "id",
+        sortOrder: "DESC",
+      }),
+    enabled: idsListEnabled && domain === "booking",
+    placeholderData: (prev) => prev,
+  });
+
+  const contractsQ = useServiceContractsPageableQuery(
+    contractApis,
+    {
+      pageNumber: page,
+      pageSize,
+      sortBy: "updatedAt",
+      sortOrder: "DESC",
+      filter: {},
+    },
+    { enabled: idsListEnabled && domain === "contract" },
+  );
+
+  const activeListQ = useMemo(() => {
+    if (!idsListEnabled || domain == null) {
+      return { isLoading: false, isError: false, isFetching: false };
+    }
+    switch (domain) {
+      case "user":
+        return usersQ;
+      case "service-offer":
+        return serviceOffersQ;
+      case "booking":
+        return bookingsQ;
+      case "contract":
+        return contractsQ;
+      case "property":
+        switch (subtype) {
+          case "project":
+            return projectsQ;
+          case "building":
+            return buildingsQ;
+          case "floor":
+            return floorsQ;
+          case "unit":
+            return unitsQ;
+          default:
+            return { isLoading: false, isError: false, isFetching: false };
+        }
+      default:
+        return { isLoading: false, isError: false, isFetching: false };
+    }
+  }, [
+    idsListEnabled,
+    domain,
+    subtype,
+    usersQ,
+    serviceOffersQ,
+    bookingsQ,
+    contractsQ,
+    projectsQ,
+    buildingsQ,
+    floorsQ,
+    unitsQ,
+  ]);
+
+  const { listRows, totalPages, totalCount } = useMemo(() => {
+    const empty = { listRows: [] as ExplorerListRow[], totalPages: 1, totalCount: 0 };
+    if (!idsListEnabled || domain == null) return empty;
+
+    if (domain === "user") {
+      const rows: ExplorerListRow[] = (usersQ.data?.items ?? []).map((user) => ({
+        id: user.id,
+        title: lilyUserPrimaryLabel(user),
+        subtitle: lilyUserSubtitle(user) ?? `User #${user.id}`,
+      }));
+      const meta = usersQ.data?.meta;
+      return {
+        listRows: rows,
+        totalPages: Math.max(1, Number(meta?.totalPages ?? 1)),
+        totalCount: Number(meta?.totalElements ?? 0),
+      };
+    }
+
+    if (domain === "service-offer") {
+      const rows: ExplorerListRow[] = [];
+      for (const offer of serviceOffersQ.data?.items ?? []) {
+        const id = toPositiveId(offer.id);
+        if (id == null) continue;
+        rows.push({
+          id,
+          title: offer.serviceName || `Service #${id}`,
+          subtitle: offer.serviceCode ? `Code ${offer.serviceCode}` : `Service #${id}`,
+        });
+      }
+      const meta = serviceOffersQ.data?.meta;
+      return {
+        listRows: rows,
+        totalPages: Math.max(1, Number(meta?.totalPages ?? 1)),
+        totalCount: Number(meta?.totalElements ?? 0),
+      };
+    }
+
+    if (domain === "booking") {
+      const rows: ExplorerListRow[] = [];
+      for (const booking of bookingsQ.data?.data ?? []) {
+        const id = toPositiveId(booking.id);
+        if (id == null) continue;
+        const unitLabel = booking.unit_name?.trim() || booking.unit_id;
+        rows.push({
+          id,
+          title: booking.booking_reference || `Booking #${id}`,
+          subtitle: [
+            booking.customer_name?.trim() || null,
+            unitLabel ? `Unit ${unitLabel}` : null,
+            booking.booking_date || null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || `Booking #${id}`,
+        });
+      }
+      const total = Number(bookingsQ.data?.totalCount ?? 0);
+      const size = Number(bookingsQ.data?.pageSize ?? pageSize);
+      return {
+        listRows: rows,
+        totalPages: Math.max(1, size > 0 ? Math.ceil(total / size) : 1),
+        totalCount: total,
+      };
+    }
+
+    if (domain === "contract") {
+      const rows: ExplorerListRow[] = (contractsQ.data?.items ?? []).map((c) => ({
+        id: c.id,
+        title: `Contract #${c.id}`,
+        subtitle: [
+          `Customer #${c.customerUserId}`,
+          c.contractStartDate && c.contractEndDate
+            ? `${c.contractStartDate} → ${c.contractEndDate}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }));
+      const meta = contractsQ.data?.meta;
+      return {
+        listRows: rows,
+        totalPages: Math.max(1, Number(meta?.totalPages ?? 1)),
+        totalCount: Number(meta?.totalElements ?? 0),
+      };
+    }
+
+    if (domain === "property") {
+      if (subtype === "project") {
+        const rows: ExplorerListRow[] = [];
+        for (const p of projectsQ.data?.data ?? []) {
+          const id = toPositiveId(p.id);
+          if (id == null) continue;
+          rows.push({
+            id,
+            title: p.name?.trim() || `Project #${id}`,
+            subtitle: p.status ? `Status ${p.status}` : `Project #${id}`,
+          });
+        }
+        return {
+          listRows: rows,
+          totalPages: Math.max(1, Number(projectsQ.data?.totalPages ?? 1)),
+          totalCount: Number(projectsQ.data?.totalCount ?? 0),
+        };
+      }
+      if (subtype === "building") {
+        const rows: ExplorerListRow[] = [];
+        for (const b of buildingsQ.data?.data ?? []) {
+          const id = toPositiveId(b.id);
+          if (id == null) continue;
+          rows.push({
+            id,
+            title: b.name?.trim() || b.code?.trim() || `Building #${id}`,
+            subtitle: [
+              b.projectName?.trim() || null,
+              b.code?.trim() && b.name?.trim() ? `Code ${b.code}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || `Building #${id}`,
+          });
+        }
+        return {
+          listRows: rows,
+          totalPages: Math.max(1, Number(buildingsQ.data?.totalPages ?? 1)),
+          totalCount: Number(buildingsQ.data?.totalCount ?? 0),
+        };
+      }
+      if (subtype === "floor") {
+        const rows: ExplorerListRow[] = [];
+        for (const f of floorsQ.data?.data ?? []) {
+          const id = toPositiveId(f.id);
+          if (id == null) continue;
+          rows.push({
+            id,
+            title:
+              f.displayName?.trim() ||
+              (f.floorNumber != null ? `Floor ${f.floorNumber}` : `Floor #${id}`),
+            subtitle: f.buildingCode?.trim()
+              ? `Building ${f.buildingCode}`
+              : `Floor #${id}`,
+          });
+        }
+        return {
+          listRows: rows,
+          totalPages: Math.max(1, Number(floorsQ.data?.totalPages ?? 1)),
+          totalCount: Number(floorsQ.data?.totalCount ?? 0),
+        };
+      }
+      if (subtype === "unit") {
+        const rows: ExplorerListRow[] = [];
+        for (const u of unitsQ.data?.data ?? []) {
+          const id = toPositiveId(u.id);
+          if (id == null) continue;
+          rows.push({
+            id,
+            title: u.name?.trim() || u.code?.trim() || `Unit #${id}`,
+            subtitle: [
+              u.floorDisplayName?.trim() || null,
+              u.code?.trim() && u.name?.trim() ? `Code ${u.code}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || `Unit #${id}`,
+          });
+        }
+        return {
+          listRows: rows,
+          totalPages: Math.max(1, Number(unitsQ.data?.totalPages ?? 1)),
+          totalCount: Number(unitsQ.data?.totalCount ?? 0),
+        };
+      }
+    }
+
+    return empty;
+  }, [
+    idsListEnabled,
+    domain,
+    subtype,
+    pageSize,
+    usersQ.data,
+    serviceOffersQ.data,
+    bookingsQ.data,
+    contractsQ.data,
+    projectsQ.data,
+    buildingsQ.data,
+    floorsQ.data,
+    unitsQ.data,
+  ]);
+
+  useEffect(() => {
+    if (entityIdLeaf == null || entityTypeResolved == null) return;
+    setViewingEntity((prev) =>
+      prev?.id === entityIdLeaf
+        ? prev
+        : { id: entityIdLeaf, title: `Record #${entityIdLeaf}` },
     );
-  }
+    clearEntityLeaf();
+    // Migrate legacy deep-link `docEntityId` into the drawer once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional one-shot URL handoff
+  }, [entityIdLeaf, entityTypeResolved]);
 
   if (!domain) {
     return (
@@ -473,8 +803,8 @@ export function AdminStructuredDocumentsExplorer({
         <div className="rounded-xl border border-stone-200/80 bg-gradient-to-b from-stone-50/90 to-white px-4 py-3.5">
           <h2 className="text-sm font-semibold text-stone-900">Where are the files?</h2>
           <p className="mt-1 text-sm leading-relaxed text-stone-600">
-            Pick a business area. We only list records that already have uploads—then you get the same folders and
-            document tools as on each screen in the app.
+            Pick a business area. We list all records in that area—open one to browse folders and
+            upload documents, same tools as on each screen in the app.
           </p>
         </div>
         {visibleDomainOptions.length === 0 ? (
@@ -579,10 +909,10 @@ export function AdminStructuredDocumentsExplorer({
     );
   }
 
-  const rows = distinctQ.data?.data ?? [];
-  const meta = distinctQ.data?.meta;
-  const totalPages = Math.max(1, meta?.totalPages ?? 1);
-  const totalCount = meta?.totalElements ?? 0;
+  const listLoading = Boolean(activeListQ.isLoading);
+  const listError = Boolean(activeListQ.isError);
+  const listFetching = Boolean(activeListQ.isFetching);
+  const listEmpty = listRows.length === 0;
   const idRowHeading = entityRowHeading(domain, subtype);
 
   return (
@@ -629,59 +959,67 @@ export function AdminStructuredDocumentsExplorer({
 
       <p className="text-sm leading-relaxed text-stone-600">{idsListIntro(domain, subtype)}</p>
 
-      {distinctQ.isError ? (
+      {listError ? (
         <div className="rounded-xl border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-900">
-          We couldn&apos;t load the list. Ask your team whether the backend exposes{" "}
-          <code className="rounded bg-red-100 px-1.5 py-0.5 font-mono text-xs">
-            GET /api/v1/docu/documents/distinct-entity-ids
-          </code>
-          .
+          We couldn&apos;t load {idRowHeading.toLowerCase()} records for this organization.
         </div>
-      ) : distinctQ.isLoading ? (
+      ) : listLoading ? (
         <Skeleton className="h-52 w-full rounded-xl" />
-      ) : rows.length === 0 ? (
+      ) : listEmpty ? (
         <div className="rounded-xl border border-dashed border-stone-200 bg-stone-50/60 px-5 py-12 text-center">
           <FolderOpen className="mx-auto size-10 text-stone-300" aria-hidden />
           <p className="mt-3 text-sm font-medium text-stone-700">Nothing here yet</p>
           <p className="mt-1 text-sm text-stone-500">
-            No records in this area have uploads for your current organization—or files live under another org.
+            No {idRowHeading.toLowerCase()} records found for your current organization.
           </p>
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
           <ul className="divide-y divide-stone-100" role="list">
-            {rows.map((id) => (
-              <li key={id}>
-                <button
-                  type="button"
-                  onClick={() => goEntity(id)}
-                  aria-label={`Open documents for ${idRowHeading} ${id}`}
-                  className={cn(
-                    "group flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors sm:items-center sm:gap-4",
-                    "hover:bg-stone-50/95",
-                    "focus-visible:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-2",
-                  )}
-                >
-                  <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary sm:mt-0">
-                    <FolderOpen className="size-[18px]" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="text-[15px] font-semibold text-stone-900">{idRowHeading}</span>
-                      <span className="font-mono text-[15px] leading-none text-stone-800 tabular-nums">
-                        #{id}
+            {listRows.map((row) => (
+              <li key={row.id}>
+                <div className="flex items-start gap-2 px-3 py-3 sm:items-center sm:gap-3 sm:px-4 sm:py-3.5">
+                  <button
+                    type="button"
+                    onClick={() => goEntity(row)}
+                    aria-label={`Open documents for ${row.title}`}
+                    className={cn(
+                      "group flex min-w-0 flex-1 items-start gap-3 text-left transition-colors sm:items-center sm:gap-4",
+                      "rounded-lg px-1 py-0.5 hover:bg-stone-50/95",
+                      "focus-visible:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-2",
+                    )}
+                  >
+                    <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary sm:mt-0">
+                      <ListRowIcon domain={domain} subtype={subtype} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold text-stone-900">
+                        {row.title}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-stone-500">
+                        {row.subtitle ?? `${idRowHeading} #${row.id}`}
+                        <span className="font-medium text-primary group-hover:underline">
+                          {" "}
+                          — open documents
+                        </span>
                       </span>
                     </span>
-                    <span className="mt-1 block text-xs text-stone-500">
-                      Open files &amp; folders
-                      <span className="font-medium text-primary group-hover:underline"> — same as detail page</span>
-                    </span>
-                  </span>
-                  <ChevronRight
-                    className="size-5 shrink-0 text-stone-300 transition-all group-hover:translate-x-0.5 group-hover:text-primary sm:mt-0"
-                    aria-hidden
-                  />
-                </button>
+                    <ChevronRight
+                      className="size-5 shrink-0 text-stone-300 transition-all group-hover:translate-x-0.5 group-hover:text-primary"
+                      aria-hidden
+                    />
+                  </button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
+                    onClick={() => setListUploadEntityId(row.id)}
+                  >
+                    <Upload className="size-3.5" aria-hidden />
+                    Upload
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
@@ -689,7 +1027,7 @@ export function AdminStructuredDocumentsExplorer({
             <p className="text-xs text-stone-600">
               Page {page} of {totalPages}
               {totalCount > 0
-                ? ` · ${totalCount} ${totalCount === 1 ? "record" : "records"} with files`
+                ? ` · ${totalCount} ${totalCount === 1 ? "record" : "records"}`
                 : null}
             </p>
             <div className="flex flex-wrap items-center gap-2">
@@ -720,7 +1058,7 @@ export function AdminStructuredDocumentsExplorer({
                 variant="outline"
                 size="sm"
                 className="h-8 px-3 text-xs"
-                disabled={page <= 1 || distinctQ.isFetching}
+                disabled={page <= 1 || listFetching}
                 onClick={() => setPage(page - 1)}
               >
                 Previous
@@ -730,18 +1068,51 @@ export function AdminStructuredDocumentsExplorer({
                 variant="outline"
                 size="sm"
                 className="h-8 px-3 text-xs"
-                disabled={page >= totalPages || distinctQ.isFetching}
+                disabled={page >= totalPages || listFetching}
                 onClick={() => setPage(page + 1)}
               >
                 Next
               </Button>
-              {distinctQ.isFetching ? (
+              {listFetching ? (
                 <Loader2 className="size-4 shrink-0 animate-spin text-stone-400" aria-hidden />
               ) : null}
             </div>
           </div>
         </div>
       )}
+
+      {listUploadEntityId != null && entityTypeResolved != null ? (
+        <UploadDocumentsModal
+          open
+          onOpenChange={(open) => {
+            if (!open) setListUploadEntityId(null);
+          }}
+          entityType={entityTypeResolved}
+          entityId={listUploadEntityId}
+          apis={apis}
+          prtyApiOrigin={appEnv.prtyApiOrigin}
+          getAccessToken={() => getAccessToken() ?? undefined}
+          uploadedBy={uploadedBy}
+          documentTypeManageDialog={documentTypeManageDialog}
+          onUploadsFinished={() => setListUploadEntityId(null)}
+        />
+      ) : null}
+
+      {viewingEntity != null && entityTypeResolved != null ? (
+        <Suspense fallback={null}>
+          <EntityDocumentsDrawer
+            open
+            onOpenChange={(open) => {
+              if (!open) setViewingEntity(null);
+            }}
+            entityType={entityTypeResolved}
+            entityId={viewingEntity.id}
+            title={viewingEntity.title}
+            uploadedBy={uploadedBy}
+            documentTypeManageDialog={documentTypeManageDialog}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

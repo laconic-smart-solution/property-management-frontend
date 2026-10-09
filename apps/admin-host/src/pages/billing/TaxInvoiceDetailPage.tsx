@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
+  type InvcTrxDto,
   type TaxInvoiceDetail,
   type TaxInvoiceImageNote,
   type TaxInvoiceStatusValue,
@@ -13,12 +14,19 @@ import {
   downloadTaxInvoicePdf,
   getTaxInvoiceById,
   getTaxInvoiceImageNotes,
+  getTaxInvoiceTransactions,
   patchTaxInvoiceStatus,
   postTaxInvoiceImageNote,
   putTaxInvoiceImageNote,
 } from "@/shared/api/lily-tax-invoice-api";
 import { uploadLilyImageFile } from "@/shared/api/lily-image-client";
+import {
+  getReceiptByInvoiceId,
+  receiptDetailNumericId,
+} from "@/shared/api/lily-receipt-api";
 import { PaymentProofImage } from "@/pages/billing/PaymentProofImage";
+import { TaxInvoicePayDialog } from "@/pages/billing/TaxInvoicePayDialog";
+import { ContractDetailDialog } from "@repo/contract-agreement";
 import { mapTaxInvoiceDetailToFormValues } from "@/pages/billing/tax-invoice-detail-mapper";
 import {
   formatTaxInvoiceEntitySummary,
@@ -29,6 +37,7 @@ import {
 import {
   isReceiptDocumentTitle,
   taxInvoiceDraftEditorPath,
+  taxReceiptEditorPath,
 } from "@/pages/billing/tax-invoice-document-kind";
 import { InvoicePreview } from "@/features/billing/component/Invoice";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -59,12 +68,15 @@ import {
   useForm,
   useWatch,
 } from "@repo/ui";
-import { ArrowLeft, FileDown, Loader2, Pencil, Trash2 } from "lucide-react";
+import { CreditCard, FileDown, FileText, Loader2, Pencil, Trash2 } from "lucide-react";
 
 function statusBadgeClass(status: string | null | undefined) {
   const s = status ?? "";
   if (s === "PAID" || s === "ISSUED") {
     return "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200";
+  }
+  if (s === "RECORDED") {
+    return "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200";
   }
   if (s === "CANCELLED" || s === "FAILED" || s === "REFUNDED") {
     return "bg-rose-50 text-rose-800 ring-1 ring-rose-200";
@@ -86,6 +98,77 @@ function formatIsoInstant(iso: string | null | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString();
+}
+
+function formatDocumentDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const s = iso.trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) {
+    return `${m[3]}/${m[2]}/${m[1]}`;
+  }
+  return s;
+}
+
+function formatMoneyThb(value: string | number | null | undefined): string {
+  if (value == null) return "—";
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return new Intl.NumberFormat("th-TH", {
+    style: "currency",
+    currency: "THB",
+    maximumFractionDigits: 2,
+  }).format(n);
+}
+
+function PaymentTransactionList({ rows }: { rows: InvcTrxDto[] }) {
+  if (rows.length === 0) {
+    return (
+      <p className="py-2 text-xs text-stone-500">
+        No recorded payment transactions yet.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      {rows.map((t) => (
+        <div
+          key={t.id}
+          className="space-y-1.5 rounded-lg border border-stone-200 bg-stone-50/80 p-3 text-xs text-stone-800 shadow-sm"
+        >
+          <div className="flex items-center justify-between font-semibold">
+            <span className="font-mono text-sm text-emerald-700 dark:text-emerald-400">
+              {formatMoneyThb(t.amount)}
+            </span>
+            <span className="rounded bg-stone-200/80 px-2 py-0.5 text-[11px] font-medium text-stone-700">
+              {t.paymentDate}
+            </span>
+          </div>
+          {t.paymentMethod ? (
+            <div className="text-[11px] text-stone-600">
+              <span className="font-medium text-stone-500">Method: </span>
+              {t.paymentMethod}
+            </div>
+          ) : null}
+          {t.referenceNumber ? (
+            <div className="font-mono text-[11px] text-stone-600">
+              <span className="font-sans font-medium text-stone-500">Ref #: </span>
+              {t.referenceNumber}
+            </div>
+          ) : null}
+          {t.notes ? (
+            <div className="text-[11px] italic text-stone-600">
+              &quot;{t.notes}&quot;
+            </div>
+          ) : null}
+          <div className="flex items-center justify-between border-t border-stone-200/60 pt-1.5 text-[10px] text-stone-400">
+            <span>TRX #{t.id}</span>
+            {t.createdAt ? <span>{formatIsoInstant(t.createdAt)}</span> : null}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function MetaBlock({
@@ -524,10 +607,16 @@ export function TaxInvoiceDetailPage() {
   const [imageNotes, setImageNotes] = useState<TaxInvoiceImageNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [payDialogOpen, setPayDialogOpen] = useState(false);
+  const [transactions, setTransactions] = useState<InvcTrxDto[]>([]);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [statusDraft, setStatusDraft] = useState<TaxInvoiceStatusValue>("DRAFT");
   const [statusSaving, setStatusSaving] = useState(false);
   const [pdfDownloading, setPdfDownloading] = useState(false);
+  const [receiptId, setReceiptId] = useState<number | null>(null);
+  const [selectedContractId, setSelectedContractId] = useState<number | null>(
+    null,
+  );
 
   const validId = useMemo(
     () => Number.isFinite(invoiceId) && invoiceId > 0,
@@ -544,6 +633,11 @@ export function TaxInvoiceDetailPage() {
     } catch {
       setImageNotes([]);
     }
+    try {
+      setTransactions(await getTaxInvoiceTransactions(invoiceId));
+    } catch {
+      setTransactions([]);
+    }
   }, [invoiceId]);
 
   useEffect(() => {
@@ -553,6 +647,8 @@ export function TaxInvoiceDetailPage() {
       setDetail(null);
       setPreviewValues(null);
       setImageNotes([]);
+      setReceiptId(null);
+      setTransactions([]);
       return;
     }
     let cancelled = false;
@@ -570,8 +666,24 @@ export function TaxInvoiceDetailPage() {
         } catch {
           notes = [];
         }
+        let linkedReceiptId: number | null = null;
+        try {
+          const receipt = await getReceiptByInvoiceId(invoiceId);
+          linkedReceiptId =
+            receipt != null ? receiptDetailNumericId(receipt) : null;
+        } catch {
+          linkedReceiptId = null;
+        }
+        let trxList: InvcTrxDto[] = [];
+        try {
+          trxList = await getTaxInvoiceTransactions(invoiceId);
+        } catch {
+          trxList = [];
+        }
         if (!cancelled) {
           setImageNotes(notes);
+          setReceiptId(linkedReceiptId);
+          setTransactions(trxList);
         }
       } catch (e: unknown) {
         if (!cancelled) {
@@ -579,6 +691,8 @@ export function TaxInvoiceDetailPage() {
           setDetail(null);
           setPreviewValues(null);
           setImageNotes([]);
+          setReceiptId(null);
+          setTransactions([]);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -591,7 +705,7 @@ export function TaxInvoiceDetailPage() {
 
   if (!validId) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: "Billing & Payment" },
@@ -599,19 +713,13 @@ export function TaxInvoiceDetailPage() {
           ]}
           title="Invalid link"
         />
-        <Button asChild variant="outline" size="sm">
-          <Link to="/billing">
-            <ArrowLeft className="size-4" />
-            Back to tax invoices
-          </Link>
-        </Button>
       </div>
     );
   }
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <Skeleton className="h-9 w-2/3 max-w-md" />
         <div className="grid gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">
           <Skeleton className="h-96 rounded-xl" />
@@ -623,7 +731,7 @@ export function TaxInvoiceDetailPage() {
 
   if (error || !detail || !previewValues) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: "Billing & Payment" },
@@ -632,12 +740,6 @@ export function TaxInvoiceDetailPage() {
           title="Could not load invoice"
         />
         <p className="text-sm text-destructive">{error ?? "Unknown error."}</p>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/billing">
-            <ArrowLeft className="size-4" />
-            Back to tax invoices
-          </Link>
-        </Button>
       </div>
     );
   }
@@ -650,78 +752,99 @@ export function TaxInvoiceDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <PageHeader
-          breadcrumbs={[{ label: "Billing & Payment" }, { label: titleNo }]}
-          title={detailIsReceipt ? "Invoice & receipt" : "Tax invoice"}
-          description="Read-only view — same layout as the issued document preview in the wizard."
-        />
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {isTaxInvoiceEditableStatus(detail.status) ? (
-            <Button asChild variant="default" className="shrink-0">
-              <Link
-                to={taxInvoiceDraftEditorPath({
-                  id: detail.id,
-                  documentTitleEn: detail.document?.documentTitleEn,
-                })}
+      <PageHeader
+        breadcrumbs={[{ label: "Billing & Payment" }, { label: titleNo }]}
+        title={detailIsReceipt ? "Invoice & receipt" : "Tax invoice"}
+        description="Read-only view — same layout as the issued document preview in the wizard."
+        actions={
+          <>
+            {(detail.status ?? "").toUpperCase() !== "PAID" ? (
+              <Button
+                type="button"
+                variant="default"
+                className="shrink-0 gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+                onClick={() => setPayDialogOpen(true)}
               >
-                <Pencil className="size-4" />
-                Edit
-              </Link>
+                <CreditCard className="size-4" />
+                Pay
+              </Button>
+            ) : null}
+            {isTaxInvoiceEditableStatus(detail.status) ? (
+              <Button asChild variant="default" className="shrink-0">
+                <Link
+                  to={taxInvoiceDraftEditorPath({
+                    id: detail.id,
+                    documentTitleEn: detail.document?.documentTitleEn,
+                  })}
+                >
+                  <Pencil className="size-4" />
+                  Edit
+                </Link>
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => {
+                const cur = (detail.status ?? "DRAFT").trim().toUpperCase();
+                const safe = TAX_INVOICE_STATUS_OPTIONS.includes(cur as TaxInvoiceStatusValue)
+                  ? (cur as TaxInvoiceStatusValue)
+                  : "DRAFT";
+                setStatusDraft(safe);
+                setStatusDialogOpen(true);
+              }}
+            >
+              Change status
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            className="shrink-0"
-            onClick={() => {
-              const cur = (detail.status ?? "DRAFT").trim().toUpperCase();
-              const safe = TAX_INVOICE_STATUS_OPTIONS.includes(cur as TaxInvoiceStatusValue)
-                ? (cur as TaxInvoiceStatusValue)
-                : "DRAFT";
-              setStatusDraft(safe);
-              setStatusDialogOpen(true);
-            }}
-          >
-            Change status
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="shrink-0 gap-2"
-            disabled={pdfDownloading}
-            onClick={() => {
-              void (async () => {
-                setPdfDownloading(true);
-                try {
-                  await downloadTaxInvoicePdf(detail.id);
-                  showToast.success({ title: "PDF downloaded" });
-                } catch (e: unknown) {
-                  showToast.error({
-                    title: "Could not download PDF",
-                    description: axiosErrorMessage(e, "Request failed"),
-                  });
-                } finally {
-                  setPdfDownloading(false);
-                }
-              })();
-            }}
-          >
-            {pdfDownloading ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <FileDown className="size-4" />
-            )}
-            Download PDF
-          </Button>
-          <Button asChild variant="outline" className="shrink-0">
-            <Link to="/billing">
-              <ArrowLeft className="size-4" />
-              Back to list
-            </Link>
-          </Button>
-        </div>
-      </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0 gap-2"
+              disabled={pdfDownloading}
+              onClick={() => {
+                void (async () => {
+                  setPdfDownloading(true);
+                  try {
+                    await downloadTaxInvoicePdf(detail.id);
+                    showToast.success({ title: "PDF downloaded" });
+                  } catch (e: unknown) {
+                    showToast.error({
+                      title: "Could not download PDF",
+                      description: axiosErrorMessage(e, "Request failed"),
+                    });
+                  } finally {
+                    setPdfDownloading(false);
+                  }
+                })();
+              }}
+            >
+              {pdfDownloading ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <FileDown className="size-4" />
+              )}
+              Download PDF
+            </Button>
+            {receiptId != null && receiptId > 0 ? (
+              <>
+                <Button asChild variant="outline" className="shrink-0 gap-2">
+                  <Link to={`/billing/generated-receipt/${receiptId}`}>
+                    <FileText className="size-4" />
+                    View receipt
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="shrink-0 gap-2">
+                  <Link to={taxReceiptEditorPath(receiptId)}>
+                    <Pencil className="size-4" />
+                    Edit receipt
+                  </Link>
+                </Button>
+              </>
+            ) : null}
+          </>
+        }
+      />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">
         <aside className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -737,6 +860,16 @@ export function TaxInvoiceDetailPage() {
             <span className="text-xs text-stone-500">id #{detail.id}</span>
           </div>
           <div className="space-y-3 border-t border-stone-100 pt-3">
+            <MetaBlock
+              label="Billing date"
+              value={
+                detail.billingDate
+                  ? formatDocumentDate(detail.billingDate)
+                  : detail.document?.billingDate?.trim() ||
+                    detail.document?.documentDate?.trim() ||
+                    "—"
+              }
+            />
             <MetaBlock
               label="Document date"
               value={detail.document?.documentDate?.trim() || "—"}
@@ -774,12 +907,13 @@ export function TaxInvoiceDetailPage() {
             {detail.entityType === "SERVICE_CONTRACT" &&
             detail.entityId != null &&
             detail.entityId > 0 ? (
-              <Link
-                to={`/contracts/${detail.entityId}`}
-                className="inline-block text-sm font-medium text-primary hover:underline"
+              <button
+                type="button"
+                onClick={() => setSelectedContractId(detail.entityId!)}
+                className="inline-block text-left text-sm font-medium text-primary hover:underline cursor-pointer"
               >
                 Open service contract
-              </Link>
+              </button>
             ) : null}
             {detail.entityType === "RENTAL_CONTRACT" &&
             detail.entityId != null &&
@@ -817,20 +951,50 @@ export function TaxInvoiceDetailPage() {
           </div>
           {canRecordManualPayment(detail.status) ? (
             <div className="border-t border-stone-100 pt-3">
-              <Tabs defaultValue="record" className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="record" className="text-xs sm:text-sm">
-                    Record payment
+              <Tabs
+                defaultValue={transactions.length > 0 ? "trx" : "record"}
+                className="w-full"
+              >
+                <TabsList className="grid w-full grid-cols-3">
+                  <TabsTrigger value="trx" className="text-xs">
+                    Payments
+                    {transactions.length > 0 ? (
+                      <span className="ml-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                        {transactions.length}
+                      </span>
+                    ) : null}
                   </TabsTrigger>
-                  <TabsTrigger value="proof" className="text-xs sm:text-sm">
-                    Payment proof
+                  <TabsTrigger value="record" className="text-xs">
+                    Record slip
+                  </TabsTrigger>
+                  <TabsTrigger value="proof" className="text-xs">
+                    Slips
                     {imageNotes.length > 0 ? (
-                      <span className="ml-1.5 rounded-full bg-stone-200 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700">
+                      <span className="ml-1 rounded-full bg-stone-200 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700">
                         {imageNotes.length}
                       </span>
                     ) : null}
                   </TabsTrigger>
                 </TabsList>
+                <TabsContent value="trx" className="mt-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-stone-600">
+                      Transactions ({transactions.length})
+                    </span>
+                    {(detail.status ?? "").toUpperCase() !== "PAID" ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 border-emerald-300 text-xs text-emerald-700 hover:bg-emerald-50"
+                        onClick={() => setPayDialogOpen(true)}
+                      >
+                        <CreditCard className="size-3.5" />
+                        Pay
+                      </Button>
+                    ) : null}
+                  </div>
+                  <PaymentTransactionList rows={transactions} />
+                </TabsContent>
                 <TabsContent value="record" className="mt-3 space-y-2">
                   <p className="text-xs text-stone-500">
                     {detail.status?.trim().toUpperCase() === "PAID"
@@ -852,18 +1016,30 @@ export function TaxInvoiceDetailPage() {
                 </TabsContent>
               </Tabs>
             </div>
-          ) : imageNotes.length > 0 ? (
-            <div className="space-y-2 border-t border-stone-100 pt-3">
-              <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-                Manual payment proof
-              </div>
-              <ManualPaymentProofList
-                taxInvoiceId={detail.id}
-                rows={imageNotes}
-                onRefresh={refreshAfterManual}
-              />
-            </div>
-          ) : null}
+          ) : (
+            <>
+              {transactions.length > 0 ? (
+                <div className="space-y-2 border-t border-stone-100 pt-3">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                    Payment Transactions (TRX)
+                  </div>
+                  <PaymentTransactionList rows={transactions} />
+                </div>
+              ) : null}
+              {imageNotes.length > 0 ? (
+                <div className="space-y-2 border-t border-stone-100 pt-3">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                    Manual payment proof
+                  </div>
+                  <ManualPaymentProofList
+                    taxInvoiceId={detail.id}
+                    rows={imageNotes}
+                    onRefresh={refreshAfterManual}
+                  />
+                </div>
+              ) : null}
+            </>
+          )}
         </aside>
 
         <div className="min-w-0 overflow-auto rounded-xl border border-stone-200 bg-stone-50/80 p-3 shadow-inner sm:p-4">
@@ -963,6 +1139,28 @@ export function TaxInvoiceDetailPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <TaxInvoicePayDialog
+        open={payDialogOpen}
+        onOpenChange={setPayDialogOpen}
+        invoiceId={detail.id}
+        invoiceNumber={detail.document?.taxInvoiceNumber}
+        defaultAmount={detail.grandTotal}
+        customerName={detail.customer?.name}
+        onSuccess={async () => {
+          await refreshAfterManual();
+        }}
+      />
+
+      {selectedContractId != null ? (
+        <ContractDetailDialog
+          open={selectedContractId != null}
+          onOpenChange={(open) => {
+            if (!open) setSelectedContractId(null);
+          }}
+          contractId={selectedContractId}
+        />
+      ) : null}
     </div>
   );
 }

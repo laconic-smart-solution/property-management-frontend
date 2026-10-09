@@ -4,6 +4,7 @@
  */
 export const ModuleId = {
   Core: "core",
+  Workspace: "workspace",
   PropertyManagement: "property-management",
   Bookings: "bookings",
   Tenants: "tenants",
@@ -25,6 +26,7 @@ export const ModuleId = {
 export type ModuleId = (typeof ModuleId)[keyof typeof ModuleId];
 
 export const ALL_GATED_MODULE_IDS: ModuleId[] = [
+  ModuleId.Workspace,
   ModuleId.PropertyManagement,
   ModuleId.Bookings,
   ModuleId.Tenants,

@@ -23,7 +23,7 @@ import {
   clearOrganizationIdCookie,
   readOrganizationIdFromCookie,
 } from "@repo/auth-shared";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@/components/shell/PageHeader";
 import type { OrganizationDto } from "@/shared/types/organization.types";
 import type { RbacModuleDto } from "@/shared/types/rbac-module.types";
@@ -309,7 +309,7 @@ export function OrganizationDetailPage() {
 
   if (orgId === undefined) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: "Organizations", to: "/organizations" },
@@ -321,11 +321,7 @@ export function OrganizationDetailPage() {
           variant="muted"
           title="Bad link"
           description="The organization id in the URL is not valid."
-        >
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/organizations">Back to list</Link>
-          </Button>
-        </ErrorState>
+        />
       </div>
     );
   }

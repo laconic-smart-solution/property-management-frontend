@@ -4,11 +4,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { AppDrawer, DrawerFooterActions } from "@tenant-management/components/AppDrawer";
+import {
+  AppDialog,
+  DialogActions,
+} from "@tenant-management/components/AppDialog";
 import { useUpdateUserRole } from "@tenant-management/shared/queries/tnnt-customer.query";
 import { tnntKeys } from "@tenant-management/shared/queries/tnnt.query-keys";
 import { lilyRoleService } from "@tenant-management/shared/services/lily-role.service";
 import type { TnntCustomerDto } from "@tenant-management/shared/types/tnnt-api.types";
+
+const CHANGE_ROLE_FORM_ID = "change-user-role-form";
 
 const changeRoleSchema = z.object({
   roleId: z.number().int().positive("Select a role."),
@@ -66,22 +71,26 @@ export function ChangeUserRoleDialog({ open, onOpenChange, customer }: Props) {
     (customer?.id != null ? `User #${customer.id}` : "User");
 
   return (
-    <AppDrawer
+    <AppDialog
       open={open}
       onOpenChange={onOpenChange}
       title="Change role"
       description={`Update the organization role for ${displayName}.`}
       footer={
-        <DrawerFooterActions
-          onClose={() => onOpenChange(false)}
-          primaryLabel="Save role"
-          onPrimary={() => void form.handleSubmit(onSubmit)()}
-          primaryPending={updateRole.isPending}
+        <DialogActions
+          onCancel={() => onOpenChange(false)}
+          saveLabel="Save role"
+          saving={updateRole.isPending}
+          submitFormId={CHANGE_ROLE_FORM_ID}
         />
       }
     >
       <Form {...form}>
-        <form className="space-y-4" onSubmit={(e) => void form.handleSubmit(onSubmit)(e)}>
+        <form
+          id={CHANGE_ROLE_FORM_ID}
+          className="space-y-4"
+          onSubmit={(e) => void form.handleSubmit(onSubmit)(e)}
+        >
           <FormSelect
             form={form}
             name="roleId"
@@ -97,6 +106,6 @@ export function ChangeUserRoleDialog({ open, onOpenChange, customer }: Props) {
           ) : null}
         </form>
       </Form>
-    </AppDrawer>
+    </AppDialog>
   );
 }

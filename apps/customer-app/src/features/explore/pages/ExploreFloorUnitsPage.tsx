@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { appHref } from "@customer-app/shared/lib/app-href";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
@@ -6,7 +7,7 @@ import { prtyFloorService } from "@property-management/shared/services/prty-floo
 import { ExploreHubNav } from "@customer-app/features/explore/components/ExploreHubNav";
 import { ExploreUnitsPanel } from "@customer-app/features/explore/components/ExploreUnitsPanel";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
-import { useCustomerOrganization } from "@customer-app/shared/context/CustomerOrganizationContext";
+
 
 function floorTitle(displayName: string | undefined, floorNumber: number | undefined) {
   const name = displayName?.trim();
@@ -15,9 +16,7 @@ function floorTitle(displayName: string | undefined, floorNumber: number | undef
   return "Floor";
 }
 
-export function ExploreFloorUnitsPage() {
-  const { orgHref } = useCustomerOrganization();
-  const { floorId } = useParams();
+export function ExploreFloorUnitsPage() {  const { floorId } = useParams();
   const id = Number(floorId);
   const floorQ = useQuery({
     queryKey: [...customerKeys.explore.all(), "floor-detail", id] as const,
@@ -62,7 +61,7 @@ export function ExploreFloorUnitsPage() {
           ) : null}
         </div>
         <Button asChild variant="outline" size="sm">
-          <Link to={orgHref("explore/floors")}>All floors</Link>
+          <Link to={appHref("explore/floors")}>All floors</Link>
         </Button>
       </div>
       <ExploreHubNav />

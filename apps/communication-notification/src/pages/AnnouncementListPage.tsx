@@ -648,7 +648,7 @@ export function AnnouncementListPage() {
       <div className="flex items-center justify-between rounded-lg border border-stone-200 bg-white p-3">
         <div className="text-xs text-stone-500">Page {page} of {totalPages} • {totalCount} total</div>
         <div className="flex items-center gap-2">
-          <Select value={String(pageSize)} onValueChange={(v) => { setPageSize(Number(v)); setPage(1); }}>
+          <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
             <SelectTrigger className="w-[90px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="10">10</SelectItem>
@@ -665,8 +665,9 @@ export function AnnouncementListPage() {
         </div>
       </div>
 
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="flex max-h-[92vh] w-[min(96vw,860px)] max-w-[860px] flex-col overflow-hidden p-0">
+      {modalOpen ? (
+      <Dialog open onOpenChange={setModalOpen}>
+        <DialogContent className="flex h-[min(85vh,820px)] w-[min(96vw,860px)] max-w-[860px] flex-col overflow-hidden p-0">
           <DialogTitle className="sr-only">{editing ? "Edit announcement" : "New announcement"}</DialogTitle>
           <div className="flex items-center justify-between border-b border-stone-200 px-5 py-3.5">
             <div>
@@ -942,11 +943,12 @@ export function AnnouncementListPage() {
           </div>
         </DialogContent>
       </Dialog>
+      ) : null}
 
-      <Drawer open={!!viewing} onOpenChange={(o) => !o && setViewing(null)}>
+      {viewing ? (
+      <Drawer open onOpenChange={(o) => !o && setViewing(null)}>
         <DrawerContent className="w-[560px] max-w-[560px]">
-          {viewing ? (
-            <>
+          <>
               <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-medium text-stone-900">Announcement</h2>
@@ -1030,17 +1032,18 @@ export function AnnouncementListPage() {
                 ) : null}
               </div>
             </>
-          ) : null}
         </DrawerContent>
       </Drawer>
+      ) : null}
 
-      <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
+      {pendingDelete ? (
+      <AlertDialog open onOpenChange={(o) => !o && setPendingDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete announcement?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete "{pendingDelete?.title}". This action cannot be undone.
-              {pendingDelete?.status === "PUBLISHED" ? (
+              This will permanently delete "{pendingDelete.title}". This action cannot be undone.
+              {pendingDelete.status === "PUBLISHED" ? (
                 <span className="mt-2 block font-medium text-red-600">
                   Warning: This announcement is currently published and visible to recipients.
                 </span>
@@ -1051,7 +1054,6 @@ export function AnnouncementListPage() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (!pendingDelete) return;
                 void deleteMutation.mutateAsync(pendingDelete.id);
                 setPendingDelete(null);
                 setViewing(null);
@@ -1063,6 +1065,7 @@ export function AnnouncementListPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      ) : null}
     </div>
   );
 }

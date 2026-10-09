@@ -35,7 +35,7 @@ export function UserProfileMenu() {
   if (!user) {
     return (
       <div
-        className="flex size-10 items-center justify-center rounded-full bg-stone-800 text-stone-100 shadow-sm ring-2 ring-border/90 ring-offset-2 ring-offset-card dark:bg-stone-700 dark:text-white"
+        className="flex size-9 items-center justify-center rounded-full bg-stone-800 text-stone-100 shadow-sm dark:bg-stone-700 dark:text-white"
         title="Session unavailable"
         aria-hidden
       >
@@ -50,10 +50,10 @@ export function UserProfileMenu() {
         <button
           type="button"
           className={cn(
-            "group relative flex size-10 shrink-0 items-center justify-center rounded-full outline-none transition-all",
+            "group relative flex size-9 shrink-0 items-center justify-center rounded-full outline-none transition-all",
             "bg-primary text-primary-foreground shadow-sm",
-            "ring-2 ring-stone-900/10 ring-offset-2 ring-offset-card dark:ring-stone-100/15",
-            "hover:brightness-105 focus-visible:brightness-105 focus-visible:ring-primary",
+            "ring-2 ring-transparent ring-offset-2 ring-offset-card",
+            "hover:brightness-105 focus-visible:ring-primary",
           )}
           title={triggerLabel}
           aria-label={`Account menu for ${displayName}`}

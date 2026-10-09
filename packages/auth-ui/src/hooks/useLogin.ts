@@ -7,7 +7,7 @@ import {
   getAuthErrorMessage,
   useAuthSignInMutation,
 } from "../shared/queries/auth.query";
-import { resolvePostLoginRedirect } from "../lib/redirect";
+import { applyAuthRedirect, resolvePostLoginRedirect } from "../lib/redirect";
 import { orgScopedAuthSegment } from "../lib/auth-path";
 import { useAuthStore } from "../store/auth.store";
 import { useRouteOrganizationCode } from "./useRouteOrganizationCode";
@@ -24,6 +24,8 @@ function userFromMe(
     email: String(me.email ?? fallbackEmail),
     name: fullName || String(me.username ?? me.email ?? fallbackEmail),
     role: String(me.roleName).toLowerCase() === "admin" ? "admin" : "customer",
+    roleId: me.roleId ?? (String(me.roleName).toLowerCase().includes("admin") ? 2 : undefined),
+    roleName: me.roleName,
     avatarUrl: null,
     phoneNumber: null,
     profilePictureUrl: null,
@@ -83,10 +85,11 @@ export function useLogin() {
         user: finalUser,
       });
 
-      navigate(
+      applyAuthRedirect(
         resolvePostLoginRedirect(finalUser, returnUrl, {
           orgCode: routeOrgCode,
         }),
+        navigate,
       );
       return;
     } catch (e: unknown) {
