@@ -25,7 +25,13 @@ export default function StatCard({
   if (rawValue !== undefined && rawValue !== null) {
     if (typeof rawValue === "number") {
       const isCurrency = data?.format === "currency" || label.toLowerCase().includes("revenue") || label.toLowerCase().includes("rent");
-      displayValue = isCurrency ? `฿${rawValue.toLocaleString()}` : rawValue.toLocaleString();
+      displayValue = isCurrency
+        ? new Intl.NumberFormat("th-TH", {
+            style: "currency",
+            currency: "THB",
+            maximumFractionDigits: 2,
+          }).format(rawValue)
+        : rawValue.toLocaleString();
     } else {
       displayValue = String(rawValue);
     }
