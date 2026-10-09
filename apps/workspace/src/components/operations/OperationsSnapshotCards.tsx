@@ -104,7 +104,11 @@ const TONE_VALUE_CLASS: Record<SnapshotTone, string> = {
 
 function formatSnapshotValue(card: WorkspaceCard): string {
   if (card.format === "currency") {
-    return `฿${card.count.toLocaleString()}`;
+    return new Intl.NumberFormat("th-TH", {
+      style: "currency",
+      currency: "THB",
+      maximumFractionDigits: 2,
+    }).format(card.count);
   }
   return card.count.toLocaleString();
 }
