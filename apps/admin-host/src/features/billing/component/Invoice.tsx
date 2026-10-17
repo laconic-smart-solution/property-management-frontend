@@ -1,3 +1,4 @@
+import type { InvoiceFormValues } from "@/pages/billing/invoice-form.schema";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { LilyAuthenticatedFileImage } from "@/pages/billing/LilyAuthenticatedFileImage";
 import { isReceiptDocumentTitle } from "@/pages/billing/tax-invoice-document-kind";
@@ -62,7 +63,7 @@ export type TaxInvoicePreviewNavTarget =
   | { kind: "template" };
 
 export type InvoicePreviewProps = {
-  data: TaxInvoiceFormValues;
+  data: TaxInvoiceFormValues | InvoiceFormValues;
   className?: string;
   /** Extra blank rows in the line table (print-style spacing). */
   minLineRows?: number;
@@ -162,7 +163,7 @@ export function InvoicePreview({
     <div
       className={cn(
         "bg-white text-[12px] leading-tight text-black shadow-md p-5 border-black",
-        embedded ? "min-h-0 py-4" : "min-h-screen py-5",
+        embedded ? "min-h-0 py-4" : "min-h-0 py-4 sm:py-5",
         "w-full max-w-[800px] mx-auto",
         className,
       )}
@@ -266,7 +267,9 @@ export function InvoicePreview({
             <b className="w-30">DATE:</b> <span>{doc.documentDate}</span>
           </p>
           <p className="flex items-center gap-2">
-            <b className="w-30">INVOICE NO:</b>{" "}
+            <b className="w-30">
+              {isReceiptDoc ? "TAX INVOICE NO:" : "INVOICE NO:"}
+            </b>{" "}
             <span>{doc.taxInvoiceNumber}</span>
           </p>
           {doc.dueDate?.trim() ? (
@@ -286,7 +289,7 @@ export function InvoicePreview({
         <table
           className={cn(
             "w-full",
-            embedded ? "min-h-48" : "h-[70vh]",
+            embedded ? "h-40 sm:h-44" : "h-[200px] sm:h-[220px]",
           )}
         >
           <thead>
@@ -348,14 +351,14 @@ export function InvoicePreview({
                       Date &amp; time: {row.descriptionDetails}
                     </p>
                   ) : null}
-                  {row.referenceInvoice?.trim() ? (
-                    <p className="mt-0.5 text-[10px] text-gray-600">
-                      Ref: {row.referenceInvoice}
-                    </p>
-                  ) : null}
                   {row.note?.trim() ? (
                     <p className="mt-1.5 text-[10px] text-gray-700 whitespace-pre-wrap">
                       {row.note}
+                    </p>
+                  ) : null}
+                  {row.referenceInvoice?.trim() ? (
+                    <p className="mt-1.5 text-[10px] text-gray-600">
+                      Reference Invoice: {row.referenceInvoice}
                     </p>
                   ) : null}
                 </td>
@@ -477,176 +480,199 @@ export function InvoicePreview({
           </table>
         ) : null}
 
-        {/* Remarks, booking, template & signature block — same width as summary, 3 implied columns via colSpan */}
+        {/* Remarks, booking, template & signature block — 2 balanced columns */}
         <table className="w-full text-[10px] sm:text-xs border-collapse border border-black border-t-0">
-          <tbody className="relative">
-            {remarks.withholdingTaxNoteTh?.trim() ||
-            remarks.withholdingTaxNoteEn?.trim() ? (
-              <tr
-                className={previewHotspotClass(interactive)}
-                tabIndex={interactive ? 0 : undefined}
-                aria-label={interactive ? "Edit remarks section" : undefined}
-                onClick={() =>
-                  fireNavigate(interactive, onNavigate, { kind: "remarks" })
-                }
-                onKeyDown={(e) => {
-                  if (!interactive) return;
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    fireNavigate(interactive, onNavigate, { kind: "remarks" });
-                  }
-                }}
-              >
-                <td
-                  colSpan={3}
-                  className=" border-black px-2 py-1.5 sm:px-3 text-left align-top"
-                >
-                  <span className="font-semibold">Remark: </span>
-                  {remarks.withholdingTaxNoteTh?.trim()}
-                  {remarks.withholdingTaxNoteTh?.trim() &&
-                  remarks.withholdingTaxNoteEn?.trim()
-                    ? " — "
-                    : null}
-                  {remarks.withholdingTaxNoteEn?.trim()}
-                </td>
-              </tr>
-            ) : null}
-            {remarks.paymentInstructionTh?.trim() ? (
-              <tr
-                className={previewHotspotClass(interactive)}
-                tabIndex={interactive ? 0 : undefined}
-                aria-label={interactive ? "Edit remarks section" : undefined}
-                onClick={() =>
-                  fireNavigate(interactive, onNavigate, { kind: "remarks" })
-                }
-                onKeyDown={(e) => {
-                  if (!interactive) return;
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    fireNavigate(interactive, onNavigate, { kind: "remarks" });
-                  }
-                }}
-              >
-                <td
-                  colSpan={3}
-                  className=" border-black px-2 py-1.5 sm:px-3 text-left text-gray-800 align-top whitespace-pre-wrap"
-                >
-                  {remarks.paymentInstructionTh}
-                </td>
-              </tr>
-            ) : null}
-            {remarks.bankAccountDetails?.trim() ? (
-              <tr
-                className={previewHotspotClass(interactive)}
-                tabIndex={interactive ? 0 : undefined}
-                aria-label={interactive ? "Edit remarks section" : undefined}
-                onClick={() =>
-                  fireNavigate(interactive, onNavigate, { kind: "remarks" })
-                }
-                onKeyDown={(e) => {
-                  if (!interactive) return;
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    fireNavigate(interactive, onNavigate, { kind: "remarks" });
-                  }
-                }}
-              >
-                <td
-                  colSpan={3}
-                  className=" border-black px-2 py-1.5 sm:px-3 text-left text-gray-800 align-top whitespace-pre-wrap"
-                >
-                  {remarks.bankAccountDetails}
-                </td>
-              </tr>
-            ) : null}
-            {doc.linkedBookingReference?.trim() ||
-            doc.linkedBookingId?.trim() ? (
-              <tr
-                className={previewHotspotClass(interactive)}
-                tabIndex={interactive ? 0 : undefined}
-                aria-label={
-                  interactive ? "Edit document references" : undefined
-                }
-                onClick={() =>
-                  fireNavigate(interactive, onNavigate, { kind: "document" })
-                }
-                onKeyDown={(e) => {
-                  if (!interactive) return;
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    fireNavigate(interactive, onNavigate, { kind: "document" });
-                  }
-                }}
-              >
-                <td
-                  colSpan={3}
-                  className=" border-black px-2 py-1.5 sm:px-3 text-left text-gray-600"
-                >
-                  {doc.linkedBookingReference?.trim() ? (
-                    <>Booking ref: {doc.linkedBookingReference}</>
+          <tbody>
+            <tr>
+              {/* Left Column: Remarks & References */}
+              <td className="w-[58%] sm:w-[62%] align-top p-2 sm:p-3 text-left">
+                <div className="space-y-1.5">
+                  {remarks.withholdingTaxNoteTh?.trim() ||
+                  remarks.withholdingTaxNoteEn?.trim() ? (
+                    <div
+                      className={previewHotspotClass(interactive)}
+                      tabIndex={interactive ? 0 : undefined}
+                      aria-label={interactive ? "Edit remarks section" : undefined}
+                      onClick={() =>
+                        fireNavigate(interactive, onNavigate, { kind: "remarks" })
+                      }
+                      onKeyDown={(e) => {
+                        if (!interactive) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          fireNavigate(interactive, onNavigate, { kind: "remarks" });
+                        }
+                      }}
+                    >
+                      <span className="font-semibold">Remark: </span>
+                      {remarks.withholdingTaxNoteTh?.trim()}
+                      {remarks.withholdingTaxNoteTh?.trim() &&
+                      remarks.withholdingTaxNoteEn?.trim()
+                        ? " — "
+                        : null}
+                      {remarks.withholdingTaxNoteEn?.trim()}
+                    </div>
                   ) : null}
-                  {doc.linkedBookingId?.trim() ? (
-                    <>
-                      {doc.linkedBookingReference?.trim() ? " · " : null}Booking
-                      id: {doc.linkedBookingId}
-                    </>
+                  {remarks.paymentInstructionTh?.trim() ? (
+                    <div
+                      className={previewHotspotClass(
+                        interactive,
+                        "text-gray-800 align-top whitespace-pre-wrap",
+                      )}
+                      tabIndex={interactive ? 0 : undefined}
+                      aria-label={interactive ? "Edit remarks section" : undefined}
+                      onClick={() =>
+                        fireNavigate(interactive, onNavigate, { kind: "remarks" })
+                      }
+                      onKeyDown={(e) => {
+                        if (!interactive) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          fireNavigate(interactive, onNavigate, { kind: "remarks" });
+                        }
+                      }}
+                    >
+                      {remarks.paymentInstructionTh}
+                    </div>
                   ) : null}
-                </td>
-              </tr>
-            ) : null}
-            {templateRevision?.trim() ? (
-              <tr
-                className={previewHotspotClass(interactive)}
-                tabIndex={interactive ? 0 : undefined}
-                aria-label={
-                  interactive ? "Edit template revision" : undefined
-                }
-                onClick={() =>
-                  fireNavigate(interactive, onNavigate, { kind: "template" })
-                }
-                onKeyDown={(e) => {
-                  if (!interactive) return;
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    fireNavigate(interactive, onNavigate, { kind: "template" });
-                  }
-                }}
-              >
-                <td
-                  colSpan={3}
-                  className=" border-black px-2 py-1 sm:px-3 text-left text-gray-500"
-                >
-                  Template {templateRevision.trim()}
-                </td>
-              </tr>
-            ) : null}
-            <div className="absolute top-0 right-3">
-              {seller.stampImageUrl?.trim() ? (
-                <div className="mb-1 flex justify-end">
-                  <img
-                    src={seller.stampImageUrl.trim()}
-                    alt=""
-                    className="h-15 object-contain"
-                  />
+                  {remarks.bankAccountDetails?.trim() ? (
+                    <div
+                      className={previewHotspotClass(
+                        interactive,
+                        "text-gray-800 align-top whitespace-pre-wrap",
+                      )}
+                      tabIndex={interactive ? 0 : undefined}
+                      aria-label={interactive ? "Edit remarks section" : undefined}
+                      onClick={() =>
+                        fireNavigate(interactive, onNavigate, { kind: "remarks" })
+                      }
+                      onKeyDown={(e) => {
+                        if (!interactive) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          fireNavigate(interactive, onNavigate, { kind: "remarks" });
+                        }
+                      }}
+                    >
+                      {remarks.bankAccountDetails}
+                    </div>
+                  ) : null}
+                  {doc.linkedBookingReference?.trim() ||
+                  doc.linkedBookingId?.trim() ? (
+                    <div
+                      className={previewHotspotClass(
+                        interactive,
+                        "text-gray-600",
+                      )}
+                      tabIndex={interactive ? 0 : undefined}
+                      aria-label={
+                        interactive ? "Edit document references" : undefined
+                      }
+                      onClick={() =>
+                        fireNavigate(interactive, onNavigate, { kind: "document" })
+                      }
+                      onKeyDown={(e) => {
+                        if (!interactive) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          fireNavigate(interactive, onNavigate, { kind: "document" });
+                        }
+                      }}
+                    >
+                      {doc.linkedBookingReference?.trim() ? (
+                        <>Booking ref: {doc.linkedBookingReference}</>
+                      ) : null}
+                      {doc.linkedBookingId?.trim() ? (
+                        <>
+                          {doc.linkedBookingReference?.trim() ? " · " : null}Booking
+                          id: {doc.linkedBookingId}
+                        </>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {templateRevision?.trim() ? (
+                    <div
+                      className={previewHotspotClass(
+                        interactive,
+                        "text-gray-500",
+                      )}
+                      tabIndex={interactive ? 0 : undefined}
+                      aria-label={
+                        interactive ? "Edit template revision" : undefined
+                      }
+                      onClick={() =>
+                        fireNavigate(interactive, onNavigate, { kind: "template" })
+                      }
+                      onKeyDown={(e) => {
+                        if (!interactive) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          fireNavigate(interactive, onNavigate, { kind: "template" });
+                        }
+                      }}
+                    >
+                      Template {templateRevision.trim()}
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-              <div className="inline-block  px-4 sm:px-6   font-bold max-w-full wrap-break-word text-right">
-                {seller.companyName}
-              </div>
-              <p className="mt-1 text-center text-[10px] sm:text-xs  ml-auto text-gray-800">
-                Authorized signature
-              </p>
-              {seller.signatoryName ? (
-                <p className="text-[10px] text-gray-600 mt-0.5 ml-auto whitespace-pre-line">
-                  {seller.signatoryName}
-                </p>
-              ) : null}
-              {seller.signatoryNameEn ? (
-                <p className="text-[10px] text-gray-600 ml-auto">
-                  ({seller.signatoryNameEn})
-                </p>
-              ) : null}
-            </div>
+              </td>
+
+              {/* Right Column: Stamp & Signatory Block */}
+              <td className="w-[42%] sm:w-[38%] align-top p-2 sm:p-3 text-right">
+                <div
+                  className={previewHotspotClass(
+                    interactive,
+                    "flex flex-col items-end",
+                  )}
+                  role={interactive ? "button" : undefined}
+                  tabIndex={interactive ? 0 : undefined}
+                  aria-label={interactive ? "Edit seller signature" : undefined}
+                  onClick={() =>
+                    fireNavigate(interactive, onNavigate, { kind: "seller" })
+                  }
+                  onKeyDown={(e) => {
+                    if (!interactive) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      fireNavigate(interactive, onNavigate, { kind: "seller" });
+                    }
+                  }}
+                >
+                  <div className="h-[75px] sm:h-[85px] w-full min-w-[120px] flex items-center justify-end">
+                    {seller.stampImageUrl?.trim() ? (
+                      <img
+                        src={seller.stampImageUrl.trim()}
+                        alt="Stamp"
+                        className="max-h-[70px] sm:max-h-[80px] max-w-[140px] object-contain"
+                      />
+                    ) : null}
+                  </div>
+                  <div className="inline-block px-1 font-bold max-w-full wrap-break-word text-right">
+                    {seller.companyName}
+                  </div>
+                  <p className="mt-1 text-center text-[10px] sm:text-xs ml-auto text-gray-800">
+                    {seller.signatoryTitle?.trim() || "Authorized signature"}
+                  </p>
+                  {seller.signatoryName ? (
+                    <p className="text-[10px] text-gray-600 mt-0.5 ml-auto whitespace-pre-line">
+                      {seller.signatoryName}
+                    </p>
+                  ) : null}
+                  {seller.signatoryNameEn ? (
+                    <p className="text-[10px] text-gray-600 ml-auto">
+                      ({seller.signatoryNameEn})
+                    </p>
+                  ) : null}
+                </div>
+              </td>
+            </tr>
+
+            {/* Space reservation above signatures row */}
+            <tr className="pointer-events-none select-none">
+              <td colSpan={2} className="h-0 p-0 border-0">
+                <div className="min-h-[25px] sm:min-h-[35px]" />
+              </td>
+            </tr>
             {signatures.customerDate ||
             hasApiReceivedByContent ||
             showSignatureReceivedByDate ||
@@ -672,12 +698,12 @@ export function InvoicePreview({
                 }}
               >
                 <td
-                  colSpan={3}
+                  colSpan={2}
                   className=" border-gray-300 border-x-black border-b-black px-2 py-2 sm:px-3 text-left align-top"
                 >
                   <div
                     className={cn(
-                      "grid pt-12 grid-cols-1 gap-1 text-[10px] text-gray-600",
+                      "grid pt-4 grid-cols-1 gap-1 text-[10px] text-gray-600",
                       isReceiptDoc ||
                         hasApiReceivedByContent ||
                         showSignatureReceivedByDate

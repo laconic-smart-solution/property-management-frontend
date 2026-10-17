@@ -2,6 +2,7 @@ import { isAxiosError } from "axios";
 import { lilyBillingClient } from "@/shared/api/lily-billing-client";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import { normalizeLilyImageFileUrl } from "@/shared/api/lily-image-client";
+import type { InvoiceFormValues } from "./invoice-form.schema";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
 import type { TaxInvoiceEntityType } from "./tax-invoice-entity";
 import { suggestTaxInvoiceNumber } from "./tax-invoice-number";
@@ -21,6 +22,7 @@ export type TaxInvoicePrefillSellerPayload = {
   email?: string;
   taxId?: string;
   stampImageUrl?: string;
+  signatoryTitle?: string;
   signatoryName?: string;
   signatoryNameEn?: string;
 };
@@ -177,10 +179,9 @@ export async function fetchTaxInvoicePrefillFromContract(params: {
   }
 }
 
-export function mergeTaxInvoicePrefill(
-  base: TaxInvoiceFormValues,
-  p: TaxInvoicePrefillPayload,
-): TaxInvoiceFormValues {
+export function mergeTaxInvoicePrefill<
+  T extends TaxInvoiceFormValues | InvoiceFormValues,
+>(base: T, p: TaxInvoicePrefillPayload): T {
   const c = p.customer ?? {};
   const d = p.document ?? {};
   const fl = p.firstLine ?? {};
@@ -255,6 +256,7 @@ export function mergeTaxInvoicePrefill(
       taxId: mergeNonEmpty(s.taxId, base.seller.taxId),
       stampImageUrl: mergeImageUrl(s.stampImageUrl, base.seller.stampImageUrl),
       stampFile: base.seller.stampFile ?? null,
+      signatoryTitle: mergeNonEmpty(s.signatoryTitle, base.seller.signatoryTitle),
       signatoryName: mergeNonEmpty(s.signatoryName, base.seller.signatoryName),
       signatoryNameEn: mergeNonEmpty(s.signatoryNameEn, base.seller.signatoryNameEn),
     },
@@ -315,10 +317,12 @@ export function mergeTaxInvoicePrefill(
 /** Default buyer address when booking prefill has no customer address. */
 export const BOOKING_CUSTOMER_ADDRESS_FALLBACK = "Bangkok, Thailand";
 
-export function applyBookingCustomerAddressFallback(
-  values: TaxInvoiceFormValues,
+export function applyBookingCustomerAddressFallback<
+  T extends TaxInvoiceFormValues | InvoiceFormValues,
+>(
+  values: T,
   entityType: TaxInvoiceEntityType | null | undefined,
-): TaxInvoiceFormValues {
+): T {
   if (entityType !== "CUSTOMER_BOOKING") {
     return values;
   }

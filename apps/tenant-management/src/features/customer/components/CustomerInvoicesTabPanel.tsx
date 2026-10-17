@@ -71,7 +71,7 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
   const entityId = row.entityId ?? null;
   const bookingId = row.bookingId ?? null;
 
-  if (entityType === "CUSTOMER_BOOKING") {
+  if (entityType === "CUSTOMER_BOOKING" || entityType === "BOOKING_CONTRACT") {
     const id = entityId ?? bookingId;
     return id != null && id > 0 ? `/bookings/customer-bookings/${id}` : null;
   }

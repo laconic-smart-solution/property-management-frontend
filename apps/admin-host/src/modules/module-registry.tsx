@@ -36,6 +36,7 @@ import { AdminLayout } from "@/components/shell/AdminLayout";
 import { BillingLayout } from "@/pages/billing/BillingLayout";
 import { BillingGeneratedReceiptDetailPage } from "@/pages/billing/BillingGeneratedReceiptDetailPage";
 import { TaxInvoiceDetailPage } from "@/pages/billing/TaxInvoiceDetailPage";
+import { InvoiceFormPage } from "@/pages/billing/InvoiceFormPage";
 import {
   TaxInvoiceFormPage,
   TaxReceiptFormPage,
@@ -294,8 +295,10 @@ export function createAdminRouteObjects(
       element: <BillingLayout />,
       children: [
         { index: true, element: <BillingInvoicesPage /> },
-        { path: "tax-invoice/new", element: <TaxInvoiceFormPage /> },
+        { path: "invoice/new", element: <InvoiceFormPage /> },
+        { path: "tax-invoice/new", element: <InvoiceFormPage /> },
         { path: "receipt/new", element: <TaxReceiptFormPage /> },
+        { path: "tax-invoice-receipt/new", element: <TaxReceiptFormPage /> },
         { path: "tax-invoice/:invoiceId", element: <TaxInvoiceDetailPage /> },
         {
           path: "generated-receipt/:receiptId",

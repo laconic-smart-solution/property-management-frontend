@@ -4,6 +4,7 @@ export interface TaxInvoiceSellerData {
   address: string;
   phone?: string;
   email?: string;
+  signatoryTitle?: string;
   signatoryName?: string;
   signatoryNameEn?: string;
   logoUrl?: string;

@@ -12,8 +12,11 @@ export const TAX_INVOICE_RECEIPT_TITLE_TH = "ต้นฉบับใบกำ�
 export function isReceiptDocumentTitle(
   documentTitleEn: string | null | undefined,
 ): boolean {
-  const t = (documentTitleEn ?? "").trim();
-  return t === TAX_INVOICE_RECEIPT_TITLE_EN;
+  const t = (documentTitleEn ?? "").trim().toUpperCase();
+  return (
+    t === TAX_INVOICE_RECEIPT_TITLE_EN.toUpperCase() ||
+    t.includes("RECEIPT")
+  );
 }
 
 export function taxInvoiceTitlesForKind(kind: TaxInvoiceDocumentKind): {
