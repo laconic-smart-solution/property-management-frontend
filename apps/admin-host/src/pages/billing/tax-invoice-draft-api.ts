@@ -1,6 +1,7 @@
 import { isAxiosError } from "axios";
 import { lilyBillingClient } from "@/shared/api/lily-billing-client";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
+import type { InvoiceFormValues } from "./invoice-form.schema";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
 import {
   computeItemsSubtotal,
@@ -19,7 +20,7 @@ export type TaxInvoiceDraftSaveResponse = {
 };
 
 export function buildTaxInvoiceDraftPayload(
-  values: TaxInvoiceFormValues,
+  values: TaxInvoiceFormValues | InvoiceFormValues,
   draftId: number | null,
 ): Record<string, unknown> {
   const seller = {
@@ -82,7 +83,7 @@ function throwConflictOrEnvelope(
 }
 
 export async function saveTaxInvoiceDraft(
-  values: TaxInvoiceFormValues,
+  values: TaxInvoiceFormValues | InvoiceFormValues,
   draftId: number | null,
 ): Promise<TaxInvoiceDraftSaveResponse> {
   try {

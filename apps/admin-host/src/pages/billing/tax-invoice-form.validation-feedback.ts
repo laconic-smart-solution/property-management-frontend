@@ -18,6 +18,7 @@ function friendlyTaxInvoicePath(path: string): string {
     "seller.taxId": "Seller — Tax ID",
     "seller.phone": "Seller — Phone",
     "seller.email": "Seller — Email",
+    "seller.signatoryTitle": "Seller — Signatory title",
     "seller.signatoryName": "Seller — Signatory (Thai)",
     "seller.signatoryNameEn": "Seller — Signatory (English)",
     "customer.customerUserId": "Customer — Linked user",

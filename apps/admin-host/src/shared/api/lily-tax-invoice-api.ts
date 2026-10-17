@@ -48,6 +48,7 @@ export type TaxInvoiceListPageableBody = {
     /** Polymorphic source filter — Lily `InvcTaxInvoiceEntityType` values. */
     entityType?:
       | "CUSTOMER_BOOKING"
+      | "BOOKING_CONTRACT"
       | "SERVICE_OFFER"
       | "SERVICE_CONTRACT"
       | "RENTAL_CONTRACT"

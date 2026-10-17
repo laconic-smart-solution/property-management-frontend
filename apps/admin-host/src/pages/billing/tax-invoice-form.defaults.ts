@@ -41,6 +41,7 @@ export function getTaxInvoiceFormDefaults(overrides?: {
       taxId: "",
       stampImageUrl: "",
       stampFile: null,
+      signatoryTitle: "Authorized signature",
       signatoryName: "",
       signatoryNameEn: "",
     },

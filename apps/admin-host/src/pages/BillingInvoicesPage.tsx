@@ -138,7 +138,7 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
   const entityId = row.entityId ?? null;
   const bookingId = row.bookingId ?? null;
 
-  if (entityType === "CUSTOMER_BOOKING") {
+  if (entityType === "CUSTOMER_BOOKING" || entityType === "BOOKING_CONTRACT") {
     const id = entityId ?? bookingId;
     return id != null && id > 0 ? `/bookings/customer-bookings/${id}` : null;
   }
@@ -399,6 +399,7 @@ export function BillingInvoicesPage() {
             <thead>
               <tr className="border-b text-left text-muted-foreground">
                 <th className="px-3 py-2">Invoice #</th>
+                <th className="px-3 py-2">Receipt ID</th>
                 <th className="px-3 py-2">Customer</th>
                 <th className="px-3 py-2">Amount</th>
                 <th className="px-3 py-2">Source</th>
@@ -412,7 +413,7 @@ export function BillingInvoicesPage() {
             </thead>
             <tbody aria-busy>
               <TableSkeletonRows
-                columnCount={10}
+                columnCount={11}
                 rowCount={8}
                 tdClassName="px-3 py-2"
               />
@@ -435,6 +436,7 @@ export function BillingInvoicesPage() {
           <thead>
             <tr className="border-b text-left text-muted-foreground">
               <th className="px-3 py-2">Invoice #</th>
+              <th className="px-3 py-2">Receipt ID</th>
               <th className="px-3 py-2">Customer</th>
               <th className="px-3 py-2">Amount</th>
               <th className="px-3 py-2">Source</th>
@@ -466,6 +468,34 @@ export function BillingInvoicesPage() {
               >
                 <td className="px-3 py-2 font-medium">
                   {row.taxInvoiceNumber?.trim() || "—"}
+                </td>
+                <td className="px-3 py-2">
+                  {(() => {
+                    const rid = receiptIdByInvoiceId[row.id];
+                    if (rid != null && rid > 0) {
+                      return (
+                        <Link
+                          to={`/billing/generated-receipt/${rid}`}
+                          className="font-medium text-primary hover:underline"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          Receipt #{rid}
+                        </Link>
+                      );
+                    }
+                    if (Object.hasOwn(receiptIdByInvoiceId, row.id)) {
+                      return (
+                        <span className="inline-flex items-center rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-500 ring-1 ring-stone-200">
+                          Not generated yet
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="text-xs text-muted-foreground">
+                        Checking…
+                      </span>
+                    );
+                  })()}
                 </td>
                 <td
                   className="max-w-[200px] truncate px-3 py-2"

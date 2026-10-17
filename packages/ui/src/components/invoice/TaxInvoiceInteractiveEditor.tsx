@@ -476,6 +476,15 @@ export function TaxInvoiceInteractiveEditor({
                       />
                     </div>
                   </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Signatory Title</Label>
+                    <Input
+                      value={value.seller.signatoryTitle || ""}
+                      onChange={(e) => updateSeller({ signatoryTitle: e.target.value })}
+                      placeholder="Authorized signature"
+                      className="h-9 text-xs"
+                    />
+                  </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <Label className="text-xs font-semibold">Signatory Name (Thai)</Label>
@@ -605,7 +614,11 @@ export function TaxInvoiceInteractiveEditor({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Tax Invoice Number</Label>
+                      <Label className="text-xs font-semibold">
+                        {(value.document.documentTitleEn || "").toUpperCase().includes("RECEIPT")
+                          ? "Tax Invoice Number"
+                          : "Invoice Number"}
+                      </Label>
                       <Input
                         value={value.document.taxInvoiceNumber}
                         onChange={(e) => updateDocument({ taxInvoiceNumber: e.target.value })}
@@ -1125,7 +1138,11 @@ export function TaxInvoiceInteractiveEditor({
                     <span>{value.document.documentDate}</span>
                   </p>
                   <p>
-                    <span className="font-bold">INVOICE NO:</span>{" "}
+                    <span className="font-bold">
+                      {(value.document.documentTitleEn || "").toUpperCase().includes("RECEIPT")
+                        ? "TAX INVOICE NO:"
+                        : "INVOICE NO:"}
+                    </span>{" "}
                     <span className="font-mono font-semibold">{value.document.taxInvoiceNumber}</span>
                   </p>
                   {value.document.dueDate ? (
@@ -1170,8 +1187,8 @@ export function TaxInvoiceInteractiveEditor({
                           </p>
                         ) : null}
                         {item.referenceInvoice ? (
-                          <p className="text-[9px] text-gray-500 mt-0.5">
-                            Ref: {item.referenceInvoice}
+                          <p className="text-[9px] text-gray-500 mt-1">
+                            Reference Invoice: {item.referenceInvoice}
                           </p>
                         ) : null}
                       </td>
@@ -1253,7 +1270,7 @@ export function TaxInvoiceInteractiveEditor({
               </table>
 
               {/* Footer Remarks & Signature */}
-              <div className="border-x border-b border-black p-3 relative flex flex-col justify-between min-h-[140px]">
+              <div className="border-x border-b border-black p-3 relative flex flex-col justify-between min-h-[140px] sm:min-h-[160px]">
                 {/* Remarks Hotspot */}
                 <div
                   role="button"
@@ -1297,10 +1314,21 @@ export function TaxInvoiceInteractiveEditor({
                   role="button"
                   tabIndex={0}
                   onClick={() => handleHotspotNavigate({ kind: "seller" })}
-                  className="cursor-pointer absolute right-4 top-3 text-right transition-colors hover:bg-amber-100/70 p-1 rounded-sm"
+                  className="cursor-pointer absolute right-4 top-3 text-right transition-colors hover:bg-amber-100/70 p-1 rounded-sm flex flex-col items-end"
                 >
+                  <div className="h-[75px] sm:h-[85px] w-full min-w-[120px] flex items-center justify-end">
+                    {value.seller.stampImageUrl?.trim() ? (
+                      <img
+                        src={value.seller.stampImageUrl.trim()}
+                        alt="Stamp"
+                        className="max-h-[70px] sm:max-h-[80px] max-w-[140px] object-contain"
+                      />
+                    ) : null}
+                  </div>
                   <p className="font-bold text-xs text-gray-900">{value.seller.companyName}</p>
-                  <p className="text-[10px] text-gray-600 mt-6">Authorized signature</p>
+                  <p className="text-[10px] text-gray-600 mt-1">
+                    {value.seller.signatoryTitle?.trim() || "Authorized signature"}
+                  </p>
                   {value.seller.signatoryName && (
                     <p className="text-[10px] text-gray-700">{value.seller.signatoryName}</p>
                   )}
@@ -1314,7 +1342,7 @@ export function TaxInvoiceInteractiveEditor({
                   role="button"
                   tabIndex={0}
                   onClick={() => handleHotspotNavigate({ kind: "signatures" })}
-                  className="cursor-pointer grid grid-cols-3 gap-2 pt-6 border-t border-dashed border-gray-300 text-[10px] text-center text-gray-600 mt-4 transition-colors hover:bg-amber-100/70 p-1 rounded-sm"
+                  className="cursor-pointer grid grid-cols-3 gap-2 pt-3 sm:pt-4 border-t border-dashed border-gray-300 text-[10px] text-center text-gray-600 mt-2 sm:mt-3 transition-colors hover:bg-amber-100/70 p-1 rounded-sm"
                 >
                   <div>
                     <span className="block font-medium">Customer</span>
