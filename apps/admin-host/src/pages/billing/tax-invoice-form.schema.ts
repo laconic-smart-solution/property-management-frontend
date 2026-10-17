@@ -40,6 +40,7 @@ const sellerSchema = z.object({
   taxId: thaiTaxIdRequired,
   stampImageUrl: z.string().optional(),
   stampFile: z.instanceof(File).nullable().optional(),
+  signatoryTitle: z.string().optional(),
   signatoryName: z.string().min(1, "Signatory (TH) is required"),
   signatoryNameEn: z.string().optional(),
 });
@@ -61,7 +62,7 @@ const documentSchema = z.object({
   documentTitleTh: z.string().min(1, "Thai document title is required"),
   documentTitleEn: z.string().min(1, "English document title is required"),
   documentDate: dmy,
-  dueDate: z.union([z.literal(""), dmy]),
+  dueDate: z.union([z.literal(""), dmy]).optional(),
   taxInvoiceNumber: z.string().min(1, "Tax invoice number is required"),
   documentLabel: z.string().optional(),
   linkedBookingReference: z.string().optional(),
@@ -96,6 +97,7 @@ const maintenanceBreakdownSchema = z.object({
 
 const taxInvoiceEntityTypeSchema = z.enum([
   "CUSTOMER_BOOKING",
+  "BOOKING_CONTRACT",
   "SERVICE_OFFER",
   "SERVICE_CONTRACT",
   "RENTAL_CONTRACT",
@@ -158,14 +160,6 @@ export const taxInvoiceFormSchema = taxInvoiceFormBaseSchema.superRefine((data, 
       message: "Select invoice source type",
     });
   }
-  const due = data.document.dueDate?.trim() ?? "";
-  if (!dmy.safeParse(due).success) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["document", "dueDate"],
-      message: "Due date is required",
-    });
-  }
   if (!isReceiptDocumentTitle(data.document.documentTitleEn)) {
     return;
   }
@@ -177,6 +171,15 @@ export const taxInvoiceFormSchema = taxInvoiceFormBaseSchema.superRefine((data, 
       message: "Received by date is required for invoice & receipt",
     });
   }
+  data.items.forEach((item, index) => {
+    if (!item.referenceInvoice?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["items", index, "referenceInvoice"],
+        message: "Reference invoice is required for receipts",
+      });
+    }
+  });
 });
 
 export type TaxInvoiceFormValues = z.infer<typeof taxInvoiceFormSchema>;
