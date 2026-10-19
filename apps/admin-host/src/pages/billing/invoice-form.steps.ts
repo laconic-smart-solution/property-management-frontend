@@ -67,7 +67,6 @@ export const INVOICE_STEP_FIELD_PATHS: readonly FieldPath<InvoiceFormValues>[][]
   [
     "remarks",
     "signatures",
-    "templateRevision",
   ],
 ] as const;
 

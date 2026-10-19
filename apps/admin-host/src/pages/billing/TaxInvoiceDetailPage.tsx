@@ -68,7 +68,7 @@ import {
   useForm,
   useWatch,
 } from "@repo/ui";
-import { AlertCircle, CheckCircle2, CreditCard, FileText, Loader2, Pencil, Printer, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, CreditCard, FilePlus2, FileText, Loader2, Pencil, Printer, Trash2 } from "lucide-react";
 
 function statusBadgeClass(status: string | null | undefined) {
   const s = status ?? "";
@@ -778,6 +778,8 @@ export function TaxInvoiceDetailPage() {
       (totalPaidCalculated >= grandTotalNum && grandTotalNum > 0)) &&
     (detail.status ?? "").toUpperCase() !== "PAID";
 
+  const isPaidInvoice = (detail.status ?? "").toUpperCase() === "PAID";
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -886,6 +888,35 @@ export function TaxInvoiceDetailPage() {
                   </Link>
                 </Button>
               </>
+            ) : !detailIsReceipt ? (
+              <Button
+                asChild={isPaidInvoice}
+                variant="default"
+                disabled={!isPaidInvoice}
+                className={cn(
+                  "shrink-0 gap-2",
+                  isPaidInvoice
+                    ? "bg-orange-300 hover:bg-orange-400 text-white font-semibold border border-orange-400/50 shadow-sm"
+                    : "opacity-60 cursor-not-allowed",
+                )}
+                title={
+                  !isPaidInvoice
+                    ? "Invoice status must be PAID to generate a receipt."
+                    : "Generate tax invoice / receipt from this invoice"
+                }
+              >
+                {isPaidInvoice ? (
+                  <Link to={`/billing/receipt/new?fromInvoiceId=${detail.id}`}>
+                    <FilePlus2 className="size-4" />
+                    Generate receipt
+                  </Link>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <FilePlus2 className="size-4" />
+                    Generate receipt
+                  </span>
+                )}
+              </Button>
             ) : null}
           </>
         }
@@ -955,6 +986,45 @@ export function TaxInvoiceDetailPage() {
             </span>
             <span className="text-xs text-stone-500">id #{detail.id}</span>
           </div>
+
+          {receiptId != null && receiptId > 0 ? (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs space-y-1.5">
+              <div className="font-semibold text-emerald-900 flex items-center justify-between">
+                <span>Receipt generated</span>
+                <span className="font-mono text-[11px] text-emerald-700">#{receiptId}</span>
+              </div>
+              <div className="flex gap-2 pt-1">
+                <Button asChild size="sm" variant="outline" className="h-7 text-xs flex-1">
+                  <Link to={`/billing/generated-receipt/${receiptId}`}>
+                    <FileText className="size-3.5 mr-1" />
+                    View receipt
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="outline" className="h-7 text-xs flex-1">
+                  <Link to={taxReceiptEditorPath(receiptId)}>
+                    <Pencil className="size-3.5 mr-1" />
+                    Edit receipt
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          ) : !detailIsReceipt ? (
+            <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-3 text-xs space-y-2">
+              <div className="text-stone-600 font-medium flex items-center justify-between">
+                <span>Receipt</span>
+                <span className="text-stone-400 font-normal">Not generated yet</span>
+              </div>
+              {isPaidInvoice ? (
+                <Button asChild size="sm" className="w-full bg-orange-300 hover:bg-orange-400 text-white gap-1.5 text-xs h-8 font-semibold border border-orange-400/50 shadow-sm">
+                  <Link to={`/billing/receipt/new?fromInvoiceId=${detail.id}`}>
+                    <FilePlus2 className="size-3.5" />
+                    Generate receipt
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="space-y-3 border-t border-stone-100 pt-3">
             <MetaBlock
               label="Billing date"

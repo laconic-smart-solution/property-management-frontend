@@ -80,7 +80,7 @@ export const invoiceRemarksSchema = z.object({
 });
 
 export const invoiceSignaturesSchema = z.object({
-  customerDate: dmy,
+  customerDate: z.union([z.literal(""), dmy]).optional(),
   receivedByDate: z.union([z.literal(""), dmy]).optional(),
   accountantDate: dmy,
   approvedByDate: dmy,
@@ -129,7 +129,7 @@ export const invoiceFormBaseSchema = z.object({
   maintenanceBreakdown: invoiceMaintenanceBreakdownSchema.optional(),
   remarks: invoiceRemarksSchema,
   signatures: invoiceSignaturesSchema,
-  templateRevision: z.string().min(1, "Template revision is required"),
+  templateRevision: z.string().optional(),
 });
 
 export const invoiceFormSchema = invoiceFormBaseSchema.superRefine((data, ctx) => {
