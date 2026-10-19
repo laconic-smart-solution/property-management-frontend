@@ -89,14 +89,16 @@ export function getTaxInvoiceFormDefaults(overrides?: {
     grandTotal: 0,
     maintenanceBreakdown: undefined,
     remarks: {
-      withholdingTaxNoteTh: "หักภาษี ณ ที่จ่าย 3% ตามมาตราที่เกี่ยวข้อง",
-      withholdingTaxNoteEn: "Withholding tax 3% per applicable Section.",
-      paymentInstructionTh: "ชำระภายใน 15 วันนับจากวันที่ใบกำกับภาษี",
+      withholdingTaxNoteTh:
+        "หมายเหตุ : บริษัทได้รับการยกเว้นหักภาษี ณ ที่จ่าย 3% ตามเลขที่บัตรส่งเสริม 68-0755-2-00-5-0",
+      withholdingTaxNoteEn:
+        "Remark : Please do not withhold Tax 3% - Tax exemption by BOI No. 68-0755-2-00-5-0",
+      paymentInstructionTh: "กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ",
       bankAccountDetails:
-        "Bank name, branch, account name, account number (replace with your registered details).",
+        "บัญชีออมทรัพย์ ธ.กสิกรไทย สาขาถนนรัชดาภิเษก(สุขุมวิท-พระราม4) เลขที่บัญชี 212-8-05026-7",
     },
     signatures: {
-      customerDate: documentDate,
+      customerDate: "",
       receivedByDate: documentKind === "receipt" ? documentDate : "",
       accountantDate: documentDate,
       approvedByDate: documentDate,

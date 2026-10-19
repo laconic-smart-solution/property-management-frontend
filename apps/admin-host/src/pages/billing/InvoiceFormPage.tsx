@@ -56,7 +56,6 @@ import {
   Building2,
   Calculator,
   FileText,
-  LayoutTemplate,
   ListOrdered,
   PenLine,
   Printer,
@@ -462,9 +461,31 @@ export function InvoiceFormPage() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingStamp, setUploadingStamp] = useState(false);
 
+  const documentDateWatch = useWatch({ control, name: "document.documentDate" });
+  const prevDocDateRef = useRef(defaultValues.document.documentDate);
+
   useEffect(() => {
     reset(defaultValues, { keepDirtyValues: false, keepErrors: false });
+    prevDocDateRef.current = defaultValues.document.documentDate;
   }, [defaultValues, reset]);
+
+  // Synchronize Accountant date and Approved by date with Document date
+  useEffect(() => {
+    if (
+      documentDateWatch &&
+      documentDateWatch !== prevDocDateRef.current
+    ) {
+      prevDocDateRef.current = documentDateWatch;
+      setValue("signatures.accountantDate", documentDateWatch, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      setValue("signatures.approvedByDate", documentDateWatch, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
+  }, [documentDateWatch, setValue]);
 
   useEffect(() => {
     if (!(sellerLogoFile instanceof File)) {
@@ -915,7 +936,12 @@ export function InvoiceFormPage() {
     }
   }, [handlePersistDraftFailure, persistTaxInvoiceDraft]);
 
-  const submitDisabled = formState.isSubmitting || savingDraft || issuing;
+  const submitDisabled =
+    formState.isSubmitting ||
+    savingDraft ||
+    issuing ||
+    uploadingLogo ||
+    uploadingStamp;
 
   const handleFormSubmit = useCallback(
     (e: FormEvent<HTMLFormElement>) => {
@@ -1484,7 +1510,7 @@ export function InvoiceFormPage() {
                           form={form}
                           name="document.documentTitleEn"
                           label="Document title (English)"
-                          placeholder="ORIGINAL INVOICE & RECEIPT"
+                          placeholder="ORIGINAL INVOICE"
                           required
                         />
                       </div>
@@ -1918,7 +1944,7 @@ export function InvoiceFormPage() {
                           form={form}
                           name="remarks.withholdingTaxNoteTh"
                           label="Withholding tax note (Thai)"
-                          placeholder="e.g. หักภาษี ณ ที่จ่าย 3% ตามมาตรา …"
+                          placeholder="e.g. หมายเหตุ : บริษัทได้รับการยกเว้นหักภาษี ณ ที่จ่าย 3% ตามเลขที่บัตรส่งเสริม 68-0755-2-00-5-0"
                           rows={3}
                           required
                         />
@@ -1926,7 +1952,7 @@ export function InvoiceFormPage() {
                           form={form}
                           name="remarks.withholdingTaxNoteEn"
                           label="Withholding tax note (English)"
-                          placeholder="e.g. Withholding tax 3% per Section …"
+                          placeholder="e.g. Remark : Please do not withhold Tax 3% - Tax exemption by BOI No. 68-0755-2-00-5-0"
                           rows={3}
                           required
                         />
@@ -1935,7 +1961,7 @@ export function InvoiceFormPage() {
                           name="remarks.paymentInstructionTh"
                           label="Payment instruction (Thai)"
                           wrapperClassName="w-full"
-                          placeholder="e.g. ชำระภายใน 15 วันนับจากวันที่ใบกำกับภาษี"
+                          placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ"
                           rows={2}
                           required
                         />
@@ -1944,7 +1970,7 @@ export function InvoiceFormPage() {
                           name="remarks.bankAccountDetails"
                           label="Bank account details"
                           wrapperClassName="w-full"
-                          placeholder="Bank name, branch, account name, account no., SWIFT (if any)"
+                          placeholder="e.g. บัญชีออมทรัพย์ ธ.กสิกรไทย สาขาถนนรัชดาภิเษก(สุขุมวิท-พระราม4) เลขที่บัญชี 212-8-05026-7"
                           rows={3}
                           required
                         />
@@ -1985,7 +2011,6 @@ export function InvoiceFormPage() {
                             name="signatures.customerDate"
                             label="Customer date"
                             placeholder="DD/MM/YYYY"
-                            required
                           />
 
                           <FormDmyDateInput
@@ -2008,43 +2033,6 @@ export function InvoiceFormPage() {
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem
-                  value="template"
-                  id="tax-inv-section-template"
-                  className="scroll-mt-24 border-stone-200/90"
-                >
-                  <AccordionTrigger className="px-4 py-4 hover:no-underline data-[state=open]:bg-stone-50/90">
-                    <span className="flex items-center gap-2 text-base font-semibold text-stone-900">
-                      <LayoutTemplate
-                        className="size-5 text-[#D49A42]"
-                        aria-hidden
-                      />
-                      Template revision
-                    </span>
-                  </AccordionTrigger>
-                  <AccordionContent className="[&>div]:border-none [&>div]:px-4 [&>div]:pb-5 [&>div]:pt-1">
-                    <section
-                      className="space-y-4"
-                      aria-labelledby="remarks-step-template-heading"
-                    >
-                      <h4
-                        id="remarks-step-template-heading"
-                        className="sr-only"
-                      >
-                        Template
-                      </h4>
-                      <div className="max-w-md rounded-xl border border-stone-200 bg-white p-5 shadow-sm ring-1 ring-stone-950/5">
-                        <FormTextInput
-                          form={form}
-                          name="templateRevision"
-                          label="Template revision"
-                          placeholder="e.g. 22-12-17"
-                          required
-                        />
-                      </div>
-                    </section>
-                  </AccordionContent>
-                </AccordionItem>
               </Accordion>
 
               <div className="flex flex-col-reverse gap-2 border-t border-stone-100 pt-10 sm:flex-row sm:justify-between">

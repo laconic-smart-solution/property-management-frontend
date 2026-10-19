@@ -3,7 +3,6 @@ import {
   Building2,
   Calculator,
   FileText,
-  LayoutTemplate,
   ListOrdered,
   PenLine,
   Plus,
@@ -39,6 +38,81 @@ function formatThb(n: number | null | undefined): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(n);
+}
+
+function thaiBahtText(num: number | string | null | undefined): string {
+  if (num == null) return "ศูนย์บาทถ้วน";
+  const n = typeof num === "string" ? parseFloat(num.replace(/,/g, "")) : num;
+  if (isNaN(n) || n === 0) return "ศูนย์บาทถ้วน";
+
+  const isNegative = n < 0;
+  const abs = Math.abs(n);
+  const fixed = abs.toFixed(2);
+  const [bahtStr, satangStr] = fixed.split(".");
+
+  const thaiDigits = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
+  const thaiUnits = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน"];
+
+  function convertGroup(digits: string, isNotFirstGroup: boolean): string {
+    let result = "";
+    const len = digits.length;
+    for (let i = 0; i < len; i++) {
+      const d = parseInt(digits[i], 10);
+      const pos = len - i - 1;
+      if (d === 0) continue;
+
+      if (pos === 0) {
+        if (d === 1 && (len > 1 || isNotFirstGroup)) {
+          result += digits.length === 1 && !isNotFirstGroup ? "หนึ่ง" : "เอ็ด";
+        } else {
+          result += thaiDigits[d];
+        }
+      } else if (pos === 1) {
+        if (d === 1) result += "สิบ";
+        else if (d === 2) result += "ยี่สิบ";
+        else result += thaiDigits[d] + "สิบ";
+      } else {
+        result += thaiDigits[d] + thaiUnits[pos];
+      }
+    }
+    return result;
+  }
+
+  let bahtText = "";
+  let str = bahtStr;
+  const groups: string[] = [];
+  while (str.length > 0) {
+    const start = Math.max(0, str.length - 6);
+    groups.unshift(str.slice(start));
+    str = str.slice(0, start);
+  }
+
+  for (let i = 0; i < groups.length; i++) {
+    const gText = convertGroup(groups[i], i > 0);
+    if (gText) {
+      bahtText += gText;
+      if (i < groups.length - 1) {
+        bahtText += "ล้าน";
+      }
+    }
+  }
+
+  let satangText = "";
+  if (satangStr && satangStr !== "00") {
+    satangText = convertGroup(satangStr, false);
+  }
+
+  let res = "";
+  if (bahtText) {
+    res += bahtText + "บาท";
+  }
+  if (satangText) {
+    res += satangText + "สตางค์";
+  } else {
+    res += "ถ้วน";
+  }
+
+  return (isNegative ? "ลบ" : "") + res;
 }
 
 function formatThaiTaxIdDisplay(raw?: string): string {
@@ -87,7 +161,6 @@ export function TaxInvoiceInteractiveEditor({
     "totals",
     "remarks",
     "signatures",
-    "template",
   ]);
 
   const editorContainerRef = useRef<HTMLDivElement>(null);
@@ -118,9 +191,23 @@ export function TaxInvoiceInteractiveEditor({
   };
 
   const updateDocument = (patch: Partial<TaxInvoiceFullData["document"]>) => {
+    const nextDocument = { ...value.document, ...patch };
+    const nextSignatures =
+      patch.documentDate !== undefined &&
+      patch.documentDate !== value.document.documentDate
+        ? {
+            ...value.signatures,
+            accountantDate: patch.documentDate,
+            approvedByDate: patch.documentDate,
+            ...(value.signatures.receivedByDate !== undefined
+              ? { receivedByDate: patch.documentDate }
+              : {}),
+          }
+        : value.signatures;
     onChange({
       ...value,
-      document: { ...value.document, ...patch },
+      document: nextDocument,
+      signatures: nextSignatures,
     });
   };
 
@@ -318,12 +405,6 @@ export function TaxInvoiceInteractiveEditor({
     });
   };
 
-  const updateTemplateRevision = (templateRevision: string) => {
-    onChange({
-      ...value,
-      templateRevision,
-    });
-  };
 
   // Hotspot navigation: jump to section and open accordion
   const handleHotspotNavigate = useCallback((target: TaxInvoicePreviewNavTarget) => {
@@ -950,7 +1031,7 @@ export function TaxInvoiceInteractiveEditor({
                     <Input
                       value={value.remarks.withholdingTaxNoteTh || ""}
                       onChange={(e) => updateRemarks({ withholdingTaxNoteTh: e.target.value })}
-                      placeholder="e.g. หักภาษี ณ ที่จ่าย 3% ตามมาตรา 3 เตรส"
+                      placeholder="e.g. หมายเหตุ : บริษัทได้รับการยกเว้นหักภาษี ณ ที่จ่าย 3% ตามเลขที่บัตรส่งเสริม 68-0755-2-00-5-0"
                       className="h-9 text-xs"
                     />
                   </div>
@@ -959,7 +1040,7 @@ export function TaxInvoiceInteractiveEditor({
                     <Input
                       value={value.remarks.withholdingTaxNoteEn || ""}
                       onChange={(e) => updateRemarks({ withholdingTaxNoteEn: e.target.value })}
-                      placeholder="e.g. Withholding tax 3% per Section 3 Trez"
+                      placeholder="e.g. Remark : Please do not withhold Tax 3% - Tax exemption by BOI No. 68-0755-2-00-5-0"
                       className="h-9 text-xs"
                     />
                   </div>
@@ -968,7 +1049,7 @@ export function TaxInvoiceInteractiveEditor({
                     <Input
                       value={value.remarks.paymentInstructionTh || ""}
                       onChange={(e) => updateRemarks({ paymentInstructionTh: e.target.value })}
-                      placeholder="e.g. ชำระภายใน 15 วันนับจากวันที่ใบกำกับภาษี"
+                      placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ"
                       className="h-9 text-xs"
                     />
                   </div>
@@ -978,7 +1059,7 @@ export function TaxInvoiceInteractiveEditor({
                       value={value.remarks.bankAccountDetails || ""}
                       onChange={(e) => updateRemarks({ bankAccountDetails: e.target.value })}
                       rows={3}
-                      placeholder="Bank name, branch, account name, account no."
+                      placeholder="e.g. บัญชีออมทรัพย์ ธ.กสิกรไทย สาขาถนนรัชดาภิเษก(สุขุมวิท-พระราม4) เลขที่บัญชี 212-8-05026-7"
                       className="text-xs resize-none"
                     />
                   </div>
@@ -1031,30 +1112,7 @@ export function TaxInvoiceInteractiveEditor({
               </AccordionContent>
             </AccordionItem>
 
-            {/* Section 8: Template Revision */}
-            <AccordionItem
-              value="template"
-              id="tax-inv-section-template"
-              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
-            >
-              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
-                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <LayoutTemplate className="size-4 text-[#D49A42]" aria-hidden />
-                  Template Revision
-                </span>
-              </AccordionTrigger>
-              <AccordionContent className="p-4 space-y-4 pt-2">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Template Revision Identifier</Label>
-                  <Input
-                    value={value.templateRevision || ""}
-                    onChange={(e) => updateTemplateRevision(e.target.value)}
-                    placeholder="e.g. 22-12-17 or Rev. 2026.1"
-                    className="h-9 text-xs"
-                  />
-                </div>
-              </AccordionContent>
-            </AccordionItem>
+
           </Accordion>
         </div>
 
@@ -1077,13 +1135,13 @@ export function TaxInvoiceInteractiveEditor({
 
           {/* Paper Document Container */}
           <div className="rounded-xl border border-border/80 bg-stone-100/80 dark:bg-stone-900/40 p-3 sm:p-4 shadow-inner overflow-x-auto">
-            <div id="tax-invoice-paper-preview" className="bg-white text-[11px] text-black shadow-md rounded-sm p-5 sm:p-6 border border-neutral-300 max-w-[680px] mx-auto min-w-[500px]">
+            <div id="tax-invoice-paper-preview" className="invoice-paper-sheet bg-white text-[11px] text-black shadow-md rounded-sm p-5 sm:p-6 border border-neutral-300 max-w-[680px] mx-auto min-w-[500px]">
               {/* Header Section (Seller Hotspot) */}
               <div
                 role="button"
                 tabIndex={0}
                 onClick={() => handleHotspotNavigate({ kind: "seller" })}
-                className="cursor-pointer text-center pb-3 border-b border-black text-gray-800 transition-colors hover:bg-amber-100/70 p-1.5 rounded-sm"
+                className="invoice-seller-header cursor-pointer text-center pb-3 border-b border-black text-gray-800 transition-colors hover:bg-amber-100/70 p-1.5 rounded-sm"
               >
                 {value.seller.logoUrl?.trim() ? (
                   <div className="mb-2 flex justify-center">
@@ -1106,7 +1164,7 @@ export function TaxInvoiceInteractiveEditor({
               </div>
 
               {/* Customer & Document Metadata Row */}
-              <div className="flex justify-between py-3 gap-3 text-[11px] leading-snug">
+              <div className="invoice-meta-header flex justify-between py-3 gap-3 text-[11px] leading-snug">
                 {/* Customer Hotspot */}
                 <div
                   role="button"
@@ -1139,8 +1197,13 @@ export function TaxInvoiceInteractiveEditor({
                   onClick={() => handleHotspotNavigate({ kind: "document" })}
                   className="cursor-pointer text-right space-y-0.5 min-w-[180px] transition-colors hover:bg-amber-100/70 p-1.5 rounded-sm"
                 >
-                  <p className="font-bold uppercase tracking-wider text-xs text-gray-950">
-                    {value.document.documentTitleEn || "ORIGINAL INVOICE & RECEIPT"}
+                  {value.document.documentTitleTh?.trim() ? (
+                    <p className="font-bold text-xs sm:text-sm text-gray-950 leading-tight">
+                      {value.document.documentTitleTh.trim()}
+                    </p>
+                  ) : null}
+                  <p className="font-bold uppercase tracking-wider text-xs text-gray-950 leading-tight">
+                    {value.document.documentTitleEn || "ORIGINAL INVOICE"}
                   </p>
                   <p>
                     <span className="font-bold">DATE:</span>{" "}
@@ -1170,19 +1233,39 @@ export function TaxInvoiceInteractiveEditor({
                 </div>
               </div>
 
-              {/* Line Items Table */}
-              <table className="w-full border-collapse border border-black text-[11px]">
+              {/* Table Section */}
+              <div className="invoice-table-section">
+                {/* Line Items Table */}
+                <table className="invoice-items-table w-full border-collapse border border-black text-[11px]">
                 <thead>
                   <tr className="bg-[#D49A42] text-black font-bold text-center border-b border-black">
-                    <th className="border-r border-black p-1.5 w-10 text-center">No.</th>
-                    <th className="border-r border-black p-1.5 text-center">Details</th>
-                    <th className="border-r border-black p-1.5 w-14 text-center">Qty</th>
-                    <th className="border-r border-black p-1.5 w-16 text-center">Unit</th>
-                    <th className="border-r border-black p-1.5 w-24 text-center">Unit Price</th>
-                    <th className="p-1.5 w-24 text-center">Amount</th>
+                    <th className="border-r border-black p-1 sm:p-1.5 w-12 text-center leading-tight">
+                      <div>ลำดับ</div>
+                      <div className="font-semibold text-[10px]">No.</div>
+                    </th>
+                    <th className="border-r border-black p-1 sm:p-1.5 text-center leading-tight">
+                      <div>รายการ</div>
+                      <div className="font-semibold text-[10px]">Details</div>
+                    </th>
+                    <th className="border-r border-black p-1 sm:p-1.5 w-20 text-center leading-tight">
+                      <div>จำนวน</div>
+                      <div className="font-semibold text-[10px]">Quantity</div>
+                    </th>
+                    <th className="border-r border-black p-1 sm:p-1.5 w-18 text-center leading-tight">
+                      <div>หน่วย</div>
+                      <div className="font-semibold text-[10px]">Unit</div>
+                    </th>
+                    <th className="border-r border-black p-1 sm:p-1.5 w-24 text-center leading-tight">
+                      <div>ราคาต่อหน่วย</div>
+                      <div className="font-semibold text-[10px]">Unit Price</div>
+                    </th>
+                    <th className="p-1 sm:p-1.5 w-24 text-center leading-tight">
+                      <div>จำนวนเงิน</div>
+                      <div className="font-semibold text-[10px]">Amount</div>
+                    </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="invoice-items-tbody">
                   {value.items.map((item, idx) => (
                     <tr
                       key={item.id || idx}
@@ -1237,84 +1320,102 @@ export function TaxInvoiceInteractiveEditor({
                     <td></td>
                   </tr>
                 </tbody>
-              </table>
 
-              {/* Totals Table */}
-              <table
-                role="button"
-                tabIndex={0}
-                onClick={() => handleHotspotNavigate({ kind: "totals" })}
-                className="cursor-pointer w-full border-collapse border-x border-b border-black text-[11px] transition-colors hover:bg-amber-100/70"
-              >
-                <tbody>
-                  <tr className="border-b border-black">
-                    <td className="p-1.5 text-right font-medium">ยอดรวม / Subtotal (THB)</td>
-                    <td className="p-1.5 text-right font-mono w-24 bg-[#D49A42]/30 border-l border-black">
+                {/* Totals Tbody inside the same table for exact column alignment */}
+                <tbody
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleHotspotNavigate({ kind: "totals" })}
+                  className="invoice-totals-tbody cursor-pointer text-[11px] transition-colors hover:bg-amber-100/70"
+                >
+                  {/* Row 1: Thai Baht text in orange cell on left, Sub Total on right */}
+                  <tr>
+                    <td
+                      colSpan={2}
+                      className="border-r border-b border-black bg-orange-300 p-1.5 text-center align-middle font-bold text-[10px] sm:text-xs text-black"
+                    >
+                      {thaiBahtText(currentTotals.grandTotal)}
+                    </td>
+                    <td colSpan={3} className="p-1.5 text-right font-medium border-0 border-transparent">
+                      รวมเป็นเงิน / Sub Total(THB)
+                    </td>
+                    <td className="p-1.5 text-right font-mono w-24 bg-[#D49A42]/30 border-l border-b border-black">
                       {formatThb(currentTotals.subtotal)}
                     </td>
                   </tr>
-                  <tr className="border-b border-black">
-                    <td className="p-1.5 text-right font-medium">
+
+                  {/* Discount */}
+                  <tr>
+                    <td colSpan={5} className="border-l border-black border-t-0 border-r-0 border-b-0 p-1.5 text-right font-medium">
                       ส่วนลด / Discount
                       {value.discountKind === "percent"
                         ? ` (${value.discountPercentage}%)`
                         : ""}
                     </td>
-                    <td className="p-1.5 text-right font-mono w-24 bg-[#D49A42]/30 border-l border-black">
+                    <td className="p-1.5 text-right font-mono w-24 bg-white border-l border-b border-black">
                       {formatThb(currentTotals.discountAppliedThb)}
                     </td>
                   </tr>
-                  <tr className="border-b border-black">
-                    <td className="p-1.5 text-right font-medium">
+
+                  {/* Before VAT */}
+                  <tr>
+                    <td colSpan={5} className="border-l border-black border-t-0 border-r-0 border-b-0 p-1.5 text-right font-medium">
                       ก่อนภาษีมูลค่าเพิ่ม / Before VAT (THB)
                     </td>
-                    <td className="p-1.5 text-right font-mono w-24 bg-[#D49A42]/30 border-l border-black">
+                    <td className="p-1.5 text-right font-mono w-24 bg-white border-l border-b border-black">
                       {formatThb(currentTotals.beforeVat)}
                     </td>
                   </tr>
+
+                  {/* VAT 7% */}
                   {value.vatEnabled === "yes" && (
-                    <tr className="border-b border-black">
-                      <td className="p-1.5 text-right font-medium">
-                        ภาษีมูลค่าเพิ่ม / VAT {value.vatPercent}%
+                    <tr>
+                      <td colSpan={5} className="border-l border-black border-t-0 border-r-0 border-b-0 p-1.5 text-right font-medium">
+                        จำนวนภาษีมูลค่าเพิ่ม / Vat {value.vatPercent}%
                       </td>
-                      <td className="p-1.5 text-right font-mono w-24 bg-[#D49A42]/30 border-l border-black">
+                      <td className="p-1.5 text-right font-mono w-24 bg-white border-l border-b border-black">
                         {formatThb(currentTotals.vatAmount)}
                       </td>
                     </tr>
                   )}
-                  <tr className="border-b border-black font-bold">
-                    <td className="p-1.5 text-right">ยอดรวมสุทธิ / Grand Total (THB)</td>
-                    <td className="p-1.5 text-right font-mono w-24 bg-[#D49A42] border-l border-black text-black">
+
+                  {/* Grand Total */}
+                  <tr className="font-bold">
+                    <td colSpan={5} className="border-l border-b border-black border-t-0 border-r-0 p-1.5 text-right font-bold">
+                      จำนวนเงินรวมทั้งสิ้น / Grand Total (THB)
+                    </td>
+                    <td className="p-1.5 text-right font-mono w-24 bg-[#D49A42] border-l border-b border-black text-black">
                       {formatThb(currentTotals.grandTotal)}
                     </td>
                   </tr>
                 </tbody>
               </table>
 
-              {/* Footer Remarks & Signature */}
-              <div className="border-x border-b border-black p-3 relative flex flex-col justify-between min-h-[140px] sm:min-h-[160px]">
+                {/* Footer Remarks & Signature */}
+                <div className="invoice-footer-section border-x border-b border-black p-3 relative flex flex-col justify-between min-h-[140px] sm:min-h-[160px]">
                 {/* Remarks Hotspot */}
                 <div
                   role="button"
                   tabIndex={0}
+                  translate="no"
                   onClick={() => handleHotspotNavigate({ kind: "remarks" })}
-                  className="cursor-pointer space-y-1 max-w-[65%] text-[10px] leading-relaxed transition-colors hover:bg-amber-100/70 p-1 rounded-sm"
+                  className="notranslate cursor-pointer space-y-0.5 max-w-[65%] text-[9px] sm:text-[9.5px] leading-snug transition-colors hover:bg-amber-100/70 p-1 rounded-sm text-black"
                 >
                   {(value.remarks.withholdingTaxNoteTh || value.remarks.withholdingTaxNoteEn) && (
-                    <p className="font-semibold text-gray-900">
-                      <span className="font-bold">Remark: </span>
-                      {value.remarks.withholdingTaxNoteTh}
-                      {value.remarks.withholdingTaxNoteTh && value.remarks.withholdingTaxNoteEn
-                        ? " — "
-                        : ""}
-                      {value.remarks.withholdingTaxNoteEn}
-                    </p>
+                    <div className="font-semibold text-black space-y-0.5">
+                      {value.remarks.withholdingTaxNoteTh?.trim() ? (
+                        <div>{value.remarks.withholdingTaxNoteTh.trim()}</div>
+                      ) : null}
+                      {value.remarks.withholdingTaxNoteEn?.trim() ? (
+                        <div>{value.remarks.withholdingTaxNoteEn.trim()}</div>
+                      ) : null}
+                    </div>
                   )}
-                  {value.remarks.paymentInstructionTh && (
-                    <p className="text-gray-800">{value.remarks.paymentInstructionTh}</p>
+                  {value.remarks.paymentInstructionTh?.trim() && (
+                    <p className="text-black font-medium">{value.remarks.paymentInstructionTh.trim()}</p>
                   )}
-                  {value.remarks.bankAccountDetails && (
-                    <p className="text-gray-600">{value.remarks.bankAccountDetails}</p>
+                  {value.remarks.bankAccountDetails?.trim() && (
+                    <p className="text-black font-medium">{value.remarks.bankAccountDetails.trim()}</p>
                   )}
                   {value.templateRevision && (
                     <p
@@ -1367,21 +1468,38 @@ export function TaxInvoiceInteractiveEditor({
                   onClick={() => handleHotspotNavigate({ kind: "signatures" })}
                   className="cursor-pointer grid grid-cols-3 gap-2 pt-3 sm:pt-4 border-t border-dashed border-gray-300 text-[10px] text-center text-gray-600 mt-2 sm:mt-3 transition-colors hover:bg-amber-100/70 p-1 rounded-sm"
                 >
-                  <div>
+                  <div className="flex flex-col items-center">
                     <span className="block font-medium">Customer</span>
-                    <span>{value.signatures.customerDate || "—"}</span>
+                    <span className="min-h-[14px]">{value.signatures.customerDate || ""}</span>
+                    <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
+                      วันที่ ....................
+                    </span>
                   </div>
-                  <div>
+                  <div className="flex flex-col items-center">
                     <span className="block font-medium">Accountant</span>
-                    <span>{value.signatures.accountantDate || "—"}</span>
+                    <span className="min-h-[14px]">{value.signatures.accountantDate || ""}</span>
+                    <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
+                      วันที่ ....................
+                    </span>
                   </div>
-                  <div>
+                  <div className="flex flex-col items-center">
                     <span className="block font-medium">Approved by</span>
-                    <span>{value.signatures.approvedByDate || "—"}</span>
+                    <span className="min-h-[14px]">{value.signatures.approvedByDate || ""}</span>
+                    <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
+                      วันที่ ....................
+                    </span>
                   </div>
                 </div>
               </div>
+              <div className="invoice-bottom-center-label text-center pt-2.5 pb-0.5 text-[11px] sm:text-xs font-bold text-gray-700 tracking-wide select-none">
+                {((value.document.documentTitleEn || "").toUpperCase().includes("TAX INVOICE") ||
+                 ((value.document.documentTitleEn || "").toUpperCase().includes("RECEIPT") &&
+                  !(value.document.documentTitleEn || "").toUpperCase().includes("ORIGINAL INVOICE")))
+                  ? "Tax Invoice / Receipt"
+                  : "Invoice"}
+              </div>
             </div>
+          </div>
           </div>
         </div>
       </div>

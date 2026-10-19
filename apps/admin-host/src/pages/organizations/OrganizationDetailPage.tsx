@@ -18,7 +18,8 @@ import {
   Skeleton,
   Textarea,
 } from "@repo/ui";
-import { Pencil, Trash2, Layers, RefreshCw, Package } from "lucide-react";
+import { Pencil, Trash2, Layers, RefreshCw, Package, Upload, Image as ImageIcon, Loader2 } from "lucide-react";
+import { useRef } from "react";
 import {
   clearOrganizationIdCookie,
   readOrganizationIdFromCookie,
@@ -30,6 +31,8 @@ import type { RbacModuleDto } from "@/shared/types/rbac-module.types";
 import { organizationService } from "@/shared/services/organization.service";
 import { organizationModuleService } from "@/shared/services/organization-module.service";
 import { emitOrganizationsDirectoryChanged } from "@/lib/admin-organizations-changed";
+import { uploadLilyImageFile } from "@/shared/api/lily-image-client";
+import { LilyAuthenticatedFileImage } from "@/pages/billing/LilyAuthenticatedFileImage";
 import {
   companyTaxIdDigitsOnly,
   companyTaxIdFieldError,
@@ -148,6 +151,9 @@ export function OrganizationDetailPage() {
   const [formRegisteredAddress, setFormRegisteredAddress] = useState("");
   const [formContactPhone, setFormContactPhone] = useState("");
   const [formContactEmail, setFormContactEmail] = useState("");
+  const [formLogoUrl, setFormLogoUrl] = useState("");
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [moduleSearchDraft, setModuleSearchDraft] = useState("");
   const [moduleSearch, setModuleSearch] = useState("");
@@ -195,6 +201,7 @@ export function OrganizationDetailPage() {
     setFormRegisteredAddress(org.registeredAddress?.trim() ?? "");
     setFormContactPhone(org.contactPhone?.trim() ?? "");
     setFormContactEmail(org.contactEmail?.trim() ?? "");
+    setFormLogoUrl(org.logoUrl?.trim() ?? "");
   }, [org, editing]);
 
   const updateOrgMutation = useMutation({
@@ -205,6 +212,7 @@ export function OrganizationDetailPage() {
       registeredAddress: string | null;
       contactPhone: string | null;
       contactEmail: string | null;
+      logoUrl: string | null;
     }) => organizationService.update(orgId!, body),
     onSuccess: (updated: OrganizationDto) => {
       if (orgId != null) queryClient.setQueryData(qkOrg(orgId), updated);
@@ -285,6 +293,7 @@ export function OrganizationDetailPage() {
       registeredAddress: formRegisteredAddress.trim() || null,
       contactPhone: formContactPhone.trim() || null,
       contactEmail: formContactEmail.trim() || null,
+      logoUrl: formLogoUrl.trim() || null,
     });
   };
 
@@ -472,6 +481,109 @@ export function OrganizationDetailPage() {
                     />
                   </div>
                 </div>
+
+                <div className="space-y-2">
+                  <Label>Company logo</Label>
+                  <p className="text-xs text-muted-foreground">
+                    This logo automatically appears on all invoices and receipts issued by this organization.
+                  </p>
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={updateOrgMutation.isPending || uploadingLogo}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingLogo(true);
+                      try {
+                        const url = await uploadLilyImageFile(file, "organization/logo");
+                        setFormLogoUrl(url);
+                        showToast.success({ title: "Company logo uploaded" });
+                      } catch (err) {
+                        showToast.error({
+                          title: "Failed to upload logo",
+                          description: err instanceof Error ? err.message : undefined,
+                        });
+                      } finally {
+                        setUploadingLogo(false);
+                        if (logoInputRef.current) logoInputRef.current.value = "";
+                      }
+                    }}
+                  />
+                  {formLogoUrl ? (
+                    <div className="flex items-center gap-4 rounded-xl border border-stone-200 bg-stone-50/50 p-4">
+                      <div className="relative flex h-20 w-32 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-white p-2">
+                        <LilyAuthenticatedFileImage
+                          source={formLogoUrl}
+                          alt="Organization logo"
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={updateOrgMutation.isPending || uploadingLogo}
+                            onClick={() => logoInputRef.current?.click()}
+                          >
+                            <Upload className="mr-1.5 size-3.5" />
+                            Change logo
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={updateOrgMutation.isPending || uploadingLogo}
+                            className="text-destructive hover:bg-destructive/10"
+                            onClick={() => setFormLogoUrl("")}
+                          >
+                            <Trash2 className="mr-1.5 size-3.5" />
+                            Remove
+                          </Button>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          Logo ready to be saved
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => !uploadingLogo && !updateOrgMutation.isPending && logoInputRef.current?.click()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          logoInputRef.current?.click();
+                        }
+                      }}
+                      className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-200 bg-stone-50/50 p-6 text-center transition-colors hover:border-primary/50 hover:bg-stone-100/50"
+                    >
+                      {uploadingLogo ? (
+                        <>
+                          <Loader2 className="size-8 animate-spin text-primary" />
+                          <p className="text-sm font-medium text-stone-900">Uploading logo…</p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                            <ImageIcon className="size-5" />
+                          </div>
+                          <p className="text-sm font-medium text-stone-900">
+                            Click to upload organization logo
+                          </p>
+                          <p className="text-xs text-stone-500">
+                            PNG, JPG, SVG or WebP up to 5MB
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -485,15 +597,16 @@ export function OrganizationDetailPage() {
                     setFormRegisteredAddress(org.registeredAddress?.trim() ?? "");
                     setFormContactPhone(org.contactPhone?.trim() ?? "");
                     setFormContactEmail(org.contactEmail?.trim() ?? "");
+                    setFormLogoUrl(org.logoUrl?.trim() ?? "");
                   }}
-                  disabled={updateOrgMutation.isPending}
+                  disabled={updateOrgMutation.isPending || uploadingLogo}
                 >
                   Cancel
                 </Button>
                 <Button
                   type="button"
                   onClick={onSaveOrg}
-                  disabled={updateOrgMutation.isPending}
+                  disabled={updateOrgMutation.isPending || uploadingLogo}
                 >
                   {updateOrgMutation.isPending ? "Saving…" : "Save changes"}
                 </Button>
@@ -503,6 +616,15 @@ export function OrganizationDetailPage() {
             <div className="grid gap-6 lg:grid-cols-[minmax(0,260px)_1fr]">
               <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
                 <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
+                  {org.logoUrl ? (
+                    <div className="mb-4 flex items-center justify-center rounded-lg border border-stone-100 bg-stone-50/50 p-3">
+                      <LilyAuthenticatedFileImage
+                        source={org.logoUrl}
+                        alt={`${org.name} logo`}
+                        className="max-h-24 max-w-full object-contain"
+                      />
+                    </div>
+                  ) : null}
                   <h2 className="text-sm font-semibold text-stone-900">Workspace</h2>
                   <p className="mt-1 text-xs text-stone-500">
                     Directory metadata for this organization.
