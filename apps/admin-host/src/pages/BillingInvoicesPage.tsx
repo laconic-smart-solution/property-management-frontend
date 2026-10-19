@@ -91,6 +91,24 @@ function statusBadgeClass(status: string | null | undefined) {
   return "bg-amber-50 text-amber-700 ring-1 ring-amber-200";
 }
 
+function paymentStatusBadgeClass(paymentStatus: string | null | undefined) {
+  const s = (paymentStatus ?? "").toUpperCase();
+  if (s === "FULLY_PAID") {
+    return "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800";
+  }
+  if (s === "PARTIAL_PAID") {
+    return "bg-amber-50 text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-800";
+  }
+  return "bg-slate-50 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-900/40 dark:text-slate-300 dark:ring-slate-800";
+}
+
+function formatPaymentStatusLabel(paymentStatus: string | null | undefined): string {
+  const s = (paymentStatus ?? "").toUpperCase();
+  if (s === "FULLY_PAID") return "Fully paid";
+  if (s === "PARTIAL_PAID") return "Partial paid";
+  return "Unpaid";
+}
+
 function formatMoneyThb(value: string | number | null | undefined): string {
   if (value == null) return "—";
   const n = typeof value === "number" ? value : Number(value);
@@ -197,6 +215,9 @@ export function BillingInvoicesPage() {
   const [receiptIdByInvoiceId, setReceiptIdByInvoiceId] = useState<
     Record<number, number | null>
   >({});
+  const [receiptFilter, setReceiptFilter] = useState<
+    "all" | "not_generated" | "generated"
+  >("all");
   const [deleteAutoOpen, setDeleteAutoOpen] = useState(false);
   const [deleteAutoPending, setDeleteAutoPending] = useState(false);
 
@@ -391,6 +412,22 @@ export function BillingInvoicesPage() {
   const hasPrev = page > 1;
   const hasNext = page < totalPages;
 
+  const displayedRows = useMemo(() => {
+    if (receiptFilter === "all") return rows;
+    return rows.filter((row) => {
+      const rid = receiptIdByInvoiceId[row.id];
+      const hasReceipt = rid != null && rid > 0;
+      if (receiptFilter === "not_generated") {
+        if (!Object.hasOwn(receiptIdByInvoiceId, row.id)) return true;
+        return !hasReceipt;
+      }
+      if (receiptFilter === "generated") {
+        return hasReceipt;
+      }
+      return true;
+    });
+  }, [rows, receiptFilter, receiptIdByInvoiceId]);
+
   const content = useMemo(() => {
     if (loading) {
       return (
@@ -399,12 +436,13 @@ export function BillingInvoicesPage() {
             <thead>
               <tr className="border-b text-left text-muted-foreground">
                 <th className="px-3 py-2">Invoice #</th>
-                <th className="px-3 py-2">Receipt ID</th>
+                <th className="px-3 py-2">Tax Invoice</th>
                 <th className="px-3 py-2">Customer</th>
                 <th className="px-3 py-2">Amount</th>
                 <th className="px-3 py-2">Source</th>
                 <th className="px-3 py-2">Linked entity</th>
                 <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Payment status</th>
                 <th className="px-3 py-2">Billing date</th>
                 <th className="px-3 py-2">Issued date</th>
                 <th className="px-3 py-2">Due</th>
@@ -413,7 +451,7 @@ export function BillingInvoicesPage() {
             </thead>
             <tbody aria-busy>
               <TableSkeletonRows
-                columnCount={11}
+                columnCount={12}
                 rowCount={8}
                 tdClassName="px-3 py-2"
               />
@@ -425,9 +463,13 @@ export function BillingInvoicesPage() {
     if (error) {
       return <p className="text-sm text-destructive">{error}</p>;
     }
-    if (rows.length === 0) {
+    if (displayedRows.length === 0) {
       return (
-        <p className="text-sm text-muted-foreground">No tax invoices found.</p>
+        <p className="text-sm text-muted-foreground">
+          {receiptFilter === "not_generated"
+            ? "No invoices on this page are awaiting tax invoice generation."
+            : "No invoices found."}
+        </p>
       );
     }
     return (
@@ -436,12 +478,13 @@ export function BillingInvoicesPage() {
           <thead>
             <tr className="border-b text-left text-muted-foreground">
               <th className="px-3 py-2">Invoice #</th>
-              <th className="px-3 py-2">Receipt ID</th>
+              <th className="px-3 py-2">Tax Invoice</th>
               <th className="px-3 py-2">Customer</th>
               <th className="px-3 py-2">Amount</th>
               <th className="px-3 py-2">Source</th>
               <th className="px-3 py-2">Linked entity</th>
               <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Payment status</th>
               <th className="px-3 py-2">Billing date</th>
               <th className="px-3 py-2">Issued date</th>
               <th className="px-3 py-2">Due</th>
@@ -449,7 +492,7 @@ export function BillingInvoicesPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {displayedRows.map((row) => (
               <tr
                 key={row.id}
                 aria-label={`Open tax invoice ${row.taxInvoiceNumber?.trim() || String(row.id)}`}
@@ -621,6 +664,15 @@ export function BillingInvoicesPage() {
                     {row.status || "—"}
                   </span>
                 </td>
+                <td className="px-3 py-2">
+                  <span
+                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${paymentStatusBadgeClass(
+                      row.paymentStatus,
+                    )}`}
+                  >
+                    {formatPaymentStatusLabel(row.paymentStatus)}
+                  </span>
+                </td>
                 <td className="px-3 py-2 tabular-nums">
                   {formatDocumentDate(row.billingDate ?? row.documentDate)}
                 </td>
@@ -669,8 +721,8 @@ export function BillingInvoicesPage() {
                       </DropdownMenuItem>
                       {(() => {
                         const genRid = receiptIdByInvoiceId[row.id];
-                        const isPendingInvoice =
-                          (row.status ?? "").toUpperCase() === "PENDING";
+                        const isPaidInvoice =
+                          (row.status ?? "").toUpperCase() === "PAID";
                         if (genRid != null && genRid > 0) {
                           return (
                             <>
@@ -699,7 +751,12 @@ export function BillingInvoicesPage() {
                                   `/billing/receipt/new?fromInvoiceId=${row.id}`,
                                 )
                               }
-                              disabled={savingId === row.id || isPendingInvoice}
+                              disabled={savingId === row.id || !isPaidInvoice}
+                              title={
+                                !isPaidInvoice
+                                  ? "Invoice status must be PAID to generate tax invoice"
+                                  : undefined
+                              }
                             >
                               <FilePlus2 className="size-4" />
                               Generate receipt
@@ -731,7 +788,8 @@ export function BillingInvoicesPage() {
                           Approve receipt
                         </DropdownMenuItem>
                       ) : null}
-                      {(row.status ?? "").toUpperCase() !== "PAID" ? (
+                      {(row.status ?? "").toUpperCase() !== "PAID" &&
+                      (row.paymentStatus ?? "").toUpperCase() !== "FULLY_PAID" ? (
                         <DropdownMenuItem
                           onSelect={() => setPaymentTargetRow(row)}
                           disabled={savingId === row.id}
@@ -761,11 +819,12 @@ export function BillingInvoicesPage() {
       </div>
     );
   }, [
+    displayedRows,
     error,
     loading,
     navigate,
+    receiptFilter,
     receiptIdByInvoiceId,
-    rows,
     savingId,
   ]);
 
@@ -773,8 +832,8 @@ export function BillingInvoicesPage() {
     <div className="space-y-6">
       <PageHeader
         breadcrumbs={[{ label: "Billing & Payment" }]}
-        title="Tax invoices"
-        description="Tax invoices linked to a customer booking, service offer, or maintenance request (entityType + entityId)."
+        title="Invoice"
+        description="Invoices linked to a customer booking, service offer, or maintenance request (entityType + entityId)."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -978,6 +1037,21 @@ export function BillingInvoicesPage() {
               </option>
             ))}
           </select>
+          <span className="ml-3 text-sm text-muted-foreground">Receipt:</span>
+          <select
+            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
+            value={receiptFilter}
+            onChange={(e) => {
+              setReceiptFilter(
+                e.target.value as "all" | "not_generated" | "generated",
+              );
+            }}
+            aria-label="Filter by receipt status"
+          >
+            <option value="all">All receipts</option>
+            <option value="not_generated">Not generated yet</option>
+            <option value="generated">Receipt generated</option>
+          </select>
         </div>
       </div>
       <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -1155,6 +1229,7 @@ export function BillingInvoicesPage() {
         invoiceId={paymentTargetRow?.id ?? null}
         invoiceNumber={paymentTargetRow?.taxInvoiceNumber}
         defaultAmount={paymentTargetRow?.grandTotal}
+        invoiceStatus={paymentTargetRow?.status}
         customerName={paymentTargetRow?.customerName}
         onSuccess={() => {
           void loadInvoices({ silent: true });

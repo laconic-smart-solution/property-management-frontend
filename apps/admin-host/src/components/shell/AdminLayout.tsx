@@ -29,14 +29,16 @@ export function AdminLayout() {
             <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
           )}
           <main className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain">
-            <div className={cn("w-full flex-1", isWorkspaceBuilderRoute ? "p-4" : "p-6")}>
+            <div className={cn("shrink-0 px-6 pt-3 pb-0", isWorkspaceBuilderRoute && "px-4 pt-2")}>
+              <HistoryNavigationFab />
+            </div>
+            <div className={cn("w-full flex-1", isWorkspaceBuilderRoute ? "p-4" : "px-6 pb-6 pt-2")}>
               <ErrorBoundary>
                 <Outlet />
               </ErrorBoundary>
             </div>
           </main>
         </div>
-        <HistoryNavigationFab />
       </div>
     </WorkspaceInvoiceDrillDownProvider>
   );

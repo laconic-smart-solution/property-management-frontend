@@ -168,3 +168,49 @@ export async function getReceiptById(receiptId: number): Promise<ReceiptDetail> 
   }
   return payload.data;
 }
+
+/**
+ * `GET /api/v1/billing/receipts/{id}/pdf` — opens a browser download (raw PDF, not JSON envelope).
+ */
+export async function downloadReceiptPdf(receiptId: number): Promise<void> {
+  const res = await lilyBillingClient.get<Blob>(`/receipts/${receiptId}/pdf`, {
+    responseType: "blob",
+    headers: {
+      Accept: "application/pdf",
+    },
+  });
+  const blob = res.data;
+  const dispositionRaw =
+    res.headers["content-disposition"] ?? res.headers["Content-Disposition"];
+  const disposition = Array.isArray(dispositionRaw)
+    ? dispositionRaw[0]
+    : dispositionRaw;
+  let filename = `tax-invoice-${receiptId}.pdf`;
+  if (typeof disposition === "string") {
+    const m =
+      /filename\*=UTF-8''([^;]+)|filename="([^"]+)"|filename=([^;]+)/i.exec(
+        disposition,
+      );
+    const raw = m?.[1]?.trim() ?? m?.[2]?.trim() ?? m?.[3]?.trim();
+    if (raw) {
+      try {
+        filename = decodeURIComponent(raw.replace(/^"|"$/g, ""));
+      } catch {
+        filename = raw.replace(/^"|"$/g, "");
+      }
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+

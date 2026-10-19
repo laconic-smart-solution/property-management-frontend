@@ -17,6 +17,8 @@ export type LilyBillingPageMeta = {
 };
 
 /** Matches `TaxInvoiceListItemDto` + `PATCH /{id}/status` body/response. */
+export type TaxInvoicePaymentStatus = "UNPAID" | "PARTIAL_PAID" | "FULLY_PAID";
+
 export type TaxInvoiceListItem = {
   id: number;
   taxInvoiceNumber: string | null;
@@ -25,7 +27,10 @@ export type TaxInvoiceListItem = {
   billingDate?: string | null;
   customerName: string | null;
   status: string | null;
+  paymentStatus?: TaxInvoicePaymentStatus | string | null;
   grandTotal: string | number | null;
+  totalPaid?: number | string | null;
+  remainingAmount?: number | string | null;
   linkedBookingReference: string | null;
   linkedBookingId: string | null;
   /** When `entityType` is `CUSTOMER_BOOKING`, same as `entityId`; otherwise often null. */
@@ -73,6 +78,7 @@ export type TaxInvoiceListPageableBody = {
 export type TaxInvoiceStatusResponse = {
   id: number;
   status: string;
+  paymentStatus?: TaxInvoicePaymentStatus | string | null;
   paidAt: string | null;
 };
 
@@ -94,6 +100,9 @@ export type TaxInvoiceAutoDeleteResult = {
 export type TaxInvoiceDetail = {
   id: number;
   status: string | null;
+  paymentStatus?: TaxInvoicePaymentStatus | string | null;
+  totalPaid?: number | null;
+  remainingAmount?: number | null;
   billingDate?: string | null;
   organizationId: number | null;
   entityType?: string | null;
@@ -408,6 +417,7 @@ export type RecordTaxInvoicePaymentRequest = {
   paymentMethod?: string;
   referenceNumber?: string;
   notes?: string;
+  autoMarkPaid?: boolean;
 };
 
 export type InvcTrxDto = {
@@ -427,6 +437,11 @@ export type TaxInvoicePaymentResponse = {
   transaction: InvcTrxDto;
   repaymentScheduleId?: number | null;
   repaymentScheduleStatus?: string | null;
+  paymentStatus: TaxInvoicePaymentStatus | string;
+  grandTotal: number;
+  totalPaid: number;
+  remainingAmount: number;
+  fullyPaid: boolean;
 };
 
 /**

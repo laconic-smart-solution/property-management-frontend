@@ -37,7 +37,7 @@ export function getInvoiceFormDefaults(overrides?: {
       taxId: "",
       stampImageUrl: "",
       stampFile: null,
-      signatoryTitle: "Authorized signature",
+      signatoryTitle: "",
       signatoryName: "",
       signatoryNameEn: "",
     },
@@ -57,7 +57,7 @@ export function getInvoiceFormDefaults(overrides?: {
         documentDateDmy: documentDate,
         linkedBookingId: linkedBookingId || undefined,
       }),
-      documentLabel: "Tax Invoice / Receipt",
+      documentLabel: "",
       linkedBookingReference: linkedBookingReference || undefined,
       linkedBookingId: linkedBookingId || undefined,
     },
@@ -67,9 +67,7 @@ export function getInvoiceFormDefaults(overrides?: {
         description: "",
         descriptionDetails: "",
         note: "",
-        referenceInvoice: linkedBookingReference
-          ? `Reference booking ${linkedBookingReference}`
-          : "",
+        referenceInvoice: "",
         quantity: 1,
         unit: "Pack",
         unitPrice: 0,
@@ -99,6 +97,6 @@ export function getInvoiceFormDefaults(overrides?: {
       accountantDate: documentDate,
       approvedByDate: documentDate,
     },
-    templateRevision: "22-12-17",
+    templateRevision: "",
   };
 }

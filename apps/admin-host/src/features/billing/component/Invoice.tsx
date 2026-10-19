@@ -65,6 +65,7 @@ export type TaxInvoicePreviewNavTarget =
 export type InvoicePreviewProps = {
   data: TaxInvoiceFormValues | InvoiceFormValues;
   className?: string;
+  id?: string;
   /** Extra blank rows in the line table (print-style spacing). */
   minLineRows?: number;
   /**
@@ -78,6 +79,98 @@ export type InvoicePreviewProps = {
   /** Tighter layout when shown beside the editor (avoids forced full-page height). */
   embedded?: boolean;
 };
+
+/**
+ * Opens the browser's native print dialog for the invoice preview element via an isolated iframe.
+ * Preserves exact on-screen styling, backgrounds, Thai typography, and border lines.
+ * From the print dialog, users can print directly or choose "Save as PDF" to download.
+ */
+export function printInvoiceDocument(
+  elementId: string = "invoice-paper-preview",
+  documentTitle?: string,
+): void {
+  const previewEl = document.getElementById(elementId);
+  if (!previewEl) {
+    window.print();
+    return;
+  }
+
+  const printFrame = document.createElement("iframe");
+  printFrame.style.position = "fixed";
+  printFrame.style.right = "0";
+  printFrame.style.bottom = "0";
+  printFrame.style.width = "0px";
+  printFrame.style.height = "0px";
+  printFrame.style.border = "0";
+  document.body.appendChild(printFrame);
+
+  const frameDoc = printFrame.contentWindow?.document;
+  if (!frameDoc) {
+    window.print();
+    return;
+  }
+
+  const title = documentTitle?.trim() || "Invoice";
+
+  frameDoc.open();
+  frameDoc.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>${title}</title>
+        <style>
+          @page {
+            size: A4 portrait;
+            margin: 8mm;
+          }
+          body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #fff;
+            color: #000;
+          }
+          * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+          }
+          #${elementId} {
+            width: 100% !important;
+            max-width: 100% !important;
+            box-shadow: none !important;
+            border: none !important;
+            margin: 0 auto !important;
+            padding: 10px 14px !important;
+          }
+        </style>
+        ${Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+          .map((s) => s.outerHTML)
+          .join("\n")}
+      </head>
+      <body>
+        <div>
+          ${previewEl.outerHTML}
+        </div>
+        <script>
+          window.onload = function() {
+            setTimeout(function() {
+              window.focus();
+              window.print();
+              setTimeout(function() {
+                if (window.frameElement) {
+                  window.frameElement.remove();
+                }
+              }, 1000);
+            }, 200);
+          };
+        </script>
+      </body>
+    </html>
+  `);
+  frameDoc.close();
+}
 
 function previewHotspotClass(interactive: boolean, extra?: string) {
   return cn(
@@ -102,6 +195,7 @@ function fireNavigate(
 export function InvoicePreview({
   data,
   className,
+  id = "invoice-paper-preview",
   minLineRows = 3,
   receivedByFromApi = null,
   interactive = false,
@@ -161,6 +255,7 @@ export function InvoicePreview({
 
   return (
     <div
+      id={id}
       className={cn(
         "bg-white text-[12px] leading-tight text-black shadow-md p-5 border-black",
         embedded ? "min-h-0 py-4" : "min-h-0 py-4 sm:py-5",
@@ -347,8 +442,8 @@ export function InvoicePreview({
                 <td className="border border-black p-1.5 wrap-break-word">
                   <p className="font-semibold">{row.description}</p>
                   {row.descriptionDetails?.trim() ? (
-                    <p className="mt-0.5">
-                      Date &amp; time: {row.descriptionDetails}
+                    <p className="mt-0.5 whitespace-pre-wrap">
+                      {row.descriptionDetails}
                     </p>
                   ) : null}
                   {row.note?.trim() ? (
@@ -650,9 +745,11 @@ export function InvoicePreview({
                   <div className="inline-block px-1 font-bold max-w-full wrap-break-word text-right">
                     {seller.companyName}
                   </div>
-                  <p className="mt-1 text-center text-[10px] sm:text-xs ml-auto text-gray-800">
-                    {seller.signatoryTitle?.trim() || "Authorized signature"}
-                  </p>
+                  {seller.signatoryTitle?.trim() ? (
+                    <p className="mt-1 text-center text-[10px] sm:text-xs ml-auto text-gray-800">
+                      {seller.signatoryTitle.trim()}
+                    </p>
+                  ) : null}
                   {seller.signatoryName ? (
                     <p className="text-[10px] text-gray-600 mt-0.5 ml-auto whitespace-pre-line">
                       {seller.signatoryName}
