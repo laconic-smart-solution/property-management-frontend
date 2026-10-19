@@ -9,6 +9,8 @@ export type OrganizationDto = {
   registeredAddress?: string | null;
   contactPhone?: string | null;
   contactEmail?: string | null;
+  logoUrl?: string | null;
+  stampImageUrl?: string | null;
 };
 
 /** `POST /api/v1/organizations` — see OpenAPI `OrganizationCreateRequest`. */
@@ -19,6 +21,8 @@ export type OrganizationCreateRequest = {
   registeredAddress?: string | null;
   contactPhone?: string | null;
   contactEmail?: string | null;
+  logoUrl?: string | null;
+  stampImageUrl?: string | null;
   /** Module ids to auto-map after the organization is created (may be empty). */
   moduleIds?: number[];
 };
@@ -31,6 +35,8 @@ export type OrganizationUpdateRequest = {
   registeredAddress?: string | null;
   contactPhone?: string | null;
   contactEmail?: string | null;
+  logoUrl?: string | null;
+  stampImageUrl?: string | null;
 };
 
 export type OrganizationFilter = {

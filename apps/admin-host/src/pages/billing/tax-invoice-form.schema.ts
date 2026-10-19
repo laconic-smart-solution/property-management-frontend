@@ -83,7 +83,7 @@ const remarksSchema = z.object({
 });
 
 const signaturesSchema = z.object({
-  customerDate: dmy,
+  customerDate: z.union([z.literal(""), dmy]).optional(),
   /** Empty when document is invoice-only (no “Received by” on combined invoice & receipt). */
   receivedByDate: z.union([z.literal(""), dmy]).optional(),
   accountantDate: dmy,
@@ -139,7 +139,7 @@ const taxInvoiceFormBaseSchema = z.object({
   maintenanceBreakdown: maintenanceBreakdownSchema.optional(),
   remarks: remarksSchema,
   signatures: signaturesSchema,
-  templateRevision: z.string().min(1, "Template revision is required"),
+  templateRevision: z.string().optional(),
 });
 
 export const taxInvoiceFormSchema = taxInvoiceFormBaseSchema.superRefine((data, ctx) => {

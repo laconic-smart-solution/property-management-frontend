@@ -201,7 +201,7 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
       ...(maintenanceBreakdown != null ? { maintenanceBreakdown } : {}),
       remarks,
       signatures: {
-        customerDate: signatureDates,
+        customerDate: "",
         receivedByDate: docKind === "receipt" ? signatureDates : "",
         accountantDate: signatureDates,
         approvedByDate: signatureDates,

@@ -16,6 +16,85 @@ function formatThb(n: number): string {
   }).format(n);
 }
 
+/**
+ * Converts a numeric amount into formal Thai Baht Text words.
+ * e.g. 6420.00 -> "หกพันสี่ร้อยยี่สิบบาทถ้วน"
+ */
+export function thaiBahtText(num: number | string | null | undefined): string {
+  if (num == null) return "ศูนย์บาทถ้วน";
+  const n = typeof num === "string" ? parseFloat(num.replace(/,/g, "")) : num;
+  if (isNaN(n) || n === 0) return "ศูนย์บาทถ้วน";
+
+  const isNegative = n < 0;
+  const abs = Math.abs(n);
+  const fixed = abs.toFixed(2);
+  const [bahtStr, satangStr] = fixed.split(".");
+
+  const thaiDigits = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
+  const thaiUnits = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน"];
+
+  function convertGroup(digits: string, isNotFirstGroup: boolean): string {
+    let result = "";
+    const len = digits.length;
+    for (let i = 0; i < len; i++) {
+      const d = parseInt(digits[i], 10);
+      const pos = len - i - 1;
+      if (d === 0) continue;
+
+      if (pos === 0) {
+        if (d === 1 && (len > 1 || isNotFirstGroup)) {
+          result += digits.length === 1 && !isNotFirstGroup ? "หนึ่ง" : "เอ็ด";
+        } else {
+          result += thaiDigits[d];
+        }
+      } else if (pos === 1) {
+        if (d === 1) result += "สิบ";
+        else if (d === 2) result += "ยี่สิบ";
+        else result += thaiDigits[d] + "สิบ";
+      } else {
+        result += thaiDigits[d] + thaiUnits[pos];
+      }
+    }
+    return result;
+  }
+
+  let bahtText = "";
+  let str = bahtStr;
+  const groups: string[] = [];
+  while (str.length > 0) {
+    const start = Math.max(0, str.length - 6);
+    groups.unshift(str.slice(start));
+    str = str.slice(0, start);
+  }
+
+  for (let i = 0; i < groups.length; i++) {
+    const gText = convertGroup(groups[i], i > 0);
+    if (gText) {
+      bahtText += gText;
+      if (i < groups.length - 1) {
+        bahtText += "ล้าน";
+      }
+    }
+  }
+
+  let satangText = "";
+  if (satangStr && satangStr !== "00") {
+    satangText = convertGroup(satangStr, false);
+  }
+
+  let res = "";
+  if (bahtText) {
+    res += bahtText + "บาท";
+  }
+  if (satangText) {
+    res += satangText + "สตางค์";
+  } else {
+    res += "ถ้วน";
+  }
+
+  return (isNegative ? "ลบ" : "") + res;
+}
+
 function formatThaiTaxIdDisplay(raw: string): string {
   const t = (raw ?? "").trim();
   if (!t) return "";
@@ -118,18 +197,24 @@ export function printInvoiceDocument(
     <!DOCTYPE html>
     <html>
       <head>
+        <meta name="google" content="notranslate" />
         <title>${title}</title>
+        ${Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+          .map((s) => s.outerHTML)
+          .join("\n")}
         <style>
           @page {
             size: A4 portrait;
-            margin: 8mm;
+            margin: 6mm 8mm;
           }
-          body {
+          html, body {
+            width: 100% !important;
+            height: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+            color: #000 !important;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            margin: 0;
-            padding: 0;
-            background: #fff;
-            color: #000;
           }
           * {
             box-sizing: border-box;
@@ -137,13 +222,88 @@ export function printInvoiceDocument(
             print-color-adjust: exact !important;
             color-adjust: exact !important;
           }
-          #${elementId} {
+          #${elementId}, .invoice-paper-sheet {
             width: 100% !important;
             max-width: 100% !important;
+            min-height: 255mm !important;
             box-shadow: none !important;
             border: none !important;
             margin: 0 auto !important;
-            padding: 10px 14px !important;
+            padding: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            box-sizing: border-box !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+          }
+          .invoice-seller-header {
+            flex-shrink: 0 !important;
+            padding-top: 1mm !important;
+            padding-bottom: 2mm !important;
+          }
+          .invoice-meta-header {
+            flex-shrink: 0 !important;
+            padding-top: 2mm !important;
+            padding-bottom: 2mm !important;
+          }
+          .invoice-table-section {
+            display: flex !important;
+            flex-direction: column !important;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+          }
+          .invoice-items-table {
+            flex: 1 1 auto !important;
+            height: 100% !important;
+            min-height: 0 !important;
+            width: 100% !important;
+            border-collapse: collapse !important;
+          }
+          .invoice-items-table thead {
+            display: table-header-group !important;
+          }
+          .invoice-items-table tbody.invoice-items-tbody {
+            display: table-row-group !important;
+            height: 100% !important;
+          }
+          .invoice-items-table tbody.invoice-items-tbody tr {
+            height: 100% !important;
+          }
+          .invoice-items-table tbody.invoice-items-tbody td {
+            vertical-align: top !important;
+          }
+          .invoice-items-table tbody.invoice-items-tbody td > div {
+            min-height: 0 !important;
+            height: 100% !important;
+          }
+          .invoice-totals-tbody {
+            display: table-row-group !important;
+            height: auto !important;
+          }
+          .invoice-totals-tbody tr {
+            height: auto !important;
+          }
+          .invoice-totals-tbody td {
+            height: auto !important;
+          }
+          .invoice-maintenance-tbody {
+            display: table-row-group !important;
+            height: auto !important;
+          }
+          .invoice-maintenance-tbody tr {
+            height: auto !important;
+          }
+          .invoice-maintenance-tbody td {
+            height: auto !important;
+          }
+          .invoice-footer-table {
+            flex-shrink: 0 !important;
+            width: 100% !important;
+          }
+          .invoice-signature-spacer div {
+            min-height: 12px !important;
+            height: 12px !important;
           }
           .invoice-signatures-grid-3 {
             display: grid !important;
@@ -154,9 +314,6 @@ export function printInvoiceDocument(
             grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
           }
         </style>
-        ${Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
-          .map((s) => s.outerHTML)
-          .join("\n")}
       </head>
       <body>
         <div>
@@ -236,10 +393,10 @@ export function InvoicePreview({
       discountPercentage: data.discountPercentage ?? 0,
     },
   );
-  const padRows = Math.max(0, minLineRows - lines.length);
-  const docTitle =
-    doc.documentTitleEn?.trim() || doc.documentTitleTh?.trim() || "TAX INVOICE";
   const isReceiptDoc = isReceiptDocumentTitle(doc.documentTitleEn);
+  const docTitleEn =
+    doc.documentTitleEn?.trim() || (isReceiptDoc ? "TAX INVOICE & RECEIPT" : "ORIGINAL INVOICE");
+  const docTitleTh = doc.documentTitleTh?.trim();
   const useApiReceivedBy = receivedByFromApi != null;
   const hasApiReceivedByContent = useApiReceivedBy
     ? Boolean(
@@ -292,8 +449,9 @@ export function InvoicePreview({
   return (
     <div
       id={id}
+      translate="no"
       className={cn(
-        "bg-white text-[12px] leading-tight text-black shadow-md p-5 border-black",
+        "notranslate bg-white text-[12px] leading-tight text-black shadow-md p-5 border-black invoice-paper-sheet",
         embedded ? "min-h-0 py-4" : "min-h-0 py-4 sm:py-5",
         "w-full max-w-[800px] mx-auto",
         className,
@@ -301,7 +459,7 @@ export function InvoicePreview({
     >
       {/* Header */}
       <div
-        className={previewHotspotClass(interactive, "text-center py-4 border-b border-black px-2")}
+        className={previewHotspotClass(interactive, "invoice-seller-header text-center py-4 border-b border-black px-2")}
         role={interactive ? "button" : undefined}
         tabIndex={interactive ? 0 : undefined}
         aria-label={interactive ? "Edit seller section" : undefined}
@@ -343,9 +501,9 @@ export function InvoicePreview({
       </div>
 
       {/* Customer + Invoice info */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:justify-between py-3  sm:gap-4">
+      <div className="invoice-meta-header flex flex-col gap-2 sm:flex-row sm:justify-between py-3 sm:gap-4">
         <div
-          className={previewHotspotClass(interactive, "min-w-0 text-right text-[11px] sm:text-xs")}
+          className={previewHotspotClass(interactive, "min-w-0 max-w-[58%] text-left text-[11px] sm:text-xs space-y-1")}
           role={interactive ? "button" : undefined}
           tabIndex={interactive ? 0 : undefined}
           aria-label={interactive ? "Edit customer section" : undefined}
@@ -360,23 +518,25 @@ export function InvoicePreview({
             }
           }}
         >
-          <p className="flex items-center gap-2">
-            <b className="w-30">CUSTOMER NAME:</b> <span>{customer.name}</span>
-          </p>
-          <p className="flex items-center gap-2">
-            <b className="w-30">TAX ID:</b>{" "}
-            <span>{formatThaiTaxIdDisplay(customer.taxId) || "—"}</span>
-          </p>
-
-          <p className="flex items-center gap-2">
-            <b className="w-30">PHONE:</b> <span>{customer.phone?.trim()}</span>
-          </p>
-          <p className="flex items-center gap-2">
-            <b className="w-30">ADDRESS:</b> <span>{customer.address}</span>
-          </p>
+          <div className="flex items-start gap-1.5">
+            <b className="w-32 shrink-0">CUSTOMER NAME:</b>
+            <span className="flex-1 min-w-0 break-words [overflow-wrap:anywhere]">{customer.name}</span>
+          </div>
+          <div className="flex items-start gap-1.5">
+            <b className="w-32 shrink-0">TAX ID:</b>
+            <span className="flex-1 min-w-0 break-words">{formatThaiTaxIdDisplay(customer.taxId) || "—"}</span>
+          </div>
+          <div className="flex items-start gap-1.5">
+            <b className="w-32 shrink-0">PHONE:</b>
+            <span className="flex-1 min-w-0 break-words">{customer.phone?.trim() || "—"}</span>
+          </div>
+          <div className="flex items-start gap-1.5">
+            <b className="w-32 shrink-0">ADDRESS:</b>
+            <span className="flex-1 min-w-0 break-words [overflow-wrap:anywhere] whitespace-pre-wrap">{customer.address || "—"}</span>
+          </div>
         </div>
         <div
-          className={previewHotspotClass(interactive, "shrink-0 text-right text-[11px] sm:text-xs")}
+          className={previewHotspotClass(interactive, "shrink-0 text-right text-[11px] sm:text-xs space-y-1")}
           role={interactive ? "button" : undefined}
           tabIndex={interactive ? 0 : undefined}
           aria-label={interactive ? "Edit document section" : undefined}
@@ -391,19 +551,26 @@ export function InvoicePreview({
             }
           }}
         >
-          <p className="font-bold uppercase">{docTitle}</p>
-          <p className="flex items-center gap-2">
-            <b className="w-30">DATE:</b> <span>{doc.documentDate}</span>
+          {docTitleTh ? (
+            <p className="font-bold text-xs sm:text-sm text-black leading-tight">
+              {docTitleTh}
+            </p>
+          ) : null}
+          <p className="font-bold uppercase tracking-wider text-[11px] sm:text-xs text-black leading-tight">
+            {docTitleEn}
           </p>
-          <p className="flex items-center gap-2">
-            <b className="w-30">
+          <p>
+            <b>DATE:</b> <span>{doc.documentDate}</span>
+          </p>
+          <p>
+            <b>
               {isReceiptDoc ? "TAX INVOICE NO:" : "INVOICE NO:"}
             </b>{" "}
             <span>{doc.taxInvoiceNumber}</span>
           </p>
           {doc.dueDate?.trim() ? (
-            <p className="flex items-center gap-2">
-              <b className="w-30">DUE DATE:</b> <span>{doc.dueDate.trim()}</span>
+            <p>
+              <b>DUE DATE:</b> <span>{doc.dueDate.trim()}</span>
             </p>
           ) : null}
           {doc.documentLabel?.trim() ? (
@@ -414,34 +581,42 @@ export function InvoicePreview({
         </div>
       </div>
 
-      <div className="">
+      <div className="invoice-table-section">
         <table
           className={cn(
-            "w-full",
+            "w-full invoice-items-table",
             embedded ? "h-40 sm:h-44" : "h-[200px] sm:h-[220px]",
           )}
         >
           <thead>
             <tr className="bg-orange-300 border-black text-center text-[10px] sm:text-xs">
-              <th className="border border-black p-1.5 w-[32px] sm:w-10">
-                No.
+              <th className="border border-black p-1 sm:p-1.5 w-[38px] sm:w-12 leading-tight">
+                <div>ลำดับ</div>
+                <div className="font-semibold text-[9px] sm:text-[11px]">No.</div>
               </th>
-              <th className="border border-black p-1.5">Details</th>
-              <th className="border border-black p-1.5 w-[56px] sm:w-20">
-                Qty
+              <th className="border border-black p-1 sm:p-1.5 leading-tight text-center">
+                <div>รายการ</div>
+                <div className="font-semibold text-[9px] sm:text-[11px]">Details</div>
               </th>
-              <th className="border border-black p-1.5 w-[56px] sm:w-20">
-                Unit
+              <th className="border border-black p-1 sm:p-1.5 w-[64px] sm:w-20 leading-tight">
+                <div>จำนวน</div>
+                <div className="font-semibold text-[9px] sm:text-[11px]">Quantity</div>
               </th>
-              <th className="border border-black p-1.5 w-[72px] sm:w-24">
-                Unit Price
+              <th className="border border-black p-1 sm:p-1.5 w-[56px] sm:w-18 leading-tight">
+                <div>หน่วย</div>
+                <div className="font-semibold text-[9px] sm:text-[11px]">Unit</div>
               </th>
-              <th className="border border-black p-1.5 w-[72px] sm:w-24">
-                Amount
+              <th className="border border-black p-1 sm:p-1.5 w-[76px] sm:w-24 leading-tight">
+                <div>ราคาต่อหน่วย</div>
+                <div className="font-semibold text-[9px] sm:text-[11px]">Unit Price</div>
+              </th>
+              <th className="border border-black p-1 sm:p-1.5 w-[76px] sm:w-24 leading-tight">
+                <div>จำนวนเงิน</div>
+                <div className="font-semibold text-[9px] sm:text-[11px]">Amount</div>
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="invoice-items-tbody">
             {lines.map((row, lineIndex) => (
               <tr
                 key={row.no}
@@ -515,120 +690,146 @@ export function InvoicePreview({
               </tr>
             ))}
           </tbody>
-        </table>
-        <table
-          className={previewHotspotClass(
-            interactive,
-            "text-[10px] w-full sm:text-xs border-collapse border-x shrink-0",
-          )}
-          role={interactive ? "button" : undefined}
-          tabIndex={interactive ? 0 : undefined}
-          aria-label={interactive ? "Edit totals and VAT" : undefined}
-          onClick={() =>
-            fireNavigate(interactive, onNavigate, { kind: "totals" })
-          }
-          onKeyDown={(e) => {
-            if (!interactive) return;
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              fireNavigate(interactive, onNavigate, { kind: "totals" });
+          <tbody
+            className={previewHotspotClass(
+              interactive,
+              "invoice-totals-tbody text-[10px] sm:text-xs",
+            )}
+            role={interactive ? "button" : undefined}
+            tabIndex={interactive ? 0 : undefined}
+            aria-label={interactive ? "Edit totals and VAT" : undefined}
+            onClick={() =>
+              fireNavigate(interactive, onNavigate, { kind: "totals" })
             }
-          }}
-        >
-          <tbody>
+            onKeyDown={(e) => {
+              if (!interactive) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                fireNavigate(interactive, onNavigate, { kind: "totals" });
+              }
+            }}
+          >
+            {/* Row 1: Grand Total Thai Baht text in orange cell on left, Sub Total on right */}
             <tr>
-              <td className="border-black border-x border-b"></td>
-              <td className="  border-black px-2 sm:px-3 py-1 text-right w-[min(256px,45vw)]">
-                ยอดรวม / Subtotal (THB)
+              <td
+                colSpan={2}
+                className="border border-black bg-orange-300 p-1.5 sm:p-2 text-center align-middle font-bold text-[10px] sm:text-xs text-black"
+              >
+                {thaiBahtText(grandTotal)}
               </td>
-              <td className="border-x border-black px-2 sm:px-3 py-1 text-right w-[100px] sm:w-24 bg-orange-300 font-mono">
+              <td
+                colSpan={3}
+                className="px-2 sm:px-3 py-1 text-right font-medium border-0 border-transparent"
+              >
+                รวมเป็นเงิน / Sub Total(THB)
+              </td>
+              <td className="border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
                 {formatThb(subtotal)}
               </td>
             </tr>
+
+            {/* Discount */}
             <tr>
-              <td className="border-black border-l"></td>
-              <td className=" border-black px-2 sm:px-3 py-1 text-right">
+              <td
+                colSpan={5}
+                className="border-l border-black border-t-0 border-r-0 border-b-0 px-2 sm:px-3 py-1 text-right font-medium"
+              >
                 ส่วนลด / Discount
               </td>
-              <td className="border border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
+              <td className="border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-white font-mono">
                 {formatThb(discountAppliedDisplay)}
               </td>
             </tr>
+
+            {/* Before VAT */}
             <tr>
-              <td className="border-black border-l"></td>
-              <td className=" border-black px-2 sm:px-3 py-1 text-right">
+              <td
+                colSpan={5}
+                className="border-l border-black border-t-0 border-r-0 border-b-0 px-2 sm:px-3 py-1 text-right font-medium"
+              >
                 ก่อนภาษีมูลค่าเพิ่ม / Before VAT (THB)
               </td>
-              <td className="border border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
+              <td className="border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-white font-mono">
                 {formatThb(beforeVat)}
               </td>
             </tr>
+
+            {/* VAT 7% */}
             {vatEnabled === "yes" ? (
               <tr>
-                <td className="border-black border-l"></td>
-                <td className=" border-black px-2 sm:px-3 py-1 text-right">
-                  ภาษีมูลค่าเพิ่ม / VAT {vatPercent}%
+                <td
+                  colSpan={5}
+                  className="border-l border-black border-t-0 border-r-0 border-b-0 px-2 sm:px-3 py-1 text-right font-medium"
+                >
+                  จำนวนภาษีมูลค่าเพิ่ม / Vat {vatPercent}%
                 </td>
-                <td className="border border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
+                <td className="border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-white font-mono">
                   {formatThb(vatAmount)}
                 </td>
               </tr>
             ) : null}
+
+            {/* Grand Total */}
             <tr>
-              <td className="border-black border-b border-l"></td>
-              <td className="border-b border-black px-2 sm:px-3 py-1 text-right font-bold">
-                ยอดรวมสุทธิ / Grand Total (THB)
+              <td
+                colSpan={5}
+                className="border-l border-b border-black border-t-0 border-r-0 px-2 sm:px-3 py-1 text-right font-bold"
+              >
+                จำนวนเงินรวมทั้งสิ้น / Grand Total (THB)
               </td>
-              <td className="border border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono font-bold">
+              <td className="border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono font-bold">
                 {formatThb(grandTotal)}
               </td>
             </tr>
           </tbody>
-        </table>
-
-        {maintenanceBreakdown != null ? (
-          <table className="text-[10px] w-full sm:text-xs border-collapse border-x border-b border-black shrink-0">
-            <tbody>
+          {maintenanceBreakdown != null ? (
+            <tbody className="invoice-maintenance-tbody text-[10px] sm:text-xs">
               <tr>
-                <td className="border-black border-x border-b px-2 sm:px-3 py-1 text-right w-[min(256px,45vw)]">
+                <td
+                  colSpan={5}
+                  className="border border-black px-2 sm:px-3 py-1 text-right"
+                >
                   รวมค่าซ่อมบำรุง / Total maintenance work (THB)
                 </td>
-                <td className="border-x border-black px-2 sm:px-3 py-1 text-right w-[100px] sm:w-24 bg-slate-100 font-mono">
+                <td className="border border-black px-2 sm:px-3 py-1 text-right bg-slate-100 font-mono">
                   {formatThb(maintenanceBreakdown.totalMaintenanceThb)}
                 </td>
               </tr>
               <tr>
-                <td className="border-black border-x border-b px-2 sm:px-3 py-1 text-right">
+                <td
+                  colSpan={5}
+                  className="border border-black px-2 sm:px-3 py-1 text-right"
+                >
                   ส่วนที่องค์กรรับภาระ / Borne by management (THB)
                 </td>
-                <td className="border-x border-black px-2 sm:px-3 py-1 text-right bg-slate-100 font-mono">
+                <td className="border border-black px-2 sm:px-3 py-1 text-right bg-slate-100 font-mono">
                   {formatThb(maintenanceBreakdown.adminPayThb)}
                 </td>
               </tr>
               <tr>
                 <td
-                  className="border-black border-x border-b px-2 sm:px-3 py-1.5 text-left text-[10px] italic opacity-90"
-                  colSpan={2}
+                  className="border border-black px-2 sm:px-3 py-1.5 text-left text-[10px] italic opacity-90"
+                  colSpan={6}
                 >
                   ยอดเรียกเก็บลูกค้าตาม &quot;Grand Total&quot; ด้านบน / Amount due from customer is the
                   grand total above.
                 </td>
               </tr>
             </tbody>
-          </table>
-        ) : null}
+          ) : null}
+        </table>
 
         {/* Remarks, booking, template & signature block — 2 balanced columns */}
-        <table className="w-full text-[10px] sm:text-xs border-collapse border border-black border-t-0">
+        <table className="invoice-footer-table w-full text-[10px] sm:text-xs border-collapse border border-black border-t-0">
           <tbody>
             <tr>
               {/* Left Column: Remarks & References */}
-              <td className="w-[58%] sm:w-[62%] align-top p-2 sm:p-3 text-left">
-                <div className="space-y-1.5">
+              <td className="w-[58%] sm:w-[62%] align-top p-2 sm:p-2.5 text-left text-[9px] sm:text-[9.5px] leading-snug">
+                <div className="space-y-0.5">
                   {remarks.withholdingTaxNoteTh?.trim() ||
                   remarks.withholdingTaxNoteEn?.trim() ? (
                     <div
-                      className={previewHotspotClass(interactive)}
+                      className={previewHotspotClass(interactive, "space-y-0.5 text-black")}
                       tabIndex={interactive ? 0 : undefined}
                       aria-label={interactive ? "Edit remarks section" : undefined}
                       onClick={() =>
@@ -642,20 +843,23 @@ export function InvoicePreview({
                         }
                       }}
                     >
-                      <span className="font-semibold">Remark: </span>
-                      {remarks.withholdingTaxNoteTh?.trim()}
-                      {remarks.withholdingTaxNoteTh?.trim() &&
-                      remarks.withholdingTaxNoteEn?.trim()
-                        ? " — "
-                        : null}
-                      {remarks.withholdingTaxNoteEn?.trim()}
+                      {remarks.withholdingTaxNoteTh?.trim() ? (
+                        <div className="font-semibold text-black">
+                          {remarks.withholdingTaxNoteTh.trim()}
+                        </div>
+                      ) : null}
+                      {remarks.withholdingTaxNoteEn?.trim() ? (
+                        <div className="font-semibold text-black">
+                          {remarks.withholdingTaxNoteEn.trim()}
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
                   {remarks.paymentInstructionTh?.trim() ? (
                     <div
                       className={previewHotspotClass(
                         interactive,
-                        "text-gray-800 align-top whitespace-pre-wrap",
+                        "text-black align-top whitespace-pre-wrap font-medium",
                       )}
                       tabIndex={interactive ? 0 : undefined}
                       aria-label={interactive ? "Edit remarks section" : undefined}
@@ -670,14 +874,14 @@ export function InvoicePreview({
                         }
                       }}
                     >
-                      {remarks.paymentInstructionTh}
+                      {remarks.paymentInstructionTh.trim()}
                     </div>
                   ) : null}
                   {remarks.bankAccountDetails?.trim() ? (
                     <div
                       className={previewHotspotClass(
                         interactive,
-                        "text-gray-800 align-top whitespace-pre-wrap",
+                        "text-black align-top whitespace-pre-wrap font-medium",
                       )}
                       tabIndex={interactive ? 0 : undefined}
                       aria-label={interactive ? "Edit remarks section" : undefined}
@@ -692,7 +896,7 @@ export function InvoicePreview({
                         }
                       }}
                     >
-                      {remarks.bankAccountDetails}
+                      {remarks.bankAccountDetails.trim()}
                     </div>
                   ) : null}
                   {doc.linkedBookingReference?.trim() ||
@@ -815,9 +1019,9 @@ export function InvoicePreview({
             </tr>
 
             {/* Space reservation above signatures row */}
-            <tr className="pointer-events-none select-none">
+            <tr className="pointer-events-none select-none invoice-signature-spacer">
               <td colSpan={2} className="h-0 p-0 border-0">
-                <div className="min-h-[25px] sm:min-h-[35px]" />
+                <div className="min-h-[16px] sm:min-h-[22px]" />
               </td>
             </tr>
             {signatures.customerDate ||
@@ -858,51 +1062,49 @@ export function InvoicePreview({
                         : "grid-cols-3 invoice-signatures-grid-3",
                     )}
                   >
-                    {signatures.customerDate?.trim() ? (
-                      <p className="flex flex-col justify-center items-center">
-                        <span>Customer</span>{" "}
-                        <span>{signatures.customerDate}</span>
-                      </p>
-                    ) : null}
+                    <p className="flex flex-col justify-center items-center text-center">
+                      <span>Customer</span>{" "}
+                      <span className="min-h-[14px]">{signatures.customerDate?.trim() || ""}</span>
+                      <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
+                        วันที่ ....................
+                      </span>
+                    </p>
                     {hasApiReceivedByContent && receivedByFromApi ? (
                       <p className="flex flex-col justify-center items-center text-center wrap-break-word">
                         <span>Received By</span>
-                        {/* {receivedByFromApi.userName?.trim() ? (
-                          <span className="font-medium">
-                            {receivedByFromApi.userName.trim()}
-                          </span>
-                        ) : receivedByFromApi.userId != null &&
-                          receivedByFromApi.userId > 0 ? (
-                          <span className="font-medium tabular-nums">
-                            User #{receivedByFromApi.userId}
-                          </span>
-                        ) : null}
-                        {receivedByFromApi.userEmail?.trim() ? (
-                          <span className="text-[9px] text-gray-700">
-                            {receivedByFromApi.userEmail.trim()}
-                          </span>
-                        ) : null} */}
-                        <span>
+                        <span className="min-h-[14px]">
                           {formatReceivedAtFromIso(receivedByFromApi.atIso)}
+                        </span>
+                        <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
+                          วันที่ ....................
                         </span>
                       </p>
                     ) : null}
                     {showSignatureReceivedByDate ? (
-                      <p className="flex flex-col justify-center items-center">
+                      <p className="flex flex-col justify-center items-center text-center">
                         <span>Received By</span>{" "}
-                        <span>{signatures.receivedByDate}</span>
+                        <span className="min-h-[14px]">{signatures.receivedByDate}</span>
+                        <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
+                          วันที่ ....................
+                        </span>
                       </p>
                     ) : null}
                     {signatures.accountantDate?.trim() ? (
-                      <p className="flex flex-col justify-center items-center">
+                      <p className="flex flex-col justify-center items-center text-center">
                         <span>Accountant</span>{" "}
-                        <span>{signatures.accountantDate}</span>
+                        <span className="min-h-[14px]">{signatures.accountantDate}</span>
+                        <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
+                          วันที่ ....................
+                        </span>
                       </p>
                     ) : null}
                     {signatures.approvedByDate?.trim() ? (
-                      <p className="flex flex-col justify-center items-center">
+                      <p className="flex flex-col justify-center items-center text-center">
                         <span>Approved By</span>{" "}
-                        <span>{signatures.approvedByDate}</span>
+                        <span className="min-h-[14px]">{signatures.approvedByDate}</span>
+                        <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
+                          วันที่ ....................
+                        </span>
                       </p>
                     ) : null}
                   </div>
@@ -911,6 +1113,9 @@ export function InvoicePreview({
             ) : null}
           </tbody>
         </table>
+      </div>
+      <div className="invoice-bottom-center-label text-center pt-2.5 pb-0.5 text-[11px] sm:text-xs font-bold text-gray-700 tracking-wide select-none">
+        {isReceiptDoc ? "Tax Invoice / Receipt" : "Invoice"}
       </div>
     </div>
   );

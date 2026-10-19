@@ -3,6 +3,7 @@ import { getAccessToken } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
 import { createDocumentApis, extractStoredFileName } from "@repo/document-manager";
 import { cn } from "@repo/ui";
+import { lilyImageClient } from "../../shared/api/lily-image-client";
 
 const documentApis = createDocumentApis({
   fileApiOrigin: appEnv.fileApiOrigin,
@@ -21,8 +22,7 @@ export type LilyAuthenticatedFileImageProps = {
 };
 
 /**
- * JWT-protected Lily / file API assets cannot use raw {@code <img src>}. Loads via
- * {@link createDocumentApis} {@code downloadFileBlob} like {@link ExploreUnitImageFromStoredKey} / unit gallery.
+ * Loads images from Lily backend or file API with JWT auth and object URL creation.
  */
 export function LilyAuthenticatedFileImage({
   source,
@@ -54,22 +54,40 @@ export function LilyAuthenticatedFileImage({
     setObjectUrl(null);
     setFailed(false);
 
-    void documentApis
-      .downloadFileBlob(storedKey)
-      .then((blob) => {
+    async function loadImage() {
+      // 1. Try Lily backend image endpoint (handles local fallback storage & Lily uploads)
+      try {
+        const urlToFetch =
+          trimmed.includes("/api/v1/image/file") || trimmed.includes("/image/file")
+            ? trimmed
+            : `/image/file?image=${encodeURIComponent(storedKey!)}`;
+        const res = await lilyImageClient.get<Blob>(urlToFetch, { responseType: "blob" });
+        if (cancelled) return;
+        created = URL.createObjectURL(res.data);
+        setObjectUrl(created);
+        return;
+      } catch {
+        // Lily backend endpoint failed; proceed to fallback
+      }
+
+      // 2. Fallback to external documentApis
+      try {
+        const blob = await documentApis.downloadFileBlob(storedKey!);
         if (cancelled) return;
         created = URL.createObjectURL(blob);
         setObjectUrl(created);
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) setFailed(true);
-      });
+      }
+    }
+
+    void loadImage();
 
     return () => {
       cancelled = true;
       if (created) URL.revokeObjectURL(created);
     };
-  }, [storedKey]);
+  }, [storedKey, trimmed, isDirectImage]);
 
   if (isDirectImage) {
     return (
