@@ -5,6 +5,7 @@ import {
   getReceiptById,
   type ReceiptDetail,
   mapReceiptDetailToTaxInvoiceDetail,
+  downloadReceiptPdf,
 } from "@/shared/api/lily-receipt-api";
 import { mapTaxInvoiceDetailToFormValues } from "@/pages/billing/tax-invoice-detail-mapper";
 import {
@@ -12,12 +13,12 @@ import {
   isTaxInvoiceEntityType,
   TAX_INVOICE_ENTITY_TYPE_LABEL,
 } from "@/pages/billing/tax-invoice-entity";
-import { InvoicePreview } from "@/features/billing/component/Invoice";
+import { InvoicePreview, printInvoiceDocument } from "@/features/billing/component/Invoice";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { taxReceiptEditorPath } from "@/pages/billing/tax-invoice-document-kind";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { Button, cn, Skeleton } from "@repo/ui";
-import { Pencil } from "lucide-react";
+import { Pencil, Printer } from "lucide-react";
 
 function formatIsoInstant(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -141,12 +142,28 @@ export function BillingGeneratedReceiptDetailPage() {
         title="Generated receipt"
         description="Received-by on the document uses Lily receipt fields (approveByUserId, approveByUserName, approveByUserEmail, approvedDate), not the invoice signature line."
         actions={
-          <Button asChild variant="default" className="shrink-0 gap-2">
-            <Link to={taxReceiptEditorPath(receiptId)}>
-              <Pencil className="size-4" />
-              Edit receipt
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2 shrink-0"
+              onClick={() => {
+                const title =
+                  detail.document?.taxInvoiceNumber?.trim() ||
+                  `Receipt #${receiptId}`;
+                printInvoiceDocument("receipt-detail-preview", title);
+              }}
+            >
+              <Printer className="size-4" />
+              Print
+            </Button>
+            <Button asChild variant="default" className="shrink-0 gap-2">
+              <Link to={taxReceiptEditorPath(receiptId)}>
+                <Pencil className="size-4" />
+                Edit receipt
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -206,6 +223,7 @@ export function BillingGeneratedReceiptDetailPage() {
         </aside>
         <div className="min-w-0 overflow-x-auto rounded-xl border border-stone-200 bg-stone-100/80 p-4 shadow-inner">
           <InvoicePreview
+            id="receipt-detail-preview"
             data={previewValues}
             receivedByFromApi={{
               userId: detail.approveByUserId,
