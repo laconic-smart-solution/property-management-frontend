@@ -1183,18 +1183,27 @@ export function TaxInvoiceInteractiveEditor({
                       className="cursor-pointer border-b border-black align-top transition-colors hover:bg-amber-100/70"
                     >
                       <td className="border-r border-black p-2 text-center">{item.no}</td>
-                      <td className="border-r border-black p-2">
-                        <p className="font-bold text-gray-900">{item.description}</p>
-                        {item.descriptionDetails ? (
-                          <p className="text-[10px] text-gray-700 mt-0.5 whitespace-pre-wrap">
-                            {item.descriptionDetails}
-                          </p>
-                        ) : null}
-                        {item.referenceInvoice ? (
-                          <p className="text-[9px] text-gray-500 mt-1">
-                            Reference Invoice: {item.referenceInvoice}
-                          </p>
-                        ) : null}
+                      <td className="border-r border-black p-2 align-top h-full">
+                        <div
+                          className={cn(
+                            "flex flex-col justify-between h-full",
+                            value.items.length <= 2 ? "min-h-[140px]" : "min-h-full",
+                          )}
+                        >
+                          <div>
+                            <p className="font-bold text-gray-900">{item.description}</p>
+                            {item.descriptionDetails ? (
+                              <p className="text-[10px] text-gray-700 mt-0.5 whitespace-pre-wrap">
+                                {item.descriptionDetails}
+                              </p>
+                            ) : null}
+                          </div>
+                          {item.referenceInvoice ? (
+                            <p className="text-[9px] text-gray-500 mt-auto pt-2 mb-2 sm:mb-2.5 font-medium">
+                              Reference Invoice: {item.referenceInvoice}
+                            </p>
+                          ) : null}
+                        </div>
                       </td>
                       <td className="border-r border-black p-2 text-center font-mono">
                         {formatThb(item.quantity)}
