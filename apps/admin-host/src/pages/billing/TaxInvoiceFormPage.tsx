@@ -58,6 +58,7 @@ import {
   LayoutTemplate,
   ListOrdered,
   PenLine,
+  Printer,
   UserRound,
 } from "lucide-react";
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
@@ -67,6 +68,7 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { lilyUserLegalName } from "@/shared/lib/lily-user-display";
 import {
   InvoicePreview,
+  printInvoiceDocument,
   type TaxInvoicePreviewNavTarget,
 } from "@/features/billing/component/Invoice";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
@@ -140,7 +142,7 @@ function formatThb(n: number): string {
 }
 
 export type TaxInvoiceFormPageProps = {
-  /** `invoice` = ORIGINAL INVOICE; `receipt` = ORIGINAL INVOICE&RECEIPT (+ Received by). */
+  /** `invoice` = ORIGINAL INVOICE & RECEIPT; `receipt` = ORIGINAL TAX INVOICE & RECEIPT (+ Received by). */
   documentKind?: TaxInvoiceDocumentKind;
 };
 
@@ -527,9 +529,7 @@ export function TaxInvoiceFormPage({
           ...mapped.document,
           documentTitleTh: titles.documentTitleTh,
           documentTitleEn: titles.documentTitleEn,
-          documentLabel:
-            mapped.document.documentLabel?.trim() ||
-            "Original tax invoice / Receipt",
+          documentLabel: mapped.document.documentLabel?.trim() || "",
         },
       };
       const withSig = applyInvoiceSignatureDefaults(withTitles, "receipt");
@@ -546,15 +546,15 @@ export function TaxInvoiceFormPage({
           ...mapped.document,
           documentTitleTh: titles.documentTitleTh,
           documentTitleEn: titles.documentTitleEn,
-          documentLabel:
-            mapped.document.documentLabel?.trim() ||
-            "Original tax invoice / Receipt",
+          dueDate: "",
+          documentLabel: mapped.document.documentLabel?.trim() || "",
         },
         items: mapped.items.map((it) => ({
           ...it,
           referenceInvoice:
-            it.referenceInvoice?.trim() ||
             fromInvoiceDetail.document?.taxInvoiceNumber?.trim() ||
+            (fromInvoiceDetail.id ? `Invoice #${fromInvoiceDetail.id}` : "") ||
+            it.referenceInvoice?.trim() ||
             "",
         })),
       };
@@ -1870,7 +1870,7 @@ export function TaxInvoiceFormPage({
                           form={form}
                           name="document.documentTitleEn"
                           label="Document title (English)"
-                          placeholder="Tax invoice"
+                          placeholder="ORIGINAL TAX INVOICE & RECEIPT"
                           required
                         />
                       </div>
@@ -2019,8 +2019,8 @@ export function TaxInvoiceFormPage({
                                   <FormTextarea
                                     form={form}
                                     name={`items.${i}.descriptionDetails`}
-                                    label="Sub-detail (date & time)"
-                                    placeholder="e.g. 15 Jan 2026, 10:00–12:00"
+                                    label="Sub-detail"
+                                    placeholder="e.g. Additional details, scope, or schedule"
                                     rows={2}
                                   />
                                   <FormTextarea
@@ -2099,19 +2099,26 @@ export function TaxInvoiceFormPage({
                           type="button"
                           variant="outline"
                           className="w-full shrink-0"
-                          onClick={() =>
+                          onClick={() => {
+                            const defaultRef =
+                              fromInvoiceDetail?.document?.taxInvoiceNumber?.trim() ||
+                              (fromInvoiceDetail?.id
+                                ? `Invoice #${fromInvoiceDetail.id}`
+                                : "") ||
+                              fields[0]?.referenceInvoice ||
+                              "";
                             append({
                               no: fields.length + 1,
                               description: "",
                               descriptionDetails: "",
                               note: "",
-                              referenceInvoice: "",
+                              referenceInvoice: defaultRef,
                               quantity: 1,
                               unit: "Pack",
                               unitPrice: 0,
                               amount: 0,
-                            })
-                          }
+                            });
+                          }}
                         >
                           Add line
                         </Button>
@@ -2568,6 +2575,7 @@ export function TaxInvoiceFormPage({
           <div className="min-h-0 flex-1 overflow-y-auto bg-stone-100 px-3 py-4 sm:px-6">
             {previewValues ? (
               <InvoicePreview
+                id="tax-invoice-form-dialog-preview"
                 data={previewValues}
                 className="shadow-lg"
                 minLineRows={2}
@@ -2582,6 +2590,19 @@ export function TaxInvoiceFormPage({
               onClick={closePreview}
             >
               Back to edit
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={() => {
+                const title =
+                  previewValues?.document?.taxInvoiceNumber?.trim() || "Tax Invoice";
+                printInvoiceDocument("tax-invoice-form-dialog-preview", title);
+              }}
+            >
+              <Printer className="size-4" />
+              Print
             </Button>
             <Button
               type="button"

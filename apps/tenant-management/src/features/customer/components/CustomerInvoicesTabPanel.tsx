@@ -93,6 +93,9 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
   if (bookingId != null && bookingId > 0) {
     return `/bookings/customer-bookings/${bookingId}`;
   }
+  if (row.linkedBookingId && Number(row.linkedBookingId) > 0) {
+    return `/bookings/customer-bookings/${row.linkedBookingId}`;
+  }
   return null;
 }
 
@@ -117,6 +120,13 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
   const [dueDateTo, setDueDateTo] = useState("");
   const [deleteAutoOpen, setDeleteAutoOpen] = useState(false);
   const [deleteAutoPending, setDeleteAutoPending] = useState(false);
+  /** Lily receipt id per tax invoice id (`null` = none). Filled after `/receipts/by-invoice/{id}` checks. */
+  const [receiptIdByInvoiceId, setReceiptIdByInvoiceId] = useState<
+    Record<number, number | null>
+  >({});
+  const [receiptFilter, setReceiptFilter] = useState<
+    "all" | "not_generated" | "generated"
+  >("all");
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -124,6 +134,40 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
     }, 350);
     return () => window.clearTimeout(t);
   }, [searchQuery]);
+
+  useEffect(() => {
+    if (rows.length === 0) {
+      setReceiptIdByInvoiceId({});
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const settled = await Promise.allSettled(
+        rows.map(async (row) => {
+          const r = await lilyBillingTaxInvoicesService.getReceiptByInvoiceId(row.id);
+          const rid = r?.receiptId ?? r?.id ?? null;
+          return [
+            row.id,
+            rid != null && Number.isFinite(Number(rid)) && Number(rid) > 0
+              ? Number(rid)
+              : null,
+          ] as const;
+        }),
+      );
+      if (cancelled) return;
+      const next: Record<number, number | null> = {};
+      for (const s of settled) {
+        if (s.status === "fulfilled") {
+          const [id, rid] = s.value;
+          next[id] = rid;
+        }
+      }
+      setReceiptIdByInvoiceId(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [rows]);
 
   const listScopeFilter = useMemo(() => {
     const f: {
@@ -194,6 +238,22 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
   useEffect(() => {
     void loadInvoices();
   }, [loadInvoices]);
+
+  const displayedRows = useMemo(() => {
+    if (receiptFilter === "all") return rows;
+    return rows.filter((row) => {
+      const rid = receiptIdByInvoiceId[row.id];
+      const hasReceipt = rid != null && rid > 0;
+      if (receiptFilter === "not_generated") {
+        if (!Object.hasOwn(receiptIdByInvoiceId, row.id)) return true;
+        return !hasReceipt;
+      }
+      if (receiptFilter === "generated") {
+        return hasReceipt;
+      }
+      return true;
+    });
+  }, [rows, receiptFilter, receiptIdByInvoiceId]);
 
   function openStatusModal(row: TaxInvoiceListItem) {
     setStatusModalRow(row);
@@ -478,6 +538,21 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
               </option>
             ))}
           </select>
+          <span className="ml-2 text-sm text-muted-foreground">Receipt:</span>
+          <select
+            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
+            value={receiptFilter}
+            onChange={(e) => {
+              setReceiptFilter(
+                e.target.value as "all" | "not_generated" | "generated",
+              );
+            }}
+            aria-label="Filter by receipt status"
+          >
+            <option value="all">All receipts</option>
+            <option value="not_generated">Not generated yet</option>
+            <option value="generated">Receipt generated</option>
+          </select>
         </div>
       </div>
 
@@ -491,11 +566,19 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
           <div className="rounded-lg border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-900">
             {error}
           </div>
-        ) : rows.length === 0 ? (
+        ) : displayedRows.length === 0 ? (
           <EmptyState
             icon={Receipt}
-            title="No tax invoices"
-            description="No tax invoices matched your filters for this user."
+            title={
+              receiptFilter === "not_generated"
+                ? "No pending receipts"
+                : "No invoices"
+            }
+            description={
+              receiptFilter === "not_generated"
+                ? "All invoices on this page already have a tax invoice generated."
+                : "No invoices matched your filters for this user."
+            }
             className="py-12"
           />
         ) : (
@@ -504,6 +587,7 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
               <thead className="border-b border-stone-200 text-xs font-semibold text-stone-500">
                 <tr>
                   <th className="px-3 py-2">Invoice #</th>
+                  <th className="px-3 py-2">Tax Invoice</th>
                   <th className="px-3 py-2">Date</th>
                   <th className="px-3 py-2">Customer</th>
                   <th className="px-3 py-2">Amount</th>
@@ -515,7 +599,7 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
-                {rows.map((row) => (
+                {displayedRows.map((row) => (
                   <tr
                     key={row.id}
                     className="cursor-pointer transition-colors hover:bg-stone-50/80"
@@ -527,6 +611,34 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
                   >
                     <td className="px-3 py-2.5 font-medium text-stone-900">
                       {row.taxInvoiceNumber?.trim() || `Invoice #${row.id}`}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {(() => {
+                        const rid = receiptIdByInvoiceId[row.id];
+                        if (rid != null && rid > 0) {
+                          return (
+                            <Link
+                              to={`/billing/generated-receipt/${rid}`}
+                              className="font-medium text-primary hover:underline"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              Receipt #{rid}
+                            </Link>
+                          );
+                        }
+                        if (Object.hasOwn(receiptIdByInvoiceId, row.id)) {
+                          return (
+                            <span className="inline-flex items-center rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-500 ring-1 ring-stone-200">
+                              Not generated yet
+                            </span>
+                          );
+                        }
+                        return (
+                          <span className="text-xs text-muted-foreground">
+                            Checking…
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-stone-600">
                       {formatDocumentDate(row.documentDate)}
@@ -549,13 +661,15 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
                         >
                           {TAX_INVOICE_ENTITY_TYPE_LABEL[row.entityType]}
                         </span>
-                      ) : row.bookingId != null ? (
+                      ) : (row.bookingId != null && row.bookingId > 0) ||
+                        Boolean(row.linkedBookingReference?.trim()) ||
+                        Boolean(row.linkedBookingId?.trim()) ? (
                         <span
                           className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${taxInvoiceEntityBadgeClass(
-                            "CUSTOMER_BOOKING",
+                            "BOOKING_CONTRACT",
                           )}`}
                         >
-                          {TAX_INVOICE_ENTITY_TYPE_LABEL.CUSTOMER_BOOKING}
+                          {TAX_INVOICE_ENTITY_TYPE_LABEL.BOOKING_CONTRACT}
                         </span>
                       ) : (
                         <span className="text-muted-foreground">—</span>
@@ -636,12 +750,56 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
                               View detail
                             </Link>
                           </DropdownMenuItem>
-                          <DropdownMenuItem asChild>
-                            <Link to={`/billing/tax-invoice/edit/${row.id}`}>
-                              <Pencil className="size-4" />
-                              Edit
-                            </Link>
-                          </DropdownMenuItem>
+                          {(() => {
+                            const genRid = receiptIdByInvoiceId[row.id];
+                            const isPendingInvoice =
+                              (row.status ?? "").toUpperCase() === "PENDING";
+                            if (genRid != null && genRid > 0) {
+                              return (
+                                <>
+                                  <DropdownMenuItem asChild>
+                                    <Link to={`/billing/generated-receipt/${genRid}`}>
+                                      <FileText className="size-4" />
+                                      View generated receipt
+                                    </Link>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem asChild>
+                                    <Link
+                                      to={`/billing/receipt/new?receiptId=${genRid}`}
+                                    >
+                                      <Pencil className="size-4" />
+                                      Edit
+                                    </Link>
+                                  </DropdownMenuItem>
+                                </>
+                              );
+                            }
+                            return (
+                              <>
+                                {Object.hasOwn(receiptIdByInvoiceId, row.id) ? (
+                                  <DropdownMenuItem
+                                    onSelect={() =>
+                                      navigate(
+                                        `/billing/receipt/new?fromInvoiceId=${row.id}`,
+                                      )
+                                    }
+                                    disabled={savingId === row.id || isPendingInvoice}
+                                  >
+                                    <FilePlus2 className="size-4" />
+                                    Generate receipt
+                                  </DropdownMenuItem>
+                                ) : null}
+                                <DropdownMenuItem asChild>
+                                  <Link
+                                    to={`/billing/tax-invoice/new?draftId=${row.id}`}
+                                  >
+                                    <Pencil className="size-4" />
+                                    Edit
+                                  </Link>
+                                </DropdownMenuItem>
+                              </>
+                            );
+                          })()}
                           <DropdownMenuItem onSelect={() => openStatusModal(row)}>
                             <RefreshCw className="size-4" />
                             Change status

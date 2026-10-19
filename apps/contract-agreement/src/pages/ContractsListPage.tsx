@@ -3,12 +3,13 @@ import {
   useDeleteServiceContractMutation,
   useServiceContractsPageableQuery,
   type ServiceContractDto,
+  type ServiceContractFilter,
 } from "@repo/contract";
 import { RequirePermission, usePermissionAuthorization } from "@repo/admin-access";
-import { usePagination } from "@repo/hooks";
+import { useDebounce, usePagination } from "@repo/hooks";
 import { Button, ConfirmAlertModal, EmptyState, Input, showToast, TableSkeletonRows } from "@repo/ui";
 import { useQueries } from "@tanstack/react-query";
-import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Loader2, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import type { MouseEvent } from "react";
 import { Suspense, lazy, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -121,16 +122,40 @@ export function ContractsListPage() {
   const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
 
-  const [customerUserIdFilter, setCustomerUserIdFilter] = useState("");
+  const [customerNameFilter, setCustomerNameFilter] = useState("");
+  const [dateFromFilter, setDateFromFilter] = useState("");
+  const [dateToFilter, setDateToFilter] = useState("");
   const [pendingDeleteRow, setPendingDeleteRow] = useState<ServiceContractDto | null>(null);
 
+  const debouncedCustomerName = useDebounce(customerNameFilter, 300);
+
   const filter = useMemo(() => {
-    const t = customerUserIdFilter.trim();
-    if (!/^\d+$/.test(t)) return {};
-    const id = Number(t);
-    if (!Number.isFinite(id) || id < 1) return {};
-    return { customerUserId: id };
-  }, [customerUserIdFilter]);
+    const f: ServiceContractFilter = {};
+    const name = debouncedCustomerName.trim();
+    if (name) {
+      f.customerName = name;
+    }
+    if (dateFromFilter) {
+      f.dateFrom = dateFromFilter;
+      f.startDateFrom = dateFromFilter;
+    }
+    if (dateToFilter) {
+      f.dateTo = dateToFilter;
+      f.startDateTo = dateToFilter;
+    }
+    return f;
+  }, [debouncedCustomerName, dateFromFilter, dateToFilter]);
+
+  const hasActiveFilters = Boolean(
+    customerNameFilter.trim() || dateFromFilter || dateToFilter,
+  );
+
+  const clearAllFilters = () => {
+    setCustomerNameFilter("");
+    setDateFromFilter("");
+    setDateToFilter("");
+    setPage(1);
+  };
 
   const pageRequest = useMemo(
     () => ({
@@ -223,6 +248,33 @@ export function ContractsListPage() {
     return m;
   }, [offerIds, offerQueries]);
 
+  const displayedRows = useMemo(() => {
+    if (!debouncedCustomerName.trim() && !dateFromFilter && !dateToFilter) {
+      return rows;
+    }
+    return rows.filter((r) => {
+      if (debouncedCustomerName.trim()) {
+        const term = debouncedCustomerName.trim().toLowerCase();
+        const cid = typeof r.customerUserId === "number" ? r.customerUserId : 0;
+        const name = (userNameById.get(cid) ?? "").toLowerCase();
+        if (name && !name.includes(term) && !String(cid).includes(term)) {
+          return false;
+        }
+      }
+      if (dateFromFilter) {
+        if (r.contractEndDate && r.contractEndDate < dateFromFilter) {
+          return false;
+        }
+      }
+      if (dateToFilter) {
+        if (r.contractStartDate && r.contractStartDate > dateToFilter) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [rows, debouncedCustomerName, dateFromFilter, dateToFilter, userNameById]);
+
   return (
     <div className="space-y-8">
       <PageHeader
@@ -242,36 +294,87 @@ export function ContractsListPage() {
         }
       />
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
-        <div className="relative max-w-xs flex-1">
-          <label htmlFor="ca-customer-filter" className="mb-1 block text-sm text-muted-foreground">
-            Filter by customer user id
+      <div className="flex flex-col gap-3 rounded-xl border border-stone-200/80 bg-white p-4 shadow-sm sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="min-w-[220px] flex-1">
+          <label htmlFor="ca-customer-name-filter" className="mb-1 block text-xs font-medium text-stone-600">
+            Customer Name
           </label>
-          <Input
-            id="ca-customer-filter"
-            value={customerUserIdFilter}
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="ca-customer-name-filter"
+              value={customerNameFilter}
+              onChange={(e) => {
+                setCustomerNameFilter(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search by customer name..."
+              className="h-9 pl-8 text-sm"
+              aria-label="Filter by customer name"
+            />
+          </div>
+        </div>
+
+        <div className="w-full sm:w-44">
+          <label htmlFor="ca-date-from" className="mb-1 block text-xs font-medium text-stone-600">
+            Period From
+          </label>
+          <input
+            type="date"
+            id="ca-date-from"
+            value={dateFromFilter}
             onChange={(e) => {
-              setCustomerUserIdFilter(e.target.value);
+              setDateFromFilter(e.target.value);
               setPage(1);
             }}
-            placeholder="e.g. 42"
-            inputMode="numeric"
-            className="font-mono"
-            aria-label="Filter by customer user id"
+            className="h-9 w-full rounded-md border border-stone-200 bg-white px-2.5 text-sm text-stone-900 shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            aria-label="Filter by start date from"
           />
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="gap-1.5"
-          disabled={listQ.isFetching}
-          onClick={() => void listQ.refetch()}
-          aria-label="Reload contracts"
-        >
-          <RefreshCw className={`size-3.5 ${listQ.isFetching ? "animate-spin" : ""}`} aria-hidden />
-          Refresh
-        </Button>
+
+        <div className="w-full sm:w-44">
+          <label htmlFor="ca-date-to" className="mb-1 block text-xs font-medium text-stone-600">
+            Period To
+          </label>
+          <input
+            type="date"
+            id="ca-date-to"
+            value={dateToFilter}
+            onChange={(e) => {
+              setDateToFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-9 w-full rounded-md border border-stone-200 bg-white px-2.5 text-sm text-stone-900 shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            aria-label="Filter by end date to"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={clearAllFilters}
+              className="h-9 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <X className="mr-1 size-3.5" />
+              Reset
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-9 gap-1.5 text-xs"
+            disabled={listQ.isFetching}
+            onClick={() => void listQ.refetch()}
+            aria-label="Reload contracts"
+          >
+            <RefreshCw className={`size-3.5 ${listQ.isFetching ? "animate-spin" : ""}`} aria-hidden />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {listQ.isError ? (
@@ -287,12 +390,12 @@ export function ContractsListPage() {
             Try again
           </Button>
         </div>
-      ) : !listQ.isLoading && rows.length === 0 ? (
+      ) : !listQ.isLoading && displayedRows.length === 0 ? (
         <EmptyState
-          title={customerUserIdFilter.trim() ? "No matching contracts" : "No contracts yet"}
+          title={hasActiveFilters ? "No matching contracts" : "No contracts yet"}
           description={
-            customerUserIdFilter.trim()
-              ? "Try clearing the customer user filter or use a different id."
+            hasActiveFilters
+              ? "Try adjusting your customer name or date range filters."
               : "Create a contract or adjust org access if the list should show data."
           }
         />
@@ -323,7 +426,7 @@ export function ContractsListPage() {
                     tdClassName="px-3 py-2"
                   />
                 ) : (
-                rows.map((r: ServiceContractDto) => {
+                displayedRows.map((r: ServiceContractDto) => {
                   const cid = typeof r.customerUserId === "number" ? r.customerUserId : 0;
                   const serviceIdsUi = serviceIdsForRow(r);
 

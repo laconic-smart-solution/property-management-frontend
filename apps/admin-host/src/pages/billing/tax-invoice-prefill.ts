@@ -208,7 +208,7 @@ export function mergeTaxInvoicePrefill<
         d.linkedBookingReference?.trim() ||
         base.document.linkedBookingReference?.trim() ||
         "";
-      const referenceInvoice = ref ? `Reference booking ${ref}` : (row.referenceInvoice ?? "");
+      const referenceInvoice = row.referenceInvoice ?? "";
       const unitPrice = Number.isFinite(unitPriceFromFirstLine) ? unitPriceFromFirstLine : Number(row.unitPrice) || 0;
       const qty = Number(row.quantity) || 1;
       const amount = lineAmount(qty, unitPrice);

@@ -94,8 +94,7 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
     taxId: normalizeThaiTaxIdForForm(str(detail.seller?.taxId)),
     stampImageUrl: str(detail.seller?.stampImageUrl),
     signatoryTitle:
-      str((detail.seller as Record<string, unknown> | undefined)?.signatoryTitle) ||
-      "Authorized signature",
+      str((detail.seller as Record<string, unknown> | undefined)?.signatoryTitle),
     signatoryName: str(detail.seller?.signatoryName) || "—",
     signatoryNameEn: str(detail.seller?.signatoryNameEn),
   };
