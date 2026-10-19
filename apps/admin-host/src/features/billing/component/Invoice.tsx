@@ -144,6 +144,14 @@ export function printInvoiceDocument(
             margin: 0 auto !important;
             padding: 10px 14px !important;
           }
+          .invoice-signatures-grid-3 {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+          }
+          .invoice-signatures-grid-4 {
+            display: grid !important;
+            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+          }
         </style>
         ${Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
           .map((s) => s.outerHTML)
@@ -439,23 +447,32 @@ export function InvoicePreview({
                 <td className="border border-black p-1.5 text-center">
                   {row.no}
                 </td>
-                <td className="border border-black p-1.5 wrap-break-word">
-                  <p className="font-semibold">{row.description}</p>
-                  {row.descriptionDetails?.trim() ? (
-                    <p className="mt-0.5 whitespace-pre-wrap">
-                      {row.descriptionDetails}
-                    </p>
-                  ) : null}
-                  {row.note?.trim() ? (
-                    <p className="mt-1.5 text-[10px] text-gray-700 whitespace-pre-wrap">
-                      {row.note}
-                    </p>
-                  ) : null}
-                  {row.referenceInvoice?.trim() ? (
-                    <p className="mt-1.5 text-[10px] text-gray-600">
-                      Reference Invoice: {row.referenceInvoice}
-                    </p>
-                  ) : null}
+                <td className="border border-black p-1.5 wrap-break-word h-full align-top">
+                  <div
+                    className={cn(
+                      "flex flex-col justify-between h-full",
+                      lines.length <= 2 ? "min-h-[140px]" : "min-h-full",
+                    )}
+                  >
+                    <div>
+                      <p className="font-semibold">{row.description}</p>
+                      {row.descriptionDetails?.trim() ? (
+                        <p className="mt-0.5 whitespace-pre-wrap">
+                          {row.descriptionDetails}
+                        </p>
+                      ) : null}
+                      {row.note?.trim() ? (
+                        <p className="mt-1.5 text-[10px] text-gray-700 whitespace-pre-wrap">
+                          {row.note}
+                        </p>
+                      ) : null}
+                    </div>
+                    {row.referenceInvoice?.trim() ? (
+                      <p className="mt-auto pt-2 mb-2 sm:mb-2.5 text-[10px] text-gray-600 font-medium">
+                        Reference Invoice: {row.referenceInvoice}
+                      </p>
+                    ) : null}
+                  </div>
                 </td>
                 <td className="border border-black p-1.5 text-center">
                   {formatThb(row.quantity)}
@@ -800,12 +817,12 @@ export function InvoicePreview({
                 >
                   <div
                     className={cn(
-                      "grid pt-4 grid-cols-1 gap-1 text-[10px] text-gray-600",
+                      "grid pt-4 gap-1 text-[10px] text-gray-600",
                       isReceiptDoc ||
                         hasApiReceivedByContent ||
                         showSignatureReceivedByDate
-                        ? "sm:grid-cols-2 lg:grid-cols-4"
-                        : "sm:grid-cols-2 lg:grid-cols-3",
+                        ? "grid-cols-4 invoice-signatures-grid-4"
+                        : "grid-cols-3 invoice-signatures-grid-3",
                     )}
                   >
                     {signatures.customerDate?.trim() ? (
