@@ -34,15 +34,17 @@ export function LilyAuthenticatedFileImage({
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
+  const trimmed = source?.trim() || "";
+  const isDirectImage = trimmed.startsWith("blob:") || trimmed.startsWith("data:");
+
   const storedKey = useMemo(() => {
-    const t = source.trim();
-    if (!t) return null;
-    const fromPath = extractStoredFileName(t);
-    return (fromPath && fromPath.length > 0 ? fromPath : t) || null;
-  }, [source]);
+    if (!trimmed || isDirectImage) return null;
+    const fromPath = extractStoredFileName(trimmed);
+    return (fromPath && fromPath.length > 0 ? fromPath : trimmed) || null;
+  }, [trimmed, isDirectImage]);
 
   useEffect(() => {
-    if (storedKey == null) {
+    if (isDirectImage || storedKey == null) {
       setObjectUrl(null);
       setFailed(false);
       return;
@@ -68,6 +70,19 @@ export function LilyAuthenticatedFileImage({
       if (created) URL.revokeObjectURL(created);
     };
   }, [storedKey]);
+
+  if (isDirectImage) {
+    return (
+      <div className={className}>
+        <img
+          src={trimmed}
+          alt={alt}
+          className={imgClassName}
+          loading="lazy"
+        />
+      </div>
+    );
+  }
 
   if (storedKey == null) {
     return null;

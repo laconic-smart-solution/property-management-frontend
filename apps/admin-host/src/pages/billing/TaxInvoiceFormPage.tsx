@@ -1645,14 +1645,14 @@ export function TaxInvoiceFormPage({
                           form={form}
                           name="seller.signatoryName"
                           label="Signatory name (Thai)"
-                          placeholder="นายสมชาย ใจดี"
+                          placeholder="ในนามของบริษัท ซีนิคฮับ จำกัด"
                           required
                         />
                         <FormTextInput
                           form={form}
                           name="seller.signatoryNameEn"
                           label="Signatory name (English)"
-                          placeholder="Somchai Jaidee"
+                          placeholder="In the name of Zenichub Co., Ltd"
                         />
                       </div>
                     </section>
