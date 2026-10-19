@@ -443,8 +443,8 @@ export function CustomerBookingFormDialog({
       address: "170/72 Ocean Tower 1, 23rd Floor, New Ratchadaphisek Rd., Khlong Toei, Khlong Toei, Bangkok 10110 Thailand",
       phone: "022612430",
       email: "billing@zenichub.com",
-      signatoryName: "นายสมชาย ใจดี",
-      signatoryNameEn: "Somchai Jaidee",
+      signatoryName: "ในนามของบริษัท ซีนิคฮับ จำกัด",
+      signatoryNameEn: "In the name of Zenichub Co., Ltd",
     },
     customer: {
       name: "Walk-in Guest",

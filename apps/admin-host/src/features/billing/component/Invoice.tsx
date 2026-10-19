@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import type { InvoiceFormValues } from "@/pages/billing/invoice-form.schema";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { LilyAuthenticatedFileImage } from "@/pages/billing/LilyAuthenticatedFileImage";
@@ -261,6 +262,33 @@ export function InvoicePreview({
     .filter(Boolean)
     .join(" | ");
 
+  const [fileLogoUrl, setFileLogoUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (seller.logoFile instanceof File) {
+      const u = URL.createObjectURL(seller.logoFile);
+      setFileLogoUrl(u);
+      return () => {
+        URL.revokeObjectURL(u);
+      };
+    }
+    setFileLogoUrl(null);
+  }, [seller.logoFile]);
+
+  const [fileStampUrl, setFileStampUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (seller.stampFile instanceof File) {
+      const u = URL.createObjectURL(seller.stampFile);
+      setFileStampUrl(u);
+      return () => {
+        URL.revokeObjectURL(u);
+      };
+    }
+    setFileStampUrl(null);
+  }, [seller.stampFile]);
+
+  const sellerLogoSource = fileLogoUrl || seller.logoUrl?.trim() || "";
+  const sellerStampSource = fileStampUrl || seller.stampImageUrl?.trim() || "";
+
   return (
     <div
       id={id}
@@ -286,33 +314,31 @@ export function InvoicePreview({
           }
         }}
       >
-        {seller.logoUrl?.trim() ? (
+        {sellerLogoSource ? (
           <div className="mb-2 flex justify-center">
-            <LilyAuthenticatedFileImage
-              source={seller.logoUrl.trim()}
-              alt=""
-              className="flex justify-center"
-              imgClassName="h-10 max-w-[200px] object-contain"
-              minHeightClass="min-h-10"
-            />
+            {sellerLogoSource.startsWith("blob:") || sellerLogoSource.startsWith("data:") ? (
+              <img
+                src={sellerLogoSource}
+                alt={seller.companyName || "Logo"}
+                className="max-h-14 sm:max-h-16 max-w-[220px] object-contain"
+              />
+            ) : (
+              <LilyAuthenticatedFileImage
+                source={sellerLogoSource}
+                alt={seller.companyName || "Logo"}
+                className="flex justify-center"
+                imgClassName="max-h-14 sm:max-h-16 max-w-[220px] object-contain"
+                minHeightClass="min-h-10"
+              />
+            )}
           </div>
-        ) : (
-          (() => {
-            const { a, b } = splitHeaderTitle(seller.companyName);
-            return (
-              <h1 className="text-2xl sm:text-3xl font-light tracking-wide">
-                <span className="text-blue-500">{a}</span>
-                {b ? <span className="text-orange-400"> {b}</span> : null}
-              </h1>
-            );
-          })()
-        )}
-        <p className="font-semibold mt-1">{seller.companyName}</p>
+        ) : null}
+        <p className="font-bold text-base sm:text-lg text-black mt-1">{seller.companyName}</p>
         {seller.address?.trim() ? (
-          <p className="text-[11px] sm:text-xs">{seller.address}</p>
+          <p className="text-xs sm:text-[13px] text-gray-800 leading-normal mt-0.5">{seller.address}</p>
         ) : null}
         {contactBits ? (
-          <p className="text-[11px] sm:text-xs mt-0.5">{contactBits}</p>
+          <p className="text-xs sm:text-[13px] text-gray-800 leading-normal mt-0.5">{contactBits}</p>
         ) : null}
       </div>
 
@@ -751,16 +777,23 @@ export function InvoicePreview({
                   }}
                 >
                   <div className="h-[75px] sm:h-[85px] w-full min-w-[120px] flex items-center justify-end">
-                    {seller.stampImageUrl?.trim() ? (
-                      <img
-                        src={seller.stampImageUrl.trim()}
-                        alt="Stamp"
-                        className="max-h-[70px] sm:max-h-[80px] max-w-[140px] object-contain"
-                      />
+                    {sellerStampSource ? (
+                      sellerStampSource.startsWith("blob:") || sellerStampSource.startsWith("data:") ? (
+                        <img
+                          src={sellerStampSource}
+                          alt="Stamp"
+                          className="max-h-[70px] sm:max-h-[80px] max-w-[140px] object-contain"
+                        />
+                      ) : (
+                        <LilyAuthenticatedFileImage
+                          source={sellerStampSource}
+                          alt="Stamp"
+                          className="flex items-center justify-end"
+                          imgClassName="max-h-[70px] sm:max-h-[80px] max-w-[140px] object-contain"
+                          minHeightClass="min-h-10"
+                        />
+                      )
                     ) : null}
-                  </div>
-                  <div className="inline-block px-1 font-bold max-w-full wrap-break-word text-right">
-                    {seller.companyName}
                   </div>
                   {seller.signatoryTitle?.trim() ? (
                     <p className="mt-1 text-center text-[10px] sm:text-xs ml-auto text-gray-800">
@@ -768,13 +801,13 @@ export function InvoicePreview({
                     </p>
                   ) : null}
                   {seller.signatoryName ? (
-                    <p className="text-[10px] text-gray-600 mt-0.5 ml-auto whitespace-pre-line">
+                    <p className="text-[10px] text-black mt-0.5 ml-auto whitespace-pre-line">
                       {seller.signatoryName}
                     </p>
                   ) : null}
                   {seller.signatoryNameEn ? (
-                    <p className="text-[10px] text-gray-600 ml-auto">
-                      ({seller.signatoryNameEn})
+                    <p className="text-[10px] text-black mt-0.5 ml-auto whitespace-pre-line">
+                      {seller.signatoryNameEn}
                     </p>
                   ) : null}
                 </div>

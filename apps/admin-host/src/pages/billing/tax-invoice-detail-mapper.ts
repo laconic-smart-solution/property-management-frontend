@@ -95,8 +95,18 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
     stampImageUrl: str(detail.seller?.stampImageUrl),
     signatoryTitle:
       str((detail.seller as Record<string, unknown> | undefined)?.signatoryTitle),
-    signatoryName: str(detail.seller?.signatoryName) || "—",
-    signatoryNameEn: str(detail.seller?.signatoryNameEn),
+    signatoryName:
+      str(detail.seller?.signatoryName) &&
+      str(detail.seller?.signatoryName) !== "—" &&
+      str(detail.seller?.signatoryName) !== "-"
+        ? str(detail.seller?.signatoryName)
+        : "ในนามของบริษัท ซีนิคฮับ จำกัด",
+    signatoryNameEn:
+      str(detail.seller?.signatoryNameEn) &&
+      str(detail.seller?.signatoryNameEn) !== "—" &&
+      str(detail.seller?.signatoryNameEn) !== "-"
+        ? str(detail.seller?.signatoryNameEn)
+        : "In the name of Zenichub Co., Ltd",
   };
 
   const customer = {
