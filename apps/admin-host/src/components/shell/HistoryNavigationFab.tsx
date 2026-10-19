@@ -37,19 +37,19 @@ function useCanGoForward(): boolean {
   return canGoForward;
 }
 
-const fabIconButtonClassName = cn(
-  "size-10 rounded-full text-primary-foreground",
-  "hover:bg-primary-foreground/20 hover:text-primary-foreground",
-  "focus-visible:ring-2 focus-visible:ring-primary-foreground/60",
-  "disabled:pointer-events-none disabled:opacity-40",
+const navArrowButtonClassName = cn(
+  "size-8 rounded-md p-0 text-[#D49A42]",
+  "hover:bg-[#D49A42]/10 hover:text-[#D49A42]",
+  "focus-visible:ring-2 focus-visible:ring-[#D49A42]/60",
+  "disabled:pointer-events-none disabled:opacity-30",
+  "transition-colors cursor-pointer",
 );
 
 /**
- * Global SPA history back / forward — fixed bottom-right floating control.
- * Icon-only; primary color for visibility and clear directional arrows.
- * Back is disabled on the home layout; forward is disabled with no forward history.
+ * Global SPA history back / forward — top-left under navbar beside sidebar.
+ * Transparent background with orange arrow icons.
  */
-export function HistoryNavigationFab() {
+export function HistoryNavigationFab({ className }: { className?: string }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const isHome = pathname === "/home";
@@ -59,38 +59,29 @@ export function HistoryNavigationFab() {
     <div
       role="toolbar"
       aria-label="Page history navigation"
-      className={cn(
-        "fixed bottom-6 right-6 z-40 flex items-center gap-1 rounded-full p-1.5",
-        "border-2 border-primary/40 bg-primary text-primary-foreground",
-        "shadow-lg shadow-primary/25",
-      )}
+      className={cn("flex items-center gap-0.5", className)}
     >
       <Button
         type="button"
         variant="ghost"
         size="icon"
         disabled={isHome}
-        className={fabIconButtonClassName}
+        className={navArrowButtonClassName}
         onClick={() => navigate(-1)}
         title={isHome ? "Already on home" : "Go back"}
         aria-label={
           isHome ? "Back unavailable on home" : "Go back to previous page"
         }
       >
-        <ArrowLeft className="size-5" aria-hidden strokeWidth={2.5} />
+        <ArrowLeft className="size-5 text-[#D49A42]" aria-hidden strokeWidth={2.5} />
       </Button>
-
-      <span
-        className="h-5 w-px shrink-0 bg-primary-foreground/35"
-        aria-hidden
-      />
 
       <Button
         type="button"
         variant="ghost"
         size="icon"
         disabled={!canGoForward}
-        className={fabIconButtonClassName}
+        className={navArrowButtonClassName}
         onClick={() => navigate(1)}
         title={canGoForward ? "Go forward" : "No forward history"}
         aria-label={
@@ -99,7 +90,7 @@ export function HistoryNavigationFab() {
             : "Forward unavailable — no next page in history"
         }
       >
-        <ArrowRight className="size-5" aria-hidden strokeWidth={2.5} />
+        <ArrowRight className="size-5 text-[#D49A42]" aria-hidden strokeWidth={2.5} />
       </Button>
     </div>
   );

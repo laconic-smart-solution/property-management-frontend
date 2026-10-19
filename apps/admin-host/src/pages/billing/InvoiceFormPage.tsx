@@ -6,12 +6,13 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { saveTaxInvoiceDraft, submitTaxInvoice } from "./tax-invoice-draft-api";
 import { getSessionUserNumericId } from "@/shared/auth/session-user-id";
 import {
   buildGenerateReceiptPayload,
   getReceiptById,
+  getReceiptByInvoiceId,
   mapReceiptDetailToTaxInvoiceDetail,
   postGenerateReceipt,
   receiptDetailNumericId,
@@ -58,6 +59,7 @@ import {
   LayoutTemplate,
   ListOrdered,
   PenLine,
+  Printer,
   UserRound,
 } from "lucide-react";
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
@@ -67,6 +69,7 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { lilyUserLegalName } from "@/shared/lib/lily-user-display";
 import {
   InvoicePreview,
+  printInvoiceDocument,
   type TaxInvoicePreviewNavTarget,
 } from "@/features/billing/component/Invoice";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
@@ -142,6 +145,7 @@ function formatThb(n: number): string {
 export function InvoiceFormPage() {
   const documentKindProp: TaxInvoiceDocumentKind = "invoice";
   const navigate = useNavigate();
+  const { invoiceId } = useParams<{ invoiceId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [prefillPayload, setPrefillPayload] =
     useState<TaxInvoicePrefillPayload | null>(null);
@@ -184,13 +188,13 @@ export function InvoiceFormPage() {
   );
 
   const draftIdFromUrl = useMemo(() => {
-    const raw = searchParams.get("draftId")?.trim();
+    const raw = (searchParams.get("draftId") || invoiceId)?.trim();
     if (!raw || !/^\d+$/.test(raw)) {
       return null;
     }
     const n = Number(raw);
     return n > 0 ? n : null;
-  }, [searchParams]);
+  }, [searchParams, invoiceId]);
 
   useEffect(() => {
     if (draftIdFromUrl != null) {
@@ -214,6 +218,16 @@ export function InvoiceFormPage() {
         const d = await getTaxInvoiceById(draftIdFromUrl);
         if (cancelled) return;
         if (!isTaxInvoiceEditableStatus(d.status)) {
+          try {
+            const receipt = await getReceiptByInvoiceId(draftIdFromUrl);
+            const rid = receipt?.id;
+            if (rid != null && rid > 0) {
+              navigate(`/billing/receipt/new?receiptId=${rid}`, { replace: true });
+              return;
+            }
+          } catch {
+            // ignore and proceed to display status error
+          }
           setEditLoadError(
             `This invoice cannot be edited here (status: ${d.status ?? "unknown"}). Only draft, pending, or issued invoices can be opened in the editor.`,
           );
@@ -233,7 +247,7 @@ export function InvoiceFormPage() {
     return () => {
       cancelled = true;
     };
-  }, [draftIdFromUrl]);
+  }, [draftIdFromUrl, navigate]);
 
   useEffect(() => {
     const fromInvoice =
@@ -1470,7 +1484,7 @@ export function InvoiceFormPage() {
                           form={form}
                           name="document.documentTitleEn"
                           label="Document title (English)"
-                          placeholder="ORIGINAL INVOICE"
+                          placeholder="ORIGINAL INVOICE & RECEIPT"
                           required
                         />
                       </div>
@@ -1620,8 +1634,8 @@ export function InvoiceFormPage() {
                                   <FormTextarea
                                     form={form}
                                     name={`items.${i}.descriptionDetails`}
-                                    label="Sub-detail (date & time)"
-                                    placeholder="e.g. 15 Jan 2026, 10:00–12:00"
+                                    label="Sub-detail"
+                                    placeholder="e.g. Additional details, scope, or schedule"
                                     rows={2}
                                   />
                                   <FormTextarea
@@ -2157,6 +2171,7 @@ export function InvoiceFormPage() {
           <div className="min-h-0 flex-1 overflow-y-auto bg-stone-100 px-3 py-4 sm:px-6">
             {previewValues ? (
               <InvoicePreview
+                id="invoice-form-dialog-preview"
                 data={previewValues}
                 className="shadow-lg"
                 minLineRows={2}
@@ -2171,6 +2186,19 @@ export function InvoiceFormPage() {
               onClick={closePreview}
             >
               Back to edit
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={() => {
+                const title =
+                  previewValues?.document?.taxInvoiceNumber?.trim() || "Invoice";
+                printInvoiceDocument("invoice-form-dialog-preview", title);
+              }}
+            >
+              <Printer className="size-4" />
+              Print
             </Button>
             <Button
               type="button"

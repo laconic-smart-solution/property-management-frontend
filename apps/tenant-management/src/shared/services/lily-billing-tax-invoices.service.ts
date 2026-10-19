@@ -95,9 +95,15 @@ export function formatTaxInvoiceEntitySummary(
     if (opts?.bookingId != null && opts.bookingId > 0) {
       return opts.linkedBookingReference?.trim() || `Booking #${opts.bookingId}`;
     }
+    if (opts?.linkedBookingReference?.trim()) {
+      return opts.linkedBookingReference.trim();
+    }
     return "—";
   }
   if (entityId == null || !Number.isFinite(entityId) || entityId <= 0) {
+    if (opts?.linkedBookingReference?.trim()) {
+      return opts.linkedBookingReference.trim();
+    }
     return "—";
   }
   if (entityType === "CUSTOMER_BOOKING" || entityType === "BOOKING_CONTRACT") {
@@ -310,4 +316,18 @@ export const lilyBillingTaxInvoicesService = {
     >("/billing/tax-invoices/auto-prefixed");
     return res.data.data ?? { deletedCount: 0 };
   },
+
+  getReceiptByInvoiceId: async (
+    invoiceId: number,
+  ): Promise<{ id?: number; receiptId?: number } | null> => {
+    try {
+      const res = await lilyClient.get<
+        LilyBillingApiResponse<{ id?: number; receiptId?: number }>
+      >(`/billing/receipts/by-invoice/${invoiceId}`);
+      return res.data?.data ?? null;
+    } catch {
+      return null;
+    }
+  },
 };
+

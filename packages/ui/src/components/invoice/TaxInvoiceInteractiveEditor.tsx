@@ -706,13 +706,13 @@ export function TaxInvoiceInteractiveEditor({
 
                         <div className="grid grid-cols-2 gap-2">
                           <div className="space-y-1">
-                            <Label className="text-[11px] font-semibold">Sub-detail (Date &amp; Time)</Label>
+                            <Label className="text-[11px] font-semibold">Sub-detail</Label>
                             <Input
                               value={item.descriptionDetails || ""}
                               onChange={(e) =>
                                 updateLineItem(idx, { descriptionDetails: e.target.value })
                               }
-                              placeholder="e.g. 29 Sep 2026, 09:00 - 12:00"
+                              placeholder="e.g. Additional details, scope, or schedule"
                               className="h-8 text-xs"
                             />
                           </div>
@@ -1131,7 +1131,7 @@ export function TaxInvoiceInteractiveEditor({
                   className="cursor-pointer text-right space-y-0.5 min-w-[180px] transition-colors hover:bg-amber-100/70 p-1.5 rounded-sm"
                 >
                   <p className="font-bold uppercase tracking-wider text-xs text-gray-950">
-                    {value.document.documentTitleEn || "ORIGINAL INVOICE"}
+                    {value.document.documentTitleEn || "ORIGINAL INVOICE & RECEIPT"}
                   </p>
                   <p>
                     <span className="font-bold">DATE:</span>{" "}
@@ -1139,7 +1139,9 @@ export function TaxInvoiceInteractiveEditor({
                   </p>
                   <p>
                     <span className="font-bold">
-                      {(value.document.documentTitleEn || "").toUpperCase().includes("RECEIPT")
+                      {((value.document.documentTitleEn || "").toUpperCase().includes("TAX INVOICE") ||
+                       ((value.document.documentTitleEn || "").toUpperCase().includes("RECEIPT") &&
+                        !(value.document.documentTitleEn || "").toUpperCase().includes("ORIGINAL INVOICE")))
                         ? "TAX INVOICE NO:"
                         : "INVOICE NO:"}
                     </span>{" "}
@@ -1151,9 +1153,11 @@ export function TaxInvoiceInteractiveEditor({
                       <span>{value.document.dueDate}</span>
                     </p>
                   ) : null}
-                  <p className="text-[10px] text-gray-600">
-                    {value.document.documentLabel || "Tax Invoice / Receipt"}
-                  </p>
+                  {value.document.documentLabel?.trim() ? (
+                    <p className="text-[10px] text-gray-600">
+                      {value.document.documentLabel.trim()}
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
@@ -1182,7 +1186,7 @@ export function TaxInvoiceInteractiveEditor({
                       <td className="border-r border-black p-2">
                         <p className="font-bold text-gray-900">{item.description}</p>
                         {item.descriptionDetails ? (
-                          <p className="text-[10px] text-gray-700 mt-0.5">
+                          <p className="text-[10px] text-gray-700 mt-0.5 whitespace-pre-wrap">
                             {item.descriptionDetails}
                           </p>
                         ) : null}
@@ -1326,9 +1330,11 @@ export function TaxInvoiceInteractiveEditor({
                     ) : null}
                   </div>
                   <p className="font-bold text-xs text-gray-900">{value.seller.companyName}</p>
-                  <p className="text-[10px] text-gray-600 mt-1">
-                    {value.seller.signatoryTitle?.trim() || "Authorized signature"}
-                  </p>
+                  {value.seller.signatoryTitle?.trim() ? (
+                    <p className="text-[10px] text-gray-600 mt-1">
+                      {value.seller.signatoryTitle.trim()}
+                    </p>
+                  ) : null}
                   {value.seller.signatoryName && (
                     <p className="text-[10px] text-gray-700">{value.seller.signatoryName}</p>
                   )}

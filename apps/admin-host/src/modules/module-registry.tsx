@@ -296,7 +296,9 @@ export function createAdminRouteObjects(
       children: [
         { index: true, element: <BillingInvoicesPage /> },
         { path: "invoice/new", element: <InvoiceFormPage /> },
+        { path: "invoice/edit/:invoiceId", element: <InvoiceFormPage /> },
         { path: "tax-invoice/new", element: <InvoiceFormPage /> },
+        { path: "tax-invoice/edit/:invoiceId", element: <InvoiceFormPage /> },
         { path: "receipt/new", element: <TaxReceiptFormPage /> },
         { path: "tax-invoice-receipt/new", element: <TaxReceiptFormPage /> },
         { path: "tax-invoice/:invoiceId", element: <TaxInvoiceDetailPage /> },
