@@ -38,8 +38,8 @@ export function getInvoiceFormDefaults(overrides?: {
       stampImageUrl: "",
       stampFile: null,
       signatoryTitle: "",
-      signatoryName: "",
-      signatoryNameEn: "",
+      signatoryName: "ในนามของบริษัท ซีนิคฮับ จำกัด",
+      signatoryNameEn: "In the name of Zenichub Co., Ltd",
     },
     customer: {
       name: "",

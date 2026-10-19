@@ -491,7 +491,7 @@ export function TaxInvoiceInteractiveEditor({
                       <Input
                         value={value.seller.signatoryName || ""}
                         onChange={(e) => updateSeller({ signatoryName: e.target.value })}
-                        placeholder="นายสมชาย ใจดี"
+                        placeholder="ในนามของบริษัท ซีนิคฮับ จำกัด"
                         className="h-9 text-xs"
                       />
                     </div>
@@ -500,7 +500,7 @@ export function TaxInvoiceInteractiveEditor({
                       <Input
                         value={value.seller.signatoryNameEn || ""}
                         onChange={(e) => updateSeller({ signatoryNameEn: e.target.value })}
-                        placeholder="Somchai Jaidee"
+                        placeholder="In the name of Zenichub Co., Ltd"
                         className="h-9 text-xs"
                       />
                     </div>
@@ -1085,14 +1085,23 @@ export function TaxInvoiceInteractiveEditor({
                 onClick={() => handleHotspotNavigate({ kind: "seller" })}
                 className="cursor-pointer text-center pb-3 border-b border-black text-gray-800 transition-colors hover:bg-amber-100/70 p-1.5 rounded-sm"
               >
-                <h1 className="text-xl font-bold tracking-tight text-gray-950">
+                {value.seller.logoUrl?.trim() ? (
+                  <div className="mb-2 flex justify-center">
+                    <img
+                      src={value.seller.logoUrl.trim()}
+                      alt={value.seller.companyName || "Logo"}
+                      className="max-h-14 sm:max-h-16 max-w-[220px] object-contain"
+                    />
+                  </div>
+                ) : null}
+                <h1 className="text-base sm:text-lg font-bold tracking-tight text-gray-950">
                   {value.seller.companyName}
                 </h1>
-                <p className="text-[10px] font-medium leading-tight mt-0.5">
+                <p className="text-xs sm:text-[13px] font-medium leading-normal mt-0.5">
                   {value.seller.address}
                 </p>
                 {contactBits ? (
-                  <p className="text-[10px] text-gray-600 mt-0.5">{contactBits}</p>
+                  <p className="text-xs sm:text-[13px] text-gray-700 leading-normal mt-0.5">{contactBits}</p>
                 ) : null}
               </div>
 
@@ -1338,17 +1347,16 @@ export function TaxInvoiceInteractiveEditor({
                       />
                     ) : null}
                   </div>
-                  <p className="font-bold text-xs text-gray-900">{value.seller.companyName}</p>
                   {value.seller.signatoryTitle?.trim() ? (
                     <p className="text-[10px] text-gray-600 mt-1">
                       {value.seller.signatoryTitle.trim()}
                     </p>
                   ) : null}
                   {value.seller.signatoryName && (
-                    <p className="text-[10px] text-gray-700">{value.seller.signatoryName}</p>
+                    <p className="text-[10px] text-black mt-0.5 ml-auto whitespace-pre-line">{value.seller.signatoryName}</p>
                   )}
                   {value.seller.signatoryNameEn && (
-                    <p className="text-[9px] text-gray-500">({value.seller.signatoryNameEn})</p>
+                    <p className="text-[10px] text-black mt-0.5 ml-auto whitespace-pre-line">{value.seller.signatoryNameEn}</p>
                   )}
                 </div>
 

@@ -92,7 +92,7 @@ function mergeNonEmpty(api: string | undefined | null, base: string | undefined)
     return b;
   }
   const t = String(api).trim();
-  return t !== "" ? t : b;
+  return t !== "" && t !== "—" && t !== "-" ? t : b;
 }
 
 function mergeImageUrl(api: string | undefined | null, base: string | undefined): string {
