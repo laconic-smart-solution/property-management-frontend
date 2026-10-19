@@ -1,5 +1,6 @@
 import type { OrganizationDto } from "@/shared/types/organization.types";
 import { companyTaxIdDigitsOnly } from "@/lib/organization-company-tax-id";
+import type { InvoiceFormValues } from "./invoice-form.schema";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
 
 /**
@@ -10,10 +11,9 @@ import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
  * {@link OrganizationDto.registeredAddress} and related org fields so the
  * legal seller block matches organization settings.
  */
-export function mergeOrganizationSellerProfile(
-  values: TaxInvoiceFormValues,
-  org: OrganizationDto,
-): TaxInvoiceFormValues {
+export function mergeOrganizationSellerProfile<
+  T extends TaxInvoiceFormValues | InvoiceFormValues,
+>(values: T, org: OrganizationDto): T {
   const isEmptyDisplay = (s: string | undefined): boolean => {
     const t = (s ?? "").trim();
     return t === "" || t === "—" || t === "-";

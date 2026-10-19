@@ -104,3 +104,29 @@ packages/
 4. Splice the route object into `apps/admin-host/src/app/router/index.tsx`.
 5. Add a sidebar link in `apps/admin-host/src/components/shell/Sidebar.tsx`.
 6. Add a Vite alias in `apps/admin-host/vite.config.ts` for the module's deep imports.
+
+## Billing & Invoice / Tax Invoice Domain Mapping Rules
+
+### CRITICAL Terminology & Architecture Mapping
+Always follow this exact mapping across the codebase, UI, and backend:
+
+1. **Frontend "Invoice"**:
+   - **Database Table**: `invc_tax_invoice`
+   - **Backend Entity / Service**: `TaxInvoice` / `lily-tax-invoice-api`
+   - **Document Preview Header**: Displays **`INVOICE NO:`**
+   - **Form Files**: `InvoiceFormPage.tsx` and `invoice-form.*` (e.g. `invoice-form.schema.ts`, `invoice-form.defaults.ts`, `invoice-form.steps.ts`, `invoice-form.validation-feedback.ts`) dedicated to creating and editing Invoices.
+   - **UI Labels**: Field label is `"Invoice number"`.
+
+2. **Frontend "Tax Invoice" (or Receipt)**:
+   - **Database Table**: `invc_receipt` (and `invc_receipt_detail`)
+   - **Backend Entity / Service**: `Receipt` / `lily-receipt-api`
+   - **Document Preview Header**: Displays **`TAX INVOICE NO:`**
+   - **Form Files**: `TaxInvoiceFormPage.tsx` and `tax-invoice-form.*` dedicated to creating and editing Tax Invoices / frozen receipt snapshots.
+   - **UI Labels**: Field label is `"Tax invoice number"`.
+
+### Key Guidelines
+- Do NOT conflate Invoice and Tax Invoice forms or validation rules.
+- On an Invoice document preview, the number must always be labeled `INVOICE NO:`.
+- On a Tax Invoice document preview (generated receipt), the number must always be labeled `TAX INVOICE NO:`.
+- Maintain separate form pages and validation schemas so each can have distinct mandatory and optional fields.
+

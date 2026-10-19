@@ -184,8 +184,8 @@ export type UnitStatusSlice = { status: UnitStatus; count: number; color: string
 export type UnitStatusData = { slices: UnitStatusSlice[] };
 export type ListItem = { title: string; subtitle: string };
 export type ListData = { items: ListItem[] };
-export type CalendarBookingRole = "Check-in" | "Check-out" | "In-house";
-export type CalendarBooking = { date: number; guest: string; room: string; role: CalendarBookingRole; time: string };
+export type CalendarBookingRole = "Check-in" | "Check-out" | "In-house" | "BOOKING" | "RENTAL" | "Booking" | "Rental";
+export type CalendarBooking = { date: number; guest: string; room: string; role: CalendarBookingRole; time?: string };
 export type CalendarData = { year?: number; month?: number; bookings: CalendarBooking[] };
 // `null` marks a building/floor combination that doesn't exist — reuses the
 // same building/floor names as "property.tree" (PropertyHierarchyTable)
@@ -408,14 +408,15 @@ export const MOCK_DATA: Record<string, WidgetData> = {
   },
   "booking.calendar": {
     year: 2026,
-    month: 8, // September — 0-indexed, matches the month select
+    month: 9, // October — 0-indexed, matches October
     bookings: [
-      { date: 7, guest: "S. Chaiyaporn", room: "6B", role: "Check-in", time: "3:00 PM" },
-      { date: 8, guest: "K. Htet Aung", room: "2A", role: "In-house", time: "—" },
-      { date: 9, guest: "N. Somchai", room: "4C", role: "Check-out", time: "11:00 AM" },
-      { date: 9, guest: "P. Anong", room: "5D", role: "Check-in", time: "2:00 PM" },
-      { date: 12, guest: "S. Chaiyaporn", room: "6B", role: "Check-out", time: "11:00 AM" },
-      { date: 15, guest: "K. Htet Aung", room: "2A", role: "Check-out", time: "11:00 AM" },
+      { date: 1, guest: "S. Chaiyaporn", room: "Ballroom A", role: "BOOKING", time: "09:00 - 17:00" },
+      { date: 1, guest: "Apex Corp Co., Ltd.", room: "Unit 301", role: "RENTAL", time: "" },
+      { date: 4, guest: "K. Htet Aung", room: "Meeting Room 2", role: "BOOKING", time: "10:00 - 12:00" },
+      { date: 8, guest: "Siam Logistics", room: "Floor 4 Suite", role: "RENTAL", time: "" },
+      { date: 13, guest: "ZERO POINT ONE VENTURES CO., LTD", room: "Room CB-2026-000001", role: "BOOKING", time: "14:00" },
+      { date: 24, guest: "P. Anong", room: "Conference 1", role: "BOOKING", time: "13:00 - 18:00" },
+      { date: 24, guest: "Nordic Tech Hub", room: "Unit 502", role: "RENTAL", time: "" },
     ],
   },
 

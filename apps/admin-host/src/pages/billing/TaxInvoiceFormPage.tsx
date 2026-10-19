@@ -550,6 +550,13 @@ export function TaxInvoiceFormPage({
             mapped.document.documentLabel?.trim() ||
             "Original tax invoice / Receipt",
         },
+        items: mapped.items.map((it) => ({
+          ...it,
+          referenceInvoice:
+            it.referenceInvoice?.trim() ||
+            fromInvoiceDetail.document?.taxInvoiceNumber?.trim() ||
+            "",
+        })),
       };
       const withSig = applyInvoiceSignatureDefaults(withTitles, "receipt");
       return orgSellerProfile
@@ -1630,6 +1637,12 @@ export function TaxInvoiceFormPage({
                       <div className="flex flex-col gap-4">
                         <FormTextInput
                           form={form}
+                          name="seller.signatoryTitle"
+                          label="Signatory title / label"
+                          placeholder="Authorized signature"
+                        />
+                        <FormTextInput
+                          form={form}
                           name="seller.signatoryName"
                           label="Signatory name (Thai)"
                           placeholder="นายสมชาย ใจดี"
@@ -1896,8 +1909,7 @@ export function TaxInvoiceFormPage({
                         <FormDmyDateInput
                           form={form}
                           name="document.dueDate"
-                          label="Due date"
-                          required
+                          label="Due date (optional)"
                         />
                       </div>
                     </section>
@@ -2024,6 +2036,10 @@ export function TaxInvoiceFormPage({
                                   name={`items.${i}.referenceInvoice`}
                                   label="Reference invoice"
                                   placeholder="e.g. INV-2026-001234"
+                                  required={
+                                    isReceiptSnapshotFlow ||
+                                    resolvedDocumentKind === "receipt"
+                                  }
                                 />
                               </div>
                               <div className="border-t border-stone-100 pt-5">
