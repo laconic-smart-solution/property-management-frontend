@@ -50,6 +50,16 @@ export const customerSupportChatService = {
     return res.data.data;
   },
 
+  /** All of my conversations, one per organization I deal with. */
+  listMine: async (
+    customerAuthServerUserId: string,
+  ): Promise<CustomerSupportConversation[]> => {
+    const res = await customerCommClient.get<
+      CommApiEnvelope<CustomerSupportConversation[]>
+    >("/support-chats/mine", { params: { customerAuthServerUserId } });
+    return Array.isArray(res.data.data) ? res.data.data : [];
+  },
+
   pageMessages: async (body: CustomerSupportMessagePageRequest): Promise<ChatMessage[]> => {
     const res = await customerCommClient.post<
       CommApiEnvelope<CustomerSupportMessage[]>

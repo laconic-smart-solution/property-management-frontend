@@ -6,17 +6,28 @@ import {
   buildChatWebSocketUrl,
   ChatComposer,
   ChatMessageViewport,
+  parseServiceRequestCard,
+  ServiceRequestCard,
   useChatRoomReset,
   useChatSocket,
   useChatStore,
   type ChatMessage,
   type ChatMessageSendPayload,
+  type ServiceRequestCurrentState,
 } from "@repo/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { COMM_PERM } from "@communication-notification/lib/comm-permission-codes";
 import { commKeys } from "@communication-notification/shared/queries/comm.query-keys";
 import { useSupportChatMessages } from "@communication-notification/shared/queries/comm-support-chat.query";
 import { commSupportChatService } from "@communication-notification/shared/services/comm-support-chat.service";
+import {
+  SERVICE_REQUESTS_QUERY_KEY,
+  useAdminServiceRequests,
+  useCompleteServiceRequest,
+  useDeclineServiceRequest,
+  useSendServiceRequestOffer,
+  useStartServiceRequest,
+} from "@communication-notification/shared/queries/service-request-admin.query";
 
 function userIdToNumeric(userId: string | undefined): number {
   if (!userId) return 0;
@@ -61,6 +72,42 @@ export function ChatThreadPanel({
   const session = readSessionFromCookies();
   const currentUserId = userIdToNumeric(session?.user.id);
 
+  const serviceRequestsQuery = useAdminServiceRequests();
+  const sendOffer = useSendServiceRequestOffer();
+  const declineRequest = useDeclineServiceRequest();
+  const startRequest = useStartServiceRequest();
+  const completeRequest = useCompleteServiceRequest();
+  const requestStateById = new Map<number, ServiceRequestCurrentState>(
+    (serviceRequestsQuery.data ?? []).map((r) => [
+      r.id,
+      { status: r.status, currentOfferId: r.currentOfferId, paid: r.paid },
+    ]),
+  );
+  const serviceRequestBusy =
+    sendOffer.isPending ||
+    declineRequest.isPending ||
+    startRequest.isPending ||
+    completeRequest.isPending;
+
+  const renderServiceRequestCard = (message: ChatMessage) => {
+    const card = parseServiceRequestCard(message);
+    if (!card) return null;
+    return (
+      <ServiceRequestCard
+        card={card}
+        current={requestStateById.get(card.requestId)}
+        viewer="ADMIN"
+        busy={serviceRequestBusy}
+        onOffer={(requestId, amount, note) =>
+          sendOffer.mutate({ requestId, body: { amount, note: note || undefined } })
+        }
+        onDecline={(requestId) => declineRequest.mutate({ requestId })}
+        onStart={(requestId) => startRequest.mutate({ requestId })}
+        onDone={(requestId) => completeRequest.mutate({ requestId })}
+      />
+    );
+  };
+
   useChatRoomReset(roomId);
 
   const addMessage = useChatStore((s) => s.addMessage);
@@ -77,6 +124,10 @@ export function ChatThreadPanel({
     queryClient.invalidateQueries({
       queryKey: commKeys.supportChats.allConversations(),
     });
+    // A new message can be a service-request card (offer sent, cancelled, etc.); without this,
+    // a card still showing an older status (and its action buttons) would keep showing them
+    // until something else happened to refetch the list.
+    queryClient.invalidateQueries({ queryKey: SERVICE_REQUESTS_QUERY_KEY });
   }, [queryClient]);
 
   const { send, isConnected } = useChatSocket({
@@ -215,6 +266,7 @@ export function ChatThreadPanel({
           className="h-full"
           onEditMessage={canEditMessages ? handleEdit : undefined}
           onDeleteMessage={canDeleteMessages ? handleDelete : undefined}
+          renderCard={renderServiceRequestCard}
         />
       </div>
       <ChatComposer

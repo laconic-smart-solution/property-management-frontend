@@ -1,17 +1,12 @@
 import { useMemo, useState } from "react";
 import { appHref } from "@customer-app/shared/lib/app-href";
-import { useSearchParams } from "react-router-dom";
-import {
-  Receipt,
-  ExternalLink,
-  Upload,
-} from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Receipt, ExternalLink, Upload } from "lucide-react";
 import { Button, cn, Skeleton, showToast, Tabs, TabsList, TabsTrigger } from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 
 import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
 import { CustomerManualPaymentDialog } from "@customer-app/features/invoices/components/CustomerManualPaymentDialog";
-import { CustomerInvoiceListItemPrimary } from "@customer-app/features/invoices/components/CustomerInvoiceListItemPrimary";
 import { useInvoiceListEnrichment } from "@customer-app/features/invoices/hooks/use-invoice-list-enrichment";
 import { invoiceDisplayLabel } from "@customer-app/features/invoices/lib/invoice-list-labels";
 import {
@@ -30,9 +25,7 @@ import {
   customerInvoiceStatusBadgeClass,
   customerInvoiceStatusLabel,
 } from "@customer-app/shared/lib/customer-invoice-status-label";
-import {
-  isCustomerTaxInvoiceUnpaidForModifyCancel,
-} from "@customer-app/shared/types/customer-invoice.types";
+import { isCustomerTaxInvoiceUnpaidForModifyCancel } from "@customer-app/shared/types/customer-invoice.types";
 
 function formatBaht(amount: number): string {
   return amount.toLocaleString(undefined, {
@@ -41,7 +34,8 @@ function formatBaht(amount: number): string {
   });
 }
 
-export function CustomerInvoiceListPage() {  const [searchParams, setSearchParams] = useSearchParams();
+export function CustomerInvoiceListPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = parseCustomerInvoiceListTab(searchParams.get("tab"));
   const [page, setPage] = useState(1);
   const pageSize = 20;
@@ -65,6 +59,10 @@ export function CustomerInvoiceListPage() {  const [searchParams, setSearchPara
   }, [activeTab, rawRows]);
   const totalPages = Math.max(1, listQuery.data?.totalPages ?? 1);
   const { labelsForRow } = useInvoiceListEnrichment(rows);
+
+  const unpaidOnPage = rows.filter((row) =>
+    isCustomerTaxInvoiceUnpaidForModifyCancel(row.status),
+  ).length;
 
   const setTab = (tab: CustomerInvoiceListTab) => {
     setPage(1);
@@ -95,134 +93,183 @@ export function CustomerInvoiceListPage() {  const [searchParams, setSearchPara
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="w-full space-y-6 pb-10">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-muted-foreground">Billing</p>
-          <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold tracking-tight">
-            <Receipt className="size-7 text-primary" />
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Billing
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Invoices
           </h1>
-          <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Tax invoices for bookings, rentals, service agreements, and maintenance.
           </p>
         </div>
-      </div>
+        {unpaidOnPage > 0 ? (
+          <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100">
+            <span className="size-2 rounded-full bg-amber-500" aria-hidden />
+            {unpaidOnPage} awaiting payment
+          </div>
+        ) : null}
+      </header>
 
       <Tabs
         value={activeTab}
         onValueChange={(value) => setTab(parseCustomerInvoiceListTab(value))}
         className="space-y-4"
       >
-        <TabsList className="flex h-auto w-full max-w-3xl flex-wrap gap-1 rounded-xl bg-muted/50 p-1">
-          {CUSTOMER_INVOICE_LIST_TABS.map((tab) => (
-            <TabsTrigger
-              key={tab.value}
-              value={tab.value}
-              className="flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm sm:flex-none data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
-            >
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <TabsList className="inline-flex h-auto gap-1 rounded-full border border-border bg-card p-1 shadow-sm">
+            {CUSTOMER_INVOICE_LIST_TABS.map((tab) => (
+              <TabsTrigger
+                key={tab.value}
+                value={tab.value}
+                className="whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+              >
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
 
         <div className="space-y-4">
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        {listQuery.isPending ? (
-          <div className="space-y-2 p-4">
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-12 w-full" />
-          </div>
-        ) : listQuery.isError ? (
-          <p className="p-6 text-sm text-destructive">
-            {(listQuery.error as Error)?.message ?? "Could not load invoices"}
-          </p>
-        ) : rows.length === 0 ? (
-          <p className="p-8 text-center text-sm text-muted-foreground">
-            {customerInvoiceListTabEmptyMessage(activeTab)}
-          </p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {rows.map((row) => {
-              const labels = labelsForRow(row);
-              return (
-              <li key={row.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
-                <CustomerInvoiceListItemPrimary
-                  row={row}
-                  labels={labels}
-                  detailHref={appHref(`invoices/${row.id}`)}
-                />
-                <div className="flex flex-wrap items-center gap-3">
-                  <span
-                    className={cn(
-                      "rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset",
-                      customerInvoiceStatusBadgeClass(row.status),
-                    )}
-                  >
-                    {customerInvoiceStatusLabel(row.status)}
-                  </span>
-                  <span className="tabular-nums text-sm font-semibold">
-                    {formatBaht(row.amount)} {row.currencyCode}
-                  </span>
-                  {isCustomerTaxInvoiceUnpaidForModifyCancel(row.status) ? (
-                    <>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="gap-1.5"
-                        disabled={checkoutMutation.isPending}
-                        onClick={() => setManualPayInvoice(row)}
-                      >
-                        <Upload className="size-3.5" />
-                        Manual pay
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="gap-1.5"
-                        disabled={checkoutMutation.isPending}
-                        onClick={() => void payNow(row)}
-                      >
-                        <ExternalLink className="size-3.5" />
-                        Pay now
-                      </Button>
-                    </>
-                  ) : null}
-                </div>
-              </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+            {listQuery.isPending ? (
+              <div className="space-y-3 p-4 sm:p-5">
+                <Skeleton className="h-20 w-full rounded-xl" />
+                <Skeleton className="h-20 w-full rounded-xl" />
+                <Skeleton className="h-20 w-full rounded-xl" />
+              </div>
+            ) : listQuery.isError ? (
+              <p className="p-6 text-sm text-destructive">
+                {(listQuery.error as Error)?.message ?? "Could not load invoices"}
+              </p>
+            ) : rows.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+                <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <Receipt className="size-5" aria-hidden />
+                </span>
+                <p className="text-sm text-muted-foreground">
+                  {customerInvoiceListTabEmptyMessage(activeTab)}
+                </p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-border">
+                {rows.map((row) => {
+                  const labels = labelsForRow(row);
+                  const unpaid = isCustomerTaxInvoiceUnpaidForModifyCancel(row.status);
+                  return (
+                    <li
+                      key={row.id}
+                      className="flex flex-col gap-4 p-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            {labels.categoryLabel}
+                          </span>
+                          <span
+                            className={cn(
+                              "rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset",
+                              customerInvoiceStatusBadgeClass(row.status),
+                            )}
+                          >
+                            {customerInvoiceStatusLabel(row.status)}
+                          </span>
+                        </div>
+                        <Link
+                          to={appHref(`invoices/${row.id}`)}
+                          className="block truncate text-base font-semibold text-foreground hover:text-primary"
+                        >
+                          {labels.title}
+                        </Link>
+                        <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          <span>
+                            {row.documentDate
+                              ? new Date(row.documentDate).toLocaleDateString(undefined, {
+                                  year: "numeric",
+                                  month: "short",
+                                  day: "numeric",
+                                })
+                              : "—"}
+                          </span>
+                          {labels.subtitle ? <span>{labels.subtitle}</span> : null}
+                          {labels.documentRef ? (
+                            <span className="font-mono text-[11px] text-muted-foreground/80">
+                              {labels.documentRef}
+                            </span>
+                          ) : null}
+                        </p>
+                      </div>
 
-      {totalPages > 1 ? (
-        <div className="flex items-center justify-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={page <= 1 || listQuery.isFetching}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Previous
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Page {page} of {totalPages}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages || listQuery.isFetching}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-          >
-            Next
-          </Button>
-        </div>
-      ) : null}
+                      <div className="flex items-center justify-between gap-3 sm:justify-end">
+                        <p className="text-right">
+                          <span className="block text-lg font-bold tabular-nums text-foreground">
+                            {formatBaht(row.amount)}
+                          </span>
+                          <span className="block text-[11px] font-medium text-muted-foreground">
+                            {row.currencyCode}
+                          </span>
+                        </p>
+                        {unpaid ? (
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="gap-1.5"
+                              disabled={checkoutMutation.isPending}
+                              onClick={() => setManualPayInvoice(row)}
+                            >
+                              <Upload className="size-3.5" aria-hidden />
+                              Manual pay
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="gap-1.5 text-white"
+                              disabled={checkoutMutation.isPending}
+                              onClick={() => void payNow(row)}
+                            >
+                              <ExternalLink className="size-3.5" aria-hidden />
+                              Pay now
+                            </Button>
+                          </div>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          {totalPages > 1 ? (
+            <div className="flex items-center justify-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page <= 1 || listQuery.isFetching}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </Button>
+              <span className="text-sm text-muted-foreground">
+                Page {page} of {totalPages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages || listQuery.isFetching}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Next
+              </Button>
+            </div>
+          ) : null}
         </div>
       </Tabs>
 
@@ -239,7 +286,6 @@ export function CustomerInvoiceListPage() {  const [searchParams, setSearchPara
         }
         onSuccess={() => setManualPayInvoice(null)}
       />
-
     </div>
   );
 }

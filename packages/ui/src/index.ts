@@ -275,6 +275,11 @@ export {
   type ChatMessageSendPayload,
   type ChatMessageSender,
   type ChatWireMessageStatus,
+  ServiceRequestCard,
+  parseServiceRequestCard,
+  type ServiceRequestCardPayload,
+  type ServiceRequestCardProps,
+  type ServiceRequestCurrentState,
 } from "./chat";
 export {
   AnimatePresence,

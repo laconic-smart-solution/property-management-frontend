@@ -350,6 +350,11 @@ export function LeaseDetailPage() {  const { leaseId } = useParams();
                   >
                     {leaseContractStatusLabel(contract.status)}
                   </span>
+                  {contract.organizationId != null ? (
+                    <Button asChild variant="outline" size="sm" className="gap-2 shadow-sm">
+                      <Link to={appHref(`messages?org=${contract.organizationId}`)}>Chat</Link>
+                    </Button>
+                  ) : null}
                   {canDownloadAdditionalFormPdf ? (
                     <Button
                       type="button"
