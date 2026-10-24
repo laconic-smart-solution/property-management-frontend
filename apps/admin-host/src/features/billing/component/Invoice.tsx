@@ -406,10 +406,10 @@ export function InvoicePreview({
         receivedByFromApi.atIso?.trim(),
       )
     : false;
-  const showSignatureReceivedByDate =
-    isReceiptDoc &&
-    Boolean(signatures.receivedByDate?.trim()) &&
-    !useApiReceivedBy;
+  const showReceivedBy =
+    isReceiptDoc ||
+    hasApiReceivedByContent ||
+    Boolean(signatures.receivedByDate?.trim());
 
   const contactBits = [
     seller.phone?.trim() ? `Tel: ${seller.phone.trim()}` : null,
@@ -1025,8 +1025,7 @@ export function InvoicePreview({
               </td>
             </tr>
             {signatures.customerDate ||
-            hasApiReceivedByContent ||
-            showSignatureReceivedByDate ||
+            showReceivedBy ||
             signatures.accountantDate ||
             signatures.approvedByDate ? (
               <tr
@@ -1055,9 +1054,7 @@ export function InvoicePreview({
                   <div
                     className={cn(
                       "grid pt-4 gap-1 text-[10px] text-gray-600",
-                      isReceiptDoc ||
-                        hasApiReceivedByContent ||
-                        showSignatureReceivedByDate
+                      showReceivedBy
                         ? "grid-cols-4 invoice-signatures-grid-4"
                         : "grid-cols-3 invoice-signatures-grid-3",
                     )}
@@ -1069,44 +1066,33 @@ export function InvoicePreview({
                         วันที่ ....................
                       </span>
                     </p>
-                    {hasApiReceivedByContent && receivedByFromApi ? (
+                    {showReceivedBy ? (
                       <p className="flex flex-col justify-center items-center text-center wrap-break-word">
-                        <span>Received By</span>
+                        <span>Received by</span>{" "}
                         <span className="min-h-[14px]">
-                          {formatReceivedAtFromIso(receivedByFromApi.atIso)}
+                          {hasApiReceivedByContent && receivedByFromApi
+                            ? formatReceivedAtFromIso(receivedByFromApi.atIso)
+                            : signatures.receivedByDate?.trim() || ""}
                         </span>
                         <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
                           วันที่ ....................
                         </span>
                       </p>
                     ) : null}
-                    {showSignatureReceivedByDate ? (
-                      <p className="flex flex-col justify-center items-center text-center">
-                        <span>Received By</span>{" "}
-                        <span className="min-h-[14px]">{signatures.receivedByDate}</span>
-                        <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
-                          วันที่ ....................
-                        </span>
-                      </p>
-                    ) : null}
-                    {signatures.accountantDate?.trim() ? (
-                      <p className="flex flex-col justify-center items-center text-center">
-                        <span>Accountant</span>{" "}
-                        <span className="min-h-[14px]">{signatures.accountantDate}</span>
-                        <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
-                          วันที่ ....................
-                        </span>
-                      </p>
-                    ) : null}
-                    {signatures.approvedByDate?.trim() ? (
-                      <p className="flex flex-col justify-center items-center text-center">
-                        <span>Approved By</span>{" "}
-                        <span className="min-h-[14px]">{signatures.approvedByDate}</span>
-                        <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
-                          วันที่ ....................
-                        </span>
-                      </p>
-                    ) : null}
+                    <p className="flex flex-col justify-center items-center text-center">
+                      <span>Accountant</span>{" "}
+                      <span className="min-h-[14px]">{signatures.accountantDate?.trim() || ""}</span>
+                      <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
+                        วันที่ ....................
+                      </span>
+                    </p>
+                    <p className="flex flex-col justify-center items-center text-center">
+                      <span>Approved by</span>{" "}
+                      <span className="min-h-[14px]">{signatures.approvedByDate?.trim() || ""}</span>
+                      <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
+                        วันที่ ....................
+                      </span>
+                    </p>
                   </div>
                 </td>
               </tr>
@@ -1114,7 +1100,7 @@ export function InvoicePreview({
           </tbody>
         </table>
       </div>
-      <div className="invoice-bottom-center-label text-center pt-2.5 pb-0.5 text-[11px] sm:text-xs font-bold text-gray-700 tracking-wide select-none">
+      <div className="invoice-bottom-center-label text-center pt-2 pb-0.5 text-[9px] font-semibold text-gray-500 tracking-wider select-none">
         {isReceiptDoc ? "Tax Invoice / Receipt" : "Invoice"}
       </div>
     </div>

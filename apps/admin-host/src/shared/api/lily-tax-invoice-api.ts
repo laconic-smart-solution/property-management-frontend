@@ -57,7 +57,8 @@ export type TaxInvoiceListPageableBody = {
       | "SERVICE_OFFER"
       | "SERVICE_CONTRACT"
       | "RENTAL_CONTRACT"
-      | "MAINTENANCE_TICKET";
+      | "MAINTENANCE_TICKET"
+      | "SMALL_SERVICE";
     entityId?: number;
     status?: string;
     taxInvoiceNumber?: string;
