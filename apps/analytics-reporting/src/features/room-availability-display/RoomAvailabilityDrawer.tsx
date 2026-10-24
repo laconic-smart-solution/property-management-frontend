@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   CustomerBookingFormDialog,
 } from "@repo/booking-reservation";
@@ -100,6 +101,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
   const [selectedDay, setSelectedDay] = useState(plan.day);
   type PropertyBookingSchedule = {
     id: number;
+    bookingContractId?: number;
     unitId: number;
     unitName?: string;
     unitCode?: string;
@@ -113,6 +115,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
 
   type PropertyBookingItem = {
     id: number;
+    bookingContractId?: number;
     customerName?: string;
     customerEmail?: string;
     bookingType: "BOOKING_CONTRACT" | "RENTAL_CONTRACT" | "HOLDING_DEPOSIT";
@@ -126,6 +129,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
     schedules?: PropertyBookingSchedule[];
   };
 
+  const navigate = useNavigate();
   const [allBookings, setAllBookings] = useState<PropertyBookingItem[]>([]);
   const [createBookingOpen, setCreateBookingOpen] = useState(false);
   const [rentNowOpen, setRentNowOpen] = useState(false);
@@ -139,6 +143,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
     pricePerMonth?: number | null;
     capacity?: number | null;
     minimumReservationTimeHours?: number | null;
+    isDayPass?: boolean | null;
   } | null>(null);
   const [selectedBookingSlot, setSelectedBookingSlot] = useState<{ start?: string; end?: string } | null>(null);
 
@@ -170,6 +175,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
             pricePerMonth: (data.pricePerMonth as number) || null,
             capacity: (data.capacity as number) || null,
             minimumReservationTimeHours: (data.minimumReservationTimeHours as number) || null,
+            isDayPass: Boolean(data.isDayPass ?? data.isDaypass),
           });
         }
       })
@@ -261,7 +267,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                   : "09:00 - 17:00";
 
             slots.push({
-              id: String(s.id || b.id),
+              id: String(b.bookingContractId || b.id || s.id),
               booking_reference: b.bookingReference || `PB-${b.id}`,
               customer_name: b.customerName,
               customer_email: b.customerEmail,
@@ -425,11 +431,20 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                       slot.type === "BOOKED" ? (
                         <div
                           key={slot.bookingId || slot.timeSlotFormatted || idx}
+                          role="button"
+                          tabIndex={0}
+                          title="Click to view booking contract detail"
+                          onClick={() => {
+                            if (slot.bookingId) {
+                              onOpenChange(false);
+                              navigate(`/bookings/customer-bookings/${slot.bookingId}`);
+                            }
+                          }}
                           className={cn(
-                            "p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-colors",
+                            "p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-all cursor-pointer group rounded-lg",
                             slot.isPaymentPending
-                              ? "bg-amber-500/5 hover:bg-amber-500/10"
-                              : "hover:bg-muted/30",
+                              ? "bg-amber-500/5 hover:bg-amber-500/15 border-l-4 border-amber-500 hover:shadow-xs"
+                              : "hover:bg-muted/50 border-l-4 border-primary hover:shadow-xs",
                           )}
                         >
                           {/* Time Slot & Badge */}
@@ -806,6 +821,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                 pricePerDay: dbUnit?.pricePerDay ?? unit.pricePerDay,
                 availableFromTime: fromTimeClean,
                 availableToTime: toTimeClean,
+                isDayPass: Boolean(dbUnit?.isDayPass ?? (unit as any).isDayPass ?? unit.code === "23-000"),
               }
             : null
         }

@@ -7,6 +7,31 @@ export type LilyUserCreateRequest = {
   password?: string;
   firstName?: string;
   lastName?: string;
+  phoneNumber?: string;
+  address?: string;
+  tenantTaxId?: string;
+  tenantCompanyName?: string;
+};
+
+export type LilyUserProfileDto = {
+  id: number;
+  createdAt?: string;
+  updatedAt?: string;
+  userId?: number;
+  departmentId?: number;
+  phoneNumber?: string | null;
+  address?: string | null;
+  passportNo?: string | null;
+  nationality?: string | null;
+  maintenanceWorkingHour?: number | null;
+  tenantCompanyName?: string | null;
+  tenantCompanyRegisNo?: string | null;
+  tenantTaxId?: string | null;
+  tenantCompanyContactPersonName?: string | null;
+  tenantCompanyContactPhNo?: string | null;
+  tenantBillingAddress?: string | null;
+  lineId?: string | null;
+  lineUserId?: string | null;
 };
 
 export type LilyUserDto = {

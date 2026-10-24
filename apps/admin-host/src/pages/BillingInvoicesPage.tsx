@@ -952,22 +952,20 @@ export function BillingInvoicesPage() {
           </Link>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex w-full max-w-[720px] min-w-[320px] flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-stone-50/50 p-3.5 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-0">
           <Input
-            className="h-9 min-w-[220px] flex-1"
+            className="h-9 min-w-[220px] flex-1 bg-white"
             placeholder="Search invoice # or customer..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Search by tax invoice number or customer name"
           />
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm text-muted-foreground whitespace-nowrap">
-              Due:
-            </span>
-            <Input
+          <div className="flex items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1 shadow-sm">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Due:</span>
+            <input
               type="date"
-              className="h-9 w-[150px]"
+              className="h-7 w-[130px] border-0 bg-transparent text-xs text-stone-800 focus:outline-none"
               value={dueDateFrom}
               onChange={(e) => {
                 setDueQuickFilter(null);
@@ -975,10 +973,10 @@ export function BillingInvoicesPage() {
               }}
               aria-label="Due date from"
             />
-            <span className="text-sm text-muted-foreground">–</span>
-            <Input
+            <span className="text-xs text-stone-400">–</span>
+            <input
               type="date"
-              className="h-9 w-[150px]"
+              className="h-7 w-[130px] border-0 bg-transparent text-xs text-stone-800 focus:outline-none"
               value={dueDateTo}
               onChange={(e) => {
                 setDueQuickFilter(null);
@@ -987,71 +985,75 @@ export function BillingInvoicesPage() {
               aria-label="Due date to"
             />
             {dueDateFrom || dueDateTo ? (
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="sm"
-                className="h-9 px-2"
+                className="ml-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-800"
                 onClick={() => {
                   setDueDateFrom("");
                   setDueDateTo("");
                 }}
               >
                 Clear
-              </Button>
+              </button>
             ) : null}
           </div>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">Source:</span>
-          <select
-            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
-            value={sourceFilter}
-            onChange={(e) => {
-              setDueQuickFilter(null);
-              setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType);
-            }}
-            aria-label="Filter by invoice source"
-          >
-            <option value="all">All sources</option>
-            {TAX_INVOICE_ENTITY_FORM_OPTIONS.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <span className="ml-3 text-sm text-muted-foreground">Status:</span>
-          <select
-            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
-            value={statusFilter}
-            onChange={(e) => {
-              setDueQuickFilter(null);
-              setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue);
-            }}
-            aria-label="Filter by invoice status"
-          >
-            <option value="all">All statuses</option>
-            {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-          <span className="ml-3 text-sm text-muted-foreground">Receipt:</span>
-          <select
-            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
-            value={receiptFilter}
-            onChange={(e) => {
-              setReceiptFilter(
-                e.target.value as "all" | "not_generated" | "generated",
-              );
-            }}
-            aria-label="Filter by receipt status"
-          >
-            <option value="all">All receipts</option>
-            <option value="not_generated">Not generated yet</option>
-            <option value="generated">Receipt generated</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Source:</span>
+            <select
+              className="h-9 rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-700 shadow-sm focus:border-primary focus:outline-none"
+              value={sourceFilter}
+              onChange={(e) => {
+                setDueQuickFilter(null);
+                setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType);
+              }}
+              aria-label="Filter by invoice source"
+            >
+              <option value="all">All sources</option>
+              {TAX_INVOICE_ENTITY_FORM_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Status:</span>
+            <select
+              className="h-9 rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-700 shadow-sm focus:border-primary focus:outline-none"
+              value={statusFilter}
+              onChange={(e) => {
+                setDueQuickFilter(null);
+                setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue);
+              }}
+              aria-label="Filter by invoice status"
+            >
+              <option value="all">All statuses</option>
+              {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Receipt:</span>
+            <select
+              className="h-9 rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-700 shadow-sm focus:border-primary focus:outline-none"
+              value={receiptFilter}
+              onChange={(e) => {
+                setReceiptFilter(
+                  e.target.value as "all" | "not_generated" | "generated",
+                );
+              }}
+              aria-label="Filter by receipt status"
+            >
+              <option value="all">All receipts</option>
+              <option value="not_generated">Not generated yet</option>
+              <option value="generated">Receipt generated</option>
+            </select>
+          </div>
         </div>
       </div>
       <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">

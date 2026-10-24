@@ -32,6 +32,7 @@ import { BookingTimeRangeSummary } from "../components/BookingTimeRangeSummary";
 import { PageHeader } from "../components/PageHeader";
 import { adminMinBookingDurationMinutes } from "../shared/lib/booking-time-range-adjust";
 import { canAdminEditCustomerBookingStatus } from "../shared/lib/admin-customer-booking-edit";
+import { SmallServicesSection } from "../features/small-service/SmallServicesSection";
 import {
   type BookingNavState,
   customerBookingBreadcrumbs,
@@ -102,6 +103,7 @@ export function CustomerBookingDetailPage() {
   const [invoiceRows, setInvoiceRows] = useState<TaxInvoiceListItem[]>([]);
   const [invoiceLoading, setInvoiceLoading] = useState(false);
   const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const [invoiceRefreshKey, setInvoiceRefreshKey] = useState(0);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [statusDraft, setStatusDraft] = useState<CustomerBookingStatus>("PENDING_APPROVAL");
   const [statusSaving, setStatusSaving] = useState(false);
@@ -135,7 +137,8 @@ export function CustomerBookingDetailPage() {
   }, [bookingId]);
 
   useEffect(() => {
-    const n = Number(bookingId);
+    const contractId = booking?.booking_contract_id ?? Number(bookingId);
+    const n = Number.isFinite(contractId) && contractId > 0 ? contractId : Number(bookingId);
     if (!Number.isFinite(n) || n <= 0) {
       setInvoiceRows([]);
       return;
@@ -143,7 +146,9 @@ export function CustomerBookingDetailPage() {
     let cancelled = false;
     setInvoiceLoading(true);
     setInvoiceError(null);
-    void getBookingTaxInvoices(n)
+    void getBookingTaxInvoices(n, {
+      taxInvoiceNumber: booking?.tax_invoice_number || booking?.booking_reference,
+    })
       .then((rows) => {
         if (cancelled) return;
         setInvoiceRows(rows);
@@ -158,7 +163,7 @@ export function CustomerBookingDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [bookingId]);
+  }, [bookingId, booking?.booking_contract_id, booking?.tax_invoice_number, booking?.booking_reference, invoiceRefreshKey]);
 
   useEffect(() => {
     const unitId = booking?.prty_unit_id;
@@ -285,6 +290,27 @@ export function CustomerBookingDetailPage() {
           <h2 className="text-sm font-semibold text-stone-900">Booking overview</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Info label="Reference" value={booking.booking_reference || booking.id} />
+            {booking.contract_reference && (
+              <Info label="Contract reference" value={booking.contract_reference} />
+            )}
+            {booking.contract_status && (
+              <Info label="Contract status" value={booking.contract_status} />
+            )}
+            {booking.tax_invoice_number && (
+              <p className="text-sm">
+                <span className="text-stone-500">Tax Invoice:</span>{" "}
+                <Link
+                  to={
+                    booking.tax_invoice_id
+                      ? `/billing/tax-invoice/${booking.tax_invoice_id}`
+                      : `/billing/invoices`
+                  }
+                  className="font-medium text-primary hover:underline"
+                >
+                  {booking.tax_invoice_number}
+                </Link>
+              </p>
+            )}
             <Info label="Booking date" value={booking.booking_date || "-"} />
             <Info label="Need approval" value={booking.need_approval ? "Yes" : "No"} />
             <Info
@@ -365,6 +391,12 @@ export function CustomerBookingDetailPage() {
             className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
           >
             Invoices
+          </TabsTrigger>
+          <TabsTrigger
+            value="services"
+            className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+          >
+            Services
           </TabsTrigger>
         </TabsList>
 
@@ -447,6 +479,16 @@ export function CustomerBookingDetailPage() {
               </div>
             )}
           </div>
+        </TabsContent>
+
+        <TabsContent value="services" className="mt-4 focus-visible:ring-0">
+          <SmallServicesSection
+            entityType="BOOKING"
+            entityId={Number(booking.id)}
+            onInvoiceCreated={() => {
+              setInvoiceRefreshKey((k) => k + 1);
+            }}
+          />
         </TabsContent>
       </Tabs>
 

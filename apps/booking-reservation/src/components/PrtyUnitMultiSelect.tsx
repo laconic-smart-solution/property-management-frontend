@@ -19,6 +19,10 @@ export interface SelectedUnitItem {
   pricePerSlot?: number | null;
   startTime?: string;
   endTime?: string;
+  isDayPass?: boolean | null;
+  dayPassPackageId?: number | null;
+  dayPassPackageName?: string | null;
+  dayPassPackagePrice?: number | null;
 }
 
 export interface PrtyUnitMultiSelectProps {
@@ -158,6 +162,7 @@ export function PrtyUnitMultiSelect({
           pricePerDay: (u.pricePerDay as number | undefined) ?? undefined,
           startTime: (u.availableFromTime ? u.availableFromTime.slice(0, 5) : defaultStartTime) || "08:00",
           endTime: (u.availableToTime ? u.availableToTime.slice(0, 5) : defaultEndTime) || "22:00",
+          isDayPass: Boolean(u.isDayPass),
         },
       ]);
     }

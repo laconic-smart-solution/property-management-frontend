@@ -127,8 +127,10 @@ export function UnitScheduleList({
           const cap = resolveUnitCapacity(unit);
           const hourly = resolveUnitHourlyRate(unit);
 
-          // Check if this unit has an existing booking conflict on this date
-          const conflict = scheduleDate
+          const isDayPassUnit = Boolean(unit.isDayPass || unit.code === "23-000");
+
+          // Check if this unit has an existing booking conflict on this date (skip for day pass)
+          const conflict = scheduleDate && !isDayPassUnit
             ? findSlotConflict(unit.id, scheduleDate, uStart, uEnd, existingSlots)
             : null;
 
@@ -170,10 +172,17 @@ export function UnitScheduleList({
                       <Users className="h-3 w-3" />
                       <span>{cap} persons</span>
                     </span>
-                    <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold font-mono px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                      <Tag className="h-3 w-3" />
-                      <span>THB {hourly.toLocaleString()}/hr</span>
-                    </span>
+                    {isDayPassUnit ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">
+                        <Sparkles className="h-3 w-3 text-purple-600" />
+                        <span>Day Pass: ฿{(unit.dayPassPackagePrice ?? 349).toLocaleString()}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold font-mono px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                        <Tag className="h-3 w-3" />
+                        <span>THB {hourly.toLocaleString()}/hr</span>
+                      </span>
+                    )}
                     {isCustom && !conflict && (
                       <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
                         Custom time

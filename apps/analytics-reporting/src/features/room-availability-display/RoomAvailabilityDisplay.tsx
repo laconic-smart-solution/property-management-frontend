@@ -601,6 +601,11 @@ export function RoomAvailabilityDisplay({
                 pricePerDay: activeSelectedRoom.pricePerDay,
                 availableFromTime: activeSelectedRoom.availableFromTime || "08:00",
                 availableToTime: activeSelectedRoom.availableToTime || "22:00",
+                isDayPass: Boolean(
+                  (activeSelectedRoom as any).isDayPass ??
+                    (activeSelectedRoom as any).isDaypass ??
+                    activeSelectedRoom.code === "23-000"
+                ),
               }
             : null
         }

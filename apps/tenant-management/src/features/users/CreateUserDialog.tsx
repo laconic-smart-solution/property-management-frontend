@@ -13,6 +13,7 @@ import {
 import { useCreateLilyUser } from "@tenant-management/shared/queries/lily-user.query";
 import { tnntKeys } from "@tenant-management/shared/queries/tnnt.query-keys";
 import { lilyRoleService } from "@tenant-management/shared/services/lily-role.service";
+import { lilyUserProfileService } from "@tenant-management/shared/services/lily-user-profile.service";
 
 const FORM_ID = "create-org-user-form";
 
@@ -57,6 +58,8 @@ export function CreateUserDialog({ open, onOpenChange }: Props) {
       password: "",
       confirmPassword: "",
       phoneNumber: "",
+      tenantTaxId: "",
+      address: "",
       roleId: undefined,
     },
   });
@@ -87,14 +90,40 @@ export function CreateUserDialog({ open, onOpenChange }: Props) {
 
     try {
       const { firstName, lastName } = resolveCreateUserNames(values);
-      await createUser.mutateAsync({
+      const resUser = await createUser.mutateAsync({
         roleId,
         email: values.loginEmail.trim(),
         username: values.loginName.trim(),
         password: values.password,
         firstName,
         lastName,
+        phoneNumber: values.phoneNumber?.trim() || undefined,
+        address: values.address?.trim() || undefined,
+        tenantTaxId: values.tenantTaxId?.trim() || undefined,
+        tenantCompanyName: isCompany ? values.companyName?.trim() : undefined,
       });
+
+      if (resUser?.id) {
+        const profilePayload: {
+          phoneNumber?: string;
+          address?: string;
+          tenantTaxId?: string;
+          tenantCompanyName?: string;
+          tenantCompanyContactPhNo?: string;
+        } = {};
+        if (values.phoneNumber?.trim()) profilePayload.phoneNumber = values.phoneNumber.trim();
+        if (values.address?.trim()) profilePayload.address = values.address.trim();
+        if (values.tenantTaxId?.trim()) profilePayload.tenantTaxId = values.tenantTaxId.trim();
+        if (isCompany && values.companyName?.trim()) {
+          profilePayload.tenantCompanyName = values.companyName.trim();
+          if (values.phoneNumber?.trim()) {
+            profilePayload.tenantCompanyContactPhNo = values.phoneNumber.trim();
+          }
+        }
+        if (Object.keys(profilePayload).length > 0) {
+          await lilyUserProfileService.updateByUserId(resUser.id, profilePayload).catch(() => null);
+        }
+      }
       resetAndClose();
     } catch {
       // Error toast from useCreateLilyUser
@@ -214,6 +243,18 @@ export function CreateUserDialog({ open, onOpenChange }: Props) {
             label="Phone number (optional)"
             type="tel"
             placeholder="+66 81 234 5678"
+          />
+          <FormTextInput
+            form={form}
+            name="tenantTaxId"
+            label="Tenant tax ID (optional)"
+            placeholder="0105567015789"
+          />
+          <FormTextInput
+            form={form}
+            name="address"
+            label="Address (optional)"
+            placeholder="123 Main St, Bangkok"
           />
 
           {rolesQuery.isError ? (
