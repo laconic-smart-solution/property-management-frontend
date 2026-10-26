@@ -429,7 +429,7 @@ export function RentalContractDetailPage() {
         <ErrorState variant="muted" title="Could not load contract" description={contractQ.error instanceof Error ? contractQ.error.message : "Unknown error"} />
       ) : (
         <Tabs defaultValue="overview" className="w-full min-w-0 space-y-4">
-          <TabsList className="inline-flex h-auto w-full max-w-xl flex-wrap justify-start gap-1 rounded-lg border border-border bg-muted/40 p-1">
+          <TabsList className="inline-flex h-auto w-auto max-w-full justify-start gap-1 rounded-lg border border-border bg-muted/40 p-1 overflow-x-auto">
             <TabsTrigger value="overview" className={rentalContractTabTriggerClassName}>
               Overview
             </TabsTrigger>

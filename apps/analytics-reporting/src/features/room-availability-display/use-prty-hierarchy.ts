@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { prtyBuildingService } from "@property-management/shared/services/prty-building.service";
 import { prtyFloorService } from "@property-management/shared/services/prty-floor.service";
 import { prtyProjectService } from "@property-management/shared/services/prty-project.service";
+import { prtyUnitService } from "@property-management/shared/services/prty-unit.service";
 
 export const HIERARCHY_COMBO_PAGE_SIZE = 5;
 
@@ -95,6 +96,24 @@ export function usePrtyFloorLayout(floorId: number | null) {
   return useQuery({
     queryKey: keys.floorLayout(floorId ?? 0),
     queryFn: () => prtyFloorService.getById(floorId!),
+    enabled: floorId != null,
+  });
+}
+
+export function usePrtyFloorUnits(floorId: number | null, refreshKey?: number) {
+  return useQuery({
+    queryKey: ["room-availability", "floor-units", floorId, refreshKey ?? 0] as const,
+    queryFn: async () => {
+      if (floorId == null) return [];
+      const res = await prtyUnitService.page({
+        pageNumber: 1,
+        pageSize: 500,
+        sortBy: "id",
+        sortOrder: "ASC",
+        filter: { floorId },
+      });
+      return res.data;
+    },
     enabled: floorId != null,
   });
 }

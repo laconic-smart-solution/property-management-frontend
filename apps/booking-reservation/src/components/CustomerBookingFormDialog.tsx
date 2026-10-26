@@ -55,7 +55,7 @@ import {
   type WalkInCustomerData,
 } from "./CustomerIdentificationSection";
 import { generateSecurePassword } from "./walk-in-customer.utils";
-import { PrtyUnitMultiSelect, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
+import { PrtyUnitMultiSelect, resolveUnitPricePerDay, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
 import { DayScheduleCard, type DayScheduleItem } from "./DayScheduleCard";
 import { UnitScheduleList } from "./UnitScheduleList";
 import { CustomDatePicker } from "./CustomDatePicker";
@@ -84,7 +84,10 @@ export interface InitialUnitInput {
   pricePerHour?: number | null;
   pricePerMinute?: number | null;
   pricePerDay?: number | null;
+  pricePerMonth?: number | null;
   pricePerSlot?: number | null;
+  bookable?: boolean | null;
+  rentable?: boolean | null;
   availableFromTime?: string | null;
   availableToTime?: string | null;
   isDayPass?: boolean | null;
@@ -156,7 +159,7 @@ function computeSlotDurationHours(startTime?: string | null, endTime?: string | 
 }
 
 function resolveUnitHourlyRate(unit: SelectedUnitItem | InitialUnitInput | null | undefined): number {
-  if (!unit) return 500;
+  if (!unit) return 0;
   if (typeof unit.pricePerHour === "number" && unit.pricePerHour > 0) {
     return unit.pricePerHour;
   }
@@ -166,7 +169,7 @@ function resolveUnitHourlyRate(unit: SelectedUnitItem | InitialUnitInput | null 
   if (typeof unit.pricePerSlot === "number" && unit.pricePerSlot > 0) {
     return unit.pricePerSlot;
   }
-  return 500;
+  return 0;
 }
 
 function computeEntrySlotCost(entry: {
@@ -182,6 +185,10 @@ function computeEntrySlotCost(entry: {
       return entry.unit.dayPassPackagePrice;
     }
     return entry.unit.dayPassPackageId === 2 ? 460 : 349;
+  }
+  const dayPrice = resolveUnitPricePerDay(entry.unit);
+  if (dayPrice > 0) {
+    return dayPrice;
   }
   const hours = computeSlotDurationHours(entry.startTime, entry.endTime);
   const hourlyRate = resolveUnitHourlyRate(entry.unit);
@@ -566,9 +573,9 @@ export function CustomerBookingFormDialog({
 
   // Invoice State (Step 3) - Full interactive data structure matching Billing & Payment
   const isInitialDayPass = Boolean(initialUnit?.isDayPass || initialUnit?.code === "23-000");
-  const initialBasePrice = isInitialDayPass ? 349 : 500;
-  const initialVatAmount = isInitialDayPass ? 24.43 : 35;
-  const initialGrandTotal = isInitialDayPass ? 373.43 : 535;
+  const initialBasePrice = isInitialDayPass ? 349 : resolveUnitPricePerDay(initialUnit);
+  const initialVatAmount = Math.round(initialBasePrice * 0.07 * 100) / 100;
+  const initialGrandTotal = Math.round(initialBasePrice * 1.07 * 100) / 100;
 
   const [invoiceData, setInvoiceData] = useState<TaxInvoiceFullData>(() => ({
     seller: {
@@ -709,7 +716,7 @@ export function CustomerBookingFormDialog({
     }
   }, [open, initialUnit, initialDate, todayIso]);
   const [submitting, setSubmitting] = useState(false);
-  const [unitRatePerSlot, setUnitRatePerSlot] = useState<number>(600);
+  const [unitRatePerSlot, setUnitRatePerSlot] = useState<number>(0);
 
   const isMultiDay = useMemo(() => {
     return Boolean(startDate && endDate && startDate !== endDate);
@@ -756,6 +763,7 @@ export function CustomerBookingFormDialog({
     if (initialUnit) {
       const rawId = initialUnit.id ?? initialUnit.unitId;
       if (rawId != null) {
+        const dayPrice = resolveUnitPricePerDay(initialUnit);
         const hourly = resolveUnitHourlyRate(initialUnit);
         const capacity = (initialUnit as { capacity?: number }).capacity ?? 5;
         const isDayPassUnit = Boolean(initialUnit.isDayPass || initialUnit.code === "23-000");
@@ -768,7 +776,7 @@ export function CustomerBookingFormDialog({
           capacity: capacity,
           pricePerHour: hourly,
           pricePerMinute: initialUnit.pricePerMinute,
-          pricePerDay: initialUnit.pricePerDay,
+          pricePerDay: initialUnit.pricePerDay != null ? initialUnit.pricePerDay : dayPrice,
           startTime: isDayPassUnit
             ? defaultPkg?.startTime || "09:00"
             : initialStartTime?.trim() || defaultStartTime || "08:00",
@@ -1107,21 +1115,28 @@ export function CustomerBookingFormDialog({
               };
             }
 
+            const dayPrice = resolveUnitPricePerDay(entry.unit);
             const hours = computeSlotDurationHours(entry.startTime, entry.endTime);
             const hourlyRate = resolveUnitHourlyRate(entry.unit);
-            const amount = Math.round(hours * hourlyRate);
+            const useDayRate = dayPrice > 0 || hourlyRate === 0;
+            const lineUnitPrice = useDayRate ? dayPrice : hourlyRate;
+            const lineQuantity = useDayRate ? 1 : hours;
+            const lineUnit = useDayRate ? "day" : "hours";
+            const lineAmount = useDayRate ? dayPrice : Math.round(hours * hourlyRate);
 
             return {
               id: `line-${idx + 1}-${entry.date}`,
               no: idx + 1,
               description: `Facility Booking: ${entry.unit.name}${entry.unit.code ? ` (${entry.unit.code})` : ""}`,
-              descriptionDetails: `Schedule: ${entry.date} (${entry.startTime} – ${entry.endTime}) • ${hours} hr(s) @ THB ${hourlyRate.toLocaleString()}/hr`,
+              descriptionDetails: useDayRate
+                ? `Schedule: ${entry.date} (${entry.startTime} – ${entry.endTime}) • Price per day: THB ${dayPrice.toLocaleString()}/day`
+                : `Schedule: ${entry.date} (${entry.startTime} – ${entry.endTime}) • ${hours} hr(s) @ THB ${hourlyRate.toLocaleString()}/hr`,
               note: "Room booking reservation slot",
               referenceInvoice: "",
-              quantity: hours,
-              unit: "hours",
-              unitPrice: hourlyRate,
-              amount: amount,
+              quantity: lineQuantity,
+              unit: lineUnit,
+              unitPrice: lineUnitPrice,
+              amount: lineAmount,
             };
           })
         : [
@@ -1134,8 +1149,8 @@ export function CustomerBookingFormDialog({
               referenceInvoice: "",
               quantity: 1,
               unit: "Pack",
-              unitPrice: rawSubtotal || 349,
-              amount: rawSubtotal || 349,
+              unitPrice: rawSubtotal || 0,
+              amount: rawSubtotal || 0,
             },
           ];
 
@@ -2311,6 +2326,7 @@ export function CustomerBookingFormDialog({
                         dayIndex={idx}
                         schedule={schedule}
                         existingSlots={existingSlots}
+                        dayPassPackages={dayPassPackages}
                         onChange={(updated) => handleUpdateDaySchedule(idx, updated)}
                       />
                     ))}

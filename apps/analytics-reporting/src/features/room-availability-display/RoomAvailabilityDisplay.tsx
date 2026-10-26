@@ -45,6 +45,7 @@ import {
 import {
   usePrtyBuildingsInfiniteSearch,
   usePrtyFloorLayout,
+  usePrtyFloorUnits,
   usePrtyFloorsInfiniteSearch,
   usePrtyProjectsInfiniteSearch,
 } from "./use-prty-hierarchy";
@@ -235,13 +236,23 @@ export function RoomAvailabilityDisplay({
   }, [propertyBookings, date]);
 
   const floorQuery = usePrtyFloorLayout(floor?.id ?? null);
+  const floorUnitsQuery = usePrtyFloorUnits(floor?.id ?? null, refreshKey);
   const layout = useMemo(
     () => parseFloorLayout(floorQuery.data?.layout),
     [floorQuery.data?.layout],
   );
   const rooms = useMemo(
-    () => (layout ? roomsFromFloorLayout(layout, date, bookedUnitIdsOnDate, rentedUnitIdsOnDate) : []),
-    [layout, date, bookedUnitIdsOnDate, rentedUnitIdsOnDate],
+    () =>
+      layout
+        ? roomsFromFloorLayout(
+            layout,
+            date,
+            bookedUnitIdsOnDate,
+            rentedUnitIdsOnDate,
+            floorUnitsQuery.data,
+          )
+        : [],
+    [layout, date, bookedUnitIdsOnDate, rentedUnitIdsOnDate, floorUnitsQuery.data],
   );
 
   // Update selected room status when date changes
@@ -253,6 +264,8 @@ export function RoomAvailabilityDisplay({
   const isOccupied = activeSelectedRoom?.status === "OCCUPIED";
   const isMaintenance = activeSelectedRoom?.status === "MAINTENANCE";
   const isBookedOnDate = activeSelectedRoom?.status === "BOOKED";
+  const isDisabled = activeSelectedRoom?.status === "DISABLED";
+  const isOnHold = activeSelectedRoom?.status === "ON_HOLD";
   const isPaymentPending = false;
 
   const handleSelectDay = (day: number) => {
@@ -260,7 +273,7 @@ export function RoomAvailabilityDisplay({
   };
 
   function selectRoom(room: FloorPlanRoom) {
-    if (room.isFacility || (!room.bookable && !room.rentable)) return;
+    if (room.isFacility) return;
     setSelected(room);
     if (onSelectRoom) {
       onSelectRoom(room);
@@ -499,6 +512,14 @@ export function RoomAvailabilityDisplay({
                               Booked Today
                             </span>
                           )
+                        ) : isOnHold ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-2 py-0.5 text-[10px] font-bold text-orange-700 dark:text-orange-400">
+                            On-hold
+                          </span>
+                        ) : isDisabled ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/15 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:text-slate-400">
+                            Disabled
+                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
                             <CheckCircle2 className="size-3" />
@@ -533,7 +554,7 @@ export function RoomAvailabilityDisplay({
                   <Button
                     variant="outline"
                     className="flex-1 text-xs font-semibold h-9 border-amber-500/50 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10"
-                    disabled={!activeSelectedRoom || isMaintenance || isOccupied}
+                    disabled={!activeSelectedRoom || isMaintenance || isOccupied || isDisabled || !activeSelectedRoom.rentable}
                     onClick={() => setRentNowOpen(true)}
                   >
                     <FileText className="size-3.5 mr-1.5" />
@@ -542,7 +563,7 @@ export function RoomAvailabilityDisplay({
                   <Button
                     variant="default"
                     className="flex-1 text-xs font-semibold h-9 shadow-xs"
-                    disabled={!activeSelectedRoom || isMaintenance || isOccupied}
+                    disabled={!activeSelectedRoom || isMaintenance || isOccupied || isDisabled || !activeSelectedRoom.bookable}
                     onClick={() => setCreateBookingOpen(true)}
                   >
                     <CalendarCheck className="size-3.5 mr-1.5" />
@@ -565,6 +586,14 @@ export function RoomAvailabilityDisplay({
                 ) : isOccupied ? (
                   <p className="text-[10px] text-indigo-600 dark:text-indigo-400 text-center">
                     Room is occupied under long-term commercial lease.
+                  </p>
+                ) : isDisabled ? (
+                  <p className="text-[10px] text-muted-foreground text-center">
+                    Room is disabled.
+                  </p>
+                ) : !activeSelectedRoom?.bookable && !activeSelectedRoom?.rentable ? (
+                  <p className="text-[10px] text-muted-foreground text-center">
+                    Room is not configured for direct booking or rental.
                   </p>
                 ) : null}
               </div>
@@ -599,19 +628,21 @@ export function RoomAvailabilityDisplay({
                 code: activeSelectedRoom.code,
                 pricePerHour: activeSelectedRoom.pricePerHour,
                 pricePerDay: activeSelectedRoom.pricePerDay,
-                availableFromTime: activeSelectedRoom.availableFromTime || "08:00",
-                availableToTime: activeSelectedRoom.availableToTime || "22:00",
+                availableFromTime: activeSelectedRoom.availableFromTime || undefined,
+                availableToTime: activeSelectedRoom.availableToTime || undefined,
                 isDayPass: Boolean(
-                  (activeSelectedRoom as any).isDayPass ??
-                    (activeSelectedRoom as any).isDaypass ??
-                    activeSelectedRoom.code === "23-000"
+                  ((activeSelectedRoom as any).isDayPass ??
+                    (activeSelectedRoom as any).isDaypass) ||
+                    activeSelectedRoom.code === "23-000" ||
+                    activeSelectedRoom.name?.toLowerCase().includes("day pass") ||
+                    activeSelectedRoom.unitTypeName?.toLowerCase().includes("day pass")
                 ),
               }
             : null
         }
         initialDate={date}
-        initialStartTime={activeSelectedRoom?.availableFromTime?.slice(0, 5) || "08:00"}
-        initialEndTime={activeSelectedRoom?.availableToTime?.slice(0, 5) || "22:00"}
+        initialStartTime={activeSelectedRoom?.availableFromTime ? activeSelectedRoom.availableFromTime.slice(0, 5) : undefined}
+        initialEndTime={activeSelectedRoom?.availableToTime ? activeSelectedRoom.availableToTime.slice(0, 5) : undefined}
         onSuccess={() => {
           setRefreshKey((k) => k + 1);
         }}

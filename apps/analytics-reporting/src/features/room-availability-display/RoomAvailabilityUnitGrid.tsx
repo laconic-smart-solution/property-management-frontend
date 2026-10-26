@@ -24,7 +24,7 @@ export function RoomAvailabilityUnitGrid({
       }}
     >
       {units.map((unit) => {
-        const isFacility = Boolean(unit.isFacility || (!unit.bookable && !unit.rentable));
+        const isFacility = Boolean(unit.isFacility);
         const style =
           AVAILABILITY_PLAN_STYLES[isFacility ? "DISABLED" : unit.status] ?? AVAILABILITY_PLAN_STYLES.AVAILABLE;
         const selected = selectedKey === unit.key;

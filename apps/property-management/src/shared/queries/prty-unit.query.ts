@@ -76,6 +76,8 @@ export const useDeletePrtyUnit = () => {
     mutationFn: (id: number) => prtyUnitService.delete(id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: prtyKeys.units.all() });
+      void qc.invalidateQueries({ queryKey: prtyKeys.floors.all() });
+      void qc.invalidateQueries({ queryKey: ["room-availability"] });
       showToast.success({ title: "Unit deleted" });
     },
   });
