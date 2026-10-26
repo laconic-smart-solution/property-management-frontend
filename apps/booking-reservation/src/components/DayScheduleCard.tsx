@@ -5,6 +5,8 @@ import { PrtyUnitMultiSelect, resolveUnitCapacity, type SelectedUnitItem } from 
 import { UnitScheduleList } from "./UnitScheduleList";
 import type { ExistingBookingSlot } from "../lib/booking-availability.utils";
 
+import type { DayPassPackageDto } from "@repo/property-management/src/shared/types/prty-api.types";
+
 export interface DayScheduleItem {
   date: string; // "YYYY-MM-DD"
   startTime: string; // "09:00" - Day base start time
@@ -18,6 +20,7 @@ export interface DayScheduleCardProps {
   onChange: (updated: DayScheduleItem) => void;
   existingSlots?: ExistingBookingSlot[];
   disabled?: boolean;
+  dayPassPackages?: DayPassPackageDto[];
 }
 
 export function formatDayHeader(dateStr: string, index: number): string {
@@ -42,6 +45,7 @@ export function DayScheduleCard({
   onChange,
   existingSlots = [],
   disabled = false,
+  dayPassPackages,
 }: DayScheduleCardProps) {
   const totalCapacity = useMemo(() => {
     return schedule.selectedUnits.reduce((sum, u) => {
@@ -50,8 +54,11 @@ export function DayScheduleCard({
   }, [schedule.selectedUnits]);
 
   const handleUnitsChange = (units: SelectedUnitItem[]) => {
+    const dayPassUnit = units.find((u) => u.isDayPass || u.code === "23-000");
     onChange({
       ...schedule,
+      startTime: dayPassUnit?.startTime || schedule.startTime,
+      endTime: dayPassUnit?.endTime || schedule.endTime,
       selectedUnits: units.map((u) => ({
         ...u,
         startTime: u.startTime || schedule.startTime,
@@ -106,6 +113,7 @@ export function DayScheduleCard({
           existingSlots={existingSlots}
           defaultStartTime={schedule.startTime}
           defaultEndTime={schedule.endTime}
+          dayPassPackages={dayPassPackages}
           onChange={handleUnitsChange}
           disabled={disabled}
           title={`Day ${dayIndex + 1} Unit Slots & Times`}

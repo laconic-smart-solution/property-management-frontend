@@ -37,21 +37,38 @@ export interface PrtyUnitMultiSelectProps {
   showChips?: boolean;
 }
 
-export function resolveUnitCapacity(u: PrtyUnitDto | SelectedUnitItem | null | undefined): number {
+export function resolveUnitCapacity(u: { capacity?: number | null } | null | undefined): number {
   if (!u) return 5;
-  const cap = (u as { capacity?: number | null }).capacity;
+  const cap = u.capacity;
   if (typeof cap === "number" && cap > 0) return cap;
   return 5;
 }
 
-export function resolveUnitHourlyRate(u: PrtyUnitDto | SelectedUnitItem | null | undefined): number {
-  if (!u) return 500;
+export function resolveUnitPricePerDay(
+  u: { pricePerDay?: number | null; price_per_day?: number | null } | null | undefined
+): number {
+  if (!u) return 0;
+  const uRaw = u as unknown as Record<string, unknown>;
+  if (typeof uRaw.pricePerDay === "number" && !isNaN(uRaw.pricePerDay)) return uRaw.pricePerDay;
+  if (typeof uRaw.price_per_day === "number" && !isNaN(uRaw.price_per_day)) return uRaw.price_per_day;
+  return 0;
+}
+
+export function resolveUnitHourlyRate(
+  u: {
+    pricePerHour?: number | null;
+    price_per_hour?: number | null;
+    pricePerMinute?: number | null;
+    price_per_minute?: number | null;
+  } | null | undefined
+): number {
+  if (!u) return 0;
   const uRaw = u as unknown as Record<string, unknown>;
   if (typeof uRaw.pricePerHour === "number" && (uRaw.pricePerHour as number) > 0) return uRaw.pricePerHour as number;
   if (typeof uRaw.price_per_hour === "number" && (uRaw.price_per_hour as number) > 0) return uRaw.price_per_hour as number;
-  if (typeof u.pricePerMinute === "number" && u.pricePerMinute > 0) return Math.round(u.pricePerMinute * 60);
+  if (typeof uRaw.pricePerMinute === "number" && (uRaw.pricePerMinute as number) > 0) return Math.round((uRaw.pricePerMinute as number) * 60);
   if (typeof uRaw.price_per_minute === "number" && (uRaw.price_per_minute as number) > 0) return Math.round((uRaw.price_per_minute as number) * 60);
-  return 500;
+  return 0;
 }
 
 function unitLabel(u: PrtyUnitDto | SelectedUnitItem): string {
@@ -300,7 +317,11 @@ export function PrtyUnitMultiSelect({
                         <span>•</span>
                         <span className="flex items-center gap-0.5 font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
                           <Tag className="h-3 w-3 shrink-0" />
-                          <span>THB {hourly.toLocaleString()}/hr</span>
+                          <span>
+                            {Boolean(u.isDayPass || u.code === "23-000")
+                              ? "Day Pass Package"
+                              : `THB ${resolveUnitPricePerDay(u).toLocaleString()}/day`}
+                          </span>
                         </span>
                       </div>
                     </div>

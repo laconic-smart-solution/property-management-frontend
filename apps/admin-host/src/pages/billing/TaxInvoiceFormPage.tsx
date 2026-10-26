@@ -63,6 +63,8 @@ import {
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
 import { LilyUserCombobox } from "@/features/billing/LilyUserCombobox";
 import { InvoiceUnitFormSelect } from "@/features/billing/InvoiceUnitFormSelect";
+import { InvoicePrefixSelect } from "@/features/billing/InvoicePrefixSelect";
+import { InvoicePrefixManagerDialog } from "./InvoicePrefixManagerDialog";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { lilyUserLegalName } from "@/shared/lib/lily-user-display";
 import {
@@ -181,6 +183,7 @@ export function TaxInvoiceFormPage({
   const [editReceiptLoadError, setEditReceiptLoadError] = useState<string | null>(
     null,
   );
+  const [prefixManagerOpen, setPrefixManagerOpen] = useState(false);
   const [editReceiptLoading, setEditReceiptLoading] = useState(false);
   const [orgSellerProfile, setOrgSellerProfile] = useState<OrganizationDto | null>(
     null,
@@ -2058,17 +2061,42 @@ export function TaxInvoiceFormPage({
                               <span className="text-sm font-semibold text-stone-900">
                                 Line {i + 1}
                               </span>
-                              {fields.length > 1 ? (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  className="shrink-0 text-rose-600"
-                                  onClick={() => remove(i)}
-                                >
-                                  Remove
-                                </Button>
-                              ) : null}
+                              <div className="flex items-center gap-2">
+                                <InvoicePrefixSelect
+                                  onSelect={(prefix) => {
+                                    if (prefix.description != null) {
+                                      form.setValue(`items.${i}.description`, prefix.description, {
+                                        shouldValidate: true,
+                                        shouldDirty: true,
+                                      });
+                                    }
+                                    if (prefix.descriptionDetail != null) {
+                                      form.setValue(`items.${i}.descriptionDetails`, prefix.descriptionDetail, {
+                                        shouldValidate: true,
+                                        shouldDirty: true,
+                                      });
+                                    }
+                                    if (prefix.note != null) {
+                                      form.setValue(`items.${i}.note`, prefix.note, {
+                                        shouldValidate: true,
+                                        shouldDirty: true,
+                                      });
+                                    }
+                                  }}
+                                  onOpenManager={() => setPrefixManagerOpen(true)}
+                                />
+                                {fields.length > 1 ? (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="shrink-0 text-rose-600"
+                                    onClick={() => remove(i)}
+                                  >
+                                    Remove
+                                  </Button>
+                                ) : null}
+                              </div>
                             </div>
                             <div className="space-y-6 p-4 sm:p-5">
                               <div className="grid gap-4">
@@ -2646,6 +2674,11 @@ export function TaxInvoiceFormPage({
         open={validationIssueDialogOpen}
         onOpenChange={setValidationIssueDialogOpen}
         lines={validationIssueLines}
+      />
+
+      <InvoicePrefixManagerDialog
+        open={prefixManagerOpen}
+        onOpenChange={setPrefixManagerOpen}
       />
     </div>
   );

@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
   cn,
+  showToast,
 } from "@repo/ui";
 import {
   AlertCircle,
@@ -144,6 +145,8 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
     capacity?: number | null;
     minimumReservationTimeHours?: number | null;
     isDayPass?: boolean | null;
+    rentable?: boolean | null;
+    bookable?: boolean | null;
   } | null>(null);
   const [selectedBookingSlot, setSelectedBookingSlot] = useState<{ start?: string; end?: string } | null>(null);
 
@@ -176,12 +179,22 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
             capacity: (data.capacity as number) || null,
             minimumReservationTimeHours: (data.minimumReservationTimeHours as number) || null,
             isDayPass: Boolean(data.isDayPass ?? data.isDaypass),
+            rentable: data.rentable != null ? Boolean(data.rentable) : undefined,
+            bookable: data.bookable != null ? Boolean(data.bookable) : undefined,
           });
         }
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (!active) return;
         setDbUnit(null);
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 404) {
+          showToast.error({
+            title: "Unit not found",
+            description: `Unit #${unit.unitId} is no longer active in the system.`,
+          });
+          onOpenChange(false);
+        }
       });
     return () => {
       active = false;
@@ -288,21 +301,35 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
   const isBookedOnDate = matchingSlots.length > 0;
   const isPaymentPending = matchingSlots.some((b) => b.isPaymentPending);
 
-  const rawFromTime = dbUnit?.availableFromTime || unit?.availableFromTime || "08:00";
-  const rawToTime = dbUnit?.availableToTime || unit?.availableToTime || "22:00";
-  const fromTimeClean = rawFromTime.slice(0, 5);
-  const toTimeClean = rawToTime.slice(0, 5);
-  const hourlyRate = dbUnit?.pricePerHour || unit?.pricePerHour || 500;
+  const isDayPassUnit = Boolean(
+    (dbUnit?.isDayPass ??
+      (unit as any)?.isDayPass ??
+      (unit as any)?.isDaypass) ||
+      unit?.code === "23-000" ||
+      unit?.name?.toLowerCase().includes("day pass") ||
+      unit?.unitTypeName?.toLowerCase().includes("day pass"),
+  );
+
+  const isDisabled = unit?.status === "DISABLED";
+  const isRentable = isMaintenance || isOccupied || isDisabled ? false : Boolean(dbUnit?.rentable ?? unit?.rentable);
+  const isBookable = isMaintenance || isOccupied || isDisabled ? false : Boolean(dbUnit?.bookable ?? unit?.bookable);
+
+  const rawFromTime = (dbUnit?.availableFromTime || unit?.availableFromTime)?.trim() || null;
+  const rawToTime = (dbUnit?.availableToTime || unit?.availableToTime)?.trim() || null;
+  const hasTimeSlots = Boolean(rawFromTime && rawToTime) && !isDayPassUnit;
+  const fromTimeClean = rawFromTime ? rawFromTime.slice(0, 5) : "";
+  const toTimeClean = rawToTime ? rawToTime.slice(0, 5) : "";
+  const hourlyRate = dbUnit?.pricePerHour ?? unit?.pricePerHour ?? 500;
 
   const timelineSlots = useMemo(() => {
-    if (isOccupied || isMaintenance || !unit) return [];
+    if (!hasTimeSlots || isOccupied || isMaintenance || !unit) return [];
     return computeDailyScheduleTimeline(
       matchingSlots,
       fromTimeClean,
       toTimeClean,
       hourlyRate,
     );
-  }, [isOccupied, isMaintenance, unit, matchingSlots, fromTimeClean, toTimeClean, hourlyRate]);
+  }, [hasTimeSlots, isOccupied, isMaintenance, unit, matchingSlots, fromTimeClean, toTimeClean, hourlyRate]);
 
   if (!unit) return null;
 
@@ -373,26 +400,16 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
 
           {/* Dialog Body (Compact, non-duplicated, structured layout) */}
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6">
-              {/* 1. SINGLE COMPACT SCHEDULE & USER ROSTER (Table/Row List) */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
+            {/* 1. SINGLE COMPACT SCHEDULE & USER ROSTER (Table/Row List) */}
+            {isOccupied ? (
+              <div className="space-y-2.5">
                 <div className="flex items-center gap-2">
                   <Clock className="size-4 text-primary" />
                   <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    {isOccupied
-                      ? "Active Tenancy & Occupancy Schedule"
-                      : `Daily Booking Schedule & Timeline (${fromTimeClean} - ${toTimeClean})`}
+                    Active Tenancy & Occupancy Schedule
                   </h3>
                 </div>
-                {timelineSlots.length > 0 && !isOccupied && (
-                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                    {timelineSlots.filter((s) => s.type === "BOOKED").length} Booked · {timelineSlots.filter((s) => s.type === "FREE").length} Available
-                  </span>
-                )}
-              </div>
-
-              {isOccupied ? (
-                /* Compact Dedicated Tenancy Row */
+                {/* Compact Dedicated Tenancy Row */}
                 <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-start gap-3">
@@ -423,209 +440,317 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                     </div>
                   </div>
                 </div>
-              ) : timelineSlots.length > 0 ? (
-                /* Compact Structured Booking Roster Table */
-                <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
-                  <div className="divide-y divide-border/60">
-                    {timelineSlots.map((slot, idx) =>
-                      slot.type === "BOOKED" ? (
-                        <div
-                          key={slot.bookingId || slot.timeSlotFormatted || idx}
-                          role="button"
-                          tabIndex={0}
-                          title="Click to view booking contract detail"
-                          onClick={() => {
-                            if (slot.bookingId) {
-                              onOpenChange(false);
-                              navigate(`/bookings/customer-bookings/${slot.bookingId}`);
-                            }
-                          }}
-                          className={cn(
-                            "p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-all cursor-pointer group rounded-lg",
-                            slot.isPaymentPending
-                              ? "bg-amber-500/5 hover:bg-amber-500/15 border-l-4 border-amber-500 hover:shadow-xs"
-                              : "hover:bg-muted/50 border-l-4 border-primary hover:shadow-xs",
-                          )}
-                        >
-                          {/* Time Slot & Badge */}
-                          <div className="md:w-[26%] shrink-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="inline-block size-2 rounded-full bg-primary" />
-                              <p className="font-mono text-xs font-bold text-foreground">
-                                {slot.timeSlotFormatted}
-                              </p>
-                              <span className="rounded bg-primary/10 px-1.5 py-0.2 text-[9px] font-semibold text-primary">
-                                Booked
-                              </span>
-                            </div>
-                            {slot.note && (
-                              <p className="text-[11px] text-muted-foreground mt-0.5 truncate pl-3.5">
-                                {slot.note}
-                              </p>
-                            )}
-                          </div>
+              </div>
+            ) : hasTimeSlots ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Clock className="size-4 text-primary" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Daily Booking Schedule & Timeline ({fromTimeClean} - {toTimeClean})
+                    </h3>
+                  </div>
+                  {timelineSlots.length > 0 && (
+                    <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                      {timelineSlots.filter((s) => s.type === "BOOKED").length} Booked · {timelineSlots.filter((s) => s.type === "FREE").length} Available
+                    </span>
+                  )}
+                </div>
 
-                          {/* Customer & Company */}
-                          <div className="md:w-[32%] min-w-0 flex items-center gap-2.5">
-                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
-                              {slot.customerName
-                                .split(" ")
-                                .map((p) => p[0])
-                                .join("")
-                                .slice(0, 2)
-                                .toUpperCase() || "GB"}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="font-bold text-xs text-foreground truncate">{slot.customerName}</p>
-                              {slot.company && (
-                                <p className="text-[11px] text-muted-foreground truncate">{slot.company}</p>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Contact & Reference */}
-                          <div className="md:w-[24%] text-xs text-muted-foreground space-y-0.5">
-                            {slot.customerEmail && (
-                              <div className="flex items-center gap-1.5 truncate">
-                                <Mail className="size-3 text-muted-foreground shrink-0" />
-                                <span className="truncate text-[11px]">{slot.customerEmail}</span>
-                              </div>
+                {timelineSlots.length > 0 ? (
+                  /* Compact Structured Booking Roster Table */
+                  <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+                    <div className="divide-y divide-border/60">
+                      {timelineSlots.map((slot, idx) =>
+                        slot.type === "BOOKED" ? (
+                          <div
+                            key={slot.bookingId || slot.timeSlotFormatted || idx}
+                            role="button"
+                            tabIndex={0}
+                            title="Click to view booking contract detail"
+                            onClick={() => {
+                              if (slot.bookingId) {
+                                onOpenChange(false);
+                                navigate(`/bookings/customer-bookings/${slot.bookingId}`);
+                              }
+                            }}
+                            className={cn(
+                              "p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-all cursor-pointer group rounded-lg",
+                              slot.isPaymentPending
+                                ? "bg-amber-500/5 hover:bg-amber-500/15 border-l-4 border-amber-500 hover:shadow-xs"
+                                : "hover:bg-muted/50 border-l-4 border-primary hover:shadow-xs",
                             )}
-                            {slot.customerPhone && (
+                          >
+                            {/* Time Slot & Badge */}
+                            <div className="md:w-[26%] shrink-0">
                               <div className="flex items-center gap-1.5">
-                                <Phone className="size-3 text-muted-foreground shrink-0" />
-                                <span className="text-[11px]">{slot.customerPhone}</span>
+                                <span className="inline-block size-2 rounded-full bg-primary" />
+                                <p className="font-mono text-xs font-bold text-foreground">
+                                  {slot.timeSlotFormatted}
+                                </p>
+                                <span className="rounded bg-primary/10 px-1.5 py-0.2 text-[9px] font-semibold text-primary">
+                                  Booked
+                                </span>
                               </div>
-                            )}
-                            <p className="font-mono text-[10px] text-muted-foreground/80">
-                              {slot.bookingRef || `#BK-${slot.bookingId}`}
-                            </p>
-                          </div>
-
-                          {/* Fee & Payment Status */}
-                          <div className="md:w-[18%] text-right shrink-0">
-                            <p className="font-mono font-bold text-sm text-foreground">
-                              {money(slot.totalPrice)}
-                            </p>
-                            <div className="mt-0.5">
-                              {slot.isPaymentPending ? (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 dark:text-amber-300">
-                                  <AlertCircle className="size-3" /> Fee Not Paid
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                                  <CheckCircle2 className="size-3" /> Paid in Full
-                                </span>
+                              {slot.note && (
+                                <p className="text-[11px] text-muted-foreground mt-0.5 truncate pl-3.5">
+                                  {slot.note}
+                                </p>
                               )}
                             </div>
-                          </div>
-                        </div>
-                      ) : (
-                        /* FREE / AVAILABLE SLOT */
-                        <div
-                          key={slot.timeSlotFormatted || idx}
-                          className="p-3.5 bg-emerald-500/5 hover:bg-emerald-500/10 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-colors border-l-2 border-emerald-500"
-                        >
-                          {/* Time Slot & Available Badge */}
-                          <div className="md:w-[26%] shrink-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="inline-block size-2 rounded-full bg-emerald-500" />
-                              <p className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                                {slot.timeSlotFormatted}
+
+                            {/* Customer & Company */}
+                            <div className="md:w-[32%] min-w-0 flex items-center gap-2.5">
+                              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
+                                {slot.customerName
+                                  .split(" ")
+                                  .map((p) => p[0])
+                                  .join("")
+                                  .slice(0, 2)
+                                  .toUpperCase() || "GB"}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-bold text-xs text-foreground truncate">{slot.customerName}</p>
+                                {slot.company && (
+                                  <p className="text-[11px] text-muted-foreground truncate">{slot.company}</p>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Contact & Reference */}
+                            <div className="md:w-[24%] text-xs text-muted-foreground space-y-0.5">
+                              {slot.customerEmail && (
+                                <div className="flex items-center gap-1.5 truncate">
+                                  <Mail className="size-3 text-muted-foreground shrink-0" />
+                                  <span className="truncate text-[11px]">{slot.customerEmail}</span>
+                                </div>
+                              )}
+                              {slot.customerPhone && (
+                                <div className="flex items-center gap-1.5">
+                                  <Phone className="size-3 text-muted-foreground shrink-0" />
+                                  <span className="text-[11px]">{slot.customerPhone}</span>
+                                </div>
+                              )}
+                              <p className="font-mono text-[10px] text-muted-foreground/80">
+                                {slot.bookingRef || `#BK-${slot.bookingId}`}
                               </p>
-                              <span className="rounded bg-emerald-500/15 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800 dark:text-emerald-300">
-                                Free
-                              </span>
                             </div>
-                            <p className="text-[11px] text-emerald-600 dark:text-emerald-400/90 mt-0.5 pl-3.5 font-medium">
-                              {slot.durationLabel}
-                            </p>
-                          </div>
 
-                          {/* Status Message */}
-                          <div className="md:w-[32%] min-w-0 flex items-center gap-2.5">
-                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-400">
-                              <CheckCircle2 className="size-4" />
+                            {/* Fee & Payment Status */}
+                            <div className="md:w-[18%] text-right shrink-0">
+                              <p className="font-mono font-bold text-sm text-foreground">
+                                {money(slot.totalPrice)}
+                              </p>
+                              <div className="mt-0.5">
+                                {slot.isPaymentPending ? (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                                    <AlertCircle className="size-3" /> Fee Not Paid
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                    <CheckCircle2 className="size-3" /> Paid in Full
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                            <div className="min-w-0">
-                              <p className="font-bold text-xs text-foreground truncate">Available Slot</p>
-                              <p className="text-[11px] text-muted-foreground truncate">Open for instant reservation</p>
+                          </div>
+                        ) : (
+                          /* FREE / AVAILABLE SLOT */
+                          <div
+                            key={slot.timeSlotFormatted || idx}
+                            className="p-3.5 bg-emerald-500/5 hover:bg-emerald-500/10 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-colors border-l-2 border-emerald-500"
+                          >
+                            {/* Time Slot & Available Badge */}
+                            <div className="md:w-[26%] shrink-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="inline-block size-2 rounded-full bg-emerald-500" />
+                                <p className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                                  {slot.timeSlotFormatted}
+                                </p>
+                                <span className="rounded bg-emerald-500/15 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800 dark:text-emerald-300">
+                                  Free
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-emerald-600 dark:text-emerald-400/90 mt-0.5 pl-3.5 font-medium">
+                                {slot.durationLabel}
+                              </p>
+                            </div>
+
+                            {/* Status Message */}
+                            <div className="md:w-[32%] min-w-0 flex items-center gap-2.5">
+                              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="size-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-bold text-xs text-foreground truncate">Available Slot</p>
+                                <p className="text-[11px] text-muted-foreground truncate">Open for instant reservation</p>
+                              </div>
+                            </div>
+
+                            {/* Rate Info */}
+                            <div className="md:w-[24%] text-xs text-muted-foreground space-y-0.5">
+                              <p className="text-[11px]">Rate: <strong className="text-foreground">{money(hourlyRate)} / hr</strong></p>
+                              <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">Ready to reserve</p>
+                            </div>
+
+                            {/* Action Button */}
+                            <div className="md:w-[18%] text-right shrink-0">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 shadow-2xs"
+                                onClick={() => {
+                                  setSelectedBookingSlot({
+                                    start: formatMinutesToTime(slot.startMinutes),
+                                    end: formatMinutesToTime(slot.endMinutes),
+                                  });
+                                  setCreateBookingOpen(true);
+                                }}
+                              >
+                                <CalendarCheck className="size-3 mr-1" />
+                                Book Slot
+                              </Button>
                             </div>
                           </div>
-
-                          {/* Rate Info */}
-                          <div className="md:w-[24%] text-xs text-muted-foreground space-y-0.5">
-                            <p className="text-[11px]">Rate: <strong className="text-foreground">{money(hourlyRate)} / hr</strong></p>
-                            <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium">Ready to reserve</p>
-                          </div>
-
-                          {/* Action Button */}
-                          <div className="md:w-[18%] text-right shrink-0">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 shadow-2xs"
-                              onClick={() => {
-                                setSelectedBookingSlot({
-                                  start: formatMinutesToTime(slot.startMinutes),
-                                  end: formatMinutesToTime(slot.endMinutes),
-                                });
-                                setCreateBookingOpen(true);
-                              }}
-                            >
-                              <CalendarCheck className="size-3 mr-1" />
-                              Book Slot
-                            </Button>
-                          </div>
-                        </div>
-                      ),
-                    )}
+                        ),
+                      )}
+                    </div>
                   </div>
+                ) : (
+                  /* Compact Vacant Row */
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-700 dark:text-emerald-400">
+                        <CheckCircle2 className="size-5" />
+                      </div>
+                      <div>
+                        <p className="font-bold text-sm text-foreground">
+                          No bookings yet for today (Vacant)
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          This room is open and ready for instant reservation on {formatShortDate(selectedIso)}.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs font-semibold px-3 shadow-xs border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10"
+                        disabled={!isRentable}
+                        onClick={() => setRentNowOpen(true)}
+                      >
+                        <FileText className="size-3.5 mr-1" />
+                        Rent Now
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="h-8 text-xs font-semibold px-3 shadow-xs"
+                        disabled={!isBookable}
+                        onClick={() => {
+                          setSelectedBookingSlot({
+                            start: fromTimeClean,
+                            end: toTimeClean,
+                          });
+                          setCreateBookingOpen(true);
+                        }}
+                      >
+                        <CalendarCheck className="size-3.5 mr-1" />
+                        Book Now
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : matchingSlots.length > 0 ? (
+              /* Active Bookings (For units with no hourly slots, e.g. Day Pass / 24-hr) */
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Clock className="size-4 text-primary" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Active Reservations & Bookings
+                    </h3>
+                  </div>
+                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                    {matchingSlots.length} Booked
+                  </span>
                 </div>
-              ) : (
-                /* Compact Vacant Row */
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-700 dark:text-emerald-400">
-                      <CheckCircle2 className="size-5" />
-                    </div>
-                    <div>
-                      <p className="font-bold text-sm text-foreground">
-                        No bookings yet for today (Vacant)
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        This room is open and ready for instant reservation on {formatShortDate(selectedIso)}.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 text-xs font-semibold px-3 shadow-xs border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10"
-                      onClick={() => setRentNowOpen(true)}
-                    >
-                      <FileText className="size-3.5 mr-1" />
-                      Rent Now
-                    </Button>
-                    <Button
-                      size="sm"
-                      className="h-8 text-xs font-semibold px-3 shadow-xs"
+                <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs divide-y divide-border/60">
+                  {matchingSlots.map((slot, idx) => (
+                    <div
+                      key={slot.id || idx}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => {
-                        setSelectedBookingSlot({
-                          start: fromTimeClean,
-                          end: toTimeClean,
-                        });
-                        setCreateBookingOpen(true);
+                        if (slot.id) {
+                          onOpenChange(false);
+                          navigate(`/bookings/customer-bookings/${slot.id}`);
+                        }
                       }}
+                      className={cn(
+                        "p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-all cursor-pointer group rounded-lg",
+                        slot.isPaymentPending
+                          ? "bg-amber-500/5 hover:bg-amber-500/15 border-l-4 border-amber-500 hover:shadow-xs"
+                          : "hover:bg-muted/50 border-l-4 border-primary hover:shadow-xs",
+                      )}
                     >
-                      <CalendarCheck className="size-3.5 mr-1" />
-                      Book Now
-                    </Button>
-                  </div>
+                      <div className="md:w-[26%] shrink-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="inline-block size-2 rounded-full bg-primary" />
+                          <p className="font-mono text-xs font-bold text-foreground">
+                            {slot.timeSlot || "Full Day"}
+                          </p>
+                          <span className="rounded bg-primary/10 px-1.5 py-0.2 text-[9px] font-semibold text-primary">
+                            Booked
+                          </span>
+                        </div>
+                      </div>
+                      <div className="md:w-[32%] min-w-0 flex items-center gap-2.5">
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
+                          {(slot.customer_name || "CU")
+                            .split(" ")
+                            .map((p) => p[0])
+                            .join("")
+                            .slice(0, 2)
+                            .toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-bold text-xs text-foreground truncate">{slot.customer_name || "Customer"}</p>
+                        </div>
+                      </div>
+                      <div className="md:w-[24%] text-xs text-muted-foreground space-y-0.5">
+                        {slot.customer_email && (
+                          <div className="flex items-center gap-1.5 truncate">
+                            <Mail className="size-3 text-muted-foreground shrink-0" />
+                            <span className="truncate text-[11px]">{slot.customer_email}</span>
+                          </div>
+                        )}
+                        <p className="font-mono text-[10px] text-muted-foreground/80">
+                          {slot.booking_reference}
+                        </p>
+                      </div>
+                      <div className="md:w-[18%] text-right shrink-0">
+                        <p className="font-mono font-bold text-sm text-foreground">
+                          {money(slot.total_price)}
+                        </p>
+                        <div className="mt-0.5">
+                          {slot.isPaymentPending ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                              <AlertCircle className="size-3" /> Fee Not Paid
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              <CheckCircle2 className="size-3" /> Paid
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              )}
-            </div>
+              </div>
+            ) : null}
 
             {/* 2. SPECIFICATIONS & AMENITIES STRIP */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -665,7 +790,9 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                   <div>
                     <span className="text-muted-foreground text-[11px] block">Hourly Rate:</span>
                     <span className="font-bold text-foreground text-xs">
-                      {isMaintenance ? "—" : `${money(hourlyRate)} / hr`}
+                      {isMaintenance || (dbUnit?.pricePerHour ?? unit.pricePerHour) == null
+                        ? "—"
+                        : `${money(dbUnit?.pricePerHour ?? unit.pricePerHour)} / hr`}
                     </span>
                   </div>
                   <div>
@@ -759,9 +886,13 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                 ? "🚫 Unit is under active maintenance. Booking disabled."
                 : isOccupied
                   ? "ℹ️ Unit is occupied under long-term commercial tenancy."
-                  : isBookedOnDate
-                    ? `● ${matchingSlots.length} reservation(s) scheduled for this room on ${selectedIso}.`
-                    : "✓ Unit is open and available for instant booking & rental."}
+                  : isDisabled
+                    ? "🚫 Unit is currently disabled."
+                    : isBookedOnDate
+                      ? `● ${matchingSlots.length} reservation(s) scheduled for this room on ${selectedIso}.`
+                      : !isRentable && !isBookable
+                        ? "ℹ️ Unit is not configured for direct booking or rental."
+                        : "✓ Unit is open and available for instant booking & rental."}
             </p>
             <div className="flex items-center gap-2">
               <Button
@@ -776,7 +907,7 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                 variant="outline"
                 size="sm"
                 className="h-9 px-4 text-xs font-semibold border-amber-500/50 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10"
-                disabled={isMaintenance || isOccupied}
+                disabled={!isRentable}
                 onClick={() => setRentNowOpen(true)}
               >
                 <FileText className="size-3.5 mr-1.5" />
@@ -786,12 +917,16 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                 variant="default"
                 size="sm"
                 className="h-9 px-4 text-xs font-semibold"
-                disabled={isMaintenance || isOccupied}
+                disabled={!isBookable}
                 onClick={() => {
-                  setSelectedBookingSlot({
-                    start: fromTimeClean,
-                    end: toTimeClean,
-                  });
+                  setSelectedBookingSlot(
+                    hasTimeSlots
+                      ? {
+                          start: fromTimeClean,
+                          end: toTimeClean,
+                        }
+                      : null,
+                  );
                   setCreateBookingOpen(true);
                 }}
               >
@@ -817,17 +952,20 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
                 unitId: unit.unitId ?? (unit as any).id,
                 name: unit.name,
                 code: unit.code,
-                pricePerHour: hourlyRate,
-                pricePerDay: dbUnit?.pricePerDay ?? unit.pricePerDay,
-                availableFromTime: fromTimeClean,
-                availableToTime: toTimeClean,
-                isDayPass: Boolean(dbUnit?.isDayPass ?? (unit as any).isDayPass ?? unit.code === "23-000"),
+                pricePerHour: dbUnit?.pricePerHour ?? unit.pricePerHour ?? null,
+                pricePerDay: (dbUnit?.pricePerDay ?? unit.pricePerDay) != null ? (dbUnit?.pricePerDay ?? unit.pricePerDay) : 0,
+                pricePerMonth: (dbUnit?.pricePerMonth ?? unit.pricePerMonth) != null ? (dbUnit?.pricePerMonth ?? unit.pricePerMonth) : 0,
+                bookable: isBookable,
+                rentable: isRentable,
+                availableFromTime: rawFromTime || undefined,
+                availableToTime: rawToTime || undefined,
+                isDayPass: isDayPassUnit,
               }
             : null
         }
         initialDate={planDate}
-        initialStartTime={selectedBookingSlot?.start || fromTimeClean}
-        initialEndTime={selectedBookingSlot?.end || toTimeClean}
+        initialStartTime={selectedBookingSlot?.start || (rawFromTime ? fromTimeClean : undefined)}
+        initialEndTime={selectedBookingSlot?.end || (rawToTime ? toTimeClean : undefined)}
         onSuccess={() => {
           setRefreshKey((k) => k + 1);
           onSuccess?.();
@@ -838,7 +976,17 @@ export function RoomAvailabilityDrawer({ open, onOpenChange, unit, planDate, onS
       <CustomerRentFormDialog
         open={rentNowOpen}
         onOpenChange={setRentNowOpen}
-        unit={unit}
+        unit={
+          unit
+            ? {
+                ...unit,
+                bookable: isBookable,
+                rentable: isRentable,
+                pricePerMonth: (dbUnit?.pricePerMonth ?? unit.pricePerMonth) != null ? (dbUnit?.pricePerMonth ?? unit.pricePerMonth) : null,
+                pricePerDay: (dbUnit?.pricePerDay ?? unit.pricePerDay) != null ? (dbUnit?.pricePerDay ?? unit.pricePerDay) : null,
+              }
+            : null
+        }
         initialDate={selectedIso}
         onSuccess={() => {
           setRefreshKey((k) => k + 1);

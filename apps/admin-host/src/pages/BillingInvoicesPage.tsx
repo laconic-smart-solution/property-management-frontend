@@ -66,6 +66,7 @@ import {
 import { PageHeader } from "@/components/shell/PageHeader";
 import { TaxInvoicePayDialog } from "@/pages/billing/TaxInvoicePayDialog";
 import { TaxInvoiceTransactionsDialog } from "@/pages/billing/TaxInvoiceTransactionsDialog";
+import { InvoicePrefixManagerDialog } from "@/pages/billing/InvoicePrefixManagerDialog";
 import { ContractDetailDialog } from "@repo/contract-agreement";
 
 function statusBadgeClass(status: string | null | undefined) {
@@ -220,6 +221,7 @@ export function BillingInvoicesPage() {
   >("all");
   const [deleteAutoOpen, setDeleteAutoOpen] = useState(false);
   const [deleteAutoPending, setDeleteAutoPending] = useState(false);
+  const [prefixManagerOpen, setPrefixManagerOpen] = useState(false);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -840,6 +842,16 @@ export function BillingInvoicesPage() {
               type="button"
               size="sm"
               variant="outline"
+              className="gap-1.5"
+              onClick={() => setPrefixManagerOpen(true)}
+            >
+              <FileText className="size-3.5" aria-hidden />
+              Add invoice detail prefixes
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
               className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10"
               onClick={() => setDeleteAutoOpen(true)}
             >
@@ -862,7 +874,28 @@ export function BillingInvoicesPage() {
         }
       />
       <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          <button
+            type="button"
+            className={cn(
+              invoiceSummaryCardCls(
+                statusFilter === "all" && !dueQuickFilter,
+              ),
+              "border-slate-200 bg-slate-50/50",
+            )}
+            onClick={() => {
+              setDueQuickFilter(null);
+              setStatusFilter("all");
+            }}
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-slate-500" />
+              <p className="text-xs font-medium text-slate-700">Total invoices</p>
+            </div>
+            <p className="mt-1 text-2xl font-semibold text-slate-900">
+              {summary?.totalInvoices ?? 0}
+            </p>
+          </button>
           <button
             type="button"
             className={cn(
@@ -1263,6 +1296,11 @@ export function BillingInvoicesPage() {
           contractId={selectedContractId}
         />
       ) : null}
+
+      <InvoicePrefixManagerDialog
+        open={prefixManagerOpen}
+        onOpenChange={setPrefixManagerOpen}
+      />
     </div>
   );
 }

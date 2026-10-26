@@ -114,11 +114,11 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
       const primary = blocks[0];
       const structural = primary ? isStructuralBlock(primary) : true;
       const room = roomByKeyRef.current.get(key);
-      const isFacility = Boolean(room?.isFacility || (room && !room.bookable && !room.rentable));
+      const isFacility = Boolean(room?.isFacility);
       const status = isFacility ? "DISABLED" : (room?.status ?? "AVAILABLE");
       const sc = AVAILABILITY_PLAN_STYLES[status] ?? AVAILABILITY_PLAN_STYLES.AVAILABLE;
       const height = structural ? 0.14 : isFacility ? 0.25 : 0.85;
-      const pickableUnit = Boolean(room && !isFacility && (room.bookable || room.rentable));
+      const pickableUnit = Boolean(room && !isFacility);
 
       for (const b of blocks) {
         const w = Math.max(0.05, b.width_m);
@@ -230,7 +230,7 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
       const key = hits[0]?.object.userData?.roomKey as string | undefined;
       if (!key) return null;
       const room = roomByKeyRef.current.get(key) ?? null;
-      if (room && (room.isFacility || (!room.bookable && !room.rentable))) return null;
+      if (room && room.isFacility) return null;
       return room;
     };
 
@@ -266,7 +266,7 @@ export function FloorPlanIsoCanvas({ layout, rooms, selectedKey, onSelect, class
       drag.moved = false;
       if (wasDrag || event.button !== 0) return;
       const room = hitRoom(event);
-      if (room && !room.isFacility && (room.bookable || room.rentable)) {
+      if (room && !room.isFacility) {
         onSelectRef.current(room);
       }
     };

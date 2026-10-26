@@ -1,12 +1,14 @@
 import { Button, cn } from "@repo/ui";
 import { Clock, Building2, Trash2, RotateCcw, Sparkles, Users, Tag, AlertTriangle } from "lucide-react";
-import { resolveUnitCapacity, resolveUnitHourlyRate, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
+import { resolveUnitCapacity, resolveUnitHourlyRate, resolveUnitPricePerDay, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
 import {
   findSlotConflict,
   getUnitBookedSlotsForDate,
   type ExistingBookingSlot,
 } from "../lib/booking-availability.utils";
 import { CustomTimePicker } from "./CustomTimePicker";
+import { DEFAULT_DAY_PASS_PACKAGES } from "../shared/api/day-pass-api";
+import type { DayPassPackageDto } from "@repo/property-management/src/shared/types/prty-api.types";
 
 export interface UnitScheduleListProps {
   units: SelectedUnitItem[];
@@ -14,6 +16,7 @@ export interface UnitScheduleListProps {
   existingSlots?: ExistingBookingSlot[];
   defaultStartTime?: string;
   defaultEndTime?: string;
+  dayPassPackages?: DayPassPackageDto[];
   onChange: (updatedUnits: SelectedUnitItem[]) => void;
   disabled?: boolean;
   title?: string;
@@ -42,6 +45,7 @@ export function UnitScheduleList({
   existingSlots = [],
   defaultStartTime = "09:00",
   defaultEndTime = "17:00",
+  dayPassPackages,
   onChange,
   disabled = false,
   title = "Units & Individual Time Slots",
@@ -50,6 +54,12 @@ export function UnitScheduleList({
   if (units.length === 0) {
     return null;
   }
+
+  const packages = dayPassPackages && dayPassPackages.length > 0
+    ? dayPassPackages
+    : DEFAULT_DAY_PASS_PACKAGES;
+
+  const isAllDayPass = units.every((u) => Boolean(u.isDayPass || u.code === "23-000"));
 
   const handleUpdateTime = (id: number, field: "startTime" | "endTime", value: string) => {
     onChange(
@@ -104,18 +114,20 @@ export function UnitScheduleList({
           </span>
         </div>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={disabled}
-          onClick={handleApplyBaseToAll}
-          className="h-6 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1"
-          title={`Set all units on this schedule to ${defaultStartTime} – ${defaultEndTime}`}
-        >
-          <Sparkles className="h-3 w-3 text-amber-500" />
-          <span>Apply {defaultStartTime} – {defaultEndTime} to all</span>
-        </Button>
+        {!isAllDayPass && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={handleApplyBaseToAll}
+            className="h-6 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1"
+            title={`Set all units on this schedule to ${defaultStartTime} – ${defaultEndTime}`}
+          >
+            <Sparkles className="h-3 w-3 text-amber-500" />
+            <span>Apply {defaultStartTime} – {defaultEndTime} to all</span>
+          </Button>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -180,7 +192,7 @@ export function UnitScheduleList({
                     ) : (
                       <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold font-mono px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                         <Tag className="h-3 w-3" />
-                        <span>THB {hourly.toLocaleString()}/hr</span>
+                        <span>THB {resolveUnitPricePerDay(unit).toLocaleString()}/day</span>
                       </span>
                     )}
                     {isCustom && !conflict && (
@@ -201,76 +213,137 @@ export function UnitScheduleList({
                 </div>
               </div>
 
-              {/* Right: Individual Time Slot Controls */}
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <div
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-lg p-1 transition-colors",
-                    conflict
-                      ? "bg-destructive/10"
-                      : "bg-muted/30"
-                  )}
-                >
-                  <CustomTimePicker
-                    value={uStart}
-                    disabled={disabled}
-                    bookedIntervals={scheduleDate ? getUnitBookedSlotsForDate(unit.id, scheduleDate, existingSlots) : []}
-                    onChange={(val) => handleUpdateTime(unit.id, "startTime", val)}
-                    isEndTime={false}
-                    maxTime={uEnd}
-                    ariaLabel={`Start time for ${unit.name}`}
-                  />
-                  <span className="text-xs text-muted-foreground font-semibold px-0.5">→</span>
-                  <CustomTimePicker
-                    value={uEnd}
-                    disabled={disabled}
-                    bookedIntervals={scheduleDate ? getUnitBookedSlotsForDate(unit.id, scheduleDate, existingSlots) : []}
-                    onChange={(val) => handleUpdateTime(unit.id, "endTime", val)}
-                    isEndTime={true}
-                    minTime={uStart}
-                    ariaLabel={`End time for ${unit.name}`}
-                  />
-                </div>
+              {/* Right: Individual Time Slot or Package Controls */}
+              {isDayPassUnit ? (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2.5 py-1 shadow-2xs">
+                    <Sparkles className="size-3.5 text-purple-600 dark:text-purple-400" />
+                    <span className="text-xs font-semibold text-purple-900 dark:text-purple-200 whitespace-nowrap">
+                      Package:
+                    </span>
+                    <select
+                      value={
+                        unit.dayPassPackageId ??
+                        packages.find((p) => p.price === unit.dayPassPackagePrice)?.id ??
+                        packages[0]?.id ??
+                        1
+                      }
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const pkgId = Number(e.target.value);
+                        const selectedPkg = packages.find((p) => p.id === pkgId);
+                        if (!selectedPkg) return;
+                        onChange(
+                          units.map((u) => {
+                            if (u.id === unit.id) {
+                              return {
+                                ...u,
+                                isDayPass: true,
+                                dayPassPackageId: selectedPkg.id,
+                                dayPassPackageName: selectedPkg.packageName,
+                                dayPassPackagePrice: selectedPkg.price,
+                                startTime: selectedPkg.startTime,
+                                endTime: selectedPkg.endTime,
+                              };
+                            }
+                            return u;
+                          })
+                        );
+                      }}
+                      className="h-8 rounded-md border border-purple-500/40 bg-background px-2.5 text-xs font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-purple-500 shadow-2xs cursor-pointer"
+                    >
+                      {packages.map((pkg) => (
+                        <option key={pkg.id} value={pkg.id}>
+                          {pkg.packageName} ({pkg.startTime} – {pkg.endTime}) · ฿{pkg.price.toLocaleString()}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                {duration && (
-                  <span
-                    className={cn(
-                      "text-[10px] font-medium font-mono px-2 py-1 rounded border",
-                      duration === "Invalid"
-                        ? "bg-rose-500/10 text-rose-600 border-rose-500/30 font-bold"
-                        : "bg-muted/60 text-muted-foreground border-border"
-                    )}
-                  >
-                    {duration}
-                  </span>
-                )}
-
-                {isCustom && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
                     disabled={disabled}
-                    onClick={() => handleResetUnitTime(unit.id)}
-                    className="size-7 text-muted-foreground hover:text-foreground"
-                    title={`Reset time to day default (${defaultStartTime} – ${defaultEndTime})`}
+                    onClick={() => handleRemoveUnit(unit.id)}
+                    className="size-7 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10"
+                    title="Remove this unit"
                   >
-                    <RotateCcw className="size-3" />
+                    <Trash2 className="size-3" />
                   </Button>
-                )}
+                </div>
+              ) : (
+                /* Right: Individual Time Slot Controls for standard hourly units */
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-lg p-1 transition-colors",
+                      conflict
+                        ? "bg-destructive/10"
+                        : "bg-muted/30"
+                    )}
+                  >
+                    <CustomTimePicker
+                      value={uStart}
+                      disabled={disabled}
+                      bookedIntervals={scheduleDate ? getUnitBookedSlotsForDate(unit.id, scheduleDate, existingSlots) : []}
+                      onChange={(val) => handleUpdateTime(unit.id, "startTime", val)}
+                      isEndTime={false}
+                      maxTime={uEnd}
+                      ariaLabel={`Start time for ${unit.name}`}
+                    />
+                    <span className="text-xs text-muted-foreground font-semibold px-0.5">→</span>
+                    <CustomTimePicker
+                      value={uEnd}
+                      disabled={disabled}
+                      bookedIntervals={scheduleDate ? getUnitBookedSlotsForDate(unit.id, scheduleDate, existingSlots) : []}
+                      onChange={(val) => handleUpdateTime(unit.id, "endTime", val)}
+                      isEndTime={true}
+                      minTime={uStart}
+                      ariaLabel={`End time for ${unit.name}`}
+                    />
+                  </div>
 
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  disabled={disabled}
-                  onClick={() => handleRemoveUnit(unit.id)}
-                  className="size-7 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10"
-                  title="Remove this unit"
-                >
-                  <Trash2 className="size-3" />
-                </Button>
-              </div>
+                  {duration && (
+                    <span
+                      className={cn(
+                        "text-[10px] font-medium font-mono px-2 py-1 rounded border",
+                        duration === "Invalid"
+                          ? "bg-rose-500/10 text-rose-600 border-rose-500/30 font-bold"
+                          : "bg-muted/60 text-muted-foreground border-border"
+                      )}
+                    >
+                      {duration}
+                    </span>
+                  )}
+
+                  {isCustom && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      disabled={disabled}
+                      onClick={() => handleResetUnitTime(unit.id)}
+                      className="size-7 text-muted-foreground hover:text-foreground"
+                      title={`Reset time to day default (${defaultStartTime} – ${defaultEndTime})`}
+                    >
+                      <RotateCcw className="size-3" />
+                    </Button>
+                  )}
+
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={disabled}
+                    onClick={() => handleRemoveUnit(unit.id)}
+                    className="size-7 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10"
+                    title="Remove this unit"
+                  >
+                    <Trash2 className="size-3" />
+                  </Button>
+                </div>
+              )}
             </div>
           );
         })}
