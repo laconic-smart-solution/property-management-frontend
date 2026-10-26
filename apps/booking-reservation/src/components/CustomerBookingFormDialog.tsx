@@ -485,17 +485,20 @@ export function CustomerBookingFormDialog({
     vatAmount: 42,
     grandTotal: 642,
     remarks: {
-      withholdingTaxNoteTh: "หักภาษี ณ ที่จ่าย 3% ตามมาตรา 3 เตรส",
-      withholdingTaxNoteEn: "Withholding tax 3% per Section 3 Trez",
-      paymentInstructionTh: "ชำระภายใน 15 วันนับจากวันที่ใบกำกับภาษี",
-      bankAccountDetails: "Bangkok Bank: 170-2-98421-9 (ZenicHub Co., Ltd.)",
+      withholdingTaxNoteTh:
+        "หมายเหตุ : บริษัทได้รับการยกเว้นหักภาษี ณ ที่จ่าย 3% ตามเลขที่บัตรส่งเสริม 68-0755-2-00-5-0",
+      withholdingTaxNoteEn:
+        "Remark : Please do not withhold Tax 3% - Tax exemption by BOI No. 68-0755-2-00-5-0",
+      paymentInstructionTh: "กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ",
+      bankAccountDetails:
+        "บัญชีออมทรัพย์ ธ.กสิกรไทย สาขาถนนรัชดาภิเษก(สุขุมวิท-พระราม4) เลขที่บัญชี 212-8-05026-7",
     },
     signatures: {
-      customerDate: formatToDmyDate(new Date()),
+      customerDate: "",
       accountantDate: formatToDmyDate(new Date()),
       approvedByDate: formatToDmyDate(new Date()),
     },
-    templateRevision: "Rev. 2026.1",
+    templateRevision: "",
   }));
   const [submitting, setSubmitting] = useState(false);
   const [unitRatePerSlot, setUnitRatePerSlot] = useState<number>(600);
@@ -1518,27 +1521,87 @@ export function CustomerBookingFormDialog({
       <html>
         <head>
           <title>Tax Invoice - ${invoiceData.document.taxInvoiceNumber}</title>
-          <style>
-            @page { size: A4 portrait; margin: 10mm; }
-            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 0; background: #fff; color: #000; }
-            * {
-              box-sizing: border-box;
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-              color-adjust: exact !important;
-            }
-            #tax-invoice-paper-preview {
-              width: 100% !important;
-              max-width: 100% !important;
-              border: none !important;
-              box-shadow: none !important;
-              margin: 0 !important;
-              padding: 0 !important;
-            }
-          </style>
-          ${Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
-            .map((s) => s.outerHTML)
-            .join("\n")}
+        ${Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+          .map((s) => s.outerHTML)
+          .join("\n")}
+        <style>
+          @page { size: A4 portrait; margin: 6mm 8mm; }
+          html, body {
+            width: 100% !important;
+            height: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+            color: #000 !important;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          }
+          * {
+            box-sizing: border-box !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+          }
+          #tax-invoice-paper-preview, .invoice-paper-sheet {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-height: 255mm !important;
+            border: none !important;
+            box-shadow: none !important;
+            margin: 0 auto !important;
+            padding: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            box-sizing: border-box !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+          }
+          .invoice-seller-header, .invoice-meta-header {
+            flex-shrink: 0 !important;
+          }
+          .invoice-table-section {
+            display: flex !important;
+            flex-direction: column !important;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+          }
+          .invoice-items-table {
+            flex: 1 1 auto !important;
+            height: 100% !important;
+            min-height: 0 !important;
+            width: 100% !important;
+            border-collapse: collapse !important;
+          }
+          .invoice-items-table thead {
+            display: table-header-group !important;
+          }
+          .invoice-items-table tbody {
+            display: table-row-group !important;
+            height: 100% !important;
+          }
+          .invoice-items-table tbody tr {
+            height: 100% !important;
+          }
+          .invoice-items-table tbody td {
+            vertical-align: top !important;
+          }
+          .invoice-items-table tbody td > div {
+            min-height: 0 !important;
+            height: 100% !important;
+          }
+          .invoice-totals-table, .invoice-footer-table, .invoice-footer-section {
+            flex-shrink: 0 !important;
+            width: 100% !important;
+          }
+          .invoice-signatures-grid-3 {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+          }
+          .invoice-signatures-grid-4 {
+            display: grid !important;
+            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+          }
+        </style>
         </head>
         <body>
           <div style="padding: 10px;">

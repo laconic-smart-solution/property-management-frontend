@@ -1,7 +1,7 @@
 /** Lily tax invoice vs combined invoice+receipt document (fixed titles per flow). */
 export type TaxInvoiceDocumentKind = "invoice" | "receipt";
 
-export const TAX_INVOICE_ONLY_TITLE_EN = "ORIGINAL INVOICE & RECEIPT";
+export const TAX_INVOICE_ONLY_TITLE_EN = "ORIGINAL INVOICE";
 
 export const TAX_INVOICE_RECEIPT_TITLE_EN = "ORIGINAL TAX INVOICE & RECEIPT";
 

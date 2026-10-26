@@ -341,7 +341,7 @@ export function CustomerRentFormDialog({
       bankAccountDetails: "Bank name, branch, account name, account number (replace with your registered details)",
     },
     signatures: {
-      customerDate: formatToDmyDate(defaultStartDate),
+      customerDate: "",
       accountantDate: formatToDmyDate(defaultStartDate),
       approvedByDate: formatToDmyDate(defaultStartDate),
     },
@@ -389,7 +389,7 @@ export function CustomerRentFormDialog({
       },
       signatures: {
         ...prev.signatures,
-        customerDate: formattedDmy,
+        customerDate: "",
         accountantDate: formattedDmy,
         approvedByDate: formattedDmy,
       },

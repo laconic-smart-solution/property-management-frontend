@@ -35,15 +35,26 @@ export function mergeOrganizationSellerProfile<
       ? orgTaxDigits
       : (values.seller.taxId ?? "").trim();
 
+  const formatOrgCompanyName = (rawName: string | null | undefined): string => {
+    const name = (rawName ?? "").trim();
+    if (!name) return "";
+    if (/\((?:head office|สำนักงานใหญ่)\)$/i.test(name)) {
+      return name;
+    }
+    return `${name} (Head Office)`;
+  };
+
   return {
     ...values,
     seller: {
       ...values.seller,
-      companyName: preferOrg(org.name, values.seller.companyName),
+      companyName: preferOrg(formatOrgCompanyName(org.name), values.seller.companyName),
       taxId,
       address: preferOrg(org.registeredAddress, values.seller.address),
       phone: preferOrg(org.contactPhone, values.seller.phone),
       email: preferOrg(org.contactEmail, values.seller.email),
+      logoUrl: preferOrg(org.logoUrl, values.seller.logoUrl),
+      stampImageUrl: preferOrg(org.stampImageUrl, values.seller.stampImageUrl),
     },
   };
 }
