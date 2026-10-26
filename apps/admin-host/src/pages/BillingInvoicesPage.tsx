@@ -846,6 +846,12 @@ export function BillingInvoicesPage() {
               <Trash2 className="size-3.5" aria-hidden />
               Delete AUTO invoices
             </Button>
+            <Button size="sm" variant="outline" className="gap-1.5" asChild>
+              <Link to="/billing/memos">
+                <FileText className="size-3.5" aria-hidden />
+                Credit / debit notes
+              </Link>
+            </Button>
             <Button size="sm" className="gap-1.5" asChild>
               <Link to="/billing/tax-invoice/new">
                 <Plus className="size-3.5" aria-hidden />
