@@ -24,6 +24,11 @@ import {
   getReceiptByInvoiceId,
   receiptDetailNumericId,
 } from "@/shared/api/lily-receipt-api";
+import {
+  formatThb,
+  listMemosByInvoice,
+  type MemoListItem,
+} from "@/shared/api/lily-memo-api";
 import { PaymentProofImage } from "@/pages/billing/PaymentProofImage";
 import { TaxInvoicePayDialog } from "@/pages/billing/TaxInvoicePayDialog";
 import { ContractDetailDialog } from "@repo/contract-agreement";
@@ -632,6 +637,7 @@ export function TaxInvoiceDetailPage() {
   const [statusSaving, setStatusSaving] = useState(false);
   const [pdfDownloading, setPdfDownloading] = useState(false);
   const [receiptId, setReceiptId] = useState<number | null>(null);
+  const [linkedMemos, setLinkedMemos] = useState<MemoListItem[]>([]);
   const [selectedContractId, setSelectedContractId] = useState<number | null>(
     null,
   );
@@ -657,6 +663,24 @@ export function TaxInvoiceDetailPage() {
       setTransactions([]);
     }
   }, [invoiceId]);
+
+  useEffect(() => {
+    if (!validId) {
+      setLinkedMemos([]);
+      return;
+    }
+    let cancelled = false;
+    void listMemosByInvoice(invoiceId)
+      .then((rows) => {
+        if (!cancelled) setLinkedMemos(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setLinkedMemos([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [validId, invoiceId]);
 
   useEffect(() => {
     if (!validId) {
@@ -918,6 +942,20 @@ export function TaxInvoiceDetailPage() {
                 )}
               </Button>
             ) : null}
+            {isPaidInvoice && receiptId != null && receiptId > 0 ? (
+              <>
+                <Button asChild variant="outline" className="shrink-0">
+                  <Link to={`/billing/memos/new?taxInvoiceId=${detail.id}&type=CREDIT`}>
+                    Credit note
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="shrink-0">
+                  <Link to={`/billing/memos/new?taxInvoiceId=${detail.id}&type=DEBIT`}>
+                    Debit note
+                  </Link>
+                </Button>
+              </>
+            ) : null}
           </>
         }
       />
@@ -1049,6 +1087,17 @@ export function TaxInvoiceDetailPage() {
               value={String(detail.grandTotal ?? "—")}
               mono
             />
+            {detail.appliedCreditAmount != null &&
+            Number(detail.appliedCreditAmount) > 0 ? (
+              <MetaBlock
+                label="Credit notes applied (THB)"
+                value={Number(detail.appliedCreditAmount).toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+                mono
+              />
+            ) : null}
             {detail.totalPaid != null ? (
               <MetaBlock
                 label="Total paid (THB)"
@@ -1328,12 +1377,37 @@ export function TaxInvoiceDetailPage() {
         </DialogContent>
       </Dialog>
 
+      {linkedMemos.length > 0 ? (
+        <div className="rounded-xl border p-4">
+          <h2 className="mb-2 text-sm font-medium">Credit / debit notes</h2>
+          <ul className="space-y-1 text-sm">
+            {linkedMemos.map((memo) => (
+              <li key={memo.id}>
+                <Link className="hover:underline" to={`/billing/memos/${memo.id}`}>
+                  {memo.memoNumber || `Draft #${memo.id}`}
+                </Link>
+                {" · "}
+                {memo.memoType === "CREDIT" ? "Credit" : "Debit"}
+                {" · "}
+                {memo.status}
+                {" · "}
+                <span className="font-mono">{formatThb(memo.grandTotal)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       <TaxInvoicePayDialog
         open={payDialogOpen}
         onOpenChange={setPayDialogOpen}
         invoiceId={detail.id}
         invoiceNumber={detail.document?.taxInvoiceNumber}
-        defaultAmount={detail.grandTotal}
+        defaultAmount={
+          detail.remainingAmount != null && Number(detail.remainingAmount) > 0
+            ? detail.remainingAmount
+            : detail.grandTotal
+        }
         invoiceStatus={detail.status}
         customerName={detail.customer?.name}
         onSuccess={async () => {
