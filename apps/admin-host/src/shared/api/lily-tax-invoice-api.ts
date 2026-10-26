@@ -103,6 +103,7 @@ export type TaxInvoiceDetail = {
   status: string | null;
   paymentStatus?: TaxInvoicePaymentStatus | string | null;
   totalPaid?: number | null;
+  appliedCreditAmount?: number | null;
   remainingAmount?: number | null;
   billingDate?: string | null;
   organizationId: number | null;
