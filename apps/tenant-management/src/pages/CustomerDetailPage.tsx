@@ -24,6 +24,7 @@ import {
   type RentalContractDto,
 } from "@repo/rental-contract";
 import { CustomerInvoicesTabPanel } from "@tenant-management/features/customer/components/CustomerInvoicesTabPanel";
+import { CustomerBookingsTabPanel } from "@tenant-management/features/customer/components/CustomerBookingsTabPanel";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmAlertDialog } from "@tenant-management/components/ConfirmAlertDialog";
 import type { Column } from "@tenant-management/components/DataTable";
@@ -723,6 +724,9 @@ export function CustomerDetailPage() {
           <TabsTrigger value="documents" className={tabsTriggerCls}>
             Documents
           </TabsTrigger>
+          <TabsTrigger value="bookings" className={tabsTriggerCls}>
+            Bookings
+          </TabsTrigger>
           <TabsTrigger value="service-agreements" className={tabsTriggerCls}>
             Service Agreements
           </TabsTrigger>
@@ -854,6 +858,10 @@ export function CustomerDetailPage() {
               />
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="bookings" className="mt-6 focus-visible:ring-0">
+          <CustomerBookingsTabPanel customerUserId={lilyUserIdForActions} customerName={title} />
         </TabsContent>
 
         <TabsContent value="service-agreements" className="mt-6 focus-visible:ring-0">

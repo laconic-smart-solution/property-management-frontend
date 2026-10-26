@@ -23,6 +23,7 @@ import type {
   RentalContractDuplicateBody,
   RentalContractDto,
   RentalContractPageRequest,
+  RentalContractRepaymentScheduleDto,
   RentalContractUpdateAdditionalFormBody,
   RentalContractUpdateBody,
 } from "../types";
@@ -323,6 +324,27 @@ export function createRentalContractApis(options: CreateRentalContractApisOption
         throw new Error(res.data.message || "Image upload did not return a file URL");
       }
       return normalizeLilyImageFileUrl(raw);
+    },
+
+    async getContractRepaymentSchedules(id: number): Promise<RentalContractRepaymentScheduleDto[]> {
+      const res = await client.get<LilyFrmEnvelope<RentalContractRepaymentScheduleDto[]>>(
+        `/rental-contracts/${id}/repayment-schedules`,
+      );
+      return unwrapLilyFrmData(res.data);
+    },
+
+    async markCustomerSigned(id: number): Promise<RentalContractDto> {
+      const res = await client.post<LilyFrmEnvelope<RentalContractDto>>(
+        `/rental-contracts/${id}/customer-signed`,
+      );
+      return normalizeRentalContractDto(unwrapLilyFrmData(res.data));
+    },
+
+    async generateRepaymentSchedule(id: number): Promise<RentalContractDto> {
+      const res = await client.post<LilyFrmEnvelope<RentalContractDto>>(
+        `/rental-contracts/${id}/generate-repayment-schedule`,
+      );
+      return normalizeRentalContractDto(unwrapLilyFrmData(res.data));
     },
   };
 }

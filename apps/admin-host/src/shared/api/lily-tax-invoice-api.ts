@@ -57,7 +57,8 @@ export type TaxInvoiceListPageableBody = {
       | "SERVICE_OFFER"
       | "SERVICE_CONTRACT"
       | "RENTAL_CONTRACT"
-      | "MAINTENANCE_TICKET";
+      | "MAINTENANCE_TICKET"
+      | "SMALL_SERVICE";
     entityId?: number;
     status?: string;
     taxInvoiceNumber?: string;
@@ -102,6 +103,7 @@ export type TaxInvoiceDetail = {
   status: string | null;
   paymentStatus?: TaxInvoicePaymentStatus | string | null;
   totalPaid?: number | null;
+  appliedCreditAmount?: number | null;
   remainingAmount?: number | null;
   billingDate?: string | null;
   organizationId: number | null;

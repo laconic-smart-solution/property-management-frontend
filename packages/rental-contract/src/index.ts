@@ -84,6 +84,8 @@ export type {
   RentalContractFilter,
   RentalContractMaintenanceRequestFeeDto,
   RentalContractPageRequest,
+  RentalContractRepaymentScheduleDto,
+  RentalContractRepaymentScheduleStatus,
   RentalContractUpdateAdditionalFormBody,
   RentalContractUpdateBody,
 } from "./types";

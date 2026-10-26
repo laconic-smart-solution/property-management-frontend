@@ -54,5 +54,7 @@ export function normalizeRentalContractDto(raw: RentalContractDtoRaw): RentalCon
     securityDepositThb,
     contractTermMonths,
     holdingDepositAgreementId,
+    customerSigned: Boolean(raw.customerSigned ?? raw.customer_signed),
+    repaymentSchedule: (raw.repaymentSchedule ?? raw.repayment_schedule ?? []) as RentalContractDto["repaymentSchedule"],
   };
 }

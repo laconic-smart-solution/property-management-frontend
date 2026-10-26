@@ -66,6 +66,7 @@ import {
 import { PageHeader } from "@/components/shell/PageHeader";
 import { TaxInvoicePayDialog } from "@/pages/billing/TaxInvoicePayDialog";
 import { TaxInvoiceTransactionsDialog } from "@/pages/billing/TaxInvoiceTransactionsDialog";
+import { InvoicePrefixManagerDialog } from "@/pages/billing/InvoicePrefixManagerDialog";
 import { ContractDetailDialog } from "@repo/contract-agreement";
 
 function statusBadgeClass(status: string | null | undefined) {
@@ -220,6 +221,7 @@ export function BillingInvoicesPage() {
   >("all");
   const [deleteAutoOpen, setDeleteAutoOpen] = useState(false);
   const [deleteAutoPending, setDeleteAutoPending] = useState(false);
+  const [prefixManagerOpen, setPrefixManagerOpen] = useState(false);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -840,11 +842,27 @@ export function BillingInvoicesPage() {
               type="button"
               size="sm"
               variant="outline"
+              className="gap-1.5"
+              onClick={() => setPrefixManagerOpen(true)}
+            >
+              <FileText className="size-3.5" aria-hidden />
+              Add invoice detail prefixes
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
               className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10"
               onClick={() => setDeleteAutoOpen(true)}
             >
               <Trash2 className="size-3.5" aria-hidden />
               Delete AUTO invoices
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5" asChild>
+              <Link to="/billing/memos">
+                <FileText className="size-3.5" aria-hidden />
+                Credit / debit notes
+              </Link>
             </Button>
             <Button size="sm" className="gap-1.5" asChild>
               <Link to="/billing/tax-invoice/new">
@@ -856,7 +874,28 @@ export function BillingInvoicesPage() {
         }
       />
       <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          <button
+            type="button"
+            className={cn(
+              invoiceSummaryCardCls(
+                statusFilter === "all" && !dueQuickFilter,
+              ),
+              "border-slate-200 bg-slate-50/50",
+            )}
+            onClick={() => {
+              setDueQuickFilter(null);
+              setStatusFilter("all");
+            }}
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-slate-500" />
+              <p className="text-xs font-medium text-slate-700">Total invoices</p>
+            </div>
+            <p className="mt-1 text-2xl font-semibold text-slate-900">
+              {summary?.totalInvoices ?? 0}
+            </p>
+          </button>
           <button
             type="button"
             className={cn(
@@ -952,22 +991,20 @@ export function BillingInvoicesPage() {
           </Link>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex w-full max-w-[720px] min-w-[320px] flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-stone-50/50 p-3.5 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-0">
           <Input
-            className="h-9 min-w-[220px] flex-1"
+            className="h-9 min-w-[220px] flex-1 bg-white"
             placeholder="Search invoice # or customer..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Search by tax invoice number or customer name"
           />
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm text-muted-foreground whitespace-nowrap">
-              Due:
-            </span>
-            <Input
+          <div className="flex items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1 shadow-sm">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Due:</span>
+            <input
               type="date"
-              className="h-9 w-[150px]"
+              className="h-7 w-[130px] border-0 bg-transparent text-xs text-stone-800 focus:outline-none"
               value={dueDateFrom}
               onChange={(e) => {
                 setDueQuickFilter(null);
@@ -975,10 +1012,10 @@ export function BillingInvoicesPage() {
               }}
               aria-label="Due date from"
             />
-            <span className="text-sm text-muted-foreground">–</span>
-            <Input
+            <span className="text-xs text-stone-400">–</span>
+            <input
               type="date"
-              className="h-9 w-[150px]"
+              className="h-7 w-[130px] border-0 bg-transparent text-xs text-stone-800 focus:outline-none"
               value={dueDateTo}
               onChange={(e) => {
                 setDueQuickFilter(null);
@@ -987,71 +1024,75 @@ export function BillingInvoicesPage() {
               aria-label="Due date to"
             />
             {dueDateFrom || dueDateTo ? (
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="sm"
-                className="h-9 px-2"
+                className="ml-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-800"
                 onClick={() => {
                   setDueDateFrom("");
                   setDueDateTo("");
                 }}
               >
                 Clear
-              </Button>
+              </button>
             ) : null}
           </div>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">Source:</span>
-          <select
-            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
-            value={sourceFilter}
-            onChange={(e) => {
-              setDueQuickFilter(null);
-              setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType);
-            }}
-            aria-label="Filter by invoice source"
-          >
-            <option value="all">All sources</option>
-            {TAX_INVOICE_ENTITY_FORM_OPTIONS.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <span className="ml-3 text-sm text-muted-foreground">Status:</span>
-          <select
-            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
-            value={statusFilter}
-            onChange={(e) => {
-              setDueQuickFilter(null);
-              setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue);
-            }}
-            aria-label="Filter by invoice status"
-          >
-            <option value="all">All statuses</option>
-            {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-          <span className="ml-3 text-sm text-muted-foreground">Receipt:</span>
-          <select
-            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
-            value={receiptFilter}
-            onChange={(e) => {
-              setReceiptFilter(
-                e.target.value as "all" | "not_generated" | "generated",
-              );
-            }}
-            aria-label="Filter by receipt status"
-          >
-            <option value="all">All receipts</option>
-            <option value="not_generated">Not generated yet</option>
-            <option value="generated">Receipt generated</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Source:</span>
+            <select
+              className="h-9 rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-700 shadow-sm focus:border-primary focus:outline-none"
+              value={sourceFilter}
+              onChange={(e) => {
+                setDueQuickFilter(null);
+                setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType);
+              }}
+              aria-label="Filter by invoice source"
+            >
+              <option value="all">All sources</option>
+              {TAX_INVOICE_ENTITY_FORM_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Status:</span>
+            <select
+              className="h-9 rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-700 shadow-sm focus:border-primary focus:outline-none"
+              value={statusFilter}
+              onChange={(e) => {
+                setDueQuickFilter(null);
+                setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue);
+              }}
+              aria-label="Filter by invoice status"
+            >
+              <option value="all">All statuses</option>
+              {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Receipt:</span>
+            <select
+              className="h-9 rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-700 shadow-sm focus:border-primary focus:outline-none"
+              value={receiptFilter}
+              onChange={(e) => {
+                setReceiptFilter(
+                  e.target.value as "all" | "not_generated" | "generated",
+                );
+              }}
+              aria-label="Filter by receipt status"
+            >
+              <option value="all">All receipts</option>
+              <option value="not_generated">Not generated yet</option>
+              <option value="generated">Receipt generated</option>
+            </select>
+          </div>
         </div>
       </div>
       <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -1255,6 +1296,11 @@ export function BillingInvoicesPage() {
           contractId={selectedContractId}
         />
       ) : null}
+
+      <InvoicePrefixManagerDialog
+        open={prefixManagerOpen}
+        onOpenChange={setPrefixManagerOpen}
+      />
     </div>
   );
 }

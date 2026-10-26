@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { readOrganizationIdFromCookie } from "@repo/auth-shared";
 import {
   Button,
   Dialog,
@@ -54,7 +55,7 @@ import {
   type WalkInCustomerData,
 } from "./CustomerIdentificationSection";
 import { generateSecurePassword } from "./walk-in-customer.utils";
-import { PrtyUnitMultiSelect, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
+import { PrtyUnitMultiSelect, resolveUnitPricePerDay, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
 import { DayScheduleCard, type DayScheduleItem } from "./DayScheduleCard";
 import { UnitScheduleList } from "./UnitScheduleList";
 import { CustomDatePicker } from "./CustomDatePicker";
@@ -68,6 +69,11 @@ import {
   validateScheduleSlotsAvailability,
   type ExistingBookingSlot,
 } from "../lib/booking-availability.utils";
+import {
+  fetchDayPassPackages,
+  DEFAULT_DAY_PASS_PACKAGES,
+} from "../shared/api/day-pass-api";
+import type { DayPassPackageDto } from "@repo/property-management/src/shared/types/prty-api.types";
 
 export interface InitialUnitInput {
   id?: number | string | null;
@@ -78,9 +84,13 @@ export interface InitialUnitInput {
   pricePerHour?: number | null;
   pricePerMinute?: number | null;
   pricePerDay?: number | null;
+  pricePerMonth?: number | null;
   pricePerSlot?: number | null;
+  bookable?: boolean | null;
+  rentable?: boolean | null;
   availableFromTime?: string | null;
   availableToTime?: string | null;
+  isDayPass?: boolean | null;
 }
 
 export interface CustomerBookingFormDialogProps {
@@ -91,6 +101,7 @@ export interface CustomerBookingFormDialogProps {
   initialDate?: string | null;
   initialStartTime?: string | null;
   initialEndTime?: string | null;
+  initialCustomerUserId?: number | null;
 }
 
 export type FrmFormOption = {
@@ -148,7 +159,7 @@ function computeSlotDurationHours(startTime?: string | null, endTime?: string | 
 }
 
 function resolveUnitHourlyRate(unit: SelectedUnitItem | InitialUnitInput | null | undefined): number {
-  if (!unit) return 500;
+  if (!unit) return 0;
   if (typeof unit.pricePerHour === "number" && unit.pricePerHour > 0) {
     return unit.pricePerHour;
   }
@@ -158,7 +169,7 @@ function resolveUnitHourlyRate(unit: SelectedUnitItem | InitialUnitInput | null 
   if (typeof unit.pricePerSlot === "number" && unit.pricePerSlot > 0) {
     return unit.pricePerSlot;
   }
-  return 500;
+  return 0;
 }
 
 function computeEntrySlotCost(entry: {
@@ -166,6 +177,19 @@ function computeEntrySlotCost(entry: {
   startTime?: string;
   endTime?: string;
 }): number {
+  if (entry.unit.isDayPass || entry.unit.code === "23-000") {
+    if (
+      typeof entry.unit.dayPassPackagePrice === "number" &&
+      entry.unit.dayPassPackagePrice > 0
+    ) {
+      return entry.unit.dayPassPackagePrice;
+    }
+    return entry.unit.dayPassPackageId === 2 ? 460 : 349;
+  }
+  const dayPrice = resolveUnitPricePerDay(entry.unit);
+  if (dayPrice > 0) {
+    return dayPrice;
+  }
   const hours = computeSlotDurationHours(entry.startTime, entry.endTime);
   const hourlyRate = resolveUnitHourlyRate(entry.unit);
   return Math.round(hours * hourlyRate);
@@ -241,12 +265,20 @@ export function CustomerBookingFormDialog({
   initialDate,
   initialStartTime,
   initialEndTime,
+  initialCustomerUserId,
 }: CustomerBookingFormDialogProps) {
   const todayIso = useMemo(() => formatToYmd(new Date()), []);
 
   // Wizard Step (1: Booking Details & Schedule, 2: Booking Contract & Agreement, 3: Tax Invoice)
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [maxStepReached, setMaxStepReached] = useState<1 | 2 | 3>(1);
+  const dialogBodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (dialogBodyRef.current) {
+      dialogBodyRef.current.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [step]);
 
   // Follow-up Waiting for Payment Dialog State (Post-Issuance)
   const [paymentPendingOpen, setPaymentPendingOpen] = useState(false);
@@ -321,6 +353,25 @@ export function CustomerBookingFormDialog({
     lineId: "",
   });
 
+  useEffect(() => {
+    if (!open || !initialCustomerUserId) return;
+    let active = true;
+    void lilyMainClient
+      .get<{ data?: LilyUserDto; id?: number }>(`/users/${initialCustomerUserId}`)
+      .then((res) => {
+        if (!active) return;
+        const u = (res.data?.data ?? res.data) as unknown as LilyUserDto;
+        if (u && (u.id || (u as unknown as { userId?: number }).userId)) {
+          setSelectedUser(u);
+          setCustomerMode("SEARCH");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [open, initialCustomerUserId]);
+
   // Derived Customer Information
   const customerDisplayName = useMemo(() => {
     if (customerMode === "WALK_IN") {
@@ -352,11 +403,96 @@ export function CustomerBookingFormDialog({
   const [defaultEndTime, setDefaultEndTime] = useState(initialEndTime?.trim() || "22:00");
   const [defaultUnits, setDefaultUnits] = useState<SelectedUnitItem[]>([]);
 
+  // Day Pass Packages State & Handlers
+  const [dayPassPackages, setDayPassPackages] = useState<DayPassPackageDto[]>(DEFAULT_DAY_PASS_PACKAGES);
+  const [selectedPackageId, setSelectedPackageId] = useState<number>(1);
+
   // Per-Day Custom Schedule & Multi-Day Bulk Apply State
   const [showBulkTimePanel, setShowBulkTimePanel] = useState(false);
   const [bulkStartTime, setBulkStartTime] = useState(initialStartTime?.trim() || "08:00");
   const [bulkEndTime, setBulkEndTime] = useState(initialEndTime?.trim() || "22:00");
   const [daySchedules, setDaySchedules] = useState<DayScheduleItem[]>([]);
+
+  // Check if any selected unit is a Day Pass unit (e.g. code "23-000" or isDayPass flag)
+  const dayPassUnit = useMemo(() => {
+    return (
+      defaultUnits.find((u) => u.isDayPass || u.code === "23-000") ||
+      daySchedules.flatMap((s) => s.selectedUnits).find((u) => u.isDayPass || u.code === "23-000") ||
+      (initialUnit && (initialUnit.isDayPass || initialUnit.code === "23-000") ? initialUnit : null) ||
+      null
+    );
+  }, [defaultUnits, daySchedules, initialUnit]);
+
+  const hasDayPassUnit = Boolean(dayPassUnit);
+
+  useEffect(() => {
+    if (!dayPassUnit) return;
+    let active = true;
+    const unitRef = dayPassUnit.id || dayPassUnit.code;
+    void fetchDayPassPackages(unitRef).then((pkgs) => {
+      if (!active) return;
+      if (pkgs && pkgs.length > 0) {
+        setDayPassPackages(pkgs);
+        // Ensure selected package exists in list
+        if (!pkgs.some((p) => p.id === selectedPackageId)) {
+          setSelectedPackageId(pkgs[0]?.id || 1);
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [dayPassUnit?.id, dayPassUnit?.code]);
+
+  const handleSelectDayPassPackage = (pkg: DayPassPackageDto) => {
+    setSelectedPackageId(pkg.id);
+    setDefaultStartTime(pkg.startTime);
+    setDefaultEndTime(pkg.endTime);
+    setBulkStartTime(pkg.startTime);
+    setBulkEndTime(pkg.endTime);
+
+    setDefaultUnits((prev) =>
+      prev.map((u) => {
+        if (u.isDayPass || u.code === "23-000") {
+          return {
+            ...u,
+            dayPassPackageId: pkg.id,
+            dayPassPackageName: pkg.packageName,
+            dayPassPackagePrice: pkg.price,
+            startTime: pkg.startTime,
+            endTime: pkg.endTime,
+          };
+        }
+        return u;
+      })
+    );
+
+    setDaySchedules((prev) =>
+      prev.map((s) => ({
+        ...s,
+        startTime: pkg.startTime,
+        endTime: pkg.endTime,
+        selectedUnits: s.selectedUnits.map((u) => {
+          if (u.isDayPass || u.code === "23-000") {
+            return {
+              ...u,
+              dayPassPackageId: pkg.id,
+              dayPassPackageName: pkg.packageName,
+              dayPassPackagePrice: pkg.price,
+              startTime: pkg.startTime,
+              endTime: pkg.endTime,
+            };
+          }
+          return u;
+        }),
+      }))
+    );
+
+    showToast.success({
+      title: `${pkg.packageName} Selected`,
+      description: `Time set to ${pkg.startTime} – ${pkg.endTime} (฿${pkg.price.toLocaleString()})`,
+    });
+  };
 
   // Existing Property Bookings & Slot Availability State
   const [existingSlots, setExistingSlots] = useState<ExistingBookingSlot[]>([]);
@@ -436,13 +572,19 @@ export function CustomerBookingFormDialog({
   }, []);
 
   // Invoice State (Step 3) - Full interactive data structure matching Billing & Payment
+  const isInitialDayPass = Boolean(initialUnit?.isDayPass || initialUnit?.code === "23-000");
+  const initialBasePrice = isInitialDayPass ? 349 : resolveUnitPricePerDay(initialUnit);
+  const initialVatAmount = Math.round(initialBasePrice * 0.07 * 100) / 100;
+  const initialGrandTotal = Math.round(initialBasePrice * 1.07 * 100) / 100;
+
   const [invoiceData, setInvoiceData] = useState<TaxInvoiceFullData>(() => ({
     seller: {
-      companyName: "ZenicHub Co., Ltd.",
+      companyName: "ZenicHub Co., Ltd. (Head Office)",
       taxId: "0105567015789",
       address: "170/72 Ocean Tower 1, 23rd Floor, New Ratchadaphisek Rd., Khlong Toei, Khlong Toei, Bangkok 10110 Thailand",
       phone: "022612430",
-      email: "billing@zenichub.com",
+      email: "info@zenichub.com",
+      signatoryTitle: "",
       signatoryName: "ในนามของบริษัท ซีนิคฮับ จำกัด",
       signatoryNameEn: "In the name of Zenichub Co., Ltd",
     },
@@ -453,26 +595,30 @@ export function CustomerBookingFormDialog({
       address: "198 Sukhumvit Soi 21, Asoke, Bangkok",
     },
     document: {
-      documentTitleTh: "ใบกำกับภาษี / Tax invoice",
-      documentTitleEn: "Tax invoice",
+      documentTitleTh: "ต้นฉบับใบกำกับภาษี",
+      documentTitleEn: "ORIGINAL INVOICE",
       documentDate: formatToDmyDate(new Date()),
       taxInvoiceNumber: `INV-BK-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`,
       dueDate: formatToDmyDate(new Date()),
-      documentLabel: "Original tax invoice / Receipt",
+      documentLabel: "",
       linkedBookingReference: `BK-${new Date().getFullYear()}`,
     },
     items: [
       {
-        id: "line-1",
+        id: isInitialDayPass ? "line-daypass-1" : "line-1",
         no: 1,
-        description: "Facility Room Booking Reservation",
-        descriptionDetails: "Schedule: 09:00 – 17:00",
-        note: "Standard terms and conditions apply",
+        description: isInitialDayPass
+          ? `Facility Booking: ${initialUnit?.name || initialUnit?.code || "Day Pass"} (${initialUnit?.code || "23-000"})`
+          : "Facility Room Booking Reservation",
+        descriptionDetails: isInitialDayPass
+          ? `Day Pass: Standard Day Pass (09:00 – 18:00) • Date: ${initialDate || todayIso}`
+          : "Schedule: 09:00 – 17:00",
+        note: isInitialDayPass ? "Day pass package reservation" : "Standard terms and conditions apply",
         referenceInvoice: "",
         quantity: 1,
-        unit: "slot",
-        unitPrice: 600,
-        amount: 600,
+        unit: "Pack",
+        unitPrice: initialBasePrice,
+        amount: initialBasePrice,
       },
     ],
     discountKind: "fixed",
@@ -480,13 +626,13 @@ export function CustomerBookingFormDialog({
     discountPercentage: 0,
     vatEnabled: "yes",
     vatPercent: 7,
-    subtotal: 600,
-    beforeVat: 600,
-    vatAmount: 42,
-    grandTotal: 642,
+    subtotal: initialBasePrice,
+    beforeVat: initialBasePrice,
+    vatAmount: initialVatAmount,
+    grandTotal: initialGrandTotal,
     remarks: {
       withholdingTaxNoteTh:
-        "หมายเหตุ : บริษัทได้รับการยกเว้นหักภาษี ณ ที่จ่าย 3% ตามเลขที่บัตรส่งเสริม 68-0755-2-00-5-0",
+        "หมายเหตุ : บริษัทได้รับการยกเว้นภาษีหัก ณ ที่จ่าย 3% ตามเลขที่บัตรส่งเสริม 68-0755-2-00-5-0",
       withholdingTaxNoteEn:
         "Remark : Please do not withhold Tax 3% - Tax exemption by BOI No. 68-0755-2-00-5-0",
       paymentInstructionTh: "กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ",
@@ -500,8 +646,77 @@ export function CustomerBookingFormDialog({
     },
     templateRevision: "",
   }));
+
+  // Sync initialUnit day pass & fetch organization seller overrides
+  useEffect(() => {
+    if (!open) return;
+    const isDayPass = Boolean(initialUnit?.isDayPass || initialUnit?.code === "23-000");
+    if (isDayPass) {
+      setInvoiceData((prev) => {
+        const pkgPrice = 349;
+        const vatAmt = Math.round(pkgPrice * 0.07 * 100) / 100;
+        const grandTot = Math.round((pkgPrice + vatAmt) * 100) / 100;
+        return {
+          ...prev,
+          items: [
+            {
+              id: "line-daypass-1",
+              no: 1,
+              description: `Facility Booking: ${initialUnit?.name || initialUnit?.code || "Day Pass"} (${initialUnit?.code || "23-000"})`,
+              descriptionDetails: `Day Pass: Standard Day Pass (09:00 – 18:00) • Date: ${initialDate || todayIso}`,
+              note: "Day pass package reservation",
+              referenceInvoice: "",
+              quantity: 1,
+              unit: "Pack",
+              unitPrice: pkgPrice,
+              amount: pkgPrice,
+            },
+          ],
+          vatEnabled: "yes",
+          vatPercent: 7,
+          subtotal: pkgPrice,
+          beforeVat: pkgPrice,
+          vatAmount: vatAmt,
+          grandTotal: grandTot,
+        };
+      });
+    }
+
+    const orgIdRaw = readOrganizationIdFromCookie();
+    const orgId = orgIdRaw ? Number(orgIdRaw) : null;
+    if (orgId && Number.isFinite(orgId) && orgId > 0) {
+      let cancelled = false;
+      void lilyMainClient
+        .get<{ data?: any }>(`/organizations/${orgId}`)
+        .then((res) => {
+          if (cancelled) return;
+          const org = res.data?.data;
+          if (org) {
+            setInvoiceData((prev) => ({
+              ...prev,
+              seller: {
+                ...prev.seller,
+                companyName: org.name
+                  ? (/\((?:head office|สำนักงานใหญ่)\)$/i.test(org.name) ? org.name : `${org.name} (Head Office)`)
+                  : prev.seller.companyName,
+                taxId: org.companyTaxId ? org.companyTaxId.replace(/\D/g, "") : prev.seller.taxId,
+                address: org.registeredAddress || prev.seller.address,
+                phone: org.contactPhone || prev.seller.phone,
+                email: org.contactEmail || prev.seller.email,
+                logoUrl: org.logoUrl || prev.seller.logoUrl,
+                stampImageUrl: org.stampImageUrl || prev.seller.stampImageUrl,
+              },
+            }));
+          }
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [open, initialUnit, initialDate, todayIso]);
   const [submitting, setSubmitting] = useState(false);
-  const [unitRatePerSlot, setUnitRatePerSlot] = useState<number>(600);
+  const [unitRatePerSlot, setUnitRatePerSlot] = useState<number>(0);
 
   const isMultiDay = useMemo(() => {
     return Boolean(startDate && endDate && startDate !== endDate);
@@ -548,8 +763,11 @@ export function CustomerBookingFormDialog({
     if (initialUnit) {
       const rawId = initialUnit.id ?? initialUnit.unitId;
       if (rawId != null) {
+        const dayPrice = resolveUnitPricePerDay(initialUnit);
         const hourly = resolveUnitHourlyRate(initialUnit);
         const capacity = (initialUnit as { capacity?: number }).capacity ?? 5;
+        const isDayPassUnit = Boolean(initialUnit.isDayPass || initialUnit.code === "23-000");
+        const defaultPkg = DEFAULT_DAY_PASS_PACKAGES[0];
         const preselected: SelectedUnitItem = {
           id: Number(rawId),
           unitRef: initialUnit.unitRef || String(rawId),
@@ -558,11 +776,26 @@ export function CustomerBookingFormDialog({
           capacity: capacity,
           pricePerHour: hourly,
           pricePerMinute: initialUnit.pricePerMinute,
-          pricePerDay: initialUnit.pricePerDay,
-          startTime: initialStartTime?.trim() || defaultStartTime || "08:00",
-          endTime: initialEndTime?.trim() || defaultEndTime || "22:00",
+          pricePerDay: initialUnit.pricePerDay != null ? initialUnit.pricePerDay : dayPrice,
+          startTime: isDayPassUnit
+            ? defaultPkg?.startTime || "09:00"
+            : initialStartTime?.trim() || defaultStartTime || "08:00",
+          endTime: isDayPassUnit
+            ? defaultPkg?.endTime || "18:00"
+            : initialEndTime?.trim() || defaultEndTime || "22:00",
+          isDayPass: isDayPassUnit,
+          dayPassPackageId: isDayPassUnit ? defaultPkg?.id : undefined,
+          dayPassPackageName: isDayPassUnit ? defaultPkg?.packageName : undefined,
+          dayPassPackagePrice: isDayPassUnit ? defaultPkg?.price : undefined,
         };
         setDefaultUnits([preselected]);
+        if (isDayPassUnit) {
+          setDefaultStartTime(defaultPkg?.startTime || "09:00");
+          setDefaultEndTime(defaultPkg?.endTime || "18:00");
+          setBulkStartTime(defaultPkg?.startTime || "09:00");
+          setBulkEndTime(defaultPkg?.endTime || "18:00");
+          setSelectedPackageId(defaultPkg?.id || 1);
+        }
         setDaySchedules((prev) => {
           if (prev.length === 0) {
             return dateList.map((d) => ({
@@ -574,6 +807,8 @@ export function CustomerBookingFormDialog({
           }
           return prev.map((s) => ({
             ...s,
+            startTime: isDayPassUnit ? (defaultPkg?.startTime || "09:00") : s.startTime,
+            endTime: isDayPassUnit ? (defaultPkg?.endTime || "18:00") : s.endTime,
             selectedUnits: [{ ...preselected }],
           }));
         });
@@ -616,9 +851,32 @@ export function CustomerBookingFormDialog({
 
   // Handle individual day schedule updates
   const handleUpdateDaySchedule = (idx: number, updated: DayScheduleItem) => {
+    const activePkg =
+      dayPassPackages.find((p) => p.id === selectedPackageId) ||
+      dayPassPackages[0] ||
+      DEFAULT_DAY_PASS_PACKAGES[0];
+
+    const normalizedUnits = updated.selectedUnits.map((u) => {
+      if ((u.isDayPass || u.code === "23-000") && u.dayPassPackagePrice == null) {
+        return {
+          ...u,
+          isDayPass: true,
+          dayPassPackageId: activePkg?.id,
+          dayPassPackageName: activePkg?.packageName,
+          dayPassPackagePrice: activePkg?.price,
+          startTime: activePkg?.startTime || u.startTime || "09:00",
+          endTime: activePkg?.endTime || u.endTime || "18:00",
+        };
+      }
+      return u;
+    });
+
     setDaySchedules((prev) => {
       const next = [...prev];
-      next[idx] = updated;
+      next[idx] = {
+        ...updated,
+        selectedUnits: normalizedUnits,
+      };
       return next;
     });
   };
@@ -831,21 +1089,54 @@ export function CustomerBookingFormDialog({
     const lines: TaxInvoiceLineItem[] =
       activeScheduleEntries.length > 0
         ? activeScheduleEntries.map((entry, idx) => {
+            const isDayPass = Boolean(entry.unit.isDayPass || entry.unit.code === "23-000");
+            if (isDayPass) {
+              const pkgPrice =
+                typeof entry.unit.dayPassPackagePrice === "number" && entry.unit.dayPassPackagePrice > 0
+                  ? entry.unit.dayPassPackagePrice
+                  : entry.unit.dayPassPackageId === 2
+                  ? 460
+                  : 349;
+              const pkgName =
+                entry.unit.dayPassPackageName ||
+                (pkgPrice === 460 ? "Extended Day Pass (09:00 - 23:00)" : "Standard Day Pass (09:00 - 18:00)");
+
+              return {
+                id: `line-${idx + 1}-${entry.date}`,
+                no: idx + 1,
+                description: `Facility Booking: ${entry.unit.name}${entry.unit.code ? ` (${entry.unit.code})` : ""}`,
+                descriptionDetails: `Day Pass: ${pkgName} (${entry.startTime} – ${entry.endTime}) • Date: ${entry.date}`,
+                note: "Day pass package reservation",
+                referenceInvoice: "",
+                quantity: 1,
+                unit: "Pack",
+                unitPrice: pkgPrice,
+                amount: pkgPrice,
+              };
+            }
+
+            const dayPrice = resolveUnitPricePerDay(entry.unit);
             const hours = computeSlotDurationHours(entry.startTime, entry.endTime);
             const hourlyRate = resolveUnitHourlyRate(entry.unit);
-            const amount = Math.round(hours * hourlyRate);
+            const useDayRate = dayPrice > 0 || hourlyRate === 0;
+            const lineUnitPrice = useDayRate ? dayPrice : hourlyRate;
+            const lineQuantity = useDayRate ? 1 : hours;
+            const lineUnit = useDayRate ? "day" : "hours";
+            const lineAmount = useDayRate ? dayPrice : Math.round(hours * hourlyRate);
 
             return {
               id: `line-${idx + 1}-${entry.date}`,
               no: idx + 1,
               description: `Facility Booking: ${entry.unit.name}${entry.unit.code ? ` (${entry.unit.code})` : ""}`,
-              descriptionDetails: `Schedule: ${entry.date} (${entry.startTime} – ${entry.endTime}) • ${hours} hr(s) @ THB ${hourlyRate.toLocaleString()}/hr`,
+              descriptionDetails: useDayRate
+                ? `Schedule: ${entry.date} (${entry.startTime} – ${entry.endTime}) • Price per day: THB ${dayPrice.toLocaleString()}/day`
+                : `Schedule: ${entry.date} (${entry.startTime} – ${entry.endTime}) • ${hours} hr(s) @ THB ${hourlyRate.toLocaleString()}/hr`,
               note: "Room booking reservation slot",
-              referenceInvoice: invoiceData.document.taxInvoiceNumber,
-              quantity: hours,
-              unit: "hours",
-              unitPrice: hourlyRate,
-              amount: amount,
+              referenceInvoice: "",
+              quantity: lineQuantity,
+              unit: lineUnit,
+              unitPrice: lineUnitPrice,
+              amount: lineAmount,
             };
           })
         : [
@@ -855,11 +1146,11 @@ export function CustomerBookingFormDialog({
               description: "Facility Room Booking Reservation",
               descriptionDetails: `Period: ${startDate} to ${endDate}`,
               note: "Standard terms and conditions apply",
-              referenceInvoice: invoiceData.document.taxInvoiceNumber,
+              referenceInvoice: "",
               quantity: 1,
-              unit: "slot",
-              unitPrice: rawSubtotal || 500,
-              amount: rawSubtotal || 500,
+              unit: "Pack",
+              unitPrice: rawSubtotal || 0,
+              amount: rawSubtotal || 0,
             },
           ];
 
@@ -868,8 +1159,8 @@ export function CustomerBookingFormDialog({
       discountKind: invoiceData.discountKind,
       discount: invoiceData.discount,
       discountPercentage: invoiceData.discountPercentage,
-      vatEnabled: invoiceData.vatEnabled,
-      vatPercent: invoiceData.vatPercent,
+      vatEnabled: "yes",
+      vatPercent: 7,
     });
 
     setInvoiceData((prev) => ({
@@ -886,10 +1177,14 @@ export function CustomerBookingFormDialog({
       },
       document: {
         ...prev.document,
+        documentTitleTh: "ต้นฉบับใบกำกับภาษี",
+        documentTitleEn: "ORIGINAL INVOICE",
         dueDate: formatToDmyDate(startDate),
         linkedBookingReference: `BK-${startDate.replace(/-/g, "")}`,
       },
       items: lines,
+      vatEnabled: "yes",
+      vatPercent: 7,
       subtotal: totals.subtotal,
       beforeVat: totals.beforeVat,
       vatAmount: totals.vatAmount,
@@ -1748,7 +2043,7 @@ export function CustomerBookingFormDialog({
 
           <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
             {/* Scrollable Dialog Body */}
-            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6">
+            <div ref={dialogBodyRef} className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6">
             {/* ========================================================================= */}
             {/* STEP 1: BOOKING DETAILS & SCHEDULE                                       */}
             {/* ========================================================================= */}
@@ -1815,6 +2110,82 @@ export function CustomerBookingFormDialog({
                     <span>{startDate === endDate ? `Active on ${startDate}` : `${startDate} to ${endDate}`}</span>
                   </div>
                 </div>
+
+                {/* Day Pass Package Selection (when a Day Pass unit like 23-000 is included) */}
+                {hasDayPassUnit && (
+                  <div className="rounded-xl border-2 border-primary/25 bg-primary/5 p-4 space-y-3.5 shadow-2xs animate-in fade-in-50 duration-200">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-primary/15 pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="size-4 text-primary" />
+                        <h4 className="font-semibold text-sm text-foreground">
+                          Day Pass Package Options
+                        </h4>
+                        <span className="text-xs bg-primary/10 text-primary font-mono font-semibold px-2 py-0.5 rounded-full border border-primary/20">
+                          {dayPassUnit?.code || "Day Pass"}
+                        </span>
+                      </div>
+                      <span className="text-xs font-semibold text-primary/90 bg-white/80 dark:bg-card/80 px-2.5 py-0.5 rounded-full border border-primary/20">
+                        Fixed Package Pricing
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-muted-foreground">
+                      This unit is configured as a Day Pass. Choose a package option below to automatically apply the time window and calculate the booking amount:
+                    </p>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {dayPassPackages.map((pkg) => {
+                        const isSelected = selectedPackageId === pkg.id;
+                        return (
+                          <div
+                            key={pkg.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => handleSelectDayPassPackage(pkg)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                handleSelectDayPassPackage(pkg);
+                              }
+                            }}
+                            className={cn(
+                              "relative flex flex-col justify-between p-3.5 rounded-xl border-2 cursor-pointer transition-all",
+                              isSelected
+                                ? "border-primary bg-background shadow-xs ring-2 ring-primary/20"
+                                : "border-border/70 bg-background/80 hover:border-primary/40 hover:bg-background"
+                            )}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+                                  <span
+                                    className={cn(
+                                      "size-4 rounded-full border-2 flex items-center justify-center shrink-0",
+                                      isSelected ? "border-primary" : "border-muted-foreground"
+                                    )}
+                                  >
+                                    {isSelected && <span className="size-2 rounded-full bg-primary" />}
+                                  </span>
+                                  <span>{pkg.packageName}</span>
+                                </div>
+                                <div className="flex items-center gap-1.5 text-xs text-muted-foreground ml-6 font-medium">
+                                  <Clock className="size-3.5 text-primary" />
+                                  <span>{pkg.startTime} – {pkg.endTime}</span>
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <span className="text-base font-extrabold text-primary font-mono">
+                                  ฿{pkg.price.toLocaleString()}
+                                </span>
+                                <span className="block text-[10px] text-muted-foreground">/ person</span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Schedules Mode: Single-Day vs Multi-Day */}
                 {/* Multi-Day Bulk Apply Action Header & Collapsible Setting Box (Only for Multi-Day) */}
@@ -1955,6 +2326,7 @@ export function CustomerBookingFormDialog({
                         dayIndex={idx}
                         schedule={schedule}
                         existingSlots={existingSlots}
+                        dayPassPackages={dayPassPackages}
                         onChange={(updated) => handleUpdateDaySchedule(idx, updated)}
                       />
                     ))}

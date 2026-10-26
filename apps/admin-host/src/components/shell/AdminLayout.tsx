@@ -32,7 +32,7 @@ export function AdminLayout() {
             <div className={cn("shrink-0 px-6 pt-3 pb-0", isWorkspaceBuilderRoute && "px-4 pt-2")}>
               <HistoryNavigationFab />
             </div>
-            <div className={cn("w-full flex-1", isWorkspaceBuilderRoute ? "p-4" : "px-6 pb-6 pt-2")}>
+            <div className={cn("w-full flex-1 min-h-0 flex flex-col", isWorkspaceBuilderRoute ? "p-4" : "px-6 pb-6 pt-2")}>
               <ErrorBoundary>
                 <Outlet />
               </ErrorBoundary>

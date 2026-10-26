@@ -9,6 +9,10 @@ export type LilyUserCreateRequest = {
   lastName?: string;
   authServerUserId?: string;
   profilePhotoUrl?: string;
+  phoneNumber?: string;
+  address?: string;
+  tenantTaxId?: string;
+  tenantCompanyName?: string;
 };
 
 export type LilyUserDto = {

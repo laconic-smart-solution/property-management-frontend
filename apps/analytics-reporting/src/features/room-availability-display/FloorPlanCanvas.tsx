@@ -114,15 +114,15 @@ function UnitShape({
 }) {
   const primary = blocks[0];
   const structural = primary ? isStructuralBlock(primary) : true;
-  const isFacility = Boolean(room?.isFacility || (room && !room.bookable && !room.rentable));
+  const isFacility = Boolean(room?.isFacility);
   const status = isFacility ? "DISABLED" : (room?.status ?? "AVAILABLE");
   const sc = AVAILABILITY_PLAN_STYLES[status] ?? AVAILABILITY_PLAN_STYLES.AVAILABLE;
-  const clickable = Boolean(room) && !dimmed && !structural && !isFacility && Boolean(room?.bookable || room?.rentable);
+  const clickable = Boolean(room) && !dimmed && !structural && !isFacility;
 
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
-      if (!room || dimmed || isFacility || (!room.bookable && !room.rentable)) return;
+      if (!room || dimmed || isFacility) return;
       onSelect(room);
     },
     [dimmed, onSelect, room, isFacility],

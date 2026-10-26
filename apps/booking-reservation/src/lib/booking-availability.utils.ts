@@ -265,6 +265,9 @@ export function validateScheduleSlotsAvailability(
   for (const day of daySchedules) {
     const date = day.date;
     for (const unit of day.selectedUnits) {
+      if (unit.isDayPass || unit.code === "23-000") {
+        continue; // Day pass units allow multi-occupancy; bypass exclusive slot collision check
+      }
       const startTime = unit.startTime || day.startTime || "08:00";
       const endTime = unit.endTime || day.endTime || "22:00";
 
