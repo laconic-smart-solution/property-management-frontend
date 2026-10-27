@@ -23,24 +23,66 @@ export type TaxInvoiceListItem = {
   entityId?: number | null;
 };
 
-export async function getBookingTaxInvoices(bookingId: number): Promise<TaxInvoiceListItem[]> {
-  const res = await lilyBillingClient.post<BillingApiEnvelope<TaxInvoiceListItem[]>>(
-    "/tax-invoices/pageable",
-    {
-      pageNumber: 1,
-      pageSize: 50,
-      sortBy: "documentDate",
-      sortOrder: "DESC",
-      filter: {
-        entityType: "CUSTOMER_BOOKING",
-        entityId: bookingId,
+export async function getBookingTaxInvoices(
+  bookingId: number,
+  options?: { entityType?: string; taxInvoiceNumber?: string },
+): Promise<TaxInvoiceListItem[]> {
+  try {
+    const contractRes = await lilyBillingClient.post<BillingApiEnvelope<TaxInvoiceListItem[]>>(
+      "/tax-invoices/pageable",
+      {
+        pageNumber: 1,
+        pageSize: 50,
+        sortBy: "documentDate",
+        sortOrder: "DESC",
+        filter: {
+          entityType: options?.entityType || "BOOKING_CONTRACT",
+          entityId: bookingId,
+        },
       },
-    },
-  );
-  const payload = res.data;
-  if (!payload.success || !payload.data) {
-    throw new Error(payload.message || "Failed to load booking invoices");
+    );
+    if (contractRes.data?.data && contractRes.data.data.length > 0) {
+      return contractRes.data.data;
+    }
+  } catch {
+    // ignore and try fallback
   }
-  return payload.data;
+
+  if (options?.taxInvoiceNumber) {
+    try {
+      const numRes = await lilyBillingClient.post<BillingApiEnvelope<TaxInvoiceListItem[]>>(
+        "/tax-invoices/pageable",
+        {
+          pageNumber: 1,
+          pageSize: 50,
+          filter: {
+            taxInvoiceNumber: options.taxInvoiceNumber,
+          },
+        },
+      );
+      if (numRes.data?.data && numRes.data.data.length > 0) {
+        return numRes.data.data;
+      }
+    } catch {
+      // ignore and try fallback
+    }
+  }
+
+  try {
+    const legacyRes = await lilyBillingClient.post<BillingApiEnvelope<TaxInvoiceListItem[]>>(
+      "/tax-invoices/pageable",
+      {
+        pageNumber: 1,
+        pageSize: 50,
+        filter: {
+          entityType: "CUSTOMER_BOOKING",
+          entityId: bookingId,
+        },
+      },
+    );
+    return legacyRes.data?.data || [];
+  } catch {
+    return [];
+  }
 }
 

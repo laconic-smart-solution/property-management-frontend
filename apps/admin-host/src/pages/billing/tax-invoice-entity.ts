@@ -6,6 +6,7 @@ export const TAX_INVOICE_ENTITY_TYPES = [
   "SERVICE_CONTRACT",
   "RENTAL_CONTRACT",
   "MAINTENANCE_TICKET",
+  "SMALL_SERVICE",
 ] as const;
 
 export type TaxInvoiceEntityType = (typeof TAX_INVOICE_ENTITY_TYPES)[number];
@@ -17,7 +18,8 @@ export function isTaxInvoiceEntityType(s: string | null | undefined): s is TaxIn
     s === "SERVICE_OFFER" ||
     s === "SERVICE_CONTRACT" ||
     s === "RENTAL_CONTRACT" ||
-    s === "MAINTENANCE_TICKET"
+    s === "MAINTENANCE_TICKET" ||
+    s === "SMALL_SERVICE"
   );
 }
 
@@ -28,6 +30,7 @@ export const TAX_INVOICE_ENTITY_TYPE_LABEL: Record<TaxInvoiceEntityType, string>
   SERVICE_CONTRACT: "Service contract",
   RENTAL_CONTRACT: "Rental contract",
   MAINTENANCE_TICKET: "Maintenance request",
+  SMALL_SERVICE: "Small Service",
 };
 
 export const TAX_INVOICE_ENTITY_FORM_OPTIONS: { value: TaxInvoiceEntityType; label: string }[] =
@@ -68,6 +71,9 @@ export function formatTaxInvoiceEntitySummary(
   if (entityType === "RENTAL_CONTRACT") {
     return `Rental contract #${entityId}`;
   }
+  if (entityType === "SMALL_SERVICE") {
+    return `Small service #${entityId}`;
+  }
   return `Service #${entityId}`;
 }
 
@@ -98,6 +104,9 @@ export function parseTaxInvoiceSourceFromSearchParams(searchParams: URLSearchPar
 export function taxInvoiceEntityBadgeClass(entityType: string | null | undefined): string {
   if (entityType === "SERVICE_OFFER") {
     return "bg-violet-50 text-violet-800 ring-1 ring-violet-200";
+  }
+  if (entityType === "SMALL_SERVICE") {
+    return "bg-teal-50 text-teal-800 ring-1 ring-teal-200";
   }
   if (entityType === "SERVICE_CONTRACT") {
     return "bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200";

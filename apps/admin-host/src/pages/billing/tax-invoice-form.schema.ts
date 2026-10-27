@@ -102,6 +102,7 @@ const taxInvoiceEntityTypeSchema = z.enum([
   "SERVICE_CONTRACT",
   "RENTAL_CONTRACT",
   "MAINTENANCE_TICKET",
+  "SMALL_SERVICE",
 ]);
 
 const taxInvoiceFormBaseSchema = z.object({

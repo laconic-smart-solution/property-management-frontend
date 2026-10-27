@@ -64,6 +64,8 @@ import {
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
 import { LilyUserCombobox } from "@/features/billing/LilyUserCombobox";
 import { InvoiceUnitFormSelect } from "@/features/billing/InvoiceUnitFormSelect";
+import { InvoicePrefixSelect } from "@/features/billing/InvoicePrefixSelect";
+import { InvoicePrefixManagerDialog } from "./InvoicePrefixManagerDialog";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { lilyUserLegalName } from "@/shared/lib/lily-user-display";
 import {
@@ -76,6 +78,7 @@ import {
   getTaxInvoiceById,
   type TaxInvoiceDetail,
 } from "@/shared/api/lily-tax-invoice-api";
+import { getLilyUserProfileByUserId } from "@/shared/api/lily-users-api";
 import {
   normalizeLilyImageFileUrl,
   uploadLilyImageFile,
@@ -163,6 +166,7 @@ export function InvoiceFormPage() {
   const [orgSellerProfile, setOrgSellerProfile] = useState<OrganizationDto | null>(
     null,
   );
+  const [prefixManagerOpen, setPrefixManagerOpen] = useState(false);
 
   const organizationId = useMemo(() => {
     const raw = readOrganizationIdFromCookie();
@@ -989,62 +993,64 @@ export function InvoiceFormPage() {
 
   const isEditingExisting = editDetail != null;
   return (
-    <div className="space-y-6 h-full">
-      <PageHeader
-        breadcrumbs={[
-          { label: "Billing & Payment", to: "/billing" },
-          { label: "Invoices", to: "/billing" },
-          {
-            label: isEditingExisting ? "Edit invoice" : "Create invoice",
-          },
-        ]}
-        title={isEditingExisting ? "Edit invoice" : "New invoice"}
-        description={
-          isEditingExisting
-            ? isIssuedInvoice
-              ? `Lily document #${editDetail.id} is issued. Use View detail for the read-only document page, or update the draft and save.`
-              : `Updating Lily document #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
-            : "Thai B2B/B2C template with a live preview. Click areas on the preview to jump to the matching fields. Save anytime as a Lily draft."
-        }
-        actions={
-          <>
-            <Button
-              type="button"
-              variant="secondary"
-              className="shrink-0"
-              disabled={savingDraft}
-              onClick={() => void onSaveDraft()}
-            >
-              {savingDraft
-                ? "Saving…"
-                : savedDraftId
-                  ? "Update draft"
-                  : "Save draft"}
-            </Button>
-            {isIssuedInvoice && taxInvoiceDetailHref ? (
+    <div className="flex flex-col flex-1 min-h-0 h-full max-h-full gap-4 xl:overflow-hidden">
+      <div className="shrink-0">
+        <PageHeader
+          breadcrumbs={[
+            { label: "Billing & Payment", to: "/billing" },
+            { label: "Invoices", to: "/billing" },
+            {
+              label: isEditingExisting ? "Edit invoice" : "Create invoice",
+            },
+          ]}
+          title={isEditingExisting ? "Edit invoice" : "New invoice"}
+          description={
+            isEditingExisting
+              ? isIssuedInvoice
+                ? `Lily document #${editDetail.id} is issued. Use View detail for the read-only document page, or update the draft and save.`
+                : `Updating Lily document #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
+              : "Thai B2B/B2C template with a live preview. Click areas on the preview to jump to the matching fields. Save anytime as a Lily draft."
+          }
+          actions={
+            <>
               <Button
                 type="button"
-                asChild
-                className="shrink-0 bg-[#D49A42] text-white hover:bg-[#b8822f]"
+                variant="secondary"
+                className="shrink-0"
+                disabled={savingDraft}
+                onClick={() => void onSaveDraft()}
               >
-                <Link to={taxInvoiceDetailHref}>View detail</Link>
+                {savingDraft
+                  ? "Saving…"
+                  : savedDraftId
+                    ? "Update draft"
+                    : "Save draft"}
               </Button>
-            ) : (
-              <Button
-                type="button"
-                disabled={submitDisabled}
-                className="shrink-0 bg-[#D49A42] text-white hover:bg-[#b8822f]"
-                onClick={() => invoiceFormRef.current?.requestSubmit()}
-              >
-                {formState.isSubmitting ? "Saving…" : "Review & issue"}
-              </Button>
-            )}
-          </>
-        }
-      />
+              {isIssuedInvoice && taxInvoiceDetailHref ? (
+                <Button
+                  type="button"
+                  asChild
+                  className="shrink-0 bg-[#D49A42] text-white hover:bg-[#b8822f]"
+                >
+                  <Link to={taxInvoiceDetailHref}>View detail</Link>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  disabled={submitDisabled}
+                  className="shrink-0 bg-[#D49A42] text-white hover:bg-[#b8822f]"
+                  onClick={() => invoiceFormRef.current?.requestSubmit()}
+                >
+                  {formState.isSubmitting ? "Saving…" : "Review & issue"}
+                </Button>
+              )}
+            </>
+          }
+        />
+      </div>
 
       {editDetail ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
+        <div className="shrink-0 rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
           <span className="font-semibold">
             Editing invoice{" "}
           </span>
@@ -1073,7 +1079,7 @@ export function InvoiceFormPage() {
           </span>
         </div>
       ) : resolvedSource ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
+        <div className="shrink-0 rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
           <span className="font-semibold">Invoice source: </span>
           {TAX_INVOICE_ENTITY_TYPE_LABEL[resolvedSource.entityType]} · id{" "}
           <span className="font-mono">{resolvedSource.entityId}</span>
@@ -1103,7 +1109,7 @@ export function InvoiceFormPage() {
           )}
         </div>
       ) : !draftIdFromUrl ? (
-        <div className="rounded-lg border border-stone-200 bg-stone-50/90 px-4 py-3 text-sm text-stone-700">
+        <div className="shrink-0 rounded-lg border border-stone-200 bg-stone-50/90 px-4 py-3 text-sm text-stone-700">
           Standalone invoice — no booking or contract link is required. Fill
           seller, customer, and line items manually. To pre-fill from a booking
           or contract, open this page with{" "}
@@ -1118,8 +1124,8 @@ export function InvoiceFormPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(260px,360px)_minmax(0,1fr)] xl:items-start xl:gap-8">
-        <ScrollArea className="h-[calc(100vh-6.5rem)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(260px,360px)_minmax(0,1fr)] xl:grid-rows-1 xl:items-stretch xl:gap-8 flex-1 min-h-0 xl:h-full xl:max-h-full xl:overflow-hidden">
+        <ScrollArea className="h-full min-h-0 overflow-hidden pr-3">
           <Form {...form}>
             <form
               ref={invoiceFormRef}
@@ -1365,6 +1371,35 @@ export function InvoiceFormPage() {
                                         shouldValidate: true,
                                       });
                                     }
+                                  }
+                                  if (typeof userId === "number" && userId > 0) {
+                                    void getLilyUserProfileByUserId(userId).then((profile) => {
+                                      if (!profile) return;
+                                      if (profile.tenantTaxId?.trim()) {
+                                        setValue("customer.taxId", profile.tenantTaxId.trim(), {
+                                          shouldDirty: true,
+                                          shouldValidate: true,
+                                        });
+                                      }
+                                      const addr =
+                                        profile.tenantBillingAddress?.trim() ||
+                                        profile.address?.trim();
+                                      if (addr) {
+                                        setValue("customer.address", addr, {
+                                          shouldDirty: true,
+                                          shouldValidate: true,
+                                        });
+                                      }
+                                      const phone =
+                                        profile.tenantCompanyContactPhNo?.trim() ||
+                                        profile.phoneNumber?.trim();
+                                      if (phone) {
+                                        setValue("customer.phone", phone, {
+                                          shouldDirty: true,
+                                          shouldValidate: true,
+                                        });
+                                      }
+                                    });
                                   }
                                 }}
                               />
@@ -1635,17 +1670,42 @@ export function InvoiceFormPage() {
                               <span className="text-sm font-semibold text-stone-900">
                                 Line {i + 1}
                               </span>
-                              {fields.length > 1 ? (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  className="shrink-0 text-rose-600"
-                                  onClick={() => remove(i)}
-                                >
-                                  Remove
-                                </Button>
-                              ) : null}
+                              <div className="flex items-center gap-2">
+                                <InvoicePrefixSelect
+                                  onSelect={(prefix) => {
+                                    if (prefix.description != null) {
+                                      form.setValue(`items.${i}.description`, prefix.description, {
+                                        shouldValidate: true,
+                                        shouldDirty: true,
+                                      });
+                                    }
+                                    if (prefix.descriptionDetail != null) {
+                                      form.setValue(`items.${i}.descriptionDetails`, prefix.descriptionDetail, {
+                                        shouldValidate: true,
+                                        shouldDirty: true,
+                                      });
+                                    }
+                                    if (prefix.note != null) {
+                                      form.setValue(`items.${i}.note`, prefix.note, {
+                                        shouldValidate: true,
+                                        shouldDirty: true,
+                                      });
+                                    }
+                                  }}
+                                  onOpenManager={() => setPrefixManagerOpen(true)}
+                                />
+                                {fields.length > 1 ? (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="shrink-0 text-rose-600"
+                                    onClick={() => remove(i)}
+                                  >
+                                    Remove
+                                  </Button>
+                                ) : null}
+                              </div>
                             </div>
                             <div className="space-y-6 p-4 sm:p-5">
                               <div className="grid gap-4">
@@ -2087,8 +2147,8 @@ export function InvoiceFormPage() {
           </Form>
         </ScrollArea>
 
-        <aside className="hidden min-h-0 xl:block">
-          <div className="sticky top-16 flex max-h-[calc(100vh-5rem)] flex-col gap-3">
+        <aside className="hidden min-h-0 xl:flex xl:flex-col h-full max-h-full overflow-hidden">
+          <div className="flex h-full min-h-0 flex-1 flex-col gap-3 overflow-hidden">
             <div className="shrink-0 border-l-4 border-[#D49A42] pl-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
                 Live preview
@@ -2204,6 +2264,11 @@ export function InvoiceFormPage() {
         open={validationIssueDialogOpen}
         onOpenChange={setValidationIssueDialogOpen}
         lines={validationIssueLines}
+      />
+
+      <InvoicePrefixManagerDialog
+        open={prefixManagerOpen}
+        onOpenChange={setPrefixManagerOpen}
       />
     </div>
   );

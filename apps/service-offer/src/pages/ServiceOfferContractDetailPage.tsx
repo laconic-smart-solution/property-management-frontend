@@ -1761,6 +1761,7 @@ export function ServiceOfferContractDetailPage({
                           <th className="px-4 py-3">Period</th>
                           <th className="px-4 py-3 text-right">Amount</th>
                           <th className="px-4 py-3 text-center">Status</th>
+                          <th className="px-4 py-3">Linked Invoice</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border bg-background">
@@ -1794,6 +1795,24 @@ export function ServiceOfferContractDetailPage({
                               >
                                 {row.status}
                               </span>
+                            </td>
+                            <td className="px-4 py-3 text-xs">
+                              {row.taxInvoiceNumber || row.taxInvoiceId ? (
+                                <a
+                                  href={row.taxInvoiceId ? `/billing/invoices/${row.taxInvoiceId}` : `/billing/invoices`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 font-mono text-primary hover:underline"
+                                  title="Open invoice details"
+                                >
+                                  <FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                  <span>{row.taxInvoiceNumber ?? `#${row.taxInvoiceId}`}</span>
+                                </a>
+                              ) : row.notes ? (
+                                <span className="text-muted-foreground">{row.notes}</span>
+                              ) : (
+                                <span className="text-muted-foreground/60">—</span>
+                              )}
                             </td>
                           </tr>
                         ))}

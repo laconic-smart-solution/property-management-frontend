@@ -98,6 +98,7 @@ export const invoiceEntityTypeSchema = z.enum([
   "SERVICE_CONTRACT",
   "RENTAL_CONTRACT",
   "MAINTENANCE_TICKET",
+  "SMALL_SERVICE",
 ]);
 
 export const invoiceFormBaseSchema = z.object({

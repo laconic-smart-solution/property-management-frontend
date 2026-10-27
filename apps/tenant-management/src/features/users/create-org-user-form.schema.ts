@@ -16,6 +16,18 @@ export const createOrgUserFormSchema = signUpFieldsSchema
     firstName: z.string().trim().optional(),
     lastName: z.string().trim().optional(),
     roleId: z.number().int().optional(),
+    tenantTaxId: z
+      .string()
+      .trim()
+      .refine(
+        (val) => {
+          const d = val.replace(/\D/g, "");
+          return d.length === 0 || d.length === 13;
+        },
+        { message: "Tenant tax ID must be empty or 13 digits." },
+      )
+      .optional(),
+    address: z.string().trim().optional(),
   })
   .superRefine((v, ctx) => {
     if (v.customerType === "INDIVIDUAL") {

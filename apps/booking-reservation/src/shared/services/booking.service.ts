@@ -119,6 +119,11 @@ function mapCustomerBooking(d: CustomerBookingDto): CustomerBooking {
     status,
     need_approval: Boolean(d.needApproval),
     created_at: d.createdAt ?? "",
+    contract_reference: d.contractReference ?? undefined,
+    tax_invoice_number: d.taxInvoiceNumber ?? undefined,
+    tax_invoice_id: d.taxInvoiceId ?? undefined,
+    booking_contract_id: d.bookingContractId ?? undefined,
+    contract_status: d.contractStatus ?? undefined,
   };
 }
 

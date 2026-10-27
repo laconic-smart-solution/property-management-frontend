@@ -333,11 +333,11 @@ export function CustomerBookingsPage() {
         <table className="w-full">
           <thead>
             <tr className="border-b border-stone-200 bg-stone-50">
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Reference</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Reference / Contract</th>
               <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Unit</th>
+              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Customer</th>
               <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Date</th>
               <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-stone-500">Amount</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Need approval</th>
               <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Status</th>
               <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-stone-500">Actions</th>
             </tr>
@@ -346,13 +346,13 @@ export function CustomerBookingsPage() {
             {loading ? (
               <tr>
                 <td className="px-4 py-6 text-sm text-stone-500" colSpan={7}>
-                  Loading customer bookings...
+                  Loading booking contracts...
                 </td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
                 <td className="px-4 py-6 text-sm text-stone-500" colSpan={7}>
-                  No customer bookings found.
+                  No booking contracts found.
                 </td>
               </tr>
             ) : (
@@ -379,21 +379,43 @@ export function CustomerBookingsPage() {
                     <Link
                       to={`/bookings/customer-bookings/${r.id}`}
                       state={{ booking: r, from: fromKey }}
-                      className="font-mono text-sm font-medium text-stone-900 hover:text-[#D49A42]"
+                      className="font-mono text-sm font-semibold text-stone-900 hover:text-[#D49A42] block"
                     >
                       {r.booking_reference || r.id}
                     </Link>
+                    {r.tax_invoice_number && r.tax_invoice_number !== r.booking_reference ? (
+                      <span className="font-mono text-[11px] text-stone-500 block">
+                        Inv: {r.tax_invoice_number}
+                      </span>
+                    ) : null}
                   </td>
-                  <td className="px-4 py-3 text-sm text-stone-700">{r.unit_id}</td>
-                  <td className="px-4 py-3 text-sm text-stone-700">{r.booking_date}</td>
-                  <td className="px-4 py-3 text-right text-sm font-medium text-stone-900">
+                  <td className="px-4 py-3 text-sm text-stone-700">
+                    <span className="font-medium text-stone-900 block">{r.unit_name || r.unit_id || "-"}</span>
+                    {r.unit_name && r.unit_id && r.unit_name !== r.unit_id ? (
+                      <span className="font-mono text-[11px] text-stone-500">{r.unit_id}</span>
+                    ) : null}
+                  </td>
+                  <td className="px-4 py-3 text-sm">
+                    <p className="font-medium text-stone-900 truncate max-w-[150px]">{r.customer_name || "-"}</p>
+                    {r.customer_email ? (
+                      <p className="text-[11px] text-stone-500 truncate max-w-[150px]">{r.customer_email}</p>
+                    ) : null}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-stone-700 font-mono">{r.booking_date}</td>
+                  <td className="px-4 py-3 text-right text-sm font-medium text-stone-900 font-mono">
                     ฿{r.total_price.toLocaleString()} {r.currency_code}
                   </td>
-                  <td className="px-4 py-3 text-sm text-stone-700">{r.need_approval ? "Yes" : "No"}</td>
                   <td className="px-4 py-3">
-                    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${customerStatusBadgeClass(r.status)}`}>
-                      {formatCustomerStatus(r.status)}
-                    </span>
+                    <div className="flex flex-col gap-1 items-start">
+                      <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${customerStatusBadgeClass(r.status)}`}>
+                        {formatCustomerStatus(r.status)}
+                      </span>
+                      {r.contract_status ? (
+                        <span className="text-[10px] font-mono text-stone-400">
+                          {r.contract_status}
+                        </span>
+                      ) : null}
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     <DropdownMenu>

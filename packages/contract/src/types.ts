@@ -176,6 +176,8 @@ export type ServiceContractRepaymentScheduleDto = {
   amountThb: number;
   status: ServiceContractRepaymentScheduleStatus;
   notes?: string | null;
+  taxInvoiceId?: number | null;
+  taxInvoiceNumber?: string | null;
 };
 
 export type ServiceContractAdditionalFormValueDto = {
