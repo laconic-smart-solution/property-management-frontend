@@ -17,6 +17,7 @@ export type ReceiptGenerateDetail = {
  */
 export type ReceiptDetail = {
   id?: number;
+  taxInvoiceNumber?: string | null;
   status?: string | null;
   organizationId?: number | null;
   entityType?: string | null;

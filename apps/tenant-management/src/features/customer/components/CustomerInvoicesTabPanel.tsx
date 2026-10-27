@@ -124,6 +124,8 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
   const [receiptIdByInvoiceId, setReceiptIdByInvoiceId] = useState<
     Record<number, number | null>
   >({});
+  const [receiptTaxInvoiceNumberByInvoiceId, setReceiptTaxInvoiceNumberByInvoiceId] =
+    useState<Record<number, string | null>>({});
   const [receiptFilter, setReceiptFilter] = useState<
     "all" | "not_generated" | "generated"
   >("all");
@@ -138,6 +140,7 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
   useEffect(() => {
     if (rows.length === 0) {
       setReceiptIdByInvoiceId({});
+      setReceiptTaxInvoiceNumberByInvoiceId({});
       return;
     }
     let cancelled = false;
@@ -146,23 +149,31 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
         rows.map(async (row) => {
           const r = await lilyBillingTaxInvoicesService.getReceiptByInvoiceId(row.id);
           const rid = r?.receiptId ?? r?.id ?? null;
+          const taxInvoiceNum =
+            r?.document?.taxInvoiceNumber?.trim() ||
+            r?.taxInvoiceNumber?.trim() ||
+            null;
           return [
             row.id,
             rid != null && Number.isFinite(Number(rid)) && Number(rid) > 0
               ? Number(rid)
               : null,
+            taxInvoiceNum,
           ] as const;
         }),
       );
       if (cancelled) return;
-      const next: Record<number, number | null> = {};
+      const nextIds: Record<number, number | null> = {};
+      const nextNumbers: Record<number, string | null> = {};
       for (const s of settled) {
         if (s.status === "fulfilled") {
-          const [id, rid] = s.value;
-          next[id] = rid;
+          const [id, rid, taxInvoiceNum] = s.value;
+          nextIds[id] = rid;
+          nextNumbers[id] = taxInvoiceNum;
         }
       }
-      setReceiptIdByInvoiceId(next);
+      setReceiptIdByInvoiceId(nextIds);
+      setReceiptTaxInvoiceNumberByInvoiceId(nextNumbers);
     })();
     return () => {
       cancelled = true;
@@ -621,6 +632,7 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
                     <td className="px-3 py-2.5">
                       {(() => {
                         const rid = receiptIdByInvoiceId[row.id];
+                        const taxInvoiceNum = receiptTaxInvoiceNumberByInvoiceId[row.id];
                         if (rid != null && rid > 0) {
                           return (
                             <Link
@@ -628,7 +640,7 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
                               className="font-medium text-primary hover:underline"
                               onClick={(e) => e.stopPropagation()}
                             >
-                              Receipt #{rid}
+                              {taxInvoiceNum || `Receipt #${rid}`}
                             </Link>
                           );
                         }
