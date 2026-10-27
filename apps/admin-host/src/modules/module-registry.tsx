@@ -306,6 +306,10 @@ export function createAdminRouteObjects(
         { path: "tax-invoice-receipt/new", element: <TaxReceiptFormPage /> },
         { path: "tax-invoice/:invoiceId", element: <TaxInvoiceDetailPage /> },
         {
+          path: "generated-receipt",
+          element: <BillingGeneratedReceiptDetailPage />,
+        },
+        {
           path: "generated-receipt/:receiptId",
           element: <BillingGeneratedReceiptDetailPage />,
         },

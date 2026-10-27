@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
   getReceiptById,
@@ -53,7 +53,9 @@ function MetaBlock({
 
 export function BillingGeneratedReceiptDetailPage() {
   const { receiptId: receiptIdParam } = useParams<{ receiptId: string }>();
-  const receiptId = Number(receiptIdParam);
+  const [searchParams] = useSearchParams();
+  const rawId = receiptIdParam || searchParams.get("id") || "";
+  const receiptId = Number(rawId);
 
   const [detail, setDetail] = useState<ReceiptDetail | null>(null);
   const [previewValues, setPreviewValues] =
