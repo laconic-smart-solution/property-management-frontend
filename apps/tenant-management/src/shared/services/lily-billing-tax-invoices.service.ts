@@ -319,10 +319,20 @@ export const lilyBillingTaxInvoicesService = {
 
   getReceiptByInvoiceId: async (
     invoiceId: number,
-  ): Promise<{ id?: number; receiptId?: number } | null> => {
+  ): Promise<{
+    id?: number;
+    receiptId?: number;
+    taxInvoiceNumber?: string | null;
+    document?: { taxInvoiceNumber?: string | null } | null;
+  } | null> => {
     try {
       const res = await lilyClient.get<
-        LilyBillingApiResponse<{ id?: number; receiptId?: number }>
+        LilyBillingApiResponse<{
+          id?: number;
+          receiptId?: number;
+          taxInvoiceNumber?: string | null;
+          document?: { taxInvoiceNumber?: string | null } | null;
+        }>
       >(`/billing/receipts/by-invoice/${invoiceId}`);
       return res.data?.data ?? null;
     } catch {
