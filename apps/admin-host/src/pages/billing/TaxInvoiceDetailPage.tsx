@@ -637,6 +637,7 @@ export function TaxInvoiceDetailPage() {
   const [statusSaving, setStatusSaving] = useState(false);
   const [pdfDownloading, setPdfDownloading] = useState(false);
   const [receiptId, setReceiptId] = useState<number | null>(null);
+  const [receiptTaxInvoiceNumber, setReceiptTaxInvoiceNumber] = useState<string | null>(null);
   const [linkedMemos, setLinkedMemos] = useState<MemoListItem[]>([]);
   const [selectedContractId, setSelectedContractId] = useState<number | null>(
     null,
@@ -709,12 +710,18 @@ export function TaxInvoiceDetailPage() {
           notes = [];
         }
         let linkedReceiptId: number | null = null;
+        let linkedTaxInvoiceNumber: string | null = null;
         try {
           const receipt = await getReceiptByInvoiceId(invoiceId);
           linkedReceiptId =
             receipt != null ? receiptDetailNumericId(receipt) : null;
+          linkedTaxInvoiceNumber =
+            receipt?.document?.taxInvoiceNumber?.trim() ||
+            (receipt as Record<string, unknown> | null)?.taxInvoiceNumber?.toString().trim() ||
+            null;
         } catch {
           linkedReceiptId = null;
+          linkedTaxInvoiceNumber = null;
         }
         let trxList: InvcTrxDto[] = [];
         try {
@@ -725,6 +732,7 @@ export function TaxInvoiceDetailPage() {
         if (!cancelled) {
           setImageNotes(notes);
           setReceiptId(linkedReceiptId);
+          setReceiptTaxInvoiceNumber(linkedTaxInvoiceNumber);
           setTransactions(trxList);
         }
       } catch (e: unknown) {
@@ -734,6 +742,7 @@ export function TaxInvoiceDetailPage() {
           setPreviewValues(null);
           setImageNotes([]);
           setReceiptId(null);
+          setReceiptTaxInvoiceNumber(null);
           setTransactions([]);
         }
       } finally {
@@ -1029,7 +1038,9 @@ export function TaxInvoiceDetailPage() {
             <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs space-y-1.5">
               <div className="font-semibold text-emerald-900 flex items-center justify-between">
                 <span>Receipt generated</span>
-                <span className="font-mono text-[11px] text-emerald-700">#{receiptId}</span>
+                <span className="font-mono text-[11px] text-emerald-700">
+                  {receiptTaxInvoiceNumber || `#${receiptId}`}
+                </span>
               </div>
               <div className="flex gap-2 pt-1">
                 <Button asChild size="sm" variant="outline" className="h-7 text-xs flex-1">
