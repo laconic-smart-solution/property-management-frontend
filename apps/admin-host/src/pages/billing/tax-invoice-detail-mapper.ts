@@ -53,6 +53,17 @@ function isDmy(raw: string): boolean {
   return DMY.test(raw.trim());
 }
 
+function toDmyOrEmpty(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const t = raw.trim();
+  if (isDmy(t)) return t;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+  if (m) {
+    return `${m[3]}/${m[2]}/${m[1]}`;
+  }
+  return "";
+}
+
 /**
  * Maps Lily `TaxInvoiceDetailDto` to {@link TaxInvoiceFormValues} for {@link InvoicePreview} (read-only).
  */
@@ -201,10 +212,15 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
       ...(maintenanceBreakdown != null ? { maintenanceBreakdown } : {}),
       remarks,
       signatures: {
-        customerDate: "",
-        receivedByDate: docKind === "receipt" ? signatureDates : "",
-        accountantDate: signatureDates,
-        approvedByDate: signatureDates,
+        customerDate: toDmyOrEmpty(detail.signatures?.customerDate),
+        receivedByDate:
+          docKind === "receipt"
+            ? toDmyOrEmpty(detail.signatures?.receivedByDate) || signatureDates
+            : "",
+        accountantDate:
+          toDmyOrEmpty(detail.signatures?.accountantDate) || signatureDates,
+        approvedByDate:
+          toDmyOrEmpty(detail.signatures?.approvedByDate) || signatureDates,
       },
       templateRevision:
         str(detail.templateRevision) || defaults.templateRevision,
