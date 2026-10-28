@@ -514,6 +514,18 @@ export function InvoiceFormPage() {
       setValue("entityType", contractType, { shouldDirty: true, shouldValidate: true });
       setValue("entityId", contractId, { shouldDirty: true, shouldValidate: true });
 
+      // In edit mode, we only want to link the contract (entityType and entityId).
+      // We should NOT overwrite existing invoice numbers, line details, or prices.
+      if (draftIdFromUrl != null || editDetail != null) {
+        showToast.success({
+          title: "Contract linked",
+          description: `Linked to ${
+            contractType === "RENTAL_CONTRACT" ? "rental" : "service"
+          } contract #${contractId}. Existing invoice details were preserved.`,
+        });
+        return;
+      }
+
       try {
         const data = await fetchTaxInvoicePrefillFromContract({
           contractId,
@@ -545,7 +557,7 @@ export function InvoiceFormPage() {
         });
       }
     },
-    [getValues, reset, setValue],
+    [draftIdFromUrl, editDetail, getValues, reset, setValue],
   );
 
   const itemsWatch = useWatch({ control, name: "items" });
