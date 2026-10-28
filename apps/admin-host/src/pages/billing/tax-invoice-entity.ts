@@ -124,8 +124,14 @@ export function taxInvoiceEntityBadgeClass(entityType: string | null | undefined
 }
 
 /** Statuses that support edit in the tax-invoice wizard (draft editor). */
-export function isTaxInvoiceEditableStatus(status: string | null | undefined): boolean {
+export function isTaxInvoiceEditableStatus(
+  status: string | null | undefined,
+  canEditPaid: boolean = false,
+): boolean {
   const s = (status ?? "").trim().toUpperCase();
+  if (s === "PAID") {
+    return canEditPaid;
+  }
   return s === "DRAFT" || s === "PENDING" || s === "ISSUED";
 }
 
