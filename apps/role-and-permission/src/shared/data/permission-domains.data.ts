@@ -878,6 +878,18 @@ export const PERMISSION_DOMAINS = [
         description: "Allow reading invoice PDFs",
         key: "billing.invoice.read-pdf",
       },
+      {
+        name: "Update Receipt",
+        code: 8004,
+        description: "Allow editing receipt snapshots",
+        key: "billing.receipt.update",
+      },
+      {
+        name: "Edit Paid Invoices",
+        code: 8005,
+        description: "Allow editing invoices that are already marked as PAID",
+        key: "billing.invoice.edit-paid",
+      },
     ] as const,
   },
 

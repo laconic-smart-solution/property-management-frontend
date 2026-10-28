@@ -43,6 +43,11 @@ import {
   FormTextarea,
   FormThaiTaxIdInput,
   FormSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   showToast,
   Skeleton,
   useFieldArray,
@@ -93,9 +98,11 @@ import {
 import { mapTaxInvoiceDetailToFormValues } from "./tax-invoice-detail-mapper";
 import {
   applyBookingCustomerAddressFallback,
+  fetchCustomerContracts,
   fetchTaxInvoicePrefill,
   fetchTaxInvoicePrefillFromContract,
   mergeTaxInvoicePrefill,
+  type CustomerContractOption,
   type TaxInvoicePrefillPayload,
 } from "./tax-invoice-prefill";
 import { mergeOrganizationSellerProfile } from "./tax-invoice-org-seller";
@@ -123,6 +130,8 @@ import {
 } from "./invoice-form.validation-feedback";
 import { LilyAuthenticatedFileImage } from "./LilyAuthenticatedFileImage";
 import { TaxInvoiceValidationIssuesDialog } from "./TaxInvoiceValidationIssuesDialog";
+import { usePermissionAuthorization } from "@repo/admin-access";
+import { BILLING_PERM } from "./billing-permission-codes";
 
 /** Lily file URLs need authenticated blob load (same as unit gallery), not raw {@code img src}. */
 function taxInvoiceBrandingRemotePreview(url: string) {
@@ -147,6 +156,8 @@ function formatThb(n: number): string {
 export function InvoiceFormPage() {
   const documentKindProp: TaxInvoiceDocumentKind = "invoice";
   const navigate = useNavigate();
+  const { hasPermission } = usePermissionAuthorization();
+  const canEditPaid = hasPermission(BILLING_PERM.editPaid);
   const { invoiceId } = useParams<{ invoiceId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [prefillPayload, setPrefillPayload] =
@@ -220,7 +231,7 @@ export function InvoiceFormPage() {
       try {
         const d = await getTaxInvoiceById(draftIdFromUrl);
         if (cancelled) return;
-        if (!isTaxInvoiceEditableStatus(d.status)) {
+        if (!isTaxInvoiceEditableStatus(d.status, canEditPaid)) {
           try {
             const receipt = await getReceiptByInvoiceId(draftIdFromUrl);
             const rid = receipt?.id;
@@ -232,7 +243,7 @@ export function InvoiceFormPage() {
             // ignore and proceed to display status error
           }
           setEditLoadError(
-            `This invoice cannot be edited here (status: ${d.status ?? "unknown"}). Only draft, pending, or issued invoices can be opened in the editor.`,
+            `This invoice cannot be edited here (status: ${d.status ?? "unknown"}). Only draft, pending, or issued invoices (or paid invoices with permission) can be opened in the editor.`,
           );
           setEditDetail(null);
         } else {
@@ -436,12 +447,107 @@ export function InvoiceFormPage() {
 
   const { control, setValue, getValues, handleSubmit, reset, formState, setFocus } =
     form;
+  const { errors } = formState;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
 
   const formSnapshot = useWatch({ control }) as InvoiceFormValues;
 
   const entityTypeWatch = useWatch({ control, name: "entityType" });
   const entityIdWatch = useWatch({ control, name: "entityId" });
+  const customerUserIdWatch = useWatch({
+    control,
+    name: "customer.customerUserId",
+  });
+  const [customerContracts, setCustomerContracts] = useState<CustomerContractOption[]>([]);
+  const [loadingContracts, setLoadingContracts] = useState(false);
+
+  useEffect(() => {
+    if (!customerUserIdWatch || customerUserIdWatch <= 0) {
+      setCustomerContracts([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingContracts(true);
+    fetchCustomerContracts(customerUserIdWatch)
+      .then((contracts) => {
+        if (cancelled) return;
+        setCustomerContracts(contracts);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setCustomerContracts([]);
+        showToast.error({
+          title: "Could not load customer contracts",
+          description:
+            err instanceof Error ? err.message : "Error loading contracts",
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingContracts(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [customerUserIdWatch]);
+
+  const selectedContract = useMemo(() => {
+    if (!entityTypeWatch || !entityIdWatch) return null;
+    return (
+      customerContracts.find(
+        (c) =>
+          c.entityType === entityTypeWatch &&
+          c.entityId === Number(entityIdWatch),
+      ) ?? null
+    );
+  }, [customerContracts, entityTypeWatch, entityIdWatch]);
+
+  const handleContractSelect = useCallback(
+    async (combinedKey: string) => {
+      if (!combinedKey) {
+        setValue("entityType", undefined as any, { shouldDirty: true, shouldValidate: true });
+        setValue("entityId", undefined as any, { shouldDirty: true, shouldValidate: true });
+        return;
+      }
+      const [type, idStr] = combinedKey.split(":");
+      const contractId = Number(idStr);
+      const contractType = type as "RENTAL_CONTRACT" | "SERVICE_CONTRACT";
+      setValue("entityType", contractType, { shouldDirty: true, shouldValidate: true });
+      setValue("entityId", contractId, { shouldDirty: true, shouldValidate: true });
+
+      try {
+        const data = await fetchTaxInvoicePrefillFromContract({
+          contractId,
+          entityType: contractType,
+        });
+        const currentVals = getValues();
+        const merged = mergeTaxInvoicePrefill(currentVals, data);
+        reset(
+          {
+            ...merged,
+            entityType: contractType,
+            entityId: contractId,
+          },
+          { keepDirtyValues: false },
+        );
+        showToast.success({
+          title: "Contract linked",
+          description: `Prefilled invoice line items and details from ${
+            contractType === "RENTAL_CONTRACT" ? "rental" : "service"
+          } contract #${contractId}.`,
+        });
+      } catch (e) {
+        showToast.error({
+          title: "Contract linked",
+          description:
+            e instanceof Error
+              ? e.message
+              : "Contract linked, but could not load prefill data.",
+        });
+      }
+    },
+    [getValues, reset, setValue],
+  );
+
   const itemsWatch = useWatch({ control, name: "items" });
   const discountWatch = useWatch({ control, name: "discount" });
   const discountKindWatch = useWatch({ control, name: "discountKind" });
@@ -727,9 +833,19 @@ export function InvoiceFormPage() {
         { replace: true },
       );
       if (successToast === "manual") {
+        const isPaid =
+          String(editDetail?.status ?? "")
+            .trim()
+            .toUpperCase() === "PAID";
         showToast.success({
-          title: wasUpdate ? "Draft updated" : "Draft saved",
-          description: `Lily invoice id ${data.id}. This page link now includes draftId for later edits.`,
+          title: isPaid
+            ? "Paid invoice updated"
+            : wasUpdate
+              ? "Draft updated"
+              : "Draft saved",
+          description: isPaid
+            ? `Lily invoice #${data.id} updated successfully.`
+            : `Lily invoice id ${data.id}. This page link now includes draftId for later edits.`,
         });
       } else {
         showToast.success({
@@ -924,6 +1040,16 @@ export function InvoiceFormPage() {
     [editDetail?.status],
   );
 
+  const isPaidInvoice = useMemo(
+    () =>
+      String(editDetail?.status ?? "")
+        .trim()
+        .toUpperCase() === "PAID",
+    [editDetail?.status],
+  );
+
+  const isLockedStatusInvoice = isIssuedInvoice || isPaidInvoice;
+
   const taxInvoiceDetailHref = useMemo(() => {
     const id = editDetail?.id ?? draftIdFromUrl ?? savedDraftId;
     return id != null && id > 0 ? `/billing/tax-invoice/${id}` : null;
@@ -932,13 +1058,16 @@ export function InvoiceFormPage() {
   const onSaveDraft = useCallback(async () => {
     setSavingDraft(true);
     try {
-      await persistTaxInvoiceDraft("manual");
+      const savedId = await persistTaxInvoiceDraft("manual");
+      if (isPaidInvoice && savedId) {
+        navigate(`/billing/tax-invoice/${savedId}`);
+      }
     } catch (e) {
       handlePersistDraftFailure(e, "manual");
     } finally {
       setSavingDraft(false);
     }
-  }, [handlePersistDraftFailure, persistTaxInvoiceDraft]);
+  }, [handlePersistDraftFailure, isPaidInvoice, navigate, persistTaxInvoiceDraft]);
 
   const submitDisabled =
     formState.isSubmitting ||
@@ -950,12 +1079,12 @@ export function InvoiceFormPage() {
   const handleFormSubmit = useCallback(
     (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      if (isIssuedInvoice) {
+      if (isLockedStatusInvoice) {
         return;
       }
       void onSubmitForPreview(e);
     },
-    [isIssuedInvoice, onSubmitForPreview],
+    [isLockedStatusInvoice, onSubmitForPreview],
   );
 
   const closePreview = useCallback(() => {
@@ -1006,9 +1135,11 @@ export function InvoiceFormPage() {
           title={isEditingExisting ? "Edit invoice" : "New invoice"}
           description={
             isEditingExisting
-              ? isIssuedInvoice
-                ? `Lily document #${editDetail.id} is issued. Use View detail for the read-only document page, or update the draft and save.`
-                : `Updating Lily document #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
+              ? isPaidInvoice
+                ? `Lily document #${editDetail.id} is PAID. Updating this document preserves its PAID status.`
+                : isIssuedInvoice
+                  ? `Lily document #${editDetail.id} is issued. Use View detail for the read-only document page, or update the draft and save.`
+                  : `Updating Lily document #${editDetail.id} (${editDetail.status ?? "—"}). Save draft or review & issue when ready.`
               : "Thai B2B/B2C template with a live preview. Click areas on the preview to jump to the matching fields. Save anytime as a Lily draft."
           }
           actions={
@@ -1022,11 +1153,13 @@ export function InvoiceFormPage() {
               >
                 {savingDraft
                   ? "Saving…"
-                  : savedDraftId
-                    ? "Update draft"
-                    : "Save draft"}
+                  : isPaidInvoice
+                    ? "Update paid invoice"
+                    : savedDraftId
+                      ? "Update draft"
+                      : "Save draft"}
               </Button>
-              {isIssuedInvoice && taxInvoiceDetailHref ? (
+              {isLockedStatusInvoice && taxInvoiceDetailHref ? (
                 <Button
                   type="button"
                   asChild
@@ -1051,32 +1184,42 @@ export function InvoiceFormPage() {
 
       {editDetail ? (
         <div className="shrink-0 rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
-          <span className="font-semibold">
-            Editing invoice{" "}
-          </span>
-          <span className="font-mono">#{editDetail.id}</span>
-          {editDetail.document?.taxInvoiceNumber?.trim() ? (
-            <>
-              {" "}
-              ·{" "}
-              <span className="font-medium">
-                {editDetail.document.taxInvoiceNumber.trim()}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">
+              Editing invoice{" "}
+            </span>
+            <span className="font-mono">#{editDetail.id}</span>
+            {editDetail.document?.taxInvoiceNumber?.trim() ? (
+              <>
+                <span>·</span>
+                <span className="font-medium">
+                  {editDetail.document.taxInvoiceNumber.trim()}
+                </span>
+              </>
+            ) : null}
+            {isPaidInvoice ? (
+              <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                PAID
               </span>
-            </>
+            ) : null}
+            <span className="text-amber-900/90">
+              —{" "}
+              {formatTaxInvoiceEntitySummary(
+                editDetail.entityType,
+                editDetail.entityId ?? null,
+                {
+                  bookingId: editDetail.bookingId,
+                  linkedBookingReference:
+                    editDetail.document?.linkedBookingReference,
+                },
+              )}
+            </span>
+          </div>
+          {isPaidInvoice ? (
+            <p className="mt-1 text-xs text-amber-800">
+              Note: This invoice is already paid. Any modifications saved with &ldquo;Update paid invoice&rdquo; will preserve the invoice status as PAID.
+            </p>
           ) : null}
-          <span className="text-amber-900/90">
-            {" "}
-            —{" "}
-            {formatTaxInvoiceEntitySummary(
-              editDetail.entityType,
-              editDetail.entityId ?? null,
-              {
-                bookingId: editDetail.bookingId,
-                linkedBookingReference:
-                  editDetail.document?.linkedBookingReference,
-              },
-            )}
-          </span>
         </div>
       ) : resolvedSource ? (
         <div className="shrink-0 rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
@@ -1109,18 +1252,9 @@ export function InvoiceFormPage() {
           )}
         </div>
       ) : !draftIdFromUrl ? (
-        <div className="shrink-0 rounded-lg border border-stone-200 bg-stone-50/90 px-4 py-3 text-sm text-stone-700">
-          Standalone invoice — no booking or contract link is required. Fill
-          seller, customer, and line items manually. To pre-fill from a booking
-          or contract, open this page with{" "}
-          <code className="rounded bg-white px-1 py-0.5 font-mono text-xs">
-            ?entityType=SERVICE_OFFER&amp;entityId=…
-          </code>{" "}
-          or legacy{" "}
-          <code className="rounded bg-white px-1 py-0.5 font-mono text-xs">
-            ?bookingId=…
-          </code>
-          .
+        <div className="shrink-0 rounded-lg border border-amber-200/90 bg-amber-50/70 px-4 py-3 text-sm text-stone-700">
+          <span className="font-semibold text-amber-900">Contract required:</span>{" "}
+          Select a customer and link their active rental or service contract to create an invoice. Invoice details and line items will automatically prefill from the selected contract.
         </div>
       ) : null}
 
@@ -1363,6 +1497,14 @@ export function InvoiceFormPage() {
                                 invalid={Boolean(fieldState.error)}
                                 onChange={(userId, user) => {
                                   field.onChange(userId);
+                                  setValue("entityType", undefined as any, {
+                                    shouldDirty: true,
+                                    shouldValidate: false,
+                                  });
+                                  setValue("entityId", undefined as any, {
+                                    shouldDirty: true,
+                                    shouldValidate: false,
+                                  });
                                   if (user) {
                                     const legal = lilyUserLegalName(user);
                                     if (legal) {
@@ -1412,6 +1554,192 @@ export function InvoiceFormPage() {
                           </FormItem>
                         )}
                       />
+
+                      <section
+                        className="space-y-3 rounded-lg border border-amber-200/90 bg-amber-50/50 p-3.5 max-w-full min-w-0 overflow-hidden"
+                        aria-labelledby="customer-step-contract-heading"
+                      >
+                        <div className="flex items-center justify-between">
+                          <label
+                            id="customer-step-contract-heading"
+                            className="text-xs font-bold uppercase tracking-wide text-amber-950"
+                          >
+                            Contract (Rental or Service)
+                            <span className="text-destructive"> *</span>
+                          </label>
+                          {loadingContracts && (
+                            <span className="text-xs text-amber-700 animate-pulse font-medium">
+                              Finding contracts…
+                            </span>
+                          )}
+                        </div>
+
+                        {!customerUserIdWatch || customerUserIdWatch <= 0 ? (
+                          <p className="text-xs text-stone-500">
+                            Select a customer user above to search and link their active rental or service contracts.
+                          </p>
+                        ) : loadingContracts ? (
+                          <div className="space-y-1.5">
+                            <Skeleton className="h-9 w-full" />
+                          </div>
+                        ) : customerContracts.length === 0 && !(entityTypeWatch && entityIdWatch) ? (
+                          <div className="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+                            <p className="font-semibold">No contracts found for this customer</p>
+                            <p className="mt-1 text-red-800">
+                              This customer does not have any active rental or service contracts. Every invoice must be linked to a rental or service contract. Please ensure a contract is created first.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="space-y-2 min-w-0 max-w-full">
+                            <Select
+                              value={
+                                entityTypeWatch && entityIdWatch
+                                  ? `${entityTypeWatch}:${entityIdWatch}`
+                                  : ""
+                              }
+                              onValueChange={(val) => void handleContractSelect(val)}
+                            >
+                              <SelectTrigger
+                                className={`w-full max-w-full min-w-0 h-auto min-h-10 py-2 px-3 bg-white text-left ${
+                                  errors.entityId || errors.entityType
+                                    ? "border-destructive ring-1 ring-destructive"
+                                    : "border-stone-300"
+                                }`}
+                              >
+                                <SelectValue placeholder="Select a rental or service contract…">
+                                  {selectedContract ? (
+                                    <div className="flex items-center gap-1.5 min-w-0 max-w-full overflow-hidden text-xs">
+                                      <span
+                                        className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase ${
+                                          selectedContract.entityType === "RENTAL_CONTRACT"
+                                            ? "bg-blue-100 text-blue-800"
+                                            : "bg-emerald-100 text-emerald-800"
+                                        }`}
+                                      >
+                                        {selectedContract.entityType === "RENTAL_CONTRACT" ? "Rental" : "Service"}
+                                      </span>
+                                      <span className="shrink-0 font-semibold text-stone-900">
+                                        {selectedContract.contractNumber}
+                                      </span>
+                                      <span className="text-stone-300 shrink-0">·</span>
+                                      <span className="truncate text-stone-700 font-normal">
+                                        {selectedContract.title}
+                                      </span>
+                                      {selectedContract.amount != null && (
+                                        <span className="shrink-0 font-medium text-amber-900 ml-auto pl-1.5">
+                                          ฿{formatThb(Number(selectedContract.amount))}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ) : entityTypeWatch && entityIdWatch ? (
+                                    <div className="flex items-center gap-2 min-w-0 max-w-full overflow-hidden text-xs">
+                                      <span className="shrink-0 rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-bold uppercase text-stone-800">
+                                        {entityTypeWatch === "RENTAL_CONTRACT" ? "Rental" : "Service"}
+                                      </span>
+                                      <span className="font-semibold text-stone-900">
+                                        Contract #{entityIdWatch}
+                                      </span>
+                                    </div>
+                                  ) : null}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent
+                                className="w-[var(--radix-select-trigger-width)] min-w-[280px] max-w-[calc(100vw-2rem)] overflow-hidden"
+                                position="popper"
+                              >
+                                {entityTypeWatch &&
+                                  entityIdWatch &&
+                                  !customerContracts.some(
+                                    (c) =>
+                                      c.entityType === entityTypeWatch &&
+                                      c.entityId === Number(entityIdWatch),
+                                  ) && (
+                                    <SelectItem
+                                      value={`${entityTypeWatch}:${entityIdWatch}`}
+                                      textValue={`${entityTypeWatch} #${entityIdWatch}`}
+                                      className="py-2.5 px-3 cursor-pointer min-w-0 max-w-full overflow-hidden"
+                                    >
+                                      <div className="flex items-center gap-2 text-xs">
+                                        <span className="shrink-0 rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-bold uppercase text-stone-800">
+                                          {entityTypeWatch === "RENTAL_CONTRACT" ? "Rental" : "Service"}
+                                        </span>
+                                        <span className="font-semibold text-stone-900">
+                                          Current: Contract #{entityIdWatch}
+                                        </span>
+                                      </div>
+                                    </SelectItem>
+                                  )}
+                                {customerContracts.map((c) => (
+                                  <SelectItem
+                                    key={`${c.entityType}:${c.entityId}`}
+                                    value={`${c.entityType}:${c.entityId}`}
+                                    textValue={`${c.contractNumber} ${c.title}`}
+                                    className="py-2 px-3 cursor-pointer min-w-0 max-w-full overflow-hidden"
+                                  >
+                                    <div className="flex flex-col gap-0.5 min-w-0 max-w-full">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span
+                                          className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase ${
+                                            c.entityType === "RENTAL_CONTRACT"
+                                              ? "bg-blue-100 text-blue-800"
+                                              : "bg-emerald-100 text-emerald-800"
+                                          }`}
+                                        >
+                                          {c.entityType === "RENTAL_CONTRACT" ? "Rental" : "Service"}
+                                        </span>
+                                        <span className="shrink-0 font-semibold text-stone-900 text-xs">
+                                          {c.contractNumber}
+                                        </span>
+                                        <span className="text-stone-300 shrink-0">·</span>
+                                        <span className="truncate text-stone-700 text-xs font-normal" title={c.title}>
+                                          {c.title}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-2 text-[11px] text-stone-500 pl-0.5">
+                                        {c.amount != null && (
+                                          <span className="font-semibold text-amber-900">
+                                            ฿{formatThb(Number(c.amount))}
+                                          </span>
+                                        )}
+                                        {c.startDate && (
+                                          <span>
+                                            ({c.startDate} {c.endDate ? `→ ${c.endDate}` : ""})
+                                          </span>
+                                        )}
+                                        {c.billingCycle && (
+                                          <span className="text-stone-400 capitalize">
+                                            · {c.billingCycle.toLowerCase()}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+
+                            {(errors.entityId || errors.entityType) && (
+                              <p className="text-xs font-medium text-destructive">
+                                {errors.entityId?.message ||
+                                  errors.entityType?.message ||
+                                  "Select a contract for this invoice"}
+                              </p>
+                            )}
+
+                            {entityTypeWatch && entityIdWatch && (
+                              <div className="flex items-center gap-2 rounded border border-amber-200 bg-white/90 px-3 py-1.5 text-xs text-stone-700">
+                                <span className="font-semibold text-amber-900">Linked:</span>
+                                <span>
+                                  {entityTypeWatch === "RENTAL_CONTRACT"
+                                    ? "Rental Contract"
+                                    : "Service Contract"}{" "}
+                                  #{entityIdWatch}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </section>
                       <FormTextInput
                         form={form}
                         name="customer.name"

@@ -44,6 +44,8 @@ import {
   taxInvoiceDraftEditorPath,
   taxReceiptEditorPath,
 } from "@/pages/billing/tax-invoice-document-kind";
+import { usePermissionAuthorization } from "@repo/admin-access";
+import { BILLING_PERM } from "@/pages/billing/billing-permission-codes";
 import { InvoicePreview, printInvoiceDocument } from "@/features/billing/component/Invoice";
 import { PageHeader } from "@/components/shell/PageHeader";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
@@ -623,6 +625,8 @@ function TaxInvoiceManualPaymentForm({
 export function TaxInvoiceDetailPage() {
   const { invoiceId: invoiceIdParam } = useParams<{ invoiceId: string }>();
   const invoiceId = Number(invoiceIdParam);
+  const { hasPermission } = usePermissionAuthorization();
+  const canEditPaid = hasPermission(BILLING_PERM.editPaid);
 
   const [detail, setDetail] = useState<TaxInvoiceDetail | null>(null);
   const [previewValues, setPreviewValues] =
@@ -864,7 +868,7 @@ export function TaxInvoiceDetailPage() {
                 Pay
               </Button>
             ) : null}
-            {isTaxInvoiceEditableStatus(detail.status) ? (
+            {isTaxInvoiceEditableStatus(detail.status, canEditPaid) ? (
               <Button asChild variant="default" className="shrink-0">
                 <Link
                   to={taxInvoiceDraftEditorPath({

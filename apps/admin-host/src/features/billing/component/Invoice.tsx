@@ -106,13 +106,21 @@ function formatThaiTaxIdDisplay(raw: string): string {
 
 function formatReceivedAtFromIso(iso: string | null | undefined): string {
   if (!iso?.trim()) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.trim();
-  return d.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
+  const trimmed = iso.trim();
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  if (match) {
+    const [, y, m, d] = match;
+    return `${d}/${m}/${y}`;
+  }
+  const d = new Date(trimmed);
+  if (Number.isNaN(d.getTime())) return trimmed;
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yyyy = String(d.getFullYear());
+  return `${dd}/${mm}/${yyyy}`;
 }
 
 function splitHeaderTitle(name: string): { a: string; b: string } {
@@ -1070,9 +1078,11 @@ export function InvoicePreview({
                       <p className="flex flex-col justify-center items-center text-center wrap-break-word">
                         <span>Received by</span>{" "}
                         <span className="min-h-[14px]">
-                          {hasApiReceivedByContent && receivedByFromApi
-                            ? formatReceivedAtFromIso(receivedByFromApi.atIso)
-                            : signatures.receivedByDate?.trim() || ""}
+                          {signatures.receivedByDate?.trim()
+                            ? formatReceivedAtFromIso(signatures.receivedByDate)
+                            : hasApiReceivedByContent && receivedByFromApi?.atIso
+                              ? formatReceivedAtFromIso(receivedByFromApi.atIso)
+                              : ""}
                         </span>
                         <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
                           วันที่ ....................

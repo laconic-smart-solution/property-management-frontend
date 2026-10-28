@@ -11,8 +11,8 @@ function friendlyInvoicePath(path: string): string {
   }
 
   const labels: Record<string, string> = {
-    entityType: "Invoice source — type",
-    entityId: "Invoice source — id",
+    entityType: "Contract — Type",
+    entityId: "Contract — Selection",
     "seller.companyName": "Seller — Company name",
     "seller.address": "Seller — Address",
     "seller.taxId": "Seller — Tax ID",
@@ -111,12 +111,14 @@ export function accordionKeyForInvoiceFieldPath(fieldPath: string): string {
   if (fieldPath.startsWith("seller")) {
     return "seller";
   }
-  if (fieldPath.startsWith("customer.")) return "customer";
   if (
-    fieldPath.startsWith("document.") ||
+    fieldPath.startsWith("customer.") ||
     fieldPath.startsWith("entityType") ||
     fieldPath.startsWith("entityId")
   ) {
+    return "customer";
+  }
+  if (fieldPath.startsWith("document.")) {
     return "document";
   }
   if (fieldPath.startsWith("items")) return "lines";

@@ -91,15 +91,18 @@ export const invoiceMaintenanceBreakdownSchema = z.object({
   adminPayThb: z.coerce.number().min(0),
 });
 
-export const invoiceEntityTypeSchema = z.enum([
-  "CUSTOMER_BOOKING",
-  "BOOKING_CONTRACT",
-  "SERVICE_OFFER",
-  "SERVICE_CONTRACT",
-  "RENTAL_CONTRACT",
-  "MAINTENANCE_TICKET",
-  "SMALL_SERVICE",
-]);
+export const invoiceEntityTypeSchema = z.enum(
+  [
+    "CUSTOMER_BOOKING",
+    "BOOKING_CONTRACT",
+    "SERVICE_OFFER",
+    "SERVICE_CONTRACT",
+    "RENTAL_CONTRACT",
+    "MAINTENANCE_TICKET",
+    "SMALL_SERVICE",
+  ],
+  { message: "Select a contract for this invoice" },
+);
 
 export const invoiceFormBaseSchema = z.object({
   entityType: invoiceEntityTypeSchema.optional(),
@@ -111,7 +114,7 @@ export const invoiceFormBaseSchema = z.object({
     z.coerce
       .number()
       .int()
-      .positive({ message: "Entity id must be a positive number" })
+      .positive({ message: "Select a contract for this invoice" })
       .optional(),
   ),
   seller: invoiceSellerSchema,
@@ -137,18 +140,16 @@ export const invoiceFormSchema = invoiceFormBaseSchema.superRefine((data, ctx) =
   const hasEntityType = data.entityType != null;
   const hasEntityId =
     data.entityId != null && Number.isFinite(data.entityId) && data.entityId > 0;
-  if (hasEntityType && !hasEntityId) {
+  if (!hasEntityType || !hasEntityId) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["entityId"],
-      message: "Entity id must be a positive number",
+      message: "Select a contract for this invoice",
     });
-  }
-  if (hasEntityId && !hasEntityType) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["entityType"],
-      message: "Select invoice source type",
+      message: "Select a contract for this invoice",
     });
   }
   const due = data.document.dueDate?.trim() ?? "";
