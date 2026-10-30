@@ -179,6 +179,43 @@ export async function fetchTaxInvoicePrefillFromContract(params: {
   }
 }
 
+export type CustomerContractOption = {
+  entityType: "RENTAL_CONTRACT" | "SERVICE_CONTRACT" | string;
+  entityId: number;
+  contractNumber: string;
+  title: string;
+  startDate?: string;
+  endDate?: string;
+  amount?: number;
+  billingCycle?: string;
+  label: string;
+};
+
+export async function fetchCustomerContracts(
+  customerUserId: number,
+): Promise<CustomerContractOption[]> {
+  try {
+    const { data: body } =
+      await lilyBillingClient.get<TaxInvoicePrefillApiEnvelope<CustomerContractOption[]>>(
+        "/tax-invoices/customer-contracts",
+        {
+          params: { customerUserId },
+        },
+      );
+    if (!body.success || !body.data) {
+      throw new Error(body.message || "Failed to load customer contracts");
+    }
+    return body.data;
+  } catch (e) {
+    if (isAxiosError(e)) {
+      throw new Error(
+        axiosErrorMessage(e, `Load contracts failed (${e.response?.status ?? "error"})`),
+      );
+    }
+    throw e;
+  }
+}
+
 export function mergeTaxInvoicePrefill<
   T extends TaxInvoiceFormValues | InvoiceFormValues,
 >(base: T, p: TaxInvoicePrefillPayload): T {

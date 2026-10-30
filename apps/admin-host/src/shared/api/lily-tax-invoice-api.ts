@@ -165,11 +165,19 @@ export type TaxInvoiceDetail = {
     paymentInstructionTh?: string | null;
     bankAccountDetails?: string | null;
   };
+  signatures?: {
+    customerDate?: string | null;
+    receivedByDate?: string | null;
+    accountantDate?: string | null;
+    approvedByDate?: string | null;
+  };
   templateRevision?: string | null;
   paymentProvider?: string | null;
   payniTransactionId?: string | null;
   payniRedirectUrl?: string | null;
   paidAt?: string | null;
+  paymentDate?: string | null;
+  paymentDateDmy?: string | null;
 };
 
 export const TAX_INVOICE_STATUS_OPTIONS = [

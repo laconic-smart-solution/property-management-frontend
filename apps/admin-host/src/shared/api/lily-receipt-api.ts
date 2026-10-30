@@ -35,6 +35,7 @@ export type ReceiptDetail = {
   vatAmount?: number | string | null;
   grandTotal?: number | string | null;
   remarks?: TaxInvoiceDetail["remarks"];
+  signatures?: TaxInvoiceDetail["signatures"];
   templateRevision?: string | null;
   paymentProvider?: string | null;
   payniTransactionId?: string | null;
@@ -101,6 +102,7 @@ export function mapReceiptDetailToTaxInvoiceDetail(r: ReceiptDetail): TaxInvoice
     vatAmount: r.vatAmount ?? null,
     grandTotal: r.grandTotal ?? null,
     remarks: r.remarks ?? {},
+    signatures: r.signatures ?? {},
     templateRevision: r.templateRevision ?? null,
     paymentProvider: r.paymentProvider ?? null,
     payniTransactionId: r.payniTransactionId ?? null,
@@ -131,6 +133,24 @@ export async function postGenerateReceipt(
   const payload = res.data;
   if (!payload.success || !payload.data) {
     throw new Error(payload.message || "Failed to generate receipt");
+  }
+  return payload.data;
+}
+
+/**
+ * `PUT /api/v1/billing/receipts/{id}` — update full receipt snapshot.
+ */
+export async function putUpdateReceipt(
+  receiptId: number,
+  body: GenerateReceiptRequestBody,
+): Promise<ReceiptDetail> {
+  const res = await lilyBillingClient.put<LilyBillingApiResponse<ReceiptDetail>>(
+    `/receipts/${receiptId}`,
+    body,
+  );
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to update receipt");
   }
   return payload.data;
 }

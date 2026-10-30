@@ -9,11 +9,13 @@ import {
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { saveTaxInvoiceDraft, submitTaxInvoice } from "./tax-invoice-draft-api";
 import { getSessionUserNumericId } from "@/shared/auth/session-user-id";
+import { usePermissionAuthorization } from "@repo/admin-access";
 import {
   buildGenerateReceiptPayload,
   getReceiptById,
   mapReceiptDetailToTaxInvoiceDetail,
   postGenerateReceipt,
+  putUpdateReceipt,
   receiptDetailNumericId,
   type ReceiptDetail,
 } from "@/shared/api/lily-receipt-api";
@@ -75,6 +77,8 @@ import {
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
   getTaxInvoiceById,
+  getTaxInvoiceTransactions,
+  type InvcTrxDto,
   type TaxInvoiceDetail,
 } from "@/shared/api/lily-tax-invoice-api";
 import { getLilyUserProfileByUserId } from "@/shared/api/lily-users-api";
@@ -143,6 +147,20 @@ function formatThb(n: number): string {
   }).format(n);
 }
 
+function toDmyString(dateStr: string | null | undefined): string | null {
+  if (!dateStr) return null;
+  const trimmed = dateStr.trim();
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  if (match) {
+    const [, y, m, d] = match;
+    return `${d}/${m}/${y}`;
+  }
+  return null;
+}
+
 export type TaxInvoiceFormPageProps = {
   /** `invoice` = ORIGINAL INVOICE & RECEIPT; `receipt` = ORIGINAL TAX INVOICE & RECEIPT (+ Received by). */
   documentKind?: TaxInvoiceDocumentKind;
@@ -157,6 +175,8 @@ export function TaxInvoiceFormPage({
 }: TaxInvoiceFormPageProps = {}) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { hasPermission } = usePermissionAuthorization();
+  const canUpdateReceipt = hasPermission("billing.receipt.update");
   const [prefillPayload, setPrefillPayload] =
     useState<TaxInvoicePrefillPayload | null>(null);
   const [savedDraftId, setSavedDraftId] = useState<number | null>(null);
@@ -173,6 +193,8 @@ export function TaxInvoiceFormPage({
   /** Source tax invoice when generating a receipt snapshot (`?fromInvoiceId=`). */
   const [fromInvoiceDetail, setFromInvoiceDetail] =
     useState<TaxInvoiceDetail | null>(null);
+  const [fromInvoiceTrxPaymentDate, setFromInvoiceTrxPaymentDate] =
+    useState<string | null>(null);
   const [fromInvoiceLoadError, setFromInvoiceLoadError] = useState<string | null>(
     null,
   );
@@ -288,6 +310,7 @@ export function TaxInvoiceFormPage({
   useEffect(() => {
     if (fromInvoiceId == null || documentKindProp !== "receipt" || isEditingReceiptSnapshot) {
       setFromInvoiceDetail(null);
+      setFromInvoiceTrxPaymentDate(null);
       setFromInvoiceLoadError(null);
       setFromInvoiceLoading(false);
       return;
@@ -296,16 +319,25 @@ export function TaxInvoiceFormPage({
     setFromInvoiceLoading(true);
     setFromInvoiceLoadError(null);
     setFromInvoiceDetail(null);
+    setFromInvoiceTrxPaymentDate(null);
     void (async () => {
       try {
-        const d = await getTaxInvoiceById(fromInvoiceId);
-        if (!cancelled) setFromInvoiceDetail(d);
+        const [d, trxs] = await Promise.all([
+          getTaxInvoiceById(fromInvoiceId),
+          getTaxInvoiceTransactions(fromInvoiceId).catch(() => [] as InvcTrxDto[]),
+        ]);
+        if (cancelled) return;
+        setFromInvoiceDetail(d);
+        if (trxs && trxs.length > 0 && trxs[0]?.paymentDate) {
+          setFromInvoiceTrxPaymentDate(trxs[0].paymentDate);
+        }
       } catch (e: unknown) {
         if (!cancelled) {
           setFromInvoiceLoadError(
             axiosErrorMessage(e, "Failed to load source tax invoice"),
           );
           setFromInvoiceDetail(null);
+          setFromInvoiceTrxPaymentDate(null);
         }
       } finally {
         if (!cancelled) setFromInvoiceLoading(false);
@@ -543,12 +575,19 @@ export function TaxInvoiceFormPage({
     if (fromInvoiceDetail != null) {
       const mapped = mapTaxInvoiceDetailToFormValues(fromInvoiceDetail);
       const titles = taxInvoiceTitlesForKind("receipt");
+      const targetPaymentDate =
+        toDmyString(fromInvoiceDetail.paymentDateDmy) ||
+        toDmyString(fromInvoiceDetail.paymentDate) ||
+        toDmyString(fromInvoiceTrxPaymentDate);
+      const resolvedDate = targetPaymentDate || mapped.document.documentDate;
+
       const withTitles = {
         ...mapped,
         document: {
           ...mapped.document,
           documentTitleTh: titles.documentTitleTh,
           documentTitleEn: titles.documentTitleEn,
+          documentDate: resolvedDate,
           dueDate: "",
           documentLabel: mapped.document.documentLabel?.trim() || "",
         },
@@ -560,6 +599,12 @@ export function TaxInvoiceFormPage({
             it.referenceInvoice?.trim() ||
             "",
         })),
+        signatures: {
+          ...mapped.signatures,
+          receivedByDate: resolvedDate,
+          accountantDate: resolvedDate,
+          approvedByDate: resolvedDate,
+        },
       };
       const withSig = applyInvoiceSignatureDefaults(withTitles, "receipt");
       return orgSellerProfile
@@ -596,6 +641,7 @@ export function TaxInvoiceFormPage({
   }, [
     editReceiptDetail,
     fromInvoiceDetail,
+    fromInvoiceTrxPaymentDate,
     editDetail,
     entityContextKey,
     prefillPayload,
@@ -648,7 +694,7 @@ export function TaxInvoiceFormPage({
   const prevDocDateRef = useRef(defaultValues.document.documentDate);
 
   useEffect(() => {
-    reset(defaultValues, { keepDirtyValues: false, keepErrors: false });
+    reset(defaultValues, { keepDirtyValues: true, keepErrors: false });
     prevDocDateRef.current = defaultValues.document.documentDate;
   }, [defaultValues, reset]);
 
@@ -675,6 +721,40 @@ export function TaxInvoiceFormPage({
       }
     }
   }, [documentDateWatch, resolvedDocumentKind, setValue]);
+
+  // When generating a receipt from an invoice, prefill Document date, Received by date, Accountant date, and Approved by date with TRX payment date
+  useEffect(() => {
+    if (isReceiptFromInvoice && fromInvoiceDetail != null) {
+      const targetPaymentDate =
+        toDmyString(fromInvoiceDetail.paymentDateDmy) ||
+        toDmyString(fromInvoiceDetail.paymentDate) ||
+        toDmyString(fromInvoiceTrxPaymentDate);
+      if (targetPaymentDate) {
+        setValue("document.documentDate", targetPaymentDate, {
+          shouldDirty: false,
+          shouldValidate: true,
+        });
+        setValue("signatures.receivedByDate", targetPaymentDate, {
+          shouldDirty: false,
+          shouldValidate: true,
+        });
+        setValue("signatures.accountantDate", targetPaymentDate, {
+          shouldDirty: false,
+          shouldValidate: true,
+        });
+        setValue("signatures.approvedByDate", targetPaymentDate, {
+          shouldDirty: false,
+          shouldValidate: true,
+        });
+        prevDocDateRef.current = targetPaymentDate;
+      }
+    }
+  }, [
+    isReceiptFromInvoice,
+    fromInvoiceDetail,
+    fromInvoiceTrxPaymentDate,
+    setValue,
+  ]);
 
   useEffect(() => {
     if (!(sellerLogoFile instanceof File)) {
@@ -901,6 +981,11 @@ export function TaxInvoiceFormPage({
   const persistTaxInvoiceDraft = useCallback(
     async (successToast: "manual" | "progress") => {
       if (isReceiptSnapshotFlow) {
+        if (isEditingReceiptSnapshot && !canUpdateReceipt) {
+          throw new Error(
+            "You do not have permission to edit receipts (billing.receipt.update).",
+          );
+        }
         const invoiceIdForReceipt =
           (editReceiptDetail?.invoiceId != null &&
           editReceiptDetail.invoiceId > 0
@@ -919,15 +1004,21 @@ export function TaxInvoiceFormPage({
             "Sign in again so your Lily user id is available for “received by”.",
           );
         }
-        const created = await postGenerateReceipt(
-          buildGenerateReceiptPayload({
-            values: getValues(),
-            invoiceId: invoiceIdForReceipt,
-            approveByUserId,
-            approvedDate: editReceiptDetail?.approvedDate ?? undefined,
-          }),
-        );
-        const rid = receiptDetailNumericId(created);
+        const payload = buildGenerateReceiptPayload({
+          values: getValues(),
+          invoiceId: invoiceIdForReceipt,
+          approveByUserId,
+          approvedDate: editReceiptDetail?.approvedDate ?? undefined,
+        });
+        const currentReceiptId =
+          (editReceiptDetail != null
+            ? receiptDetailNumericId(editReceiptDetail)
+            : null) ?? receiptIdFromUrl;
+        const created =
+          isEditingReceiptSnapshot && currentReceiptId != null
+            ? await putUpdateReceipt(currentReceiptId, payload)
+            : await postGenerateReceipt(payload);
+        const rid = receiptDetailNumericId(created) ?? currentReceiptId;
         if (rid == null) {
           throw new Error("Receipt saved but no receipt id was returned.");
         }
@@ -977,6 +1068,8 @@ export function TaxInvoiceFormPage({
       setSearchParams,
       isReceiptSnapshotFlow,
       isEditingReceiptSnapshot,
+      canUpdateReceipt,
+      receiptIdFromUrl,
       fromInvoiceId,
       editReceiptDetail,
       navigate,
@@ -1023,6 +1116,14 @@ export function TaxInvoiceFormPage({
     async (values) => {
       try {
         if (isReceiptSnapshotFlow) {
+          if (isEditingReceiptSnapshot && !canUpdateReceipt) {
+            showToast.error({
+              title: "Permission denied",
+              description:
+                "You do not have permission to edit receipts (billing.receipt.update).",
+            });
+            return;
+          }
           const invoiceIdForReceipt =
             (editReceiptDetail?.invoiceId != null &&
             editReceiptDetail.invoiceId > 0
@@ -1048,15 +1149,21 @@ export function TaxInvoiceFormPage({
             });
             return;
           }
-          const created = await postGenerateReceipt(
-            buildGenerateReceiptPayload({
-              values,
-              invoiceId: invoiceIdForReceipt,
-              approveByUserId,
-              approvedDate: editReceiptDetail?.approvedDate ?? undefined,
-            }),
-          );
-          const rid = receiptDetailNumericId(created);
+          const payload = buildGenerateReceiptPayload({
+            values,
+            invoiceId: invoiceIdForReceipt,
+            approveByUserId,
+            approvedDate: editReceiptDetail?.approvedDate ?? undefined,
+          });
+          const currentReceiptId =
+            (editReceiptDetail != null
+              ? receiptDetailNumericId(editReceiptDetail)
+              : null) ?? receiptIdFromUrl;
+          const created =
+            isEditingReceiptSnapshot && currentReceiptId != null
+              ? await putUpdateReceipt(currentReceiptId, payload)
+              : await postGenerateReceipt(payload);
+          const rid = receiptDetailNumericId(created) ?? currentReceiptId;
           if (rid == null) {
             throw new Error("Receipt saved but no receipt id was returned.");
           }
@@ -1231,7 +1338,8 @@ export function TaxInvoiceFormPage({
     savingDraft ||
     issuing ||
     uploadingLogo ||
-    uploadingStamp;
+    uploadingStamp ||
+    (isReceiptSnapshotFlow && isEditingReceiptSnapshot && !canUpdateReceipt);
 
   const handleFormSubmit = useCallback(
     (e: FormEvent<HTMLFormElement>) => {
@@ -1378,7 +1486,15 @@ export function TaxInvoiceFormPage({
               type="button"
               variant="secondary"
               className="shrink-0"
-              disabled={savingDraft}
+              disabled={
+                savingDraft ||
+                (isReceiptSnapshotFlow && isEditingReceiptSnapshot && !canUpdateReceipt)
+              }
+              title={
+                isReceiptSnapshotFlow && isEditingReceiptSnapshot && !canUpdateReceipt
+                  ? "You do not have permission to edit receipts (billing.receipt.update)"
+                  : undefined
+              }
               onClick={() => void onSaveDraft()}
             >
               {savingDraft

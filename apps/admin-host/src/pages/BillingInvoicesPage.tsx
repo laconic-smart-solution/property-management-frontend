@@ -29,6 +29,8 @@ import {
   isReceiptDocumentTitle,
   taxInvoiceDraftEditorPath,
 } from "@/pages/billing/tax-invoice-document-kind";
+import { usePermissionAuthorization } from "@repo/admin-access";
+import { BILLING_PERM } from "@/pages/billing/billing-permission-codes";
 import {
   Button,
   ConfirmAlertModal,
@@ -179,6 +181,8 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
 
 export function BillingInvoicesPage() {
   const navigate = useNavigate();
+  const { hasPermission } = usePermissionAuthorization();
+  const canEditPaid = hasPermission(BILLING_PERM.editPaid);
   const [rows, setRows] = useState<TaxInvoiceListItem[]>([]);
   const [summary, setSummary] = useState<TaxInvoiceSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -783,7 +787,7 @@ export function BillingInvoicesPage() {
                           </DropdownMenuItem>
                         );
                       })()}
-                      {isTaxInvoiceEditableStatus(row.status) ? (
+                      {isTaxInvoiceEditableStatus(row.status, canEditPaid) ? (
                         <DropdownMenuItem asChild>
                           <Link to={taxInvoiceDraftEditorPath(row)}>
                             <Pencil className="size-4" />
