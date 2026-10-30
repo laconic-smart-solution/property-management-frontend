@@ -18,6 +18,7 @@ import {
   DrawerTitle,
   Input,
   Label,
+  Pagination,
   showToast,
   Skeleton,
   Textarea,
@@ -428,38 +429,16 @@ export function OrganizationManagementView({
           </ul>
           <div className="mt-6 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-muted-foreground">
-              Showing {rows.length} of {totalElements} organization
+              Showing <span className="font-medium text-foreground">{totalElements === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, totalElements)}</span> of{" "}
+              <span className="font-medium text-foreground">{totalElements}</span> organization
               {totalElements === 1 ? "" : "s"}
-              {totalPages > 1 ? ` · Page ${page} of ${totalPages}` : null}
             </p>
-            {totalPages > 1 ? (
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={loading || page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="gap-1"
-                >
-                  <ChevronLeft className="size-4" aria-hidden />
-                  Previous
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={loading || page >= totalPages}
-                  onClick={() =>
-                    setPage((p) => Math.min(totalPages, p + 1))
-                  }
-                  className="gap-1"
-                >
-                  Next
-                  <ChevronRight className="size-4" aria-hidden />
-                </Button>
-              </div>
-            ) : null}
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              disabled={loading}
+            />
           </div>
           </>
         )}

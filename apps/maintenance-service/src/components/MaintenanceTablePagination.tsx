@@ -1,4 +1,4 @@
-import { Button } from "@repo/ui";
+import { Pagination } from "@repo/ui";
 
 type MaintenanceTablePaginationProps = {
   page: number;
@@ -23,48 +23,18 @@ export function MaintenanceTablePagination({
 
   return (
     <div className="flex flex-col gap-3 border-t border-border bg-card px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <span>Rows per page</span>
-        <select
-          className="h-9 rounded-md border border-input bg-background px-2 text-sm shadow-sm"
-          value={pageSize}
-          onChange={(e) => onPageSizeChange(Number(e.target.value))}
-        >
-          {pageSizeOptions.map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
+      <div className="text-xs text-muted-foreground">
+        Showing <span className="font-medium text-foreground">{from}–{to}</span> of{" "}
+        <span className="font-medium text-foreground">{totalCount}</span> results
       </div>
-      <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-        <span>
-          {from}-{to} of {totalCount}
-        </span>
-        <span>
-          Page {page} of {totalPages}
-        </span>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={page <= 1}
-            onClick={() => onPageChange(page - 1)}
-          >
-            Previous
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages}
-            onClick={() => onPageChange(page + 1)}
-          >
-            Next
-          </Button>
-        </div>
-      </div>
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        onPageChange={onPageChange}
+        pageSize={pageSize}
+        onPageSizeChange={onPageSizeChange}
+        pageSizeOptions={pageSizeOptions}
+      />
     </div>
   );
 }

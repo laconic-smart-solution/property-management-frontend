@@ -20,7 +20,6 @@ export const TAX_INVOICE_STATUS_OPTIONS: TaxInvoiceStatusValue[] = [
   "ISSUED",
   "PAYMENT_PENDING",
   "PAID",
-  "OVERDUE",
   "CANCELLED",
   "FAILED",
   "REFUNDED",
@@ -221,10 +220,16 @@ export type TaxInvoiceListItem = {
 
 export type TaxInvoiceSummary = {
   totalInvoices: number;
+  totalAmount?: number | string | null;
   pending: number;
+  issued?: number;
+  issuedAmount?: number | string | null;
   paid: number;
+  paidAmount?: number | string | null;
   dueSoon: number;
+  dueSoonAmount?: number | string | null;
   overdue: number;
+  overdueAmount?: number | string | null;
   recurringCount: number;
   revenue: number | string | null;
 };
