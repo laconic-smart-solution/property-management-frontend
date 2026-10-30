@@ -80,6 +80,7 @@ import {
 } from "@/features/billing/component/Invoice";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
+  getNextInvoiceNumber,
   getTaxInvoiceById,
   type TaxInvoiceDetail,
 } from "@/shared/api/lily-tax-invoice-api";
@@ -462,6 +463,25 @@ export function InvoiceFormPage() {
   const [loadingContracts, setLoadingContracts] = useState(false);
 
   useEffect(() => {
+    if (draftIdFromUrl != null || editDetail != null) {
+      return;
+    }
+    let cancelled = false;
+    void getNextInvoiceNumber()
+      .then((num) => {
+        if (!cancelled && typeof num === "string" && num.trim()) {
+          setValue("document.taxInvoiceNumber", num.trim(), { shouldDirty: false });
+        }
+      })
+      .catch(() => {
+        // keep fallback
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [draftIdFromUrl, editDetail, setValue]);
+
+  useEffect(() => {
     if (!customerUserIdWatch || customerUserIdWatch <= 0) {
       setCustomerContracts([]);
       return;
@@ -500,6 +520,17 @@ export function InvoiceFormPage() {
       ) ?? null
     );
   }, [customerContracts, entityTypeWatch, entityIdWatch]);
+
+  const activeContractSource = useMemo(() => {
+    if (resolvedSource) return resolvedSource;
+    if (entityTypeWatch && entityIdWatch) {
+      return {
+        entityType: entityTypeWatch,
+        entityId: Number(entityIdWatch),
+      };
+    }
+    return null;
+  }, [resolvedSource, entityTypeWatch, entityIdWatch]);
 
   const handleContractSelect = useCallback(
     async (combinedKey: string) => {
@@ -1233,35 +1264,18 @@ export function InvoiceFormPage() {
             </p>
           ) : null}
         </div>
-      ) : resolvedSource ? (
-        <div className="shrink-0 rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
-          <span className="font-semibold">Invoice source: </span>
-          {TAX_INVOICE_ENTITY_TYPE_LABEL[resolvedSource.entityType]} · id{" "}
-          <span className="font-mono">{resolvedSource.entityId}</span>
-          {resolvedSource.entityType === "CUSTOMER_BOOKING" ? (
-            <span className="text-amber-900/90">
-              {" "}
-              — customer and lines can be pre-filled from Lily when available.
-            </span>
-          ) : resolvedSource.entityType === "SERVICE_CONTRACT" ? (
-            <span className="text-amber-900/90">
-              {" "}
-              — line items and parties are pre-filled from the service contract
-              when available.
-            </span>
-          ) : resolvedSource.entityType === "RENTAL_CONTRACT" ? (
-            <span className="text-amber-900/90">
-              {" "}
-              — line items and parties are pre-filled from the rental contract
-              (agreed rent and customer) when available.
-            </span>
-          ) : (
-            <span className="text-amber-900/90">
-              {" "}
-              — fill seller, customer, and line items manually (no booking
-              prefill).
-            </span>
-          )}
+      ) : activeContractSource ? (
+        <div className="shrink-0 rounded-lg border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-sm text-emerald-950">
+          <span className="font-semibold">Linked contract: </span>
+          {TAX_INVOICE_ENTITY_TYPE_LABEL[activeContractSource.entityType]} · id{" "}
+          <span className="font-mono">{activeContractSource.entityId}</span>
+          {selectedContract?.contractNumber ? (
+            <span className="font-mono font-medium text-emerald-900"> ({selectedContract.contractNumber})</span>
+          ) : null}
+          <span className="text-emerald-900/90">
+            {" "}
+            — line items and invoice details prefilled from this contract.
+          </span>
         </div>
       ) : !draftIdFromUrl ? (
         <div className="shrink-0 rounded-lg border border-amber-200/90 bg-amber-50/70 px-4 py-3 text-sm text-stone-700">
@@ -1270,12 +1284,12 @@ export function InvoiceFormPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(260px,360px)_minmax(0,1fr)] xl:grid-rows-1 xl:items-stretch xl:gap-8 flex-1 min-h-0 xl:h-full xl:max-h-full xl:overflow-hidden">
-        <ScrollArea className="h-full min-h-0 overflow-hidden pr-3">
+      <div className="grid gap-6 xl:grid-cols-[minmax(460px,560px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(520px,640px)_minmax(0,1fr)] xl:grid-rows-1 xl:items-stretch xl:gap-8 flex-1 min-h-0 xl:h-full xl:max-h-full xl:overflow-hidden">
+        <ScrollArea className="h-full min-h-0 pr-3 [&>div>div]:!block [&>div>div]:!w-full [&>div>div]:!min-w-0">
           <Form {...form}>
             <form
               ref={invoiceFormRef}
-              className="space-y-6"
+              className="space-y-6 w-full min-w-0"
               onSubmit={handleFormSubmit}
               noValidate
             >
@@ -1620,7 +1634,7 @@ export function InvoiceFormPage() {
                               >
                                 <SelectValue placeholder="Select a rental or service contract…">
                                   {selectedContract ? (
-                                    <div className="flex items-center gap-1.5 min-w-0 max-w-full overflow-hidden text-xs">
+                                    <div className="flex items-center gap-1.5 min-w-0 max-w-full w-full overflow-hidden text-xs">
                                       <span
                                         className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase ${
                                           selectedContract.entityType === "RENTAL_CONTRACT"
@@ -1634,7 +1648,7 @@ export function InvoiceFormPage() {
                                         {selectedContract.contractNumber}
                                       </span>
                                       <span className="text-stone-300 shrink-0">·</span>
-                                      <span className="truncate text-stone-700 font-normal">
+                                      <span className="truncate min-w-0 flex-1 text-stone-700 font-normal">
                                         {selectedContract.title}
                                       </span>
                                       {selectedContract.amount != null && (
@@ -1644,11 +1658,11 @@ export function InvoiceFormPage() {
                                       )}
                                     </div>
                                   ) : entityTypeWatch && entityIdWatch ? (
-                                    <div className="flex items-center gap-2 min-w-0 max-w-full overflow-hidden text-xs">
+                                    <div className="flex items-center gap-2 min-w-0 max-w-full w-full overflow-hidden text-xs">
                                       <span className="shrink-0 rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-bold uppercase text-stone-800">
                                         {entityTypeWatch === "RENTAL_CONTRACT" ? "Rental" : "Service"}
                                       </span>
-                                      <span className="font-semibold text-stone-900">
+                                      <span className="font-semibold text-stone-900 truncate min-w-0">
                                         Contract #{entityIdWatch}
                                       </span>
                                     </div>
@@ -2006,11 +2020,11 @@ export function InvoiceFormPage() {
                             id={`tax-inv-line-${i}`}
                             className="scroll-mt-28 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm ring-1 ring-stone-950/5"
                           >
-                            <div className="flex items-center justify-between gap-3 border-b border-stone-100 bg-stone-50/80 px-4 py-3 sm:px-5">
-                              <span className="text-sm font-semibold text-stone-900">
+                            <div className="flex items-center justify-between gap-2 border-b border-stone-100 bg-stone-50/80 px-4 py-3 sm:px-5">
+                              <span className="text-sm font-semibold text-stone-900 shrink-0">
                                 Line {i + 1}
                               </span>
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-2 shrink-0">
                                 <InvoicePrefixSelect
                                   onSelect={(prefix) => {
                                     if (prefix.description != null) {

@@ -85,10 +85,16 @@ export type TaxInvoiceStatusResponse = {
 
 export type TaxInvoiceSummary = {
   totalInvoices: number;
+  totalAmount?: number | string | null;
   pending: number;
+  issued?: number;
+  issuedAmount?: number | string | null;
   paid: number;
+  paidAmount?: number | string | null;
   dueSoon: number;
+  dueSoonAmount?: number | string | null;
   overdue: number;
+  overdueAmount?: number | string | null;
   recurringCount: number;
   revenue: number | string | null;
 };
@@ -187,7 +193,6 @@ export const TAX_INVOICE_STATUS_OPTIONS = [
   "ISSUED",
   "PAYMENT_PENDING",
   "PAID",
-  "OVERDUE",
   "CANCELLED",
   "REFUNDED",
   "FAILED",
@@ -205,7 +210,6 @@ export const TAX_INVOICE_STATUS_DESCRIPTIONS: Record<TaxInvoiceStatusValue, stri
     "Customer submitted bank-transfer proof; awaiting admin approval.",
   ISSUED: "Invoice issued to the customer; payment may still be outstanding.",
   PAID: "Payment received; paid date is recorded when applicable.",
-  OVERDUE: "Past the due date without full payment.",
   CANCELLED: "Invoice voided and no longer valid.",
   REFUNDED: "Payment returned to the customer.",
   FAILED: "Issue or payment attempt did not complete successfully.",
@@ -440,6 +444,8 @@ export type InvcTrxDto = {
   notes?: string | null;
   status: string;
   createdAt: string;
+  receiptId?: number | null;
+  receiptNumber?: string | null;
 };
 
 export type TaxInvoicePaymentResponse = {
@@ -484,4 +490,21 @@ export async function getTaxInvoiceTransactions(id: number): Promise<InvcTrxDto[
     throw new Error(payload.message || "Failed to load transactions");
   }
   return payload.data;
+}
+
+/**
+ * `GET /api/v1/billing/tax-invoices/next-number` — dynamic sequence number (e.g. IV202610-0024).
+ */
+export async function getNextInvoiceNumber(date?: string): Promise<string> {
+  const res = await lilyBillingClient.get<
+    LilyBillingApiResponse<string | { taxInvoiceNumber?: string }>
+  >(`/tax-invoices/next-number`, { params: date ? { date } : undefined });
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to get next invoice number");
+  }
+  if (typeof payload.data === "object" && payload.data !== null && "taxInvoiceNumber" in payload.data) {
+    return String(payload.data.taxInvoiceNumber ?? "");
+  }
+  return typeof payload.data === "string" ? payload.data : String(payload.data);
 }
