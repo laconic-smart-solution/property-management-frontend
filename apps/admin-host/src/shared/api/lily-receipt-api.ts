@@ -58,11 +58,11 @@ export const RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE =
 export const RECEIPT_GENERATE_FIXED_FOOTER_LABEL =
   "Original tax invoice / Receipt";
 
-/** Full snapshot body for `POST /receipts` (extends tax-invoice draft shape). */
 export type GenerateReceiptRequestBody = Record<string, unknown> & {
   invoiceId: number;
   approveByUserId: number;
   approvedDate: string;
+  trxId?: number;
 };
 
 export function buildGenerateReceiptPayload(args: {
@@ -70,6 +70,7 @@ export function buildGenerateReceiptPayload(args: {
   invoiceId: number;
   approveByUserId: number;
   approvedDate?: string;
+  trxId?: number;
 }): GenerateReceiptRequestBody {
   const base = buildTaxInvoiceDraftPayload(args.values, null);
   delete base.draftId;
@@ -78,6 +79,7 @@ export function buildGenerateReceiptPayload(args: {
     invoiceId: args.invoiceId,
     approveByUserId: args.approveByUserId,
     approvedDate: args.approvedDate ?? new Date().toISOString(),
+    ...(args.trxId != null && args.trxId > 0 ? { trxId: args.trxId } : {}),
   };
 }
 
@@ -178,6 +180,29 @@ export async function getReceiptByInvoiceId(
   }
 }
 
+/**
+ * `GET /api/v1/billing/receipts/list-by-invoice/{invoiceId}` — returns all receipts for invoice.
+ */
+export async function listReceiptsByInvoiceId(
+  invoiceId: number,
+): Promise<ReceiptDetail[]> {
+  try {
+    const res = await lilyBillingClient.get<LilyBillingApiResponse<ReceiptDetail[]>>(
+      `/receipts/list-by-invoice/${invoiceId}`,
+    );
+    const payload = res.data;
+    if (!payload.success || !payload.data) {
+      return [];
+    }
+    return payload.data;
+  } catch (e: unknown) {
+    if (isAxiosError(e) && e.response?.status === 404) {
+      return [];
+    }
+    return [];
+  }
+}
+
 /** `GET /api/v1/billing/receipts/{id}` */
 export async function getReceiptById(receiptId: number): Promise<ReceiptDetail> {
   const res = await lilyBillingClient.get<LilyBillingApiResponse<ReceiptDetail>>(
@@ -233,5 +258,22 @@ export async function downloadReceiptPdf(receiptId: number): Promise<void> {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/**
+ * `GET /api/v1/billing/receipts/next-number` — dynamic sequence number (e.g. 202610-023).
+ */
+export async function getNextReceiptNumber(date?: string): Promise<string> {
+  const res = await lilyBillingClient.get<
+    LilyBillingApiResponse<string | { taxInvoiceNumber?: string; receiptNumber?: string }>
+  >(`/receipts/next-number`, { params: date ? { date } : undefined });
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to get next receipt number");
+  }
+  if (typeof payload.data === "object" && payload.data !== null) {
+    return String(payload.data.taxInvoiceNumber ?? payload.data.receiptNumber ?? "");
+  }
+  return typeof payload.data === "string" ? payload.data : String(payload.data);
 }
 

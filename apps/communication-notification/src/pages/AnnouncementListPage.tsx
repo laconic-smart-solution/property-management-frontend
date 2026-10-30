@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
   Input,
   Label,
+  Pagination,
   Select,
   SelectContent,
   SelectItem,
@@ -645,24 +646,22 @@ export function AnnouncementListPage() {
         </div>
       )}
 
-      <div className="flex items-center justify-between rounded-lg border border-stone-200 bg-white p-3">
-        <div className="text-xs text-stone-500">Page {page} of {totalPages} • {totalCount} total</div>
-        <div className="flex items-center gap-2">
-          <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
-            <SelectTrigger className="w-[90px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="10">10</SelectItem>
-              <SelectItem value="20">20</SelectItem>
-              <SelectItem value="50">50</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            <ChevronLeft className="mr-1 size-3.5" /> Prev
-          </Button>
-          <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
-            Next <ChevronRight className="ml-1 size-3.5" />
-          </Button>
+      <div className="flex flex-col gap-3 rounded-lg border border-stone-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="text-xs text-stone-500">
+          Showing <span className="font-medium text-stone-800">{totalCount === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, totalCount)}</span> of{" "}
+          <span className="font-medium text-stone-800">{totalCount}</span> announcements
         </div>
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          pageSize={pageSize}
+          onPageSizeChange={(sz) => {
+            setPageSize(sz);
+            setPage(1);
+          }}
+          pageSizeOptions={[10, 20, 50]}
+        />
       </div>
 
       {modalOpen ? (
