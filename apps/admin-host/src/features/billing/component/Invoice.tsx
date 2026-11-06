@@ -402,6 +402,15 @@ export function InvoicePreview({
     },
   );
   const isReceiptDoc = isReceiptDocumentTitle(doc.documentTitleEn);
+  const singleReferenceInvoice = useMemo(() => {
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const ref = lines[i]?.referenceInvoice?.trim();
+      if (ref && ref !== doc.taxInvoiceNumber) {
+        return ref;
+      }
+    }
+    return "";
+  }, [lines, doc.taxInvoiceNumber]);
   const docTitleEn =
     doc.documentTitleEn?.trim() || (isReceiptDoc ? "TAX INVOICE & RECEIPT" : "ORIGINAL INVOICE");
   const docTitleTh = doc.documentTitleTh?.trim();
@@ -653,14 +662,18 @@ export function InvoicePreview({
                   }
                 }}
               >
-                <td className="border border-black p-1.5 text-center">
+                <td className="border-l border-r border-black p-1.5 text-center">
                   {row.no}
                 </td>
-                <td className="border border-black p-1.5 wrap-break-word h-full align-top">
+                <td className="border-r border-black p-1.5 wrap-break-word h-full align-top">
                   <div
                     className={cn(
                       "flex flex-col justify-between h-full",
-                      lines.length <= 2 ? "min-h-[140px]" : "min-h-full",
+                      lines.length <= 2
+                        ? "min-h-[140px]"
+                        : lineIndex === lines.length - 1
+                          ? "min-h-[80px]"
+                          : "min-h-full",
                     )}
                   >
                     <div>
@@ -676,23 +689,25 @@ export function InvoicePreview({
                         </p>
                       ) : null}
                     </div>
-                    {row.referenceInvoice?.trim() ? (
+                    {lineIndex === lines.length - 1 &&
+                    singleReferenceInvoice &&
+                    isReceiptDoc ? (
                       <p className="mt-auto pt-2 mb-2 sm:mb-2.5 text-[10px] text-gray-600 font-medium">
-                        Reference Invoice: {row.referenceInvoice}
+                        Reference Invoice: {singleReferenceInvoice}
                       </p>
                     ) : null}
                   </div>
                 </td>
-                <td className="border border-black p-1.5 text-center">
+                <td className="border-r border-black p-1.5 text-center">
                   {formatThb(row.quantity)}
                 </td>
-                <td className="border border-black p-1.5 text-center wrap-break-word">
+                <td className="border-r border-black p-1.5 text-center wrap-break-word">
                   {row.unit}
                 </td>
-                <td className="border border-black p-1.5 text-right font-mono">
+                <td className="border-r border-black p-1.5 text-right font-mono">
                   {formatThb(row.unitPrice)}
                 </td>
-                <td className="border border-black p-1.5 text-right font-mono">
+                <td className="border-r border-black p-1.5 text-right font-mono">
                   {formatThb(row.amount)}
                 </td>
               </tr>
@@ -727,11 +742,11 @@ export function InvoicePreview({
               </td>
               <td
                 colSpan={3}
-                className="px-2 sm:px-3 py-1 text-right font-medium border-0 border-transparent"
+                className="px-2 sm:px-3 py-1 text-right font-medium border-t border-black border-r-0 border-b-0 border-l-0"
               >
                 รวมเป็นเงิน / Sub Total(THB)
               </td>
-              <td className="border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
+              <td className="border-t border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
                 {formatThb(subtotal)}
               </td>
             </tr>

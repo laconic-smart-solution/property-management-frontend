@@ -72,7 +72,20 @@ export function buildGenerateReceiptPayload(args: {
   approvedDate?: string;
   trxId?: number;
 }): GenerateReceiptRequestBody {
-  const base = buildTaxInvoiceDraftPayload(args.values, null);
+  const refInvoice =
+    args.values.items
+      .slice()
+      .reverse()
+      .find((it) => it.referenceInvoice?.trim())
+      ?.referenceInvoice?.trim() || "";
+  const normalizedValues: TaxInvoiceFormValues = {
+    ...args.values,
+    items: args.values.items.map((it, idx, arr) => ({
+      ...it,
+      referenceInvoice: idx === arr.length - 1 ? refInvoice : "",
+    })),
+  };
+  const base = buildTaxInvoiceDraftPayload(normalizedValues, null);
   delete base.draftId;
   return {
     ...base,

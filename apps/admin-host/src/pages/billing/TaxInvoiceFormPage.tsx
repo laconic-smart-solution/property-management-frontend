@@ -686,13 +686,15 @@ export function TaxInvoiceFormPage({
           }),
           documentLabel: mapped.document.documentLabel?.trim() || "",
         },
-        items: items.map((it) => ({
+        items: items.map((it, idx, arr) => ({
           ...it,
           referenceInvoice:
-            fromInvoiceDetail.document?.taxInvoiceNumber?.trim() ||
-            (fromInvoiceDetail.id ? `Invoice #${fromInvoiceDetail.id}` : "") ||
-            it.referenceInvoice?.trim() ||
-            "",
+            idx === arr.length - 1
+              ? fromInvoiceDetail.document?.taxInvoiceNumber?.trim() ||
+                (fromInvoiceDetail.id ? `Invoice #${fromInvoiceDetail.id}` : "") ||
+                it.referenceInvoice?.trim() ||
+                ""
+              : "",
         })),
         signatures: {
           ...mapped.signatures,
@@ -2323,7 +2325,19 @@ export function TaxInvoiceFormPage({
                                     variant="ghost"
                                     size="sm"
                                     className="shrink-0 text-rose-600"
-                                    onClick={() => remove(i)}
+                                    onClick={() => {
+                                      const isRemovingLast = i === fields.length - 1;
+                                      const lastRef = form.getValues(`items.${i}.referenceInvoice`)?.trim();
+                                      remove(i);
+                                      if (isRemovingLast && lastRef && fields.length > 1) {
+                                        const newLastIndex = fields.length - 2;
+                                        form.setValue(
+                                          `items.${newLastIndex}.referenceInvoice`,
+                                          lastRef,
+                                          { shouldValidate: true, shouldDirty: true },
+                                        );
+                                      }
+                                    }}
                                   >
                                     Remove
                                   </Button>
@@ -2355,16 +2369,18 @@ export function TaxInvoiceFormPage({
                                     rows={2}
                                   />
                                 </div>
-                                <FormTextInput
-                                  form={form}
-                                  name={`items.${i}.referenceInvoice`}
-                                  label="Reference invoice"
-                                  placeholder="e.g. INV-2026-001234"
-                                  required={
-                                    isReceiptSnapshotFlow ||
-                                    resolvedDocumentKind === "receipt"
-                                  }
-                                />
+                                {i === fields.length - 1 ? (
+                                  <FormTextInput
+                                    form={form}
+                                    name={`items.${i}.referenceInvoice`}
+                                    label="Reference invoice"
+                                    placeholder="e.g. INV-2026-001234"
+                                    required={
+                                      isReceiptSnapshotFlow ||
+                                      resolvedDocumentKind === "receipt"
+                                    }
+                                  />
+                                ) : null}
                               </div>
                               <div className="border-t border-stone-100 pt-5">
                                 <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-stone-500">
@@ -2424,19 +2440,27 @@ export function TaxInvoiceFormPage({
                           variant="outline"
                           className="w-full shrink-0"
                           onClick={() => {
-                            const defaultRef =
+                            const existingRef =
+                              form
+                                .getValues("items")
+                                ?.slice()
+                                .reverse()
+                                .find((it) => it.referenceInvoice?.trim())
+                                ?.referenceInvoice?.trim() ||
                               fromInvoiceDetail?.document?.taxInvoiceNumber?.trim() ||
                               (fromInvoiceDetail?.id
                                 ? `Invoice #${fromInvoiceDetail.id}`
                                 : "") ||
-                              fields[0]?.referenceInvoice ||
                               "";
+                            fields.forEach((_, idx) => {
+                              form.setValue(`items.${idx}.referenceInvoice`, "");
+                            });
                             append({
                               no: fields.length + 1,
                               description: "",
                               descriptionDetails: "",
                               note: "",
-                              referenceInvoice: defaultRef,
+                              referenceInvoice: existingRef,
                               quantity: 1,
                               unit: "Pack",
                               unitPrice: 0,
