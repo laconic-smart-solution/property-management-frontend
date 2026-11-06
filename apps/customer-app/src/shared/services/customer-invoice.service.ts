@@ -479,8 +479,9 @@ export const customerInvoiceService = {
   },
 
   /**
-   * Payni checkout: `PATCH /api/v1/billing/tax-invoices/{taxInvoiceId}/checkout`
-   * (see `InvcInvoiceCheckoutResponse` in api-docs: `transactionId`, `redirectUrl`).
+   * New Payni hosted checkout via Lily:
+   * `PATCH /api/v1/billing/tax-invoices/{taxInvoiceId}/checkout`
+   * → `{ transactionId, redirectUrl }` (open redirectUrl in Payni `/pay` popup).
    */
   checkoutMine: async (
     invoiceId: number,
@@ -512,7 +513,7 @@ export const customerInvoiceService = {
 
   /**
    * `PATCH /api/v1/billing/tax-invoices/{id}/status` with `UpdateTaxInvoiceStatusRequest`
-   * (`status: "PAID"`). Temporary path until online payment (Payni) is integrated end-to-end.
+   * (`status: "PAID"`). Prefer Pay Now (hosted Payni); keep as admin/manual fallback only.
    */
   setMineToPaid: async (invoiceId: number): Promise<CustomerInvoice> => {
     await customerInvoiceClient.patch<InvoiceApiEnvelope<unknown>>(
