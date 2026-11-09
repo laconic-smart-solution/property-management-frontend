@@ -215,7 +215,7 @@ export function BookingInvoiceSection({
                         onPaid: () => {
                           showToast.success({ title: "Payment received" });
                           void qc.invalidateQueries({
-                            queryKey: customerKeys.invoices.all(),
+                            queryKey: customerKeys.all,
                           });
                         },
                       });

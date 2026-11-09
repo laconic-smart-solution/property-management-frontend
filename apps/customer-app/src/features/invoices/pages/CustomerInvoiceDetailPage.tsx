@@ -5,7 +5,7 @@ import { appHref } from "@customer-app/shared/lib/app-href";
 import { ArrowLeft } from "lucide-react";
 import { Button, showToast } from "@repo/ui";
 import { BookingInvoiceSection } from "@customer-app/features/booking/components/BookingInvoiceSection";
-import { customerKeys } from "@customer-app/shared/queries/customer.keys";
+import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 import { customerInvoiceService } from "@customer-app/shared/services/customer-invoice.service";
 
 import {
