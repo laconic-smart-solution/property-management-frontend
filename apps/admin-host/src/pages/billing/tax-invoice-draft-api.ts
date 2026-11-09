@@ -7,7 +7,6 @@ import {
   computeItemsSubtotal,
   computeTaxInvoiceDiscountAppliedThb,
 } from "./tax-invoice-form.totals";
-import { isReceiptDocumentTitle } from "./tax-invoice-document-kind";
 
 export type TaxInvoiceDraftApiEnvelope<T> = {
   success: boolean;
@@ -40,21 +39,10 @@ export function buildTaxInvoiceDraftPayload(
     discountKind: _omitDiscountKind,
     discountPercentage: _omitDiscountPct,
     vatEnabled: vatEnabledChoice,
-    items,
     ...rest
   } = values;
-  let itemsToUse = items;
-  if (isReceiptDocumentTitle(values.document?.documentTitleEn)) {
-    const singleRef =
-      items.slice().reverse().find((it) => it.referenceInvoice?.trim())?.referenceInvoice?.trim() || "";
-    itemsToUse = items.map((it, idx, arr) => ({
-      ...it,
-      referenceInvoice: idx === arr.length - 1 ? singleRef : "",
-    }));
-  }
   return {
     ...rest,
-    items: itemsToUse,
     seller,
     discount: discountAppliedThb,
     vatEnabled: vatEnabledChoice === "yes",

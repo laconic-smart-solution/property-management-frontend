@@ -1,6 +1,5 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Pagination } from "@repo/ui";
 import { cn } from "@property-management/lib/cn";
 
 export type SortDir = "asc" | "desc";
@@ -128,21 +127,46 @@ export function DataTable<T>({
         </table>
       </div>
       <div className="flex flex-col gap-3 border-t border-stone-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-xs text-stone-500">
-          Showing <span className="font-medium text-stone-800">{sorted.length === 0 ? 0 : safePage * pageSize + 1}–{Math.min((safePage + 1) * pageSize, sorted.length)}</span> of{" "}
-          <span className="font-medium text-stone-800">{sorted.length}</span> results
+        <div className="flex items-center gap-2 text-sm text-stone-600">
+          <span>Rows per page</span>
+          <select
+            className="rounded-md border border-stone-200 bg-white px-2 py-1 text-sm shadow-sm"
+            value={pageSize}
+            onChange={(e) => {
+              setPageSize(Number(e.target.value));
+              setPage(0);
+            }}
+          >
+            {pageSizeOptions.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
         </div>
-        <Pagination
-          page={safePage + 1}
-          totalPages={pageCount}
-          onPageChange={(p) => setPage(p - 1)}
-          pageSize={pageSize}
-          onPageSizeChange={(sz) => {
-            setPageSize(sz);
-            setPage(0);
-          }}
-          pageSizeOptions={pageSizeOptions}
-        />
+        <div className="flex items-center gap-3 text-sm text-stone-600">
+          <span>
+            Page {safePage + 1} of {pageCount}
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="rounded-md border border-stone-200 bg-white px-3 py-1 text-sm font-medium shadow-sm hover:bg-stone-50 disabled:opacity-40"
+              disabled={safePage <= 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              className="rounded-md border border-stone-200 bg-white px-3 py-1 text-sm font-medium shadow-sm hover:bg-stone-50 disabled:opacity-40"
+              disabled={safePage >= pageCount - 1}
+              onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+            >
+              Next
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

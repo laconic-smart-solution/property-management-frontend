@@ -1,22 +1,15 @@
-import { useEffect } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { Link, Navigate, useParams } from "react-router-dom";
 import { appHref } from "@customer-app/shared/lib/app-href";
 import { ArrowLeft } from "lucide-react";
-import { Button, showToast } from "@repo/ui";
+import { Button } from "@repo/ui";
 import { BookingInvoiceSection } from "@customer-app/features/booking/components/BookingInvoiceSection";
-import { customerKeys } from "@customer-app/shared/queries/customer.keys";
-import { customerInvoiceService } from "@customer-app/shared/services/customer-invoice.service";
 
 import {
   useCheckoutMyInvoice,
   useCustomerInvoiceMineSummary,
 } from "@customer-app/shared/queries/customer-invoice.query";
 
-export function CustomerInvoiceDetailPage() {
-  const { invoiceId } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const qc = useQueryClient();
+export function CustomerInvoiceDetailPage() {  const { invoiceId } = useParams();
   const parsed =
     invoiceId != null && /^\d+$/.test(invoiceId)
       ? Number.parseInt(invoiceId, 10)
@@ -25,22 +18,6 @@ export function CustomerInvoiceDetailPage() {
 
   const invoiceQuery = useCustomerInvoiceMineSummary(id);
   const checkoutMutation = useCheckoutMyInvoice();
-
-  // If buyer returned from Payni hosted checkout (?status=SUCCESS&transId=...)
-  useEffect(() => {
-    const status = searchParams.get("status");
-    if (id != null && (status === "SUCCESS" || status === "COMPLETED")) {
-      void (async () => {
-        await customerInvoiceService.confirmPaymentMine(id);
-        void qc.invalidateQueries({ queryKey: customerKeys.invoices.all() });
-        showToast.success({ title: "Payment received" });
-        const next = new URLSearchParams(searchParams);
-        next.delete("status");
-        next.delete("transId");
-        setSearchParams(next, { replace: true });
-      })();
-    }
-  }, [id, searchParams, setSearchParams, qc]);
 
   if (invoiceId != null && id == null) {
     return <Navigate to={appHref("invoices")} replace />;

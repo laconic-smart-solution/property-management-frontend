@@ -363,47 +363,21 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
         <button
           type="button"
           className={cn(
-            invoiceSummaryCardCls(statusFilter === "all" && !dueQuickFilter),
-            "border-slate-200 bg-slate-50/50",
+            invoiceSummaryCardCls(statusFilter === "PENDING" && !dueQuickFilter),
+            "border-orange-200 bg-orange-50/50",
           )}
           onClick={() => {
             setDueQuickFilter(null);
-            setStatusFilter("all");
+            setStatusFilter(statusFilter === "PENDING" ? "all" : "PENDING");
             setPage(1);
           }}
         >
           <div className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-slate-500" />
-            <p className="text-xs font-medium text-slate-700">Total</p>
+            <span className="size-2 rounded-full bg-orange-500" />
+            <p className="text-xs font-medium text-orange-700">Pending</p>
           </div>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-950">
-            {formatMoneyThb(summary?.totalAmount)}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-700/80">
-            {summary?.totalInvoices ?? 0} {summary?.totalInvoices === 1 ? "invoice" : "invoices"}
-          </p>
-        </button>
-        <button
-          type="button"
-          className={cn(
-            invoiceSummaryCardCls(statusFilter === "ISSUED" && !dueQuickFilter),
-            "border-sky-200 bg-sky-50/50",
-          )}
-          onClick={() => {
-            setDueQuickFilter(null);
-            setStatusFilter(statusFilter === "ISSUED" ? "all" : "ISSUED");
-            setPage(1);
-          }}
-        >
-          <div className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-sky-500" />
-            <p className="text-xs font-medium text-sky-700">Issued</p>
-          </div>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-sky-950">
-            {formatMoneyThb(summary?.issuedAmount)}
-          </p>
-          <p className="mt-0.5 text-xs text-sky-700/80">
-            {summary?.issued ?? 0} {summary?.issued === 1 ? "invoice" : "invoices"}
+          <p className="mt-1 text-2xl font-semibold text-orange-900">
+            {summary?.pending ?? 0}
           </p>
         </button>
 
@@ -423,11 +397,8 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
             <span className="size-2 rounded-full bg-emerald-500" />
             <p className="text-xs font-medium text-emerald-700">Paid</p>
           </div>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-emerald-950">
-            {formatMoneyThb(summary?.paidAmount ?? summary?.revenue)}
-          </p>
-          <p className="mt-0.5 text-xs text-emerald-700/80">
-            {summary?.paid ?? 0} {summary?.paid === 1 ? "invoice" : "invoices"}
+          <p className="mt-1 text-2xl font-semibold text-emerald-900">
+            {summary?.paid ?? 0}
           </p>
         </button>
 
@@ -447,11 +418,8 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
             <span className="size-2 rounded-full bg-amber-500" />
             <p className="text-xs font-medium text-amber-700">Due soon</p>
           </div>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-amber-950">
-            {formatMoneyThb(summary?.dueSoonAmount)}
-          </p>
-          <p className="mt-0.5 text-xs text-amber-700/80">
-            {summary?.dueSoon ?? 0} {summary?.dueSoon === 1 ? "invoice" : "invoices"}
+          <p className="mt-1 text-2xl font-semibold text-amber-900">
+            {summary?.dueSoon ?? 0}
           </p>
         </button>
 
@@ -471,13 +439,21 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
             <span className="size-2 rounded-full bg-rose-500" />
             <p className="text-xs font-medium text-rose-700">Overdue</p>
           </div>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-rose-950">
-            {formatMoneyThb(summary?.overdueAmount)}
-          </p>
-          <p className="mt-0.5 text-xs text-rose-700/80">
-            {summary?.overdue ?? 0} {summary?.overdue === 1 ? "invoice" : "invoices"}
+          <p className="mt-1 text-2xl font-semibold text-rose-900">
+            {summary?.overdue ?? 0}
           </p>
         </button>
+
+        <div
+          className={cn(
+            "block rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4 transition-all",
+          )}
+        >
+          <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
+          <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
+            {formatMoneyThb(summary?.revenue)}
+          </p>
+        </div>
       </div>
 
       {/* Filter Bar */}
