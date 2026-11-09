@@ -1,4 +1,4 @@
-import { Pagination } from "@repo/ui";
+import { Button } from "@repo/ui";
 
 type TablePaginationProps = {
   page: number;
@@ -23,18 +23,48 @@ export function TablePagination({
 
   return (
     <div className="flex flex-col gap-3 border-t border-stone-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="text-xs text-stone-500">
-        Showing <span className="font-medium text-stone-800">{from}–{to}</span> of{" "}
-        <span className="font-medium text-stone-800">{totalCount}</span> results
+      <div className="flex items-center gap-2 text-sm text-stone-600">
+        <span>Rows per page</span>
+        <select
+          className="rounded-md border border-stone-200 bg-white px-2 py-1 text-sm shadow-sm"
+          value={pageSize}
+          onChange={(e) => onPageSizeChange(Number(e.target.value))}
+        >
+          {pageSizeOptions.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
       </div>
-      <Pagination
-        page={page}
-        totalPages={totalPages}
-        onPageChange={onPageChange}
-        pageSize={pageSize}
-        onPageSizeChange={onPageSizeChange}
-        pageSizeOptions={pageSizeOptions}
-      />
+      <div className="flex flex-wrap items-center gap-3 text-sm text-stone-600">
+        <span>
+          {from}-{to} of {totalCount}
+        </span>
+        <span>
+          Page {page} of {totalPages}
+        </span>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => onPageChange(page - 1)}
+          >
+            Previous
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page >= totalPages}
+            onClick={() => onPageChange(page + 1)}
+          >
+            Next
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

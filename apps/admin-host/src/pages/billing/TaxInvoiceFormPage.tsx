@@ -12,7 +12,6 @@ import { getSessionUserNumericId } from "@/shared/auth/session-user-id";
 import { usePermissionAuthorization } from "@repo/admin-access";
 import {
   buildGenerateReceiptPayload,
-  getNextReceiptNumber,
   getReceiptById,
   mapReceiptDetailToTaxInvoiceDetail,
   postGenerateReceipt,
@@ -20,7 +19,6 @@ import {
   receiptDetailNumericId,
   type ReceiptDetail,
 } from "@/shared/api/lily-receipt-api";
-import { suggestReceiptNumber } from "./tax-invoice-number";
 import {
   Accordion,
   AccordionContent,
@@ -195,9 +193,6 @@ export function TaxInvoiceFormPage({
   /** Source tax invoice when generating a receipt snapshot (`?fromInvoiceId=`). */
   const [fromInvoiceDetail, setFromInvoiceDetail] =
     useState<TaxInvoiceDetail | null>(null);
-  const [fromInvoiceTransactions, setFromInvoiceTransactions] = useState<
-    InvcTrxDto[]
-  >([]);
   const [fromInvoiceTrxPaymentDate, setFromInvoiceTrxPaymentDate] =
     useState<string | null>(null);
   const [fromInvoiceLoadError, setFromInvoiceLoadError] = useState<string | null>(
@@ -249,15 +244,6 @@ export function TaxInvoiceFormPage({
 
   const fromInvoiceId = useMemo(() => {
     const raw = searchParams.get("fromInvoiceId")?.trim();
-    if (!raw || !/^\d+$/.test(raw)) {
-      return null;
-    }
-    const n = Number(raw);
-    return n > 0 ? n : null;
-  }, [searchParams]);
-
-  const fromTrxId = useMemo(() => {
-    const raw = searchParams.get("fromTrxId")?.trim();
     if (!raw || !/^\d+$/.test(raw)) {
       return null;
     }
@@ -324,7 +310,6 @@ export function TaxInvoiceFormPage({
   useEffect(() => {
     if (fromInvoiceId == null || documentKindProp !== "receipt" || isEditingReceiptSnapshot) {
       setFromInvoiceDetail(null);
-      setFromInvoiceTransactions([]);
       setFromInvoiceTrxPaymentDate(null);
       setFromInvoiceLoadError(null);
       setFromInvoiceLoading(false);
@@ -334,7 +319,6 @@ export function TaxInvoiceFormPage({
     setFromInvoiceLoading(true);
     setFromInvoiceLoadError(null);
     setFromInvoiceDetail(null);
-    setFromInvoiceTransactions([]);
     setFromInvoiceTrxPaymentDate(null);
     void (async () => {
       try {
@@ -344,13 +328,7 @@ export function TaxInvoiceFormPage({
         ]);
         if (cancelled) return;
         setFromInvoiceDetail(d);
-        setFromInvoiceTransactions(trxs || []);
-        const matchingTrx = fromTrxId
-          ? (trxs || []).find((t) => t.id === fromTrxId)
-          : null;
-        if (matchingTrx?.paymentDate) {
-          setFromInvoiceTrxPaymentDate(matchingTrx.paymentDate);
-        } else if (trxs && trxs.length > 0 && trxs[0]?.paymentDate) {
+        if (trxs && trxs.length > 0 && trxs[0]?.paymentDate) {
           setFromInvoiceTrxPaymentDate(trxs[0].paymentDate);
         }
       } catch (e: unknown) {
@@ -359,7 +337,6 @@ export function TaxInvoiceFormPage({
             axiosErrorMessage(e, "Failed to load source tax invoice"),
           );
           setFromInvoiceDetail(null);
-          setFromInvoiceTransactions([]);
           setFromInvoiceTrxPaymentDate(null);
         }
       } finally {
@@ -369,7 +346,7 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [fromInvoiceId, fromTrxId, documentKindProp, isEditingReceiptSnapshot]);
+  }, [fromInvoiceId, documentKindProp, isEditingReceiptSnapshot]);
 
   useEffect(() => {
     if (draftIdFromUrl == null || isReceiptSnapshotFlow) {
@@ -598,103 +575,29 @@ export function TaxInvoiceFormPage({
     if (fromInvoiceDetail != null) {
       const mapped = mapTaxInvoiceDetailToFormValues(fromInvoiceDetail);
       const titles = taxInvoiceTitlesForKind("receipt");
-
-      const matchingTrx = fromTrxId
-        ? fromInvoiceTransactions.find((t) => t.id === fromTrxId)
-        : fromInvoiceTransactions.length === 1
-          ? fromInvoiceTransactions[0]
-          : null;
-
       const targetPaymentDate =
-        toDmyString(matchingTrx?.paymentDate) ||
         toDmyString(fromInvoiceDetail.paymentDateDmy) ||
         toDmyString(fromInvoiceDetail.paymentDate) ||
         toDmyString(fromInvoiceTrxPaymentDate);
       const resolvedDate = targetPaymentDate || mapped.document.documentDate;
 
-      let subtotal = mapped.subtotal;
-      let vatAmount = mapped.vatAmount;
-      let grandTotal = mapped.grandTotal;
-      let beforeVat = mapped.beforeVat;
-      let items = mapped.items;
-
-      if (matchingTrx && Number(matchingTrx.amount) > 0) {
-        const trxAmount = Number(matchingTrx.amount);
-        grandTotal = trxAmount;
-        const vatPercent = Number(mapped.vatPercent) || 0;
-        const isVatActive = mapped.vatEnabled === "yes" && vatPercent > 0;
-
-        if (isVatActive) {
-          subtotal = Math.round((trxAmount / (1 + vatPercent / 100)) * 100) / 100;
-          vatAmount = Math.round((trxAmount - subtotal) * 100) / 100;
-          beforeVat = subtotal;
-        } else {
-          subtotal = trxAmount;
-          vatAmount = 0;
-          beforeVat = trxAmount;
-        }
-
-        if (items.length === 1) {
-          items = [
-            {
-              ...items[0],
-              quantity: 1,
-              unitPrice: subtotal,
-              amount: subtotal,
-            },
-          ];
-        } else if (items.length > 1 && mapped.subtotal > 0) {
-          const ratio = subtotal / mapped.subtotal;
-          let runningTotal = 0;
-          items = items.map((it, idx) => {
-            if (idx === items.length - 1) {
-              const lastAmt = Math.round((subtotal - runningTotal) * 100) / 100;
-              return {
-                ...it,
-                unitPrice: Math.round((lastAmt / (it.quantity || 1)) * 100) / 100,
-                amount: lastAmt,
-              };
-            }
-            const itemAmt = Math.round(it.amount * ratio * 100) / 100;
-            runningTotal += itemAmt;
-            return {
-              ...it,
-              unitPrice: Math.round((itemAmt / (it.quantity || 1)) * 100) / 100,
-              amount: itemAmt,
-            };
-          });
-        }
-      }
-
       const withTitles = {
         ...mapped,
-        subtotal,
-        vatAmount,
-        grandTotal,
-        beforeVat,
-        discount: 0,
-        discountKind: "fixed" as const,
-        discountPercentage: 0,
         document: {
           ...mapped.document,
           documentTitleTh: titles.documentTitleTh,
           documentTitleEn: titles.documentTitleEn,
           documentDate: resolvedDate,
           dueDate: "",
-          taxInvoiceNumber: suggestReceiptNumber({
-            documentDateDmy: resolvedDate,
-          }),
           documentLabel: mapped.document.documentLabel?.trim() || "",
         },
-        items: items.map((it, idx, arr) => ({
+        items: mapped.items.map((it) => ({
           ...it,
           referenceInvoice:
-            idx === arr.length - 1
-              ? fromInvoiceDetail.document?.taxInvoiceNumber?.trim() ||
-                (fromInvoiceDetail.id ? `Invoice #${fromInvoiceDetail.id}` : "") ||
-                it.referenceInvoice?.trim() ||
-                ""
-              : "",
+            fromInvoiceDetail.document?.taxInvoiceNumber?.trim() ||
+            (fromInvoiceDetail.id ? `Invoice #${fromInvoiceDetail.id}` : "") ||
+            it.referenceInvoice?.trim() ||
+            "",
         })),
         signatures: {
           ...mapped.signatures,
@@ -794,25 +697,6 @@ export function TaxInvoiceFormPage({
     reset(defaultValues, { keepDirtyValues: true, keepErrors: false });
     prevDocDateRef.current = defaultValues.document.documentDate;
   }, [defaultValues, reset]);
-
-  useEffect(() => {
-    if (editReceiptDetail != null || editDetail != null) {
-      return;
-    }
-    let cancelled = false;
-    void getNextReceiptNumber()
-      .then((num) => {
-        if (!cancelled && typeof num === "string" && num.trim()) {
-          setValue("document.taxInvoiceNumber", num.trim(), { shouldDirty: false });
-        }
-      })
-      .catch(() => {
-        // keep fallback
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [editReceiptDetail, editDetail, setValue]);
 
   // Synchronize Accountant date, Approved by date, and Received by date with Document date
   useEffect(() => {
@@ -1125,7 +1009,6 @@ export function TaxInvoiceFormPage({
           invoiceId: invoiceIdForReceipt,
           approveByUserId,
           approvedDate: editReceiptDetail?.approvedDate ?? undefined,
-          trxId: fromTrxId ?? undefined,
         });
         const currentReceiptId =
           (editReceiptDetail != null
@@ -1271,7 +1154,6 @@ export function TaxInvoiceFormPage({
             invoiceId: invoiceIdForReceipt,
             approveByUserId,
             approvedDate: editReceiptDetail?.approvedDate ?? undefined,
-            trxId: fromTrxId ?? undefined,
           });
           const currentReceiptId =
             (editReceiptDetail != null
@@ -1746,12 +1628,12 @@ export function TaxInvoiceFormPage({
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(460px,560px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(520px,640px)_minmax(0,1fr)] xl:grid-rows-1 xl:items-stretch xl:gap-8 flex-1 min-h-0 xl:h-full xl:max-h-full xl:overflow-hidden">
-        <ScrollArea className="h-full min-h-0 pr-3 [&>div>div]:!block [&>div>div]:!w-full [&>div>div]:!min-w-0">
+      <div className="grid gap-6 xl:grid-cols-[minmax(260px,360px)_minmax(0,1fr)] xl:grid-rows-1 xl:items-stretch xl:gap-8 flex-1 min-h-0 xl:h-full xl:max-h-full xl:overflow-hidden">
+        <ScrollArea className="h-full min-h-0 overflow-hidden pr-3">
           <Form {...form}>
             <form
               ref={invoiceFormRef}
-              className="space-y-6 w-full min-w-0"
+              className="space-y-6"
               onSubmit={handleFormSubmit}
               noValidate
             >
@@ -2291,11 +2173,11 @@ export function TaxInvoiceFormPage({
                             id={`tax-inv-line-${i}`}
                             className="scroll-mt-28 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm ring-1 ring-stone-950/5"
                           >
-                            <div className="flex items-center justify-between gap-2 border-b border-stone-100 bg-stone-50/80 px-4 py-3 sm:px-5">
-                              <span className="text-sm font-semibold text-stone-900 shrink-0">
+                            <div className="flex items-center justify-between gap-3 border-b border-stone-100 bg-stone-50/80 px-4 py-3 sm:px-5">
+                              <span className="text-sm font-semibold text-stone-900">
                                 Line {i + 1}
                               </span>
-                              <div className="flex items-center gap-2 shrink-0">
+                              <div className="flex items-center gap-2">
                                 <InvoicePrefixSelect
                                   onSelect={(prefix) => {
                                     if (prefix.description != null) {
@@ -2325,19 +2207,7 @@ export function TaxInvoiceFormPage({
                                     variant="ghost"
                                     size="sm"
                                     className="shrink-0 text-rose-600"
-                                    onClick={() => {
-                                      const isRemovingLast = i === fields.length - 1;
-                                      const lastRef = form.getValues(`items.${i}.referenceInvoice`)?.trim();
-                                      remove(i);
-                                      if (isRemovingLast && lastRef && fields.length > 1) {
-                                        const newLastIndex = fields.length - 2;
-                                        form.setValue(
-                                          `items.${newLastIndex}.referenceInvoice`,
-                                          lastRef,
-                                          { shouldValidate: true, shouldDirty: true },
-                                        );
-                                      }
-                                    }}
+                                    onClick={() => remove(i)}
                                   >
                                     Remove
                                   </Button>
@@ -2369,18 +2239,16 @@ export function TaxInvoiceFormPage({
                                     rows={2}
                                   />
                                 </div>
-                                {i === fields.length - 1 ? (
-                                  <FormTextInput
-                                    form={form}
-                                    name={`items.${i}.referenceInvoice`}
-                                    label="Reference invoice"
-                                    placeholder="e.g. INV-2026-001234"
-                                    required={
-                                      isReceiptSnapshotFlow ||
-                                      resolvedDocumentKind === "receipt"
-                                    }
-                                  />
-                                ) : null}
+                                <FormTextInput
+                                  form={form}
+                                  name={`items.${i}.referenceInvoice`}
+                                  label="Reference invoice"
+                                  placeholder="e.g. INV-2026-001234"
+                                  required={
+                                    isReceiptSnapshotFlow ||
+                                    resolvedDocumentKind === "receipt"
+                                  }
+                                />
                               </div>
                               <div className="border-t border-stone-100 pt-5">
                                 <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-stone-500">
@@ -2440,27 +2308,19 @@ export function TaxInvoiceFormPage({
                           variant="outline"
                           className="w-full shrink-0"
                           onClick={() => {
-                            const existingRef =
-                              form
-                                .getValues("items")
-                                ?.slice()
-                                .reverse()
-                                .find((it) => it.referenceInvoice?.trim())
-                                ?.referenceInvoice?.trim() ||
+                            const defaultRef =
                               fromInvoiceDetail?.document?.taxInvoiceNumber?.trim() ||
                               (fromInvoiceDetail?.id
                                 ? `Invoice #${fromInvoiceDetail.id}`
                                 : "") ||
+                              fields[0]?.referenceInvoice ||
                               "";
-                            fields.forEach((_, idx) => {
-                              form.setValue(`items.${idx}.referenceInvoice`, "");
-                            });
                             append({
                               no: fields.length + 1,
                               description: "",
                               descriptionDetails: "",
                               note: "",
-                              referenceInvoice: existingRef,
+                              referenceInvoice: defaultRef,
                               quantity: 1,
                               unit: "Pack",
                               unitPrice: 0,

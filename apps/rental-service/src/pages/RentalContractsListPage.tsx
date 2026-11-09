@@ -9,7 +9,7 @@ import {
   usePermissionAuthorization,
 } from "@repo/admin-access";
 import { useDebounce, usePagination } from "@repo/hooks";
-import { Button, ConfirmAlertModal, EmptyState, Input, Pagination, showToast, TableSkeletonRows } from "@repo/ui";
+import { Button, ConfirmAlertModal, EmptyState, Input, showToast, TableSkeletonRows } from "@repo/ui";
 import { useQueries } from "@tanstack/react-query";
 import { Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
@@ -569,23 +569,39 @@ export function RentalContractsListPage() {
             </table>
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-stone-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-muted-foreground">
-              Showing <span className="font-medium text-foreground">{totalCount === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, totalCount)}</span> of{" "}
-              <span className="font-medium text-foreground">{totalCount}</span> rental contracts
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              Page {page} of {totalPages}
+              {totalCount > 0 ? ` · ${totalCount} total` : null}
             </p>
-            <Pagination
-              page={page}
-              totalPages={totalPages}
-              onPageChange={setPage}
-              pageSize={pageSize}
-              onPageSizeChange={(sz) => {
-                setPageSize(sz);
-                setPage(1);
-              }}
-              pageSizeOptions={[10, 20, 50]}
-              disabled={listQ.isFetching}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+              >
+                {[10, 20, 50].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                Previous
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage(page + 1)}
+              >
+                Next
+              </Button>
+            </div>
           </div>
         </div>
       )}

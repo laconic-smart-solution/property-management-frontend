@@ -15,7 +15,6 @@ import {
   Button,
   Input,
   Label,
-  Pagination,
   showToast,
 } from "@repo/ui";
 import { Loader2, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
@@ -177,17 +176,34 @@ export function FrmTemplateListPanel() {
       )}
 
       {!listQ.isLoading && !listQ.isError && items.length > 0 ? (
-        <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <p className="text-xs text-muted-foreground">
-            Showing <span className="font-medium text-foreground">{totalElements === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, totalElements)}</span> of{" "}
-            <span className="font-medium text-foreground">{totalElements}</span> template{totalElements === 1 ? "" : "s"}
+            {totalElements > 0 ? (
+              <>
+                Page {page} of {totalPages}
+                <span className="text-stone-400"> · </span>
+                {totalElements} template{totalElements === 1 ? "" : "s"}
+              </>
+            ) : null}
           </p>
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            disabled={listQ.isFetching}
-          />
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!hasPrev || listQ.isFetching}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!hasNext || listQ.isFetching}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+            </Button>
+          </div>
         </div>
       ) : null}
 

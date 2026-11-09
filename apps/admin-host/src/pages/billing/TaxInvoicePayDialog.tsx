@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   Dialog,
@@ -30,7 +30,6 @@ export interface TaxInvoicePayDialogProps {
   onOpenChange: (open: boolean) => void;
   invoiceId: number | null;
   invoiceNumber?: string | null;
-  grandTotal?: number | string | null;
   defaultAmount?: number | string | null;
   invoiceStatus?: string | null;
   customerName?: string | null;
@@ -65,7 +64,6 @@ export function TaxInvoicePayDialog({
   onOpenChange,
   invoiceId,
   invoiceNumber,
-  grandTotal: grandTotalProp,
   defaultAmount,
   invoiceStatus,
   customerName,
@@ -82,21 +80,7 @@ export function TaxInvoicePayDialog({
   const [alreadyPaid, setAlreadyPaid] = useState<number>(0);
   const [updatingPaidStatus, setUpdatingPaidStatus] = useState<boolean>(false);
 
-  // Derive the actual invoice grand total:
-  // Prefer grandTotalProp if provided; otherwise fallback to defaultAmount.
-  // Safeguard: if defaultAmount was passed as remaining amount while alreadyPaid > 0,
-  // prevent double-deduction by reconstructing total = defaultAmount + alreadyPaid.
-  const grandTotal = useMemo(() => {
-    if (grandTotalProp != null && Number(grandTotalProp) > 0) {
-      return Number(grandTotalProp);
-    }
-    const def = Number(defaultAmount) || 0;
-    if (alreadyPaid > 0 && def > 0 && def < alreadyPaid) {
-      return def + alreadyPaid;
-    }
-    return def;
-  }, [grandTotalProp, defaultAmount, alreadyPaid]);
-
+  const grandTotal = Number(defaultAmount) || 0;
   const remainingBalance = Math.max(0, grandTotal - alreadyPaid);
 
   useEffect(() => {
@@ -112,19 +96,12 @@ export function TaxInvoicePayDialog({
         .then((txs) => {
           const sum = txs.reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
           setAlreadyPaid(sum);
-          const actualTotal =
-            grandTotalProp != null && Number(grandTotalProp) > 0
-              ? Number(grandTotalProp)
-              : (Number(defaultAmount) || 0) < sum && (Number(defaultAmount) || 0) > 0
-              ? (Number(defaultAmount) || 0) + sum
-              : Number(defaultAmount) || 0;
-          const rem = Math.max(0, actualTotal - sum);
+          const rem = Math.max(0, grandTotal - sum);
           setAmount(rem > 0 ? rem.toFixed(2) : "");
         })
         .catch(() => {
           setAlreadyPaid(0);
-          const fallbackTotal = Number(grandTotalProp) || Number(defaultAmount) || 0;
-          setAmount(fallbackTotal > 0 ? fallbackTotal.toFixed(2) : "");
+          setAmount(grandTotal > 0 ? grandTotal.toFixed(2) : "");
         })
         .finally(() => {
           setLoadingTrx(false);
@@ -134,7 +111,7 @@ export function TaxInvoicePayDialog({
       setAlreadyPaid(0);
       setAmount("");
     }
-  }, [open, invoiceId, grandTotalProp, defaultAmount]);
+  }, [open, invoiceId, defaultAmount, grandTotal]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

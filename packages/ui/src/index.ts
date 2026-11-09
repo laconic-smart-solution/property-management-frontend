@@ -312,7 +312,3 @@ export {
   roundMoney,
 } from "./components/invoice/totals";
 
-export {
-  Pagination,
-  type PaginationProps,
-} from "./components/ui/pagination";

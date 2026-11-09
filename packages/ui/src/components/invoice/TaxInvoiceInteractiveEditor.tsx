@@ -1,4 +1,4 @@
-import React, { useCallback, useId, useMemo, useRef, useState } from "react";
+import React, { useCallback, useId, useRef, useState } from "react";
 import {
   Building2,
   Calculator,
@@ -505,16 +505,6 @@ export function TaxInvoiceInteractiveEditor({
   ]
     .filter(Boolean)
     .join(" | ");
-
-  const singleReferenceInvoice = useMemo(() => {
-    for (let i = value.items.length - 1; i >= 0; i--) {
-      const ref = value.items[i]?.referenceInvoice?.trim();
-      if (ref && ref !== value.document.taxInvoiceNumber) {
-        return ref;
-      }
-    }
-    return "";
-  }, [value.items, value.document.taxInvoiceNumber]);
 
   return (
     <div className={cn("space-y-4", className)} ref={editorContainerRef}>
@@ -1414,18 +1404,14 @@ export function TaxInvoiceInteractiveEditor({
                       role="button"
                       tabIndex={0}
                       onClick={() => handleHotspotNavigate({ kind: "line", index: idx })}
-                      className="cursor-pointer align-top transition-colors hover:bg-amber-100/70"
+                      className="cursor-pointer border-b border-black align-top transition-colors hover:bg-amber-100/70"
                     >
                       <td className="border-r border-black p-2 text-center">{item.no}</td>
                       <td className="border-r border-black p-2 align-top h-full">
                         <div
                           className={cn(
                             "flex flex-col justify-between h-full",
-                            value.items.length <= 2
-                              ? "min-h-[140px]"
-                              : idx === value.items.length - 1
-                                ? "min-h-[80px]"
-                                : "min-h-full",
+                            value.items.length <= 2 ? "min-h-[140px]" : "min-h-full",
                           )}
                         >
                           <div>
@@ -1436,14 +1422,13 @@ export function TaxInvoiceInteractiveEditor({
                               </p>
                             ) : null}
                           </div>
-                          {idx === value.items.length - 1 &&
-                          singleReferenceInvoice &&
-                          singleReferenceInvoice !== value.document.taxInvoiceNumber &&
+                          {item.referenceInvoice?.trim() &&
+                          item.referenceInvoice.trim() !== value.document.taxInvoiceNumber &&
                           !((value.document.documentTitleEn || "").toUpperCase().includes("ORIGINAL INVOICE")) &&
                           !((value.document.documentTitleEn || "").toUpperCase().includes("INVOICE") &&
                             !((value.document.documentTitleEn || "").toUpperCase().includes("RECEIPT"))) ? (
-                            <p className="text-[9px] text-gray-500 mt-auto pt-4 mb-2 sm:mb-2.5 font-medium">
-                              Reference Invoice: {singleReferenceInvoice}
+                            <p className="text-[9px] text-gray-500 mt-auto pt-2 mb-2 sm:mb-2.5 font-medium">
+                              Reference Invoice: {item.referenceInvoice}
                             </p>
                           ) : null}
                         </div>
