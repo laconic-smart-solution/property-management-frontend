@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Upload,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button, cn, Skeleton, showToast, Tabs, TabsList, TabsTrigger } from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 
@@ -26,6 +27,7 @@ import {
   useCheckoutMyInvoice,
   useCustomerInvoicesPage,
 } from "@customer-app/shared/queries/customer-invoice.query";
+import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 import {
   customerInvoiceStatusBadgeClass,
   customerInvoiceStatusLabel,
@@ -33,6 +35,10 @@ import {
 import {
   isCustomerTaxInvoiceUnpaidForModifyCancel,
 } from "@customer-app/shared/types/customer-invoice.types";
+import {
+  openPayniCheckoutWindow,
+  watchPayniInvoicePaid,
+} from "@customer-app/shared/utils/payni-checkout";
 
 function formatBaht(amount: number): string {
   return amount.toLocaleString(undefined, {
@@ -41,7 +47,9 @@ function formatBaht(amount: number): string {
   });
 }
 
-export function CustomerInvoiceListPage() {  const [searchParams, setSearchParams] = useSearchParams();
+export function CustomerInvoiceListPage() {
+  const qc = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = parseCustomerInvoiceListTab(searchParams.get("tab"));
   const [page, setPage] = useState(1);
   const pageSize = 20;
@@ -77,8 +85,16 @@ export function CustomerInvoiceListPage() {  const [searchParams, setSearchPara
         invoiceId: inv.id,
       });
       if (checkout.redirectUrl?.trim()) {
-        window.open(checkout.redirectUrl, "_blank");
-        showToast.success({ title: "Redirecting to payment" });
+        const popup = openPayniCheckoutWindow(checkout.redirectUrl);
+        showToast.success({ title: "Complete payment in the Payni window" });
+        watchPayniInvoicePaid({
+          invoiceId: inv.id,
+          popup,
+          onPaid: () => {
+            showToast.success({ title: "Payment received" });
+            void qc.invalidateQueries({ queryKey: customerKeys.invoices.all() });
+          },
+        });
       } else {
         showToast.error({
           title: "Payment link not ready",

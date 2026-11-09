@@ -1,6 +1,6 @@
 import { todayDmyString } from "@repo/ui";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
-import { suggestTaxInvoiceNumber } from "./tax-invoice-number";
+import { suggestReceiptNumber } from "./tax-invoice-number";
 import type { TaxInvoiceEntityType } from "./tax-invoice-entity";
 import {
   type TaxInvoiceDocumentKind,
@@ -57,7 +57,7 @@ export function getTaxInvoiceFormDefaults(overrides?: {
       documentTitleEn: docTitles.documentTitleEn,
       documentDate,
       dueDate: "",
-      taxInvoiceNumber: suggestTaxInvoiceNumber({
+      taxInvoiceNumber: suggestReceiptNumber({
         documentDateDmy: documentDate,
         linkedBookingId: linkedBookingId || undefined,
       }),

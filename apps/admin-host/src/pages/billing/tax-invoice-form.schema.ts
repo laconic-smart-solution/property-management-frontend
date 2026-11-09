@@ -172,15 +172,14 @@ export const taxInvoiceFormSchema = taxInvoiceFormBaseSchema.superRefine((data, 
       message: "Received by date is required for invoice & receipt",
     });
   }
-  data.items.forEach((item, index) => {
-    if (!item.referenceInvoice?.trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["items", index, "referenceInvoice"],
-        message: "Reference invoice is required for receipts",
-      });
-    }
-  });
+  const hasRefInvoice = data.items.some((item) => item.referenceInvoice?.trim());
+  if (!hasRefInvoice) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["items", Math.max(0, data.items.length - 1), "referenceInvoice"],
+      message: "Reference invoice is required for receipts",
+    });
+  }
 });
 
 export type TaxInvoiceFormValues = z.infer<typeof taxInvoiceFormSchema>;

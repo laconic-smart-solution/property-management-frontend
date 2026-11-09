@@ -5,6 +5,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Pagination,
   showToast,
   TableSkeletonRows,
 } from "@repo/ui";
@@ -76,7 +77,9 @@ export function RoleListPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [managing, setManaging] = useState<ManagingRole | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [searchInput, setSearchInput] = useState("");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const search = useDebounce(searchInput, 300);
@@ -106,7 +109,7 @@ export function RoleListPage() {
     try {
       const { data, meta } = await postRolesPageable({
         pageNumber,
-        pageSize: 20,
+        pageSize,
         sortBy: "createdAt",
         sortOrder: "DESC",
         filter: {
@@ -117,6 +120,7 @@ export function RoleListPage() {
       });
       setRoles(data);
       setTotalPages(meta?.totalPages ?? 1);
+      setTotalCount(meta?.totalElements ?? data.length);
     } catch (e) {
       showToast.error({
         title: "Could not load roles",
@@ -126,7 +130,7 @@ export function RoleListPage() {
     } finally {
       setLoading(false);
     }
-  }, [organizationId, pageNumber, search, systemRoleFilter]);
+  }, [organizationId, pageNumber, pageSize, search, systemRoleFilter]);
 
   useEffect(() => {
     void load();
@@ -302,29 +306,24 @@ export function RoleListPage() {
         </table>
       </div>
 
-      {totalPages > 1 ? (
-        <div className="flex items-center justify-end gap-2 text-sm">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={pageNumber <= 1 || loading}
-            onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
-          >
-            Previous
-          </Button>
-          <span className="text-stone-600">
-            Page {pageNumber} / {totalPages}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={pageNumber >= totalPages || loading}
-            onClick={() => setPageNumber((p) => p + 1)}
-          >
-            Next
-          </Button>
+      {roles.length > 0 ? (
+        <div className="flex flex-col gap-3 border-t border-stone-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-muted-foreground">
+            Showing <span className="font-medium text-foreground">{totalCount === 0 ? 0 : (pageNumber - 1) * pageSize + 1}–{Math.min(pageNumber * pageSize, totalCount)}</span> of{" "}
+            <span className="font-medium text-foreground">{totalCount}</span> roles
+          </p>
+          <Pagination
+            page={pageNumber}
+            totalPages={totalPages}
+            onPageChange={setPageNumber}
+            pageSize={pageSize}
+            onPageSizeChange={(sz) => {
+              setPageSize(sz);
+              setPageNumber(1);
+            }}
+            pageSizeOptions={[10, 20, 50]}
+            disabled={loading}
+          />
         </div>
       ) : null}
 

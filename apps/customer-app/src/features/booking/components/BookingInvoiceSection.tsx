@@ -9,7 +9,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import type { UseMutationResult } from "@tanstack/react-query";
+import { useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 import { Button, cn, showToast, Skeleton } from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 import type {
@@ -27,6 +27,11 @@ import {
   customerInvoiceStatusLabel,
 } from "@customer-app/shared/lib/customer-invoice-status-label";
 import { useSubmitMyInvoiceManualPayment } from "@customer-app/shared/queries/customer-invoice.query";
+import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
+import {
+  openPayniCheckoutWindow,
+  watchPayniInvoicePaid,
+} from "@customer-app/shared/utils/payni-checkout";
 
 function formatBaht(amount: number): string {
   return amount.toLocaleString(undefined, {
@@ -76,7 +81,9 @@ export function BookingInvoiceSection({
   invoiceLoading,
   checkoutInvoiceMutation,
   variant = "section",
-}: BookingInvoiceSectionProps) {  const manualPaymentMutation = useSubmitMyInvoiceManualPayment();
+}: BookingInvoiceSectionProps) {
+  const qc = useQueryClient();
+  const manualPaymentMutation = useSubmitMyInvoiceManualPayment();
   const [manualPayOpen, setManualPayOpen] = useState(false);
   const resolvedReceiptPath =
     paidReceiptHref?.trim() ||
@@ -198,9 +205,19 @@ export function BookingInvoiceSection({
                       invoiceId: invoice.id,
                     });
                     if (checkout.redirectUrl?.trim()) {
-                      window.open(checkout.redirectUrl, "_blank");
+                      const popup = openPayniCheckoutWindow(checkout.redirectUrl);
                       showToast.success({
-                        title: "Redirecting to payment",
+                        title: "Complete payment in the Payni window",
+                      });
+                      watchPayniInvoicePaid({
+                        invoiceId: invoice.id,
+                        popup,
+                        onPaid: () => {
+                          showToast.success({ title: "Payment received" });
+                          void qc.invalidateQueries({
+                            queryKey: customerKeys.invoices.all(),
+                          });
+                        },
                       });
                     } else {
                       showToast.error({
