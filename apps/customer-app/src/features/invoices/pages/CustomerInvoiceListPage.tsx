@@ -92,7 +92,7 @@ export function CustomerInvoiceListPage() {
           popup,
           onPaid: () => {
             showToast.success({ title: "Payment received" });
-            void qc.invalidateQueries({ queryKey: customerKeys.invoices.all() });
+            void qc.invalidateQueries({ queryKey: customerKeys.all });
           },
         });
       } else {

@@ -28,6 +28,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  CreditCard,
   ExternalLink,
   FileCode2,
   FileText,
@@ -296,6 +297,7 @@ export function CustomerBookingFormDialog({
     dueDate: string;
   } | null>(null);
   const [markingAsPaid, setMarkingAsPaid] = useState(false);
+  const [payingWithPayni, setPayingWithPayni] = useState(false);
   const [paymentCompleted, setPaymentCompleted] = useState(false);
 
   // Magic Login Ticket & Notification state
@@ -1509,6 +1511,172 @@ export function CustomerBookingFormDialog({
     }
   };
 
+  const handlePayWithPayni = async () => {
+    if (!issuedPaymentInfo) return;
+    setPayingWithPayni(true);
+    try {
+      let targetId = issuedPaymentInfo.invoiceId;
+      if (!targetId) {
+        const invRes = await lilyMainClient.post<{ data?: Array<{ id: number; taxInvoiceNumber: string }> }>(
+          "/billing/tax-invoices/pageable",
+          {
+            filter: { taxInvoiceNumber: issuedPaymentInfo.invoiceNumber },
+            page: 0,
+            size: 1,
+          }
+        );
+        targetId = invRes.data?.data?.[0]?.id ?? null;
+      }
+      if (!targetId) {
+        throw new Error("Could not find invoice ID to start Payni checkout.");
+      }
+
+      const checkoutRes = await lilyMainClient.post<{
+        data?: { redirectUrl?: string; transactionId?: string };
+      }>(`/billing/tax-invoices/${targetId}/payni-checkout`);
+
+      const redirectUrl = checkoutRes.data?.data?.redirectUrl?.trim();
+      if (!redirectUrl) {
+        throw new Error("Payment redirect URL not ready from Payni.");
+      }
+
+      const w = 480;
+      const h = 720;
+      const left = Math.round(window.screenX + (window.outerWidth - w) / 2);
+      const top = Math.round(window.screenY + (window.outerHeight - h) / 2);
+      const popup = window.open(
+        redirectUrl,
+        "payni_checkout",
+        `popup=yes,width=${w},height=${h},left=${left},top=${top},scrollbars=yes,resizable=yes`
+      );
+
+      showToast.success({
+        title: "Payni Checkout Opened",
+        description: "Complete payment in the Payni checkout window.",
+      });
+
+      let pollTimer: number | null = null;
+      let isDone = false;
+      let inFlight = false;
+      let ticks = 0;
+      let closedTicks = 0;
+
+      const finishPaid = () => {
+        if (isDone) return;
+        isDone = true;
+        if (pollTimer != null) {
+          window.clearInterval(pollTimer);
+          pollTimer = null;
+        }
+        if (typeof window !== "undefined") {
+          window.removeEventListener("focus", triggerCheck);
+          document.removeEventListener("visibilitychange", triggerCheck);
+        }
+        try {
+          if (popup && !popup.closed) popup.close();
+        } catch {
+          /* ignore */
+        }
+
+        setPaymentCompleted(true);
+        showToast.success({
+          title: "Payment Received",
+          description: `Invoice ${issuedPaymentInfo.invoiceNumber} has been updated to PAID via Payni.`,
+        });
+
+        if (!magicTicket && issuedPaymentInfo.customerUserId) {
+          void ensureMagicTicket({
+            customerUserId: issuedPaymentInfo.customerUserId,
+            username: issuedPaymentInfo.username,
+            password: issuedPaymentInfo.password,
+            bookingId: issuedPaymentInfo.bookingId,
+          });
+        }
+
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("property-booking-changed"));
+          window.dispatchEvent(new CustomEvent("tax-invoice-changed"));
+        }
+        onSuccess?.();
+      };
+
+      const checkPayment = async () => {
+        if (isDone || inFlight) return;
+        inFlight = true;
+        ticks += 1;
+        const isClosed = Boolean(popup?.closed);
+        if (isClosed) {
+          closedTicks += 1;
+        }
+
+        try {
+          const confirmRes = await lilyMainClient.post<{ data?: boolean }>(
+            `/billing/tax-invoices/${targetId}/payni-confirm`
+          );
+          if (confirmRes.data?.data === true) {
+            finishPaid();
+            return;
+          }
+          const invDetail = await lilyMainClient.get<{ data?: { status?: string } }>(
+            `/billing/tax-invoices/${targetId}`
+          );
+          if (invDetail.data?.data?.status === "PAID") {
+            finishPaid();
+            return;
+          }
+        } catch {
+          /* keep polling */
+        } finally {
+          inFlight = false;
+        }
+
+        if (isClosed && closedTicks >= 6) {
+          if (pollTimer != null) {
+            window.clearInterval(pollTimer);
+            pollTimer = null;
+          }
+          if (typeof window !== "undefined") {
+            window.removeEventListener("focus", triggerCheck);
+            document.removeEventListener("visibilitychange", triggerCheck);
+          }
+          return;
+        }
+
+        if (ticks >= 120) {
+          if (pollTimer != null) {
+            window.clearInterval(pollTimer);
+            pollTimer = null;
+          }
+          if (typeof window !== "undefined") {
+            window.removeEventListener("focus", triggerCheck);
+            document.removeEventListener("visibilitychange", triggerCheck);
+          }
+        }
+      };
+
+      const triggerCheck = () => {
+        void checkPayment();
+      };
+
+      if (typeof window !== "undefined") {
+        window.addEventListener("focus", triggerCheck);
+        document.addEventListener("visibilitychange", triggerCheck);
+      }
+
+      pollTimer = window.setInterval(() => {
+        void checkPayment();
+      }, 1500);
+      void checkPayment();
+    } catch (err) {
+      showToast.error({
+        title: "Could not open Payni checkout",
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setPayingWithPayni(false);
+    }
+  };
+
   const handleCopyText = (text: string, label: string) => {
     if (!text) return;
     navigator.clipboard.writeText(text);
@@ -2576,7 +2744,7 @@ export function CustomerBookingFormDialog({
       <Dialog
         open={paymentPendingOpen}
         onOpenChange={(next) => {
-          if (!next && !markingAsPaid) {
+          if (!next && !markingAsPaid && !payingWithPayni) {
             handleClosePaymentPending();
           }
         }}
@@ -2965,30 +3133,51 @@ export function CustomerBookingFormDialog({
           <div className="p-6 pt-0 space-y-2 shrink-0 border-t border-border/60 mt-auto bg-card">
             {!paymentCompleted ? (
               <>
-                <Button
-                  type="button"
-                  size="lg"
-                  disabled={markingAsPaid}
-                  className="w-full h-11 text-sm font-bold gap-2 bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0 cursor-pointer"
-                  onClick={handleMarkAsPaid}
-                >
-                  {markingAsPaid ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" />
-                      Updating to Paid...
-                    </>
-                  ) : (
-                    <>
-                      <Check className="size-4 stroke-[3]" />
-                      Mark as Paid
-                    </>
-                  )}
-                </Button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={markingAsPaid || payingWithPayni}
+                    className="h-11 text-sm font-bold gap-2 bg-[#0284c7] hover:bg-[#0369a1] text-white shadow-xs border-0 cursor-pointer"
+                    onClick={handlePayWithPayni}
+                  >
+                    {payingWithPayni ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        Opening Payni...
+                      </>
+                    ) : (
+                      <>
+                        <CreditCard className="size-4 stroke-[2.5]" />
+                        Pay with Payni
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={markingAsPaid || payingWithPayni}
+                    className="h-11 text-sm font-bold gap-2 bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0 cursor-pointer"
+                    onClick={handleMarkAsPaid}
+                  >
+                    {markingAsPaid ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        Updating to Paid...
+                      </>
+                    ) : (
+                      <>
+                        <Check className="size-4 stroke-[3]" />
+                        Mark as Paid
+                      </>
+                    )}
+                  </Button>
+                </div>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  disabled={markingAsPaid}
+                  disabled={markingAsPaid || payingWithPayni}
                   className="w-full text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                   onClick={handleClosePaymentPending}
                 >

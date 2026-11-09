@@ -30,29 +30,43 @@ export type WatchPayniInvoicePaidOptions = {
 
 /**
  * Poll Lily invoice detail until status is PAID (Payni webhook settles on lily-backend).
- * Stops when paid, popup closed (one last check), or max ticks.
+ * Automatically triggers confirmation when the checkout popup is closed or window regains focus.
  */
 export function watchPayniInvoicePaid(options: WatchPayniInvoicePaidOptions): () => void {
-  const intervalMs = options.intervalMs ?? 2000;
+  const intervalMs = options.intervalMs ?? 1500;
   const maxTicks = options.maxTicks ?? 120;
+  const maxClosedTicks = 6;
   let ticks = 0;
+  let closedTicks = 0;
   let stopped = false;
+  let inFlight = false;
+  let timer: number | null = null;
 
   const stop = () => {
+    if (stopped) return;
     stopped = true;
     if (timer != null) {
       window.clearInterval(timer);
       timer = null;
     }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+    }
   };
 
   const check = async () => {
-    if (stopped) return;
+    if (stopped || inFlight) return;
+    inFlight = true;
     ticks += 1;
+    const isClosed = Boolean(options.popup?.closed);
+    if (isClosed) {
+      closedTicks += 1;
+    }
+
     try {
-      if (ticks % 3 === 0 || options.popup?.closed) {
-        await customerInvoiceService.confirmPaymentMine(options.invoiceId);
-      }
+      // Proactively ask lily-backend to sync status from Payni and record invc_trx
+      await customerInvoiceService.confirmPaymentMine(options.invoiceId);
       const detail = await customerInvoiceService.getMineDetailDto(options.invoiceId);
       if (detail.status === "PAID") {
         stop();
@@ -66,9 +80,11 @@ export function watchPayniInvoicePaid(options: WatchPayniInvoicePaidOptions): ()
       }
     } catch {
       /* keep polling */
+    } finally {
+      inFlight = false;
     }
-    if (options.popup?.closed) {
-      // Final check already attempted above; if still unpaid, stop quietly.
+
+    if (isClosed && closedTicks >= maxClosedTicks) {
       stop();
       return;
     }
@@ -78,7 +94,17 @@ export function watchPayniInvoicePaid(options: WatchPayniInvoicePaidOptions): ()
     }
   };
 
-  let timer: number | null = window.setInterval(() => {
+  const onFocusOrVisible = () => {
+    if (stopped) return;
+    void check();
+  };
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+  }
+
+  timer = window.setInterval(() => {
     void check();
   }, intervalMs);
   void check();
