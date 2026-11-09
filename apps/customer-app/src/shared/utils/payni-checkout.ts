@@ -50,6 +50,9 @@ export function watchPayniInvoicePaid(options: WatchPayniInvoicePaidOptions): ()
     if (stopped) return;
     ticks += 1;
     try {
+      if (ticks % 3 === 0 || options.popup?.closed) {
+        await customerInvoiceService.confirmPaymentMine(options.invoiceId);
+      }
       const detail = await customerInvoiceService.getMineDetailDto(options.invoiceId);
       if (detail.status === "PAID") {
         stop();

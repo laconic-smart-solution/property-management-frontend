@@ -493,6 +493,22 @@ export const customerInvoiceService = {
   },
 
   /**
+   * Ask lily-backend to poll the Payni gateway status for this tax invoice.
+   * If Payni reports SUCCESS/COMPLETED, the backend marks the invoice PAID.
+   */
+  confirmPaymentMine: async (invoiceId: number): Promise<boolean> => {
+    try {
+      const res = await customerInvoiceClient.post<InvoiceApiEnvelope<boolean>>(
+        `/billing/tax-invoices/${invoiceId}/confirm`,
+        {},
+      );
+      return Boolean(res.data.data);
+    } catch {
+      return false;
+    }
+  },
+
+  /**
    * Bank-transfer proof: `POST .../tax-invoices/mine/{id}/manual-payment`.
    * Sets invoice status to PAYMENT_PENDING (transfer slip awaiting review).
    */
