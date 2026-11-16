@@ -110,6 +110,11 @@ export type CustomerBooking = {
   status: CustomerBookingStatus;
   need_approval: boolean;
   created_at: string;
+  contract_reference?: string;
+  tax_invoice_number?: string;
+  tax_invoice_id?: number;
+  booking_contract_id?: number;
+  contract_status?: string;
 };
 
 export type CustomerBookingPageRequest = {
@@ -119,6 +124,8 @@ export type CustomerBookingPageRequest = {
   sortOrder?: "ASC" | "DESC";
   filter?: {
     authServerUserId?: string;
+    customerId?: number;
+    userId?: number;
     bookingReference?: string;
     unitId?: string;
     prtyUnitId?: number;

@@ -133,10 +133,18 @@ export type CustomerBookingDto = {
   currencyCode?: string;
   status?: string;
   needApproval?: boolean;
+  bookingContractId?: number;
+  propertyBookingId?: number;
+  contractReference?: string;
+  taxInvoiceNumber?: string;
+  taxInvoiceId?: number;
+  contractStatus?: string;
 };
 
 export type CustomerBookingPageFilterDto = {
   authServerUserId?: string;
+  customerId?: number;
+  userId?: number;
   bookingReference?: string;
   unitId?: string;
   prtyUnitId?: number;

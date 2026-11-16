@@ -40,6 +40,7 @@ export const TAX_INVOICE_STEP_FIELD_PATHS: readonly FieldPath<TaxInvoiceFormValu
     "seller.email",
     "seller.taxId",
     "seller.stampImageUrl",
+    "seller.signatoryTitle",
     "seller.signatoryName",
     "seller.signatoryNameEn",
   ],
@@ -67,7 +68,6 @@ export const TAX_INVOICE_STEP_FIELD_PATHS: readonly FieldPath<TaxInvoiceFormValu
   [
     "remarks",
     "signatures",
-    "templateRevision",
   ],
 ] as const;
 

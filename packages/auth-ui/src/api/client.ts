@@ -5,7 +5,16 @@ import { attachOrganizationIdInterceptor } from "./attach-organization-id";
 
 function normalizedApiBase(): string {
   const raw = import.meta.env.VITE_BASE_URL;
-  if (raw && raw.trim()) return raw.trim().replace(/\/$/, "");
+  if (raw && raw.trim()) {
+    let url = raw.trim().replace(/\/$/, "");
+    if (typeof window !== "undefined" && window.location?.hostname) {
+      const currentHost = window.location.hostname;
+      if (currentHost && currentHost !== "localhost" && currentHost !== "127.0.0.1") {
+        url = url.replace("//localhost", `//${currentHost}`).replace("//127.0.0.1", `//${currentHost}`);
+      }
+    }
+    return url;
+  }
   return baseURL;
 }
 

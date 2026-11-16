@@ -2,6 +2,7 @@ import { isAxiosError } from "axios";
 import { lilyBillingClient } from "@/shared/api/lily-billing-client";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import { normalizeLilyImageFileUrl } from "@/shared/api/lily-image-client";
+import type { InvoiceFormValues } from "./invoice-form.schema";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
 import type { TaxInvoiceEntityType } from "./tax-invoice-entity";
 import { suggestTaxInvoiceNumber } from "./tax-invoice-number";
@@ -21,6 +22,7 @@ export type TaxInvoicePrefillSellerPayload = {
   email?: string;
   taxId?: string;
   stampImageUrl?: string;
+  signatoryTitle?: string;
   signatoryName?: string;
   signatoryNameEn?: string;
 };
@@ -90,7 +92,7 @@ function mergeNonEmpty(api: string | undefined | null, base: string | undefined)
     return b;
   }
   const t = String(api).trim();
-  return t !== "" ? t : b;
+  return t !== "" && t !== "—" && t !== "-" ? t : b;
 }
 
 function mergeImageUrl(api: string | undefined | null, base: string | undefined): string {
@@ -177,10 +179,46 @@ export async function fetchTaxInvoicePrefillFromContract(params: {
   }
 }
 
-export function mergeTaxInvoicePrefill(
-  base: TaxInvoiceFormValues,
-  p: TaxInvoicePrefillPayload,
-): TaxInvoiceFormValues {
+export type CustomerContractOption = {
+  entityType: "RENTAL_CONTRACT" | "SERVICE_CONTRACT" | string;
+  entityId: number;
+  contractNumber: string;
+  title: string;
+  startDate?: string;
+  endDate?: string;
+  amount?: number;
+  billingCycle?: string;
+  label: string;
+};
+
+export async function fetchCustomerContracts(
+  customerUserId: number,
+): Promise<CustomerContractOption[]> {
+  try {
+    const { data: body } =
+      await lilyBillingClient.get<TaxInvoicePrefillApiEnvelope<CustomerContractOption[]>>(
+        "/tax-invoices/customer-contracts",
+        {
+          params: { customerUserId },
+        },
+      );
+    if (!body.success || !body.data) {
+      throw new Error(body.message || "Failed to load customer contracts");
+    }
+    return body.data;
+  } catch (e) {
+    if (isAxiosError(e)) {
+      throw new Error(
+        axiosErrorMessage(e, `Load contracts failed (${e.response?.status ?? "error"})`),
+      );
+    }
+    throw e;
+  }
+}
+
+export function mergeTaxInvoicePrefill<
+  T extends TaxInvoiceFormValues | InvoiceFormValues,
+>(base: T, p: TaxInvoicePrefillPayload): T {
   const c = p.customer ?? {};
   const d = p.document ?? {};
   const fl = p.firstLine ?? {};
@@ -207,7 +245,7 @@ export function mergeTaxInvoicePrefill(
         d.linkedBookingReference?.trim() ||
         base.document.linkedBookingReference?.trim() ||
         "";
-      const referenceInvoice = ref ? `Reference booking ${ref}` : (row.referenceInvoice ?? "");
+      const referenceInvoice = row.referenceInvoice ?? "";
       const unitPrice = Number.isFinite(unitPriceFromFirstLine) ? unitPriceFromFirstLine : Number(row.unitPrice) || 0;
       const qty = Number(row.quantity) || 1;
       const amount = lineAmount(qty, unitPrice);
@@ -255,6 +293,7 @@ export function mergeTaxInvoicePrefill(
       taxId: mergeNonEmpty(s.taxId, base.seller.taxId),
       stampImageUrl: mergeImageUrl(s.stampImageUrl, base.seller.stampImageUrl),
       stampFile: base.seller.stampFile ?? null,
+      signatoryTitle: mergeNonEmpty(s.signatoryTitle, base.seller.signatoryTitle),
       signatoryName: mergeNonEmpty(s.signatoryName, base.seller.signatoryName),
       signatoryNameEn: mergeNonEmpty(s.signatoryNameEn, base.seller.signatoryNameEn),
     },
@@ -315,10 +354,12 @@ export function mergeTaxInvoicePrefill(
 /** Default buyer address when booking prefill has no customer address. */
 export const BOOKING_CUSTOMER_ADDRESS_FALLBACK = "Bangkok, Thailand";
 
-export function applyBookingCustomerAddressFallback(
-  values: TaxInvoiceFormValues,
+export function applyBookingCustomerAddressFallback<
+  T extends TaxInvoiceFormValues | InvoiceFormValues,
+>(
+  values: T,
   entityType: TaxInvoiceEntityType | null | undefined,
-): TaxInvoiceFormValues {
+): T {
   if (entityType !== "CUSTOMER_BOOKING") {
     return values;
   }

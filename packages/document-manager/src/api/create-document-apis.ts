@@ -262,6 +262,7 @@ export function createDocumentApis(options: {
       const res = await fileClient.get(`https://pdn-api-files.laconic.co.th/api/file/v1/file`, {
         params: { relativePath: storedFileName },
         responseType: "blob",
+        timeout: 5000,
       });
       return res.data as Blob;
     },

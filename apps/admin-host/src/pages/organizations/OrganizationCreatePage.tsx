@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { AxiosError } from "axios";
@@ -22,12 +23,14 @@ import {
   Skeleton,
   Textarea,
 } from "@repo/ui";
-import { Building2, Check, Layers, Loader2 } from "lucide-react";
+import { Building2, Check, Image as ImageIcon, Layers, Loader2, Trash2, Upload } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { organizationService } from "@/shared/services/organization.service";
 import { organizationModuleService } from "@/shared/services/organization-module.service";
 import type { RbacModuleDto } from "@/shared/types/rbac-module.types";
 import { emitOrganizationsDirectoryChanged } from "@/lib/admin-organizations-changed";
+import { uploadLilyImageFile } from "@/shared/api/lily-image-client";
+import { LilyAuthenticatedFileImage } from "@/pages/billing/LilyAuthenticatedFileImage";
 import {
   companyTaxIdFieldError,
   companyTaxIdForApi,
@@ -55,6 +58,9 @@ export function OrganizationCreatePage() {
   const [formRegisteredAddress, setFormRegisteredAddress] = useState("");
   const [formContactPhone, setFormContactPhone] = useState("");
   const [formContactEmail, setFormContactEmail] = useState("");
+  const [formLogoUrl, setFormLogoUrl] = useState("");
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [modules, setModules] = useState<RbacModuleDto[]>([]);
@@ -166,6 +172,7 @@ export function OrganizationCreatePage() {
         registeredAddress: formRegisteredAddress.trim() || null,
         contactPhone: formContactPhone.trim() || null,
         contactEmail: formContactEmail.trim() || null,
+        logoUrl: formLogoUrl.trim() || null,
         moduleIds: selectedModuleIds,
       });
 
@@ -378,6 +385,109 @@ export function OrganizationCreatePage() {
                       disabled={saving}
                     />
                   </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Company logo</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Upload your organization's logo. This will automatically prefill across all invoices and receipts.
+                  </p>
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={saving || uploadingLogo}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingLogo(true);
+                      try {
+                        const url = await uploadLilyImageFile(file, "organization/logo");
+                        setFormLogoUrl(url);
+                        showToast.success({ title: "Company logo uploaded" });
+                      } catch (err) {
+                        showToast.error({
+                          title: "Failed to upload logo",
+                          description: err instanceof Error ? err.message : undefined,
+                        });
+                      } finally {
+                        setUploadingLogo(false);
+                        if (logoInputRef.current) logoInputRef.current.value = "";
+                      }
+                    }}
+                  />
+                  {formLogoUrl ? (
+                    <div className="flex items-center gap-4 rounded-xl border border-border bg-card p-4">
+                      <div className="relative flex h-20 w-32 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-white p-2">
+                        <LilyAuthenticatedFileImage
+                          source={formLogoUrl}
+                          alt="Organization logo"
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={saving || uploadingLogo}
+                            onClick={() => logoInputRef.current?.click()}
+                          >
+                            <Upload className="mr-1.5 size-3.5" />
+                            Change logo
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={saving || uploadingLogo}
+                            className="text-destructive hover:bg-destructive/10"
+                            onClick={() => setFormLogoUrl("")}
+                          >
+                            <Trash2 className="mr-1.5 size-3.5" />
+                            Remove
+                          </Button>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          Logo ready to be saved with organization
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => !uploadingLogo && !saving && logoInputRef.current?.click()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          logoInputRef.current?.click();
+                        }
+                      }}
+                      className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted/20 p-6 text-center transition-colors hover:border-primary/50 hover:bg-muted/40"
+                    >
+                      {uploadingLogo ? (
+                        <>
+                          <Loader2 className="size-8 animate-spin text-primary" />
+                          <p className="text-sm font-medium text-foreground">Uploading logo…</p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                            <ImageIcon className="size-5" />
+                          </div>
+                          <p className="text-sm font-medium text-foreground">
+                            Click to upload organization logo
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            PNG, JPG, SVG or WebP up to 5MB
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
               </StepperContent>
 

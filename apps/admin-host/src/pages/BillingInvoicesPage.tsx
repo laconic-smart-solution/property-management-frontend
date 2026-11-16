@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
   getReceiptByInvoiceId,
+  listReceiptsByInvoiceId,
   receiptDetailNumericId,
 } from "@/shared/api/lily-receipt-api";
 import {
@@ -29,6 +30,8 @@ import {
   isReceiptDocumentTitle,
   taxInvoiceDraftEditorPath,
 } from "@/pages/billing/tax-invoice-document-kind";
+import { usePermissionAuthorization } from "@repo/admin-access";
+import { BILLING_PERM } from "@/pages/billing/billing-permission-codes";
 import {
   Button,
   ConfirmAlertModal,
@@ -49,6 +52,7 @@ import {
   showToast,
   TableSkeletonRows,
   cn,
+  Pagination,
 } from "@repo/ui";
 import {
   CreditCard,
@@ -59,6 +63,7 @@ import {
   MoreVertical,
   Pencil,
   Plus,
+  Receipt,
   RefreshCw,
   Stamp,
   Trash2,
@@ -66,6 +71,7 @@ import {
 import { PageHeader } from "@/components/shell/PageHeader";
 import { TaxInvoicePayDialog } from "@/pages/billing/TaxInvoicePayDialog";
 import { TaxInvoiceTransactionsDialog } from "@/pages/billing/TaxInvoiceTransactionsDialog";
+import { InvoicePrefixManagerDialog } from "@/pages/billing/InvoicePrefixManagerDialog";
 import { ContractDetailDialog } from "@repo/contract-agreement";
 
 function statusBadgeClass(status: string | null | undefined) {
@@ -89,6 +95,24 @@ function statusBadgeClass(status: string | null | undefined) {
     return "bg-orange-50 text-orange-800 ring-1 ring-orange-200";
   }
   return "bg-amber-50 text-amber-700 ring-1 ring-amber-200";
+}
+
+function paymentStatusBadgeClass(paymentStatus: string | null | undefined) {
+  const s = (paymentStatus ?? "").toUpperCase();
+  if (s === "FULLY_PAID") {
+    return "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800";
+  }
+  if (s === "PARTIAL_PAID") {
+    return "bg-amber-50 text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-800";
+  }
+  return "bg-slate-50 text-slate-700 ring-1 ring-slate-200 dark:bg-slate-900/40 dark:text-slate-300 dark:ring-slate-800";
+}
+
+function formatPaymentStatusLabel(paymentStatus: string | null | undefined): string {
+  const s = (paymentStatus ?? "").toUpperCase();
+  if (s === "FULLY_PAID") return "Fully paid";
+  if (s === "PARTIAL_PAID") return "Partial paid";
+  return "Unpaid";
 }
 
 function formatMoneyThb(value: string | number | null | undefined): string {
@@ -138,7 +162,7 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
   const entityId = row.entityId ?? null;
   const bookingId = row.bookingId ?? null;
 
-  if (entityType === "CUSTOMER_BOOKING") {
+  if (entityType === "CUSTOMER_BOOKING" || entityType === "BOOKING_CONTRACT") {
     const id = entityId ?? bookingId;
     return id != null && id > 0 ? `/bookings/customer-bookings/${id}` : null;
   }
@@ -160,12 +184,14 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
 
 export function BillingInvoicesPage() {
   const navigate = useNavigate();
+  const { hasPermission } = usePermissionAuthorization();
+  const canEditPaid = hasPermission(BILLING_PERM.editPaid);
   const [rows, setRows] = useState<TaxInvoiceListItem[]>([]);
   const [summary, setSummary] = useState<TaxInvoiceSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [selectedContractId, setSelectedContractId] = useState<number | null>(
@@ -193,12 +219,21 @@ export function BillingInvoicesPage() {
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [dueDateFrom, setDueDateFrom] = useState("");
   const [dueDateTo, setDueDateTo] = useState("");
-  /** Lily receipt id per tax invoice id (`null` = none). Filled after `/receipts/by-invoice/{id}` checks. */
+  /** Lily receipt id per tax invoice id (`null` = none). Filled after `/receipts/list-by-invoice/{id}` checks. */
   const [receiptIdByInvoiceId, setReceiptIdByInvoiceId] = useState<
     Record<number, number | null>
   >({});
+  const [receiptTaxInvoiceNumberByInvoiceId, setReceiptTaxInvoiceNumberByInvoiceId] =
+    useState<Record<number, string | null>>({});
+  const [receiptCountByInvoiceId, setReceiptCountByInvoiceId] = useState<
+    Record<number, number>
+  >({});
+  const [receiptFilter, setReceiptFilter] = useState<
+    "all" | "not_generated" | "generated"
+  >("all");
   const [deleteAutoOpen, setDeleteAutoOpen] = useState(false);
   const [deleteAutoPending, setDeleteAutoPending] = useState(false);
+  const [prefixManagerOpen, setPrefixManagerOpen] = useState(false);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -297,26 +332,40 @@ export function BillingInvoicesPage() {
   useEffect(() => {
     if (rows.length === 0) {
       setReceiptIdByInvoiceId({});
+      setReceiptTaxInvoiceNumberByInvoiceId({});
+      setReceiptCountByInvoiceId({});
       return;
     }
     let cancelled = false;
     void (async () => {
       const settled = await Promise.allSettled(
         rows.map(async (row) => {
-          const r = await getReceiptByInvoiceId(row.id);
-          const rid = r != null ? receiptDetailNumericId(r) : null;
-          return [row.id, rid] as const;
+          const list = await listReceiptsByInvoiceId(row.id);
+          const count = list.length;
+          const first = list[0] ?? null;
+          const rid = first != null ? receiptDetailNumericId(first) : null;
+          const taxInvoiceNum =
+            first?.document?.taxInvoiceNumber?.trim() ||
+            (first as Record<string, unknown> | null)?.taxInvoiceNumber?.toString().trim() ||
+            null;
+          return [row.id, rid, taxInvoiceNum, count] as const;
         }),
       );
       if (cancelled) return;
-      const next: Record<number, number | null> = {};
+      const nextIds: Record<number, number | null> = {};
+      const nextNumbers: Record<number, string | null> = {};
+      const nextCounts: Record<number, number> = {};
       for (const s of settled) {
         if (s.status === "fulfilled") {
-          const [id, rid] = s.value;
-          next[id] = rid;
+          const [id, rid, taxInvoiceNum, count] = s.value;
+          nextIds[id] = rid;
+          nextNumbers[id] = taxInvoiceNum;
+          nextCounts[id] = count;
         }
       }
-      setReceiptIdByInvoiceId(next);
+      setReceiptIdByInvoiceId(nextIds);
+      setReceiptTaxInvoiceNumberByInvoiceId(nextNumbers);
+      setReceiptCountByInvoiceId(nextCounts);
     })();
     return () => {
       cancelled = true;
@@ -388,8 +437,21 @@ export function BillingInvoicesPage() {
     setStatusModalValue(safe);
   }
 
-  const hasPrev = page > 1;
-  const hasNext = page < totalPages;
+  const displayedRows = useMemo(() => {
+    if (receiptFilter === "all") return rows;
+    return rows.filter((row) => {
+      const rid = receiptIdByInvoiceId[row.id];
+      const hasReceipt = rid != null && rid > 0;
+      if (receiptFilter === "not_generated") {
+        if (!Object.hasOwn(receiptIdByInvoiceId, row.id)) return true;
+        return !hasReceipt;
+      }
+      if (receiptFilter === "generated") {
+        return hasReceipt;
+      }
+      return true;
+    });
+  }, [rows, receiptFilter, receiptIdByInvoiceId]);
 
   const content = useMemo(() => {
     if (loading) {
@@ -399,11 +461,13 @@ export function BillingInvoicesPage() {
             <thead>
               <tr className="border-b text-left text-muted-foreground">
                 <th className="px-3 py-2">Invoice #</th>
+                <th className="px-3 py-2">Tax Invoice</th>
                 <th className="px-3 py-2">Customer</th>
                 <th className="px-3 py-2">Amount</th>
                 <th className="px-3 py-2">Source</th>
                 <th className="px-3 py-2">Linked entity</th>
                 <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Payment status</th>
                 <th className="px-3 py-2">Billing date</th>
                 <th className="px-3 py-2">Issued date</th>
                 <th className="px-3 py-2">Due</th>
@@ -412,7 +476,7 @@ export function BillingInvoicesPage() {
             </thead>
             <tbody aria-busy>
               <TableSkeletonRows
-                columnCount={10}
+                columnCount={12}
                 rowCount={8}
                 tdClassName="px-3 py-2"
               />
@@ -424,9 +488,13 @@ export function BillingInvoicesPage() {
     if (error) {
       return <p className="text-sm text-destructive">{error}</p>;
     }
-    if (rows.length === 0) {
+    if (displayedRows.length === 0) {
       return (
-        <p className="text-sm text-muted-foreground">No tax invoices found.</p>
+        <p className="text-sm text-muted-foreground">
+          {receiptFilter === "not_generated"
+            ? "No invoices on this page are awaiting tax invoice generation."
+            : "No invoices found."}
+        </p>
       );
     }
     return (
@@ -435,11 +503,13 @@ export function BillingInvoicesPage() {
           <thead>
             <tr className="border-b text-left text-muted-foreground">
               <th className="px-3 py-2">Invoice #</th>
+              <th className="px-3 py-2">Tax Invoice</th>
               <th className="px-3 py-2">Customer</th>
               <th className="px-3 py-2">Amount</th>
               <th className="px-3 py-2">Source</th>
               <th className="px-3 py-2">Linked entity</th>
               <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Payment status</th>
               <th className="px-3 py-2">Billing date</th>
               <th className="px-3 py-2">Issued date</th>
               <th className="px-3 py-2">Due</th>
@@ -447,7 +517,7 @@ export function BillingInvoicesPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {displayedRows.map((row) => (
               <tr
                 key={row.id}
                 aria-label={`Open tax invoice ${row.taxInvoiceNumber?.trim() || String(row.id)}`}
@@ -466,6 +536,49 @@ export function BillingInvoicesPage() {
               >
                 <td className="px-3 py-2 font-medium">
                   {row.taxInvoiceNumber?.trim() || "—"}
+                </td>
+                <td className="px-3 py-2">
+                  {(() => {
+                    const count = receiptCountByInvoiceId[row.id] ?? 0;
+                    const rid = receiptIdByInvoiceId[row.id];
+                    const taxInvoiceNum = receiptTaxInvoiceNumberByInvoiceId[row.id];
+                    if (count > 1) {
+                      return (
+                        <Link
+                          to={`/billing/tax-invoice/${row.id}`}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-blue-200 hover:bg-blue-100 hover:text-blue-800 transition-colors"
+                          onClick={(e) => e.stopPropagation()}
+                          title="This invoice has multiple partial payments. Click to view transactions & receipts."
+                        >
+                          <Receipt className="size-3" />
+                          Multiple receipts ({count})
+                        </Link>
+                      );
+                    }
+                    if (count === 1 && rid != null && rid > 0) {
+                      return (
+                        <Link
+                          to={`/billing/generated-receipt/${rid}`}
+                          className="font-medium text-primary hover:underline"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {taxInvoiceNum || `Receipt #${rid}`}
+                        </Link>
+                      );
+                    }
+                    if (Object.hasOwn(receiptIdByInvoiceId, row.id)) {
+                      return (
+                        <span className="inline-flex items-center rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-500 ring-1 ring-stone-200">
+                          Not generated yet
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="text-xs text-muted-foreground">
+                        Checking…
+                      </span>
+                    );
+                  })()}
                 </td>
                 <td
                   className="max-w-[200px] truncate px-3 py-2"
@@ -591,6 +704,15 @@ export function BillingInvoicesPage() {
                     {row.status || "—"}
                   </span>
                 </td>
+                <td className="px-3 py-2">
+                  <span
+                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${paymentStatusBadgeClass(
+                      row.paymentStatus,
+                    )}`}
+                  >
+                    {formatPaymentStatusLabel(row.paymentStatus)}
+                  </span>
+                </td>
                 <td className="px-3 py-2 tabular-nums">
                   {formatDocumentDate(row.billingDate ?? row.documentDate)}
                 </td>
@@ -638,10 +760,19 @@ export function BillingInvoicesPage() {
                         </Link>
                       </DropdownMenuItem>
                       {(() => {
+                        const count = receiptCountByInvoiceId[row.id] ?? 0;
                         const genRid = receiptIdByInvoiceId[row.id];
-                        const isPendingInvoice =
-                          (row.status ?? "").toUpperCase() === "PENDING";
-                        if (genRid != null && genRid > 0) {
+                        if (count > 1) {
+                          return (
+                            <DropdownMenuItem asChild>
+                              <Link to={`/billing/tax-invoice/${row.id}`}>
+                                <Receipt className="size-4" />
+                                View receipts ({count})
+                              </Link>
+                            </DropdownMenuItem>
+                          );
+                        }
+                        if (count === 1 && genRid != null && genRid > 0) {
                           return (
                             <>
                               <DropdownMenuItem asChild>
@@ -661,29 +792,9 @@ export function BillingInvoicesPage() {
                             </>
                           );
                         }
-                        if (Object.hasOwn(receiptIdByInvoiceId, row.id)) {
-                          return (
-                            <DropdownMenuItem
-                              onSelect={() =>
-                                navigate(
-                                  `/billing/receipt/new?fromInvoiceId=${row.id}`,
-                                )
-                              }
-                              disabled={savingId === row.id || isPendingInvoice}
-                            >
-                              <FilePlus2 className="size-4" />
-                              Generate receipt
-                            </DropdownMenuItem>
-                          );
-                        }
-                        return (
-                          <DropdownMenuItem disabled>
-                            <FilePlus2 className="size-4" />
-                            Generate receipt…
-                          </DropdownMenuItem>
-                        );
+                        return null;
                       })()}
-                      {isTaxInvoiceEditableStatus(row.status) ? (
+                      {isTaxInvoiceEditableStatus(row.status, canEditPaid) ? (
                         <DropdownMenuItem asChild>
                           <Link to={taxInvoiceDraftEditorPath(row)}>
                             <Pencil className="size-4" />
@@ -701,7 +812,8 @@ export function BillingInvoicesPage() {
                           Approve receipt
                         </DropdownMenuItem>
                       ) : null}
-                      {(row.status ?? "").toUpperCase() !== "PAID" ? (
+                      {(row.status ?? "").toUpperCase() !== "PAID" &&
+                      (row.paymentStatus ?? "").toUpperCase() !== "FULLY_PAID" ? (
                         <DropdownMenuItem
                           onSelect={() => setPaymentTargetRow(row)}
                           disabled={savingId === row.id}
@@ -731,11 +843,14 @@ export function BillingInvoicesPage() {
       </div>
     );
   }, [
+    displayedRows,
     error,
     loading,
     navigate,
+    receiptCountByInvoiceId,
+    receiptFilter,
     receiptIdByInvoiceId,
-    rows,
+    receiptTaxInvoiceNumberByInvoiceId,
     savingId,
   ]);
 
@@ -743,10 +858,20 @@ export function BillingInvoicesPage() {
     <div className="space-y-6">
       <PageHeader
         breadcrumbs={[{ label: "Billing & Payment" }]}
-        title="Tax invoices"
-        description="Tax invoices linked to a customer booking, service offer, or maintenance request (entityType + entityId)."
+        title="Invoice"
+        description="Invoices linked to a customer booking, service offer, or maintenance request (entityType + entityId)."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              onClick={() => setPrefixManagerOpen(true)}
+            >
+              <FileText className="size-3.5" aria-hidden />
+              Add invoice detail prefixes
+            </Button>
             <Button
               type="button"
               size="sm"
@@ -756,6 +881,12 @@ export function BillingInvoicesPage() {
             >
               <Trash2 className="size-3.5" aria-hidden />
               Delete AUTO invoices
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5" asChild>
+              <Link to="/billing/memos">
+                <FileText className="size-3.5" aria-hidden />
+                Credit / debit notes
+              </Link>
             </Button>
             <Button size="sm" className="gap-1.5" asChild>
               <Link to="/billing/tax-invoice/new">
@@ -767,26 +898,53 @@ export function BillingInvoicesPage() {
         }
       />
       <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           <button
             type="button"
             className={cn(
               invoiceSummaryCardCls(
-                statusFilter === "PENDING" && !dueQuickFilter,
+                statusFilter === "all" && !dueQuickFilter,
               ),
-              "border-orange-200 bg-orange-50/50",
+              "border-slate-200 bg-slate-50/50",
             )}
             onClick={() => {
               setDueQuickFilter(null);
-              setStatusFilter("PENDING");
+              setStatusFilter("all");
             }}
           >
             <div className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-orange-500" />
-              <p className="text-xs font-medium text-orange-700">Pending</p>
+              <span className="size-2 rounded-full bg-slate-500" />
+              <p className="text-xs font-medium text-slate-700">Total</p>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-orange-900">
-              {summary?.pending ?? 0}
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-950">
+              {formatMoneyThb(summary?.totalAmount)}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-700/80">
+              {summary?.totalInvoices ?? 0} {summary?.totalInvoices === 1 ? "invoice" : "invoices"}
+            </p>
+          </button>
+          <button
+            type="button"
+            className={cn(
+              invoiceSummaryCardCls(
+                statusFilter === "ISSUED" && !dueQuickFilter,
+              ),
+              "border-sky-200 bg-sky-50/50",
+            )}
+            onClick={() => {
+              setDueQuickFilter(null);
+              setStatusFilter("ISSUED");
+            }}
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-sky-500" />
+              <p className="text-xs font-medium text-sky-700">Issued</p>
+            </div>
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-sky-950">
+              {formatMoneyThb(summary?.issuedAmount)}
+            </p>
+            <p className="mt-0.5 text-xs text-sky-700/80">
+              {summary?.issued ?? 0} {summary?.issued === 1 ? "invoice" : "invoices"}
             </p>
           </button>
           <button
@@ -806,8 +964,11 @@ export function BillingInvoicesPage() {
               <span className="size-2 rounded-full bg-emerald-500" />
               <p className="text-xs font-medium text-emerald-700">Paid</p>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-emerald-900">
-              {summary?.paid ?? 0}
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-emerald-950">
+              {formatMoneyThb(summary?.paidAmount ?? summary?.revenue)}
+            </p>
+            <p className="mt-0.5 text-xs text-emerald-700/80">
+              {summary?.paid ?? 0} {summary?.paid === 1 ? "invoice" : "invoices"}
             </p>
           </button>
 
@@ -826,8 +987,11 @@ export function BillingInvoicesPage() {
               <span className="size-2 rounded-full bg-amber-500" />
               <p className="text-xs font-medium text-amber-700">Due soon</p>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-amber-900">
-              {summary?.dueSoon ?? 0}
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-amber-950">
+              {formatMoneyThb(summary?.dueSoonAmount)}
+            </p>
+            <p className="mt-0.5 text-xs text-amber-700/80">
+              {summary?.dueSoon ?? 0} {summary?.dueSoon === 1 ? "invoice" : "invoices"}
             </p>
           </button>
           <button
@@ -845,40 +1009,29 @@ export function BillingInvoicesPage() {
               <span className="size-2 rounded-full bg-rose-500" />
               <p className="text-xs font-medium text-rose-700">Overdue</p>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-rose-900">
-              {summary?.overdue ?? 0}
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-rose-950">
+              {formatMoneyThb(summary?.overdueAmount)}
+            </p>
+            <p className="mt-0.5 text-xs text-rose-700/80">
+              {summary?.overdue ?? 0} {summary?.overdue === 1 ? "invoice" : "invoices"}
             </p>
           </button>
-          <Link
-            to="/analytics/revenue"
-            className={cn(
-              "block rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4 transition-all",
-              "hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-            )}
-          >
-            <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
-            <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
-              {formatMoneyThb(summary?.revenue)}
-            </p>
-          </Link>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex w-full max-w-[720px] min-w-[320px] flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-stone-50/50 p-3.5 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-0">
           <Input
-            className="h-9 min-w-[220px] flex-1"
+            className="h-9 min-w-[220px] flex-1 bg-white"
             placeholder="Search invoice # or customer..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Search by tax invoice number or customer name"
           />
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm text-muted-foreground whitespace-nowrap">
-              Due:
-            </span>
-            <Input
+          <div className="flex items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1 shadow-sm">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Due:</span>
+            <input
               type="date"
-              className="h-9 w-[150px]"
+              className="h-7 w-[130px] border-0 bg-transparent text-xs text-stone-800 focus:outline-none"
               value={dueDateFrom}
               onChange={(e) => {
                 setDueQuickFilter(null);
@@ -886,10 +1039,10 @@ export function BillingInvoicesPage() {
               }}
               aria-label="Due date from"
             />
-            <span className="text-sm text-muted-foreground">–</span>
-            <Input
+            <span className="text-xs text-stone-400">–</span>
+            <input
               type="date"
-              className="h-9 w-[150px]"
+              className="h-7 w-[130px] border-0 bg-transparent text-xs text-stone-800 focus:outline-none"
               value={dueDateTo}
               onChange={(e) => {
                 setDueQuickFilter(null);
@@ -898,80 +1051,93 @@ export function BillingInvoicesPage() {
               aria-label="Due date to"
             />
             {dueDateFrom || dueDateTo ? (
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="sm"
-                className="h-9 px-2"
+                className="ml-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-800"
                 onClick={() => {
                   setDueDateFrom("");
                   setDueDateTo("");
                 }}
               >
                 Clear
-              </Button>
+              </button>
             ) : null}
           </div>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">Source:</span>
-          <select
-            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
-            value={sourceFilter}
-            onChange={(e) => {
-              setDueQuickFilter(null);
-              setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType);
-            }}
-            aria-label="Filter by invoice source"
-          >
-            <option value="all">All sources</option>
-            {TAX_INVOICE_ENTITY_FORM_OPTIONS.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <span className="ml-3 text-sm text-muted-foreground">Status:</span>
-          <select
-            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
-            value={statusFilter}
-            onChange={(e) => {
-              setDueQuickFilter(null);
-              setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue);
-            }}
-            aria-label="Filter by invoice status"
-          >
-            <option value="all">All statuses</option>
-            {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Source:</span>
+            <select
+              className="h-9 rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-700 shadow-sm focus:border-primary focus:outline-none"
+              value={sourceFilter}
+              onChange={(e) => {
+                setDueQuickFilter(null);
+                setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType);
+              }}
+              aria-label="Filter by invoice source"
+            >
+              <option value="all">All sources</option>
+              {TAX_INVOICE_ENTITY_FORM_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Status:</span>
+            <select
+              className="h-9 rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-700 shadow-sm focus:border-primary focus:outline-none"
+              value={statusFilter}
+              onChange={(e) => {
+                setDueQuickFilter(null);
+                setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue);
+              }}
+              aria-label="Filter by invoice status"
+            >
+              <option value="all">All statuses</option>
+              {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Receipt:</span>
+            <select
+              className="h-9 rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-700 shadow-sm focus:border-primary focus:outline-none"
+              value={receiptFilter}
+              onChange={(e) => {
+                setReceiptFilter(
+                  e.target.value as "all" | "not_generated" | "generated",
+                );
+              }}
+              aria-label="Filter by receipt status"
+            >
+              <option value="all">All receipts</option>
+              <option value="not_generated">Not generated yet</option>
+              <option value="generated">Receipt generated</option>
+            </select>
+          </div>
         </div>
       </div>
       <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
         {content}
-        <div className="mt-4 flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!hasPrev}
-            onClick={() => setPage((p) => p - 1)}
-          >
-            Previous
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            Page {page} / {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!hasNext}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Next
-          </Button>
+        <div className="mt-4 flex flex-wrap items-center justify-end border-t border-stone-100 pt-4">
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(newSize) => {
+              setPageSize(newSize);
+              setPage(1);
+            }}
+            pageSizeOptions={[10, 20, 50, 100]}
+            showQuickJumper
+            showPageSize
+          />
         </div>
       </div>
       <Dialog
@@ -1124,7 +1290,9 @@ export function BillingInvoicesPage() {
         }}
         invoiceId={paymentTargetRow?.id ?? null}
         invoiceNumber={paymentTargetRow?.taxInvoiceNumber}
+        grandTotal={paymentTargetRow?.grandTotal}
         defaultAmount={paymentTargetRow?.grandTotal}
+        invoiceStatus={paymentTargetRow?.status}
         customerName={paymentTargetRow?.customerName}
         onSuccess={() => {
           void loadInvoices({ silent: true });
@@ -1150,6 +1318,11 @@ export function BillingInvoicesPage() {
           contractId={selectedContractId}
         />
       ) : null}
+
+      <InvoicePrefixManagerDialog
+        open={prefixManagerOpen}
+        onOpenChange={setPrefixManagerOpen}
+      />
     </div>
   );
 }

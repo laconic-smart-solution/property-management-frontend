@@ -134,8 +134,8 @@ export function extractExistingBookingSlots(
 
     const startDate = String(booking.startDate || booking.start_date || "").slice(0, 10);
     const endDate = String(booking.endDate || booking.end_date || startDate).slice(0, 10);
-    const startTime = String(booking.startTime || booking.start_time || "09:00").slice(0, 5);
-    const endTime = String(booking.endTime || booking.end_time || "18:00").slice(0, 5);
+    const startTime = String(booking.startTime || booking.start_time || "08:00").slice(0, 5);
+    const endTime = String(booking.endTime || booking.end_time || "22:00").slice(0, 5);
 
     if (unitId && startDate) {
       // If multi-day rental or holding deposit
@@ -265,8 +265,11 @@ export function validateScheduleSlotsAvailability(
   for (const day of daySchedules) {
     const date = day.date;
     for (const unit of day.selectedUnits) {
-      const startTime = unit.startTime || day.startTime || "09:00";
-      const endTime = unit.endTime || day.endTime || "17:00";
+      if (unit.isDayPass || unit.code === "23-000") {
+        continue; // Day pass units allow multi-occupancy; bypass exclusive slot collision check
+      }
+      const startTime = unit.startTime || day.startTime || "08:00";
+      const endTime = unit.endTime || day.endTime || "22:00";
 
       const conflict = findSlotConflict(
         unit.id,

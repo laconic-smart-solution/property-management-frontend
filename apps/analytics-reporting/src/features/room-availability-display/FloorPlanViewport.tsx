@@ -191,7 +191,7 @@ export function FloorPlanViewport({
     const key = roomKeyFromEventTarget(e.target);
     if (!key) return;
     const room = roomByKeyRef.current.get(key);
-    if (room && !room.isFacility && (room.bookable || room.rentable)) {
+    if (room && !room.isFacility) {
       onSelectRef.current(room);
     }
   }, []);

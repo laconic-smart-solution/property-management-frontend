@@ -2,7 +2,11 @@ import { X_ORGANIZATION_ID_HEADER } from "@repo/auth-shared";
 import { AxiosError, isAxiosError } from "axios";
 import { lilyMainClient } from "@/shared/api/lily-main-client";
 import type { PageMetaDto } from "@/shared/types/rbac-module.types";
-import type { LilyUserDto, LilyUserPageRequest } from "@/shared/types/lily-user.types";
+import type {
+  LilyUserDto,
+  LilyUserProfileDto,
+  LilyUserPageRequest,
+} from "@/shared/types/lily-user.types";
 
 type ApiEnvelope<T, M = unknown> = {
   success: boolean;
@@ -69,5 +73,22 @@ export async function getLilyUserById(id: number): Promise<LilyUserDto> {
     return res.data.data;
   } catch (e) {
     throw new Error(axiosErrorMessage(e));
+  }
+}
+
+/** `GET /api/v1/user-profiles/by-user/{userId}` */
+export async function getLilyUserProfileByUserId(
+  userId: number,
+): Promise<LilyUserProfileDto | null> {
+  try {
+    const res = await lilyMainClient.get<ApiEnvelope<LilyUserProfileDto>>(
+      `/user-profiles/by-user/${userId}`,
+    );
+    if (!res.data.success || res.data.data == null) {
+      return null;
+    }
+    return res.data.data;
+  } catch {
+    return null;
   }
 }

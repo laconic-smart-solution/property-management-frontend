@@ -17,6 +17,7 @@ export type ReceiptGenerateDetail = {
  */
 export type ReceiptDetail = {
   id?: number;
+  taxInvoiceNumber?: string | null;
   status?: string | null;
   organizationId?: number | null;
   entityType?: string | null;
@@ -34,6 +35,7 @@ export type ReceiptDetail = {
   vatAmount?: number | string | null;
   grandTotal?: number | string | null;
   remarks?: TaxInvoiceDetail["remarks"];
+  signatures?: TaxInvoiceDetail["signatures"];
   templateRevision?: string | null;
   paymentProvider?: string | null;
   payniTransactionId?: string | null;
@@ -56,11 +58,11 @@ export const RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE =
 export const RECEIPT_GENERATE_FIXED_FOOTER_LABEL =
   "Original tax invoice / Receipt";
 
-/** Full snapshot body for `POST /receipts` (extends tax-invoice draft shape). */
 export type GenerateReceiptRequestBody = Record<string, unknown> & {
   invoiceId: number;
   approveByUserId: number;
   approvedDate: string;
+  trxId?: number;
 };
 
 export function buildGenerateReceiptPayload(args: {
@@ -68,14 +70,29 @@ export function buildGenerateReceiptPayload(args: {
   invoiceId: number;
   approveByUserId: number;
   approvedDate?: string;
+  trxId?: number;
 }): GenerateReceiptRequestBody {
-  const base = buildTaxInvoiceDraftPayload(args.values, null);
+  const refInvoice =
+    args.values.items
+      .slice()
+      .reverse()
+      .find((it) => it.referenceInvoice?.trim())
+      ?.referenceInvoice?.trim() || "";
+  const normalizedValues: TaxInvoiceFormValues = {
+    ...args.values,
+    items: args.values.items.map((it, idx, arr) => ({
+      ...it,
+      referenceInvoice: idx === arr.length - 1 ? refInvoice : "",
+    })),
+  };
+  const base = buildTaxInvoiceDraftPayload(normalizedValues, null);
   delete base.draftId;
   return {
     ...base,
     invoiceId: args.invoiceId,
     approveByUserId: args.approveByUserId,
     approvedDate: args.approvedDate ?? new Date().toISOString(),
+    ...(args.trxId != null && args.trxId > 0 ? { trxId: args.trxId } : {}),
   };
 }
 
@@ -100,6 +117,7 @@ export function mapReceiptDetailToTaxInvoiceDetail(r: ReceiptDetail): TaxInvoice
     vatAmount: r.vatAmount ?? null,
     grandTotal: r.grandTotal ?? null,
     remarks: r.remarks ?? {},
+    signatures: r.signatures ?? {},
     templateRevision: r.templateRevision ?? null,
     paymentProvider: r.paymentProvider ?? null,
     payniTransactionId: r.payniTransactionId ?? null,
@@ -135,6 +153,24 @@ export async function postGenerateReceipt(
 }
 
 /**
+ * `PUT /api/v1/billing/receipts/{id}` — update full receipt snapshot.
+ */
+export async function putUpdateReceipt(
+  receiptId: number,
+  body: GenerateReceiptRequestBody,
+): Promise<ReceiptDetail> {
+  const res = await lilyBillingClient.put<LilyBillingApiResponse<ReceiptDetail>>(
+    `/receipts/${receiptId}`,
+    body,
+  );
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to update receipt");
+  }
+  return payload.data;
+}
+
+/**
  * `GET /api/v1/billing/receipts/by-invoice/{invoiceId}` — returns null if none.
  */
 export async function getReceiptByInvoiceId(
@@ -157,6 +193,29 @@ export async function getReceiptByInvoiceId(
   }
 }
 
+/**
+ * `GET /api/v1/billing/receipts/list-by-invoice/{invoiceId}` — returns all receipts for invoice.
+ */
+export async function listReceiptsByInvoiceId(
+  invoiceId: number,
+): Promise<ReceiptDetail[]> {
+  try {
+    const res = await lilyBillingClient.get<LilyBillingApiResponse<ReceiptDetail[]>>(
+      `/receipts/list-by-invoice/${invoiceId}`,
+    );
+    const payload = res.data;
+    if (!payload.success || !payload.data) {
+      return [];
+    }
+    return payload.data;
+  } catch (e: unknown) {
+    if (isAxiosError(e) && e.response?.status === 404) {
+      return [];
+    }
+    return [];
+  }
+}
+
 /** `GET /api/v1/billing/receipts/{id}` */
 export async function getReceiptById(receiptId: number): Promise<ReceiptDetail> {
   const res = await lilyBillingClient.get<LilyBillingApiResponse<ReceiptDetail>>(
@@ -168,3 +227,66 @@ export async function getReceiptById(receiptId: number): Promise<ReceiptDetail> 
   }
   return payload.data;
 }
+
+/**
+ * `GET /api/v1/billing/receipts/{id}/pdf` — opens a browser download (raw PDF, not JSON envelope).
+ */
+export async function downloadReceiptPdf(receiptId: number): Promise<void> {
+  const res = await lilyBillingClient.get<Blob>(`/receipts/${receiptId}/pdf`, {
+    responseType: "blob",
+    headers: {
+      Accept: "application/pdf",
+    },
+  });
+  const blob = res.data;
+  const dispositionRaw =
+    res.headers["content-disposition"] ?? res.headers["Content-Disposition"];
+  const disposition = Array.isArray(dispositionRaw)
+    ? dispositionRaw[0]
+    : dispositionRaw;
+  let filename = `tax-invoice-${receiptId}.pdf`;
+  if (typeof disposition === "string") {
+    const m =
+      /filename\*=UTF-8''([^;]+)|filename="([^"]+)"|filename=([^;]+)/i.exec(
+        disposition,
+      );
+    const raw = m?.[1]?.trim() ?? m?.[2]?.trim() ?? m?.[3]?.trim();
+    if (raw) {
+      try {
+        filename = decodeURIComponent(raw.replace(/^"|"$/g, ""));
+      } catch {
+        filename = raw.replace(/^"|"$/g, "");
+      }
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * `GET /api/v1/billing/receipts/next-number` — dynamic sequence number (e.g. 202610-023).
+ */
+export async function getNextReceiptNumber(date?: string): Promise<string> {
+  const res = await lilyBillingClient.get<
+    LilyBillingApiResponse<string | { taxInvoiceNumber?: string; receiptNumber?: string }>
+  >(`/receipts/next-number`, { params: date ? { date } : undefined });
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to get next receipt number");
+  }
+  if (typeof payload.data === "object" && payload.data !== null) {
+    return String(payload.data.taxInvoiceNumber ?? payload.data.receiptNumber ?? "");
+  }
+  return typeof payload.data === "string" ? payload.data : String(payload.data);
+}
+

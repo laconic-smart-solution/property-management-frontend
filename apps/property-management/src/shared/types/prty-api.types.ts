@@ -149,6 +149,7 @@ export type PrtyUnitDto = {
   virtualOfficeAvailableSlots?: number | null;
   /** When true, this unit represents a facility area (vs standard bookable/rentable space). */
   facility?: boolean;
+  isDayPass?: boolean | null;
   status?: UnitStatusDto;
 };
 
@@ -678,3 +679,17 @@ export type PrtyProjectNestedCreateRequest = {
   project: PrtyProjectCreateRequest;
   buildings: PrtyNestedBuildingPayload[];
 };
+
+export type DayPassPackageDto = {
+  id: number;
+  unitId?: number;
+  unitCode?: string;
+  unitName?: string;
+  packageName: string;
+  startTime: string;
+  endTime: string;
+  price: number;
+  isActive?: boolean;
+  sortOrder?: number;
+};
+

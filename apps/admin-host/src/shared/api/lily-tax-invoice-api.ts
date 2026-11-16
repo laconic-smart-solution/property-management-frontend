@@ -17,6 +17,8 @@ export type LilyBillingPageMeta = {
 };
 
 /** Matches `TaxInvoiceListItemDto` + `PATCH /{id}/status` body/response. */
+export type TaxInvoicePaymentStatus = "UNPAID" | "PARTIAL_PAID" | "FULLY_PAID";
+
 export type TaxInvoiceListItem = {
   id: number;
   taxInvoiceNumber: string | null;
@@ -25,7 +27,10 @@ export type TaxInvoiceListItem = {
   billingDate?: string | null;
   customerName: string | null;
   status: string | null;
+  paymentStatus?: TaxInvoicePaymentStatus | string | null;
   grandTotal: string | number | null;
+  totalPaid?: number | string | null;
+  remainingAmount?: number | string | null;
   linkedBookingReference: string | null;
   linkedBookingId: string | null;
   /** When `entityType` is `CUSTOMER_BOOKING`, same as `entityId`; otherwise often null. */
@@ -48,10 +53,12 @@ export type TaxInvoiceListPageableBody = {
     /** Polymorphic source filter — Lily `InvcTaxInvoiceEntityType` values. */
     entityType?:
       | "CUSTOMER_BOOKING"
+      | "BOOKING_CONTRACT"
       | "SERVICE_OFFER"
       | "SERVICE_CONTRACT"
       | "RENTAL_CONTRACT"
-      | "MAINTENANCE_TICKET";
+      | "MAINTENANCE_TICKET"
+      | "SMALL_SERVICE";
     entityId?: number;
     status?: string;
     taxInvoiceNumber?: string;
@@ -72,15 +79,22 @@ export type TaxInvoiceListPageableBody = {
 export type TaxInvoiceStatusResponse = {
   id: number;
   status: string;
+  paymentStatus?: TaxInvoicePaymentStatus | string | null;
   paidAt: string | null;
 };
 
 export type TaxInvoiceSummary = {
   totalInvoices: number;
+  totalAmount?: number | string | null;
   pending: number;
+  issued?: number;
+  issuedAmount?: number | string | null;
   paid: number;
+  paidAmount?: number | string | null;
   dueSoon: number;
+  dueSoonAmount?: number | string | null;
   overdue: number;
+  overdueAmount?: number | string | null;
   recurringCount: number;
   revenue: number | string | null;
 };
@@ -93,6 +107,10 @@ export type TaxInvoiceAutoDeleteResult = {
 export type TaxInvoiceDetail = {
   id: number;
   status: string | null;
+  paymentStatus?: TaxInvoicePaymentStatus | string | null;
+  totalPaid?: number | null;
+  appliedCreditAmount?: number | null;
+  remainingAmount?: number | null;
   billingDate?: string | null;
   organizationId: number | null;
   entityType?: string | null;
@@ -153,11 +171,19 @@ export type TaxInvoiceDetail = {
     paymentInstructionTh?: string | null;
     bankAccountDetails?: string | null;
   };
+  signatures?: {
+    customerDate?: string | null;
+    receivedByDate?: string | null;
+    accountantDate?: string | null;
+    approvedByDate?: string | null;
+  };
   templateRevision?: string | null;
   paymentProvider?: string | null;
   payniTransactionId?: string | null;
   payniRedirectUrl?: string | null;
   paidAt?: string | null;
+  paymentDate?: string | null;
+  paymentDateDmy?: string | null;
 };
 
 export const TAX_INVOICE_STATUS_OPTIONS = [
@@ -167,7 +193,6 @@ export const TAX_INVOICE_STATUS_OPTIONS = [
   "ISSUED",
   "PAYMENT_PENDING",
   "PAID",
-  "OVERDUE",
   "CANCELLED",
   "REFUNDED",
   "FAILED",
@@ -185,7 +210,6 @@ export const TAX_INVOICE_STATUS_DESCRIPTIONS: Record<TaxInvoiceStatusValue, stri
     "Customer submitted bank-transfer proof; awaiting admin approval.",
   ISSUED: "Invoice issued to the customer; payment may still be outstanding.",
   PAID: "Payment received; paid date is recorded when applicable.",
-  OVERDUE: "Past the due date without full payment.",
   CANCELLED: "Invoice voided and no longer valid.",
   REFUNDED: "Payment returned to the customer.",
   FAILED: "Issue or payment attempt did not complete successfully.",
@@ -407,6 +431,7 @@ export type RecordTaxInvoicePaymentRequest = {
   paymentMethod?: string;
   referenceNumber?: string;
   notes?: string;
+  autoMarkPaid?: boolean;
 };
 
 export type InvcTrxDto = {
@@ -419,6 +444,8 @@ export type InvcTrxDto = {
   notes?: string | null;
   status: string;
   createdAt: string;
+  receiptId?: number | null;
+  receiptNumber?: string | null;
 };
 
 export type TaxInvoicePaymentResponse = {
@@ -426,6 +453,11 @@ export type TaxInvoicePaymentResponse = {
   transaction: InvcTrxDto;
   repaymentScheduleId?: number | null;
   repaymentScheduleStatus?: string | null;
+  paymentStatus: TaxInvoicePaymentStatus | string;
+  grandTotal: number;
+  totalPaid: number;
+  remainingAmount: number;
+  fullyPaid: boolean;
 };
 
 /**
@@ -458,4 +490,21 @@ export async function getTaxInvoiceTransactions(id: number): Promise<InvcTrxDto[
     throw new Error(payload.message || "Failed to load transactions");
   }
   return payload.data;
+}
+
+/**
+ * `GET /api/v1/billing/tax-invoices/next-number` — dynamic sequence number (e.g. IV202610-0024).
+ */
+export async function getNextInvoiceNumber(date?: string): Promise<string> {
+  const res = await lilyBillingClient.get<
+    LilyBillingApiResponse<string | { taxInvoiceNumber?: string }>
+  >(`/tax-invoices/next-number`, { params: date ? { date } : undefined });
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to get next invoice number");
+  }
+  if (typeof payload.data === "object" && payload.data !== null && "taxInvoiceNumber" in payload.data) {
+    return String(payload.data.taxInvoiceNumber ?? "");
+  }
+  return typeof payload.data === "string" ? payload.data : String(payload.data);
 }

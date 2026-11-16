@@ -43,11 +43,13 @@ import { ProfileNotificationSettingsPage } from "@customer-app/features/account/
 import { ProfilePage } from "@customer-app/features/account/pages/ProfilePage";
 import { AppLayout } from "@customer-app/features/shell/layouts/AppLayout";
 import { MarketingLayout } from "@customer-app/features/shell/layouts/MarketingLayout";
+import { MagicLoginPage } from "@customer-app/pages/MagicLoginPage";
 import { NotFoundPage } from "@customer-app/pages/NotFoundPage";
 
 /** Platform-wide customer routes (no organization prefix). */
 export const customerRoutes: RouteObject[] = [
   ...authShellRoutes,
+  { path: "magic-login", element: <MagicLoginPage /> },
   {
     element: <MarketingLayout />,
     children: [

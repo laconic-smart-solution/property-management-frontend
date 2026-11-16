@@ -36,11 +36,15 @@ import { AdminLayout } from "@/components/shell/AdminLayout";
 import { BillingLayout } from "@/pages/billing/BillingLayout";
 import { BillingGeneratedReceiptDetailPage } from "@/pages/billing/BillingGeneratedReceiptDetailPage";
 import { TaxInvoiceDetailPage } from "@/pages/billing/TaxInvoiceDetailPage";
+import { InvoiceFormPage } from "@/pages/billing/InvoiceFormPage";
 import {
   TaxInvoiceFormPage,
   TaxReceiptFormPage,
 } from "@/pages/billing/TaxInvoiceFormPage";
 import { BillingInvoicesPage } from "@/pages/BillingInvoicesPage";
+import { MemoDetailPage } from "@/pages/billing/MemoDetailPage";
+import { MemoFormPage } from "@/pages/billing/MemoFormPage";
+import { MemoListPage } from "@/pages/billing/MemoListPage";
 import { AdditionalFormsLayout } from "@/pages/additional-forms/AdditionalFormsLayout";
 import { AdditionalFormTemplateEditorPage } from "@/pages/AdditionalFormTemplateEditorPage";
 import { AdditionalFormTemplatesPage } from "@/pages/AdditionalFormTemplatesPage";
@@ -294,13 +298,25 @@ export function createAdminRouteObjects(
       element: <BillingLayout />,
       children: [
         { index: true, element: <BillingInvoicesPage /> },
-        { path: "tax-invoice/new", element: <TaxInvoiceFormPage /> },
+        { path: "invoice/new", element: <InvoiceFormPage /> },
+        { path: "invoice/edit/:invoiceId", element: <InvoiceFormPage /> },
+        { path: "tax-invoice/new", element: <InvoiceFormPage /> },
+        { path: "tax-invoice/edit/:invoiceId", element: <InvoiceFormPage /> },
         { path: "receipt/new", element: <TaxReceiptFormPage /> },
+        { path: "tax-invoice-receipt/new", element: <TaxReceiptFormPage /> },
         { path: "tax-invoice/:invoiceId", element: <TaxInvoiceDetailPage /> },
+        {
+          path: "generated-receipt",
+          element: <BillingGeneratedReceiptDetailPage />,
+        },
         {
           path: "generated-receipt/:receiptId",
           element: <BillingGeneratedReceiptDetailPage />,
         },
+        { path: "memos", element: <MemoListPage /> },
+        { path: "memos/new", element: <MemoFormPage /> },
+        { path: "memos/:memoId/edit", element: <MemoFormPage /> },
+        { path: "memos/:memoId", element: <MemoDetailPage /> },
       ],
     });
   }

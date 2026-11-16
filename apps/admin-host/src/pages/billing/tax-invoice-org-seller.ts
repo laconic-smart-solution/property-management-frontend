@@ -1,5 +1,6 @@
 import type { OrganizationDto } from "@/shared/types/organization.types";
 import { companyTaxIdDigitsOnly } from "@/lib/organization-company-tax-id";
+import type { InvoiceFormValues } from "./invoice-form.schema";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
 
 /**
@@ -10,10 +11,9 @@ import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
  * {@link OrganizationDto.registeredAddress} and related org fields so the
  * legal seller block matches organization settings.
  */
-export function mergeOrganizationSellerProfile(
-  values: TaxInvoiceFormValues,
-  org: OrganizationDto,
-): TaxInvoiceFormValues {
+export function mergeOrganizationSellerProfile<
+  T extends TaxInvoiceFormValues | InvoiceFormValues,
+>(values: T, org: OrganizationDto): T {
   const isEmptyDisplay = (s: string | undefined): boolean => {
     const t = (s ?? "").trim();
     return t === "" || t === "—" || t === "-";
@@ -35,15 +35,26 @@ export function mergeOrganizationSellerProfile(
       ? orgTaxDigits
       : (values.seller.taxId ?? "").trim();
 
+  const formatOrgCompanyName = (rawName: string | null | undefined): string => {
+    const name = (rawName ?? "").trim();
+    if (!name) return "";
+    if (/\((?:head office|สำนักงานใหญ่)\)$/i.test(name)) {
+      return name;
+    }
+    return `${name} (Head Office)`;
+  };
+
   return {
     ...values,
     seller: {
       ...values.seller,
-      companyName: preferOrg(org.name, values.seller.companyName),
+      companyName: preferOrg(formatOrgCompanyName(org.name), values.seller.companyName),
       taxId,
       address: preferOrg(org.registeredAddress, values.seller.address),
       phone: preferOrg(org.contactPhone, values.seller.phone),
       email: preferOrg(org.contactEmail, values.seller.email),
+      logoUrl: preferOrg(org.logoUrl, values.seller.logoUrl),
+      stampImageUrl: preferOrg(org.stampImageUrl, values.seller.stampImageUrl),
     },
   };
 }

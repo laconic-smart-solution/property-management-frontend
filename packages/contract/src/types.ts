@@ -176,6 +176,8 @@ export type ServiceContractRepaymentScheduleDto = {
   amountThb: number;
   status: ServiceContractRepaymentScheduleStatus;
   notes?: string | null;
+  taxInvoiceId?: number | null;
+  taxInvoiceNumber?: string | null;
 };
 
 export type ServiceContractAdditionalFormValueDto = {
@@ -193,6 +195,13 @@ export type ServiceContractFilter = {
   entityType?: string;
   entityId?: number;
   customerUserId?: number;
+  customerName?: string;
+  startDateFrom?: string;
+  startDateTo?: string;
+  endDateFrom?: string;
+  endDateTo?: string;
+  dateFrom?: string;
+  dateTo?: string;
 };
 
 /** Body for `POST /service-contracts/pageable`. */

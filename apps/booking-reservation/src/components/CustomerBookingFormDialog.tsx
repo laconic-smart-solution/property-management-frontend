@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { readOrganizationIdFromCookie } from "@repo/auth-shared";
 import {
   Button,
   Dialog,
@@ -27,18 +28,27 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  CreditCard,
   ExternalLink,
   FileCode2,
   FileText,
+  Loader2,
   Maximize2,
   PenLine,
   Printer,
   AlertTriangle,
   RotateCcw,
+  Eye,
+  EyeOff,
+  Mail,
+  MessageSquare,
+  QrCode,
+  Share2,
   Sparkles,
   Tag,
   User,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { LilyUserCombobox } from "./LilyUserCombobox";
 import {
   CustomerIdentificationSection,
@@ -46,12 +56,13 @@ import {
   type WalkInCustomerData,
 } from "./CustomerIdentificationSection";
 import { generateSecurePassword } from "./walk-in-customer.utils";
-import { PrtyUnitMultiSelect, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
+import { PrtyUnitMultiSelect, resolveUnitPricePerDay, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
 import { DayScheduleCard, type DayScheduleItem } from "./DayScheduleCard";
 import { UnitScheduleList } from "./UnitScheduleList";
 import { CustomDatePicker } from "./CustomDatePicker";
 import { CustomTimePicker } from "./CustomTimePicker";
 import type { LilyUserDto } from "../shared/types/lily-user.types";
+import { postLilyUsersPageable } from "../shared/api/lily-users-api";
 import { lilyMainClient } from "../shared/api/lily-main-client";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import {
@@ -59,6 +70,11 @@ import {
   validateScheduleSlotsAvailability,
   type ExistingBookingSlot,
 } from "../lib/booking-availability.utils";
+import {
+  fetchDayPassPackages,
+  DEFAULT_DAY_PASS_PACKAGES,
+} from "../shared/api/day-pass-api";
+import type { DayPassPackageDto } from "@repo/property-management/src/shared/types/prty-api.types";
 
 export interface InitialUnitInput {
   id?: number | string | null;
@@ -69,7 +85,13 @@ export interface InitialUnitInput {
   pricePerHour?: number | null;
   pricePerMinute?: number | null;
   pricePerDay?: number | null;
+  pricePerMonth?: number | null;
   pricePerSlot?: number | null;
+  bookable?: boolean | null;
+  rentable?: boolean | null;
+  availableFromTime?: string | null;
+  availableToTime?: string | null;
+  isDayPass?: boolean | null;
 }
 
 export interface CustomerBookingFormDialogProps {
@@ -80,6 +102,7 @@ export interface CustomerBookingFormDialogProps {
   initialDate?: string | null;
   initialStartTime?: string | null;
   initialEndTime?: string | null;
+  initialCustomerUserId?: number | null;
 }
 
 export type FrmFormOption = {
@@ -137,7 +160,7 @@ function computeSlotDurationHours(startTime?: string | null, endTime?: string | 
 }
 
 function resolveUnitHourlyRate(unit: SelectedUnitItem | InitialUnitInput | null | undefined): number {
-  if (!unit) return 500;
+  if (!unit) return 0;
   if (typeof unit.pricePerHour === "number" && unit.pricePerHour > 0) {
     return unit.pricePerHour;
   }
@@ -147,7 +170,7 @@ function resolveUnitHourlyRate(unit: SelectedUnitItem | InitialUnitInput | null 
   if (typeof unit.pricePerSlot === "number" && unit.pricePerSlot > 0) {
     return unit.pricePerSlot;
   }
-  return 500;
+  return 0;
 }
 
 function computeEntrySlotCost(entry: {
@@ -155,6 +178,19 @@ function computeEntrySlotCost(entry: {
   startTime?: string;
   endTime?: string;
 }): number {
+  if (entry.unit.isDayPass || entry.unit.code === "23-000") {
+    if (
+      typeof entry.unit.dayPassPackagePrice === "number" &&
+      entry.unit.dayPassPackagePrice > 0
+    ) {
+      return entry.unit.dayPassPackagePrice;
+    }
+    return entry.unit.dayPassPackageId === 2 ? 460 : 349;
+  }
+  const dayPrice = resolveUnitPricePerDay(entry.unit);
+  if (dayPrice > 0) {
+    return dayPrice;
+  }
   const hours = computeSlotDurationHours(entry.startTime, entry.endTime);
   const hourlyRate = resolveUnitHourlyRate(entry.unit);
   return Math.round(hours * hourlyRate);
@@ -230,12 +266,81 @@ export function CustomerBookingFormDialog({
   initialDate,
   initialStartTime,
   initialEndTime,
+  initialCustomerUserId,
 }: CustomerBookingFormDialogProps) {
   const todayIso = useMemo(() => formatToYmd(new Date()), []);
 
   // Wizard Step (1: Booking Details & Schedule, 2: Booking Contract & Agreement, 3: Tax Invoice)
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [maxStepReached, setMaxStepReached] = useState<1 | 2 | 3>(1);
+  const dialogBodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (dialogBodyRef.current) {
+      dialogBodyRef.current.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [step]);
+
+  // Follow-up Waiting for Payment Dialog State (Post-Issuance)
+  const [paymentPendingOpen, setPaymentPendingOpen] = useState(false);
+  const [issuedPaymentInfo, setIssuedPaymentInfo] = useState<{
+    invoiceId: number | null;
+    invoiceNumber: string;
+    bookingId: number | null;
+    customerUserId: number | null;
+    customerName: string;
+    username: string;
+    email: string;
+    password?: string;
+    lineId?: string;
+    amount: number;
+    dueDate: string;
+  } | null>(null);
+  const [markingAsPaid, setMarkingAsPaid] = useState(false);
+  const [payingWithPayni, setPayingWithPayni] = useState(false);
+  const [paymentCompleted, setPaymentCompleted] = useState(false);
+
+  // Magic Login Ticket & Notification state
+  const [magicTicket, setMagicTicket] = useState<{
+    ticket: string;
+    magicLoginUrl: string;
+    expiresAt: string;
+  } | null>(null);
+  const [generatingTicket, setGeneratingTicket] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [credentialsSentEmail, setCredentialsSentEmail] = useState(false);
+  const [credentialsSentLine, setCredentialsSentLine] = useState(false);
+  const [customerAppBaseUrl, setCustomerAppBaseUrl] = useState<string>("https://ai-pms.laconic.co.th");
+  const [targetOrgCode, setTargetOrgCode] = useState<string>("zenichub");
+
+  const activeMagicLoginUrl = useMemo(() => {
+    let targetUrl = magicTicket?.magicLoginUrl;
+    if (!targetUrl) {
+      const cleanBase = customerAppBaseUrl.replace(/\/+$/, "");
+      targetUrl = `${cleanBase}/login`;
+    }
+
+    if (magicTicket?.ticket) {
+      try {
+        const u = new URL(targetUrl);
+        if (!u.searchParams.has("ticket")) {
+          u.searchParams.set("ticket", magicTicket.ticket);
+        }
+        if (targetOrgCode && !u.searchParams.has("org")) {
+          u.searchParams.set("org", targetOrgCode);
+        }
+        if (issuedPaymentInfo?.username && issuedPaymentInfo?.password && !u.searchParams.has("magic")) {
+          const payload = btoa(`${issuedPaymentInfo.username}:${issuedPaymentInfo.password}`);
+          u.searchParams.set("magic", payload);
+        }
+        return u.toString();
+      } catch {
+        // fallback
+      }
+    }
+    return targetUrl;
+  }, [customerAppBaseUrl, targetOrgCode, magicTicket, issuedPaymentInfo]);
 
   // Customer Identification State (Matching Rent Flow)
   const [customerMode, setCustomerMode] = useState<CustomerIdentificationMode>("SEARCH");
@@ -247,7 +352,27 @@ export function CustomerBookingFormDialog({
     username: "",
     password: generateSecurePassword(),
     phone: "",
+    lineId: "",
   });
+
+  useEffect(() => {
+    if (!open || !initialCustomerUserId) return;
+    let active = true;
+    void lilyMainClient
+      .get<{ data?: LilyUserDto; id?: number }>(`/users/${initialCustomerUserId}`)
+      .then((res) => {
+        if (!active) return;
+        const u = (res.data?.data ?? res.data) as unknown as LilyUserDto;
+        if (u && (u.id || (u as unknown as { userId?: number }).userId)) {
+          setSelectedUser(u);
+          setCustomerMode("SEARCH");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [open, initialCustomerUserId]);
 
   // Derived Customer Information
   const customerDisplayName = useMemo(() => {
@@ -276,15 +401,100 @@ export function CustomerBookingFormDialog({
   const [endDate, setEndDate] = useState(initialDate?.trim() || todayIso);
 
   // Shared / Default Times & Units
-  const [defaultStartTime, setDefaultStartTime] = useState(initialStartTime?.trim() || "09:00");
-  const [defaultEndTime, setDefaultEndTime] = useState(initialEndTime?.trim() || "17:00");
+  const [defaultStartTime, setDefaultStartTime] = useState(initialStartTime?.trim() || "08:00");
+  const [defaultEndTime, setDefaultEndTime] = useState(initialEndTime?.trim() || "22:00");
   const [defaultUnits, setDefaultUnits] = useState<SelectedUnitItem[]>([]);
+
+  // Day Pass Packages State & Handlers
+  const [dayPassPackages, setDayPassPackages] = useState<DayPassPackageDto[]>(DEFAULT_DAY_PASS_PACKAGES);
+  const [selectedPackageId, setSelectedPackageId] = useState<number>(1);
 
   // Per-Day Custom Schedule & Multi-Day Bulk Apply State
   const [showBulkTimePanel, setShowBulkTimePanel] = useState(false);
-  const [bulkStartTime, setBulkStartTime] = useState(initialStartTime?.trim() || "09:00");
-  const [bulkEndTime, setBulkEndTime] = useState(initialEndTime?.trim() || "17:00");
+  const [bulkStartTime, setBulkStartTime] = useState(initialStartTime?.trim() || "08:00");
+  const [bulkEndTime, setBulkEndTime] = useState(initialEndTime?.trim() || "22:00");
   const [daySchedules, setDaySchedules] = useState<DayScheduleItem[]>([]);
+
+  // Check if any selected unit is a Day Pass unit (e.g. code "23-000" or isDayPass flag)
+  const dayPassUnit = useMemo(() => {
+    return (
+      defaultUnits.find((u) => u.isDayPass || u.code === "23-000") ||
+      daySchedules.flatMap((s) => s.selectedUnits).find((u) => u.isDayPass || u.code === "23-000") ||
+      (initialUnit && (initialUnit.isDayPass || initialUnit.code === "23-000") ? initialUnit : null) ||
+      null
+    );
+  }, [defaultUnits, daySchedules, initialUnit]);
+
+  const hasDayPassUnit = Boolean(dayPassUnit);
+
+  useEffect(() => {
+    if (!dayPassUnit) return;
+    let active = true;
+    const unitRef = dayPassUnit.id || dayPassUnit.code;
+    void fetchDayPassPackages(unitRef).then((pkgs) => {
+      if (!active) return;
+      if (pkgs && pkgs.length > 0) {
+        setDayPassPackages(pkgs);
+        // Ensure selected package exists in list
+        if (!pkgs.some((p) => p.id === selectedPackageId)) {
+          setSelectedPackageId(pkgs[0]?.id || 1);
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [dayPassUnit?.id, dayPassUnit?.code]);
+
+  const handleSelectDayPassPackage = (pkg: DayPassPackageDto) => {
+    setSelectedPackageId(pkg.id);
+    setDefaultStartTime(pkg.startTime);
+    setDefaultEndTime(pkg.endTime);
+    setBulkStartTime(pkg.startTime);
+    setBulkEndTime(pkg.endTime);
+
+    setDefaultUnits((prev) =>
+      prev.map((u) => {
+        if (u.isDayPass || u.code === "23-000") {
+          return {
+            ...u,
+            dayPassPackageId: pkg.id,
+            dayPassPackageName: pkg.packageName,
+            dayPassPackagePrice: pkg.price,
+            startTime: pkg.startTime,
+            endTime: pkg.endTime,
+          };
+        }
+        return u;
+      })
+    );
+
+    setDaySchedules((prev) =>
+      prev.map((s) => ({
+        ...s,
+        startTime: pkg.startTime,
+        endTime: pkg.endTime,
+        selectedUnits: s.selectedUnits.map((u) => {
+          if (u.isDayPass || u.code === "23-000") {
+            return {
+              ...u,
+              dayPassPackageId: pkg.id,
+              dayPassPackageName: pkg.packageName,
+              dayPassPackagePrice: pkg.price,
+              startTime: pkg.startTime,
+              endTime: pkg.endTime,
+            };
+          }
+          return u;
+        }),
+      }))
+    );
+
+    showToast.success({
+      title: `${pkg.packageName} Selected`,
+      description: `Time set to ${pkg.startTime} – ${pkg.endTime} (฿${pkg.price.toLocaleString()})`,
+    });
+  };
 
   // Existing Property Bookings & Slot Availability State
   const [existingSlots, setExistingSlots] = useState<ExistingBookingSlot[]>([]);
@@ -305,6 +515,16 @@ export function CustomerBookingFormDialog({
         if (!active) return;
         setExistingSlots([]);
       });
+
+    void lilyMainClient
+      .get<{ customerAppUrl?: string }>("/auth/magic-login-config")
+      .then((res) => {
+        if (!active) return;
+        if (res.data?.customerAppUrl) {
+          setCustomerAppBaseUrl(res.data.customerAppUrl);
+        }
+      })
+      .catch(() => {});
 
     return () => {
       active = false;
@@ -354,15 +574,21 @@ export function CustomerBookingFormDialog({
   }, []);
 
   // Invoice State (Step 3) - Full interactive data structure matching Billing & Payment
+  const isInitialDayPass = Boolean(initialUnit?.isDayPass || initialUnit?.code === "23-000");
+  const initialBasePrice = isInitialDayPass ? 349 : resolveUnitPricePerDay(initialUnit);
+  const initialVatAmount = Math.round(initialBasePrice * 0.07 * 100) / 100;
+  const initialGrandTotal = Math.round(initialBasePrice * 1.07 * 100) / 100;
+
   const [invoiceData, setInvoiceData] = useState<TaxInvoiceFullData>(() => ({
     seller: {
-      companyName: "ZenicHub Co., Ltd.",
+      companyName: "ZenicHub Co., Ltd. (Head Office)",
       taxId: "0105567015789",
       address: "170/72 Ocean Tower 1, 23rd Floor, New Ratchadaphisek Rd., Khlong Toei, Khlong Toei, Bangkok 10110 Thailand",
       phone: "022612430",
-      email: "billing@zenichub.com",
-      signatoryName: "นายสมชาย ใจดี",
-      signatoryNameEn: "Somchai Jaidee",
+      email: "info@zenichub.com",
+      signatoryTitle: "",
+      signatoryName: "ในนามของบริษัท ซีนิคฮับ จำกัด",
+      signatoryNameEn: "In the name of Zenichub Co., Ltd",
     },
     customer: {
       name: "Walk-in Guest",
@@ -371,26 +597,30 @@ export function CustomerBookingFormDialog({
       address: "198 Sukhumvit Soi 21, Asoke, Bangkok",
     },
     document: {
-      documentTitleTh: "ใบกำกับภาษี / Tax invoice",
-      documentTitleEn: "Tax invoice",
+      documentTitleTh: "ต้นฉบับใบกำกับภาษี",
+      documentTitleEn: "ORIGINAL INVOICE",
       documentDate: formatToDmyDate(new Date()),
       taxInvoiceNumber: `INV-BK-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`,
       dueDate: formatToDmyDate(new Date()),
-      documentLabel: "Original tax invoice / Receipt",
+      documentLabel: "",
       linkedBookingReference: `BK-${new Date().getFullYear()}`,
     },
     items: [
       {
-        id: "line-1",
+        id: isInitialDayPass ? "line-daypass-1" : "line-1",
         no: 1,
-        description: "Facility Room Booking Reservation",
-        descriptionDetails: "Schedule: 09:00 – 17:00",
-        note: "Standard terms and conditions apply",
+        description: isInitialDayPass
+          ? `Facility Booking: ${initialUnit?.name || initialUnit?.code || "Day Pass"} (${initialUnit?.code || "23-000"})`
+          : "Facility Room Booking Reservation",
+        descriptionDetails: isInitialDayPass
+          ? `Day Pass: Standard Day Pass (09:00 – 18:00) • Date: ${initialDate || todayIso}`
+          : "Schedule: 09:00 – 17:00",
+        note: isInitialDayPass ? "Day pass package reservation" : "Standard terms and conditions apply",
         referenceInvoice: "",
         quantity: 1,
-        unit: "slot",
-        unitPrice: 600,
-        amount: 600,
+        unit: "Pack",
+        unitPrice: initialBasePrice,
+        amount: initialBasePrice,
       },
     ],
     discountKind: "fixed",
@@ -398,25 +628,97 @@ export function CustomerBookingFormDialog({
     discountPercentage: 0,
     vatEnabled: "yes",
     vatPercent: 7,
-    subtotal: 600,
-    beforeVat: 600,
-    vatAmount: 42,
-    grandTotal: 642,
+    subtotal: initialBasePrice,
+    beforeVat: initialBasePrice,
+    vatAmount: initialVatAmount,
+    grandTotal: initialGrandTotal,
     remarks: {
-      withholdingTaxNoteTh: "หักภาษี ณ ที่จ่าย 3% ตามมาตรา 3 เตรส",
-      withholdingTaxNoteEn: "Withholding tax 3% per Section 3 Trez",
-      paymentInstructionTh: "ชำระภายใน 15 วันนับจากวันที่ใบกำกับภาษี",
-      bankAccountDetails: "Bangkok Bank: 170-2-98421-9 (ZenicHub Co., Ltd.)",
+      withholdingTaxNoteTh:
+        "หมายเหตุ : บริษัทได้รับการยกเว้นภาษีหัก ณ ที่จ่าย 3% ตามเลขที่บัตรส่งเสริม 68-0755-2-00-5-0",
+      withholdingTaxNoteEn:
+        "Remark : Please do not withhold Tax 3% - Tax exemption by BOI No. 68-0755-2-00-5-0",
+      paymentInstructionTh: "กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ",
+      bankAccountDetails:
+        "บัญชีออมทรัพย์ ธ.กสิกรไทย สาขาถนนรัชดาภิเษก(สุขุมวิท-พระราม4) เลขที่บัญชี 212-8-05026-7",
     },
     signatures: {
-      customerDate: formatToDmyDate(new Date()),
+      customerDate: "",
       accountantDate: formatToDmyDate(new Date()),
       approvedByDate: formatToDmyDate(new Date()),
     },
-    templateRevision: "Rev. 2026.1",
+    templateRevision: "",
   }));
+
+  // Sync initialUnit day pass & fetch organization seller overrides
+  useEffect(() => {
+    if (!open) return;
+    const isDayPass = Boolean(initialUnit?.isDayPass || initialUnit?.code === "23-000");
+    if (isDayPass) {
+      setInvoiceData((prev) => {
+        const pkgPrice = 349;
+        const vatAmt = Math.round(pkgPrice * 0.07 * 100) / 100;
+        const grandTot = Math.round((pkgPrice + vatAmt) * 100) / 100;
+        return {
+          ...prev,
+          items: [
+            {
+              id: "line-daypass-1",
+              no: 1,
+              description: `Facility Booking: ${initialUnit?.name || initialUnit?.code || "Day Pass"} (${initialUnit?.code || "23-000"})`,
+              descriptionDetails: `Day Pass: Standard Day Pass (09:00 – 18:00) • Date: ${initialDate || todayIso}`,
+              note: "Day pass package reservation",
+              referenceInvoice: "",
+              quantity: 1,
+              unit: "Pack",
+              unitPrice: pkgPrice,
+              amount: pkgPrice,
+            },
+          ],
+          vatEnabled: "yes",
+          vatPercent: 7,
+          subtotal: pkgPrice,
+          beforeVat: pkgPrice,
+          vatAmount: vatAmt,
+          grandTotal: grandTot,
+        };
+      });
+    }
+
+    const orgIdRaw = readOrganizationIdFromCookie();
+    const orgId = orgIdRaw ? Number(orgIdRaw) : null;
+    if (orgId && Number.isFinite(orgId) && orgId > 0) {
+      let cancelled = false;
+      void lilyMainClient
+        .get<{ data?: any }>(`/organizations/${orgId}`)
+        .then((res) => {
+          if (cancelled) return;
+          const org = res.data?.data;
+          if (org) {
+            setInvoiceData((prev) => ({
+              ...prev,
+              seller: {
+                ...prev.seller,
+                companyName: org.name
+                  ? (/\((?:head office|สำนักงานใหญ่)\)$/i.test(org.name) ? org.name : `${org.name} (Head Office)`)
+                  : prev.seller.companyName,
+                taxId: org.companyTaxId ? org.companyTaxId.replace(/\D/g, "") : prev.seller.taxId,
+                address: org.registeredAddress || prev.seller.address,
+                phone: org.contactPhone || prev.seller.phone,
+                email: org.contactEmail || prev.seller.email,
+                logoUrl: org.logoUrl || prev.seller.logoUrl,
+                stampImageUrl: org.stampImageUrl || prev.seller.stampImageUrl,
+              },
+            }));
+          }
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [open, initialUnit, initialDate, todayIso]);
   const [submitting, setSubmitting] = useState(false);
-  const [unitRatePerSlot, setUnitRatePerSlot] = useState<number>(600);
+  const [unitRatePerSlot, setUnitRatePerSlot] = useState<number>(0);
 
   const isMultiDay = useMemo(() => {
     return Boolean(startDate && endDate && startDate !== endDate);
@@ -463,8 +765,11 @@ export function CustomerBookingFormDialog({
     if (initialUnit) {
       const rawId = initialUnit.id ?? initialUnit.unitId;
       if (rawId != null) {
+        const dayPrice = resolveUnitPricePerDay(initialUnit);
         const hourly = resolveUnitHourlyRate(initialUnit);
         const capacity = (initialUnit as { capacity?: number }).capacity ?? 5;
+        const isDayPassUnit = Boolean(initialUnit.isDayPass || initialUnit.code === "23-000");
+        const defaultPkg = DEFAULT_DAY_PASS_PACKAGES[0];
         const preselected: SelectedUnitItem = {
           id: Number(rawId),
           unitRef: initialUnit.unitRef || String(rawId),
@@ -473,22 +778,39 @@ export function CustomerBookingFormDialog({
           capacity: capacity,
           pricePerHour: hourly,
           pricePerMinute: initialUnit.pricePerMinute,
-          pricePerDay: initialUnit.pricePerDay,
-          startTime: initialStartTime?.trim() || defaultStartTime || "09:00",
-          endTime: initialEndTime?.trim() || defaultEndTime || "17:00",
+          pricePerDay: initialUnit.pricePerDay != null ? initialUnit.pricePerDay : dayPrice,
+          startTime: isDayPassUnit
+            ? defaultPkg?.startTime || "09:00"
+            : initialStartTime?.trim() || defaultStartTime || "08:00",
+          endTime: isDayPassUnit
+            ? defaultPkg?.endTime || "18:00"
+            : initialEndTime?.trim() || defaultEndTime || "22:00",
+          isDayPass: isDayPassUnit,
+          dayPassPackageId: isDayPassUnit ? defaultPkg?.id : undefined,
+          dayPassPackageName: isDayPassUnit ? defaultPkg?.packageName : undefined,
+          dayPassPackagePrice: isDayPassUnit ? defaultPkg?.price : undefined,
         };
         setDefaultUnits([preselected]);
+        if (isDayPassUnit) {
+          setDefaultStartTime(defaultPkg?.startTime || "09:00");
+          setDefaultEndTime(defaultPkg?.endTime || "18:00");
+          setBulkStartTime(defaultPkg?.startTime || "09:00");
+          setBulkEndTime(defaultPkg?.endTime || "18:00");
+          setSelectedPackageId(defaultPkg?.id || 1);
+        }
         setDaySchedules((prev) => {
           if (prev.length === 0) {
             return dateList.map((d) => ({
               date: d,
-              startTime: preselected.startTime || "09:00",
-              endTime: preselected.endTime || "17:00",
+              startTime: preselected.startTime || "08:00",
+              endTime: preselected.endTime || "22:00",
               selectedUnits: [{ ...preselected }],
             }));
           }
           return prev.map((s) => ({
             ...s,
+            startTime: isDayPassUnit ? (defaultPkg?.startTime || "09:00") : s.startTime,
+            endTime: isDayPassUnit ? (defaultPkg?.endTime || "18:00") : s.endTime,
             selectedUnits: [{ ...preselected }],
           }));
         });
@@ -531,9 +853,32 @@ export function CustomerBookingFormDialog({
 
   // Handle individual day schedule updates
   const handleUpdateDaySchedule = (idx: number, updated: DayScheduleItem) => {
+    const activePkg =
+      dayPassPackages.find((p) => p.id === selectedPackageId) ||
+      dayPassPackages[0] ||
+      DEFAULT_DAY_PASS_PACKAGES[0];
+
+    const normalizedUnits = updated.selectedUnits.map((u) => {
+      if ((u.isDayPass || u.code === "23-000") && u.dayPassPackagePrice == null) {
+        return {
+          ...u,
+          isDayPass: true,
+          dayPassPackageId: activePkg?.id,
+          dayPassPackageName: activePkg?.packageName,
+          dayPassPackagePrice: activePkg?.price,
+          startTime: activePkg?.startTime || u.startTime || "09:00",
+          endTime: activePkg?.endTime || u.endTime || "18:00",
+        };
+      }
+      return u;
+    });
+
     setDaySchedules((prev) => {
       const next = [...prev];
-      next[idx] = updated;
+      next[idx] = {
+        ...updated,
+        selectedUnits: normalizedUnits,
+      };
       return next;
     });
   };
@@ -660,12 +1005,12 @@ export function CustomerBookingFormDialog({
     });
     setStartDate(todayIso);
     setEndDate(todayIso);
-    setDefaultStartTime("09:00");
-    setDefaultEndTime("17:00");
+    setDefaultStartTime("08:00");
+    setDefaultEndTime("22:00");
     setDefaultUnits([]);
     setShowBulkTimePanel(false);
-    setBulkStartTime("09:00");
-    setBulkEndTime("17:00");
+    setBulkStartTime("08:00");
+    setBulkEndTime("22:00");
     setDaySchedules([]);
     setSelectedTemplateId(null);
     setIsDocumentEdited(false);
@@ -746,21 +1091,54 @@ export function CustomerBookingFormDialog({
     const lines: TaxInvoiceLineItem[] =
       activeScheduleEntries.length > 0
         ? activeScheduleEntries.map((entry, idx) => {
+            const isDayPass = Boolean(entry.unit.isDayPass || entry.unit.code === "23-000");
+            if (isDayPass) {
+              const pkgPrice =
+                typeof entry.unit.dayPassPackagePrice === "number" && entry.unit.dayPassPackagePrice > 0
+                  ? entry.unit.dayPassPackagePrice
+                  : entry.unit.dayPassPackageId === 2
+                  ? 460
+                  : 349;
+              const pkgName =
+                entry.unit.dayPassPackageName ||
+                (pkgPrice === 460 ? "Extended Day Pass (09:00 - 23:00)" : "Standard Day Pass (09:00 - 18:00)");
+
+              return {
+                id: `line-${idx + 1}-${entry.date}`,
+                no: idx + 1,
+                description: `Facility Booking: ${entry.unit.name}${entry.unit.code ? ` (${entry.unit.code})` : ""}`,
+                descriptionDetails: `Day Pass: ${pkgName} (${entry.startTime} – ${entry.endTime}) • Date: ${entry.date}`,
+                note: "Day pass package reservation",
+                referenceInvoice: "",
+                quantity: 1,
+                unit: "Pack",
+                unitPrice: pkgPrice,
+                amount: pkgPrice,
+              };
+            }
+
+            const dayPrice = resolveUnitPricePerDay(entry.unit);
             const hours = computeSlotDurationHours(entry.startTime, entry.endTime);
             const hourlyRate = resolveUnitHourlyRate(entry.unit);
-            const amount = Math.round(hours * hourlyRate);
+            const useDayRate = dayPrice > 0 || hourlyRate === 0;
+            const lineUnitPrice = useDayRate ? dayPrice : hourlyRate;
+            const lineQuantity = useDayRate ? 1 : hours;
+            const lineUnit = useDayRate ? "day" : "hours";
+            const lineAmount = useDayRate ? dayPrice : Math.round(hours * hourlyRate);
 
             return {
               id: `line-${idx + 1}-${entry.date}`,
               no: idx + 1,
               description: `Facility Booking: ${entry.unit.name}${entry.unit.code ? ` (${entry.unit.code})` : ""}`,
-              descriptionDetails: `Schedule: ${entry.date} (${entry.startTime} – ${entry.endTime}) • ${hours} hr(s) @ THB ${hourlyRate.toLocaleString()}/hr`,
+              descriptionDetails: useDayRate
+                ? `Schedule: ${entry.date} (${entry.startTime} – ${entry.endTime}) • Price per day: THB ${dayPrice.toLocaleString()}/day`
+                : `Schedule: ${entry.date} (${entry.startTime} – ${entry.endTime}) • ${hours} hr(s) @ THB ${hourlyRate.toLocaleString()}/hr`,
               note: "Room booking reservation slot",
-              referenceInvoice: invoiceData.document.taxInvoiceNumber,
-              quantity: hours,
-              unit: "hours",
-              unitPrice: hourlyRate,
-              amount: amount,
+              referenceInvoice: "",
+              quantity: lineQuantity,
+              unit: lineUnit,
+              unitPrice: lineUnitPrice,
+              amount: lineAmount,
             };
           })
         : [
@@ -770,11 +1148,11 @@ export function CustomerBookingFormDialog({
               description: "Facility Room Booking Reservation",
               descriptionDetails: `Period: ${startDate} to ${endDate}`,
               note: "Standard terms and conditions apply",
-              referenceInvoice: invoiceData.document.taxInvoiceNumber,
+              referenceInvoice: "",
               quantity: 1,
-              unit: "slot",
-              unitPrice: rawSubtotal || 500,
-              amount: rawSubtotal || 500,
+              unit: "Pack",
+              unitPrice: rawSubtotal || 0,
+              amount: rawSubtotal || 0,
             },
           ];
 
@@ -783,8 +1161,8 @@ export function CustomerBookingFormDialog({
       discountKind: invoiceData.discountKind,
       discount: invoiceData.discount,
       discountPercentage: invoiceData.discountPercentage,
-      vatEnabled: invoiceData.vatEnabled,
-      vatPercent: invoiceData.vatPercent,
+      vatEnabled: "yes",
+      vatPercent: 7,
     });
 
     setInvoiceData((prev) => ({
@@ -801,10 +1179,14 @@ export function CustomerBookingFormDialog({
       },
       document: {
         ...prev.document,
+        documentTitleTh: "ต้นฉบับใบกำกับภาษี",
+        documentTitleEn: "ORIGINAL INVOICE",
         dueDate: formatToDmyDate(startDate),
         linkedBookingReference: `BK-${startDate.replace(/-/g, "")}`,
       },
       items: lines,
+      vatEnabled: "yes",
+      vatPercent: 7,
       subtotal: totals.subtotal,
       beforeVat: totals.beforeVat,
       vatAmount: totals.vatAmount,
@@ -843,23 +1225,71 @@ export function CustomerBookingFormDialog({
   };
 
   const ensureCustomerUserId = async (): Promise<number> => {
+    let uid: number | undefined;
     if (selectedUser?.id) {
-      return Number(selectedUser.id);
+      uid = Number(selectedUser.id);
+    } else {
+      const email = walkInData.email.trim();
+      const rawName = walkInData.name.trim();
+      const nameParts = rawName.split(/\s+/);
+      const firstName = nameParts[0] || email.split("@")[0] || "Customer";
+      const lastName = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "-";
+      const username =
+        walkInData.username?.trim() ||
+        `${email.split("@")[0] || "cust"}_${Math.floor(100 + Math.random() * 900)}`;
+
+      // 1. Check if user with this email already exists in system
+      try {
+        const searchRes = await postLilyUsersPageable({
+          pageNumber: 1,
+          pageSize: 5,
+          filter: { email },
+        });
+        const match = searchRes.items.find(
+          (u) => u.email?.toLowerCase() === email.toLowerCase()
+        );
+        if (match?.id) {
+          uid = Number(match.id);
+        }
+      } catch (err) {
+        console.warn("Could not check existing user by email:", err);
+      }
+
+      // 2. If not found, provision customer user account
+      if (!uid) {
+        const userRes = await lilyMainClient.post("/users", {
+          email,
+          firstName,
+          lastName,
+          username,
+          password: walkInData.password || "TempPass123!",
+          roleName: "Customer",
+        });
+        const resData = userRes.data as { data?: { id?: number }; id?: number };
+        const newUserId = resData.data?.id ?? resData.id;
+        if (!newUserId) {
+          throw new Error("Failed to create customer user account for walk-in.");
+        }
+        uid = Number(newUserId);
+      }
     }
-    // Provision walk-in user account
-    const userRes = await lilyMainClient.post("/users", {
-      email: walkInData.email.trim(),
-      firstName: walkInData.name.trim(),
-      lastName: "",
-      username: walkInData.username?.trim() || walkInData.email.trim().split("@")[0],
-      password: walkInData.password || "TempPass123!",
-    });
-    const resData = userRes.data as { data?: { id?: number }; id?: number };
-    const newUserId = resData.data?.id ?? resData.id;
-    if (!newUserId) {
-      throw new Error("Failed to create customer user account for walk-in.");
+
+    // Save or update phone & LINE ID to user profile
+    if (walkInData.phone?.trim() || walkInData.lineId?.trim()) {
+      try {
+        const lid = walkInData.lineId?.trim() || "";
+        const isLineUserId = lid.startsWith("U") && lid.length === 33;
+        await lilyMainClient.put(`/user-profiles/by-user/${uid}`, {
+          phoneNumber: walkInData.phone?.trim() || undefined,
+          lineId: lid || undefined,
+          lineUserId: isLineUserId ? lid : undefined,
+        });
+      } catch (err) {
+        console.warn("Could not save user profile phone/lineId:", err);
+      }
     }
-    return Number(newUserId);
+
+    return uid;
   };
 
   const submitPropertyBooking = async (isDraft: boolean) => {
@@ -868,8 +1298,8 @@ export function CustomerBookingFormDialog({
       const customerUserId = await ensureCustomerUserId();
 
       const slotsPayload = activeScheduleEntries.map((e, idx) => {
-        const start = (e.startTime || defaultStartTime || "09:00").trim();
-        const end = (e.endTime || defaultEndTime || "17:00").trim();
+        const start = (e.startTime || defaultStartTime || "08:00").trim();
+        const end = (e.endTime || defaultEndTime || "22:00").trim();
         const matchingLine = invoiceData.items[idx];
         const slotPrice = matchingLine?.amount != null ? matchingLine.amount : computeEntrySlotCost(e);
 
@@ -905,25 +1335,77 @@ export function CustomerBookingFormDialog({
         slots: slotsPayload,
       };
 
-      await lilyMainClient.post("/property-bookings", payload);
+      const bookingRes = await lilyMainClient.post<{
+        data?: { id?: number; taxInvoiceId?: number; taxInvoiceNumber?: string };
+      }>("/property-bookings", payload);
 
       if (isDraft) {
         showToast.success({
           title: "Booking Draft Saved",
           description: `Draft for ${invoiceData.customer.name} (${invoiceData.document.taxInvoiceNumber}) saved successfully.`,
         });
+        resetForm();
+        onOpenChange(false);
+        onSuccess?.();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("property-booking-changed"));
+        }
       } else {
+        const invNumber = invoiceData.document.taxInvoiceNumber;
+        const total = invoiceData.grandTotal != null ? invoiceData.grandTotal : grandTotal;
+        let createdInvoiceId: number | null = bookingRes.data?.data?.taxInvoiceId ?? null;
+        if (!createdInvoiceId) {
+          try {
+            const invRes = await lilyMainClient.post<{ data?: Array<{ id: number; taxInvoiceNumber: string }> }>(
+              "/billing/tax-invoices/pageable",
+              {
+                filter: { taxInvoiceNumber: invNumber },
+                page: 0,
+                size: 1,
+              }
+            );
+            createdInvoiceId = invRes.data?.data?.[0]?.id ?? null;
+          } catch (e) {
+            console.warn("Could not query created invoice ID:", e);
+          }
+        }
+
+        const createdBookingId: number | null = bookingRes.data?.data?.id ?? null;
+        const customerUserIdentifier =
+          customerMode === "WALK_IN"
+            ? (walkInData.username?.trim() || walkInData.email.trim().split("@")[0] || walkInData.email.trim())
+            : (selectedUser?.username || selectedUser?.email || "");
+        const customerPassword = customerMode === "WALK_IN" ? walkInData.password : undefined;
+
         showToast.success({
           title: "Booking Contract & Invoice Issued!",
-          description: `Successfully created Booking Contract & Tax Invoice ${invoiceData.document.taxInvoiceNumber} for ${invoiceData.items.length} line item(s).`,
+          description: `Invoice ${invNumber} issued with status ISSUED (unpaid).`,
         });
-      }
 
-      resetForm();
-      onOpenChange(false);
-      onSuccess?.();
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("property-booking-changed"));
+        const info = {
+          invoiceId: createdInvoiceId,
+          invoiceNumber: invNumber,
+          bookingId: createdBookingId,
+          customerUserId,
+          customerName: invoiceData.customer.name,
+          username: customerUserIdentifier,
+          email: customerMode === "WALK_IN" ? walkInData.email.trim() : (selectedUser?.email || ""),
+          password: customerPassword,
+          lineId: walkInData.lineId?.trim() || "",
+          amount: total,
+          dueDate: startDate || todayIso,
+        };
+
+        setIssuedPaymentInfo(info);
+        setPaymentCompleted(false);
+        setPaymentPendingOpen(true);
+
+        void ensureMagicTicket({
+          customerUserId,
+          username: customerUserIdentifier,
+          password: customerPassword,
+          bookingId: createdBookingId,
+        });
       }
     } catch (err) {
       showToast.error({
@@ -932,6 +1414,535 @@ export function CustomerBookingFormDialog({
       });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const ensureMagicTicket = async (info: {
+    customerUserId: number;
+    username: string;
+    password?: string;
+    bookingId: number | null;
+  }) => {
+    try {
+      setGeneratingTicket(true);
+      const res = await lilyMainClient.post<{
+        ticket: string;
+        magicLoginUrl: string;
+        expiresAt: string;
+      }>("/auth/magic-login-ticket", {
+        userId: info.customerUserId,
+        identifier: info.username,
+        password: info.password,
+        bookingId: info.bookingId,
+        targetRoute: "/dashboard",
+        organizationCode: targetOrgCode,
+        ttlMinutes: 60,
+      });
+      if (res.data) {
+        setMagicTicket(res.data);
+        if (res.data.magicLoginUrl) {
+          try {
+            const u = new URL(res.data.magicLoginUrl);
+            setCustomerAppBaseUrl(u.origin);
+          } catch {
+            // ignore
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("Could not generate magic login ticket:", e);
+    } finally {
+      setGeneratingTicket(false);
+    }
+  };
+
+  const handleMarkAsPaid = async () => {
+    if (!issuedPaymentInfo) return;
+    setMarkingAsPaid(true);
+    try {
+      let targetId = issuedPaymentInfo.invoiceId;
+      if (!targetId) {
+        const invRes = await lilyMainClient.post<{ data?: Array<{ id: number; taxInvoiceNumber: string }> }>(
+          "/billing/tax-invoices/pageable",
+          {
+            filter: { taxInvoiceNumber: issuedPaymentInfo.invoiceNumber },
+            page: 0,
+            size: 1,
+          }
+        );
+        targetId = invRes.data?.data?.[0]?.id ?? null;
+      }
+
+      if (targetId) {
+        await lilyMainClient.patch(`/billing/tax-invoices/${targetId}/status`, {
+          status: "PAID",
+        });
+      } else {
+        throw new Error("Could not find invoice ID to mark as paid.");
+      }
+
+      setPaymentCompleted(true);
+      showToast.success({
+        title: "Payment Received",
+        description: `Invoice ${issuedPaymentInfo.invoiceNumber} has been updated to PAID.`,
+      });
+
+      if (!magicTicket && issuedPaymentInfo.customerUserId) {
+        void ensureMagicTicket({
+          customerUserId: issuedPaymentInfo.customerUserId,
+          username: issuedPaymentInfo.username,
+          password: issuedPaymentInfo.password,
+          bookingId: issuedPaymentInfo.bookingId,
+        });
+      }
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("property-booking-changed"));
+        window.dispatchEvent(new CustomEvent("tax-invoice-changed"));
+      }
+      onSuccess?.();
+    } catch (err) {
+      showToast.error({
+        title: "Failed to mark invoice as paid",
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setMarkingAsPaid(false);
+    }
+  };
+
+  const handlePayWithPayni = async () => {
+    if (!issuedPaymentInfo) return;
+    setPayingWithPayni(true);
+    try {
+      let targetId = issuedPaymentInfo.invoiceId;
+      if (!targetId) {
+        const invRes = await lilyMainClient.post<{ data?: Array<{ id: number; taxInvoiceNumber: string }> }>(
+          "/billing/tax-invoices/pageable",
+          {
+            filter: { taxInvoiceNumber: issuedPaymentInfo.invoiceNumber },
+            page: 0,
+            size: 1,
+          }
+        );
+        targetId = invRes.data?.data?.[0]?.id ?? null;
+      }
+      if (!targetId) {
+        throw new Error("Could not find invoice ID to start Payni checkout.");
+      }
+
+      const checkoutRes = await lilyMainClient.post<{
+        data?: { redirectUrl?: string; transactionId?: string };
+      }>(`/billing/tax-invoices/${targetId}/payni-checkout`);
+
+      const redirectUrl = checkoutRes.data?.data?.redirectUrl?.trim();
+      if (!redirectUrl) {
+        throw new Error("Payment redirect URL not ready from Payni.");
+      }
+
+      const w = 480;
+      const h = 720;
+      const left = Math.round(window.screenX + (window.outerWidth - w) / 2);
+      const top = Math.round(window.screenY + (window.outerHeight - h) / 2);
+      const popup = window.open(
+        redirectUrl,
+        "payni_checkout",
+        `popup=yes,width=${w},height=${h},left=${left},top=${top},scrollbars=yes,resizable=yes`
+      );
+
+      showToast.success({
+        title: "Payni Checkout Opened",
+        description: "Complete payment in the Payni checkout window.",
+      });
+
+      let pollTimer: number | null = null;
+      let isDone = false;
+      let inFlight = false;
+      let ticks = 0;
+      let closedTicks = 0;
+
+      const finishPaid = () => {
+        if (isDone) return;
+        isDone = true;
+        if (pollTimer != null) {
+          window.clearInterval(pollTimer);
+          pollTimer = null;
+        }
+        if (typeof window !== "undefined") {
+          window.removeEventListener("focus", triggerCheck);
+          document.removeEventListener("visibilitychange", triggerCheck);
+        }
+        try {
+          if (popup && !popup.closed) popup.close();
+        } catch {
+          /* ignore */
+        }
+
+        setPaymentCompleted(true);
+        showToast.success({
+          title: "Payment Received",
+          description: `Invoice ${issuedPaymentInfo.invoiceNumber} has been updated to PAID via Payni.`,
+        });
+
+        if (!magicTicket && issuedPaymentInfo.customerUserId) {
+          void ensureMagicTicket({
+            customerUserId: issuedPaymentInfo.customerUserId,
+            username: issuedPaymentInfo.username,
+            password: issuedPaymentInfo.password,
+            bookingId: issuedPaymentInfo.bookingId,
+          });
+        }
+
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("property-booking-changed"));
+          window.dispatchEvent(new CustomEvent("tax-invoice-changed"));
+        }
+        onSuccess?.();
+      };
+
+      const checkPayment = async () => {
+        if (isDone || inFlight) return;
+        inFlight = true;
+        ticks += 1;
+        const isClosed = Boolean(popup?.closed);
+        if (isClosed) {
+          closedTicks += 1;
+        }
+
+        try {
+          const confirmRes = await lilyMainClient.post<{ data?: boolean }>(
+            `/billing/tax-invoices/${targetId}/payni-confirm`
+          );
+          if (confirmRes.data?.data === true) {
+            finishPaid();
+            return;
+          }
+          const invDetail = await lilyMainClient.get<{ data?: { status?: string } }>(
+            `/billing/tax-invoices/${targetId}`
+          );
+          if (invDetail.data?.data?.status === "PAID") {
+            finishPaid();
+            return;
+          }
+        } catch {
+          /* keep polling */
+        } finally {
+          inFlight = false;
+        }
+
+        if (isClosed && closedTicks >= 6) {
+          if (pollTimer != null) {
+            window.clearInterval(pollTimer);
+            pollTimer = null;
+          }
+          if (typeof window !== "undefined") {
+            window.removeEventListener("focus", triggerCheck);
+            document.removeEventListener("visibilitychange", triggerCheck);
+          }
+          return;
+        }
+
+        if (ticks >= 120) {
+          if (pollTimer != null) {
+            window.clearInterval(pollTimer);
+            pollTimer = null;
+          }
+          if (typeof window !== "undefined") {
+            window.removeEventListener("focus", triggerCheck);
+            document.removeEventListener("visibilitychange", triggerCheck);
+          }
+        }
+      };
+
+      const triggerCheck = () => {
+        void checkPayment();
+      };
+
+      if (typeof window !== "undefined") {
+        window.addEventListener("focus", triggerCheck);
+        document.addEventListener("visibilitychange", triggerCheck);
+      }
+
+      pollTimer = window.setInterval(() => {
+        void checkPayment();
+      }, 1500);
+      void checkPayment();
+    } catch (err) {
+      showToast.error({
+        title: "Could not open Payni checkout",
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setPayingWithPayni(false);
+    }
+  };
+
+  const handleCopyText = (text: string, label: string) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    showToast.success({
+      title: "Copied to Clipboard",
+      description: `${label} copied.`,
+    });
+  };
+
+  const handleSendCredentialsEmail = async () => {
+    if (!issuedPaymentInfo) return;
+    setSendingEmail(true);
+    try {
+      const bId = issuedPaymentInfo.bookingId ?? 0;
+      await lilyMainClient.post(`/property-bookings/${bId}/send-credentials`, {
+        channel: "EMAIL",
+        recipientEmail: issuedPaymentInfo.email,
+        password: issuedPaymentInfo.password,
+        ticket: magicTicket?.ticket,
+      });
+      setCredentialsSentEmail(true);
+      showToast.success({
+        title: "Email Sent Successfully",
+        description: `Login credentials & magic pass sent to ${issuedPaymentInfo.email}.`,
+      });
+    } catch (err) {
+      showToast.error({
+        title: "Failed to send email",
+        description: extractApiErrorMessage(err),
+      });
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  const handleOpenCustomerLineProfile = (rawLineId?: string) => {
+    if (!rawLineId) {
+      showToast.info({
+        title: "No LINE ID",
+        description: "Customer does not have a LINE ID recorded.",
+      });
+      return;
+    }
+    const cleanId = rawLineId.trim().replace(/^@/, "");
+    window.open(`https://line.me/ti/p/~${cleanId}`, "_blank");
+  };
+
+  const handleShareLineDirect = () => {
+    if (!issuedPaymentInfo) return;
+    const magicUrl = activeMagicLoginUrl;
+    const msg = `🎉 Welcome to your reservation!\nCustomer Portal: ${magicUrl}\n\nLogin Details:\nUsername: ${issuedPaymentInfo.username}\nPassword: ${issuedPaymentInfo.password || "(Your registered password)"}\n\nTap link to auto-login without password.`;
+
+    try {
+      if (navigator?.clipboard?.writeText) {
+        navigator.clipboard.writeText(msg).catch(() => {});
+      }
+    } catch {
+      // clipboard fallback
+    }
+
+    window.open(`https://line.me/R/msg/text/?${encodeURIComponent(msg)}`, "_blank");
+    setCredentialsSentLine(true);
+    showToast.success({
+      title: "LINE Share Ready! 📲",
+      description: "Direct message link opened in LINE. Details copied to clipboard.",
+    });
+  };
+
+  const handlePrintCustomerPass = () => {
+    if (!issuedPaymentInfo) return;
+    const qrSvg = document.getElementById("magic-login-qr-svg")?.outerHTML || "";
+
+    const printFrame = document.createElement("iframe");
+    printFrame.style.position = "fixed";
+    printFrame.style.right = "0";
+    printFrame.style.bottom = "0";
+    printFrame.style.width = "0px";
+    printFrame.style.height = "0px";
+    printFrame.style.border = "0";
+    document.body.appendChild(printFrame);
+
+    const frameDoc = printFrame.contentWindow?.document;
+    if (!frameDoc) {
+      window.print();
+      return;
+    }
+
+    frameDoc.open();
+    frameDoc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Customer Access Pass - ${issuedPaymentInfo.customerName}</title>
+          <style>
+            @page { size: auto; margin: 12mm; }
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+              margin: 0;
+              padding: 24px;
+              color: #1e293b;
+              background: #fff;
+            }
+            .pass-card {
+              max-width: 480px;
+              margin: 0 auto;
+              border: 2px dashed #cbd5e1;
+              border-radius: 16px;
+              padding: 28px 24px;
+              text-align: center;
+            }
+            .header {
+              border-bottom: 1px solid #e2e8f0;
+              padding-bottom: 16px;
+              margin-bottom: 20px;
+            }
+            .title {
+              font-size: 20px;
+              font-weight: 800;
+              color: #0f172a;
+              margin: 0 0 4px 0;
+              letter-spacing: -0.02em;
+            }
+            .subtitle {
+              font-size: 13px;
+              color: #64748b;
+              margin: 0;
+            }
+            .badge-paid {
+              display: inline-block;
+              background: #ecfdf5;
+              color: #059669;
+              border: 1px solid #a7f3d0;
+              font-size: 12px;
+              font-weight: 700;
+              padding: 4px 14px;
+              border-radius: 9999px;
+              margin-top: 10px;
+            }
+            .instructions {
+              font-size: 13px;
+              color: #334155;
+              font-weight: 600;
+              margin: 16px 0;
+              line-height: 1.4;
+            }
+            .qr-container {
+              display: flex;
+              justify-content: center;
+              margin: 16px 0;
+            }
+            .qr-box {
+              padding: 12px;
+              background: #f8fafc;
+              border-radius: 12px;
+              border: 1px solid #e2e8f0;
+              display: inline-block;
+            }
+            .credentials-table {
+              width: 100%;
+              border-collapse: collapse;
+              margin: 16px 0;
+              text-align: left;
+              background: #f8fafc;
+              border-radius: 10px;
+              overflow: hidden;
+              font-size: 13px;
+            }
+            .credentials-table td {
+              padding: 9px 14px;
+              border-bottom: 1px solid #f1f5f9;
+            }
+            .credentials-table td.label {
+              color: #64748b;
+              font-weight: 500;
+              width: 35%;
+            }
+            .credentials-table td.value {
+              font-weight: 600;
+              color: #0f172a;
+              font-family: monospace;
+            }
+            .footer-notes {
+              font-size: 11px;
+              color: #94a3b8;
+              margin-top: 16px;
+              line-height: 1.4;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="pass-card">
+            <div class="header">
+              <h1 class="title">CUSTOMER ACCESS PASS</h1>
+              <p class="subtitle">Property Reservation & Portal Access</p>
+              <div class="badge-paid">PAYMENT RECEIVED • THB ${issuedPaymentInfo.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+            </div>
+
+            <div class="instructions">
+              📷 Scan this QR code with your phone camera to instantly log in to your Customer Portal without entering username or password.
+            </div>
+
+            <div class="qr-container">
+              <div class="qr-box">
+                ${qrSvg}
+              </div>
+            </div>
+
+            <table class="credentials-table">
+              <tr>
+                <td class="label">Invoice No:</td>
+                <td class="value">${issuedPaymentInfo.invoiceNumber}</td>
+              </tr>
+              <tr>
+                <td class="label">Customer Name:</td>
+                <td class="value" style="font-family: inherit;">${issuedPaymentInfo.customerName}</td>
+              </tr>
+              <tr>
+                <td class="label">Username:</td>
+                <td class="value">${issuedPaymentInfo.username}</td>
+              </tr>
+              <tr>
+                <td class="label">Email:</td>
+                <td class="value">${issuedPaymentInfo.email || "—"}</td>
+              </tr>
+              ${issuedPaymentInfo.password ? `
+              <tr>
+                <td class="label">Password:</td>
+                <td class="value">${issuedPaymentInfo.password}</td>
+              </tr>` : ""}
+              <tr>
+                <td class="label">Portal URL:</td>
+                <td class="value" style="font-size: 11px;">${activeMagicLoginUrl}</td>
+              </tr>
+            </table>
+
+            <div class="footer-notes">
+              This one-time magic QR pass is valid for 60 minutes. You can also sign in manually anytime with your username and password.
+            </div>
+          </div>
+        </body>
+      </html>
+    `);
+    frameDoc.close();
+
+    setTimeout(() => {
+      printFrame.contentWindow?.focus();
+      printFrame.contentWindow?.print();
+      setTimeout(() => {
+        document.body.removeChild(printFrame);
+      }, 1000);
+    }, 400);
+  };
+
+  const handleClosePaymentPending = () => {
+    setPaymentPendingOpen(false);
+    setIssuedPaymentInfo(null);
+    setPaymentCompleted(false);
+    setMagicTicket(null);
+    setCredentialsSentEmail(false);
+    setCredentialsSentLine(false);
+    setShowPassword(false);
+    resetForm();
+    onOpenChange(false);
+    onSuccess?.();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("property-booking-changed"));
     }
   };
 
@@ -973,27 +1984,87 @@ export function CustomerBookingFormDialog({
       <html>
         <head>
           <title>Tax Invoice - ${invoiceData.document.taxInvoiceNumber}</title>
-          <style>
-            @page { size: A4 portrait; margin: 10mm; }
-            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 0; background: #fff; color: #000; }
-            * {
-              box-sizing: border-box;
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-              color-adjust: exact !important;
-            }
-            #tax-invoice-paper-preview {
-              width: 100% !important;
-              max-width: 100% !important;
-              border: none !important;
-              box-shadow: none !important;
-              margin: 0 !important;
-              padding: 0 !important;
-            }
-          </style>
-          ${Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
-            .map((s) => s.outerHTML)
-            .join("\n")}
+        ${Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+          .map((s) => s.outerHTML)
+          .join("\n")}
+        <style>
+          @page { size: A4 portrait; margin: 6mm 8mm; }
+          html, body {
+            width: 100% !important;
+            height: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+            color: #000 !important;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          }
+          * {
+            box-sizing: border-box !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+          }
+          #tax-invoice-paper-preview, .invoice-paper-sheet {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-height: 255mm !important;
+            border: none !important;
+            box-shadow: none !important;
+            margin: 0 auto !important;
+            padding: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            box-sizing: border-box !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+          }
+          .invoice-seller-header, .invoice-meta-header {
+            flex-shrink: 0 !important;
+          }
+          .invoice-table-section {
+            display: flex !important;
+            flex-direction: column !important;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+          }
+          .invoice-items-table {
+            flex: 1 1 auto !important;
+            height: 100% !important;
+            min-height: 0 !important;
+            width: 100% !important;
+            border-collapse: collapse !important;
+          }
+          .invoice-items-table thead {
+            display: table-header-group !important;
+          }
+          .invoice-items-table tbody {
+            display: table-row-group !important;
+            height: 100% !important;
+          }
+          .invoice-items-table tbody tr {
+            height: 100% !important;
+          }
+          .invoice-items-table tbody td {
+            vertical-align: top !important;
+          }
+          .invoice-items-table tbody td > div {
+            min-height: 0 !important;
+            height: 100% !important;
+          }
+          .invoice-totals-table, .invoice-footer-table, .invoice-footer-section {
+            flex-shrink: 0 !important;
+            width: 100% !important;
+          }
+          .invoice-signatures-grid-3 {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+          }
+          .invoice-signatures-grid-4 {
+            display: grid !important;
+            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+          }
+        </style>
         </head>
         <body>
           <div style="padding: 10px;">
@@ -1018,7 +2089,7 @@ export function CustomerBookingFormDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open && !paymentPendingOpen} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-6xl w-[96vw] h-[90vh] max-h-[92vh] overflow-hidden flex flex-col p-0 bg-background sm:rounded-2xl border border-border shadow-2xl transition-all duration-300">
           {/* Fixed Header */}
           <DialogHeader className="shrink-0 border-b border-border/70 px-6 py-4 bg-muted/20">
@@ -1042,42 +2113,9 @@ export function CustomerBookingFormDialog({
               </div>
 
               <div className="shrink-0 flex items-center gap-2">
-                {step === 3 ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 px-3 text-xs font-semibold gap-1.5 cursor-pointer"
-                      onClick={handlePrintInvoice}
-                    >
-                      <Printer className="h-3.5 w-3.5 text-primary" />
-                      Print
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 px-3.5 text-xs font-semibold"
-                      onClick={handleSaveDraft}
-                    >
-                      Save draft
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={submitting}
-                      className="h-8 px-4 text-xs font-semibold bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0"
-                      onClick={handleFinalSubmit}
-                    >
-                      {submitting ? "Issuing..." : "Review & issue"}
-                    </Button>
-                  </>
-                ) : (
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
-                    Step {step} of 3
-                  </span>
-                )}
+                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
+                  Step {step} of 3
+                </span>
               </div>
             </div>
           </DialogHeader>
@@ -1173,7 +2211,7 @@ export function CustomerBookingFormDialog({
 
           <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
             {/* Scrollable Dialog Body */}
-            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6">
+            <div ref={dialogBodyRef} className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6">
             {/* ========================================================================= */}
             {/* STEP 1: BOOKING DETAILS & SCHEDULE                                       */}
             {/* ========================================================================= */}
@@ -1240,6 +2278,82 @@ export function CustomerBookingFormDialog({
                     <span>{startDate === endDate ? `Active on ${startDate}` : `${startDate} to ${endDate}`}</span>
                   </div>
                 </div>
+
+                {/* Day Pass Package Selection (when a Day Pass unit like 23-000 is included) */}
+                {hasDayPassUnit && (
+                  <div className="rounded-xl border-2 border-primary/25 bg-primary/5 p-4 space-y-3.5 shadow-2xs animate-in fade-in-50 duration-200">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-primary/15 pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="size-4 text-primary" />
+                        <h4 className="font-semibold text-sm text-foreground">
+                          Day Pass Package Options
+                        </h4>
+                        <span className="text-xs bg-primary/10 text-primary font-mono font-semibold px-2 py-0.5 rounded-full border border-primary/20">
+                          {dayPassUnit?.code || "Day Pass"}
+                        </span>
+                      </div>
+                      <span className="text-xs font-semibold text-primary/90 bg-white/80 dark:bg-card/80 px-2.5 py-0.5 rounded-full border border-primary/20">
+                        Fixed Package Pricing
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-muted-foreground">
+                      This unit is configured as a Day Pass. Choose a package option below to automatically apply the time window and calculate the booking amount:
+                    </p>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {dayPassPackages.map((pkg) => {
+                        const isSelected = selectedPackageId === pkg.id;
+                        return (
+                          <div
+                            key={pkg.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => handleSelectDayPassPackage(pkg)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                handleSelectDayPassPackage(pkg);
+                              }
+                            }}
+                            className={cn(
+                              "relative flex flex-col justify-between p-3.5 rounded-xl border-2 cursor-pointer transition-all",
+                              isSelected
+                                ? "border-primary bg-background shadow-xs ring-2 ring-primary/20"
+                                : "border-border/70 bg-background/80 hover:border-primary/40 hover:bg-background"
+                            )}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+                                  <span
+                                    className={cn(
+                                      "size-4 rounded-full border-2 flex items-center justify-center shrink-0",
+                                      isSelected ? "border-primary" : "border-muted-foreground"
+                                    )}
+                                  >
+                                    {isSelected && <span className="size-2 rounded-full bg-primary" />}
+                                  </span>
+                                  <span>{pkg.packageName}</span>
+                                </div>
+                                <div className="flex items-center gap-1.5 text-xs text-muted-foreground ml-6 font-medium">
+                                  <Clock className="size-3.5 text-primary" />
+                                  <span>{pkg.startTime} – {pkg.endTime}</span>
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <span className="text-base font-extrabold text-primary font-mono">
+                                  ฿{pkg.price.toLocaleString()}
+                                </span>
+                                <span className="block text-[10px] text-muted-foreground">/ person</span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Schedules Mode: Single-Day vs Multi-Day */}
                 {/* Multi-Day Bulk Apply Action Header & Collapsible Setting Box (Only for Multi-Day) */}
@@ -1380,6 +2494,7 @@ export function CustomerBookingFormDialog({
                         dayIndex={idx}
                         schedule={schedule}
                         existingSlots={existingSlots}
+                        dayPassPackages={dayPassPackages}
                         onChange={(updated) => handleUpdateDaySchedule(idx, updated)}
                       />
                     ))}
@@ -1624,6 +2739,467 @@ export function CustomerBookingFormDialog({
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Waiting for Payment Dialog (Shown immediately after Complete & Issue Invoice) */}
+      <Dialog
+        open={paymentPendingOpen}
+        onOpenChange={(next) => {
+          if (!next && !markingAsPaid && !payingWithPayni) {
+            handleClosePaymentPending();
+          }
+        }}
+      >
+        <DialogContent
+          className={cn(
+            "w-[94vw] p-0 overflow-hidden rounded-2xl border border-border shadow-2xl bg-card transition-all flex flex-col",
+            paymentCompleted ? "max-w-2xl max-h-[92vh]" : "max-w-md"
+          )}
+        >
+          {/* Header Banner */}
+          <div
+            className={cn(
+              "p-6 pb-5 border-b border-border/70 text-center flex flex-col items-center justify-center shrink-0 transition-colors",
+              paymentCompleted ? "bg-emerald-500/10" : "bg-amber-500/10"
+            )}
+          >
+            <div
+              className={cn(
+                "flex size-14 items-center justify-center rounded-2xl shadow-xs mb-3 transition-colors",
+                paymentCompleted
+                  ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+                  : "bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30"
+              )}
+            >
+              {paymentCompleted ? (
+                <CheckCircle2 className="size-8 stroke-[2.5]" />
+              ) : (
+                <Clock className="size-8 animate-pulse stroke-[2.5]" />
+              )}
+            </div>
+
+            <DialogTitle className="text-xl font-bold text-foreground">
+              {paymentCompleted ? "Payment Received!" : "Waiting for Payment"}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground mt-1 max-w-sm">
+              {paymentCompleted
+                ? `Invoice ${issuedPaymentInfo?.invoiceNumber || ""} has been updated to PAID.`
+                : "Tax invoice has been issued. Awaiting customer payment."}
+            </DialogDescription>
+
+            {/* Status Pill */}
+            <div className="mt-3">
+              {paymentCompleted ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                  <span className="size-2 rounded-full bg-emerald-500" />
+                  Status: PAID
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-400">
+                  <span className="size-2 rounded-full bg-amber-500 animate-ping" />
+                  Status: ISSUED (Unpaid)
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Details Body */}
+          <div className="p-6 space-y-4 overflow-y-auto max-h-[calc(92vh-140px)]">
+            {/* Amount Box */}
+            <div className="rounded-xl border border-border bg-muted/30 p-4 text-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {paymentCompleted ? "Total Amount Paid" : "Total Amount Due"}
+              </p>
+              <p className="text-3xl font-extrabold font-mono text-foreground mt-1">
+                THB {formatNumberThb(issuedPaymentInfo?.amount ?? 0)}
+              </p>
+            </div>
+
+            {/* Summary Key-Value List */}
+            <div className="rounded-xl border border-border bg-card p-3.5 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground font-medium">Invoice Number</span>
+                <span className="font-mono font-bold text-foreground">
+                  {issuedPaymentInfo?.invoiceNumber || "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground font-medium">Customer</span>
+                <span className="font-semibold text-foreground">
+                  {issuedPaymentInfo?.customerName || "—"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground font-medium">Due Date</span>
+                <span className="font-medium text-foreground">
+                  {issuedPaymentInfo?.dueDate ? formatToDmyDate(issuedPaymentInfo.dueDate) : "—"}
+                </span>
+              </div>
+            </div>
+
+            {/* Notice / Guidance Box (Waiting State) */}
+            {!paymentCompleted ? (
+              <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-muted-foreground flex items-start gap-2.5">
+                <Sparkles className="size-4 text-amber-600 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  The customer can now pay via the <strong className="text-foreground">Client App</strong> (PromptPay / Card). If paying at the front desk (cash / EDC machine), click <strong className="text-foreground font-semibold">Mark as Paid</strong> below.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* 1. Magic Login QR Code Section */}
+                <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/10 via-emerald-500/5 to-transparent p-5 text-center space-y-3">
+                  <div className="flex items-center justify-center gap-2">
+                    <QrCode className="size-5 text-emerald-600 dark:text-emerald-400" />
+                    <h4 className="text-sm font-bold text-foreground">
+                      Customer App Auto-Login QR Code
+                    </h4>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                      No Password / OTP Needed
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                    Customer can scan this QR code directly with their phone camera to open the Customer App login page and automatically sign in immediately.
+                  </p>
+
+                  <div className="flex justify-center py-2">
+                    <div className="bg-white p-3.5 rounded-2xl border border-emerald-500/20 shadow-md inline-block">
+                      {generatingTicket ? (
+                        <div className="size-40 flex flex-col items-center justify-center text-xs text-muted-foreground gap-2">
+                          <Loader2 className="size-6 animate-spin text-emerald-600" />
+                          <span>Generating pass...</span>
+                        </div>
+                      ) : (
+                        <QRCodeSVG
+                          id="magic-login-qr-svg"
+                          value={activeMagicLoginUrl}
+                          size={160}
+                          level="M"
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+                    <span className="text-[11px] text-muted-foreground">
+                      ⚡ One-time pass • Valid for 60 minutes
+                    </span>
+                    <span className="text-border">•</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(activeMagicLoginUrl, "Magic Login Link")}
+                      className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="size-3" />
+                      Copy Link
+                    </button>
+                    <span className="text-border">•</span>
+                    <a
+                      href={activeMagicLoginUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 inline-flex items-center gap-1"
+                    >
+                      <ExternalLink className="size-3" />
+                      Open in New Tab
+                    </a>
+                  </div>
+                </div>
+
+                {/* 2. Customer Credentials Card */}
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+                  <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                    <div className="flex items-center gap-2">
+                      <User className="size-4 text-primary" />
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        Customer Login Credentials
+                      </h4>
+                    </div>
+                    <span className="text-[10px] text-muted-foreground">
+                      For manual login in Customer Portal
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    {/* Customer Name */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex flex-col justify-between">
+                      <span className="text-[11px] font-medium text-muted-foreground">Name</span>
+                      <span className="font-semibold text-foreground truncate mt-0.5">
+                        {issuedPaymentInfo?.customerName}
+                      </span>
+                    </div>
+
+                    {/* Username */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[11px] font-medium text-muted-foreground block">Username</span>
+                        <span className="font-mono font-bold text-foreground truncate block mt-0.5">
+                          {issuedPaymentInfo?.username || "—"}
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+                        onClick={() => handleCopyText(issuedPaymentInfo?.username || "", "Username")}
+                      >
+                        <Copy className="size-3.5" />
+                      </Button>
+                    </div>
+
+                    {/* Email */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[11px] font-medium text-muted-foreground block">Email</span>
+                        <span className="font-semibold text-foreground truncate block mt-0.5">
+                          {issuedPaymentInfo?.email || "—"}
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+                        onClick={() => handleCopyText(issuedPaymentInfo?.email || "", "Email")}
+                      >
+                        <Copy className="size-3.5" />
+                      </Button>
+                    </div>
+
+                    {/* Password */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[11px] font-medium text-muted-foreground block">Password</span>
+                        <span className="font-mono font-bold text-foreground truncate block mt-0.5">
+                          {issuedPaymentInfo?.password ? (
+                            showPassword ? (
+                              issuedPaymentInfo.password
+                            ) : (
+                              "••••••••••••"
+                            )
+                          ) : (
+                            <span className="text-muted-foreground italic font-sans font-normal text-[11px]">
+                              Existing account password
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      {issuedPaymentInfo?.password && (
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                          >
+                            {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                            onClick={() => handleCopyText(issuedPaymentInfo?.password || "", "Password")}
+                          >
+                            <Copy className="size-3.5" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* LINE Account */}
+                    <div className="p-2.5 rounded-xl bg-muted/30 border border-border/70 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5 block">
+                          <span className="inline-block size-2 rounded-full bg-[#06C755]" />
+                          Customer LINE ID
+                        </span>
+                        <span className="font-semibold text-foreground truncate block mt-0.5">
+                          {issuedPaymentInfo?.lineId ? (
+                            <span className="text-[#06C755] font-mono text-xs">{issuedPaymentInfo.lineId}</span>
+                          ) : (
+                            <span className="text-muted-foreground italic font-sans font-normal text-[11px]">
+                              Not provided
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      {issuedPaymentInfo?.lineId && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-6 text-[10px] px-2 gap-1 text-[#06C755] border-[#06C755]/30 hover:bg-[#06C755]/10 cursor-pointer"
+                            onClick={() => handleOpenCustomerLineProfile(issuedPaymentInfo.lineId)}
+                            title="Open Customer Profile in LINE directly"
+                          >
+                            <ExternalLink className="size-3" />
+                            Open Profile
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-6 text-muted-foreground hover:text-foreground cursor-pointer"
+                            onClick={() => handleCopyText(issuedPaymentInfo.lineId || "", "LINE ID")}
+                            title="Copy LINE ID"
+                          >
+                            <Copy className="size-3" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Action Dispatcher Buttons */}
+                <div className="space-y-2 pt-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Share Credentials & Access Pass
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {/* Print Pass Button */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10 text-xs font-semibold gap-1.5 border-border hover:bg-muted/80 text-foreground cursor-pointer"
+                      onClick={handlePrintCustomerPass}
+                    >
+                      <Printer className="size-4 text-primary" />
+                      Print Slip & QR
+                    </Button>
+
+                    {/* Send Email Button */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={sendingEmail}
+                      className={cn(
+                        "h-10 text-xs font-semibold gap-1.5 border-border hover:bg-muted/80 cursor-pointer",
+                        credentialsSentEmail ? "text-emerald-600 border-emerald-500/40" : "text-foreground"
+                      )}
+                      onClick={handleSendCredentialsEmail}
+                    >
+                      {sendingEmail ? (
+                        <>
+                          <Loader2 className="size-4 animate-spin text-blue-600" />
+                          Sending...
+                        </>
+                      ) : credentialsSentEmail ? (
+                        <>
+                          <Check className="size-4 text-emerald-600" />
+                          Email Sent ✓
+                        </>
+                      ) : (
+                        <>
+                          <Mail className="size-4 text-blue-600" />
+                          Send via Email
+                        </>
+                      )}
+                    </Button>
+
+                    {/* Share via LINE Button (Direct 1-Tap Share) */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={cn(
+                        "h-10 text-xs font-semibold gap-1.5 border-border hover:bg-muted/80 cursor-pointer text-[#06C755] hover:text-[#05A344] hover:border-[#06C755]/40",
+                        credentialsSentLine && "border-[#06C755]/50 bg-[#06C755]/5"
+                      )}
+                      onClick={handleShareLineDirect}
+                    >
+                      {credentialsSentLine ? (
+                        <>
+                          <Check className="size-4 text-[#06C755]" />
+                          LINE Shared ✓
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="size-4 text-[#06C755]" />
+                          Share via LINE
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Action Footer */}
+          <div className="p-6 pt-0 space-y-2 shrink-0 border-t border-border/60 mt-auto bg-card">
+            {!paymentCompleted ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={markingAsPaid || payingWithPayni}
+                    className="h-11 text-sm font-bold gap-2 bg-[#0284c7] hover:bg-[#0369a1] text-white shadow-xs border-0 cursor-pointer"
+                    onClick={handlePayWithPayni}
+                  >
+                    {payingWithPayni ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        Opening Payni...
+                      </>
+                    ) : (
+                      <>
+                        <CreditCard className="size-4 stroke-[2.5]" />
+                        Pay with Payni
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={markingAsPaid || payingWithPayni}
+                    className="h-11 text-sm font-bold gap-2 bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0 cursor-pointer"
+                    onClick={handleMarkAsPaid}
+                  >
+                    {markingAsPaid ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        Updating to Paid...
+                      </>
+                    ) : (
+                      <>
+                        <Check className="size-4 stroke-[3]" />
+                        Mark as Paid
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={markingAsPaid || payingWithPayni}
+                  className="w-full text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                  onClick={handleClosePaymentPending}
+                >
+                  Close (Customer will pay via Client App)
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="button"
+                size="lg"
+                className="w-full h-11 text-sm font-bold gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs border-0 cursor-pointer"
+                onClick={handleClosePaymentPending}
+              >
+                <Check className="size-4 stroke-[3]" />
+                Done
+              </Button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+
 
       {/* Full-Page Workspace Popup Editor Sheet (Matching RichTextWorkspaceSheet in Rent) */}
       <RichTextWorkspaceSheet

@@ -20,7 +20,6 @@ export const TAX_INVOICE_STATUS_OPTIONS: TaxInvoiceStatusValue[] = [
   "ISSUED",
   "PAYMENT_PENDING",
   "PAID",
-  "OVERDUE",
   "CANCELLED",
   "FAILED",
   "REFUNDED",
@@ -44,6 +43,7 @@ export const TAX_INVOICE_STATUS_DESCRIPTIONS: Record<
 
 export const TAX_INVOICE_ENTITY_TYPES = [
   "CUSTOMER_BOOKING",
+  "BOOKING_CONTRACT",
   "SERVICE_OFFER",
   "SERVICE_CONTRACT",
   "RENTAL_CONTRACT",
@@ -57,6 +57,7 @@ export function isTaxInvoiceEntityType(
 ): s is TaxInvoiceEntityType {
   return (
     s === "CUSTOMER_BOOKING" ||
+    s === "BOOKING_CONTRACT" ||
     s === "SERVICE_OFFER" ||
     s === "SERVICE_CONTRACT" ||
     s === "RENTAL_CONTRACT" ||
@@ -66,6 +67,7 @@ export function isTaxInvoiceEntityType(
 
 export const TAX_INVOICE_ENTITY_TYPE_LABEL: Record<TaxInvoiceEntityType, string> = {
   CUSTOMER_BOOKING: "Customer booking",
+  BOOKING_CONTRACT: "Booking",
   SERVICE_OFFER: "Service",
   SERVICE_CONTRACT: "Service contract",
   RENTAL_CONTRACT: "Rental contract",
@@ -92,12 +94,18 @@ export function formatTaxInvoiceEntitySummary(
     if (opts?.bookingId != null && opts.bookingId > 0) {
       return opts.linkedBookingReference?.trim() || `Booking #${opts.bookingId}`;
     }
+    if (opts?.linkedBookingReference?.trim()) {
+      return opts.linkedBookingReference.trim();
+    }
     return "—";
   }
   if (entityId == null || !Number.isFinite(entityId) || entityId <= 0) {
+    if (opts?.linkedBookingReference?.trim()) {
+      return opts.linkedBookingReference.trim();
+    }
     return "—";
   }
-  if (entityType === "CUSTOMER_BOOKING") {
+  if (entityType === "CUSTOMER_BOOKING" || entityType === "BOOKING_CONTRACT") {
     return opts?.linkedBookingReference?.trim() || `Booking #${entityId}`;
   }
   if (entityType === "MAINTENANCE_TICKET") {
@@ -123,6 +131,9 @@ export function taxInvoiceEntityBadgeClass(
   }
   if (entityType === "RENTAL_CONTRACT") {
     return "bg-blue-50 text-blue-900 ring-1 ring-blue-200";
+  }
+  if (entityType === "CUSTOMER_BOOKING" || entityType === "BOOKING_CONTRACT") {
+    return "bg-sky-50 text-sky-800 ring-1 ring-sky-200";
   }
   if (entityType === "MAINTENANCE_TICKET") {
     return "bg-amber-50 text-amber-900 ring-1 ring-amber-200";
@@ -209,10 +220,16 @@ export type TaxInvoiceListItem = {
 
 export type TaxInvoiceSummary = {
   totalInvoices: number;
+  totalAmount?: number | string | null;
   pending: number;
+  issued?: number;
+  issuedAmount?: number | string | null;
   paid: number;
+  paidAmount?: number | string | null;
   dueSoon: number;
+  dueSoonAmount?: number | string | null;
   overdue: number;
+  overdueAmount?: number | string | null;
   recurringCount: number;
   revenue: number | string | null;
 };
@@ -304,4 +321,28 @@ export const lilyBillingTaxInvoicesService = {
     >("/billing/tax-invoices/auto-prefixed");
     return res.data.data ?? { deletedCount: 0 };
   },
+
+  getReceiptByInvoiceId: async (
+    invoiceId: number,
+  ): Promise<{
+    id?: number;
+    receiptId?: number;
+    taxInvoiceNumber?: string | null;
+    document?: { taxInvoiceNumber?: string | null } | null;
+  } | null> => {
+    try {
+      const res = await lilyClient.get<
+        LilyBillingApiResponse<{
+          id?: number;
+          receiptId?: number;
+          taxInvoiceNumber?: string | null;
+          document?: { taxInvoiceNumber?: string | null } | null;
+        }>
+      >(`/billing/receipts/by-invoice/${invoiceId}`);
+      return res.data?.data ?? null;
+    } catch {
+      return null;
+    }
+  },
 };
+

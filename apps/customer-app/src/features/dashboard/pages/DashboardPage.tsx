@@ -9,6 +9,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button, showToast } from "@repo/ui";
 import { extractApiErrorMessage, type CustomerBooking } from "@repo/booking-reservation";
 import { cn } from "@customer-app/lib/cn";
@@ -49,8 +50,13 @@ import {
   useCustomerInvoicesPage,
   useSubmitMyInvoiceManualPayment,
 } from "@customer-app/shared/queries/customer-invoice.query";
+import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
 import { isCustomerTaxInvoiceUnpaidForModifyCancel } from "@customer-app/shared/types/customer-invoice.types";
+import {
+  openPayniCheckoutWindow,
+  watchPayniInvoicePaid,
+} from "@customer-app/shared/utils/payni-checkout";
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -105,6 +111,7 @@ function formatBaht(amount: number): string {
 }
 
 function DashboardPage() {
+  const qc = useQueryClient();
   const quickActions = [
     {
       action: "bookings" as const,
@@ -175,8 +182,16 @@ function DashboardPage() {
         invoiceId: inv.id,
       });
       if (checkout.redirectUrl?.trim()) {
-        window.open(checkout.redirectUrl, "_blank");
-        showToast.success({ title: "Redirecting to payment" });
+        const popup = openPayniCheckoutWindow(checkout.redirectUrl);
+        showToast.success({ title: "Complete payment in the Payni window" });
+        watchPayniInvoicePaid({
+          invoiceId: inv.id,
+          popup,
+          onPaid: () => {
+            showToast.success({ title: "Payment received" });
+            void qc.invalidateQueries({ queryKey: customerKeys.all });
+          },
+        });
       } else {
         showToast.error({
           title: "Payment link not ready",

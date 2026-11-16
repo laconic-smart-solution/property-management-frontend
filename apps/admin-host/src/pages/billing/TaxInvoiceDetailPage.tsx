@@ -21,9 +21,10 @@ import {
 } from "@/shared/api/lily-tax-invoice-api";
 import { uploadLilyImageFile } from "@/shared/api/lily-image-client";
 import {
-  getReceiptByInvoiceId,
-  receiptDetailNumericId,
-} from "@/shared/api/lily-receipt-api";
+  formatThb,
+  listMemosByInvoice,
+  type MemoListItem,
+} from "@/shared/api/lily-memo-api";
 import { PaymentProofImage } from "@/pages/billing/PaymentProofImage";
 import { TaxInvoicePayDialog } from "@/pages/billing/TaxInvoicePayDialog";
 import { ContractDetailDialog } from "@repo/contract-agreement";
@@ -37,9 +38,10 @@ import {
 import {
   isReceiptDocumentTitle,
   taxInvoiceDraftEditorPath,
-  taxReceiptEditorPath,
 } from "@/pages/billing/tax-invoice-document-kind";
-import { InvoicePreview } from "@/features/billing/component/Invoice";
+import { usePermissionAuthorization } from "@repo/admin-access";
+import { BILLING_PERM } from "@/pages/billing/billing-permission-codes";
+import { InvoicePreview, printInvoiceDocument } from "@/features/billing/component/Invoice";
 import { PageHeader } from "@/components/shell/PageHeader";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import {
@@ -68,7 +70,7 @@ import {
   useForm,
   useWatch,
 } from "@repo/ui";
-import { CreditCard, FileDown, FileText, Loader2, Pencil, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, CreditCard, FilePlus2, FileText, Loader2, Pencil, Printer, Trash2 } from "lucide-react";
 
 function statusBadgeClass(status: string | null | undefined) {
   const s = status ?? "";
@@ -91,6 +93,24 @@ function statusBadgeClass(status: string | null | undefined) {
     return "bg-orange-50 text-orange-900 ring-1 ring-orange-200";
   }
   return "bg-amber-50 text-amber-800 ring-1 ring-amber-200";
+}
+
+function paymentStatusBadgeClass(paymentStatus: string | null | undefined) {
+  const s = (paymentStatus ?? "").toUpperCase();
+  if (s === "FULLY_PAID") {
+    return "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200";
+  }
+  if (s === "PARTIAL_PAID") {
+    return "bg-amber-50 text-amber-800 ring-1 ring-amber-200";
+  }
+  return "bg-slate-50 text-slate-700 ring-1 ring-slate-200";
+}
+
+function formatPaymentStatusLabel(paymentStatus: string | null | undefined): string {
+  const s = (paymentStatus ?? "").toUpperCase();
+  if (s === "FULLY_PAID") return "Fully paid";
+  if (s === "PARTIAL_PAID") return "Partial paid";
+  return "Unpaid";
 }
 
 function formatIsoInstant(iso: string | null | undefined): string {
@@ -121,7 +141,15 @@ function formatMoneyThb(value: string | number | null | undefined): string {
   }).format(n);
 }
 
-function PaymentTransactionList({ rows }: { rows: InvcTrxDto[] }) {
+function PaymentTransactionList({
+  rows,
+  invoiceId,
+  isReceipt,
+}: {
+  rows: InvcTrxDto[];
+  invoiceId?: number;
+  isReceipt?: boolean;
+}) {
   if (rows.length === 0) {
     return (
       <p className="py-2 text-xs text-stone-500">
@@ -159,6 +187,35 @@ function PaymentTransactionList({ rows }: { rows: InvcTrxDto[] }) {
           {t.notes ? (
             <div className="text-[11px] italic text-stone-600">
               &quot;{t.notes}&quot;
+            </div>
+          ) : null}
+          {!isReceipt && invoiceId ? (
+            <div className="flex items-center justify-between border-t border-stone-200/60 pt-1.5">
+              <span className="text-[11px] font-medium text-stone-500">Receipt</span>
+              {t.receiptId ? (
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className="h-6 gap-1 border-emerald-300 bg-emerald-50 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                >
+                  <Link to={`/billing/generated-receipt/${t.receiptId}`}>
+                    <FileText className="size-3 text-emerald-600" />
+                    Receipt #{t.receiptNumber || t.receiptId}
+                  </Link>
+                </Button>
+              ) : (
+                <Button
+                  asChild
+                  size="sm"
+                  className="h-6 gap-1 bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-medium shadow-none"
+                >
+                  <Link to={`/billing/receipt/new?fromInvoiceId=${invoiceId}&fromTrxId=${t.id}`}>
+                    <FilePlus2 className="size-3" />
+                    Generate receipt
+                  </Link>
+                </Button>
+              )}
             </div>
           ) : null}
           <div className="flex items-center justify-between border-t border-stone-200/60 pt-1.5 text-[10px] text-stone-400">
@@ -600,6 +657,8 @@ function TaxInvoiceManualPaymentForm({
 export function TaxInvoiceDetailPage() {
   const { invoiceId: invoiceIdParam } = useParams<{ invoiceId: string }>();
   const invoiceId = Number(invoiceIdParam);
+  const { hasPermission } = usePermissionAuthorization();
+  const canEditPaid = hasPermission(BILLING_PERM.editPaid);
 
   const [detail, setDetail] = useState<TaxInvoiceDetail | null>(null);
   const [previewValues, setPreviewValues] =
@@ -613,7 +672,7 @@ export function TaxInvoiceDetailPage() {
   const [statusDraft, setStatusDraft] = useState<TaxInvoiceStatusValue>("DRAFT");
   const [statusSaving, setStatusSaving] = useState(false);
   const [pdfDownloading, setPdfDownloading] = useState(false);
-  const [receiptId, setReceiptId] = useState<number | null>(null);
+  const [linkedMemos, setLinkedMemos] = useState<MemoListItem[]>([]);
   const [selectedContractId, setSelectedContractId] = useState<number | null>(
     null,
   );
@@ -642,12 +701,29 @@ export function TaxInvoiceDetailPage() {
 
   useEffect(() => {
     if (!validId) {
+      setLinkedMemos([]);
+      return;
+    }
+    let cancelled = false;
+    void listMemosByInvoice(invoiceId)
+      .then((rows) => {
+        if (!cancelled) setLinkedMemos(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setLinkedMemos([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [validId, invoiceId]);
+
+  useEffect(() => {
+    if (!validId) {
       setLoading(false);
       setError(null);
       setDetail(null);
       setPreviewValues(null);
       setImageNotes([]);
-      setReceiptId(null);
       setTransactions([]);
       return;
     }
@@ -666,14 +742,6 @@ export function TaxInvoiceDetailPage() {
         } catch {
           notes = [];
         }
-        let linkedReceiptId: number | null = null;
-        try {
-          const receipt = await getReceiptByInvoiceId(invoiceId);
-          linkedReceiptId =
-            receipt != null ? receiptDetailNumericId(receipt) : null;
-        } catch {
-          linkedReceiptId = null;
-        }
         let trxList: InvcTrxDto[] = [];
         try {
           trxList = await getTaxInvoiceTransactions(invoiceId);
@@ -682,7 +750,6 @@ export function TaxInvoiceDetailPage() {
         }
         if (!cancelled) {
           setImageNotes(notes);
-          setReceiptId(linkedReceiptId);
           setTransactions(trxList);
         }
       } catch (e: unknown) {
@@ -691,7 +758,6 @@ export function TaxInvoiceDetailPage() {
           setDetail(null);
           setPreviewValues(null);
           setImageNotes([]);
-          setReceiptId(null);
           setTransactions([]);
         }
       } finally {
@@ -750,6 +816,18 @@ export function TaxInvoiceDetailPage() {
     detail.document?.documentTitleEn,
   );
 
+  const totalPaidCalculated = transactions.reduce(
+    (acc, t) => acc + (Number(t.amount) || 0),
+    0,
+  );
+  const grandTotalNum = Number(detail.grandTotal) || 0;
+  const isInvoiceFullyPaidNotMarked =
+    ((detail.paymentStatus ?? "").toUpperCase() === "FULLY_PAID" ||
+      (totalPaidCalculated >= grandTotalNum && grandTotalNum > 0)) &&
+    (detail.status ?? "").toUpperCase() !== "PAID";
+
+  const isPaidInvoice = (detail.status ?? "").toUpperCase() === "PAID";
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -758,7 +836,39 @@ export function TaxInvoiceDetailPage() {
         description="Read-only view — same layout as the issued document preview in the wizard."
         actions={
           <>
-            {(detail.status ?? "").toUpperCase() !== "PAID" ? (
+            {isInvoiceFullyPaidNotMarked ? (
+              <Button
+                type="button"
+                variant="default"
+                disabled={statusSaving}
+                className="shrink-0 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+                onClick={async () => {
+                  setStatusSaving(true);
+                  try {
+                    await patchTaxInvoiceStatus(detail.id, "PAID");
+                    await refreshAfterManual();
+                    showToast.success({
+                      title: "Status updated to PAID",
+                      description:
+                        "The invoice status has been changed to PAID. You can now generate a tax invoice / receipt.",
+                    });
+                  } catch (e: unknown) {
+                    showToast.error({
+                      title: "Could not update status",
+                      description: axiosErrorMessage(e, "Request failed"),
+                    });
+                  } finally {
+                    setStatusSaving(false);
+                  }
+                }}
+              >
+                <CheckCircle2 className="size-4" />
+                Change status to PAID
+              </Button>
+            ) : null}
+            {!isInvoiceFullyPaidNotMarked &&
+            (detail.status ?? "").toUpperCase() !== "PAID" &&
+            (detail.paymentStatus ?? "").toUpperCase() !== "FULLY_PAID" ? (
               <Button
                 type="button"
                 variant="default"
@@ -769,7 +879,7 @@ export function TaxInvoiceDetailPage() {
                 Pay
               </Button>
             ) : null}
-            {isTaxInvoiceEditableStatus(detail.status) ? (
+            {isTaxInvoiceEditableStatus(detail.status, canEditPaid) ? (
               <Button asChild variant="default" className="shrink-0">
                 <Link
                   to={taxInvoiceDraftEditorPath({
@@ -801,43 +911,26 @@ export function TaxInvoiceDetailPage() {
               type="button"
               variant="outline"
               className="shrink-0 gap-2"
-              disabled={pdfDownloading}
               onClick={() => {
-                void (async () => {
-                  setPdfDownloading(true);
-                  try {
-                    await downloadTaxInvoicePdf(detail.id);
-                    showToast.success({ title: "PDF downloaded" });
-                  } catch (e: unknown) {
-                    showToast.error({
-                      title: "Could not download PDF",
-                      description: axiosErrorMessage(e, "Request failed"),
-                    });
-                  } finally {
-                    setPdfDownloading(false);
-                  }
-                })();
+                const title =
+                  detail.document?.taxInvoiceNumber?.trim() ||
+                  `Invoice #${detail.id}`;
+                printInvoiceDocument("tax-invoice-detail-preview", title);
               }}
             >
-              {pdfDownloading ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <FileDown className="size-4" />
-              )}
-              Download PDF
+              <Printer className="size-4" />
+              Print
             </Button>
-            {receiptId != null && receiptId > 0 ? (
+            {isPaidInvoice ? (
               <>
-                <Button asChild variant="outline" className="shrink-0 gap-2">
-                  <Link to={`/billing/generated-receipt/${receiptId}`}>
-                    <FileText className="size-4" />
-                    View receipt
+                <Button asChild variant="outline" className="shrink-0">
+                  <Link to={`/billing/memos/new?taxInvoiceId=${detail.id}&type=CREDIT`}>
+                    Credit note
                   </Link>
                 </Button>
-                <Button asChild variant="outline" className="shrink-0 gap-2">
-                  <Link to={taxReceiptEditorPath(receiptId)}>
-                    <Pencil className="size-4" />
-                    Edit receipt
+                <Button asChild variant="outline" className="shrink-0">
+                  <Link to={`/billing/memos/new?taxInvoiceId=${detail.id}&type=DEBIT`}>
+                    Debit note
                   </Link>
                 </Button>
               </>
@@ -845,6 +938,49 @@ export function TaxInvoiceDetailPage() {
           </>
         }
       />
+
+      {isInvoiceFullyPaidNotMarked && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-sm dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="size-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-semibold text-sm">
+                Invoice is fully paid (Payment status: Fully Paid)
+              </p>
+              <p className="text-xs text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
+                Warning: The invoice status must be changed to <strong>"PAID"</strong> because payment is complete for this invoice and you cannot generate a tax invoice unless the status changes to PAID.
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            className="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1.5"
+            disabled={statusSaving}
+            onClick={async () => {
+              setStatusSaving(true);
+              try {
+                await patchTaxInvoiceStatus(detail.id, "PAID");
+                await refreshAfterManual();
+                showToast.success({
+                  title: "Status updated to PAID",
+                  description:
+                    "The invoice status has been changed to PAID. You can now generate a tax invoice / receipt.",
+                });
+              } catch (e: unknown) {
+                showToast.error({
+                  title: "Could not update status",
+                  description: axiosErrorMessage(e, "Request failed"),
+                });
+              } finally {
+                setStatusSaving(false);
+              }
+            }}
+          >
+            <CheckCircle2 className="size-4" />
+            Change status to PAID
+          </Button>
+        </div>
+      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(280px,380px)_1fr]">
         <aside className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -857,8 +993,17 @@ export function TaxInvoiceDetailPage() {
             >
               {detail.status ?? "—"}
             </span>
+            <span
+              className={cn(
+                "inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                paymentStatusBadgeClass(detail.paymentStatus),
+              )}
+            >
+              {formatPaymentStatusLabel(detail.paymentStatus)}
+            </span>
             <span className="text-xs text-stone-500">id #{detail.id}</span>
           </div>
+
           <div className="space-y-3 border-t border-stone-100 pt-3">
             <MetaBlock
               label="Billing date"
@@ -883,6 +1028,37 @@ export function TaxInvoiceDetailPage() {
               value={String(detail.grandTotal ?? "—")}
               mono
             />
+            {detail.appliedCreditAmount != null &&
+            Number(detail.appliedCreditAmount) > 0 ? (
+              <MetaBlock
+                label="Credit notes applied (THB)"
+                value={Number(detail.appliedCreditAmount).toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+                mono
+              />
+            ) : null}
+            {detail.totalPaid != null ? (
+              <MetaBlock
+                label="Total paid (THB)"
+                value={Number(detail.totalPaid).toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+                mono
+              />
+            ) : null}
+            {detail.remainingAmount != null ? (
+              <MetaBlock
+                label="Remaining balance (THB)"
+                value={Number(detail.remainingAmount).toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+                mono
+              />
+            ) : null}
             <MetaBlock
               label="Paid at"
               value={formatIsoInstant(detail.paidAt ?? undefined)}
@@ -981,7 +1157,8 @@ export function TaxInvoiceDetailPage() {
                     <span className="text-xs font-medium text-stone-600">
                       Transactions ({transactions.length})
                     </span>
-                    {(detail.status ?? "").toUpperCase() !== "PAID" ? (
+                    {(detail.status ?? "").toUpperCase() !== "PAID" &&
+                    (detail.paymentStatus ?? "").toUpperCase() !== "FULLY_PAID" ? (
                       <Button
                         size="sm"
                         variant="outline"
@@ -993,7 +1170,11 @@ export function TaxInvoiceDetailPage() {
                       </Button>
                     ) : null}
                   </div>
-                  <PaymentTransactionList rows={transactions} />
+                  <PaymentTransactionList
+                    rows={transactions}
+                    invoiceId={detail.id}
+                    isReceipt={detailIsReceipt}
+                  />
                 </TabsContent>
                 <TabsContent value="record" className="mt-3 space-y-2">
                   <p className="text-xs text-stone-500">
@@ -1023,7 +1204,11 @@ export function TaxInvoiceDetailPage() {
                   <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">
                     Payment Transactions (TRX)
                   </div>
-                  <PaymentTransactionList rows={transactions} />
+                  <PaymentTransactionList
+                    rows={transactions}
+                    invoiceId={detail.id}
+                    isReceipt={detailIsReceipt}
+                  />
                 </div>
               ) : null}
               {imageNotes.length > 0 ? (
@@ -1045,6 +1230,7 @@ export function TaxInvoiceDetailPage() {
         <div className="min-w-0 overflow-auto rounded-xl border border-stone-200 bg-stone-50/80 p-3 shadow-inner sm:p-4">
           <div className="mx-auto w-full max-w-[880px] overflow-auto">
             <InvoicePreview
+              id="tax-invoice-detail-preview"
               data={previewValues}
               minLineRows={2}
               className="shadow-lg"
@@ -1140,12 +1326,39 @@ export function TaxInvoiceDetailPage() {
         </DialogContent>
       </Dialog>
 
+      {linkedMemos.length > 0 ? (
+        <div className="rounded-xl border p-4">
+          <h2 className="mb-2 text-sm font-medium">Credit / debit notes</h2>
+          <ul className="space-y-1 text-sm">
+            {linkedMemos.map((memo) => (
+              <li key={memo.id}>
+                <Link className="hover:underline" to={`/billing/memos/${memo.id}`}>
+                  {memo.memoNumber || `Draft #${memo.id}`}
+                </Link>
+                {" · "}
+                {memo.memoType === "CREDIT" ? "Credit" : "Debit"}
+                {" · "}
+                {memo.status}
+                {" · "}
+                <span className="font-mono">{formatThb(memo.grandTotal)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       <TaxInvoicePayDialog
         open={payDialogOpen}
         onOpenChange={setPayDialogOpen}
         invoiceId={detail.id}
         invoiceNumber={detail.document?.taxInvoiceNumber}
-        defaultAmount={detail.grandTotal}
+        grandTotal={detail.grandTotal}
+        defaultAmount={
+          detail.remainingAmount != null && Number(detail.remainingAmount) > 0
+            ? detail.remainingAmount
+            : detail.grandTotal
+        }
+        invoiceStatus={detail.status}
         customerName={detail.customer?.name}
         onSuccess={async () => {
           await refreshAfterManual();

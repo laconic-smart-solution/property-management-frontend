@@ -223,7 +223,7 @@ export function CustomerRentFormDialog({
   const [activeTab, setActiveTab] = useState<"RENT_NOW" | "HOLD_DEPOSIT">("RENT_NOW");
 
   // Step 2: Rent Now Tab Values
-  const defaultRent = unit?.pricePerMonth ?? 19560;
+  const defaultRent = typeof unit?.pricePerMonth === "number" && unit.pricePerMonth > 0 ? unit.pricePerMonth : 0;
   const [contractTermMonths, setContractTermMonths] = useState<number>(12);
   const [cancellationNoticeDays, setCancellationNoticeDays] = useState<number>(30);
   const [billingCycle, setBillingCycle] = useState<string>("MONTHLY");
@@ -288,13 +288,14 @@ export function CustomerRentFormDialog({
   // Step 4: Invoice Section State - Full interactive data structure matching Billing & Payment
   const [invoiceData, setInvoiceData] = useState<TaxInvoiceFullData>(() => ({
     seller: {
-      companyName: "ZenicHub Co., Ltd.",
+      companyName: "ZenicHub Co., Ltd. (Head Office)",
       taxId: "0105567015789",
       address: "170/72 Ocean Tower 1, 23rd Floor, New Ratchadaphisek Rd., Khlong Toei, Khlong Toei, Bangkok 10110 Thailand",
       phone: "022612430",
-      email: "billing@zenichub.com",
-      signatoryName: "นายสมชาย ใจดี",
-      signatoryNameEn: "Somchai Jaidee",
+      email: "info@zenichub.com",
+      signatoryTitle: "",
+      signatoryName: "ในนามของบริษัท ซีนิคฮับ จำกัด",
+      signatoryNameEn: "In the name of Zenichub Co., Ltd",
     },
     customer: {
       name: "Walk-in Customer",
@@ -303,12 +304,12 @@ export function CustomerRentFormDialog({
       address: "198 Sukhumvit Soi 21, Asoke, Bangkok",
     },
     document: {
-      documentTitleTh: "ใบกำกับภาษี / Tax invoice",
-      documentTitleEn: "Tax invoice",
+      documentTitleTh: "ต้นฉบับใบกำกับภาษี",
+      documentTitleEn: "ORIGINAL INVOICE",
       documentDate: formatToDmyDate(defaultStartDate),
       taxInvoiceNumber: "RC-202609-048",
       dueDate: formatToDmyDate(defaultStartDate),
-      documentLabel: "Original tax invoice / Receipt",
+      documentLabel: "",
       linkedBookingReference: "RC-202609-048",
     },
     items: [
@@ -316,13 +317,13 @@ export function CustomerRentFormDialog({
         id: "line-rent-1",
         no: 1,
         description: "Agreed rental payment",
-        descriptionDetails: "Rental contract #48, Monthly",
+        descriptionDetails: "Rental contract, Monthly",
         note: "Standard monthly rental payment terms",
-        referenceInvoice: "RC-202609-048",
+        referenceInvoice: "",
         quantity: 1,
         unit: "month",
-        unitPrice: 19560,
-        amount: 19560,
+        unitPrice: defaultRent,
+        amount: defaultRent,
       },
     ],
     discountKind: "fixed",
@@ -330,10 +331,10 @@ export function CustomerRentFormDialog({
     discountPercentage: 0,
     vatEnabled: "yes",
     vatPercent: 7,
-    subtotal: 19560,
-    beforeVat: 19560,
-    vatAmount: 1369.2,
-    grandTotal: 20929.2,
+    subtotal: defaultRent,
+    beforeVat: defaultRent,
+    vatAmount: Math.round(defaultRent * 0.07 * 100) / 100,
+    grandTotal: Math.round(defaultRent * 1.07 * 100) / 100,
     remarks: {
       withholdingTaxNoteTh: "หักภาษี ณ ที่จ่าย 3% ตามมาตราที่เกี่ยวข้อง",
       withholdingTaxNoteEn: "Withholding tax 3% per applicable Section",
@@ -341,7 +342,7 @@ export function CustomerRentFormDialog({
       bankAccountDetails: "Bank name, branch, account name, account number (replace with your registered details)",
     },
     signatures: {
-      customerDate: formatToDmyDate(defaultStartDate),
+      customerDate: "",
       accountantDate: formatToDmyDate(defaultStartDate),
       approvedByDate: formatToDmyDate(defaultStartDate),
     },
@@ -358,7 +359,7 @@ export function CustomerRentFormDialog({
     setStartDate(sDate);
     setDurationMonths(12);
     setEndDate(calculateContractEndDate(sDate, 12));
-    const rent = unit?.pricePerMonth ?? 19560;
+    const rent = typeof unit?.pricePerMonth === "number" && unit.pricePerMonth > 0 ? unit.pricePerMonth : 0;
     setAgreedRentAmount(rent);
     setSecurityDeposit(rent * 2);
     setHoldMonthlyRent(rent);
@@ -389,7 +390,7 @@ export function CustomerRentFormDialog({
       },
       signatures: {
         ...prev.signatures,
-        customerDate: formattedDmy,
+        customerDate: "",
         accountantDate: formattedDmy,
         approvedByDate: formattedDmy,
       },
@@ -619,7 +620,7 @@ export function CustomerRentFormDialog({
         description: `Agreed rental payment: Unit ${unit?.code || unit?.name || "Room"}`,
         descriptionDetails: `Rental contract #${unit?.code || "48"}, ${billingCycle}`,
         note: `Standard lease period: ${startDate} to ${endDate}`,
-        referenceInvoice: invNumber,
+        referenceInvoice: "",
         quantity: 1,
         unit: "month",
         unitPrice: rentVal,
@@ -639,7 +640,7 @@ export function CustomerRentFormDialog({
         description: "Refundable Tenancy Security Deposit",
         descriptionDetails: `2 Months Deposit for Unit ${unit?.code || unit?.name || "Room"}`,
         note: "Held in escrow, refundable upon contract end inspection",
-        referenceInvoice: invNumber,
+        referenceInvoice: "",
         quantity: 1,
         unit: "contract",
         unitPrice: depositVal,
@@ -1100,10 +1101,12 @@ export function CustomerRentFormDialog({
                     </div>
                     <div className="sm:col-span-1">
                       <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                        LIST PRICE
+                        PRICE PER MONTH
                       </p>
                       <p className="mt-0.5 font-bold text-sm text-foreground truncate">
-                        {formatCurrencyThb(unit.pricePerMonth ?? 19560)} / month
+                        {unit.pricePerMonth != null && unit.pricePerMonth > 0
+                          ? `${formatCurrencyThb(unit.pricePerMonth)} / month`
+                          : "0 THB / month"}
                       </p>
                     </div>
                     <div>

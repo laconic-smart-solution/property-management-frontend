@@ -42,7 +42,7 @@ export function MultiBookingPage() {
 
   const [startDate, setStartDate] = useState(defaultGuestBookingIsoDate);
   const [endDate, setEndDate] = useState(defaultGuestBookingIsoDate);
-  const [defaultStartTime, setDefaultStartTime] = useState("09:00");
+  const [defaultStartTime, setDefaultStartTime] = useState("08:00");
   const [defaultEndTime, setDefaultEndTime] = useState("10:00");
   const [ticket, setTicket] = useState<MultiBookingTicketItem[]>([]);
   const [formError, setFormError] = useState<string | null>(null);

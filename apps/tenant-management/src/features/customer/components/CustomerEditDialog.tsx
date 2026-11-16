@@ -16,7 +16,10 @@ import {
   type CustomerFormValues,
 } from "@tenant-management/features/customer/schemas/customer-form.schema";
 import { LilyUserCombobox } from "@tenant-management/features/customer/components/LilyUserCombobox";
-import { useUpdateTnntCustomer } from "@tenant-management/shared/queries/tnnt-customer.query";
+import {
+  useTnntCustomer,
+  useUpdateTnntCustomer,
+} from "@tenant-management/shared/queries/tnnt-customer.query";
 import type { TnntCustomerDto } from "@tenant-management/shared/types/tnnt-api.types";
 
 const CUSTOMER_TYPE_OPTIONS: FormSelectOption[] = [
@@ -45,6 +48,8 @@ type Props = {
 
 export function CustomerEditDialog({ open, onOpenChange, customer }: Props) {
   const update = useUpdateTnntCustomer();
+  const detailQuery = useTnntCustomer(customer?.id, { enabled: open && customer != null });
+  const activeCustomer = detailQuery.data ?? customer;
   const [linkedUserId, setLinkedUserId] = useState<number | null>(null);
 
   const form = useForm<CustomerFormValues>({
@@ -62,19 +67,19 @@ export function CustomerEditDialog({ open, onOpenChange, customer }: Props) {
   });
 
   useEffect(() => {
-    if (!open || !customer) return;
-    setLinkedUserId(customer.userId ?? customer.userAccountId ?? null);
+    if (!open || !activeCustomer) return;
+    setLinkedUserId(activeCustomer.userId ?? activeCustomer.userAccountId ?? null);
     form.reset({
-      companyName: customer.companyName ?? "",
-      customerType: customer.customerType ?? "INDIVIDUAL",
-      nationality: customer.nationality ?? "",
-      phone: customer.phone ?? "",
-      address: customer.address ?? "",
-      taxId: customer.taxId ?? "",
-      preferredLanguage: customer.preferredLanguage ?? "EN",
-      status: customer.status ?? "ACTIVE",
+      companyName: activeCustomer.companyName ?? "",
+      customerType: activeCustomer.customerType ?? "INDIVIDUAL",
+      nationality: activeCustomer.nationality ?? "",
+      phone: activeCustomer.phone ?? "",
+      address: activeCustomer.address ?? "",
+      taxId: activeCustomer.taxId ?? "",
+      preferredLanguage: activeCustomer.preferredLanguage ?? "EN",
+      status: activeCustomer.status ?? "ACTIVE",
     });
-  }, [open, customer, form]);
+  }, [open, activeCustomer, form]);
 
   async function onSubmit(values: CustomerFormValues) {
     if (!customer?.id) return;

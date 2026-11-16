@@ -3,7 +3,7 @@ export type TaxInvoiceDocumentKind = "invoice" | "receipt";
 
 export const TAX_INVOICE_ONLY_TITLE_EN = "ORIGINAL INVOICE";
 
-export const TAX_INVOICE_RECEIPT_TITLE_EN = "ORIGINAL INVOICE&RECEIPT";
+export const TAX_INVOICE_RECEIPT_TITLE_EN = "ORIGINAL TAX INVOICE & RECEIPT";
 
 export const TAX_INVOICE_ONLY_TITLE_TH = "ต้นฉบับใบกำกับภาษี";
 
@@ -12,8 +12,22 @@ export const TAX_INVOICE_RECEIPT_TITLE_TH = "ต้นฉบับใบกำ�
 export function isReceiptDocumentTitle(
   documentTitleEn: string | null | undefined,
 ): boolean {
-  const t = (documentTitleEn ?? "").trim();
-  return t === TAX_INVOICE_RECEIPT_TITLE_EN;
+  const t = (documentTitleEn ?? "").trim().toUpperCase();
+  if (!t) return false;
+  if (
+    t === TAX_INVOICE_ONLY_TITLE_EN.toUpperCase() ||
+    t === "ORIGINAL INVOICE" ||
+    t === "INVOICE" ||
+    t === "ORIGINAL INVOICE & RECEIPT" ||
+    t === "ORIGINAL INVOICE&RECEIPT"
+  ) {
+    return false;
+  }
+  return (
+    t === TAX_INVOICE_RECEIPT_TITLE_EN.toUpperCase() ||
+    t.includes("TAX INVOICE") ||
+    t.includes("RECEIPT")
+  );
 }
 
 export function taxInvoiceTitlesForKind(kind: TaxInvoiceDocumentKind): {

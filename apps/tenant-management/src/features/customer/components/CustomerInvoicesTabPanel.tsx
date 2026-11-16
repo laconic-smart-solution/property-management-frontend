@@ -71,7 +71,7 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
   const entityId = row.entityId ?? null;
   const bookingId = row.bookingId ?? null;
 
-  if (entityType === "CUSTOMER_BOOKING") {
+  if (entityType === "CUSTOMER_BOOKING" || entityType === "BOOKING_CONTRACT") {
     const id = entityId ?? bookingId;
     return id != null && id > 0 ? `/bookings/customer-bookings/${id}` : null;
   }
@@ -92,6 +92,9 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
   }
   if (bookingId != null && bookingId > 0) {
     return `/bookings/customer-bookings/${bookingId}`;
+  }
+  if (row.linkedBookingId && Number(row.linkedBookingId) > 0) {
+    return `/bookings/customer-bookings/${row.linkedBookingId}`;
   }
   return null;
 }
@@ -117,6 +120,15 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
   const [dueDateTo, setDueDateTo] = useState("");
   const [deleteAutoOpen, setDeleteAutoOpen] = useState(false);
   const [deleteAutoPending, setDeleteAutoPending] = useState(false);
+  /** Lily receipt id per tax invoice id (`null` = none). Filled after `/receipts/by-invoice/{id}` checks. */
+  const [receiptIdByInvoiceId, setReceiptIdByInvoiceId] = useState<
+    Record<number, number | null>
+  >({});
+  const [receiptTaxInvoiceNumberByInvoiceId, setReceiptTaxInvoiceNumberByInvoiceId] =
+    useState<Record<number, string | null>>({});
+  const [receiptFilter, setReceiptFilter] = useState<
+    "all" | "not_generated" | "generated"
+  >("all");
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -124,6 +136,49 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
     }, 350);
     return () => window.clearTimeout(t);
   }, [searchQuery]);
+
+  useEffect(() => {
+    if (rows.length === 0) {
+      setReceiptIdByInvoiceId({});
+      setReceiptTaxInvoiceNumberByInvoiceId({});
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const settled = await Promise.allSettled(
+        rows.map(async (row) => {
+          const r = await lilyBillingTaxInvoicesService.getReceiptByInvoiceId(row.id);
+          const rid = r?.receiptId ?? r?.id ?? null;
+          const taxInvoiceNum =
+            r?.document?.taxInvoiceNumber?.trim() ||
+            r?.taxInvoiceNumber?.trim() ||
+            null;
+          return [
+            row.id,
+            rid != null && Number.isFinite(Number(rid)) && Number(rid) > 0
+              ? Number(rid)
+              : null,
+            taxInvoiceNum,
+          ] as const;
+        }),
+      );
+      if (cancelled) return;
+      const nextIds: Record<number, number | null> = {};
+      const nextNumbers: Record<number, string | null> = {};
+      for (const s of settled) {
+        if (s.status === "fulfilled") {
+          const [id, rid, taxInvoiceNum] = s.value;
+          nextIds[id] = rid;
+          nextNumbers[id] = taxInvoiceNum;
+        }
+      }
+      setReceiptIdByInvoiceId(nextIds);
+      setReceiptTaxInvoiceNumberByInvoiceId(nextNumbers);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [rows]);
 
   const listScopeFilter = useMemo(() => {
     const f: {
@@ -194,6 +249,22 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
   useEffect(() => {
     void loadInvoices();
   }, [loadInvoices]);
+
+  const displayedRows = useMemo(() => {
+    if (receiptFilter === "all") return rows;
+    return rows.filter((row) => {
+      const rid = receiptIdByInvoiceId[row.id];
+      const hasReceipt = rid != null && rid > 0;
+      if (receiptFilter === "not_generated") {
+        if (!Object.hasOwn(receiptIdByInvoiceId, row.id)) return true;
+        return !hasReceipt;
+      }
+      if (receiptFilter === "generated") {
+        return hasReceipt;
+      }
+      return true;
+    });
+  }, [rows, receiptFilter, receiptIdByInvoiceId]);
 
   function openStatusModal(row: TaxInvoiceListItem) {
     setStatusModalRow(row);
@@ -292,21 +363,47 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
         <button
           type="button"
           className={cn(
-            invoiceSummaryCardCls(statusFilter === "PENDING" && !dueQuickFilter),
-            "border-orange-200 bg-orange-50/50",
+            invoiceSummaryCardCls(statusFilter === "all" && !dueQuickFilter),
+            "border-slate-200 bg-slate-50/50",
           )}
           onClick={() => {
             setDueQuickFilter(null);
-            setStatusFilter(statusFilter === "PENDING" ? "all" : "PENDING");
+            setStatusFilter("all");
             setPage(1);
           }}
         >
           <div className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-orange-500" />
-            <p className="text-xs font-medium text-orange-700">Pending</p>
+            <span className="size-2 rounded-full bg-slate-500" />
+            <p className="text-xs font-medium text-slate-700">Total</p>
           </div>
-          <p className="mt-1 text-2xl font-semibold text-orange-900">
-            {summary?.pending ?? 0}
+          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-950">
+            {formatMoneyThb(summary?.totalAmount)}
+          </p>
+          <p className="mt-0.5 text-xs text-slate-700/80">
+            {summary?.totalInvoices ?? 0} {summary?.totalInvoices === 1 ? "invoice" : "invoices"}
+          </p>
+        </button>
+        <button
+          type="button"
+          className={cn(
+            invoiceSummaryCardCls(statusFilter === "ISSUED" && !dueQuickFilter),
+            "border-sky-200 bg-sky-50/50",
+          )}
+          onClick={() => {
+            setDueQuickFilter(null);
+            setStatusFilter(statusFilter === "ISSUED" ? "all" : "ISSUED");
+            setPage(1);
+          }}
+        >
+          <div className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-sky-500" />
+            <p className="text-xs font-medium text-sky-700">Issued</p>
+          </div>
+          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-sky-950">
+            {formatMoneyThb(summary?.issuedAmount)}
+          </p>
+          <p className="mt-0.5 text-xs text-sky-700/80">
+            {summary?.issued ?? 0} {summary?.issued === 1 ? "invoice" : "invoices"}
           </p>
         </button>
 
@@ -326,8 +423,11 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
             <span className="size-2 rounded-full bg-emerald-500" />
             <p className="text-xs font-medium text-emerald-700">Paid</p>
           </div>
-          <p className="mt-1 text-2xl font-semibold text-emerald-900">
-            {summary?.paid ?? 0}
+          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-emerald-950">
+            {formatMoneyThb(summary?.paidAmount ?? summary?.revenue)}
+          </p>
+          <p className="mt-0.5 text-xs text-emerald-700/80">
+            {summary?.paid ?? 0} {summary?.paid === 1 ? "invoice" : "invoices"}
           </p>
         </button>
 
@@ -347,8 +447,11 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
             <span className="size-2 rounded-full bg-amber-500" />
             <p className="text-xs font-medium text-amber-700">Due soon</p>
           </div>
-          <p className="mt-1 text-2xl font-semibold text-amber-900">
-            {summary?.dueSoon ?? 0}
+          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-amber-950">
+            {formatMoneyThb(summary?.dueSoonAmount)}
+          </p>
+          <p className="mt-0.5 text-xs text-amber-700/80">
+            {summary?.dueSoon ?? 0} {summary?.dueSoon === 1 ? "invoice" : "invoices"}
           </p>
         </button>
 
@@ -368,28 +471,20 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
             <span className="size-2 rounded-full bg-rose-500" />
             <p className="text-xs font-medium text-rose-700">Overdue</p>
           </div>
-          <p className="mt-1 text-2xl font-semibold text-rose-900">
-            {summary?.overdue ?? 0}
+          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-rose-950">
+            {formatMoneyThb(summary?.overdueAmount)}
+          </p>
+          <p className="mt-0.5 text-xs text-rose-700/80">
+            {summary?.overdue ?? 0} {summary?.overdue === 1 ? "invoice" : "invoices"}
           </p>
         </button>
-
-        <div
-          className={cn(
-            "block rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4 transition-all",
-          )}
-        >
-          <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
-          <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
-            {formatMoneyThb(summary?.revenue)}
-          </p>
-        </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex w-full max-w-[720px] min-w-[280px] flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-stone-50/50 p-3.5 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-0">
           <Input
-            className="h-9 min-w-[200px] flex-1"
+            className="h-9 min-w-[200px] flex-1 bg-white"
             placeholder="Search invoice # or customer..."
             value={searchQuery}
             onChange={(e) => {
@@ -398,11 +493,11 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
             }}
             aria-label="Search by tax invoice number or customer name"
           />
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm text-muted-foreground whitespace-nowrap">Due:</span>
-            <Input
+          <div className="flex items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1 shadow-sm">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Due:</span>
+            <input
               type="date"
-              className="h-9 w-[140px]"
+              className="h-7 w-[130px] border-0 bg-transparent text-xs text-stone-800 focus:outline-none"
               value={dueDateFrom}
               onChange={(e) => {
                 setDueQuickFilter(null);
@@ -411,10 +506,10 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
               }}
               aria-label="Due date from"
             />
-            <span className="text-sm text-muted-foreground">–</span>
-            <Input
+            <span className="text-xs text-stone-400">–</span>
+            <input
               type="date"
-              className="h-9 w-[140px]"
+              className="h-7 w-[130px] border-0 bg-transparent text-xs text-stone-800 focus:outline-none"
               value={dueDateTo}
               onChange={(e) => {
                 setDueQuickFilter(null);
@@ -424,11 +519,9 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
               aria-label="Due date to"
             />
             {dueDateFrom || dueDateTo ? (
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="sm"
-                className="h-9 px-2 text-xs"
+                className="ml-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-800"
                 onClick={() => {
                   setDueDateFrom("");
                   setDueDateTo("");
@@ -436,48 +529,71 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
                 }}
               >
                 Clear
-              </Button>
+              </button>
             ) : null}
           </div>
         </div>
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">Source:</span>
-          <select
-            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
-            value={sourceFilter}
-            onChange={(e) => {
-              setDueQuickFilter(null);
-              setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType);
-              setPage(1);
-            }}
-            aria-label="Filter by invoice source"
-          >
-            <option value="all">All sources</option>
-            {TAX_INVOICE_ENTITY_FORM_OPTIONS.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <span className="ml-2 text-sm text-muted-foreground">Status:</span>
-          <select
-            className="h-9 rounded-md border border-stone-200 bg-white px-2 text-sm"
-            value={statusFilter}
-            onChange={(e) => {
-              setDueQuickFilter(null);
-              setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue);
-              setPage(1);
-            }}
-            aria-label="Filter by invoice status"
-          >
-            <option value="all">All statuses</option>
-            {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Source:</span>
+            <select
+              className="h-9 rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-700 shadow-sm focus:border-primary focus:outline-none"
+              value={sourceFilter}
+              onChange={(e) => {
+                setDueQuickFilter(null);
+                setSourceFilter(e.target.value as "all" | TaxInvoiceEntityType);
+                setPage(1);
+              }}
+              aria-label="Filter by invoice source"
+            >
+              <option value="all">All sources</option>
+              {TAX_INVOICE_ENTITY_FORM_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Status:</span>
+            <select
+              className="h-9 rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-700 shadow-sm focus:border-primary focus:outline-none"
+              value={statusFilter}
+              onChange={(e) => {
+                setDueQuickFilter(null);
+                setStatusFilter(e.target.value as "all" | TaxInvoiceStatusValue);
+                setPage(1);
+              }}
+              aria-label="Filter by invoice status"
+            >
+              <option value="all">All statuses</option>
+              {TAX_INVOICE_STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Receipt:</span>
+            <select
+              className="h-9 rounded-md border border-stone-200 bg-white px-2.5 text-xs text-stone-700 shadow-sm focus:border-primary focus:outline-none"
+              value={receiptFilter}
+              onChange={(e) => {
+                setReceiptFilter(
+                  e.target.value as "all" | "not_generated" | "generated",
+                );
+              }}
+              aria-label="Filter by receipt status"
+            >
+              <option value="all">All receipts</option>
+              <option value="not_generated">Not generated yet</option>
+              <option value="generated">Receipt generated</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -491,11 +607,19 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
           <div className="rounded-lg border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-900">
             {error}
           </div>
-        ) : rows.length === 0 ? (
+        ) : displayedRows.length === 0 ? (
           <EmptyState
             icon={Receipt}
-            title="No tax invoices"
-            description="No tax invoices matched your filters for this user."
+            title={
+              receiptFilter === "not_generated"
+                ? "No pending receipts"
+                : "No invoices"
+            }
+            description={
+              receiptFilter === "not_generated"
+                ? "All invoices on this page already have a tax invoice generated."
+                : "No invoices matched your filters for this user."
+            }
             className="py-12"
           />
         ) : (
@@ -504,6 +628,7 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
               <thead className="border-b border-stone-200 text-xs font-semibold text-stone-500">
                 <tr>
                   <th className="px-3 py-2">Invoice #</th>
+                  <th className="px-3 py-2">Tax Invoice</th>
                   <th className="px-3 py-2">Date</th>
                   <th className="px-3 py-2">Customer</th>
                   <th className="px-3 py-2">Amount</th>
@@ -515,7 +640,7 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
-                {rows.map((row) => (
+                {displayedRows.map((row) => (
                   <tr
                     key={row.id}
                     className="cursor-pointer transition-colors hover:bg-stone-50/80"
@@ -527,6 +652,35 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
                   >
                     <td className="px-3 py-2.5 font-medium text-stone-900">
                       {row.taxInvoiceNumber?.trim() || `Invoice #${row.id}`}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {(() => {
+                        const rid = receiptIdByInvoiceId[row.id];
+                        const taxInvoiceNum = receiptTaxInvoiceNumberByInvoiceId[row.id];
+                        if (rid != null && rid > 0) {
+                          return (
+                            <Link
+                              to={`/billing/generated-receipt/${rid}`}
+                              className="font-medium text-primary hover:underline"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {taxInvoiceNum || `Receipt #${rid}`}
+                            </Link>
+                          );
+                        }
+                        if (Object.hasOwn(receiptIdByInvoiceId, row.id)) {
+                          return (
+                            <span className="inline-flex items-center rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-500 ring-1 ring-stone-200">
+                              Not generated yet
+                            </span>
+                          );
+                        }
+                        return (
+                          <span className="text-xs text-muted-foreground">
+                            Checking…
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-stone-600">
                       {formatDocumentDate(row.documentDate)}
@@ -549,13 +703,15 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
                         >
                           {TAX_INVOICE_ENTITY_TYPE_LABEL[row.entityType]}
                         </span>
-                      ) : row.bookingId != null ? (
+                      ) : (row.bookingId != null && row.bookingId > 0) ||
+                        Boolean(row.linkedBookingReference?.trim()) ||
+                        Boolean(row.linkedBookingId?.trim()) ? (
                         <span
                           className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${taxInvoiceEntityBadgeClass(
-                            "CUSTOMER_BOOKING",
+                            "BOOKING_CONTRACT",
                           )}`}
                         >
-                          {TAX_INVOICE_ENTITY_TYPE_LABEL.CUSTOMER_BOOKING}
+                          {TAX_INVOICE_ENTITY_TYPE_LABEL.BOOKING_CONTRACT}
                         </span>
                       ) : (
                         <span className="text-muted-foreground">—</span>
@@ -636,12 +792,56 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
                               View detail
                             </Link>
                           </DropdownMenuItem>
-                          <DropdownMenuItem asChild>
-                            <Link to={`/billing/tax-invoice/edit/${row.id}`}>
-                              <Pencil className="size-4" />
-                              Edit
-                            </Link>
-                          </DropdownMenuItem>
+                          {(() => {
+                            const genRid = receiptIdByInvoiceId[row.id];
+                            const isPendingInvoice =
+                              (row.status ?? "").toUpperCase() === "PENDING";
+                            if (genRid != null && genRid > 0) {
+                              return (
+                                <>
+                                  <DropdownMenuItem asChild>
+                                    <Link to={`/billing/generated-receipt/${genRid}`}>
+                                      <FileText className="size-4" />
+                                      View generated receipt
+                                    </Link>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem asChild>
+                                    <Link
+                                      to={`/billing/receipt/new?receiptId=${genRid}`}
+                                    >
+                                      <Pencil className="size-4" />
+                                      Edit
+                                    </Link>
+                                  </DropdownMenuItem>
+                                </>
+                              );
+                            }
+                            return (
+                              <>
+                                {Object.hasOwn(receiptIdByInvoiceId, row.id) ? (
+                                  <DropdownMenuItem
+                                    onSelect={() =>
+                                      navigate(
+                                        `/billing/receipt/new?fromInvoiceId=${row.id}`,
+                                      )
+                                    }
+                                    disabled={savingId === row.id || isPendingInvoice}
+                                  >
+                                    <FilePlus2 className="size-4" />
+                                    Generate receipt
+                                  </DropdownMenuItem>
+                                ) : null}
+                                <DropdownMenuItem asChild>
+                                  <Link
+                                    to={`/billing/tax-invoice/new?draftId=${row.id}`}
+                                  >
+                                    <Pencil className="size-4" />
+                                    Edit
+                                  </Link>
+                                </DropdownMenuItem>
+                              </>
+                            );
+                          })()}
                           <DropdownMenuItem onSelect={() => openStatusModal(row)}>
                             <RefreshCw className="size-4" />
                             Change status

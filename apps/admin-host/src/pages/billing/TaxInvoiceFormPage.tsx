@@ -9,14 +9,18 @@ import {
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { saveTaxInvoiceDraft, submitTaxInvoice } from "./tax-invoice-draft-api";
 import { getSessionUserNumericId } from "@/shared/auth/session-user-id";
+import { usePermissionAuthorization } from "@repo/admin-access";
 import {
   buildGenerateReceiptPayload,
+  getNextReceiptNumber,
   getReceiptById,
   mapReceiptDetailToTaxInvoiceDetail,
   postGenerateReceipt,
+  putUpdateReceipt,
   receiptDetailNumericId,
   type ReceiptDetail,
 } from "@/shared/api/lily-receipt-api";
+import { suggestReceiptNumber } from "./tax-invoice-number";
 import {
   Accordion,
   AccordionContent,
@@ -55,25 +59,31 @@ import {
   Building2,
   Calculator,
   FileText,
-  LayoutTemplate,
   ListOrdered,
   PenLine,
+  Printer,
   UserRound,
 } from "lucide-react";
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
 import { LilyUserCombobox } from "@/features/billing/LilyUserCombobox";
 import { InvoiceUnitFormSelect } from "@/features/billing/InvoiceUnitFormSelect";
+import { InvoicePrefixSelect } from "@/features/billing/InvoicePrefixSelect";
+import { InvoicePrefixManagerDialog } from "./InvoicePrefixManagerDialog";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { lilyUserLegalName } from "@/shared/lib/lily-user-display";
 import {
   InvoicePreview,
+  printInvoiceDocument,
   type TaxInvoicePreviewNavTarget,
 } from "@/features/billing/component/Invoice";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
   getTaxInvoiceById,
+  getTaxInvoiceTransactions,
+  type InvcTrxDto,
   type TaxInvoiceDetail,
 } from "@/shared/api/lily-tax-invoice-api";
+import { getLilyUserProfileByUserId } from "@/shared/api/lily-users-api";
 import {
   normalizeLilyImageFileUrl,
   uploadLilyImageFile,
@@ -139,8 +149,22 @@ function formatThb(n: number): string {
   }).format(n);
 }
 
+function toDmyString(dateStr: string | null | undefined): string | null {
+  if (!dateStr) return null;
+  const trimmed = dateStr.trim();
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  if (match) {
+    const [, y, m, d] = match;
+    return `${d}/${m}/${y}`;
+  }
+  return null;
+}
+
 export type TaxInvoiceFormPageProps = {
-  /** `invoice` = ORIGINAL INVOICE; `receipt` = ORIGINAL INVOICE&RECEIPT (+ Received by). */
+  /** `invoice` = ORIGINAL INVOICE & RECEIPT; `receipt` = ORIGINAL TAX INVOICE & RECEIPT (+ Received by). */
   documentKind?: TaxInvoiceDocumentKind;
 };
 
@@ -153,6 +177,8 @@ export function TaxInvoiceFormPage({
 }: TaxInvoiceFormPageProps = {}) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { hasPermission } = usePermissionAuthorization();
+  const canUpdateReceipt = hasPermission("billing.receipt.update");
   const [prefillPayload, setPrefillPayload] =
     useState<TaxInvoicePrefillPayload | null>(null);
   const [savedDraftId, setSavedDraftId] = useState<number | null>(null);
@@ -169,6 +195,11 @@ export function TaxInvoiceFormPage({
   /** Source tax invoice when generating a receipt snapshot (`?fromInvoiceId=`). */
   const [fromInvoiceDetail, setFromInvoiceDetail] =
     useState<TaxInvoiceDetail | null>(null);
+  const [fromInvoiceTransactions, setFromInvoiceTransactions] = useState<
+    InvcTrxDto[]
+  >([]);
+  const [fromInvoiceTrxPaymentDate, setFromInvoiceTrxPaymentDate] =
+    useState<string | null>(null);
   const [fromInvoiceLoadError, setFromInvoiceLoadError] = useState<string | null>(
     null,
   );
@@ -179,6 +210,7 @@ export function TaxInvoiceFormPage({
   const [editReceiptLoadError, setEditReceiptLoadError] = useState<string | null>(
     null,
   );
+  const [prefixManagerOpen, setPrefixManagerOpen] = useState(false);
   const [editReceiptLoading, setEditReceiptLoading] = useState(false);
   const [orgSellerProfile, setOrgSellerProfile] = useState<OrganizationDto | null>(
     null,
@@ -217,6 +249,15 @@ export function TaxInvoiceFormPage({
 
   const fromInvoiceId = useMemo(() => {
     const raw = searchParams.get("fromInvoiceId")?.trim();
+    if (!raw || !/^\d+$/.test(raw)) {
+      return null;
+    }
+    const n = Number(raw);
+    return n > 0 ? n : null;
+  }, [searchParams]);
+
+  const fromTrxId = useMemo(() => {
+    const raw = searchParams.get("fromTrxId")?.trim();
     if (!raw || !/^\d+$/.test(raw)) {
       return null;
     }
@@ -283,6 +324,8 @@ export function TaxInvoiceFormPage({
   useEffect(() => {
     if (fromInvoiceId == null || documentKindProp !== "receipt" || isEditingReceiptSnapshot) {
       setFromInvoiceDetail(null);
+      setFromInvoiceTransactions([]);
+      setFromInvoiceTrxPaymentDate(null);
       setFromInvoiceLoadError(null);
       setFromInvoiceLoading(false);
       return;
@@ -291,16 +334,33 @@ export function TaxInvoiceFormPage({
     setFromInvoiceLoading(true);
     setFromInvoiceLoadError(null);
     setFromInvoiceDetail(null);
+    setFromInvoiceTransactions([]);
+    setFromInvoiceTrxPaymentDate(null);
     void (async () => {
       try {
-        const d = await getTaxInvoiceById(fromInvoiceId);
-        if (!cancelled) setFromInvoiceDetail(d);
+        const [d, trxs] = await Promise.all([
+          getTaxInvoiceById(fromInvoiceId),
+          getTaxInvoiceTransactions(fromInvoiceId).catch(() => [] as InvcTrxDto[]),
+        ]);
+        if (cancelled) return;
+        setFromInvoiceDetail(d);
+        setFromInvoiceTransactions(trxs || []);
+        const matchingTrx = fromTrxId
+          ? (trxs || []).find((t) => t.id === fromTrxId)
+          : null;
+        if (matchingTrx?.paymentDate) {
+          setFromInvoiceTrxPaymentDate(matchingTrx.paymentDate);
+        } else if (trxs && trxs.length > 0 && trxs[0]?.paymentDate) {
+          setFromInvoiceTrxPaymentDate(trxs[0].paymentDate);
+        }
       } catch (e: unknown) {
         if (!cancelled) {
           setFromInvoiceLoadError(
             axiosErrorMessage(e, "Failed to load source tax invoice"),
           );
           setFromInvoiceDetail(null);
+          setFromInvoiceTransactions([]);
+          setFromInvoiceTrxPaymentDate(null);
         }
       } finally {
         if (!cancelled) setFromInvoiceLoading(false);
@@ -309,7 +369,7 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [fromInvoiceId, documentKindProp, isEditingReceiptSnapshot]);
+  }, [fromInvoiceId, fromTrxId, documentKindProp, isEditingReceiptSnapshot]);
 
   useEffect(() => {
     if (draftIdFromUrl == null || isReceiptSnapshotFlow) {
@@ -527,9 +587,7 @@ export function TaxInvoiceFormPage({
           ...mapped.document,
           documentTitleTh: titles.documentTitleTh,
           documentTitleEn: titles.documentTitleEn,
-          documentLabel:
-            mapped.document.documentLabel?.trim() ||
-            "Original tax invoice / Receipt",
+          documentLabel: mapped.document.documentLabel?.trim() || "",
         },
       };
       const withSig = applyInvoiceSignatureDefaults(withTitles, "receipt");
@@ -540,15 +598,109 @@ export function TaxInvoiceFormPage({
     if (fromInvoiceDetail != null) {
       const mapped = mapTaxInvoiceDetailToFormValues(fromInvoiceDetail);
       const titles = taxInvoiceTitlesForKind("receipt");
+
+      const matchingTrx = fromTrxId
+        ? fromInvoiceTransactions.find((t) => t.id === fromTrxId)
+        : fromInvoiceTransactions.length === 1
+          ? fromInvoiceTransactions[0]
+          : null;
+
+      const targetPaymentDate =
+        toDmyString(matchingTrx?.paymentDate) ||
+        toDmyString(fromInvoiceDetail.paymentDateDmy) ||
+        toDmyString(fromInvoiceDetail.paymentDate) ||
+        toDmyString(fromInvoiceTrxPaymentDate);
+      const resolvedDate = targetPaymentDate || mapped.document.documentDate;
+
+      let subtotal = mapped.subtotal;
+      let vatAmount = mapped.vatAmount;
+      let grandTotal = mapped.grandTotal;
+      let beforeVat = mapped.beforeVat;
+      let items = mapped.items;
+
+      if (matchingTrx && Number(matchingTrx.amount) > 0) {
+        const trxAmount = Number(matchingTrx.amount);
+        grandTotal = trxAmount;
+        const vatPercent = Number(mapped.vatPercent) || 0;
+        const isVatActive = mapped.vatEnabled === "yes" && vatPercent > 0;
+
+        if (isVatActive) {
+          subtotal = Math.round((trxAmount / (1 + vatPercent / 100)) * 100) / 100;
+          vatAmount = Math.round((trxAmount - subtotal) * 100) / 100;
+          beforeVat = subtotal;
+        } else {
+          subtotal = trxAmount;
+          vatAmount = 0;
+          beforeVat = trxAmount;
+        }
+
+        if (items.length === 1) {
+          items = [
+            {
+              ...items[0],
+              quantity: 1,
+              unitPrice: subtotal,
+              amount: subtotal,
+            },
+          ];
+        } else if (items.length > 1 && mapped.subtotal > 0) {
+          const ratio = subtotal / mapped.subtotal;
+          let runningTotal = 0;
+          items = items.map((it, idx) => {
+            if (idx === items.length - 1) {
+              const lastAmt = Math.round((subtotal - runningTotal) * 100) / 100;
+              return {
+                ...it,
+                unitPrice: Math.round((lastAmt / (it.quantity || 1)) * 100) / 100,
+                amount: lastAmt,
+              };
+            }
+            const itemAmt = Math.round(it.amount * ratio * 100) / 100;
+            runningTotal += itemAmt;
+            return {
+              ...it,
+              unitPrice: Math.round((itemAmt / (it.quantity || 1)) * 100) / 100,
+              amount: itemAmt,
+            };
+          });
+        }
+      }
+
       const withTitles = {
         ...mapped,
+        subtotal,
+        vatAmount,
+        grandTotal,
+        beforeVat,
+        discount: 0,
+        discountKind: "fixed" as const,
+        discountPercentage: 0,
         document: {
           ...mapped.document,
           documentTitleTh: titles.documentTitleTh,
           documentTitleEn: titles.documentTitleEn,
-          documentLabel:
-            mapped.document.documentLabel?.trim() ||
-            "Original tax invoice / Receipt",
+          documentDate: resolvedDate,
+          dueDate: "",
+          taxInvoiceNumber: suggestReceiptNumber({
+            documentDateDmy: resolvedDate,
+          }),
+          documentLabel: mapped.document.documentLabel?.trim() || "",
+        },
+        items: items.map((it, idx, arr) => ({
+          ...it,
+          referenceInvoice:
+            idx === arr.length - 1
+              ? fromInvoiceDetail.document?.taxInvoiceNumber?.trim() ||
+                (fromInvoiceDetail.id ? `Invoice #${fromInvoiceDetail.id}` : "") ||
+                it.referenceInvoice?.trim() ||
+                ""
+              : "",
+        })),
+        signatures: {
+          ...mapped.signatures,
+          receivedByDate: resolvedDate,
+          accountantDate: resolvedDate,
+          approvedByDate: resolvedDate,
         },
       };
       const withSig = applyInvoiceSignatureDefaults(withTitles, "receipt");
@@ -586,6 +738,7 @@ export function TaxInvoiceFormPage({
   }, [
     editReceiptDetail,
     fromInvoiceDetail,
+    fromInvoiceTrxPaymentDate,
     editDetail,
     entityContextKey,
     prefillPayload,
@@ -634,9 +787,90 @@ export function TaxInvoiceFormPage({
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingStamp, setUploadingStamp] = useState(false);
 
+  const documentDateWatch = useWatch({ control, name: "document.documentDate" });
+  const prevDocDateRef = useRef(defaultValues.document.documentDate);
+
   useEffect(() => {
-    reset(defaultValues, { keepDirtyValues: false, keepErrors: false });
+    reset(defaultValues, { keepDirtyValues: true, keepErrors: false });
+    prevDocDateRef.current = defaultValues.document.documentDate;
   }, [defaultValues, reset]);
+
+  useEffect(() => {
+    if (editReceiptDetail != null || editDetail != null) {
+      return;
+    }
+    let cancelled = false;
+    void getNextReceiptNumber()
+      .then((num) => {
+        if (!cancelled && typeof num === "string" && num.trim()) {
+          setValue("document.taxInvoiceNumber", num.trim(), { shouldDirty: false });
+        }
+      })
+      .catch(() => {
+        // keep fallback
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [editReceiptDetail, editDetail, setValue]);
+
+  // Synchronize Accountant date, Approved by date, and Received by date with Document date
+  useEffect(() => {
+    if (
+      documentDateWatch &&
+      documentDateWatch !== prevDocDateRef.current
+    ) {
+      prevDocDateRef.current = documentDateWatch;
+      setValue("signatures.accountantDate", documentDateWatch, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      setValue("signatures.approvedByDate", documentDateWatch, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+      if (resolvedDocumentKind === "receipt") {
+        setValue("signatures.receivedByDate", documentDateWatch, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      }
+    }
+  }, [documentDateWatch, resolvedDocumentKind, setValue]);
+
+  // When generating a receipt from an invoice, prefill Document date, Received by date, Accountant date, and Approved by date with TRX payment date
+  useEffect(() => {
+    if (isReceiptFromInvoice && fromInvoiceDetail != null) {
+      const targetPaymentDate =
+        toDmyString(fromInvoiceDetail.paymentDateDmy) ||
+        toDmyString(fromInvoiceDetail.paymentDate) ||
+        toDmyString(fromInvoiceTrxPaymentDate);
+      if (targetPaymentDate) {
+        setValue("document.documentDate", targetPaymentDate, {
+          shouldDirty: false,
+          shouldValidate: true,
+        });
+        setValue("signatures.receivedByDate", targetPaymentDate, {
+          shouldDirty: false,
+          shouldValidate: true,
+        });
+        setValue("signatures.accountantDate", targetPaymentDate, {
+          shouldDirty: false,
+          shouldValidate: true,
+        });
+        setValue("signatures.approvedByDate", targetPaymentDate, {
+          shouldDirty: false,
+          shouldValidate: true,
+        });
+        prevDocDateRef.current = targetPaymentDate;
+      }
+    }
+  }, [
+    isReceiptFromInvoice,
+    fromInvoiceDetail,
+    fromInvoiceTrxPaymentDate,
+    setValue,
+  ]);
 
   useEffect(() => {
     if (!(sellerLogoFile instanceof File)) {
@@ -863,6 +1097,11 @@ export function TaxInvoiceFormPage({
   const persistTaxInvoiceDraft = useCallback(
     async (successToast: "manual" | "progress") => {
       if (isReceiptSnapshotFlow) {
+        if (isEditingReceiptSnapshot && !canUpdateReceipt) {
+          throw new Error(
+            "You do not have permission to edit receipts (billing.receipt.update).",
+          );
+        }
         const invoiceIdForReceipt =
           (editReceiptDetail?.invoiceId != null &&
           editReceiptDetail.invoiceId > 0
@@ -881,15 +1120,22 @@ export function TaxInvoiceFormPage({
             "Sign in again so your Lily user id is available for “received by”.",
           );
         }
-        const created = await postGenerateReceipt(
-          buildGenerateReceiptPayload({
-            values: getValues(),
-            invoiceId: invoiceIdForReceipt,
-            approveByUserId,
-            approvedDate: editReceiptDetail?.approvedDate ?? undefined,
-          }),
-        );
-        const rid = receiptDetailNumericId(created);
+        const payload = buildGenerateReceiptPayload({
+          values: getValues(),
+          invoiceId: invoiceIdForReceipt,
+          approveByUserId,
+          approvedDate: editReceiptDetail?.approvedDate ?? undefined,
+          trxId: fromTrxId ?? undefined,
+        });
+        const currentReceiptId =
+          (editReceiptDetail != null
+            ? receiptDetailNumericId(editReceiptDetail)
+            : null) ?? receiptIdFromUrl;
+        const created =
+          isEditingReceiptSnapshot && currentReceiptId != null
+            ? await putUpdateReceipt(currentReceiptId, payload)
+            : await postGenerateReceipt(payload);
+        const rid = receiptDetailNumericId(created) ?? currentReceiptId;
         if (rid == null) {
           throw new Error("Receipt saved but no receipt id was returned.");
         }
@@ -939,6 +1185,8 @@ export function TaxInvoiceFormPage({
       setSearchParams,
       isReceiptSnapshotFlow,
       isEditingReceiptSnapshot,
+      canUpdateReceipt,
+      receiptIdFromUrl,
       fromInvoiceId,
       editReceiptDetail,
       navigate,
@@ -985,6 +1233,14 @@ export function TaxInvoiceFormPage({
     async (values) => {
       try {
         if (isReceiptSnapshotFlow) {
+          if (isEditingReceiptSnapshot && !canUpdateReceipt) {
+            showToast.error({
+              title: "Permission denied",
+              description:
+                "You do not have permission to edit receipts (billing.receipt.update).",
+            });
+            return;
+          }
           const invoiceIdForReceipt =
             (editReceiptDetail?.invoiceId != null &&
             editReceiptDetail.invoiceId > 0
@@ -1010,15 +1266,22 @@ export function TaxInvoiceFormPage({
             });
             return;
           }
-          const created = await postGenerateReceipt(
-            buildGenerateReceiptPayload({
-              values,
-              invoiceId: invoiceIdForReceipt,
-              approveByUserId,
-              approvedDate: editReceiptDetail?.approvedDate ?? undefined,
-            }),
-          );
-          const rid = receiptDetailNumericId(created);
+          const payload = buildGenerateReceiptPayload({
+            values,
+            invoiceId: invoiceIdForReceipt,
+            approveByUserId,
+            approvedDate: editReceiptDetail?.approvedDate ?? undefined,
+            trxId: fromTrxId ?? undefined,
+          });
+          const currentReceiptId =
+            (editReceiptDetail != null
+              ? receiptDetailNumericId(editReceiptDetail)
+              : null) ?? receiptIdFromUrl;
+          const created =
+            isEditingReceiptSnapshot && currentReceiptId != null
+              ? await putUpdateReceipt(currentReceiptId, payload)
+              : await postGenerateReceipt(payload);
+          const rid = receiptDetailNumericId(created) ?? currentReceiptId;
           if (rid == null) {
             throw new Error("Receipt saved but no receipt id was returned.");
           }
@@ -1188,7 +1451,13 @@ export function TaxInvoiceFormPage({
     }
   }, [handlePersistDraftFailure, persistTaxInvoiceDraft]);
 
-  const submitDisabled = formState.isSubmitting || savingDraft || issuing;
+  const submitDisabled =
+    formState.isSubmitting ||
+    savingDraft ||
+    issuing ||
+    uploadingLogo ||
+    uploadingStamp ||
+    (isReceiptSnapshotFlow && isEditingReceiptSnapshot && !canUpdateReceipt);
 
   const handleFormSubmit = useCallback(
     (e: FormEvent<HTMLFormElement>) => {
@@ -1286,8 +1555,9 @@ export function TaxInvoiceFormPage({
       : null) ?? fromInvoiceId;
 
   return (
-    <div className="space-y-6 h-full">
-      <PageHeader
+    <div className="flex flex-col flex-1 min-h-0 h-full max-h-full gap-4 xl:overflow-hidden">
+      <div className="shrink-0">
+        <PageHeader
         breadcrumbs={[
           { label: "Billing & Payment" },
           {
@@ -1334,7 +1604,15 @@ export function TaxInvoiceFormPage({
               type="button"
               variant="secondary"
               className="shrink-0"
-              disabled={savingDraft}
+              disabled={
+                savingDraft ||
+                (isReceiptSnapshotFlow && isEditingReceiptSnapshot && !canUpdateReceipt)
+              }
+              title={
+                isReceiptSnapshotFlow && isEditingReceiptSnapshot && !canUpdateReceipt
+                  ? "You do not have permission to edit receipts (billing.receipt.update)"
+                  : undefined
+              }
               onClick={() => void onSaveDraft()}
             >
               {savingDraft
@@ -1370,9 +1648,10 @@ export function TaxInvoiceFormPage({
           </>
         }
       />
+      </div>
 
       {isEditingReceiptLoaded ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
+        <div className="shrink-0 rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
           <span className="font-semibold">Editing receipt </span>
           <span className="font-mono">
             #{receiptDetailNumericId(editReceiptDetail) ?? receiptIdFromUrl}
@@ -1392,7 +1671,7 @@ export function TaxInvoiceFormPage({
         </div>
       ) : null}
       {editDetail ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
+        <div className="shrink-0 rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
           <span className="font-semibold">
             Editing{" "}
             {resolvedDocumentKind === "receipt" ? "receipt " : "invoice "}
@@ -1422,7 +1701,7 @@ export function TaxInvoiceFormPage({
           </span>
         </div>
       ) : resolvedSource ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
+        <div className="shrink-0 rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
           <span className="font-semibold">Invoice source: </span>
           {TAX_INVOICE_ENTITY_TYPE_LABEL[resolvedSource.entityType]} · id{" "}
           <span className="font-mono">{resolvedSource.entityId}</span>
@@ -1452,7 +1731,7 @@ export function TaxInvoiceFormPage({
           )}
         </div>
       ) : !draftIdFromUrl ? (
-        <div className="rounded-lg border border-stone-200 bg-stone-50/90 px-4 py-3 text-sm text-stone-700">
+        <div className="shrink-0 rounded-lg border border-stone-200 bg-stone-50/90 px-4 py-3 text-sm text-stone-700">
           Standalone invoice — no booking or contract link is required. Fill
           seller, customer, and line items manually. To pre-fill from a booking
           or contract, open this page with{" "}
@@ -1467,12 +1746,12 @@ export function TaxInvoiceFormPage({
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(260px,360px)_minmax(0,1fr)] xl:items-start xl:gap-8">
-        <ScrollArea className="h-[calc(100vh-6.5rem)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(460px,560px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(520px,640px)_minmax(0,1fr)] xl:grid-rows-1 xl:items-stretch xl:gap-8 flex-1 min-h-0 xl:h-full xl:max-h-full xl:overflow-hidden">
+        <ScrollArea className="h-full min-h-0 pr-3 [&>div>div]:!block [&>div>div]:!w-full [&>div>div]:!min-w-0">
           <Form {...form}>
             <form
               ref={invoiceFormRef}
-              className="space-y-6"
+              className="space-y-6 w-full min-w-0"
               onSubmit={handleFormSubmit}
               noValidate
             >
@@ -1630,16 +1909,22 @@ export function TaxInvoiceFormPage({
                       <div className="flex flex-col gap-4">
                         <FormTextInput
                           form={form}
+                          name="seller.signatoryTitle"
+                          label="Signatory title / label"
+                          placeholder="Authorized signature"
+                        />
+                        <FormTextInput
+                          form={form}
                           name="seller.signatoryName"
                           label="Signatory name (Thai)"
-                          placeholder="นายสมชาย ใจดี"
+                          placeholder="ในนามของบริษัท ซีนิคฮับ จำกัด"
                           required
                         />
                         <FormTextInput
                           form={form}
                           name="seller.signatoryNameEn"
                           label="Signatory name (English)"
-                          placeholder="Somchai Jaidee"
+                          placeholder="In the name of Zenichub Co., Ltd"
                         />
                       </div>
                     </section>
@@ -1708,6 +1993,35 @@ export function TaxInvoiceFormPage({
                                         shouldValidate: true,
                                       });
                                     }
+                                  }
+                                  if (typeof userId === "number" && userId > 0) {
+                                    void getLilyUserProfileByUserId(userId).then((profile) => {
+                                      if (!profile) return;
+                                      if (profile.tenantTaxId?.trim()) {
+                                        setValue("customer.taxId", profile.tenantTaxId.trim(), {
+                                          shouldDirty: true,
+                                          shouldValidate: true,
+                                        });
+                                      }
+                                      const addr =
+                                        profile.tenantBillingAddress?.trim() ||
+                                        profile.address?.trim();
+                                      if (addr) {
+                                        setValue("customer.address", addr, {
+                                          shouldDirty: true,
+                                          shouldValidate: true,
+                                        });
+                                      }
+                                      const phone =
+                                        profile.tenantCompanyContactPhNo?.trim() ||
+                                        profile.phoneNumber?.trim();
+                                      if (phone) {
+                                        setValue("customer.phone", phone, {
+                                          shouldDirty: true,
+                                          shouldValidate: true,
+                                        });
+                                      }
+                                    });
                                   }
                                 }}
                               />
@@ -1857,7 +2171,7 @@ export function TaxInvoiceFormPage({
                           form={form}
                           name="document.documentTitleEn"
                           label="Document title (English)"
-                          placeholder="Tax invoice"
+                          placeholder="ORIGINAL TAX INVOICE & RECEIPT"
                           required
                         />
                       </div>
@@ -1896,8 +2210,7 @@ export function TaxInvoiceFormPage({
                         <FormDmyDateInput
                           form={form}
                           name="document.dueDate"
-                          label="Due date"
-                          required
+                          label="Due date (optional)"
                         />
                       </div>
                     </section>
@@ -1978,21 +2291,58 @@ export function TaxInvoiceFormPage({
                             id={`tax-inv-line-${i}`}
                             className="scroll-mt-28 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm ring-1 ring-stone-950/5"
                           >
-                            <div className="flex items-center justify-between gap-3 border-b border-stone-100 bg-stone-50/80 px-4 py-3 sm:px-5">
-                              <span className="text-sm font-semibold text-stone-900">
+                            <div className="flex items-center justify-between gap-2 border-b border-stone-100 bg-stone-50/80 px-4 py-3 sm:px-5">
+                              <span className="text-sm font-semibold text-stone-900 shrink-0">
                                 Line {i + 1}
                               </span>
-                              {fields.length > 1 ? (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  className="shrink-0 text-rose-600"
-                                  onClick={() => remove(i)}
-                                >
-                                  Remove
-                                </Button>
-                              ) : null}
+                              <div className="flex items-center gap-2 shrink-0">
+                                <InvoicePrefixSelect
+                                  onSelect={(prefix) => {
+                                    if (prefix.description != null) {
+                                      form.setValue(`items.${i}.description`, prefix.description, {
+                                        shouldValidate: true,
+                                        shouldDirty: true,
+                                      });
+                                    }
+                                    if (prefix.descriptionDetail != null) {
+                                      form.setValue(`items.${i}.descriptionDetails`, prefix.descriptionDetail, {
+                                        shouldValidate: true,
+                                        shouldDirty: true,
+                                      });
+                                    }
+                                    if (prefix.note != null) {
+                                      form.setValue(`items.${i}.note`, prefix.note, {
+                                        shouldValidate: true,
+                                        shouldDirty: true,
+                                      });
+                                    }
+                                  }}
+                                  onOpenManager={() => setPrefixManagerOpen(true)}
+                                />
+                                {fields.length > 1 ? (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="shrink-0 text-rose-600"
+                                    onClick={() => {
+                                      const isRemovingLast = i === fields.length - 1;
+                                      const lastRef = form.getValues(`items.${i}.referenceInvoice`)?.trim();
+                                      remove(i);
+                                      if (isRemovingLast && lastRef && fields.length > 1) {
+                                        const newLastIndex = fields.length - 2;
+                                        form.setValue(
+                                          `items.${newLastIndex}.referenceInvoice`,
+                                          lastRef,
+                                          { shouldValidate: true, shouldDirty: true },
+                                        );
+                                      }
+                                    }}
+                                  >
+                                    Remove
+                                  </Button>
+                                ) : null}
+                              </div>
                             </div>
                             <div className="space-y-6 p-4 sm:p-5">
                               <div className="grid gap-4">
@@ -2007,8 +2357,8 @@ export function TaxInvoiceFormPage({
                                   <FormTextarea
                                     form={form}
                                     name={`items.${i}.descriptionDetails`}
-                                    label="Sub-detail (date & time)"
-                                    placeholder="e.g. 15 Jan 2026, 10:00–12:00"
+                                    label="Sub-detail"
+                                    placeholder="e.g. Additional details, scope, or schedule"
                                     rows={2}
                                   />
                                   <FormTextarea
@@ -2019,12 +2369,18 @@ export function TaxInvoiceFormPage({
                                     rows={2}
                                   />
                                 </div>
-                                <FormTextInput
-                                  form={form}
-                                  name={`items.${i}.referenceInvoice`}
-                                  label="Reference invoice"
-                                  placeholder="e.g. INV-2026-001234"
-                                />
+                                {i === fields.length - 1 ? (
+                                  <FormTextInput
+                                    form={form}
+                                    name={`items.${i}.referenceInvoice`}
+                                    label="Reference invoice"
+                                    placeholder="e.g. INV-2026-001234"
+                                    required={
+                                      isReceiptSnapshotFlow ||
+                                      resolvedDocumentKind === "receipt"
+                                    }
+                                  />
+                                ) : null}
                               </div>
                               <div className="border-t border-stone-100 pt-5">
                                 <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-stone-500">
@@ -2083,19 +2439,34 @@ export function TaxInvoiceFormPage({
                           type="button"
                           variant="outline"
                           className="w-full shrink-0"
-                          onClick={() =>
+                          onClick={() => {
+                            const existingRef =
+                              form
+                                .getValues("items")
+                                ?.slice()
+                                .reverse()
+                                .find((it) => it.referenceInvoice?.trim())
+                                ?.referenceInvoice?.trim() ||
+                              fromInvoiceDetail?.document?.taxInvoiceNumber?.trim() ||
+                              (fromInvoiceDetail?.id
+                                ? `Invoice #${fromInvoiceDetail.id}`
+                                : "") ||
+                              "";
+                            fields.forEach((_, idx) => {
+                              form.setValue(`items.${idx}.referenceInvoice`, "");
+                            });
                             append({
                               no: fields.length + 1,
                               description: "",
                               descriptionDetails: "",
                               note: "",
-                              referenceInvoice: "",
+                              referenceInvoice: existingRef,
                               quantity: 1,
                               unit: "Pack",
                               unitPrice: 0,
                               amount: 0,
-                            })
-                          }
+                            });
+                          }}
                         >
                           Add line
                         </Button>
@@ -2291,7 +2662,7 @@ export function TaxInvoiceFormPage({
                           form={form}
                           name="remarks.withholdingTaxNoteTh"
                           label="Withholding tax note (Thai)"
-                          placeholder="e.g. หักภาษี ณ ที่จ่าย 3% ตามมาตรา …"
+                          placeholder="e.g. หมายเหตุ : บริษัทได้รับการยกเว้นหักภาษี ณ ที่จ่าย 3% ตามเลขที่บัตรส่งเสริม 68-0755-2-00-5-0"
                           rows={3}
                           required
                         />
@@ -2299,7 +2670,7 @@ export function TaxInvoiceFormPage({
                           form={form}
                           name="remarks.withholdingTaxNoteEn"
                           label="Withholding tax note (English)"
-                          placeholder="e.g. Withholding tax 3% per Section …"
+                          placeholder="e.g. Remark : Please do not withhold Tax 3% - Tax exemption by BOI No. 68-0755-2-00-5-0"
                           rows={3}
                           required
                         />
@@ -2308,7 +2679,7 @@ export function TaxInvoiceFormPage({
                           name="remarks.paymentInstructionTh"
                           label="Payment instruction (Thai)"
                           wrapperClassName="w-full"
-                          placeholder="e.g. ชำระภายใน 15 วันนับจากวันที่ใบกำกับภาษี"
+                          placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ"
                           rows={2}
                           required
                         />
@@ -2317,7 +2688,7 @@ export function TaxInvoiceFormPage({
                           name="remarks.bankAccountDetails"
                           label="Bank account details"
                           wrapperClassName="w-full"
-                          placeholder="Bank name, branch, account name, account no., SWIFT (if any)"
+                          placeholder="e.g. บัญชีออมทรัพย์ ธ.กสิกรไทย สาขาถนนรัชดาภิเษก(สุขุมวิท-พระราม4) เลขที่บัญชี 212-8-05026-7"
                           rows={3}
                           required
                         />
@@ -2358,7 +2729,6 @@ export function TaxInvoiceFormPage({
                             name="signatures.customerDate"
                             label="Customer date"
                             placeholder="DD/MM/YYYY"
-                            required
                           />
                           {resolvedDocumentKind === "receipt" ? (
                             <FormDmyDateInput
@@ -2389,43 +2759,6 @@ export function TaxInvoiceFormPage({
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem
-                  value="template"
-                  id="tax-inv-section-template"
-                  className="scroll-mt-24 border-stone-200/90"
-                >
-                  <AccordionTrigger className="px-4 py-4 hover:no-underline data-[state=open]:bg-stone-50/90">
-                    <span className="flex items-center gap-2 text-base font-semibold text-stone-900">
-                      <LayoutTemplate
-                        className="size-5 text-[#D49A42]"
-                        aria-hidden
-                      />
-                      Template revision
-                    </span>
-                  </AccordionTrigger>
-                  <AccordionContent className="[&>div]:border-none [&>div]:px-4 [&>div]:pb-5 [&>div]:pt-1">
-                    <section
-                      className="space-y-4"
-                      aria-labelledby="remarks-step-template-heading"
-                    >
-                      <h4
-                        id="remarks-step-template-heading"
-                        className="sr-only"
-                      >
-                        Template
-                      </h4>
-                      <div className="max-w-md rounded-xl border border-stone-200 bg-white p-5 shadow-sm ring-1 ring-stone-950/5">
-                        <FormTextInput
-                          form={form}
-                          name="templateRevision"
-                          label="Template revision"
-                          placeholder="e.g. 22-12-17"
-                          required
-                        />
-                      </div>
-                    </section>
-                  </AccordionContent>
-                </AccordionItem>
               </Accordion>
 
               <div className="flex flex-col-reverse gap-2 border-t border-stone-100 pt-10 sm:flex-row sm:justify-between">
@@ -2480,8 +2813,8 @@ export function TaxInvoiceFormPage({
           </Form>
         </ScrollArea>
 
-        <aside className="hidden min-h-0 xl:block">
-          <div className="sticky top-16 flex max-h-[calc(100vh-5rem)] flex-col gap-3">
+        <aside className="hidden min-h-0 xl:flex xl:flex-col h-full max-h-full overflow-hidden">
+          <div className="flex h-full min-h-0 flex-1 flex-col gap-3 overflow-hidden">
             <div className="shrink-0 border-l-4 border-[#D49A42] pl-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-stone-500">
                 Live preview
@@ -2552,6 +2885,7 @@ export function TaxInvoiceFormPage({
           <div className="min-h-0 flex-1 overflow-y-auto bg-stone-100 px-3 py-4 sm:px-6">
             {previewValues ? (
               <InvoicePreview
+                id="tax-invoice-form-dialog-preview"
                 data={previewValues}
                 className="shadow-lg"
                 minLineRows={2}
@@ -2569,6 +2903,19 @@ export function TaxInvoiceFormPage({
             </Button>
             <Button
               type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={() => {
+                const title =
+                  previewValues?.document?.taxInvoiceNumber?.trim() || "Tax Invoice";
+                printInvoiceDocument("tax-invoice-form-dialog-preview", title);
+              }}
+            >
+              <Printer className="size-4" />
+              Print
+            </Button>
+            <Button
+              type="button"
               className="bg-[#D49A42] text-white hover:bg-[#b8822f]"
               disabled={issuing || !previewValues}
               onClick={() => void onConfirmIssue()}
@@ -2583,6 +2930,11 @@ export function TaxInvoiceFormPage({
         open={validationIssueDialogOpen}
         onOpenChange={setValidationIssueDialogOpen}
         lines={validationIssueLines}
+      />
+
+      <InvoicePrefixManagerDialog
+        open={prefixManagerOpen}
+        onOpenChange={setPrefixManagerOpen}
       />
     </div>
   );

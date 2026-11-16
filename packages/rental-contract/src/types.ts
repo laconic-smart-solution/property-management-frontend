@@ -44,6 +44,28 @@ export type RentalContractMaintenanceRequestFeeDto = {
   ownerFeePercentage?: number;
 };
 
+export type RentalContractRepaymentScheduleStatus =
+  | "SCHEDULED"
+  | "INVOICED"
+  | "PAID"
+  | "OVERDUE"
+  | "SKIPPED"
+  | "CANCELLED";
+
+export type RentalContractRepaymentScheduleDto = {
+  id: number;
+  installmentNumber: number;
+  periodStartDate?: string | null;
+  periodEndDate?: string | null;
+  billingDate: string;
+  dueDate: string;
+  amountThb: number;
+  status: RentalContractRepaymentScheduleStatus;
+  notes?: string | null;
+  taxInvoiceId?: number | null;
+  taxInvoiceNumber?: string | null;
+};
+
 /** `GET /rental-contracts/{id}` row. */
 export type RentalContractDto = {
   id: number;
@@ -64,6 +86,8 @@ export type RentalContractDto = {
   cancellationNoticePeriod: number;
   agreedPaymentAmountThb?: number | null;
   securityDepositThb?: number | null;
+  customerSigned?: boolean;
+  repaymentSchedule?: RentalContractRepaymentScheduleDto[];
   additionalFormId: number | null;
   additionalFormValues?: RentalContractAdditionalFormValueDto[];
   maintenanceRequestFees?: RentalContractMaintenanceRequestFeeDto[];
