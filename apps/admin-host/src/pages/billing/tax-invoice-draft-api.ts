@@ -29,6 +29,7 @@ export function buildTaxInvoiceDraftPayload(
     // File uploads are handled on selection in the UI, before save/submit.
     logoFile: undefined,
     stampFile: undefined,
+    signatureFile: undefined,
   };
   const subtotal = computeItemsSubtotal(values.items);
   const discountAppliedThb = computeTaxInvoiceDiscountAppliedThb(subtotal, {

@@ -6,6 +6,7 @@ export type MeProfile = {
   username: string | null;
   firstName: string | null;
   lastName: string | null;
+  eSignImageUrl?: string | null;
 };
 
 export type ChangeCredentialsRequest = {

@@ -26,6 +26,11 @@ type PermissionAuthorizationValue = {
   /** Granted codes after load; ignore for {@link #isFullAccess} navigation. Empty set if none. */
   effectivePermissionCodes: ReadonlySet<string>;
   hasPermission: (code: string) => boolean;
+  /**
+   * True only when {@link #effectivePermissionCodes} contains the code.
+   * Does not treat platform {@link #isFullAccess} as a grant (use for opt-in actions).
+   */
+  hasAssignedPermission: (code: string) => boolean;
   hasEveryPermission: (codes: readonly string[]) => boolean;
   hasSomePermission: (codes: readonly string[]) => boolean;
   isLoading: boolean;
@@ -74,15 +79,8 @@ export function PermissionAuthorizationProvider({
       return undefined;
     }
 
-    if (session.user.role === "admin") {
-      setIsFullAccess(true);
-      setPermissionsReady(true);
-      setPermissionCodes(new Set());
-      setError(null);
-      return undefined;
-    }
-
-    setIsFullAccess(false);
+    const fullAccess = session.user.role === "admin";
+    setIsFullAccess(fullAccess);
     setPermissionsReady(false);
     setError(null);
     setPermissionCodes(new Set());
@@ -115,6 +113,14 @@ export function PermissionAuthorizationProvider({
     [isFullAccess, permissionCodes, permissionsReady],
   );
 
+  const hasAssignedPermission = useCallback(
+    (code: string) => {
+      if (!permissionsReady) return false;
+      return permissionCodes.has(code);
+    },
+    [permissionCodes, permissionsReady],
+  );
+
   const hasEveryPermission = useCallback(
     (codes: readonly string[]) => {
       if (isFullAccess) return true;
@@ -144,6 +150,7 @@ export function PermissionAuthorizationProvider({
       permissionsReady,
       effectivePermissionCodes: permissionCodes,
       hasPermission,
+      hasAssignedPermission,
       hasEveryPermission,
       hasSomePermission,
       isLoading,
@@ -151,6 +158,7 @@ export function PermissionAuthorizationProvider({
     }),
     [
       error,
+      hasAssignedPermission,
       hasEveryPermission,
       hasPermission,
       hasSomePermission,

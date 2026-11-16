@@ -22,6 +22,7 @@ export type TaxInvoicePrefillSellerPayload = {
   email?: string;
   taxId?: string;
   stampImageUrl?: string;
+  signatureImageUrl?: string;
   signatoryTitle?: string;
   signatoryName?: string;
   signatoryNameEn?: string;
@@ -293,6 +294,8 @@ export function mergeTaxInvoicePrefill<
       taxId: mergeNonEmpty(s.taxId, base.seller.taxId),
       stampImageUrl: mergeImageUrl(s.stampImageUrl, base.seller.stampImageUrl),
       stampFile: base.seller.stampFile ?? null,
+      signatureImageUrl: mergeImageUrl(s.signatureImageUrl, base.seller.signatureImageUrl),
+      signatureFile: base.seller.signatureFile ?? null,
       signatoryTitle: mergeNonEmpty(s.signatoryTitle, base.seller.signatoryTitle),
       signatoryName: mergeNonEmpty(s.signatoryName, base.seller.signatoryName),
       signatoryNameEn: mergeNonEmpty(s.signatoryNameEn, base.seller.signatoryNameEn),

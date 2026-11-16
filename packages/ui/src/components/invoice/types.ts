@@ -9,6 +9,7 @@ export interface TaxInvoiceSellerData {
   signatoryNameEn?: string;
   logoUrl?: string;
   stampImageUrl?: string;
+  signatureImageUrl?: string;
 }
 
 export interface TaxInvoiceCustomerData {
@@ -68,7 +69,9 @@ export interface TaxInvoiceRemarksData {
 export interface TaxInvoiceSignaturesData {
   customerDate?: string;
   accountantDate?: string;
+  accountantSignatureImageUrl?: string;
   approvedByDate?: string;
+  approvedBySignatureImageUrl?: string;
   receivedByDate?: string;
 }
 

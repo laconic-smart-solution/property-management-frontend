@@ -619,6 +619,34 @@ export function TaxInvoiceInteractiveEditor({
                       )}
                     </div>
                   </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Authorized signature (e-sign)</Label>
+                    <div className="relative rounded-xl border border-dashed border-border p-4 flex flex-col items-center justify-center bg-muted/10 min-h-[85px] transition-all hover:bg-muted/20">
+                      {value.seller.signatureImageUrl?.trim() ? (
+                        <div className="relative group flex items-center justify-center">
+                          <img
+                            src={value.seller.signatureImageUrl.trim()}
+                            alt="Authorized signature"
+                            className="max-h-16 max-w-[160px] object-contain"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => updateSeller({ signatureImageUrl: "" })}
+                            className="absolute -top-2 -right-2 p-1 rounded-full bg-background border border-border shadow-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                            title="Remove e-sign"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center gap-1 text-center">
+                          <PenLine className="size-5 text-muted-foreground/60" />
+                          <span className="text-xs text-muted-foreground">Uses the signer&apos;s profile e-sign</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 {/* REGISTRATION SECTION */}
@@ -1605,6 +1633,13 @@ export function TaxInvoiceInteractiveEditor({
                                 />
                               ) : null}
                             </div>
+                            {value.seller.signatureImageUrl?.trim() ? (
+                              <img
+                                src={value.seller.signatureImageUrl.trim()}
+                                alt="Authorized signature"
+                                className="mt-1 max-h-12 max-w-[160px] object-contain"
+                              />
+                            ) : null}
                             {value.seller.signatoryName && (
                               <p className="text-[10px] text-black mt-0.5 ml-auto whitespace-pre-line">{value.seller.signatoryName}</p>
                             )}
@@ -1659,6 +1694,15 @@ export function TaxInvoiceInteractiveEditor({
                                   </div>
                                 )}
                                 <div className="flex flex-col items-center">
+                                  <span className="flex h-10 w-full items-center justify-center">
+                                    {value.signatures.accountantSignatureImageUrl?.trim() ? (
+                                      <img
+                                        src={value.signatures.accountantSignatureImageUrl.trim()}
+                                        alt=""
+                                        className="max-h-10 max-w-[88px] object-contain"
+                                      />
+                                    ) : null}
+                                  </span>
                                   <span className="block font-medium">Accountant</span>
                                   <span className="min-h-[14px]">{value.signatures.accountantDate || ""}</span>
                                   <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
@@ -1666,6 +1710,15 @@ export function TaxInvoiceInteractiveEditor({
                                   </span>
                                 </div>
                                 <div className="flex flex-col items-center">
+                                  <span className="flex h-10 w-full items-center justify-center">
+                                    {value.signatures.approvedBySignatureImageUrl?.trim() ? (
+                                      <img
+                                        src={value.signatures.approvedBySignatureImageUrl.trim()}
+                                        alt=""
+                                        className="max-h-10 max-w-[88px] object-contain"
+                                      />
+                                    ) : null}
+                                  </span>
                                   <span className="block font-medium">Approved by</span>
                                   <span className="min-h-[14px]">{value.signatures.approvedByDate || ""}</span>
                                   <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">

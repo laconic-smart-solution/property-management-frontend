@@ -67,6 +67,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
+import { InvoiceRoleSignControl } from "@/features/billing/InvoiceRoleSignControl";
 import { LilyUserCombobox } from "@/features/billing/LilyUserCombobox";
 import { InvoiceUnitFormSelect } from "@/features/billing/InvoiceUnitFormSelect";
 import { InvoicePrefixSelect } from "@/features/billing/InvoicePrefixSelect";
@@ -157,8 +158,9 @@ function formatThb(n: number): string {
 export function InvoiceFormPage() {
   const documentKindProp: TaxInvoiceDocumentKind = "invoice";
   const navigate = useNavigate();
-  const { hasPermission } = usePermissionAuthorization();
+  const { hasPermission, hasAssignedPermission } = usePermissionAuthorization();
   const canEditPaid = hasPermission(BILLING_PERM.editPaid);
+  const canSignApprovedBy = hasAssignedPermission(BILLING_PERM.signApprovedBy);
   const { invoiceId } = useParams<{ invoiceId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [prefillPayload, setPrefillPayload] =
@@ -607,6 +609,14 @@ export function InvoiceFormPage() {
     control,
     name: "seller.stampImageUrl",
   });
+  const accountantSignUrl = useWatch({
+    control,
+    name: "signatures.accountantSignatureImageUrl",
+  }) ?? "";
+  const approvedBySignUrl = useWatch({
+    control,
+    name: "signatures.approvedBySignatureImageUrl",
+  }) ?? "";
   const subtotalW = useWatch({ control, name: "subtotal" });
   const beforeVatW = useWatch({ control, name: "beforeVat" });
   const vatAmountW = useWatch({ control, name: "vatAmount" });
@@ -2434,12 +2444,42 @@ export function InvoiceFormPage() {
                             placeholder="DD/MM/YYYY"
                             required
                           />
+                          <InvoiceRoleSignControl
+                            label="Accountant"
+                            imageUrl={accountantSignUrl}
+                            canSign
+                            onSigned={(url) =>
+                              setValue("signatures.accountantSignatureImageUrl", url, {
+                                shouldDirty: true,
+                              })
+                            }
+                            onCleared={() =>
+                              setValue("signatures.accountantSignatureImageUrl", "", {
+                                shouldDirty: true,
+                              })
+                            }
+                          />
                           <FormDmyDateInput
                             form={form}
                             name="signatures.approvedByDate"
                             label="Approved by date"
                             placeholder="DD/MM/YYYY"
                             required
+                          />
+                          <InvoiceRoleSignControl
+                            label="Approved by"
+                            imageUrl={approvedBySignUrl}
+                            canSign={canSignApprovedBy}
+                            onSigned={(url) =>
+                              setValue("signatures.approvedBySignatureImageUrl", url, {
+                                shouldDirty: true,
+                              })
+                            }
+                            onCleared={() =>
+                              setValue("signatures.approvedBySignatureImageUrl", "", {
+                                shouldDirty: true,
+                              })
+                            }
                           />
                         </div>
                       </div>

@@ -9,6 +9,35 @@ import {
 } from "@/pages/billing/tax-invoice-form.totals";
 import { cn } from "@repo/ui";
 
+function InvoiceFooterRoleImage({
+  source,
+  alt,
+}: {
+  source?: string | null;
+  alt: string;
+}) {
+  const trimmed = source?.trim() ?? "";
+  if (!trimmed) {
+    return <span className="flex h-10 w-full items-center justify-center" aria-hidden />;
+  }
+  if (trimmed.startsWith("blob:") || trimmed.startsWith("data:")) {
+    return (
+      <span className="flex h-10 w-full items-center justify-center">
+        <img src={trimmed} alt={alt} className="max-h-10 max-w-[88px] object-contain" />
+      </span>
+    );
+  }
+  return (
+    <LilyAuthenticatedFileImage
+      source={trimmed}
+      alt={alt}
+      className="flex h-10 w-full items-center justify-center"
+      imgClassName="max-h-10 max-w-[88px] object-contain"
+      minHeightClass="min-h-8"
+    />
+  );
+}
+
 function formatThb(n: number): string {
   return new Intl.NumberFormat("en-TH", {
     minimumFractionDigits: 2,
@@ -460,8 +489,22 @@ export function InvoicePreview({
     setFileStampUrl(null);
   }, [seller.stampFile]);
 
+  const [fileSignatureUrl, setFileSignatureUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (seller.signatureFile instanceof File) {
+      const u = URL.createObjectURL(seller.signatureFile);
+      setFileSignatureUrl(u);
+      return () => {
+        URL.revokeObjectURL(u);
+      };
+    }
+    setFileSignatureUrl(null);
+  }, [seller.signatureFile]);
+
   const sellerLogoSource = fileLogoUrl || seller.logoUrl?.trim() || "";
   const sellerStampSource = fileStampUrl || seller.stampImageUrl?.trim() || "";
+  const sellerSignatureSource =
+    fileSignatureUrl || seller.signatureImageUrl?.trim() || "";
 
   return (
     <div
@@ -1003,7 +1046,7 @@ export function InvoicePreview({
                     }
                   }}
                 >
-                  <div className="h-[75px] sm:h-[85px] w-full min-w-[120px] flex items-center justify-end">
+                  <div className="h-[75px] sm:h-[85px] w-full min-w-[120px] flex items-center justify-end gap-2">
                     {sellerStampSource ? (
                       sellerStampSource.startsWith("blob:") || sellerStampSource.startsWith("data:") ? (
                         <img
@@ -1022,6 +1065,26 @@ export function InvoicePreview({
                       )
                     ) : null}
                   </div>
+                  {sellerSignatureSource ? (
+                    <div className="mt-1 flex w-full min-w-[120px] items-center justify-end">
+                      {sellerSignatureSource.startsWith("blob:") ||
+                      sellerSignatureSource.startsWith("data:") ? (
+                        <img
+                          src={sellerSignatureSource}
+                          alt="Authorized signature"
+                          className="max-h-[48px] sm:max-h-[56px] max-w-[160px] object-contain"
+                        />
+                      ) : (
+                        <LilyAuthenticatedFileImage
+                          source={sellerSignatureSource}
+                          alt="Authorized signature"
+                          className="flex items-center justify-end"
+                          imgClassName="max-h-[48px] sm:max-h-[56px] max-w-[160px] object-contain"
+                          minHeightClass="min-h-8"
+                        />
+                      )}
+                    </div>
+                  ) : null}
                   {seller.signatoryTitle?.trim() ? (
                     <p className="mt-1 text-center text-[10px] sm:text-xs ml-auto text-gray-800">
                       {seller.signatoryTitle.trim()}
@@ -1050,7 +1113,9 @@ export function InvoicePreview({
             {signatures.customerDate ||
             showReceivedBy ||
             signatures.accountantDate ||
-            signatures.approvedByDate ? (
+            signatures.approvedByDate ||
+            signatures.accountantSignatureImageUrl?.trim() ||
+            signatures.approvedBySignatureImageUrl?.trim() ? (
               <tr
                 className={previewHotspotClass(interactive)}
                 tabIndex={interactive ? 0 : undefined}
@@ -1083,6 +1148,7 @@ export function InvoicePreview({
                     )}
                   >
                     <p className="flex flex-col justify-center items-center text-center">
+                      <span className="flex h-10 w-full items-center justify-center" aria-hidden />
                       <span>Customer</span>{" "}
                       <span className="min-h-[14px]">{signatures.customerDate?.trim() || ""}</span>
                       <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
@@ -1091,6 +1157,7 @@ export function InvoicePreview({
                     </p>
                     {showReceivedBy ? (
                       <p className="flex flex-col justify-center items-center text-center wrap-break-word">
+                        <span className="flex h-10 w-full items-center justify-center" aria-hidden />
                         <span>Received by</span>{" "}
                         <span className="min-h-[14px]">
                           {signatures.receivedByDate?.trim()
@@ -1105,6 +1172,10 @@ export function InvoicePreview({
                       </p>
                     ) : null}
                     <p className="flex flex-col justify-center items-center text-center">
+                      <InvoiceFooterRoleImage
+                        source={signatures.accountantSignatureImageUrl}
+                        alt="Accountant signature"
+                      />
                       <span>Accountant</span>{" "}
                       <span className="min-h-[14px]">{signatures.accountantDate?.trim() || ""}</span>
                       <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
@@ -1112,6 +1183,10 @@ export function InvoicePreview({
                       </span>
                     </p>
                     <p className="flex flex-col justify-center items-center text-center">
+                      <InvoiceFooterRoleImage
+                        source={signatures.approvedBySignatureImageUrl}
+                        alt="Approved by signature"
+                      />
                       <span>Approved by</span>{" "}
                       <span className="min-h-[14px]">{signatures.approvedByDate?.trim() || ""}</span>
                       <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
