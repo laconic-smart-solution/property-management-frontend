@@ -3,8 +3,6 @@ import { attach401RefreshInterceptor } from "@repo/auth-ui";
 import { appEnv } from "@repo/config/public-env";
 import axios, { type AxiosInstance } from "axios";
 
-
-
 let customerImageAuthToken: string | null = null;
 
 const imageApiOrigin = (appEnv.fileApiOrigin || appEnv.baseURL).replace(/\/$/, "");
@@ -27,16 +25,6 @@ customerLilyImageClient.interceptors.request.use((config) => {
   },
 });
 
-type LilyImageEnvelope<T> = {
-  success: boolean;
-  message?: string;
-  data?: T;
-};
-
-type ImageFileUploadResponse = {
-  fileUrl?: string;
-};
-
 export function normalizeCustomerLilyImageFileUrl(fileUrl: string): string {
   const t = fileUrl.trim();
   if (!t) return t;
@@ -57,7 +45,18 @@ export function normalizeCustomerLilyImageFileUrl(fileUrl: string): string {
   return t;
 }
 
-/** `POST /api/v1/image/file` — returns stored URL for tax-invoice payment proof. */
+type LilyImageEnvelope<T> = {
+  success: boolean;
+  message?: string;
+  data?: T;
+};
+
+type ImageFileUploadResponse = {
+  fileUrl?: string;
+  relativePath?: string;
+};
+
+/** `POST /api/v1/image/file` — returns stored relativePath for file-service download. */
 export async function uploadCustomerLilyImageFile(
   file: File,
   folderPath = "tax-invoice-payments",
@@ -72,6 +71,10 @@ export async function uploadCustomerLilyImageFile(
     form,
     { headers: { "Content-Type": "multipart/form-data" } },
   );
+  const relativePath = res.data.data?.relativePath?.trim().replace(/^\/+/, "");
+  if (relativePath) {
+    return relativePath;
+  }
   const raw = res.data.data?.fileUrl?.trim();
   if (!raw) {
     throw new Error(res.data.message || "Image upload did not return a file URL");

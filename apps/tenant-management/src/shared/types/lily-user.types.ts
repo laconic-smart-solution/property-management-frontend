@@ -92,6 +92,7 @@ export type LilyUserProfileDto = {
   tenantCompanyContactPersonName?: string | null;
   tenantCompanyContactPhNo?: string | null;
   tenantBillingAddress?: string | null;
+  eSignImageUrl?: string | null;
 };
 
 export type LilyUserProfileUpdateRequest = {
@@ -107,6 +108,7 @@ export type LilyUserProfileUpdateRequest = {
   tenantCompanyContactPersonName?: string;
   tenantCompanyContactPhNo?: string;
   tenantBillingAddress?: string;
+  eSignImageUrl?: string;
 };
 
 export type LilyUserRoleAssignmentDto = {

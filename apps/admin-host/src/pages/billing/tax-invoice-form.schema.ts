@@ -40,6 +40,8 @@ const sellerSchema = z.object({
   taxId: thaiTaxIdRequired,
   stampImageUrl: z.string().optional(),
   stampFile: z.instanceof(File).nullable().optional(),
+  signatureImageUrl: z.string().optional(),
+  signatureFile: z.instanceof(File).nullable().optional(),
   signatoryTitle: z.string().optional(),
   signatoryName: z.string().min(1, "Signatory (TH) is required"),
   signatoryNameEn: z.string().optional(),
@@ -87,7 +89,9 @@ const signaturesSchema = z.object({
   /** Empty when document is invoice-only (no “Received by” on combined invoice & receipt). */
   receivedByDate: z.union([z.literal(""), dmy]).optional(),
   accountantDate: dmy,
+  accountantSignatureImageUrl: z.string().optional(),
   approvedByDate: dmy,
+  approvedBySignatureImageUrl: z.string().optional(),
 });
 
 const maintenanceBreakdownSchema = z.object({

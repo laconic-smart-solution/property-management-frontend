@@ -3,7 +3,6 @@ import { getAccessToken } from "@repo/auth-shared";
 import { appEnv } from "@repo/config/public-env";
 import { createDocumentApis, extractStoredFileName } from "@repo/document-manager";
 import { cn } from "@repo/ui";
-import { lilyImageClient } from "../../shared/api/lily-image-client";
 
 const documentApis = createDocumentApis({
   fileApiOrigin: appEnv.fileApiOrigin,
@@ -12,17 +11,17 @@ const documentApis = createDocumentApis({
 });
 
 export type LilyAuthenticatedFileImageProps = {
-  /** Lily file URL, `?image=…` / `?relativePath=…`, or storage key (same as unit images / {@link TaxInvoiceImageNote.imageUrl}). */
+  /** File-service `relativePath`, `fileUrl`, or lily `?image=` / `?relativePath=` value. */
   source: string;
   alt: string;
   className?: string;
   imgClassName?: string;
-  /** Min height for loading / error shells (invoice layout uses small logos). */
   minHeightClass?: string;
 };
 
 /**
- * Loads images from Lily backend or file API with JWT auth and object URL creation.
+ * Same fetch path as DocumentManager / unit gallery: JWT `downloadFileBlob(relativePath)` then a blob URL.
+ * Plain {@code img src} cannot load file-service files (401).
  */
 export function LilyAuthenticatedFileImage({
   source,
@@ -54,50 +53,30 @@ export function LilyAuthenticatedFileImage({
     setObjectUrl(null);
     setFailed(false);
 
-    async function loadImage() {
-      // 1. Try Lily backend image endpoint (handles local fallback storage & Lily uploads)
-      try {
-        const urlToFetch =
-          trimmed.includes("/api/v1/image/file") || trimmed.includes("/image/file")
-            ? trimmed
-            : `/image/file?image=${encodeURIComponent(storedKey!)}`;
-        const res = await lilyImageClient.get<Blob>(urlToFetch, { responseType: "blob" });
+    void documentApis
+      .downloadFileBlob(storedKey)
+      .then((blob) => {
         if (cancelled) return;
-        created = URL.createObjectURL(res.data);
-        setObjectUrl(created);
-        return;
-      } catch {
-        // Lily backend endpoint failed; proceed to fallback
-      }
-
-      // 2. Fallback to external documentApis
-      try {
-        const blob = await documentApis.downloadFileBlob(storedKey!);
-        if (cancelled) return;
+        if (blob.type && blob.type.includes("application/json")) {
+          throw new Error("File service returned JSON");
+        }
         created = URL.createObjectURL(blob);
         setObjectUrl(created);
-      } catch {
+      })
+      .catch(() => {
         if (!cancelled) setFailed(true);
-      }
-    }
-
-    void loadImage();
+      });
 
     return () => {
       cancelled = true;
       if (created) URL.revokeObjectURL(created);
     };
-  }, [storedKey, trimmed, isDirectImage]);
+  }, [storedKey, isDirectImage]);
 
   if (isDirectImage) {
     return (
       <div className={className}>
-        <img
-          src={trimmed}
-          alt={alt}
-          className={imgClassName}
-          loading="lazy"
-        />
+        <img src={trimmed} alt={alt} className={imgClassName} loading="lazy" />
       </div>
     );
   }
@@ -131,12 +110,7 @@ export function LilyAuthenticatedFileImage({
 
   return (
     <div className={className}>
-      <img
-        src={objectUrl}
-        alt={alt}
-        className={imgClassName}
-        loading="lazy"
-      />
+      <img src={objectUrl} alt={alt} className={imgClassName} loading="lazy" />
     </div>
   );
 }

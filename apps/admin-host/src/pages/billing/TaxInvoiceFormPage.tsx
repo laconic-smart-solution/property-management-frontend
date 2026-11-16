@@ -10,6 +10,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { saveTaxInvoiceDraft, submitTaxInvoice } from "./tax-invoice-draft-api";
 import { getSessionUserNumericId } from "@/shared/auth/session-user-id";
 import { usePermissionAuthorization } from "@repo/admin-access";
+import { BILLING_PERM } from "./billing-permission-codes";
 import {
   buildGenerateReceiptPayload,
   getNextReceiptNumber,
@@ -65,6 +66,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
+import { InvoiceRoleSignControl } from "@/features/billing/InvoiceRoleSignControl";
 import { LilyUserCombobox } from "@/features/billing/LilyUserCombobox";
 import { InvoiceUnitFormSelect } from "@/features/billing/InvoiceUnitFormSelect";
 import { InvoicePrefixSelect } from "@/features/billing/InvoicePrefixSelect";
@@ -177,8 +179,9 @@ export function TaxInvoiceFormPage({
 }: TaxInvoiceFormPageProps = {}) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { hasPermission } = usePermissionAuthorization();
-  const canUpdateReceipt = hasPermission("billing.receipt.update");
+  const { hasPermission, hasAssignedPermission } = usePermissionAuthorization();
+  const canUpdateReceipt = hasPermission(BILLING_PERM.updateReceipt);
+  const canSignApprovedBy = hasAssignedPermission(BILLING_PERM.signApprovedBy);
   const [prefillPayload, setPrefillPayload] =
     useState<TaxInvoicePrefillPayload | null>(null);
   const [savedDraftId, setSavedDraftId] = useState<number | null>(null);
@@ -780,6 +783,14 @@ export function TaxInvoiceFormPage({
     control,
     name: "seller.stampImageUrl",
   });
+  const accountantSignUrl = useWatch({
+    control,
+    name: "signatures.accountantSignatureImageUrl",
+  }) ?? "";
+  const approvedBySignUrl = useWatch({
+    control,
+    name: "signatures.approvedBySignatureImageUrl",
+  }) ?? "";
   const subtotalW = useWatch({ control, name: "subtotal" });
   const beforeVatW = useWatch({ control, name: "beforeVat" });
   const vatAmountW = useWatch({ control, name: "vatAmount" });
@@ -2746,12 +2757,42 @@ export function TaxInvoiceFormPage({
                             placeholder="DD/MM/YYYY"
                             required
                           />
+                          <InvoiceRoleSignControl
+                            label="Accountant"
+                            imageUrl={accountantSignUrl}
+                            canSign
+                            onSigned={(url) =>
+                              setValue("signatures.accountantSignatureImageUrl", url, {
+                                shouldDirty: true,
+                              })
+                            }
+                            onCleared={() =>
+                              setValue("signatures.accountantSignatureImageUrl", "", {
+                                shouldDirty: true,
+                              })
+                            }
+                          />
                           <FormDmyDateInput
                             form={form}
                             name="signatures.approvedByDate"
                             label="Approved by date"
                             placeholder="DD/MM/YYYY"
                             required
+                          />
+                          <InvoiceRoleSignControl
+                            label="Approved by"
+                            imageUrl={approvedBySignUrl}
+                            canSign={canSignApprovedBy}
+                            onSigned={(url) =>
+                              setValue("signatures.approvedBySignatureImageUrl", url, {
+                                shouldDirty: true,
+                              })
+                            }
+                            onCleared={() =>
+                              setValue("signatures.approvedBySignatureImageUrl", "", {
+                                shouldDirty: true,
+                              })
+                            }
                           />
                         </div>
                       </div>

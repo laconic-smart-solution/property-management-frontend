@@ -103,6 +103,8 @@ function mapCustomerBooking(d: CustomerBookingDto): CustomerBooking {
     : "PENDING_APPROVAL";
   return {
     id: String(d.id),
+    organization_id:
+      d.organizationId != null && Number.isFinite(d.organizationId) ? d.organizationId : undefined,
     booking_reference: d.bookingReference ?? "",
     unit_id: d.unitId ?? "",
     unit_name: ext.unitName ?? undefined,

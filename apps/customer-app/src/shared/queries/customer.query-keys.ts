@@ -55,8 +55,15 @@ export const customerKeys = {
 
   supportChats: {
     all: () => [...customerKeys.all, "support-chats"] as const,
-    customerRoom: (userId: string, userName: string) =>
-      [...customerKeys.supportChats.all(), "customer-room", userId, userName] as const,
+    customerRoom: (userId: string, userName: string, organizationId?: number) =>
+      [
+        ...customerKeys.supportChats.all(),
+        "customer-room",
+        userId,
+        userName,
+        organizationId ?? null,
+      ] as const,
+    mine: (userId: string) => [...customerKeys.supportChats.all(), "mine", userId] as const,
     messagesPage: (roomId: string, body: string) =>
       [...customerKeys.supportChats.all(), "messages", roomId, body] as const,
   },
@@ -113,6 +120,12 @@ export const customerKeys = {
   account: {
     all: () => [...customerKeys.all, "account"] as const,
     profile: () => [...customerKeys.account.all(), "profile"] as const,
+  },
+
+  serviceRequests: {
+    all: () => [...customerKeys.all, "service-requests"] as const,
+    mine: (source?: { sourceType: string; sourceId: number }) =>
+      [...customerKeys.serviceRequests.all(), "mine", source ?? {}] as const,
   },
 
 };

@@ -890,6 +890,12 @@ export const PERMISSION_DOMAINS = [
         description: "Allow editing invoices that are already marked as PAID",
         key: "billing.invoice.edit-paid",
       },
+      {
+        name: "Sign Approved By",
+        code: 8006,
+        description: "Allow signing or clearing the Approved by e-sign on invoices",
+        key: "billing.invoice.sign-approved-by",
+      },
     ] as const,
   },
 

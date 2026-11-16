@@ -26,4 +26,12 @@ export const customerAccountService = {
     );
     return res.data.data;
   },
+
+  updateESignImage: async (eSignImageUrl: string): Promise<MeProfile> => {
+    const res = await customerAccountClient.put<ApiEnvelope<MeProfile>>(
+      "/me/e-sign-image",
+      { eSignImageUrl },
+    );
+    return res.data.data;
+  },
 };

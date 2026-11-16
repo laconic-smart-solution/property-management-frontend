@@ -12,6 +12,8 @@ export type CustomerSupportConversation = {
   unreadForAdmin?: number | null;
   unreadForCustomer?: number | null;
   status: SupportConversationStatus;
+  organizationId?: number | null;
+  organizationName?: string | null;
 };
 
 export type ResolveCustomerSupportRoomRequest = {
@@ -19,6 +21,8 @@ export type ResolveCustomerSupportRoomRequest = {
   customerName?: string;
   propertyId?: number;
   propertyLabel?: string;
+  /** One room per (customer, organization) when set. */
+  organizationId?: number;
 };
 
 export type CommApiEnvelope<T> = {

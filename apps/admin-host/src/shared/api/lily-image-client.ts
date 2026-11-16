@@ -30,18 +30,6 @@ attach401RefreshInterceptor(lilyImageClient, {
   },
 });
 
-type LilyImageEnvelope<T> = {
-  success: boolean;
-  code?: number;
-  message?: string;
-  data?: T;
-};
-
-type ImageFileUploadResponse = {
-  fileUrl?: string;
-  relativePath?: string;
-};
-
 /**
  * Make `data.fileUrl` from `POST /image/file` usable in the browser (`<img src>`), matching OpenAPI
  * {@link ImageFileUploadResponse} (may be absolute, host-less with port, or path-only).
@@ -70,8 +58,23 @@ export function normalizeLilyImageFileUrl(fileUrl: string): string {
   return t;
 }
 
+/** File-service folder for user profile authorized-signature images. */
+export const USER_PROFILE_E_SIGN_FOLDER = "user-profile/e-sign";
+
+type LilyImageEnvelope<T> = {
+  success: boolean;
+  code?: number;
+  message?: string;
+  data?: T;
+};
+
+type ImageFileUploadResponse = {
+  fileUrl?: string;
+  relativePath?: string;
+};
+
 /**
- * `POST /api/v1/image/file` — returns `fileUrl` for storing on tax-invoice image-note rows.
+ * `POST /api/v1/image/file` on the local Lily API. Stores `relativePath` for file-service download.
  */
 export async function uploadLilyImageFile(
   file: File,
@@ -87,6 +90,10 @@ export async function uploadLilyImageFile(
     form,
     { headers: { "Content-Type": "multipart/form-data" } },
   );
+  const relativePath = res.data.data?.relativePath?.trim().replace(/^\/+/, "");
+  if (relativePath) {
+    return relativePath;
+  }
   const raw = res.data.data?.fileUrl?.trim();
   if (!raw) {
     throw new Error(res.data.message || "Image upload did not return a file URL");

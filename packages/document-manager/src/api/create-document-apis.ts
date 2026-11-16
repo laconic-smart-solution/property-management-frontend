@@ -235,7 +235,6 @@ export function createDocumentApis(options: {
   attach401RefreshInterceptor(fileClient, { onAccessTokenUpdated: onTok });
   attach401RefreshInterceptor(docuClient, { onAccessTokenUpdated: onTok });
 
-  const fileOrigin = options.fileApiOrigin.replace(/\/$/, "");
   const docuOrigin = options.docuApiOrigin.replace(/\/$/, "");
   const fileBase = `https://api-ai-pms.laconic.co.th/api/v1/image`;
 
@@ -259,11 +258,14 @@ export function createDocumentApis(options: {
     },
 
     async downloadFileBlob(storedFileName) {
-      const res = await fileClient.get(`https://pdn-api-files.laconic.co.th/api/file/v1/file`, {
-        params: { relativePath: storedFileName },
-        responseType: "blob",
-        timeout: 5000,
-      });
+      const res = await fileClient.get(
+        `https://pdn-api-files.laconic.co.th/api/file/v1/file`,
+        {
+          params: { relativePath: storedFileName },
+          responseType: "blob",
+          timeout: 5000,
+        },
+      );
       return res.data as Blob;
     },
 

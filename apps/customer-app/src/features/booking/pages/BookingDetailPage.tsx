@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Hash,
   MapPin,
+  MessageSquare,
   Receipt,
   Timer,
   XCircle,
@@ -49,6 +50,8 @@ import {
   useMyCustomerBooking,
 } from "@customer-app/shared/queries/customer-booking.query";
 import { BookingInvoiceSection } from "@customer-app/features/booking/components/BookingInvoiceSection";
+import { RequestServiceDialog } from "@customer-app/features/service-request/components/RequestServiceDialog";
+import { UnitChatPanel } from "@customer-app/features/messaging/components/UnitChatPanel";
 import {
   useCheckoutMyInvoice,
   useMyBookingInvoice,
@@ -72,7 +75,8 @@ function statusBadgeClass(status: CustomerBooking["status"]): string {
   }
 }
 
-export function BookingDetailPage() {  const { bookingId } = useParams();
+export function BookingDetailPage() {
+  const { bookingId } = useParams();
   const bookingQuery = useMyCustomerBooking(bookingId);
   const booking = bookingQuery.data ?? null;
   const { key: exploreUnitKey, enabled: exploreEnabled } =
@@ -90,6 +94,8 @@ export function BookingDetailPage() {  const { bookingId } = useParams();
     ? extractApiErrorMessage(bookingQuery.error)
     : null;
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [requestServiceOpen, setRequestServiceOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(true);
   const cancelBookingMutation = useCancelMyCustomerBooking();
   const bookingNumericId = booking?.id ? Number(booking.id) : undefined;
   const resolvedBookingId =
@@ -175,30 +181,58 @@ export function BookingDetailPage() {  const { bookingId } = useParams();
     ? formatCustomerBookingDurationLabel(scheduleWindow.durationMinutes)
     : "";
 
+  const showChatPanel = chatOpen && b.organization_id != null;
+
   return (
     <div className="w-full space-y-6 pb-8">
-      <Button
-        asChild
-        variant="ghost"
-        size="sm"
-        className="-ml-2 w-fit gap-1.5 text-muted-foreground hover:text-foreground"
-      >
-        <Link to={appHref("bookings")}>
-          <ArrowLeft className="size-4" />
-          Bookings
-        </Link>
-      </Button>
-
-      <div className="w-full">
-        <UnitImageHeroDialog
-          imageStoredKeys={unitImageStoredKeys}
-          spaceTitle={spaceTitle}
-          isLoading={imagesLoading}
-          variant="gallery"
-        />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="-ml-2 w-fit gap-1.5 text-muted-foreground hover:text-foreground"
+        >
+          <Link to={appHref("bookings")}>
+            <ArrowLeft className="size-4" />
+            Bookings
+          </Link>
+        </Button>
+        {b.organization_id != null ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={cn(
+              "gap-1.5 overflow-hidden transition-all duration-300 ease-in-out",
+              chatOpen ? "pointer-events-none w-0 max-w-0 scale-90 px-0 opacity-0" : "scale-100 opacity-100",
+            )}
+            onClick={() => setChatOpen(true)}
+            tabIndex={chatOpen ? -1 : 0}
+            aria-hidden={chatOpen}
+          >
+            <MessageSquare className="size-4 shrink-0" aria-hidden />
+            <span className="whitespace-nowrap">Show chat</span>
+          </Button>
+        ) : null}
       </div>
 
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6 md:p-8">
+      <div
+        className={cn(
+          "grid items-start transition-[grid-template-columns] duration-300 ease-in-out",
+          showChatPanel ? "gap-6 lg:grid-cols-[minmax(0,1fr)_580px]" : "gap-0 lg:grid-cols-[minmax(0,1fr)_0px]",
+        )}
+      >
+        <div className="min-w-0 space-y-6">
+          <div className="w-full">
+            <UnitImageHeroDialog
+              imageStoredKeys={unitImageStoredKeys}
+              spaceTitle={spaceTitle}
+              isLoading={imagesLoading}
+              variant="gallery"
+            />
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6 md:p-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 gap-y-2">
             <span
@@ -281,6 +315,19 @@ export function BookingDetailPage() {  const { bookingId } = useParams();
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
             {manageBlockReason}
           </p>
+        ) : null}
+
+        {bookingNumericId ? (
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto"
+              onClick={() => setRequestServiceOpen(true)}
+            >
+              Request a service
+            </Button>
+          </div>
         ) : null}
 
         {statusAllowsManageUI ? (
@@ -418,7 +465,37 @@ export function BookingDetailPage() {  const { bookingId } = useParams();
             This booking may require manager approval before it is confirmed.
           </p>
         ) : null}
+          </div>
+        </div>
+
+        {b.organization_id != null ? (
+          <div
+            className={cn(
+              "overflow-hidden transition-all duration-300 ease-in-out",
+              chatOpen
+                ? "mt-6 max-h-500 opacity-100 lg:mt-0 lg:max-h-none"
+                : "pointer-events-none max-h-0 opacity-0 lg:max-h-none",
+            )}
+          >
+            <UnitChatPanel
+              organizationId={b.organization_id}
+              onCollapse={() => setChatOpen(false)}
+              onRequestService={() => setRequestServiceOpen(true)}
+              className="h-[70vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]"
+            />
+          </div>
+        ) : null}
       </div>
+
+      {bookingNumericId ? (
+        <RequestServiceDialog
+          open={requestServiceOpen}
+          onOpenChange={setRequestServiceOpen}
+          sourceType="CUSTOMER_BOOKING"
+          sourceId={bookingNumericId}
+          unitLabel={space?.name ?? undefined}
+        />
+      ) : null}
 
       <ConfirmAlertDialog
         open={cancelOpen}

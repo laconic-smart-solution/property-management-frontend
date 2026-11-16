@@ -37,6 +37,8 @@ export function getInvoiceFormDefaults(overrides?: {
       taxId: "",
       stampImageUrl: "",
       stampFile: null,
+      signatureImageUrl: "",
+      signatureFile: null,
       signatoryTitle: "",
       signatoryName: "ในนามของบริษัท ซีนิคฮับ จำกัด",
       signatoryNameEn: "In the name of Zenichub Co., Ltd",
@@ -97,7 +99,9 @@ export function getInvoiceFormDefaults(overrides?: {
       customerDate: "",
       receivedByDate: "",
       accountantDate: documentDate,
+      accountantSignatureImageUrl: "",
       approvedByDate: documentDate,
+      approvedBySignatureImageUrl: "",
     },
     templateRevision: "",
   };

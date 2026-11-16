@@ -24,6 +24,12 @@ function isMultiBookingDeskPath(pathname: string): boolean {
   return path === "/bookings/new";
 }
 
+/** Booking detail has a chat sidebar alongside the content and wants the full content width. */
+function isBookingDetailPath(pathname: string): boolean {
+  const path = pathname.split("?")[0] ?? "";
+  return /^\/bookings\/\d+$/.test(path);
+}
+
 /**
  * Signed-in / app area: top navigation only (no sidebar, no bottom tab bar).
  */
@@ -33,6 +39,7 @@ export function AppLayout() {
   const messagesLayout = isMessagesPath(pathname);
   const deskLayout = isMultiBookingDeskPath(pathname);
   const fullBleedLayout = messagesLayout || deskLayout;
+  const wideLayout = isBookingDetailPath(pathname);
   const authServerUserId = resolveAuthServerUserId(session);
   useCustomerNotificationSocket(authServerUserId);
   const [openAnnouncement, setOpenAnnouncement] =
@@ -49,7 +56,9 @@ export function AppLayout() {
           className={
             fullBleedLayout
               ? "flex min-h-0 flex-1 flex-col"
-              : "mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6"
+              : wideLayout
+                ? "w-full flex-1 px-4 py-6 sm:px-6"
+                : "mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6"
           }
         >
           <MaintenanceTicketsProvider>

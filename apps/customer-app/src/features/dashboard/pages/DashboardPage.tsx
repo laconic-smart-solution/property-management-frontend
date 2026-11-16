@@ -19,14 +19,9 @@ import {
   customerGreetingName,
   toCustomerUserView,
 } from "@customer-app/shared/lib/customer-user";
-import {
-  leaseContractStatusLabel,
-  leaseFormDataForContract,
-  leaseListSubtitle,
-  leaseListTitle,
-} from "@customer-app/features/leases/lib/lease-contract-view";
 import { useMyCustomerBookings } from "@customer-app/shared/queries/customer-booking.query";
 import { useCustomerLeaseContractsPage } from "@customer-app/shared/queries/customer-lease-contract.query";
+import { useCustomerRentalContractsPage } from "@customer-app/shared/queries/customer-rental-contract.query";
 import { useCustomerHoldingDepositsPage } from "@customer-app/shared/queries/customer-holding-deposit.query";
 import {
   daysUntilHoldEnd,
@@ -45,10 +40,11 @@ import {
 } from "@customer-app/features/booking/lib/customer-booking-display";
 import { DashboardUnpaidInvoicesAlert } from "@customer-app/features/dashboard/components/DashboardUnpaidInvoicesAlert";
 import { DashboardActionDialog } from "@customer-app/features/dashboard/components/DashboardActionDialog";
+import { DashboardLeaseCard } from "@customer-app/features/dashboard/components/DashboardLeaseCard";
+import { DashboardRentalCard } from "@customer-app/features/dashboard/components/DashboardRentalCard";
 import type { DashboardAction } from "@customer-app/features/dashboard/components/DashboardActionDialog";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
-import type { TnntLeaseContractDto } from "@customer-app/shared/types/cust-lease-api.types";
 import {
   useCheckoutMyInvoice,
   useCustomerInvoicesPage,
@@ -90,22 +86,6 @@ function bookingUnitLabel(booking: CustomerBooking): string {
   const name = booking.unit_name?.trim();
   if (name) return name;
   return `Unit ${booking.unit_id}`;
-}
-
-function formatLeaseRenewalLine(contract: TnntLeaseContractDto): string | null {
-  const fd = leaseFormDataForContract(contract);
-  const end =
-    contract.contractEndDate?.trim() ||
-    contract.leaseEndDate?.trim() ||
-    fd?.leaseEnd?.trim();
-  if (!end) return null;
-  const d = new Date(end.includes("T") ? end : `${end}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return `Renewal date: ${end}`;
-  return `Renewal date: ${d.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  })}`;
 }
 
 function greetingPhrase(name: string | null): string {
@@ -165,6 +145,7 @@ function DashboardPage() {
   const user = toCustomerUserView(session);
   const bookingsQuery = useMyCustomerBookings();
   const leasesQuery = useCustomerLeaseContractsPage(1, 20);
+  const rentalsQuery = useCustomerRentalContractsPage(1, 20);
   const holdsQuery = useCustomerHoldingDepositsPage({
     pageNumber: 1,
     pageSize: 20,
@@ -269,12 +250,6 @@ function DashboardPage() {
   );
 
   const primaryContract = leasesQuery.data?.data?.[0];
-  const primaryContractForm = primaryContract
-    ? leaseFormDataForContract(primaryContract)
-    : null;
-  const renewalLine = primaryContract
-    ? formatLeaseRenewalLine(primaryContract)
-    : null;
 
   const neverBooked = bookingsQuery.isSuccess && bookings.length === 0;
 
@@ -282,8 +257,11 @@ function DashboardPage() {
   const unpaidTotal = unpaidIssuedInvoices.reduce((sum, inv) => sum + (inv.amount || 0), 0);
   const overdueCount = unpaidIssuedInvoices.filter((i) => i.status === "OVERDUE").length;
 
+  const primaryRental = rentalsQuery.data?.data?.[0];
   const leasesLoading = leasesQuery.isLoading;
   const leasesError = leasesQuery.isError;
+  const rentalsLoading = rentalsQuery.isLoading;
+  const rentalsError = rentalsQuery.isError;
 
   const needsAttention =
     unpaidIssuedInvoices.length > 0 ||
@@ -514,53 +492,61 @@ function DashboardPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-foreground">Contract</h2>
-              <button
-                type="button"
-                onClick={() => setAction("contracts")}
-                className="text-xs font-medium text-primary hover:underline"
-              >
-                All contracts
-              </button>
-            </div>
-            {leasesLoading ? (
-              <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
-            ) : leasesError ? (
-              <p className="mt-3 text-sm text-muted-foreground">
-                Couldn&apos;t load your contract right now.
+          {leasesLoading ? (
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <div className="h-5 w-32 animate-pulse rounded bg-muted" />
+              <div className="mt-4 h-16 animate-pulse rounded-lg bg-muted" />
+            </section>
+          ) : leasesError ? (
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <p className="text-sm text-muted-foreground">
+                Couldn&apos;t load your lease right now.
               </p>
-            ) : primaryContract ? (
-              <>
-                <p className="mt-3 text-sm font-semibold text-foreground">
-                  {primaryContract.status
-                    ? `${leaseContractStatusLabel(primaryContract.status)}: ${leaseListTitle(primaryContract)}`
-                    : leaseListTitle(primaryContract)}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {renewalLine ??
-                    leaseListSubtitle(primaryContract, primaryContractForm)}
-                </p>
-                <Button asChild size="sm" variant="outline" className="mt-3 w-full">
-                  <Link to={appHref(`leases/${primaryContract.id}`)}>View agreement</Link>
-                </Button>
-              </>
-            ) : (
-              <>
-                <p className="mt-3 text-sm text-muted-foreground">No contract on file yet.</p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="mt-3 w-full"
-                  onClick={() => setAction("contracts")}
-                >
-                  View contracts
-                </Button>
-              </>
-            )}
-          </section>
+            </section>
+          ) : primaryContract ? (
+            <DashboardLeaseCard
+              contract={primaryContract}
+              totalCount={leasesQuery.data?.totalCount ?? 1}
+              onViewAll={() => setAction("contracts")}
+            />
+          ) : null}
+
+          {rentalsLoading ? (
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <div className="h-5 w-32 animate-pulse rounded bg-muted" />
+              <div className="mt-4 h-16 animate-pulse rounded-lg bg-muted" />
+            </section>
+          ) : rentalsError ? (
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+              <p className="text-sm text-muted-foreground">
+                Couldn&apos;t load your rental right now.
+              </p>
+            </section>
+          ) : primaryRental ? (
+            <DashboardRentalCard
+              rental={primaryRental}
+              totalCount={rentalsQuery.data?.totalCount ?? 1}
+              onViewAll={() => setAction("contracts")}
+            />
+          ) : null}
+
+          {!leasesLoading && !rentalsLoading && !primaryContract && !primaryRental && !leasesError && !rentalsError ? (
+            <section className="rounded-2xl border border-dashed border-border bg-card p-5 text-center shadow-sm">
+              <p className="text-sm font-semibold text-foreground">No lease or rental yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Your agreement details will appear here once a contract is set up for you.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-4"
+                onClick={() => setAction("contracts")}
+              >
+                View contracts
+              </Button>
+            </section>
+          ) : null}
 
           {dashboardAnnouncements.length > 0 ? (
             <section className="flex-1 rounded-2xl border border-border bg-card shadow-sm">

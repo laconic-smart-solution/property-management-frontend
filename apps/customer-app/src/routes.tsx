@@ -30,7 +30,6 @@ import { LeaseMaintenanceDetailPage } from "@customer-app/features/maintenance/p
 import { LeaseMaintenanceListPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceListPage";
 import { LeaseMaintenanceNewPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceNewPage";
 import { MaintenancePaymentReceiptPage } from "@customer-app/features/maintenance/pages/MaintenancePaymentReceiptPage";
-import { ChatThreadPage } from "@customer-app/features/messaging/pages/ChatThreadPage";
 import { MessagesPage } from "@customer-app/features/messaging/pages/MessagesPage";
 import { NotificationsPage } from "@customer-app/features/notifications/pages/NotificationsPage";
 import { CustomerInvoiceDetailPage } from "@customer-app/features/invoices/pages/CustomerInvoiceDetailPage";
@@ -130,7 +129,7 @@ export const customerRoutes: RouteObject[] = [
         path: "maintenance/*",
         element: <Navigate to="/leases" replace />,
       },
-      { path: "messages/:conversationId", element: <ChatThreadPage /> },
+      { path: "messages/:conversationId", element: <MessagesPage /> },
       { path: "messages", element: <MessagesPage /> },
       { path: "notifications", element: <NotificationsPage /> },
       { path: "profile/edit", element: <ProfileEditPage /> },

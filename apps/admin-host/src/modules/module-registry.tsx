@@ -50,6 +50,7 @@ import { AdditionalFormTemplateEditorPage } from "@/pages/AdditionalFormTemplate
 import { AdditionalFormTemplatesPage } from "@/pages/AdditionalFormTemplatesPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
 import { HomePage } from "@/pages/HomePage";
+import { AdminUserProfilePage } from "@/pages/profile/AdminUserProfilePage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OrganizationsLayout } from "@/pages/organizations/OrganizationsLayout";
@@ -238,6 +239,8 @@ export function createAdminRouteObjects(
   const children: RouteObject[] = [
     { index: true, element: <Navigate to="/home" replace /> },
     { path: "home", element: <HomePage /> },
+    { path: "profile", element: <AdminUserProfilePage /> },
+    { path: "profile/:userId", element: <AdminUserProfilePage /> },
   ];
 
   for (const def of PLACEHOLDER_ROUTES) {

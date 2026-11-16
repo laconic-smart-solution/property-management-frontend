@@ -124,6 +124,7 @@ export type TaxInvoiceDetail = {
     email?: string | null;
     taxId?: string | null;
     stampImageUrl?: string | null;
+    signatureImageUrl?: string | null;
     signatoryName?: string | null;
     signatoryNameEn?: string | null;
   };
@@ -175,7 +176,9 @@ export type TaxInvoiceDetail = {
     customerDate?: string | null;
     receivedByDate?: string | null;
     accountantDate?: string | null;
+    accountantSignatureImageUrl?: string | null;
     approvedByDate?: string | null;
+    approvedBySignatureImageUrl?: string | null;
   };
   templateRevision?: string | null;
   paymentProvider?: string | null;

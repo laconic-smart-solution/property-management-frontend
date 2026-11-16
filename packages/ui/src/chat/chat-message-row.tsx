@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, CheckCheck, Download, FileText, Pencil, Shield, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { Button } from "../components/ui/button";
@@ -111,6 +111,11 @@ export type ChatMessageRowProps = {
   isShowAvatar?: boolean;
   onDelete?: (messageId: number, senderId: number) => void;
   onEdit?: (messageId: number, newMessage: string, senderId: number) => void;
+  /**
+   * Optional: return a custom node for structured messages (for example a service request card).
+   * Return null to render the normal text bubble.
+   */
+  renderCard?: (message: ChatMessage) => ReactNode | null;
 };
 
 export function ChatMessageRow({
@@ -121,6 +126,7 @@ export function ChatMessageRow({
   isShowAvatar = true,
   onDelete,
   onEdit,
+  renderCard,
 }: ChatMessageRowProps) {
   const isMe = chatMessageIsFromCurrentUser(
     message,
@@ -138,6 +144,15 @@ export function ChatMessageRow({
         <p className="max-w-[90%] rounded-full bg-muted/80 px-3 py-1 text-center text-xs text-muted-foreground">
           {message.message?.trim() || "Conversation updated"}
         </p>
+      </div>
+    );
+  }
+
+  const card = renderCard?.(message) ?? null;
+  if (card) {
+    return (
+      <div className={cn("flex w-full py-1.5", isMe ? "justify-end" : "justify-start")}>
+        <div className="w-full max-w-[min(100%,28rem)]">{card}</div>
       </div>
     );
   }
