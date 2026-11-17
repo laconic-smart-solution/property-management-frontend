@@ -422,12 +422,19 @@ export function InvoicePreview({
     templateRevision,
   } = data;
   const lines = items ?? [];
+  const discountEnabled =
+    data.discountEnabled === "yes"
+      ? "yes"
+      : data.discountEnabled === "no"
+        ? "no"
+        : "yes";
   const discountAppliedDisplay = computeTaxInvoiceDiscountAppliedThb(
     computeItemsSubtotal(lines),
     {
       discount: data.discount,
       discountKind: data.discountKind ?? "fixed",
       discountPercentage: data.discountPercentage ?? 0,
+      discountEnabled,
     },
   );
   const isReceiptDoc = isReceiptDocumentTitle(doc.documentTitleEn);
@@ -795,17 +802,19 @@ export function InvoicePreview({
             </tr>
 
             {/* Discount */}
-            <tr>
-              <td
-                colSpan={5}
-                className="border-l border-black border-t-0 border-r-0 border-b-0 px-2 sm:px-3 py-1 text-right font-medium"
-              >
-                ส่วนลด / Discount
-              </td>
-              <td className="border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-white font-mono">
-                {formatThb(discountAppliedDisplay)}
-              </td>
-            </tr>
+            {discountEnabled === "yes" ? (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="border-l border-black border-t-0 border-r-0 border-b-0 px-2 sm:px-3 py-1 text-right font-medium"
+                >
+                  ส่วนลด / Discount
+                </td>
+                <td className="border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-white font-mono">
+                  {formatThb(discountAppliedDisplay)}
+                </td>
+              </tr>
+            ) : null}
 
             {/* Before VAT */}
             <tr>

@@ -83,6 +83,7 @@ export function getTaxInvoiceFormDefaults(overrides?: {
     discount: 0,
     discountKind: "fixed",
     discountPercentage: 0,
+    discountEnabled: "no",
     vatEnabled: "yes",
     vatPercent: 7,
     subtotal: 0,

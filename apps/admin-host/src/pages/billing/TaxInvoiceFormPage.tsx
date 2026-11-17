@@ -129,6 +129,8 @@ import {
   getFirstTaxInvoiceErrorPath,
 } from "./tax-invoice-form.validation-feedback";
 import { LilyAuthenticatedFileImage } from "./LilyAuthenticatedFileImage";
+import { InvoiceIssueRequirementsDialog } from "./InvoiceIssueRequirementsDialog";
+import { getInvoiceIssueRequirementGaps } from "./invoice-issue-requirements";
 import { TaxInvoiceValidationIssuesDialog } from "./TaxInvoiceValidationIssuesDialog";
 
 /** Lily file URLs need authenticated blob load (same as unit gallery), not raw {@code img src}. */
@@ -238,6 +240,11 @@ export function TaxInvoiceFormPage({
   const [validationIssueDialogOpen, setValidationIssueDialogOpen] =
     useState(false);
   const [validationIssueLines, setValidationIssueLines] = useState<string[]>(
+    [],
+  );
+  const [issueRequirementsDialogOpen, setIssueRequirementsDialogOpen] =
+    useState(false);
+  const [issueRequirementLines, setIssueRequirementLines] = useState<string[]>(
     [],
   );
 
@@ -678,6 +685,7 @@ export function TaxInvoiceFormPage({
         discount: 0,
         discountKind: "fixed" as const,
         discountPercentage: 0,
+        discountEnabled: "no" as const,
         document: {
           ...mapped.document,
           documentTitleTh: titles.documentTitleTh,
@@ -770,6 +778,7 @@ export function TaxInvoiceFormPage({
   const itemsWatch = useWatch({ control, name: "items" });
   const discountWatch = useWatch({ control, name: "discount" });
   const discountKindWatch = useWatch({ control, name: "discountKind" });
+  const discountEnabledWatch = useWatch({ control, name: "discountEnabled" });
   const discountPercentageWatch = useWatch({
     control,
     name: "discountPercentage",
@@ -1040,10 +1049,11 @@ export function TaxInvoiceFormPage({
       discount: Number(discountWatch) || 0,
       discountKind,
       discountPercentage: Number(discountPercentageWatch) || 0,
+      discountEnabled: discountEnabledWatch === "yes" ? "yes" : "no",
       vatEnabled: vatEnabledWatch === "yes" ? "yes" : "no",
       vatPercent: safeVat,
     });
-    if (discountKind === "percent") {
+    if (discountEnabledWatch === "yes" && discountKind === "percent") {
       const synced = totals.discountAppliedThb;
       if (getValues("discount") !== synced) {
         setValue("discount", synced, {
@@ -1060,6 +1070,7 @@ export function TaxInvoiceFormPage({
       },
     );
   }, [
+    discountEnabledWatch,
     discountKindWatch,
     discountPercentageWatch,
     discountWatch,
@@ -1242,6 +1253,22 @@ export function TaxInvoiceFormPage({
 
   const onSubmitForPreview = handleSubmit(
     async (values) => {
+      const issueGaps = getInvoiceIssueRequirementGaps(values);
+      if (issueGaps.length > 0) {
+        setIssueRequirementLines(issueGaps.map((g) => g.message));
+        setIssueRequirementsDialogOpen(true);
+        const firstPath = issueGaps[0]?.fieldPath;
+        if (firstPath) {
+          const section = accordionKeyForTaxInvoiceFieldPath(firstPath);
+          setAccordionOpen((prev) =>
+            prev.includes(section) ? prev : [...prev, section],
+          );
+          window.setTimeout(() => {
+            setFocus(firstPath as Parameters<typeof setFocus>[0]);
+          }, 150);
+        }
+        return;
+      }
       try {
         if (isReceiptSnapshotFlow) {
           if (isEditingReceiptSnapshot && !canUpdateReceipt) {
@@ -2502,9 +2529,10 @@ export function TaxInvoiceFormPage({
                   </AccordionTrigger>
                   <AccordionContent className="[&>div]:border-none [&>div]:px-4 [&>div]:pb-5 [&>div]:pt-1">
                     <p className="mb-6 max-w-xl text-sm text-stone-600">
-                      Choose a fixed discount in THB or a percentage of the line
-                      subtotal (applied before VAT). The summary shows the
-                      resulting discount amount.
+                      Turn discount and VAT on or off. When enabled, choose a
+                      fixed THB amount or a percentage of the line subtotal
+                      (discount applies before VAT). The summary and preview
+                      update live.
                     </p>
 
                     <div className="flex flex-col gap-6">
@@ -2521,33 +2549,53 @@ export function TaxInvoiceFormPage({
                         <div className="flex flex-col gap-4">
                           <FormSelect
                             form={form}
-                            name="discountKind"
-                            label="Discount type"
+                            name="discountEnabled"
+                            label="Apply Discount"
                             options={[
-                              { value: "fixed", label: "Fixed amount (THB)" },
-                              { value: "percent", label: "Percentage (%)" },
+                              { value: "yes", label: "Yes" },
+                              { value: "no", label: "No" },
                             ]}
-                            placeholder="Select discount type"
+                            placeholder="Select"
                           />
-                          {discountKindWatch === "percent" ? (
-                            <FormMoneyInput
-                              form={form}
-                              name="discountPercentage"
-                              label="Discount percentage"
-                              currencyHint="%"
-                              placeholder="0"
-                              min={0}
-                              max={100}
-                            />
-                          ) : (
-                            <FormMoneyInput
-                              form={form}
-                              name="discount"
-                              label="Discount amount"
-                              placeholder="0.00"
-                              min={0}
-                            />
-                          )}
+                          {discountEnabledWatch === "yes" ? (
+                            <>
+                              <FormSelect
+                                form={form}
+                                name="discountKind"
+                                label="Discount type"
+                                options={[
+                                  {
+                                    value: "fixed",
+                                    label: "Fixed amount (THB)",
+                                  },
+                                  {
+                                    value: "percent",
+                                    label: "Percentage (%)",
+                                  },
+                                ]}
+                                placeholder="Select discount type"
+                              />
+                              {discountKindWatch === "percent" ? (
+                                <FormMoneyInput
+                                  form={form}
+                                  name="discountPercentage"
+                                  label="Discount percentage"
+                                  currencyHint="%"
+                                  placeholder="0"
+                                  min={0}
+                                  max={100}
+                                />
+                              ) : (
+                                <FormMoneyInput
+                                  form={form}
+                                  name="discount"
+                                  label="Discount amount"
+                                  placeholder="0.00"
+                                  min={0}
+                                />
+                              )}
+                            </>
+                          ) : null}
                           <FormSelect
                             form={form}
                             name="vatEnabled"
@@ -2592,32 +2640,34 @@ export function TaxInvoiceFormPage({
                               {formatThb(Number(subtotalW) || 0)}
                             </span>
                           </div>
-                          <div className="flex justify-between gap-4">
-                            <span className="text-stone-600">
-                              Discount
-                              {discountKindWatch === "percent" ? (
-                                <span className="font-normal text-stone-500">
-                                  {" "}
-                                  (
-                                  {(
-                                    Number(discountPercentageWatch) || 0
-                                  ).toLocaleString(undefined, {
-                                    maximumFractionDigits: 2,
-                                  })}
-                                  %)
-                                </span>
-                              ) : null}
-                            </span>
-                            <span className="font-mono font-medium tabular-nums text-rose-700">
-                              −
-                              {formatThb(
-                                roundMoney(
-                                  Math.max(0, Number(subtotalW) || 0) -
-                                    Math.max(0, Number(beforeVatW) || 0),
-                                ),
-                              )}
-                            </span>
-                          </div>
+                          {discountEnabledWatch === "yes" ? (
+                            <div className="flex justify-between gap-4">
+                              <span className="text-stone-600">
+                                Discount
+                                {discountKindWatch === "percent" ? (
+                                  <span className="font-normal text-stone-500">
+                                    {" "}
+                                    (
+                                    {(
+                                      Number(discountPercentageWatch) || 0
+                                    ).toLocaleString(undefined, {
+                                      maximumFractionDigits: 2,
+                                    })}
+                                    %)
+                                  </span>
+                                ) : null}
+                              </span>
+                              <span className="font-mono font-medium tabular-nums text-rose-700">
+                                −
+                                {formatThb(
+                                  roundMoney(
+                                    Math.max(0, Number(subtotalW) || 0) -
+                                      Math.max(0, Number(beforeVatW) || 0),
+                                  ),
+                                )}
+                              </span>
+                            </div>
+                          ) : null}
                           <div className="flex justify-between gap-4">
                             <span className="text-stone-600">Before VAT</span>
                             <span className="font-mono font-medium tabular-nums text-stone-900">
@@ -2971,6 +3021,13 @@ export function TaxInvoiceFormPage({
         open={validationIssueDialogOpen}
         onOpenChange={setValidationIssueDialogOpen}
         lines={validationIssueLines}
+      />
+
+      <InvoiceIssueRequirementsDialog
+        open={issueRequirementsDialogOpen}
+        onOpenChange={setIssueRequirementsDialogOpen}
+        lines={issueRequirementLines}
+        documentLabel={isReceiptSnapshotFlow ? "receipt" : "invoice"}
       />
 
       <InvoicePrefixManagerDialog

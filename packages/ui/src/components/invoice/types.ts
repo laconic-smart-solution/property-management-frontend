@@ -50,6 +50,8 @@ export interface TaxInvoiceTotalsData {
   discountKind: DiscountKind;
   discount: number;
   discountPercentage: number;
+  /** When omitted, treated as `"yes"` for backward compatibility. */
+  discountEnabled?: "yes" | "no";
   vatEnabled: "yes" | "no";
   vatPercent: number;
   subtotal: number;
@@ -83,6 +85,8 @@ export interface TaxInvoiceFullData {
   discountKind: DiscountKind;
   discount: number;
   discountPercentage: number;
+  /** When omitted, treated as `"yes"` for backward compatibility. */
+  discountEnabled?: "yes" | "no";
   vatEnabled: "yes" | "no";
   vatPercent: number;
   subtotal: number;

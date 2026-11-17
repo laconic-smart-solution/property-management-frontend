@@ -204,12 +204,16 @@ export function TaxInvoiceInteractiveEditor({
 
   const editorContainerRef = useRef<HTMLDivElement>(null);
 
+  const discountEnabledChoice: "yes" | "no" =
+    value.discountEnabled === "no" ? "no" : "yes";
+
   // Recalculate totals dynamically
   const currentTotals = computeTaxInvoiceTotals({
     items: value.items,
     discountKind: value.discountKind,
     discount: value.discount,
     discountPercentage: value.discountPercentage,
+    discountEnabled: discountEnabledChoice,
     vatEnabled: value.vatEnabled,
     vatPercent: value.vatPercent,
   });
@@ -263,6 +267,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount: value.discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -297,6 +302,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount: value.discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -321,6 +327,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount: value.discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -335,12 +342,33 @@ export function TaxInvoiceInteractiveEditor({
     });
   };
 
+  const updateDiscountEnabled = (discountEnabled: "yes" | "no") => {
+    const totals = computeTaxInvoiceTotals({
+      items: value.items,
+      discountKind: value.discountKind,
+      discount: value.discount,
+      discountPercentage: value.discountPercentage,
+      discountEnabled,
+      vatEnabled: value.vatEnabled,
+      vatPercent: value.vatPercent,
+    });
+    onChange({
+      ...value,
+      discountEnabled,
+      subtotal: totals.subtotal,
+      beforeVat: totals.beforeVat,
+      vatAmount: totals.vatAmount,
+      grandTotal: totals.grandTotal,
+    });
+  };
+
   const updateDiscountKind = (discountKind: DiscountKind) => {
     const totals = computeTaxInvoiceTotals({
       items: value.items,
       discountKind,
       discount: value.discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -360,6 +388,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -379,6 +408,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount: value.discount,
       discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -398,6 +428,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount: value.discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -417,6 +448,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount: value.discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent,
     });
@@ -1048,20 +1080,43 @@ export function TaxInvoiceInteractiveEditor({
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Discount Type</Label>
+                      <Label className="text-xs font-semibold">Apply Discount</Label>
                       <select
-                        value={value.discountKind}
-                        onChange={(e) => updateDiscountKind(e.target.value as DiscountKind)}
+                        value={discountEnabledChoice}
+                        onChange={(e) =>
+                          updateDiscountEnabled(e.target.value as "yes" | "no")
+                        }
                         className="w-full h-9 px-2.5 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
                       >
-                        <option value="fixed">Fixed amount (THB)</option>
-                        <option value="percent">Percentage (%)</option>
+                        <option value="yes">Yes</option>
+                        <option value="no">No</option>
                       </select>
                     </div>
+                    {discountEnabledChoice === "yes" ? (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Discount Type</Label>
+                        <select
+                          value={value.discountKind}
+                          onChange={(e) =>
+                            updateDiscountKind(e.target.value as DiscountKind)
+                          }
+                          className="w-full h-9 px-2.5 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
+                        >
+                          <option value="fixed">Fixed amount (THB)</option>
+                          <option value="percent">Percentage (%)</option>
+                        </select>
+                      </div>
+                    ) : (
+                      <div />
+                    )}
+                  </div>
 
+                  {discountEnabledChoice === "yes" ? (
                     <div className="space-y-1.5">
                       <Label className="text-xs font-semibold">
-                        {value.discountKind === "percent" ? "Discount (%)" : "Discount (THB)"}
+                        {value.discountKind === "percent"
+                          ? "Discount (%)"
+                          : "Discount (THB)"}
                       </Label>
                       {value.discountKind === "percent" ? (
                         <Input
@@ -1070,7 +1125,9 @@ export function TaxInvoiceInteractiveEditor({
                           max={100}
                           value={value.discountPercentage}
                           onChange={(e) =>
-                            updateDiscountPercentage(Math.max(0, Number(e.target.value) || 0))
+                            updateDiscountPercentage(
+                              Math.max(0, Number(e.target.value) || 0),
+                            )
                           }
                           className="h-9 text-xs font-mono"
                         />
@@ -1086,7 +1143,7 @@ export function TaxInvoiceInteractiveEditor({
                         />
                       )}
                     </div>
-                  </div>
+                  ) : null}
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
@@ -1125,17 +1182,19 @@ export function TaxInvoiceInteractiveEditor({
                         {formatThb(currentTotals.subtotal)}
                       </span>
                     </div>
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>
-                        Discount
-                        {value.discountKind === "percent"
-                          ? ` (${value.discountPercentage}%)`
-                          : ""}
-                      </span>
-                      <span className="font-mono font-medium text-rose-600">
-                        − {formatThb(currentTotals.discountAppliedThb)}
-                      </span>
-                    </div>
+                    {discountEnabledChoice === "yes" ? (
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>
+                          Discount
+                          {value.discountKind === "percent"
+                            ? ` (${value.discountPercentage}%)`
+                            : ""}
+                        </span>
+                        <span className="font-mono font-medium text-rose-600">
+                          − {formatThb(currentTotals.discountAppliedThb)}
+                        </span>
+                      </div>
+                    ) : null}
                     <div className="flex justify-between text-muted-foreground">
                       <span>Before VAT</span>
                       <span className="font-mono font-medium text-foreground">
@@ -1524,17 +1583,22 @@ export function TaxInvoiceInteractiveEditor({
                   </tr>
 
                   {/* Discount */}
-                  <tr>
-                    <td colSpan={5} className="border-l border-black border-t-0 border-r-0 border-b-0 p-1.5 text-right font-medium">
-                      ส่วนลด / Discount
-                      {value.discountKind === "percent"
-                        ? ` (${value.discountPercentage}%)`
-                        : ""}
-                    </td>
-                    <td className="p-1.5 text-right font-mono w-24 bg-white border-l border-b border-black">
-                      {formatThb(currentTotals.discountAppliedThb)}
-                    </td>
-                  </tr>
+                  {discountEnabledChoice === "yes" ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="border-l border-black border-t-0 border-r-0 border-b-0 p-1.5 text-right font-medium"
+                      >
+                        ส่วนลด / Discount
+                        {value.discountKind === "percent"
+                          ? ` (${value.discountPercentage}%)`
+                          : ""}
+                      </td>
+                      <td className="p-1.5 text-right font-mono w-24 bg-white border-l border-b border-black">
+                        {formatThb(currentTotals.discountAppliedThb)}
+                      </td>
+                    </tr>
+                  ) : null}
 
                   {/* Before VAT */}
                   <tr>

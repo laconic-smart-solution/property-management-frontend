@@ -76,6 +76,7 @@ export type TaxInvoicePrefillPayload = {
   discount?: number | string;
   discountKind?: "fixed" | "percent";
   discountPercentage?: number | string;
+  discountEnabled?: boolean | null;
   vatEnabled?: boolean | null;
   vatPercent?: number | string;
   subtotal?: number | string;
@@ -333,6 +334,14 @@ export function mergeTaxInvoicePrefill<
       p.discountPercentage != null
         ? num(p.discountPercentage, base.discountPercentage)
         : base.discountPercentage,
+    discountEnabled:
+      p.discountEnabled != null
+        ? p.discountEnabled
+          ? "yes"
+          : "no"
+        : p.discount != null && num(p.discount, 0) > 0
+          ? "yes"
+          : base.discountEnabled,
     vatEnabled:
       p.vatEnabled != null
         ? p.vatEnabled

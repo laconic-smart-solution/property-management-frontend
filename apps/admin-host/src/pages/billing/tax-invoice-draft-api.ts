@@ -32,14 +32,18 @@ export function buildTaxInvoiceDraftPayload(
     signatureFile: undefined,
   };
   const subtotal = computeItemsSubtotal(values.items);
+  const discountEnabledChoice =
+    values.discountEnabled === "yes" ? "yes" : "no";
   const discountAppliedThb = computeTaxInvoiceDiscountAppliedThb(subtotal, {
     discount: values.discount,
     discountKind: values.discountKind,
     discountPercentage: values.discountPercentage,
+    discountEnabled: discountEnabledChoice,
   });
   const {
     discountKind: _omitDiscountKind,
     discountPercentage: _omitDiscountPct,
+    discountEnabled: _omitDiscountEnabled,
     vatEnabled: vatEnabledChoice,
     items,
     ...rest
@@ -58,6 +62,7 @@ export function buildTaxInvoiceDraftPayload(
     items: itemsToUse,
     seller,
     discount: discountAppliedThb,
+    discountEnabled: discountEnabledChoice === "yes",
     vatEnabled: vatEnabledChoice === "yes",
     ...(draftId != null && draftId > 0 ? { draftId } : {}),
   };

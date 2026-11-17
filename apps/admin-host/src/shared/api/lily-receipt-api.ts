@@ -28,6 +28,7 @@ export type ReceiptDetail = {
   document?: TaxInvoiceDetail["document"];
   items?: TaxInvoiceDetail["items"];
   discount?: number | string | null;
+  discountEnabled?: boolean | null;
   vatEnabled?: boolean | null;
   vatPercent?: number | string | null;
   subtotal?: number | string | null;
@@ -110,6 +111,7 @@ export function mapReceiptDetailToTaxInvoiceDetail(r: ReceiptDetail): TaxInvoice
     document: r.document ?? {},
     items: r.items ?? [],
     discount: r.discount ?? null,
+    discountEnabled: r.discountEnabled ?? null,
     vatEnabled: r.vatEnabled ?? null,
     vatPercent: r.vatPercent ?? null,
     subtotal: r.subtotal ?? null,

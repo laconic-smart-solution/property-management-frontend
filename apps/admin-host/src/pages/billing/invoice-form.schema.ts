@@ -128,6 +128,8 @@ export const invoiceFormBaseSchema = z.object({
   discount: z.coerce.number().min(0),
   discountKind: z.enum(["fixed", "percent"]),
   discountPercentage: z.coerce.number().min(0).max(100),
+  /** When `no`, discount inputs are hidden and the discount line is omitted from documents. */
+  discountEnabled: z.enum(["yes", "no"]),
   vatEnabled: z.enum(["yes", "no"]),
   vatPercent: z.coerce.number().min(0).max(100),
   subtotal: z.coerce.number().min(0),

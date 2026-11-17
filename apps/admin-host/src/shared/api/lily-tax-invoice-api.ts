@@ -158,6 +158,7 @@ export type TaxInvoiceDetail = {
     amount?: number | string | null;
   }>;
   discount: number | string | null;
+  discountEnabled?: boolean | null;
   vatEnabled?: boolean | null;
   vatPercent: number | string | null;
   subtotal: number | string | null;
