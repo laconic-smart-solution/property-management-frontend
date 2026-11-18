@@ -35,6 +35,8 @@ export type ChatMessageViewportProps = {
   onDeleteMessage?: (messageId: number, senderId: number) => void;
   className?: string;
   emptyContent?: ReactNode;
+  /** Optional structured-message renderer (see ChatMessageRow.renderCard). */
+  renderCard?: (message: ChatMessage) => ReactNode | null;
 };
 
 export function ChatMessageViewport({
@@ -52,6 +54,7 @@ export function ChatMessageViewport({
   onDeleteMessage,
   className,
   emptyContent,
+  renderCard,
 }: ChatMessageViewportProps) {
   const messages = useChatStore((s) => s.messages);
   const setMessages = useChatStore((s) => s.setMessages);
@@ -188,6 +191,7 @@ export function ChatMessageViewport({
                 isShowAvatar={isShowAvatar}
                 onDelete={handleDelete}
                 onEdit={handleEdit}
+                renderCard={renderCard}
               />
             );
           })

@@ -3,7 +3,7 @@ import {
   AuthQueryProvider,
   AuthUiConfigProvider,
 } from "@repo/auth-ui";
-import { ErrorBoundary } from "@repo/ui";
+import { ErrorBoundary, Toaster } from "@repo/ui";
 import { AppRouter } from "@/app/router";
 import { AppErrorFallback } from "@/components/shell/AppErrorFallback";
 import {
@@ -24,6 +24,7 @@ export function App() {
             <AuthQueryProvider>
               <AuthHydrate />
               <AppRouter />
+              <Toaster />
             </AuthQueryProvider>
           </AuthUiConfigProvider>
         </ModuleAuthorizationProvider>

@@ -23,3 +23,10 @@ export { ChatComposer, type ChatComposerProps } from "./chat-composer";
 export { ChatMessageViewport, type ChatMessageViewportProps } from "./chat-message-viewport";
 export { ChatConversationList, type ChatConversationListProps } from "./chat-conversation-list";
 export { ChatSplitView, type ChatSplitViewProps } from "./chat-split-view";
+export {
+  ServiceRequestCard,
+  parseServiceRequestCard,
+  type ServiceRequestCardPayload,
+  type ServiceRequestCardProps,
+  type ServiceRequestCurrentState,
+} from "./service-request-card";

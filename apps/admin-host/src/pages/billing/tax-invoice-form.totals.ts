@@ -6,7 +6,7 @@ export function roundMoney(n: number): number {
 
 type DiscountInputs = Pick<
   TaxInvoiceFormValues,
-  "discount" | "discountKind" | "discountPercentage"
+  "discount" | "discountKind" | "discountPercentage" | "discountEnabled"
 >;
 
 export function computeItemsSubtotal(
@@ -26,6 +26,9 @@ export function computeTaxInvoiceDiscountAppliedThb(
   subtotal: number,
   inputs: DiscountInputs,
 ): number {
+  if (inputs.discountEnabled === "no") {
+    return 0;
+  }
   const sub = roundMoney(Math.max(0, subtotal));
   if (inputs.discountKind === "percent") {
     const pct = Math.min(
@@ -48,6 +51,7 @@ export function computeTaxInvoiceTotals(
     | "discount"
     | "discountKind"
     | "discountPercentage"
+    | "discountEnabled"
     | "vatEnabled"
     | "vatPercent"
   >,
@@ -59,6 +63,7 @@ export function computeTaxInvoiceTotals(
     discount: values.discount,
     discountKind: values.discountKind,
     discountPercentage: values.discountPercentage,
+    discountEnabled: values.discountEnabled,
   });
   const beforeVat = roundMoney(Math.max(0, subtotal - discountAppliedThb));
   const applyVat = values.vatEnabled === "yes";

@@ -890,6 +890,12 @@ export const PERMISSION_DOMAINS = [
         description: "Allow editing invoices that are already marked as PAID",
         key: "billing.invoice.edit-paid",
       },
+      {
+        name: "Sign Approved By",
+        code: 8006,
+        description: "Allow signing or clearing the Approved by e-sign on invoices",
+        key: "billing.invoice.sign-approved-by",
+      },
     ] as const,
   },
 
@@ -1276,6 +1282,26 @@ export const PERMISSION_DOMAINS = [
         code: 9707,
         description: "Allow duplicating rental contracts",
         key: "rental-service.rental-contract.duplicate",
+      },
+    ] as const,
+  },
+  {
+    id: "super",
+    name: "Super",
+    permissions: [
+      {
+        name: "Force Issued Invoice",
+        code: 9801,
+        description:
+          "Allow issuing a tax invoice even when the company stamp or e-sign is missing",
+        key: "billing.invoice.force-issue",
+      },
+      {
+        name: "Force Issued Receipt",
+        code: 9802,
+        description:
+          "Allow issuing a receipt even when the company stamp or e-sign is missing",
+        key: "billing.receipt.force-issue",
       },
     ] as const,
   },

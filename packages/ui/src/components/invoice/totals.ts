@@ -23,7 +23,11 @@ export function computeTaxInvoiceDiscountAppliedThb(
   discountKind: DiscountKind,
   discount: number,
   discountPercentage: number,
+  discountEnabled: "yes" | "no" = "yes",
 ): number {
+  if (discountEnabled === "no") {
+    return 0;
+  }
   const sub = roundMoney(Math.max(0, subtotal));
   if (discountKind === "percent") {
     const pct = Math.min(100, Math.max(0, Number(discountPercentage) || 0));
@@ -38,15 +42,18 @@ export function computeTaxInvoiceTotals(params: {
   discountKind: DiscountKind;
   discount: number;
   discountPercentage: number;
+  discountEnabled?: "yes" | "no";
   vatEnabled: "yes" | "no";
   vatPercent: number;
 }): TaxInvoiceTotalsData {
+  const discountEnabled = params.discountEnabled === "no" ? "no" : "yes";
   const subtotal = computeItemsSubtotal(params.items);
   const discountAppliedThb = computeTaxInvoiceDiscountAppliedThb(
     subtotal,
     params.discountKind,
     params.discount,
     params.discountPercentage,
+    discountEnabled,
   );
   const beforeVat = roundMoney(Math.max(0, subtotal - discountAppliedThb));
   const applyVat = params.vatEnabled === "yes";
@@ -59,6 +66,7 @@ export function computeTaxInvoiceTotals(params: {
     discountKind: params.discountKind,
     discount: params.discount,
     discountPercentage: params.discountPercentage,
+    discountEnabled,
     vatEnabled: params.vatEnabled,
     vatPercent: params.vatPercent,
     subtotal,

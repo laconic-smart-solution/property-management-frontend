@@ -55,6 +55,8 @@ export function mergeOrganizationSellerProfile<
       email: preferOrg(org.contactEmail, values.seller.email),
       logoUrl: preferOrg(org.logoUrl, values.seller.logoUrl),
       stampImageUrl: preferOrg(org.stampImageUrl, values.seller.stampImageUrl),
+      signatoryName: preferOrg(org.signatoryName, values.seller.signatoryName),
+      signatoryNameEn: preferOrg(org.signatoryNameEn, values.seller.signatoryNameEn),
     },
   };
 }

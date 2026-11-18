@@ -6,8 +6,9 @@ import {
   cn,
 } from "@repo/ui";
 import { readSessionFromCookies } from "@repo/auth-shared";
+import { useAuthStore } from "@repo/auth-ui";
 import { LogOut, Mail, Shield, UserRound } from "lucide-react";
-import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { signOutAndRedirect } from "@/lib/auth-actions";
 
 function initialsFromName(name: string): string {
@@ -18,13 +19,14 @@ function initialsFromName(name: string): string {
 }
 
 export function UserProfileMenu() {
-  const session = useMemo(() => readSessionFromCookies(), []);
-  const user = session?.user;
+  const storeUser = useAuthStore((s) => s.user);
+  const sessionUser = readSessionFromCookies()?.user;
+  const user = storeUser ?? sessionUser;
 
   const displayName = user?.name?.trim() || "Signed in user";
   const displayEmail = user?.email?.trim() || "";
   const phone = user?.phoneNumber?.trim();
-  const role = user?.role?.trim();
+  const displayRole = user?.roleName?.trim() || null;
   const avatarSrc = user?.avatarUrl || user?.profilePictureUrl || undefined;
 
   const triggerLabel =
@@ -102,10 +104,10 @@ export function UserProfileMenu() {
                   <span className="min-w-0 break-all">{displayEmail}</span>
                 </p>
               ) : null}
-              {role ? (
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-medium capitalize text-primary">
+              {displayRole ? (
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                   <Shield className="size-3" aria-hidden />
-                  {role}
+                  {displayRole}
                 </p>
               ) : null}
               {user.id ? (
@@ -123,6 +125,12 @@ export function UserProfileMenu() {
           </div>
         ) : null}
         <div className="p-1 pt-0">
+          <DropdownMenuItem asChild className="cursor-pointer gap-2 rounded-md py-2.5 text-[13px] font-medium">
+            <Link to="/profile">
+              <UserRound className="size-4 shrink-0" aria-hidden />
+              Profile
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
             className="cursor-pointer gap-2 rounded-md py-2.5 text-[13px] font-medium"

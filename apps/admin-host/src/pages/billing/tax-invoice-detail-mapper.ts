@@ -32,6 +32,16 @@ export function resolveVatEnabledFormChoice(
   return num(vatPercent, 0) > 0 ? "yes" : "no";
 }
 
+export function resolveDiscountEnabledFormChoice(
+  discountEnabled: boolean | null | undefined,
+  discount: unknown,
+): "yes" | "no" {
+  if (discountEnabled != null) {
+    return discountEnabled ? "yes" : "no";
+  }
+  return num(discount, 0) > 0 ? "yes" : "no";
+}
+
 /** Returns 13-digit tax id digits only when valid; otherwise empty (no display placeholder). */
 function normalizeThaiTaxIdForForm(raw: string): string {
   const d = raw.replace(/\D/g, "");
@@ -104,6 +114,7 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
     email: validEmailOrEmpty(str(detail.seller?.email)),
     taxId: normalizeThaiTaxIdForForm(str(detail.seller?.taxId)),
     stampImageUrl: str(detail.seller?.stampImageUrl),
+    signatureImageUrl: str(detail.seller?.signatureImageUrl),
     signatoryTitle:
       str((detail.seller as Record<string, unknown> | undefined)?.signatoryTitle),
     signatoryName:
@@ -203,6 +214,10 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
       discount: num(detail.discount, 0),
       discountKind: "fixed",
       discountPercentage: 0,
+      discountEnabled: resolveDiscountEnabledFormChoice(
+        detail.discountEnabled,
+        detail.discount,
+      ),
       vatEnabled: resolveVatEnabledFormChoice(detail.vatEnabled, detail.vatPercent),
       vatPercent: num(detail.vatPercent, 0),
       subtotal: num(detail.subtotal, 0),
@@ -219,8 +234,14 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
             : "",
         accountantDate:
           toDmyOrEmpty(detail.signatures?.accountantDate) || signatureDates,
+        accountantSignatureImageUrl: str(
+          detail.signatures?.accountantSignatureImageUrl,
+        ),
         approvedByDate:
           toDmyOrEmpty(detail.signatures?.approvedByDate) || signatureDates,
+        approvedBySignatureImageUrl: str(
+          detail.signatures?.approvedBySignatureImageUrl,
+        ),
       },
       templateRevision:
         str(detail.templateRevision) || defaults.templateRevision,

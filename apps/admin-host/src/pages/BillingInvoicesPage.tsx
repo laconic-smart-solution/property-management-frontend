@@ -14,6 +14,7 @@ import {
   TAX_INVOICE_STATUS_DESCRIPTIONS,
   TAX_INVOICE_STATUS_OPTIONS,
   patchTaxInvoiceStatus,
+  getTaxInvoiceById,
   deleteAutoPrefixedTaxInvoices,
   postTaxInvoicesPageable,
 } from "@/shared/api/lily-tax-invoice-api";
@@ -32,6 +33,8 @@ import {
 } from "@/pages/billing/tax-invoice-document-kind";
 import { usePermissionAuthorization } from "@repo/admin-access";
 import { BILLING_PERM } from "@/pages/billing/billing-permission-codes";
+import { InvoiceIssueRequirementsDialog } from "@/pages/billing/InvoiceIssueRequirementsDialog";
+import { getTaxInvoiceDetailIssueGaps } from "@/pages/billing/invoice-issue-requirements";
 import {
   Button,
   ConfirmAlertModal,
@@ -81,6 +84,9 @@ function statusBadgeClass(status: string | null | undefined) {
   }
   if (s === "RECORDED") {
     return "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200";
+  }
+  if (s === "FINISHED_APPROVAL") {
+    return "bg-teal-50 text-teal-700 ring-1 ring-teal-200";
   }
   if (s === "CANCELLED" || s === "FAILED" || s === "REFUNDED") {
     return "bg-rose-50 text-rose-700 ring-1 ring-rose-200";
@@ -184,8 +190,20 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
 
 export function BillingInvoicesPage() {
   const navigate = useNavigate();
-  const { hasPermission } = usePermissionAuthorization();
+  const { hasPermission, hasAssignedPermission } = usePermissionAuthorization();
   const canEditPaid = hasPermission(BILLING_PERM.editPaid);
+  const canForceIssueInvoice = hasAssignedPermission(
+    BILLING_PERM.forceIssueInvoice,
+  );
+  const canForceIssueReceipt = hasAssignedPermission(
+    BILLING_PERM.forceIssueReceipt,
+  );
+  const [issueGate, setIssueGate] = useState<{
+    row: TaxInvoiceListItem;
+    nextStatus: TaxInvoiceStatusValue;
+    lines: string[];
+    approve: boolean;
+  } | null>(null);
   const [rows, setRows] = useState<TaxInvoiceListItem[]>([]);
   const [summary, setSummary] = useState<TaxInvoiceSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -372,20 +390,58 @@ export function BillingInvoicesPage() {
     };
   }, [rows]);
 
+  /**
+   * Changing to ISSUED needs company stamp + e-sign. List rows don't carry them, so load the
+   * detail; returns true (and opens the requirements modal) when something is missing.
+   */
+  async function blockedByIssueRequirements(
+    row: TaxInvoiceListItem,
+    nextStatus: TaxInvoiceStatusValue,
+    approve: boolean,
+  ): Promise<boolean> {
+    if (
+      nextStatus !== "ISSUED" ||
+      (row.status ?? "").trim().toUpperCase() === "ISSUED"
+    ) {
+      return false;
+    }
+    setSavingId(row.id);
+    try {
+      const detail = await getTaxInvoiceById(row.id);
+      const lines = getTaxInvoiceDetailIssueGaps(detail);
+      if (lines.length === 0) {
+        return false;
+      }
+      setIssueGate({ row, nextStatus, lines, approve });
+      return true;
+    } catch {
+      // Could not load detail — let the server enforce the rule.
+      return false;
+    } finally {
+      setSavingId(null);
+    }
+  }
+
   async function saveStatus(
     row: TaxInvoiceListItem,
     nextStatus: TaxInvoiceStatusValue,
+    forceIssue = false,
   ) {
     if (nextStatus === (row.status ?? "")) {
       return;
     }
+    if (!forceIssue && (await blockedByIssueRequirements(row, nextStatus, false))) {
+      return;
+    }
     setSavingId(row.id);
     try {
-      await patchTaxInvoiceStatus(row.id, nextStatus);
+      await patchTaxInvoiceStatus(row.id, nextStatus, { forceIssue });
       await loadInvoices({ silent: true });
       showToast.success({
         title: "Status updated",
-        description: `${row.taxInvoiceNumber ?? `#${row.id}`} → ${nextStatus}`,
+        description: `${row.taxInvoiceNumber ?? `#${row.id}`} → ${nextStatus}${
+          forceIssue ? " (force issued)" : ""
+        }`,
       });
     } catch (e: unknown) {
       showToast.error({
@@ -405,17 +461,27 @@ export function BillingInvoicesPage() {
     setStatusModalRow(null);
   }
 
-  async function confirmApproveReceipt() {
-    if (!approveRow) {
+  async function confirmApproveReceipt(
+    rowArg: TaxInvoiceListItem | null = approveRow,
+    forceIssue = false,
+  ) {
+    if (!rowArg) {
       return;
     }
-    setSavingId(approveRow.id);
+    const target = rowArg;
+    if (!forceIssue && (await blockedByIssueRequirements(target, "ISSUED", true))) {
+      setApproveRow(null);
+      return;
+    }
+    setSavingId(target.id);
     try {
-      await patchTaxInvoiceStatus(approveRow.id, "ISSUED");
+      await patchTaxInvoiceStatus(target.id, "ISSUED", { forceIssue });
       await loadInvoices({ silent: true });
       showToast.success({
         title: "Receipt approved",
-        description: `${approveRow.taxInvoiceNumber ?? `#${approveRow.id}`} is now issued.`,
+        description: `${target.taxInvoiceNumber ?? `#${target.id}`} is now issued${
+          forceIssue ? " (force issued)" : ""
+        }.`,
       });
       setApproveRow(null);
     } catch (e: unknown) {
@@ -1237,7 +1303,7 @@ export function BillingInvoicesPage() {
               Cancel
             </Button>
             <Button
-              onClick={() => void confirmApproveReceipt()}
+              onClick={() => void confirmApproveReceipt(approveRow, false)}
               disabled={
                 approveRow == null ||
                 (savingId != null && savingId === approveRow.id)
@@ -1250,6 +1316,30 @@ export function BillingInvoicesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <InvoiceIssueRequirementsDialog
+        open={issueGate != null}
+        onOpenChange={(open) => {
+          if (!open) setIssueGate(null);
+        }}
+        lines={issueGate?.lines ?? []}
+        documentLabel={
+          issueGate && isReceiptDocumentTitle(issueGate.row.documentTitleEn)
+            ? "receipt"
+            : "invoice"
+        }
+        onForceIssue={
+          issueGate &&
+          (isReceiptDocumentTitle(issueGate.row.documentTitleEn)
+            ? canForceIssueReceipt
+            : canForceIssueInvoice)
+            ? () =>
+                void (issueGate.approve
+                  ? confirmApproveReceipt(issueGate.row, true)
+                  : saveStatus(issueGate.row, issueGate.nextStatus, true))
+            : undefined
+        }
+      />
 
       <ConfirmAlertModal
         open={deleteAutoOpen}

@@ -1,3 +1,5 @@
+import { useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Calendar, CircleHelp, CreditCard, FileText, MessageSquare } from "lucide-react";
 import { websocketServerURL } from "@repo/config/public-env";
 import {
@@ -5,15 +7,25 @@ import {
   ChatComposer,
   ChatMessageViewport,
   cn,
+  parseServiceRequestCard,
+  ServiceRequestCard,
   useChatRoomReset,
   useChatSocket,
   useChatStore,
   type ChatMessage,
   type ChatMessageSendPayload,
+  type ServiceRequestCurrentState,
 } from "@repo/ui";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
+import { resolveAuthServerUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
+import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 import { useCustomerSupportChatMessages } from "@customer-app/shared/queries/customer-support-chat.query";
 import { customerSupportChatService } from "@customer-app/shared/services/customer-support-chat.service";
+import {
+  useAcceptServiceRequest,
+  useCancelServiceRequest,
+  useMyServiceRequests,
+} from "@customer-app/shared/queries/customer-service-request.query";
 
 function userIdToNumeric(userId: string | undefined): number {
   if (!userId) return 0;
@@ -48,20 +60,57 @@ export function CustomerSupportChatPanel({
 }: CustomerSupportChatPanelProps) {
   const session = useAuthSession();
   const currentUserId = userIdToNumeric(session?.user.id);
+  // The backend keys rooms/users by the SSO subject, not the local numeric `session.user.id`.
+  const authServerUserId = resolveAuthServerUserId(session);
+
+  const myRequests = useMyServiceRequests();
+  const acceptRequest = useAcceptServiceRequest();
+  const cancelRequest = useCancelServiceRequest();
+  const requestStateById = new Map<number, ServiceRequestCurrentState>(
+    (myRequests.data ?? []).map((r) => [
+      r.id,
+      { status: r.status, currentOfferId: r.currentOfferId, paid: r.paid },
+    ]),
+  );
+  const serviceRequestBusy = acceptRequest.isPending || cancelRequest.isPending;
+
+  const renderServiceRequestCard = (message: ChatMessage) => {
+    const card = parseServiceRequestCard(message);
+    if (!card) return null;
+    return (
+      <ServiceRequestCard
+        card={card}
+        current={requestStateById.get(card.requestId)}
+        viewer="CUSTOMER"
+        busy={serviceRequestBusy}
+        onAccept={(id) => acceptRequest.mutate(id)}
+        onCancel={(id) => cancelRequest.mutate(id)}
+      />
+    );
+  };
 
   useChatRoomReset(roomId);
 
   const addMessage = useChatStore((s) => s.addMessage);
   const replaceMessage = useChatStore((s) => s.replaceMessage);
+  const queryClient = useQueryClient();
 
   const wsUrl =
     websocketServerURL.trim() && roomId
       ? buildChatWebSocketUrl(websocketServerURL, roomId)
       : null;
 
+  const onChatRoomUpdated = useCallback(() => {
+    // A new message can be a service-request card (offer sent, cancelled, etc.); without this,
+    // a card still showing an older status (and its action buttons) would keep showing them
+    // until something else happened to refetch the list.
+    void queryClient.invalidateQueries({ queryKey: customerKeys.serviceRequests.all() });
+  }, [queryClient]);
+
   const { send, isConnected } = useChatSocket({
     url: wsUrl,
     enabled: Boolean(roomId),
+    onChatRoomUpdated,
   });
   const {
     data: historyMessages,
@@ -78,7 +127,7 @@ export function CustomerSupportChatPanel({
       createdAt: new Date().toISOString(),
       status: "SENT",
       event: null,
-      senderAuthServerUserId: session?.user.id,
+      senderAuthServerUserId: authServerUserId,
       sender: {
         senderId: currentUserId,
         isAdmin: false,
@@ -91,7 +140,7 @@ export function CustomerSupportChatPanel({
     const payload = {
       ...data,
       senderId: currentUserId,
-      senderAuthServerUserId: session?.user.id,
+      senderAuthServerUserId: authServerUserId,
       name: session?.user.name,
       isAdmin: false,
     };
@@ -101,7 +150,7 @@ export function CustomerSupportChatPanel({
       try {
         const confirmed = await customerSupportChatService.sendMessage({
           roomId,
-          senderAuthServerUserId: session?.user.id || "",
+          senderAuthServerUserId: authServerUserId || "",
           senderName: session?.user.name || "Customer",
           senderRole: "CUSTOMER",
           message: data.message,
@@ -122,7 +171,7 @@ export function CustomerSupportChatPanel({
       messageId,
       message: newMessage,
       senderId: senderId || currentUserId,
-      senderAuthServerUserId: session?.user.id,
+      senderAuthServerUserId: authServerUserId,
       name: session?.user.name,
       status: "EDITED",
       file: null,
@@ -136,7 +185,7 @@ export function CustomerSupportChatPanel({
       messageId,
       status: "DELETED",
       senderId: senderId || currentUserId,
-      senderAuthServerUserId: session?.user.id,
+      senderAuthServerUserId: authServerUserId,
       name: session?.user.name,
       isAdmin: false,
     });
@@ -148,7 +197,7 @@ export function CustomerSupportChatPanel({
         <ChatMessageViewport
           roomId={roomId}
           currentUserId={currentUserId}
-          currentUserAuthServerUserId={session?.user.id}
+          currentUserAuthServerUserId={authServerUserId}
           isViewerAdmin={false}
           historyMessages={historyMessages}
           isLoadingInitial={isLoadingMessages}
@@ -156,6 +205,7 @@ export function CustomerSupportChatPanel({
           className="h-full"
           onEditMessage={handleEdit}
           onDeleteMessage={handleDelete}
+          renderCard={renderServiceRequestCard}
           emptyContent={
             emptyContent ?? (
               <div className="mx-auto max-w-md space-y-4 px-2 py-6 text-center">

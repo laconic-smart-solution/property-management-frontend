@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuthJoinPath } from "./useAuthJoinPath";
-import { authService } from "../shared/services/auth.service";
 import {
   getAuthErrorMessage,
   useAuthResendOtpMutation,
@@ -9,6 +8,10 @@ import {
 } from "../shared/queries/auth.query";
 import { resolvePostLoginRedirect } from "../lib/redirect";
 import { useAuthStore } from "../store/auth.store";
+import {
+  AccountNotRegisteredError,
+  loadAuthUserAfterSignIn,
+} from "../lib/load-auth-user";
 import { useRouteOrganizationCode } from "./useRouteOrganizationCode";
 
 export function useVerifyOtp() {
@@ -49,46 +52,18 @@ export function useVerifyOtp() {
           role: "customer",
         },
       });
-      try {
-        const me = await authService.getMe(String(res.userId));
-        const fullName = `${String(me.firstName ?? "").trim()} ${String(me.lastName ?? "").trim()}`.trim();
-        const user = {
-          id: String(me.id ?? res.userId),
-          email: String(me.email ?? res.email),
-          name: fullName || String(me.username ?? res.email),
-          role:
-            String(me.roleName).toLowerCase() === "admin"
-              ? ("admin" as const)
-              : ("customer" as const),
-          roleId: me.roleId ?? (String(me.roleName).toLowerCase().includes("admin") ? 2 : undefined),
-          roleName: me.roleName,
-          avatarUrl: null,
-          phoneNumber: null,
-          profilePictureUrl: null,
-        };
-        login({ accessToken, refreshToken, user });
-        window.location.assign(
-          resolvePostLoginRedirect(user, returnUrl, {
-            orgCode: routeOrgCode,
-          }),
-        );
-      } catch {
-        window.location.assign(
-          resolvePostLoginRedirect(
-            {
-              id: String(res.userId),
-              email: res.email,
-              name: res.email,
-              role: "customer",
-            },
-            returnUrl,
-            { orgCode: routeOrgCode },
-          ),
-        );
-      }
+      const user = await loadAuthUserAfterSignIn(res.userId, res.email);
+      login({ accessToken, refreshToken, user });
+      window.location.assign(
+        resolvePostLoginRedirect(user, returnUrl, {
+          orgCode: routeOrgCode,
+        }),
+      );
     } catch (e: unknown) {
       setError(
-        getAuthErrorMessage(e, "OTP verification failed. Please try again."),
+        e instanceof AccountNotRegisteredError
+          ? e.message
+          : getAuthErrorMessage(e, "OTP verification failed. Please try again."),
       );
     }
   };

@@ -5,6 +5,8 @@ export type TaxInvoiceStatusValue =
   | "DRAFT"
   | "PENDING"
   | "RECORDED"
+  | "REQUIRED_APPROVAL"
+  | "FINISHED_APPROVAL"
   | "PAYMENT_PENDING"
   | "PAID"
   | "ISSUED"
@@ -17,6 +19,8 @@ export const TAX_INVOICE_STATUS_OPTIONS: TaxInvoiceStatusValue[] = [
   "DRAFT",
   "PENDING",
   "RECORDED",
+  "REQUIRED_APPROVAL",
+  "FINISHED_APPROVAL",
   "ISSUED",
   "PAYMENT_PENDING",
   "PAID",
@@ -32,6 +36,8 @@ export const TAX_INVOICE_STATUS_DESCRIPTIONS: Record<
   DRAFT: "Draft invoice — internal only, not yet finalized.",
   PENDING: "Pending payment / review.",
   RECORDED: "Recorded for accounting & revenue; not yet issued to customer.",
+  REQUIRED_APPROVAL: "Waiting for internal approval before it can be issued.",
+  FINISHED_APPROVAL: "Internal approval completed; ready to issue.",
   PAYMENT_PENDING: "Customer checkout or transfer proof submitted, awaiting verification.",
   PAID: "Payment received and settled.",
   ISSUED: "Officially issued to the customer.",

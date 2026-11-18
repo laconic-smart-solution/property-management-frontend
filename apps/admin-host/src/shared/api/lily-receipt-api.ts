@@ -28,6 +28,7 @@ export type ReceiptDetail = {
   document?: TaxInvoiceDetail["document"];
   items?: TaxInvoiceDetail["items"];
   discount?: number | string | null;
+  discountEnabled?: boolean | null;
   vatEnabled?: boolean | null;
   vatPercent?: number | string | null;
   subtotal?: number | string | null;
@@ -71,8 +72,25 @@ export function buildGenerateReceiptPayload(args: {
   approveByUserId: number;
   approvedDate?: string;
   trxId?: number;
+  /** Issue without company stamp / e-sign; server verifies the force-issue permission. */
+  forceIssue?: boolean;
 }): GenerateReceiptRequestBody {
-  const base = buildTaxInvoiceDraftPayload(args.values, null);
+  const refInvoice =
+    args.values.items
+      .slice()
+      .reverse()
+      .find((it) => it.referenceInvoice?.trim())
+      ?.referenceInvoice?.trim() || "";
+  const normalizedValues: TaxInvoiceFormValues = {
+    ...args.values,
+    items: args.values.items.map((it, idx, arr) => ({
+      ...it,
+      referenceInvoice: idx === arr.length - 1 ? refInvoice : "",
+    })),
+  };
+  const base = buildTaxInvoiceDraftPayload(normalizedValues, null, {
+    forceIssue: args.forceIssue,
+  });
   delete base.draftId;
   return {
     ...base,
@@ -97,6 +115,7 @@ export function mapReceiptDetailToTaxInvoiceDetail(r: ReceiptDetail): TaxInvoice
     document: r.document ?? {},
     items: r.items ?? [],
     discount: r.discount ?? null,
+    discountEnabled: r.discountEnabled ?? null,
     vatEnabled: r.vatEnabled ?? null,
     vatPercent: r.vatPercent ?? null,
     subtotal: r.subtotal ?? null,

@@ -124,6 +124,7 @@ export type TaxInvoiceDetail = {
     email?: string | null;
     taxId?: string | null;
     stampImageUrl?: string | null;
+    signatureImageUrl?: string | null;
     signatoryName?: string | null;
     signatoryNameEn?: string | null;
   };
@@ -157,6 +158,7 @@ export type TaxInvoiceDetail = {
     amount?: number | string | null;
   }>;
   discount: number | string | null;
+  discountEnabled?: boolean | null;
   vatEnabled?: boolean | null;
   vatPercent: number | string | null;
   subtotal: number | string | null;
@@ -175,9 +177,14 @@ export type TaxInvoiceDetail = {
     customerDate?: string | null;
     receivedByDate?: string | null;
     accountantDate?: string | null;
+    accountantSignatureImageUrl?: string | null;
     approvedByDate?: string | null;
+    approvedBySignatureImageUrl?: string | null;
   };
   templateRevision?: string | null;
+  /** Set when issued with the Super "force issue" override (stamp / e-sign missing). */
+  forceIssuedAt?: string | null;
+  forceIssuedBy?: number | null;
   paymentProvider?: string | null;
   payniTransactionId?: string | null;
   payniRedirectUrl?: string | null;
@@ -190,6 +197,8 @@ export const TAX_INVOICE_STATUS_OPTIONS = [
   "DRAFT",
   "PENDING",
   "RECORDED",
+  "REQUIRED_APPROVAL",
+  "FINISHED_APPROVAL",
   "ISSUED",
   "PAYMENT_PENDING",
   "PAID",
@@ -206,6 +215,8 @@ export const TAX_INVOICE_STATUS_DESCRIPTIONS: Record<TaxInvoiceStatusValue, stri
   PENDING: "Waiting to be issued or internal billing workflow.",
   RECORDED:
     "Recorded for accounting & revenue; not yet issued to customer.",
+  REQUIRED_APPROVAL: "Waiting for internal approval before it can be issued.",
+  FINISHED_APPROVAL: "Internal approval completed; ready to issue.",
   PAYMENT_PENDING:
     "Customer submitted bank-transfer proof; awaiting admin approval.",
   ISSUED: "Invoice issued to the customer; payment may still be outstanding.",
@@ -328,10 +339,17 @@ export async function postTaxInvoicesPageable(
 export async function patchTaxInvoiceStatus(
   id: number,
   status: TaxInvoiceStatusValue,
+  options?: {
+    /** ISSUED without company stamp / e-sign; server verifies the force-issue permission. */
+    forceIssue?: boolean;
+  },
 ): Promise<TaxInvoiceStatusResponse> {
   const res = await lilyBillingClient.patch<
     LilyBillingApiResponse<TaxInvoiceStatusResponse>
-  >(`/tax-invoices/${id}/status`, { status });
+  >(`/tax-invoices/${id}/status`, {
+    status,
+    ...(options?.forceIssue ? { forceIssue: true } : {}),
+  });
   const payload = res.data;
   if (!payload.success || !payload.data) {
     throw new Error(payload.message || "Failed to update status");

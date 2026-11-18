@@ -7,6 +7,7 @@ import { extractApiErrorMessage } from "@property-management/shared/api/extract-
 import { useCustomerRentalContract } from "@customer-app/shared/queries/customer-rental-contract.query";
 import { customerRentalContractService } from "@customer-app/shared/services/customer-rental-contract.service";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
+import { UnitChatSidebar } from "@customer-app/features/messaging/components/UnitChatSidebar";
 
 import {
   Button,
@@ -202,6 +203,16 @@ export function RentalContractDetailPage() {  const { rentalContractId: rentalC
             </div>
           ) : null}
         </dl>
+
+        {contract.organizationId != null ? (
+          <div className="mt-6 flex flex-wrap gap-2">
+            <UnitChatSidebar
+              organizationId={contract.organizationId}
+              triggerSize="sm"
+              triggerClassName="gap-2"
+            />
+          </div>
+        ) : null}
 
         {contract.additionalFormId != null ? (
           <div className="mt-6 flex flex-wrap gap-2">
