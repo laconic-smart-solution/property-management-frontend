@@ -93,7 +93,7 @@ export function getInvoiceFormDefaults(overrides?: {
         "หมายเหตุ : บริษัทได้รับการยกเว้นหักภาษี ณ ที่จ่าย 3% ตามเลขที่บัตรส่งเสริม 68-0755-2-00-5-0",
       withholdingTaxNoteEn:
         "Remark : Please do not withhold Tax 3% - Tax exemption by BOI No. 68-0755-2-00-5-0",
-      paymentInstructionTh: "กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ",
+      paymentInstructionTh: "กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิคฮับ",
       bankAccountDetails:
         "บัญชีออมทรัพย์ ธ.กสิกรไทย สาขาถนนรัชดาภิเษก(สุขุมวิท-พระราม4) เลขที่บัญชี 212-8-05026-7",
     },

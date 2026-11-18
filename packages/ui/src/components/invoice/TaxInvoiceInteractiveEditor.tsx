@@ -1248,7 +1248,7 @@ export function TaxInvoiceInteractiveEditor({
                     <Input
                       value={value.remarks.paymentInstructionTh || ""}
                       onChange={(e) => updateRemarks({ paymentInstructionTh: e.target.value })}
-                      placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ"
+                      placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิคฮับ"
                       className="h-9 text-xs"
                     />
                   </div>
@@ -1514,11 +1514,6 @@ export function TaxInvoiceInteractiveEditor({
                               </p>
                             ) : null}
                           </div>
-                          {item.referenceInvoice?.trim() ? (
-                            <p className="text-[9px] text-gray-500 mt-auto pt-4 mb-2 sm:mb-2.5 font-medium">
-                              Reference Invoice: {item.referenceInvoice.trim()}
-                            </p>
-                          ) : null}
                         </div>
                       </td>
                       <td className="border-r border-black p-2 text-center font-mono">
@@ -1534,10 +1529,21 @@ export function TaxInvoiceInteractiveEditor({
                     </tr>
                   ))}
 
-                  {/* Print Visual Spacing Row */}
-                  <tr className="h-8 border-b border-black">
+                  <tr className="h-16 border-b border-black">
                     <td className="border-r border-black"></td>
-                    <td className="border-r border-black"></td>
+                    <td className="border-r border-black align-bottom p-2">
+                      {(() => {
+                        const ref = [...value.items]
+                          .reverse()
+                          .map((it) => it.referenceInvoice?.trim() ?? "")
+                          .find((r) => r.length > 0);
+                        return ref ? (
+                          <p className="text-[9px] font-medium text-gray-500">
+                            Reference Invoice: {ref}
+                          </p>
+                        ) : null;
+                      })()}
+                    </td>
                     <td className="border-r border-black"></td>
                     <td className="border-r border-black"></td>
                     <td className="border-r border-black"></td>
@@ -1777,8 +1783,7 @@ export function TaxInvoiceInteractiveEditor({
                   ? "Tax Invoice / Receipt"
                   : "Invoice"}
                 <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-normal normal-case tracking-normal text-black">
-                  {value.templateRevision?.trim() &&
-                  value.templateRevision.trim() !== "booking-contract-auto"
+                  {/^\d{2}-\d{2}-\d{2}$/.test(value.templateRevision?.trim() ?? "")
                     ? value.templateRevision.trim()
                     : "22-12-17"}
                 </span>

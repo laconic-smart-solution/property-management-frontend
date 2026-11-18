@@ -387,6 +387,9 @@ export function printInvoiceDocument(
           .invoice-items-table tbody.invoice-items-tbody td {
             vertical-align: top !important;
           }
+          .invoice-items-table tbody.invoice-items-tbody tr.invoice-items-fill td.invoice-ref-cell {
+            vertical-align: bottom !important;
+          }
           .invoice-items-table tbody.invoice-items-tbody td > div {
             min-height: 0 !important;
           }
@@ -620,6 +623,11 @@ export function InvoicePreview({
     setFileSignatureUrl(null);
   }, [seller.signatureFile]);
 
+  const footerReferenceInvoice = [...lines]
+    .reverse()
+    .map((row) => row.referenceInvoice?.trim() ?? "")
+    .find((ref) => ref.length > 0) ?? "";
+
   const sellerLogoSource = fileLogoUrl || seller.logoUrl?.trim() || "";
   const sellerStampSource = fileStampUrl || seller.stampImageUrl?.trim() || "";
   const sellerSignatureSource =
@@ -676,12 +684,12 @@ export function InvoicePreview({
           {seller.companyName}
         </p>
         {seller.address?.trim() ? (
-          <p className="text-[12px] font-semibold text-black leading-snug mt-0.5 whitespace-pre-wrap">
+          <p className="text-[11px] font-semibold text-black leading-snug mt-0.5 whitespace-pre-wrap">
             {seller.address}
           </p>
         ) : null}
         {contactBits ? (
-          <p className="text-[12px] font-semibold text-black leading-snug mt-0.5">
+          <p className="text-[11px] font-semibold text-black leading-snug mt-0.5">
             {contactBits}
           </p>
         ) : null}
@@ -915,11 +923,6 @@ export function InvoicePreview({
                         </p>
                       ) : null}
                     </div>
-                    {row.referenceInvoice?.trim() ? (
-                      <p className="mt-auto pt-2 mb-2 sm:mb-2.5 text-[10px] text-gray-600 font-medium">
-                        Reference Invoice: {row.referenceInvoice.trim()}
-                      </p>
-                    ) : null}
                   </div>
                 </td>
                 <td className="border-r font-semibold border-black p-1.5 text-center">
@@ -938,7 +941,13 @@ export function InvoicePreview({
             ))}
             <tr className="invoice-items-fill">
               <td className="border-l border-r border-black p-0 h-full" />
-              <td className="border-r border-black p-0 h-full" />
+              <td className="invoice-ref-cell border-r border-black p-0 h-full align-bottom">
+                {footerReferenceInvoice ? (
+                  <p className="px-1.5 pb-2 text-[10px] font-medium text-gray-600">
+                    Reference Invoice: {footerReferenceInvoice}
+                  </p>
+                ) : null}
+              </td>
               <td className="border-r border-black p-0 h-full" />
               <td className="border-r border-black p-0 h-full" />
               <td className="border-r border-black p-0 h-full" />
@@ -981,17 +990,17 @@ export function InvoicePreview({
                 rowSpan={totalsRowSpan}
                 className="invoice-baht-cell relative border-l border-t border-b border-black border-r-0 px-2 py-2.5 text-center align-middle font-bold text-[11px] leading-snug text-black"
               >
-                <div className="invoice-baht-chip absolute top-0 left-0 flex h-[35px] w-full items-center justify-center border border-b border-r border-l-0 border-t-0 border-black bg-[#f2ab46]">
+                <div className="invoice-baht-chip absolute top-0 left-0 flex h-[25px] w-full items-center justify-center border border-b border-r border-l-0 border-t-0 border-black bg-[#f2ab46]">
                   {thaiBahtText(grandTotal)}
                 </div>
               </td>
               <td
                 colSpan={3}
-                className="border-t border-black px-2 py-[7px] text-right text-[11px] font-semibold leading-tight"
+                className="border-t border-black px-2 py-[4px] text-right text-[11px] font-semibold leading-tight"
               >
                 รวมเป็นเงิน / Sub Total(THB)
               </td>
-              <td className="border border-black font-semibold px-2 py-[7px] text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums leading-tight">
+              <td className="border border-black font-semibold px-2 py-[4px] text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums leading-tight">
                 {formatThb(subtotal)}
               </td>
             </tr>
@@ -1000,11 +1009,11 @@ export function InvoicePreview({
               <tr>
                 <td
                   colSpan={3}
-                  className="px-2 py-[7px] text-right text-[11px] font-semibold leading-tight"
+                  className="px-2 py-[4px] text-right text-[11px] font-semibold leading-tight"
                 >
                   ส่วนลด / Discount
                 </td>
-                <td className="border-l font-semibold border-b border-r border-black px-2 py-[7px] text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
+                <td className="border-l font-semibold border-b border-r border-black px-2 py-[4px] text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
                   {formatThb(discountAppliedDisplay)}
                 </td>
               </tr>
@@ -1014,11 +1023,11 @@ export function InvoicePreview({
               <tr>
                 <td
                   colSpan={3}
-                  className="px-2 py-[7px] text-right text-[11px] font-semibold leading-tight"
+                  className="px-2 py-[4px] text-right text-[11px] font-semibold leading-tight"
                 >
                   จำนวนภาษีมูลค่าเพิ่ม / Vat {vatPercent}%
                 </td>
-                <td className="border-l font-semibold border-b border-r border-black px-2 py-[7px] text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
+                <td className="border-l font-semibold border-b border-r border-black px-2 py-[4px] text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
                   {formatThb(vatAmount)}
                 </td>
               </tr>
@@ -1027,11 +1036,11 @@ export function InvoicePreview({
             <tr>
               <td
                 colSpan={3}
-                className="border-b border-black px-2 py-[7px] text-right text-[11px] font-semibold font-bold leading-tight"
+                className="border-b border-black px-2 py-[4px] text-right text-[11px] font-semibold font-bold leading-tight"
               >
                 จำนวนเงินรวมทั้งสิ้น / Grand Total (THB)
               </td>
-              <td className="border font-semibold border-black px-2 py-[7px] text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums font-bold leading-tight">
+              <td className="border font-semibold border-black px-2 py-[4px] text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums font-bold leading-tight">
                 {formatThb(grandTotal)}
               </td>
             </tr>

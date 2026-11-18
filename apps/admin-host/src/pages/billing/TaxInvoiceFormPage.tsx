@@ -2740,7 +2740,7 @@ export function TaxInvoiceFormPage({
                           name="remarks.paymentInstructionTh"
                           label="Payment instruction (Thai)"
                           wrapperClassName="w-full"
-                          placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ"
+                          placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิคฮับ"
                           rows={2}
                           required
                         />
