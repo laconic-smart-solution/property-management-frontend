@@ -1783,9 +1783,12 @@ export function TaxInvoiceInteractiveEditor({
                   ? "Tax Invoice / Receipt"
                   : "Invoice"}
                 <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-normal normal-case tracking-normal text-black">
-                  {/^\d{2}-\d{2}-\d{2}$/.test(value.templateRevision?.trim() ?? "")
-                    ? value.templateRevision.trim()
-                    : "22-12-17"}
+                  {(() => {
+                    const revision = value.templateRevision?.trim() ?? "";
+                    return /^\d{2}-\d{2}-\d{2}$/.test(revision)
+                      ? revision
+                      : "22-12-17";
+                  })()}
                 </span>
               </div>
             </div>
