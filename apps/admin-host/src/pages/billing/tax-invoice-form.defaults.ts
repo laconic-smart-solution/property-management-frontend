@@ -108,6 +108,6 @@ export function getTaxInvoiceFormDefaults(overrides?: {
       approvedByDate: documentDate,
       approvedBySignatureImageUrl: "",
     },
-    templateRevision: "",
+    templateRevision: "22-12-17",
   };
 }

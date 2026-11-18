@@ -276,12 +276,22 @@ export function printInvoiceDocument(
           .invoice-baht-cell {
             position: relative !important;
           }
+          .invoice-template-rev {
+            position: absolute !important;
+            right: 6px !important;
+            bottom: 4px !important;
+            font-size: 10px !important;
+            font-weight: 400 !important;
+            letter-spacing: 0 !important;
+            text-transform: none !important;
+            color: #000 !important;
+          }
           .invoice-baht-chip {
             position: absolute !important;
             top: 0 !important;
             left: 0 !important;
             width: 100% !important;
-            height: 40px !important;
+            height: 37px !important;
             background: #f2ab46 !important;
             display: flex !important;
             align-items: center !important;
@@ -485,7 +495,9 @@ export function InvoicePreview({
     maintenanceBreakdown,
     remarks,
     signatures,
+    templateRevision,
   } = data;
+  const templateRevisionText = templateRevision?.trim() || "22-12-17";
   const lines = items ?? [];
   const discountEnabled =
     data.discountEnabled === "yes"
@@ -532,6 +544,14 @@ export function InvoicePreview({
     isReceiptDoc ||
     hasApiReceivedByContent ||
     Boolean(signatures.receivedByDate?.trim());
+  const showSignatureRow = Boolean(
+    signatures.customerDate ||
+      showReceivedBy ||
+      signatures.accountantDate ||
+      signatures.approvedByDate ||
+      signatures.accountantSignatureImageUrl?.trim() ||
+      signatures.approvedBySignatureImageUrl?.trim(),
+  );
 
   const contactBits = [
     seller.phone?.trim() ? `Tel: ${seller.phone.trim()}` : null,
@@ -936,17 +956,17 @@ export function InvoicePreview({
                 rowSpan={totalsRowSpan}
                 className="invoice-baht-cell relative border-l border-t border-b border-black border-r-0 px-2 py-2.5 text-center align-middle font-bold text-[11px] leading-snug text-black"
               >
-                <div className="invoice-baht-chip absolute top-0 left-0 flex h-10 w-full items-center justify-center border border-b border-r border-l-0 border-t-0 border-black bg-[#f2ab46]">
+                <div className="invoice-baht-chip absolute top-0 left-0 flex h-[35px] w-full items-center justify-center border border-b border-r border-l-0 border-t-0 border-black bg-[#f2ab46]">
                   {thaiBahtText(grandTotal)}
                 </div>
               </td>
               <td
                 colSpan={3}
-                className="border-t border-black px-2 py-2 text-right text-[11px] font-semibold leading-tight"
+                className="border-t border-black px-2 py-[7px] text-right text-[11px] font-semibold leading-tight"
               >
                 รวมเป็นเงิน / Sub Total(THB)
               </td>
-              <td className="border border-black font-semibold px-2 py-2 text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums leading-tight">
+              <td className="border border-black font-semibold px-2 py-[7px] text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums leading-tight">
                 {formatThb(subtotal)}
               </td>
             </tr>
@@ -955,11 +975,11 @@ export function InvoicePreview({
               <tr>
                 <td
                   colSpan={3}
-                  className="px-2 py-2 text-right text-[11px] font-semibold leading-tight"
+                  className="px-2 py-[7px] text-right text-[11px] font-semibold leading-tight"
                 >
                   ส่วนลด / Discount
                 </td>
-                <td className="border-l font-semibold border-b border-r border-black px-2 py-2 text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
+                <td className="border-l font-semibold border-b border-r border-black px-2 py-[7px] text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
                   {formatThb(discountAppliedDisplay)}
                 </td>
               </tr>
@@ -969,11 +989,11 @@ export function InvoicePreview({
               <tr>
                 <td
                   colSpan={3}
-                  className="px-2 py-2 text-right text-[11px] font-semibold leading-tight"
+                  className="px-2 py-[7px] text-right text-[11px] font-semibold leading-tight"
                 >
                   จำนวนภาษีมูลค่าเพิ่ม / Vat {vatPercent}%
                 </td>
-                <td className="border-l font-semibold border-b border-r border-black px-2 py-2 text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
+                <td className="border-l font-semibold border-b border-r border-black px-2 py-[7px] text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
                   {formatThb(vatAmount)}
                 </td>
               </tr>
@@ -982,11 +1002,11 @@ export function InvoicePreview({
             <tr>
               <td
                 colSpan={3}
-                className="border-b border-black px-2 py-2 text-right text-[11px] font-semibold font-bold leading-tight"
+                className="border-b border-black px-2 py-[7px] text-right text-[11px] font-semibold font-bold leading-tight"
               >
                 จำนวนเงินรวมทั้งสิ้น / Grand Total (THB)
               </td>
-              <td className="border font-semibold border-black px-2 py-2 text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums font-bold leading-tight">
+              <td className="border font-semibold border-black px-2 py-[7px] text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums font-bold leading-tight">
                 {formatThb(grandTotal)}
               </td>
             </tr>
@@ -1185,12 +1205,7 @@ export function InvoicePreview({
               </td>
             </tr>
 
-            {signatures.customerDate ||
-            showReceivedBy ||
-            signatures.accountantDate ||
-            signatures.approvedByDate ||
-            signatures.accountantSignatureImageUrl?.trim() ||
-            signatures.approvedBySignatureImageUrl?.trim() ? (
+            {showSignatureRow ? (
               <tr
                 className={previewHotspotClass(interactive)}
                 tabIndex={interactive ? 0 : undefined}
@@ -1212,7 +1227,7 @@ export function InvoicePreview({
               >
                 <td
                   colSpan={2}
-                  className=" border-gray-300 border-x-black border-b-black px-2 sm:px-3 text-left align-top"
+                  className="relative border-gray-300 border-x-black border-b-black px-2 sm:px-3 text-left align-top"
                 >
                   <div
                     className={cn(
@@ -1279,15 +1294,25 @@ export function InvoicePreview({
                       </div>
                     </div>
                   </div>
+                  {templateRevisionText ? (
+                    <span className="invoice-template-rev pointer-events-none absolute right-1.5 bottom-1 text-[10px] leading-none text-black">
+                      {templateRevisionText}
+                    </span>
+                  ) : null}
                 </td>
               </tr>
             ) : null}
             <tr>
               <td
                 colSpan={2}
-                className="invoice-bottom-center-label border-x border-b border-black py-0 text-center text-[9px] uppercase leading-none text-black select-none"
+                className="invoice-bottom-center-label relative border-x border-b border-black py-0 text-center text-[9px] uppercase leading-none text-black select-none"
               >
                 {isReceiptDoc ? "TAX INVOICE / RECEIPT" : "INVOICE"}
+                {!showSignatureRow && templateRevisionText ? (
+                  <span className="invoice-template-rev pointer-events-none absolute right-1.5 bottom-0.5 text-[10px] font-normal normal-case tracking-normal text-black">
+                    {templateRevisionText}
+                  </span>
+                ) : null}
               </td>
             </tr>
           </tbody>

@@ -1664,19 +1664,6 @@ export function TaxInvoiceInteractiveEditor({
                             {value.remarks.bankAccountDetails?.trim() && (
                               <p className="text-black font-medium">{value.remarks.bankAccountDetails.trim()}</p>
                             )}
-                            {value.templateRevision && (
-                              <p
-                                role="button"
-                                tabIndex={0}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleHotspotNavigate({ kind: "template" });
-                                }}
-                                className="text-gray-500 pt-1 hover:underline"
-                              >
-                                Template {value.templateRevision}
-                              </p>
-                            )}
                           </div>
                         </td>
 
@@ -1734,7 +1721,7 @@ export function TaxInvoiceInteractiveEditor({
                             onClick={() => handleHotspotNavigate({ kind: "signatures" })}
                             className="cursor-pointer transition-colors hover:bg-amber-100/70"
                           >
-                            <td colSpan={2} className="border-t border-dashed border-gray-300 px-2 py-2 text-left align-top">
+                            <td colSpan={2} className="relative border-t border-dashed border-gray-300 px-2 py-2 text-left align-top">
                               <div
                                 className={cn(
                                   "grid gap-1 text-[10px] text-center text-gray-600",
@@ -1790,6 +1777,9 @@ export function TaxInvoiceInteractiveEditor({
                                   </span>
                                 </div>
                               </div>
+                              <span className="absolute right-1.5 bottom-1 text-[10px] leading-none text-black">
+                                {value.templateRevision?.trim() || "22-12-17"}
+                              </span>
                             </td>
                           </tr>
                         );

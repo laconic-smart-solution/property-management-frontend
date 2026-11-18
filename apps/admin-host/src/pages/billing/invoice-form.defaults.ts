@@ -104,6 +104,6 @@ export function getInvoiceFormDefaults(overrides?: {
       approvedByDate: documentDate,
       approvedBySignatureImageUrl: "",
     },
-    templateRevision: "",
+    templateRevision: "22-12-17",
   };
 }
