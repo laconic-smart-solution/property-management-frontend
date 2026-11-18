@@ -1,4 +1,4 @@
-import React, { useCallback, useId, useMemo, useRef, useState } from "react";
+import React, { useCallback, useId, useRef, useState } from "react";
 import {
   Building2,
   Calculator,
@@ -538,15 +538,6 @@ export function TaxInvoiceInteractiveEditor({
     .filter(Boolean)
     .join(" | ");
 
-  const singleReferenceInvoice = useMemo(() => {
-    for (let i = value.items.length - 1; i >= 0; i--) {
-      const ref = value.items[i]?.referenceInvoice?.trim();
-      if (ref && ref !== value.document.taxInvoiceNumber) {
-        return ref;
-      }
-    }
-    return "";
-  }, [value.items, value.document.taxInvoiceNumber]);
 
   return (
     <div className={cn("space-y-4", className)} ref={editorContainerRef}>
@@ -1257,7 +1248,7 @@ export function TaxInvoiceInteractiveEditor({
                     <Input
                       value={value.remarks.paymentInstructionTh || ""}
                       onChange={(e) => updateRemarks({ paymentInstructionTh: e.target.value })}
-                      placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ"
+                      placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิคฮับ"
                       className="h-9 text-xs"
                     />
                   </div>
@@ -1523,16 +1514,6 @@ export function TaxInvoiceInteractiveEditor({
                               </p>
                             ) : null}
                           </div>
-                          {idx === value.items.length - 1 &&
-                          singleReferenceInvoice &&
-                          singleReferenceInvoice !== value.document.taxInvoiceNumber &&
-                          !((value.document.documentTitleEn || "").toUpperCase().includes("ORIGINAL INVOICE")) &&
-                          !((value.document.documentTitleEn || "").toUpperCase().includes("INVOICE") &&
-                            !((value.document.documentTitleEn || "").toUpperCase().includes("RECEIPT"))) ? (
-                            <p className="text-[9px] text-gray-500 mt-auto pt-4 mb-2 sm:mb-2.5 font-medium">
-                              Reference Invoice: {singleReferenceInvoice}
-                            </p>
-                          ) : null}
                         </div>
                       </td>
                       <td className="border-r border-black p-2 text-center font-mono">
@@ -1548,10 +1529,21 @@ export function TaxInvoiceInteractiveEditor({
                     </tr>
                   ))}
 
-                  {/* Print Visual Spacing Row */}
-                  <tr className="h-8 border-b border-black">
+                  <tr className="h-16 border-b border-black">
                     <td className="border-r border-black"></td>
-                    <td className="border-r border-black"></td>
+                    <td className="border-r border-black align-bottom p-2">
+                      {(() => {
+                        const ref = [...value.items]
+                          .reverse()
+                          .map((it) => it.referenceInvoice?.trim() ?? "")
+                          .find((r) => r.length > 0);
+                        return ref ? (
+                          <p className="text-[9px] font-medium text-gray-500">
+                            Reference Invoice: {ref}
+                          </p>
+                        ) : null;
+                      })()}
+                    </td>
                     <td className="border-r border-black"></td>
                     <td className="border-r border-black"></td>
                     <td className="border-r border-black"></td>
@@ -1777,9 +1769,6 @@ export function TaxInvoiceInteractiveEditor({
                                   </span>
                                 </div>
                               </div>
-                              <span className="absolute right-1.5 bottom-1 text-[10px] leading-none text-black">
-                                {value.templateRevision?.trim() || "22-12-17"}
-                              </span>
                             </td>
                           </tr>
                         );
@@ -1787,12 +1776,17 @@ export function TaxInvoiceInteractiveEditor({
                     </tbody>
                   </table>
                 </div>
-              <div className="invoice-bottom-center-label text-center pt-2 pb-0.5 text-[9px] font-semibold text-gray-500 tracking-wider select-none">
+              <div className="invoice-bottom-center-label relative text-center pt-2 pb-0.5 text-[9px] font-semibold text-gray-500 tracking-wider select-none">
                 {((value.document.documentTitleEn || "").toUpperCase().includes("TAX INVOICE") ||
                  ((value.document.documentTitleEn || "").toUpperCase().includes("RECEIPT") &&
                   !(value.document.documentTitleEn || "").toUpperCase().includes("ORIGINAL INVOICE")))
                   ? "Tax Invoice / Receipt"
                   : "Invoice"}
+                <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-normal normal-case tracking-normal text-black">
+                  {/^\d{2}-\d{2}-\d{2}$/.test(value.templateRevision?.trim() ?? "")
+                    ? value.templateRevision.trim()
+                    : "22-12-17"}
+                </span>
               </div>
             </div>
           </div>

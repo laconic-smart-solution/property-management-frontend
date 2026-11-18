@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { InvoiceFormValues } from "@/pages/billing/invoice-form.schema";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { LilyAuthenticatedFileImage } from "@/pages/billing/LilyAuthenticatedFileImage";
-import { isReceiptDocumentTitle } from "@/pages/billing/tax-invoice-document-kind";
+import {
+  isReceiptDocumentTitle,
+  toPrintedCopyDocumentTitle,
+} from "@/pages/billing/tax-invoice-document-kind";
+import { resolveInvoiceTemplateRevision } from "@/pages/billing/invoice-template-revision";
 import {
   computeItemsSubtotal,
   computeTaxInvoiceDiscountAppliedThb,
@@ -223,6 +227,27 @@ export function printInvoiceDocument(
 
   const title = documentTitle?.trim() || "Invoice";
 
+  const sheetsHost = document.createElement("div");
+  sheetsHost.innerHTML = previewEl.outerHTML;
+  const originalSheet = sheetsHost.firstElementChild as HTMLElement | null;
+  if (originalSheet) originalSheet.removeAttribute("id");
+  const originalHtml = originalSheet?.outerHTML ?? previewEl.outerHTML;
+
+  function printCopySheetHtml(): string {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = originalHtml;
+    const sheet = wrap.firstElementChild as HTMLElement | null;
+    if (!sheet) return "";
+    sheet.removeAttribute("id");
+    const th = sheet.querySelector('[data-invoice-title="th"]');
+    const en = sheet.querySelector('[data-invoice-title="en"]');
+    if (th) th.textContent = toPrintedCopyDocumentTitle(th.textContent ?? "");
+    if (en) en.textContent = toPrintedCopyDocumentTitle(en.textContent ?? "");
+    return sheet.outerHTML;
+  }
+
+  const printSheetsHtml = `${originalHtml}${printCopySheetHtml()}${printCopySheetHtml()}`;
+
   frameDoc.open();
   frameDoc.write(`
     <!DOCTYPE html>
@@ -271,7 +296,13 @@ export function printInvoiceDocument(
             box-sizing: border-box !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
+            page-break-after: always !important;
+            break-after: page !important;
             overflow: hidden !important;
+          }
+          .invoice-paper-sheet:last-child {
+            page-break-after: auto !important;
+            break-after: auto !important;
           }
           .invoice-baht-cell {
             position: relative !important;
@@ -279,7 +310,8 @@ export function printInvoiceDocument(
           .invoice-template-rev {
             position: absolute !important;
             right: 6px !important;
-            bottom: 4px !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
             font-size: 10px !important;
             font-weight: 400 !important;
             letter-spacing: 0 !important;
@@ -354,6 +386,9 @@ export function printInvoiceDocument(
           }
           .invoice-items-table tbody.invoice-items-tbody td {
             vertical-align: top !important;
+          }
+          .invoice-items-table tbody.invoice-items-tbody tr.invoice-items-fill td.invoice-ref-cell {
+            vertical-align: bottom !important;
           }
           .invoice-items-table tbody.invoice-items-tbody td > div {
             min-height: 0 !important;
@@ -432,7 +467,7 @@ export function printInvoiceDocument(
         </style>
       </head>
       <body>
-        ${previewEl.outerHTML}
+        ${printSheetsHtml}
         <script>
           window.onload = function() {
             setTimeout(function() {
@@ -497,7 +532,7 @@ export function InvoicePreview({
     signatures,
     templateRevision,
   } = data;
-  const templateRevisionText = templateRevision?.trim() || "22-12-17";
+  const templateRevisionText = resolveInvoiceTemplateRevision(templateRevision);
   const lines = items ?? [];
   const discountEnabled =
     data.discountEnabled === "yes"
@@ -519,15 +554,6 @@ export function InvoicePreview({
   const totalsRowSpan =
     1 + (showDiscountRow ? 1 : 0) + (showVatRow ? 1 : 0) + 1;
   const isReceiptDoc = isReceiptDocumentTitle(doc.documentTitleEn);
-  const singleReferenceInvoice = useMemo(() => {
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const ref = lines[i]?.referenceInvoice?.trim();
-      if (ref && ref !== doc.taxInvoiceNumber) {
-        return ref;
-      }
-    }
-    return "";
-  }, [lines, doc.taxInvoiceNumber]);
   const docTitleEn =
     doc.documentTitleEn?.trim() || (isReceiptDoc ? "TAX INVOICE & RECEIPT" : "ORIGINAL INVOICE");
   const docTitleTh = doc.documentTitleTh?.trim();
@@ -597,6 +623,11 @@ export function InvoicePreview({
     setFileSignatureUrl(null);
   }, [seller.signatureFile]);
 
+  const footerReferenceInvoice = [...lines]
+    .reverse()
+    .map((row) => row.referenceInvoice?.trim() ?? "")
+    .find((ref) => ref.length > 0) ?? "";
+
   const sellerLogoSource = fileLogoUrl || seller.logoUrl?.trim() || "";
   const sellerStampSource = fileStampUrl || seller.stampImageUrl?.trim() || "";
   const sellerSignatureSource =
@@ -653,12 +684,12 @@ export function InvoicePreview({
           {seller.companyName}
         </p>
         {seller.address?.trim() ? (
-          <p className="text-[12px] font-semibold text-black leading-snug mt-0.5 whitespace-pre-wrap">
+          <p className="text-[11px] font-semibold text-black leading-snug mt-0.5 whitespace-pre-wrap">
             {seller.address}
           </p>
         ) : null}
         {contactBits ? (
-          <p className="text-[12px] font-semibold text-black leading-snug mt-0.5">
+          <p className="text-[11px] font-semibold text-black leading-snug mt-0.5">
             {contactBits}
           </p>
         ) : null}
@@ -683,7 +714,10 @@ export function InvoicePreview({
               }
             }}
           >
-            <p className="font-bold text-[13px] text-black leading-tight">
+            <p
+              data-invoice-title="th"
+              className="font-bold text-[13px] text-black leading-tight"
+            >
               {docTitleTh}
             </p>
           </div>
@@ -705,6 +739,7 @@ export function InvoicePreview({
             {customer.name}
           </span>
           <p
+            data-invoice-title="en"
             className={previewHotspotClass(
               interactive,
               "col-span-2 text-right font-bold uppercase text-[13px] text-black leading-tight",
@@ -888,13 +923,6 @@ export function InvoicePreview({
                         </p>
                       ) : null}
                     </div>
-                    {lineIndex === lines.length - 1 &&
-                    singleReferenceInvoice &&
-                    isReceiptDoc ? (
-                      <p className="mt-auto pt-2 mb-2 sm:mb-2.5 text-[10px] text-gray-600 font-medium">
-                        Reference Invoice: {singleReferenceInvoice}
-                      </p>
-                    ) : null}
                   </div>
                 </td>
                 <td className="border-r font-semibold border-black p-1.5 text-center">
@@ -913,7 +941,13 @@ export function InvoicePreview({
             ))}
             <tr className="invoice-items-fill">
               <td className="border-l border-r border-black p-0 h-full" />
-              <td className="border-r border-black p-0 h-full" />
+              <td className="invoice-ref-cell border-r border-black p-0 h-full align-bottom">
+                {footerReferenceInvoice ? (
+                  <p className="px-1.5 pb-2 text-[10px] font-medium text-gray-600">
+                    Reference Invoice: {footerReferenceInvoice}
+                  </p>
+                ) : null}
+              </td>
               <td className="border-r border-black p-0 h-full" />
               <td className="border-r border-black p-0 h-full" />
               <td className="border-r border-black p-0 h-full" />
@@ -956,17 +990,17 @@ export function InvoicePreview({
                 rowSpan={totalsRowSpan}
                 className="invoice-baht-cell relative border-l border-t border-b border-black border-r-0 px-2 py-2.5 text-center align-middle font-bold text-[11px] leading-snug text-black"
               >
-                <div className="invoice-baht-chip absolute top-0 left-0 flex h-[35px] w-full items-center justify-center border border-b border-r border-l-0 border-t-0 border-black bg-[#f2ab46]">
+                <div className="invoice-baht-chip absolute top-0 left-0 flex h-[25px] w-full items-center justify-center border border-b border-r border-l-0 border-t-0 border-black bg-[#f2ab46]">
                   {thaiBahtText(grandTotal)}
                 </div>
               </td>
               <td
                 colSpan={3}
-                className="border-t border-black px-2 py-[7px] text-right text-[11px] font-semibold leading-tight"
+                className="border-t border-black px-2 py-[4px] text-right text-[11px] font-semibold leading-tight"
               >
                 รวมเป็นเงิน / Sub Total(THB)
               </td>
-              <td className="border border-black font-semibold px-2 py-[7px] text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums leading-tight">
+              <td className="border border-black font-semibold px-2 py-[4px] text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums leading-tight">
                 {formatThb(subtotal)}
               </td>
             </tr>
@@ -975,11 +1009,11 @@ export function InvoicePreview({
               <tr>
                 <td
                   colSpan={3}
-                  className="px-2 py-[7px] text-right text-[11px] font-semibold leading-tight"
+                  className="px-2 py-[4px] text-right text-[11px] font-semibold leading-tight"
                 >
                   ส่วนลด / Discount
                 </td>
-                <td className="border-l font-semibold border-b border-r border-black px-2 py-[7px] text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
+                <td className="border-l font-semibold border-b border-r border-black px-2 py-[4px] text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
                   {formatThb(discountAppliedDisplay)}
                 </td>
               </tr>
@@ -989,11 +1023,11 @@ export function InvoicePreview({
               <tr>
                 <td
                   colSpan={3}
-                  className="px-2 py-[7px] text-right text-[11px] font-semibold leading-tight"
+                  className="px-2 py-[4px] text-right text-[11px] font-semibold leading-tight"
                 >
                   จำนวนภาษีมูลค่าเพิ่ม / Vat {vatPercent}%
                 </td>
-                <td className="border-l font-semibold border-b border-r border-black px-2 py-[7px] text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
+                <td className="border-l font-semibold border-b border-r border-black px-2 py-[4px] text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
                   {formatThb(vatAmount)}
                 </td>
               </tr>
@@ -1002,11 +1036,11 @@ export function InvoicePreview({
             <tr>
               <td
                 colSpan={3}
-                className="border-b border-black px-2 py-[7px] text-right text-[11px] font-semibold font-bold leading-tight"
+                className="border-b border-black px-2 py-[4px] text-right text-[11px] font-semibold font-bold leading-tight"
               >
                 จำนวนเงินรวมทั้งสิ้น / Grand Total (THB)
               </td>
-              <td className="border font-semibold border-black px-2 py-[7px] text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums font-bold leading-tight">
+              <td className="border font-semibold border-black px-2 py-[4px] text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums font-bold leading-tight">
                 {formatThb(grandTotal)}
               </td>
             </tr>
@@ -1294,11 +1328,6 @@ export function InvoicePreview({
                       </div>
                     </div>
                   </div>
-                  {templateRevisionText ? (
-                    <span className="invoice-template-rev pointer-events-none absolute right-1.5 bottom-1 text-[10px] leading-none text-black">
-                      {templateRevisionText}
-                    </span>
-                  ) : null}
                 </td>
               </tr>
             ) : null}
@@ -1308,11 +1337,9 @@ export function InvoicePreview({
                 className="invoice-bottom-center-label relative border-x border-b border-black py-0 text-center text-[9px] uppercase leading-none text-black select-none"
               >
                 {isReceiptDoc ? "TAX INVOICE / RECEIPT" : "INVOICE"}
-                {!showSignatureRow && templateRevisionText ? (
-                  <span className="invoice-template-rev pointer-events-none absolute right-1.5 bottom-0.5 text-[10px] font-normal normal-case tracking-normal text-black">
-                    {templateRevisionText}
-                  </span>
-                ) : null}
+                <span className="invoice-template-rev pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-normal normal-case tracking-normal text-black">
+                  {templateRevisionText}
+                </span>
               </td>
             </tr>
           </tbody>

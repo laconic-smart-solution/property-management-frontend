@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { resolveInvoiceTemplateRevision } from "./invoice-template-revision";
 
 const thaiTaxIdRequired = z
   .string()
@@ -139,7 +140,10 @@ export const invoiceFormBaseSchema = z.object({
   maintenanceBreakdown: invoiceMaintenanceBreakdownSchema.optional(),
   remarks: invoiceRemarksSchema,
   signatures: invoiceSignaturesSchema,
-  templateRevision: z.string().optional(),
+  templateRevision: z
+    .string()
+    .optional()
+    .transform((v) => resolveInvoiceTemplateRevision(v)),
 });
 
 export const invoiceFormSchema = invoiceFormBaseSchema.superRefine((data, ctx) => {
