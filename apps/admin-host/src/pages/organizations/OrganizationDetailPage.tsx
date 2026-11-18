@@ -152,8 +152,13 @@ export function OrganizationDetailPage() {
   const [formContactPhone, setFormContactPhone] = useState("");
   const [formContactEmail, setFormContactEmail] = useState("");
   const [formLogoUrl, setFormLogoUrl] = useState("");
+  const [formStampImageUrl, setFormStampImageUrl] = useState("");
+  const [formSignatoryName, setFormSignatoryName] = useState("");
+  const [formSignatoryNameEn, setFormSignatoryNameEn] = useState("");
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingStamp, setUploadingStamp] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const stampInputRef = useRef<HTMLInputElement>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [moduleSearchDraft, setModuleSearchDraft] = useState("");
   const [moduleSearch, setModuleSearch] = useState("");
@@ -202,6 +207,9 @@ export function OrganizationDetailPage() {
     setFormContactPhone(org.contactPhone?.trim() ?? "");
     setFormContactEmail(org.contactEmail?.trim() ?? "");
     setFormLogoUrl(org.logoUrl?.trim() ?? "");
+    setFormStampImageUrl(org.stampImageUrl?.trim() ?? "");
+    setFormSignatoryName(org.signatoryName?.trim() ?? "");
+    setFormSignatoryNameEn(org.signatoryNameEn?.trim() ?? "");
   }, [org, editing]);
 
   const updateOrgMutation = useMutation({
@@ -213,6 +221,9 @@ export function OrganizationDetailPage() {
       contactPhone: string | null;
       contactEmail: string | null;
       logoUrl: string | null;
+      stampImageUrl: string | null;
+      signatoryName: string | null;
+      signatoryNameEn: string | null;
     }) => organizationService.update(orgId!, body),
     onSuccess: (updated: OrganizationDto) => {
       if (orgId != null) queryClient.setQueryData(qkOrg(orgId), updated);
@@ -294,6 +305,9 @@ export function OrganizationDetailPage() {
       contactPhone: formContactPhone.trim() || null,
       contactEmail: formContactEmail.trim() || null,
       logoUrl: formLogoUrl.trim() || null,
+      stampImageUrl: formStampImageUrl.trim() || null,
+      signatoryName: formSignatoryName.trim() || null,
+      signatoryNameEn: formSignatoryNameEn.trim() || null,
     });
   };
 
@@ -482,6 +496,12 @@ export function OrganizationDetailPage() {
                   </div>
                 </div>
 
+                <div className="space-y-1 pt-2">
+                  <h3 className="text-sm font-semibold text-stone-900">Invoice defaults</h3>
+                  <p className="text-xs text-stone-500">
+                    Logo, stamp, and “in the name of” lines are copied onto new invoices and receipts.
+                  </p>
+                </div>
                 <div className="space-y-2">
                   <Label>Company logo</Label>
                   <p className="text-xs text-muted-foreground">
@@ -584,6 +604,131 @@ export function OrganizationDetailPage() {
                     </div>
                   )}
                 </div>
+
+                <div className="space-y-2">
+                  <Label>Company stamp</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Default stamp on invoices and receipts for this organization.
+                  </p>
+                  <input
+                    ref={stampInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={updateOrgMutation.isPending || uploadingStamp}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingStamp(true);
+                      try {
+                        const url = await uploadLilyImageFile(file, "organization/stamp");
+                        setFormStampImageUrl(url);
+                        showToast.success({ title: "Company stamp uploaded" });
+                      } catch (err) {
+                        showToast.error({
+                          title: "Failed to upload stamp",
+                          description: err instanceof Error ? err.message : undefined,
+                        });
+                      } finally {
+                        setUploadingStamp(false);
+                        if (stampInputRef.current) stampInputRef.current.value = "";
+                      }
+                    }}
+                  />
+                  {formStampImageUrl ? (
+                    <div className="flex items-center gap-4 rounded-xl border border-stone-200 bg-stone-50/50 p-4">
+                      <div className="relative flex h-20 w-32 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-white p-2">
+                        <LilyAuthenticatedFileImage
+                          source={formStampImageUrl}
+                          alt="Organization stamp"
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={updateOrgMutation.isPending || uploadingStamp}
+                            onClick={() => stampInputRef.current?.click()}
+                          >
+                            <Upload className="mr-1.5 size-3.5" />
+                            Change stamp
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={updateOrgMutation.isPending || uploadingStamp}
+                            className="text-destructive hover:bg-destructive/10"
+                            onClick={() => setFormStampImageUrl("")}
+                          >
+                            <Trash2 className="mr-1.5 size-3.5" />
+                            Remove
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() =>
+                        !uploadingStamp &&
+                        !updateOrgMutation.isPending &&
+                        stampInputRef.current?.click()
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          stampInputRef.current?.click();
+                        }
+                      }}
+                      className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-stone-200 bg-stone-50/50 p-6 text-center transition-colors hover:border-primary/50 hover:bg-stone-100/50"
+                    >
+                      {uploadingStamp ? (
+                        <>
+                          <Loader2 className="size-8 animate-spin text-primary" />
+                          <p className="text-sm font-medium text-stone-900">Uploading stamp…</p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                            <ImageIcon className="size-5" />
+                          </div>
+                          <p className="text-sm font-medium text-stone-900">
+                            Click to upload organization stamp
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="org-detail-signatory-th">In the name of (Thai)</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Default first line under the stamp on invoices (e.g. ในนามของบริษัท …).
+                  </p>
+                  <Input
+                    id="org-detail-signatory-th"
+                    value={formSignatoryName}
+                    onChange={(e) => setFormSignatoryName(e.target.value)}
+                    placeholder="ในนามของบริษัท ซีนิคฮับ จำกัด"
+                    className="h-11"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-detail-signatory-en">In the name of (English)</Label>
+                  <Input
+                    id="org-detail-signatory-en"
+                    value={formSignatoryNameEn}
+                    onChange={(e) => setFormSignatoryNameEn(e.target.value)}
+                    placeholder="In the name of Zenichub Co., Ltd"
+                    className="h-11"
+                  />
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -598,15 +743,18 @@ export function OrganizationDetailPage() {
                     setFormContactPhone(org.contactPhone?.trim() ?? "");
                     setFormContactEmail(org.contactEmail?.trim() ?? "");
                     setFormLogoUrl(org.logoUrl?.trim() ?? "");
+                    setFormStampImageUrl(org.stampImageUrl?.trim() ?? "");
+                    setFormSignatoryName(org.signatoryName?.trim() ?? "");
+                    setFormSignatoryNameEn(org.signatoryNameEn?.trim() ?? "");
                   }}
-                  disabled={updateOrgMutation.isPending || uploadingLogo}
+                  disabled={updateOrgMutation.isPending || uploadingLogo || uploadingStamp}
                 >
                   Cancel
                 </Button>
                 <Button
                   type="button"
                   onClick={onSaveOrg}
-                  disabled={updateOrgMutation.isPending || uploadingLogo}
+                  disabled={updateOrgMutation.isPending || uploadingLogo || uploadingStamp}
                 >
                   {updateOrgMutation.isPending ? "Saving…" : "Save changes"}
                 </Button>
@@ -622,6 +770,15 @@ export function OrganizationDetailPage() {
                         source={org.logoUrl}
                         alt={`${org.name} logo`}
                         className="max-h-24 max-w-full object-contain"
+                      />
+                    </div>
+                  ) : null}
+                  {org.stampImageUrl ? (
+                    <div className="mb-4 flex items-center justify-center rounded-lg border border-stone-100 bg-stone-50/50 p-3">
+                      <LilyAuthenticatedFileImage
+                        source={org.stampImageUrl}
+                        alt={`${org.name} stamp`}
+                        className="max-h-16 max-w-full object-contain"
                       />
                     </div>
                   ) : null}
@@ -649,6 +806,14 @@ export function OrganizationDetailPage() {
                     <MetaRow
                       label="Contact email"
                       value={org.contactEmail?.trim() || "—"}
+                    />
+                    <MetaRow
+                      label="In the name of (Thai)"
+                      value={org.signatoryName?.trim() || "—"}
+                    />
+                    <MetaRow
+                      label="In the name of (English)"
+                      value={org.signatoryNameEn?.trim() || "—"}
                     />
                     <MetaRow
                       label="Created"
