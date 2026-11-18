@@ -749,7 +749,7 @@ export function TaxInvoiceInteractiveEditor({
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Signatory Name (Thai)</Label>
+                      <Label className="text-xs font-semibold">In the name of (Thai)</Label>
                       <Input
                         value={value.seller.signatoryName || ""}
                         onChange={(e) => updateSeller({ signatoryName: e.target.value })}

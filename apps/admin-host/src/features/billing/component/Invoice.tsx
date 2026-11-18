@@ -152,14 +152,6 @@ function formatReceivedAtFromIso(iso: string | null | undefined): string {
   return `${dd}/${mm}/${yyyy}`;
 }
 
-function splitHeaderTitle(name: string): { a: string; b: string } {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length < 2) {
-    return { a: name, b: "" };
-  }
-  return { a: parts[0] ?? name, b: parts.slice(1).join(" ") };
-}
-
 /** Lily receipt API: `approveByUser*` + `approvedDate` — shown as “Received by” on the document (not signature dates). */
 export type InvoicePreviewReceivedByFromApi = {
   userId?: number | null;
@@ -214,11 +206,13 @@ export function printInvoiceDocument(
 
   const printFrame = document.createElement("iframe");
   printFrame.style.position = "fixed";
-  printFrame.style.right = "0";
-  printFrame.style.bottom = "0";
-  printFrame.style.width = "0px";
-  printFrame.style.height = "0px";
+  printFrame.style.left = "-10000px";
+  printFrame.style.top = "0";
+  printFrame.style.width = "210mm";
+  printFrame.style.height = "297mm";
   printFrame.style.border = "0";
+  printFrame.style.opacity = "0";
+  printFrame.setAttribute("aria-hidden", "true");
   document.body.appendChild(printFrame);
 
   const frameDoc = printFrame.contentWindow?.document;
@@ -236,22 +230,24 @@ export function printInvoiceDocument(
       <head>
         <meta name="google" content="notranslate" />
         <title>${title}</title>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@400;600;700&amp;family=Noto+Serif:wght@400;600;700&amp;display=swap" />
         ${Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
           .map((s) => s.outerHTML)
           .join("\n")}
         <style>
           @page {
             size: A4 portrait;
-            margin: 6mm 8mm;
+            margin: 0;
           }
           html, body {
-            width: 100% !important;
-            height: 100% !important;
+            width: 210mm !important;
+            min-height: 297mm !important;
+            height: auto !important;
             margin: 0 !important;
             padding: 0 !important;
             background: #fff !important;
             color: #000 !important;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-family: "Times New Roman", Times, "Noto Serif Thai", serif;
           }
           * {
             box-sizing: border-box;
@@ -260,19 +256,43 @@ export function printInvoiceDocument(
             color-adjust: exact !important;
           }
           #${elementId}, .invoice-paper-sheet {
-            width: 100% !important;
-            max-width: 100% !important;
-            min-height: 255mm !important;
+            width: 210mm !important;
+            min-width: 210mm !important;
+            max-width: 210mm !important;
+            min-height: 297mm !important;
+            height: 297mm !important;
             box-shadow: none !important;
             border: none !important;
-            margin: 0 auto !important;
-            padding: 0 !important;
+            margin: 0 !important;
+            padding: 10mm 4mm !important;
             display: flex !important;
             flex-direction: column !important;
-            justify-content: space-between !important;
+            justify-content: flex-start !important;
             box-sizing: border-box !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
+            overflow: hidden !important;
+          }
+          .invoice-baht-cell {
+            position: relative !important;
+          }
+          .invoice-baht-chip {
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 100% !important;
+            height: 40px !important;
+            background: #f2ab46 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            border: 1px solid #000 !important;
+            border-top: none !important;
+            border-left: none !important;
+          }
+          .invoice-items-table thead tr,
+          .invoice-items-table th {
+            background-color: #f2ab46 !important;
           }
           .invoice-seller-header {
             flex-shrink: 0 !important;
@@ -284,16 +304,25 @@ export function printInvoiceDocument(
             padding-top: 2mm !important;
             padding-bottom: 2mm !important;
           }
+          .invoice-meta-kv {
+            display: grid !important;
+            grid-template-columns: auto minmax(0, 1fr) auto auto !important;
+            column-gap: 6px !important;
+            row-gap: 2px !important;
+          }
           .invoice-table-section {
             display: flex !important;
             flex-direction: column !important;
             flex: 1 1 auto !important;
             min-height: 0 !important;
           }
-          .invoice-items-table {
+          .invoice-items-wrap {
             flex: 1 1 auto !important;
-            height: 100% !important;
             min-height: 0 !important;
+            height: 100% !important;
+          }
+          .invoice-items-table {
+            height: 100% !important;
             width: 100% !important;
             border-collapse: collapse !important;
           }
@@ -305,14 +334,25 @@ export function printInvoiceDocument(
             height: 100% !important;
           }
           .invoice-items-table tbody.invoice-items-tbody tr {
+            height: auto !important;
+          }
+          .invoice-items-table tbody.invoice-items-tbody tr.invoice-items-fill {
             height: 100% !important;
+          }
+          .invoice-items-table tbody.invoice-items-tbody tr.invoice-items-fill td {
+            border-bottom: none !important;
           }
           .invoice-items-table tbody.invoice-items-tbody td {
             vertical-align: top !important;
           }
           .invoice-items-table tbody.invoice-items-tbody td > div {
             min-height: 0 !important;
-            height: 100% !important;
+          }
+          .invoice-totals-table {
+            flex-shrink: 0 !important;
+            height: auto !important;
+            width: 100% !important;
+            border-collapse: collapse !important;
           }
           .invoice-totals-tbody {
             display: table-row-group !important;
@@ -338,24 +378,51 @@ export function printInvoiceDocument(
             flex-shrink: 0 !important;
             width: 100% !important;
           }
+          .invoice-bottom-center-label {
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            line-height: 1 !important;
+          }
           .invoice-signature-spacer div {
             min-height: 12px !important;
             height: 12px !important;
           }
-          .invoice-signatures-grid-3 {
+          .invoice-signatures-grid-3,
+          .invoice-signatures-grid-4 {
             display: grid !important;
+            width: 100% !important;
+          }
+          .invoice-signatures-grid-3 {
             grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
           }
           .invoice-signatures-grid-4 {
-            display: grid !important;
             grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+          }
+          .invoice-sig-col {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: flex-end !important;
+            text-align: center !important;
+            position: relative !important;
+          }
+          .invoice-sig-date-wrap {
+            position: relative !important;
+            width: 100% !important;
+            padding-top: 12px !important;
+            text-align: center !important;
+          }
+          .invoice-sig-date-value {
+            position: absolute !important;
+            left: 0 !important;
+            right: 0 !important;
+            top: 4px !important;
+            text-align: center !important;
           }
         </style>
       </head>
       <body>
-        <div>
-          ${previewEl.outerHTML}
-        </div>
+        ${previewEl.outerHTML}
         <script>
           window.onload = function() {
             setTimeout(function() {
@@ -366,7 +433,7 @@ export function printInvoiceDocument(
                   window.frameElement.remove();
                 }
               }, 1000);
-            }, 200);
+            }, 400);
           };
         </script>
       </body>
@@ -413,13 +480,11 @@ export function InvoicePreview({
     vatEnabled,
     vatPercent,
     subtotal,
-    beforeVat,
     vatAmount,
     grandTotal,
     maintenanceBreakdown,
     remarks,
     signatures,
-    templateRevision,
   } = data;
   const lines = items ?? [];
   const discountEnabled =
@@ -437,6 +502,10 @@ export function InvoicePreview({
       discountEnabled,
     },
   );
+  const showDiscountRow = discountEnabled === "yes" && discountAppliedDisplay > 0;
+  const showVatRow = vatEnabled === "yes";
+  const totalsRowSpan =
+    1 + (showDiscountRow ? 1 : 0) + (showVatRow ? 1 : 0) + 1;
   const isReceiptDoc = isReceiptDocumentTitle(doc.documentTitleEn);
   const singleReferenceInvoice = useMemo(() => {
     for (let i = lines.length - 1; i >= 0; i--) {
@@ -518,15 +587,17 @@ export function InvoicePreview({
       id={id}
       translate="no"
       className={cn(
-        "notranslate bg-white text-[12px] leading-tight text-black shadow-md p-5 border-black invoice-paper-sheet",
-        embedded ? "min-h-0 py-4" : "min-h-0 py-4 sm:py-5",
-        "w-full max-w-[800px] mx-auto",
+        "notranslate invoice-paper-sheet box-border bg-white text-[11px] leading-[1.25] text-black shadow-md",
+        'font-["Times_New_Roman",Times,"Noto_Serif_Thai",serif]',
+        "mx-auto flex h-[297mm] min-h-[297mm] flex-col",
+        "w-[210mm] min-w-[210mm] max-w-[210mm]",
+        "px-[4mm] py-[10mm]",
         className,
       )}
     >
-      {/* Header */}
+      {/* Header — centered wordmark + company block. */}
       <div
-        className={previewHotspotClass(interactive, "invoice-seller-header text-center py-4 border-b border-black px-2")}
+        className={previewHotspotClass(interactive, "invoice-seller-header shrink-0 text-center pb-2 border-b border-black rounded-none!")}
         role={interactive ? "button" : undefined}
         tabIndex={interactive ? 0 : undefined}
         aria-label={interactive ? "Edit seller section" : undefined}
@@ -540,123 +611,190 @@ export function InvoicePreview({
         }}
       >
         {sellerLogoSource ? (
-          <div className="mb-2 flex justify-center">
+          <div className="mb-1 flex justify-center">
             {sellerLogoSource.startsWith("blob:") || sellerLogoSource.startsWith("data:") ? (
               <img
                 src={sellerLogoSource}
                 alt={seller.companyName || "Logo"}
-                className="max-h-14 sm:max-h-16 max-w-[220px] object-contain"
+                className="max-h-16 max-w-[280px] object-contain"
               />
             ) : (
               <LilyAuthenticatedFileImage
                 source={sellerLogoSource}
                 alt={seller.companyName || "Logo"}
                 className="flex justify-center"
-                imgClassName="max-h-14 sm:max-h-16 max-w-[220px] object-contain"
-                minHeightClass="min-h-10"
+                imgClassName="max-h-16 max-w-[280px] object-contain"
+                minHeightClass="min-h-8"
               />
             )}
           </div>
         ) : null}
-        <p className="font-bold text-base sm:text-lg text-black mt-1">{seller.companyName}</p>
+        <p className="font-bold text-[15px] text-black">
+          {seller.companyName}
+        </p>
         {seller.address?.trim() ? (
-          <p className="text-xs sm:text-[13px] text-gray-800 leading-normal mt-0.5">{seller.address}</p>
+          <p className="text-[12px] font-semibold text-black leading-snug mt-0.5 whitespace-pre-wrap">
+            {seller.address}
+          </p>
         ) : null}
         {contactBits ? (
-          <p className="text-xs sm:text-[13px] text-gray-800 leading-normal mt-0.5">{contactBits}</p>
+          <p className="text-[12px] font-semibold text-black leading-snug mt-0.5">
+            {contactBits}
+          </p>
         ) : null}
       </div>
 
-      {/* Customer + Invoice info */}
-      <div className="invoice-meta-header flex flex-col gap-2 sm:flex-row sm:justify-between py-3 sm:gap-4">
-        <div
-          className={previewHotspotClass(interactive, "min-w-0 max-w-[58%] text-left text-[11px] sm:text-xs space-y-1")}
-          role={interactive ? "button" : undefined}
-          tabIndex={interactive ? 0 : undefined}
-          aria-label={interactive ? "Edit customer section" : undefined}
-          onClick={() =>
-            fireNavigate(interactive, onNavigate, { kind: "customer" })
-          }
-          onKeyDown={(e) => {
-            if (!interactive) return;
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              fireNavigate(interactive, onNavigate, { kind: "customer" });
+      {/* Titles sit above; customer + date fields share one 4-column grid. */}
+      <div className="invoice-meta-header shrink-0 py-2 text-[12px] leading-snug">
+        {docTitleTh ? (
+          <div
+            className={previewHotspotClass(interactive, "mb-0.5 text-right")}
+            role={interactive ? "button" : undefined}
+            tabIndex={interactive ? 0 : undefined}
+            aria-label={interactive ? "Edit document section" : undefined}
+            onClick={() =>
+              fireNavigate(interactive, onNavigate, { kind: "document" })
             }
-          }}
-        >
-          <div className="flex items-start gap-1.5">
-            <b className="w-32 shrink-0">CUSTOMER NAME:</b>
-            <span className="flex-1 min-w-0 break-words [overflow-wrap:anywhere]">{customer.name}</span>
-          </div>
-          <div className="flex items-start gap-1.5">
-            <b className="w-32 shrink-0">TAX ID:</b>
-            <span className="flex-1 min-w-0 break-words">{formatThaiTaxIdDisplay(customer.taxId) || "—"}</span>
-          </div>
-          <div className="flex items-start gap-1.5">
-            <b className="w-32 shrink-0">PHONE:</b>
-            <span className="flex-1 min-w-0 break-words">{customer.phone?.trim() || "—"}</span>
-          </div>
-          <div className="flex items-start gap-1.5">
-            <b className="w-32 shrink-0">ADDRESS:</b>
-            <span className="flex-1 min-w-0 break-words [overflow-wrap:anywhere] whitespace-pre-wrap">{customer.address || "—"}</span>
-          </div>
-        </div>
-        <div
-          className={previewHotspotClass(interactive, "shrink-0 text-right text-[11px] sm:text-xs space-y-1")}
-          role={interactive ? "button" : undefined}
-          tabIndex={interactive ? 0 : undefined}
-          aria-label={interactive ? "Edit document section" : undefined}
-          onClick={() =>
-            fireNavigate(interactive, onNavigate, { kind: "document" })
-          }
-          onKeyDown={(e) => {
-            if (!interactive) return;
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              fireNavigate(interactive, onNavigate, { kind: "document" });
-            }
-          }}
-        >
-          {docTitleTh ? (
-            <p className="font-bold text-xs sm:text-sm text-black leading-tight">
+            onKeyDown={(e) => {
+              if (!interactive) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                fireNavigate(interactive, onNavigate, { kind: "document" });
+              }
+            }}
+          >
+            <p className="font-bold text-[13px] text-black leading-tight">
               {docTitleTh}
             </p>
-          ) : null}
-          <p className="font-bold uppercase tracking-wider text-[11px] sm:text-xs text-black leading-tight">
+          </div>
+        ) : null}
+        <div className="invoice-meta-kv grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-start gap-x-1.5 gap-y-0.5">
+          <span
+            className={previewHotspotClass(interactive, "text-right font-bold whitespace-nowrap")}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "customer" })}
+          >
+            CUSTOMER NAME:
+          </span>
+          <span
+            className={previewHotspotClass(
+              interactive,
+              "min-w-0 text-left break-words [overflow-wrap:anywhere]",
+            )}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "customer" })}
+          >
+            {customer.name}
+          </span>
+          <p
+            className={previewHotspotClass(
+              interactive,
+              "col-span-2 text-right font-bold uppercase text-[13px] text-black leading-tight",
+            )}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "document" })}
+          >
             {docTitleEn}
           </p>
-          <p>
-            <b>DATE:</b> <span>{doc.documentDate}</span>
-          </p>
-          <p>
-            <b>
-              {isReceiptDoc ? "TAX INVOICE NO:" : "INVOICE NO:"}
-            </b>{" "}
-            <span>{doc.taxInvoiceNumber}</span>
-          </p>
+          <span
+            className={previewHotspotClass(interactive, "text-right font-bold whitespace-nowrap")}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "customer" })}
+          >
+            TAX ID:
+          </span>
+          <span
+            className={previewHotspotClass(interactive, "min-w-0 text-left break-words")}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "customer" })}
+          >
+            {formatThaiTaxIdDisplay(customer.taxId) || customer.taxId?.trim() || ""}
+          </span>
+          <span
+            className={previewHotspotClass(interactive, "text-right font-bold whitespace-nowrap")}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "document" })}
+          >
+            DATE:
+          </span>
+          <span
+            className={previewHotspotClass(interactive, "text-left whitespace-nowrap")}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "document" })}
+          >
+            {doc.documentDate}
+          </span>
+
+          <span
+            className={previewHotspotClass(interactive, "text-right font-bold whitespace-nowrap")}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "customer" })}
+          >
+            ADDRESS:
+          </span>
+          <span
+            className={previewHotspotClass(
+              interactive,
+              "min-w-0 text-left break-words [overflow-wrap:anywhere] whitespace-pre-wrap",
+            )}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "customer" })}
+          >
+            {customer.address?.trim() || "—"}
+          </span>
+          <span
+            className={previewHotspotClass(interactive, "text-right font-bold whitespace-nowrap")}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "document" })}
+          >
+            {isReceiptDoc ? "TAX INVOICE NO:" : "INVOICE NO:"}
+          </span>
+          <span
+            className={previewHotspotClass(interactive, "text-left break-words")}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "document" })}
+          >
+            {doc.taxInvoiceNumber}
+          </span>
+
+          <span
+            className={previewHotspotClass(interactive, "text-right font-bold whitespace-nowrap")}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "customer" })}
+          >
+            Tel:
+          </span>
+          <span
+            className={previewHotspotClass(interactive, "min-w-0 text-left")}
+            onClick={() => fireNavigate(interactive, onNavigate, { kind: "customer" })}
+          >
+            {customer.phone?.trim() || "-"}
+          </span>
           {doc.dueDate?.trim() ? (
-            <p>
-              <b>DUE DATE:</b> <span>{doc.dueDate.trim()}</span>
-            </p>
-          ) : null}
-          {doc.documentLabel?.trim() ? (
-            <p className="mt-0.5 text-[10px] opacity-90">
-              {doc.documentLabel.trim()}
-            </p>
-          ) : null}
+            <>
+              <span
+                className={previewHotspotClass(interactive, "text-right font-bold whitespace-nowrap")}
+                onClick={() => fireNavigate(interactive, onNavigate, { kind: "document" })}
+              >
+                DUE DATE:
+              </span>
+              <span
+                className={previewHotspotClass(interactive, "text-left whitespace-nowrap")}
+                onClick={() => fireNavigate(interactive, onNavigate, { kind: "document" })}
+              >
+                {doc.dueDate.trim()}
+              </span>
+            </>
+          ) : (
+            <>
+              <span />
+              <span />
+            </>
+          )}
         </div>
       </div>
 
-      <div className="invoice-table-section">
-        <table
-          className={cn(
-            "w-full invoice-items-table",
-            embedded ? "h-40 sm:h-44" : "h-[200px] sm:h-[220px]",
-          )}
-        >
+      <div className="invoice-table-section flex min-h-0 flex-1 flex-col">
+        <div className="invoice-items-wrap min-h-0 flex-1">
+        <table className="invoice-items-table h-full w-full table-fixed">
+          <colgroup>
+            <col className="w-[7%]" />
+            <col className="w-[41%]" />
+            <col className="w-[10%]" />
+            <col className="w-[10%]" />
+            <col className="w-[16%]" />
+            <col className="w-[16%]" />
+          </colgroup>
           <thead>
-            <tr className="bg-orange-300 border-black text-center text-[10px] sm:text-xs">
+            <tr className="bg-[#f2ab46] border-black text-center text-[10px] sm:text-[11px]">
               <th className="border border-black p-1 sm:p-1.5 w-[38px] sm:w-12 leading-tight">
                 <div>ลำดับ</div>
                 <div className="font-semibold text-[9px] sm:text-[11px]">No.</div>
@@ -715,17 +853,8 @@ export function InvoicePreview({
                 <td className="border-l border-r border-black p-1.5 text-center">
                   {row.no}
                 </td>
-                <td className="border-r border-black p-1.5 wrap-break-word h-full align-top">
-                  <div
-                    className={cn(
-                      "flex flex-col justify-between h-full",
-                      lines.length <= 2
-                        ? "min-h-[140px]"
-                        : lineIndex === lines.length - 1
-                          ? "min-h-[80px]"
-                          : "min-h-full",
-                    )}
-                  >
+                <td className="border-r border-black p-1.5 wrap-break-word align-top">
+                  <div className="flex flex-col justify-between">
                     <div>
                       <p className="font-semibold">{row.description}</p>
                       {row.descriptionDetails?.trim() ? (
@@ -748,25 +877,44 @@ export function InvoicePreview({
                     ) : null}
                   </div>
                 </td>
-                <td className="border-r border-black p-1.5 text-center">
+                <td className="border-r font-semibold border-black p-1.5 text-center">
                   {formatThb(row.quantity)}
                 </td>
-                <td className="border-r border-black p-1.5 text-center wrap-break-word">
+                <td className="border-r font-semibold border-black p-1.5 text-center wrap-break-word">
                   {row.unit}
                 </td>
-                <td className="border-r border-black p-1.5 text-right font-mono">
+                <td className="border-r font-semibold border-black p-1.5 text-right tabular-nums">
                   {formatThb(row.unitPrice)}
                 </td>
-                <td className="border-r border-black p-1.5 text-right font-mono">
+                <td className="border-r font-semibold border-black p-1.5 text-right tabular-nums">
                   {formatThb(row.amount)}
                 </td>
               </tr>
             ))}
+            <tr className="invoice-items-fill">
+              <td className="border-l border-r border-black p-0 h-full" />
+              <td className="border-r border-black p-0 h-full" />
+              <td className="border-r border-black p-0 h-full" />
+              <td className="border-r border-black p-0 h-full" />
+              <td className="border-r border-black p-0 h-full" />
+              <td className="border-r border-black p-0 h-full" />
+            </tr>
           </tbody>
+        </table>
+        </div>
+        <table className="invoice-totals-table w-full table-fixed shrink-0 border-collapse">
+          <colgroup>
+            <col className="w-[7%]" />
+            <col className="w-[41%]" />
+            <col className="w-[10%]" />
+            <col className="w-[10%]" />
+            <col className="w-[16%]" />
+            <col className="w-[16%]" />
+          </colgroup>
           <tbody
             className={previewHotspotClass(
               interactive,
-              "invoice-totals-tbody text-[10px] sm:text-xs",
+              "invoice-totals-tbody text-[10px]",
             )}
             role={interactive ? "button" : undefined}
             tabIndex={interactive ? 0 : undefined}
@@ -782,83 +930,69 @@ export function InvoicePreview({
               }
             }}
           >
-            {/* Row 1: Grand Total Thai Baht text in orange cell on left, Sub Total on right */}
             <tr>
               <td
                 colSpan={2}
-                className="border border-black bg-orange-300 p-1.5 sm:p-2 text-center align-middle font-bold text-[10px] sm:text-xs text-black"
+                rowSpan={totalsRowSpan}
+                className="invoice-baht-cell relative border-l border-t border-b border-black border-r-0 px-2 py-2.5 text-center align-middle font-bold text-[11px] leading-snug text-black"
               >
-                {thaiBahtText(grandTotal)}
+                <div className="invoice-baht-chip absolute top-0 left-0 flex h-10 w-full items-center justify-center border border-b border-r border-l-0 border-t-0 border-black bg-[#f2ab46]">
+                  {thaiBahtText(grandTotal)}
+                </div>
               </td>
               <td
                 colSpan={3}
-                className="px-2 sm:px-3 py-1 text-right font-medium border-t border-black border-r-0 border-b-0 border-l-0"
+                className="border-t border-black px-2 py-2 text-right text-[11px] font-semibold leading-tight"
               >
                 รวมเป็นเงิน / Sub Total(THB)
               </td>
-              <td className="border-t border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono">
+              <td className="border border-black font-semibold px-2 py-2 text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums leading-tight">
                 {formatThb(subtotal)}
               </td>
             </tr>
 
-            {/* Discount */}
-            {discountEnabled === "yes" ? (
+            {showDiscountRow ? (
               <tr>
                 <td
-                  colSpan={5}
-                  className="border-l border-black border-t-0 border-r-0 border-b-0 px-2 sm:px-3 py-1 text-right font-medium"
+                  colSpan={3}
+                  className="px-2 py-2 text-right text-[11px] font-semibold leading-tight"
                 >
                   ส่วนลด / Discount
                 </td>
-                <td className="border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-white font-mono">
+                <td className="border-l font-semibold border-b border-r border-black px-2 py-2 text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
                   {formatThb(discountAppliedDisplay)}
                 </td>
               </tr>
             ) : null}
 
-            {/* Before VAT */}
-            <tr>
-              <td
-                colSpan={5}
-                className="border-l border-black border-t-0 border-r-0 border-b-0 px-2 sm:px-3 py-1 text-right font-medium"
-              >
-                ก่อนภาษีมูลค่าเพิ่ม / Before VAT (THB)
-              </td>
-              <td className="border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-white font-mono">
-                {formatThb(beforeVat)}
-              </td>
-            </tr>
-
-            {/* VAT 7% */}
-            {vatEnabled === "yes" ? (
+            {showVatRow ? (
               <tr>
                 <td
-                  colSpan={5}
-                  className="border-l border-black border-t-0 border-r-0 border-b-0 px-2 sm:px-3 py-1 text-right font-medium"
+                  colSpan={3}
+                  className="px-2 py-2 text-right text-[11px] font-semibold leading-tight"
                 >
                   จำนวนภาษีมูลค่าเพิ่ม / Vat {vatPercent}%
                 </td>
-                <td className="border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-white font-mono">
+                <td className="border-l font-semibold border-b border-r border-black px-2 py-2 text-right bg-white text-[11px] font-semibold tabular-nums leading-tight">
                   {formatThb(vatAmount)}
                 </td>
               </tr>
             ) : null}
 
-            {/* Grand Total */}
             <tr>
               <td
-                colSpan={5}
-                className="border-l border-b border-black border-t-0 border-r-0 px-2 sm:px-3 py-1 text-right font-bold"
+                colSpan={3}
+                className="border-b border-black px-2 py-2 text-right text-[11px] font-semibold font-bold leading-tight"
               >
                 จำนวนเงินรวมทั้งสิ้น / Grand Total (THB)
               </td>
-              <td className="border-l border-b border-black px-2 sm:px-3 py-1 text-right bg-orange-300 font-mono font-bold">
+              <td className="border font-semibold border-black px-2 py-2 text-right bg-[#f2ab46] text-[11px] font-semibold tabular-nums font-bold leading-tight">
                 {formatThb(grandTotal)}
               </td>
             </tr>
           </tbody>
           {maintenanceBreakdown != null ? (
-            <tbody className="invoice-maintenance-tbody text-[10px] sm:text-xs">
+            <tbody className="invoice-maintenance-tbody text-[10px]">
               <tr>
                 <td
                   colSpan={5}
@@ -866,7 +1000,7 @@ export function InvoicePreview({
                 >
                   รวมค่าซ่อมบำรุง / Total maintenance work (THB)
                 </td>
-                <td className="border border-black px-2 sm:px-3 py-1 text-right bg-slate-100 font-mono">
+                <td className="border font-semibold border-black px-2 sm:px-3 py-1 text-right bg-slate-100 tabular-nums">
                   {formatThb(maintenanceBreakdown.totalMaintenanceThb)}
                 </td>
               </tr>
@@ -877,13 +1011,13 @@ export function InvoicePreview({
                 >
                   ส่วนที่องค์กรรับภาระ / Borne by management (THB)
                 </td>
-                <td className="border border-black px-2 sm:px-3 py-1 text-right bg-slate-100 font-mono">
+                <td className="border font-semibold border-black px-2 sm:px-3 py-1 text-right bg-slate-100 tabular-nums">
                   {formatThb(maintenanceBreakdown.adminPayThb)}
                 </td>
               </tr>
               <tr>
                 <td
-                  className="border border-black px-2 sm:px-3 py-1.5 text-left text-[10px] italic opacity-90"
+                  className="border border-black px-2 sm:px-3 py-1.5 text-left text-[11px] font-semibold italic opacity-90"
                   colSpan={6}
                 >
                   ยอดเรียกเก็บลูกค้าตาม &quot;Grand Total&quot; ด้านบน / Amount due from customer is the
@@ -894,12 +1028,12 @@ export function InvoicePreview({
           ) : null}
         </table>
 
-        {/* Remarks, booking, template & signature block — 2 balanced columns */}
-        <table className="invoice-footer-table w-full text-[10px] sm:text-xs border-collapse border border-black border-t-0">
+        {/* Remarks & signature block */}
+        <table className="invoice-footer-table w-full shrink-0 text-[10px] sm:text-xs border-collapse border border-black border-t-0">
           <tbody>
             <tr>
               {/* Left Column: Remarks & References */}
-              <td className="w-[58%] sm:w-[62%] align-top p-2 sm:p-2.5 text-left text-[9px] sm:text-[9.5px] leading-snug">
+              <td className="w-[58%] sm:w-[69%] align-top p-2 sm:p-2.5 text-left text-[9px] sm:text-[11px] leading-snug">
                 <div className="space-y-0.5">
                   {remarks.withholdingTaxNoteTh?.trim() ||
                   remarks.withholdingTaxNoteEn?.trim() ? (
@@ -974,63 +1108,6 @@ export function InvoicePreview({
                       {remarks.bankAccountDetails.trim()}
                     </div>
                   ) : null}
-                  {doc.linkedBookingReference?.trim() ||
-                  doc.linkedBookingId?.trim() ? (
-                    <div
-                      className={previewHotspotClass(
-                        interactive,
-                        "text-gray-600",
-                      )}
-                      tabIndex={interactive ? 0 : undefined}
-                      aria-label={
-                        interactive ? "Edit document references" : undefined
-                      }
-                      onClick={() =>
-                        fireNavigate(interactive, onNavigate, { kind: "document" })
-                      }
-                      onKeyDown={(e) => {
-                        if (!interactive) return;
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          fireNavigate(interactive, onNavigate, { kind: "document" });
-                        }
-                      }}
-                    >
-                      {doc.linkedBookingReference?.trim() ? (
-                        <>Booking ref: {doc.linkedBookingReference}</>
-                      ) : null}
-                      {doc.linkedBookingId?.trim() ? (
-                        <>
-                          {doc.linkedBookingReference?.trim() ? " · " : null}Booking
-                          id: {doc.linkedBookingId}
-                        </>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {templateRevision?.trim() ? (
-                    <div
-                      className={previewHotspotClass(
-                        interactive,
-                        "text-gray-500",
-                      )}
-                      tabIndex={interactive ? 0 : undefined}
-                      aria-label={
-                        interactive ? "Edit template revision" : undefined
-                      }
-                      onClick={() =>
-                        fireNavigate(interactive, onNavigate, { kind: "template" })
-                      }
-                      onKeyDown={(e) => {
-                        if (!interactive) return;
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          fireNavigate(interactive, onNavigate, { kind: "template" });
-                        }
-                      }}
-                    >
-                      Template {templateRevision.trim()}
-                    </div>
-                  ) : null}
                 </div>
               </td>
 
@@ -1055,7 +1132,7 @@ export function InvoicePreview({
                     }
                   }}
                 >
-                  <div className="h-[75px] sm:h-[85px] w-full min-w-[120px] flex items-center justify-end gap-2">
+                  <div className="h-[75px] sm:h-[65px] w-full min-w-[120px] flex items-center justify-center gap-2">
                     {sellerStampSource ? (
                       sellerStampSource.startsWith("blob:") || sellerStampSource.startsWith("data:") ? (
                         <img
@@ -1075,7 +1152,7 @@ export function InvoicePreview({
                     ) : null}
                   </div>
                   {sellerSignatureSource ? (
-                    <div className="mt-1 flex w-full min-w-[120px] items-center justify-end">
+                    <div className="mt-1 flex w-full min-w-[120px] items-center justify-center">
                       {sellerSignatureSource.startsWith("blob:") ||
                       sellerSignatureSource.startsWith("data:") ? (
                         <img
@@ -1094,31 +1171,20 @@ export function InvoicePreview({
                       )}
                     </div>
                   ) : null}
-                  {seller.signatoryTitle?.trim() ? (
-                    <p className="mt-1 text-center text-[10px] sm:text-xs ml-auto text-gray-800">
-                      {seller.signatoryTitle.trim()}
+                  {seller.signatoryName?.trim() ? (
+                    <p className="mt-1 w-full text-center font-semibold text-[10px] text-black whitespace-pre-line">
+                      {seller.signatoryName.trim()}
                     </p>
                   ) : null}
-                  {seller.signatoryName ? (
-                    <p className="text-[10px] text-black mt-0.5 ml-auto whitespace-pre-line">
-                      {seller.signatoryName}
-                    </p>
-                  ) : null}
-                  {seller.signatoryNameEn ? (
-                    <p className="text-[10px] text-black mt-0.5 ml-auto whitespace-pre-line">
-                      {seller.signatoryNameEn}
+                  {seller.signatoryNameEn?.trim() ? (
+                    <p className="text-[10px] w-full font-semibold text-black text-center mt-0.5 whitespace-pre-line">
+                      {seller.signatoryNameEn.trim()}
                     </p>
                   ) : null}
                 </div>
               </td>
             </tr>
 
-            {/* Space reservation above signatures row */}
-            <tr className="pointer-events-none select-none invoice-signature-spacer">
-              <td colSpan={2} className="h-0 p-0 border-0">
-                <div className="min-h-[16px] sm:min-h-[22px]" />
-              </td>
-            </tr>
             {signatures.customerDate ||
             showReceivedBy ||
             signatures.accountantDate ||
@@ -1146,7 +1212,7 @@ export function InvoicePreview({
               >
                 <td
                   colSpan={2}
-                  className=" border-gray-300 border-x-black border-b-black px-2 py-2 sm:px-3 text-left align-top"
+                  className=" border-gray-300 border-x-black border-b-black px-2 sm:px-3 text-left align-top"
                 >
                   <div
                     className={cn(
@@ -1156,61 +1222,76 @@ export function InvoicePreview({
                         : "grid-cols-3 invoice-signatures-grid-3",
                     )}
                   >
-                    <p className="flex flex-col justify-center items-center text-center">
+                    <div className="invoice-sig-col flex flex-col justify-end items-center text-center text-black">
                       <span className="flex h-10 w-full items-center justify-center" aria-hidden />
-                      <span>Customer</span>{" "}
-                      <span className="min-h-[14px]">{signatures.customerDate?.trim() || ""}</span>
-                      <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
-                        วันที่ ....................
-                      </span>
-                    </p>
+                      <span className="uppercase tracking-wide text-[9px]">CUSTOMER</span>
+                      <div className="invoice-sig-date-wrap relative pt-3">
+                        <span className="invoice-sig-date-value absolute inset-x-0 top-1 text-[10px]">
+                          {signatures.customerDate?.trim() || ""}
+                        </span>
+                        <span className="mt-0.5 text-[10px]">
+                          วันที่ ...................................
+                        </span>
+                      </div>
+                    </div>
                     {showReceivedBy ? (
-                      <p className="flex flex-col justify-center items-center text-center wrap-break-word">
+                      <div className="invoice-sig-col flex flex-col justify-end items-center text-center wrap-break-word text-black">
                         <span className="flex h-10 w-full items-center justify-center" aria-hidden />
-                        <span>Received by</span>{" "}
-                        <span className="min-h-[14px]">
+                        <span className="font-semibold uppercase tracking-wide text-[9px]">RECEIVED BY</span>
+                        <span className="mt-0.5 text-[10px]">
+                          วันที่{" "}
                           {signatures.receivedByDate?.trim()
                             ? formatReceivedAtFromIso(signatures.receivedByDate)
                             : hasApiReceivedByContent && receivedByFromApi?.atIso
                               ? formatReceivedAtFromIso(receivedByFromApi.atIso)
-                              : ""}
+                              : "...................."}
                         </span>
-                        <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
-                          วันที่ ....................
-                        </span>
-                      </p>
+                      </div>
                     ) : null}
-                    <p className="flex flex-col justify-center items-center text-center">
+                    <div className="invoice-sig-col flex flex-col justify-end items-center text-center text-black">
                       <InvoiceFooterRoleImage
                         source={signatures.accountantSignatureImageUrl}
                         alt="Accountant signature"
                       />
-                      <span>Accountant</span>{" "}
-                      <span className="min-h-[14px]">{signatures.accountantDate?.trim() || ""}</span>
-                      <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
-                        วันที่ ....................
-                      </span>
-                    </p>
-                    <p className="flex flex-col justify-center items-center text-center">
+                      <span className="uppercase tracking-wide text-[9px]">ACCOUNTANT</span>
+                      <div className="invoice-sig-date-wrap relative pt-3">
+                        <span className="invoice-sig-date-value absolute inset-x-0 top-1 text-[10px]">
+                          {signatures.accountantDate?.trim() || ""}
+                        </span>
+                        <span className="mt-0.5 text-[10px]">
+                          วันที่ ...................................
+                        </span>
+                      </div>
+                    </div>
+                    <div className="invoice-sig-col flex flex-col justify-end items-center text-center text-black">
                       <InvoiceFooterRoleImage
                         source={signatures.approvedBySignatureImageUrl}
                         alt="Approved by signature"
                       />
-                      <span>Approved by</span>{" "}
-                      <span className="min-h-[14px]">{signatures.approvedByDate?.trim() || ""}</span>
-                      <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
-                        วันที่ ....................
-                      </span>
-                    </p>
+                      <span className="uppercase tracking-wide text-[9px]">APPROVED BY</span>
+                      <div className="invoice-sig-date-wrap relative pt-3">
+                        <span className="invoice-sig-date-value absolute inset-x-0 top-1 text-[10px]">
+                          {signatures.approvedByDate?.trim() || ""}
+                        </span>
+                        <span className="mt-0.5 text-[10px]">
+                          วันที่ ...................................
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </td>
               </tr>
             ) : null}
+            <tr>
+              <td
+                colSpan={2}
+                className="invoice-bottom-center-label border-x border-b border-black py-0 text-center text-[9px] uppercase leading-none text-black select-none"
+              >
+                {isReceiptDoc ? "TAX INVOICE / RECEIPT" : "INVOICE"}
+              </td>
+            </tr>
           </tbody>
         </table>
-      </div>
-      <div className="invoice-bottom-center-label text-center pt-2 pb-0.5 text-[9px] font-semibold text-gray-500 tracking-wider select-none">
-        {isReceiptDoc ? "Tax Invoice / Receipt" : "Invoice"}
       </div>
     </div>
   );
