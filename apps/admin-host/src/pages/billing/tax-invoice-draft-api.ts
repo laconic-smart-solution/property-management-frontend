@@ -20,9 +20,15 @@ export type TaxInvoiceDraftSaveResponse = {
   id: number;
 };
 
+export type TaxInvoiceIssueOptions = {
+  /** Issue without company stamp / e-sign; server verifies the force-issue permission. */
+  forceIssue?: boolean;
+};
+
 export function buildTaxInvoiceDraftPayload(
   values: TaxInvoiceFormValues | InvoiceFormValues,
   draftId: number | null,
+  options?: TaxInvoiceIssueOptions,
 ): Record<string, unknown> {
   const seller = {
     ...values.seller,
@@ -64,6 +70,7 @@ export function buildTaxInvoiceDraftPayload(
     discount: discountAppliedThb,
     discountEnabled: discountEnabledChoice === "yes",
     vatEnabled: vatEnabledChoice === "yes",
+    ...(options?.forceIssue ? { forceIssue: true } : {}),
     ...(draftId != null && draftId > 0 ? { draftId } : {}),
   };
 }
@@ -121,14 +128,15 @@ export async function saveTaxInvoiceDraft(
 
 /** Final submit: validates on Lily, sets status ISSUED. Same JSON shape as draft save (include `draftId` when updating). */
 export async function submitTaxInvoice(
-  values: TaxInvoiceFormValues,
+  values: TaxInvoiceFormValues | InvoiceFormValues,
   draftId: number | null,
+  options?: TaxInvoiceIssueOptions,
 ): Promise<TaxInvoiceDraftSaveResponse> {
   try {
     const { data: envelope } =
       await lilyBillingClient.post<TaxInvoiceDraftApiEnvelope<TaxInvoiceDraftSaveResponse>>(
         "/tax-invoices/submit",
-        buildTaxInvoiceDraftPayload(values, draftId),
+        buildTaxInvoiceDraftPayload(values, draftId, options),
       );
     if (!envelope.success || envelope.data?.id == null) {
       throw new Error(envelope.message || "Submit response invalid");

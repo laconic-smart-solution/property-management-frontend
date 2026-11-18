@@ -1285,6 +1285,26 @@ export const PERMISSION_DOMAINS = [
       },
     ] as const,
   },
+  {
+    id: "super",
+    name: "Super",
+    permissions: [
+      {
+        name: "Force Issued Invoice",
+        code: 9801,
+        description:
+          "Allow issuing a tax invoice even when the company stamp or e-sign is missing",
+        key: "billing.invoice.force-issue",
+      },
+      {
+        name: "Force Issued Receipt",
+        code: 9802,
+        description:
+          "Allow issuing a receipt even when the company stamp or e-sign is missing",
+        key: "billing.receipt.force-issue",
+      },
+    ] as const,
+  },
 
 ] as const;
 

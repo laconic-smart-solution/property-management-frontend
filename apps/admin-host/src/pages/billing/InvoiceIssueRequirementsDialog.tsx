@@ -14,6 +14,8 @@ export type InvoiceIssueRequirementsDialogProps = {
   lines: string[];
   /** "invoice" | "receipt" — wording only */
   documentLabel?: "invoice" | "receipt";
+  /** When provided, shows a "Force issue" button (user holds the Super force-issue permission). */
+  onForceIssue?: () => void;
 };
 
 export function InvoiceIssueRequirementsDialog({
@@ -21,6 +23,7 @@ export function InvoiceIssueRequirementsDialog({
   onOpenChange,
   lines,
   documentLabel = "invoice",
+  onForceIssue,
 }: InvoiceIssueRequirementsDialogProps) {
   const noun = documentLabel === "receipt" ? "receipt" : "invoice";
   return (
@@ -48,6 +51,19 @@ export function InvoiceIssueRequirementsDialog({
           ))}
         </ul>
         <DialogFooter>
+          {onForceIssue ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/40"
+              onClick={() => {
+                onOpenChange(false);
+                onForceIssue();
+              }}
+            >
+              Force issue {noun}
+            </Button>
+          ) : null}
           <Button
             type="button"
             className="bg-[#D49A42] text-white hover:bg-[#b8822f]"

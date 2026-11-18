@@ -184,6 +184,12 @@ export function TaxInvoiceFormPage({
   const { hasPermission, hasAssignedPermission } = usePermissionAuthorization();
   const canUpdateReceipt = hasPermission(BILLING_PERM.updateReceipt);
   const canSignApprovedBy = hasAssignedPermission(BILLING_PERM.signApprovedBy);
+  const canForceIssueInvoice = hasAssignedPermission(
+    BILLING_PERM.forceIssueInvoice,
+  );
+  const canForceIssueReceipt = hasAssignedPermission(
+    BILLING_PERM.forceIssueReceipt,
+  );
   const [prefillPayload, setPrefillPayload] =
     useState<TaxInvoicePrefillPayload | null>(null);
   const [savedDraftId, setSavedDraftId] = useState<number | null>(null);
@@ -247,6 +253,9 @@ export function TaxInvoiceFormPage({
   const [issueRequirementLines, setIssueRequirementLines] = useState<string[]>(
     [],
   );
+  const [forceCandidateValues, setForceCandidateValues] =
+    useState<TaxInvoiceFormValues | null>(null);
+  const [previewForceIssue, setPreviewForceIssue] = useState(false);
 
   const draftIdFromUrl = useMemo(() => {
     const raw = searchParams.get("draftId")?.trim();
@@ -1142,6 +1151,16 @@ export function TaxInvoiceFormPage({
             "Sign in again so your Lily user id is available for “received by”.",
           );
         }
+        const receiptGaps = getInvoiceIssueRequirementGaps(getValues());
+        if (receiptGaps.length > 0) {
+          throw new Error(
+            `Cannot save receipt yet: ${receiptGaps
+              .map((g) => g.message)
+              .join(" ")} Use the main submit button${
+              canForceIssueReceipt ? " (Force issue)" : ""
+            }.`,
+          );
+        }
         const payload = buildGenerateReceiptPayload({
           values: getValues(),
           invoiceId: invoiceIdForReceipt,
@@ -1208,6 +1227,7 @@ export function TaxInvoiceFormPage({
       isReceiptSnapshotFlow,
       isEditingReceiptSnapshot,
       canUpdateReceipt,
+      canForceIssueReceipt,
       receiptIdFromUrl,
       fromInvoiceId,
       editReceiptDetail,
@@ -1251,10 +1271,18 @@ export function TaxInvoiceFormPage({
     [setSearchParams],
   );
 
-  const onSubmitForPreview = handleSubmit(
-    async (values) => {
+  const canForceIssue = isReceiptSnapshotFlow
+    ? canForceIssueReceipt
+    : canForceIssueInvoice;
+
+  const runPreviewFlow = async (
+    values: TaxInvoiceFormValues,
+    force: boolean,
+  ) => {
       const issueGaps = getInvoiceIssueRequirementGaps(values);
-      if (issueGaps.length > 0) {
+      const forceIssue = issueGaps.length > 0 && force && canForceIssue;
+      if (issueGaps.length > 0 && !forceIssue) {
+        setForceCandidateValues(values);
         setIssueRequirementLines(issueGaps.map((g) => g.message));
         setIssueRequirementsDialogOpen(true);
         const firstPath = issueGaps[0]?.fieldPath;
@@ -1310,6 +1338,7 @@ export function TaxInvoiceFormPage({
             approveByUserId,
             approvedDate: editReceiptDetail?.approvedDate ?? undefined,
             trxId: fromTrxId ?? undefined,
+            forceIssue,
           });
           const currentReceiptId =
             (editReceiptDetail != null
@@ -1343,6 +1372,7 @@ export function TaxInvoiceFormPage({
           },
           { replace: true },
         );
+        setPreviewForceIssue(forceIssue);
         setPreviewValues(values);
         setPreviewOpen(true);
       } catch (e) {
@@ -1374,7 +1404,10 @@ export function TaxInvoiceFormPage({
           });
         }
       }
-    },
+  };
+
+  const onSubmitForPreview = handleSubmit(
+    (values) => runPreviewFlow(values, false),
     (errors) => {
       const lines = formatTaxInvoiceValidationIssues(errors);
       const display =
@@ -1418,9 +1451,12 @@ export function TaxInvoiceFormPage({
     const draftId = issueDraftId ?? savedDraftId;
     setIssuing(true);
     try {
-      const data = await submitTaxInvoice(previewValues, draftId);
+      const data = await submitTaxInvoice(previewValues, draftId, {
+        forceIssue: previewForceIssue,
+      });
       setPreviewOpen(false);
       setPreviewValues(null);
+      setPreviewForceIssue(false);
       setIssueDraftId(null);
       showToast.success({
         title: "Tax invoice issued",
@@ -1463,7 +1499,13 @@ export function TaxInvoiceFormPage({
     } finally {
       setIssuing(false);
     }
-  }, [issueDraftId, previewValues, savedDraftId, setSearchParams]);
+  }, [
+    issueDraftId,
+    previewForceIssue,
+    previewValues,
+    savedDraftId,
+    setSearchParams,
+  ]);
 
   const isIssuedInvoice = useMemo(
     () =>
@@ -1511,6 +1553,7 @@ export function TaxInvoiceFormPage({
   const closePreview = useCallback(() => {
     setPreviewOpen(false);
     setPreviewValues(null);
+    setPreviewForceIssue(false);
     setIssueDraftId(null);
   }, []);
 
@@ -3011,7 +3054,11 @@ export function TaxInvoiceFormPage({
               disabled={issuing || !previewValues}
               onClick={() => void onConfirmIssue()}
             >
-              {issuing ? "Issuing…" : "Confirm & issue invoice"}
+              {issuing
+                ? "Issuing…"
+                : previewForceIssue
+                  ? "Confirm & force issue invoice"
+                  : "Confirm & issue invoice"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -3028,6 +3075,11 @@ export function TaxInvoiceFormPage({
         onOpenChange={setIssueRequirementsDialogOpen}
         lines={issueRequirementLines}
         documentLabel={isReceiptSnapshotFlow ? "receipt" : "invoice"}
+        onForceIssue={
+          canForceIssue && forceCandidateValues
+            ? () => void runPreviewFlow(forceCandidateValues, true)
+            : undefined
+        }
       />
 
       <InvoicePrefixManagerDialog

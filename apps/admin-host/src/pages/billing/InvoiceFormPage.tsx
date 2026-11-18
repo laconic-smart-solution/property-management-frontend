@@ -163,6 +163,7 @@ export function InvoiceFormPage() {
   const { hasPermission, hasAssignedPermission } = usePermissionAuthorization();
   const canEditPaid = hasPermission(BILLING_PERM.editPaid);
   const canSignApprovedBy = hasAssignedPermission(BILLING_PERM.signApprovedBy);
+  const canForceIssue = hasAssignedPermission(BILLING_PERM.forceIssueInvoice);
   const { invoiceId } = useParams<{ invoiceId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [prefillPayload, setPrefillPayload] =
@@ -210,6 +211,9 @@ export function InvoiceFormPage() {
   const [issueRequirementLines, setIssueRequirementLines] = useState<string[]>(
     [],
   );
+  const [forceCandidateValues, setForceCandidateValues] =
+    useState<InvoiceFormValues | null>(null);
+  const [previewForceIssue, setPreviewForceIssue] = useState(false);
 
   const draftIdFromUrl = useMemo(() => {
     const raw = (searchParams.get("draftId") || invoiceId)?.trim();
@@ -961,10 +965,10 @@ export function InvoiceFormPage() {
     [setSearchParams],
   );
 
-  const onSubmitForPreview = handleSubmit(
-    async (values) => {
+  const runPreviewFlow = async (values: InvoiceFormValues, force: boolean) => {
       const issueGaps = getInvoiceIssueRequirementGaps(values);
-      if (issueGaps.length > 0) {
+      if (issueGaps.length > 0 && !(force && canForceIssue)) {
+        setForceCandidateValues(values);
         setIssueRequirementLines(issueGaps.map((g) => g.message));
         setIssueRequirementsDialogOpen(true);
         const firstPath = issueGaps[0]?.fieldPath;
@@ -991,6 +995,7 @@ export function InvoiceFormPage() {
           },
           { replace: true },
         );
+        setPreviewForceIssue(issueGaps.length > 0);
         setPreviewValues(values);
         setPreviewOpen(true);
       } catch (e) {
@@ -1020,7 +1025,10 @@ export function InvoiceFormPage() {
           });
         }
       }
-    },
+  };
+
+  const onSubmitForPreview = handleSubmit(
+    (values) => runPreviewFlow(values, false),
     (errors) => {
       const lines = formatInvoiceValidationIssues(errors);
       const display =
@@ -1064,9 +1072,12 @@ export function InvoiceFormPage() {
     const draftId = issueDraftId ?? savedDraftId;
     setIssuing(true);
     try {
-      const data = await submitTaxInvoice(previewValues, draftId);
+      const data = await submitTaxInvoice(previewValues, draftId, {
+        forceIssue: previewForceIssue,
+      });
       setPreviewOpen(false);
       setPreviewValues(null);
+      setPreviewForceIssue(false);
       setIssueDraftId(null);
       showToast.success({
         title: "Invoice issued",
@@ -1109,7 +1120,13 @@ export function InvoiceFormPage() {
     } finally {
       setIssuing(false);
     }
-  }, [issueDraftId, previewValues, savedDraftId, setSearchParams]);
+  }, [
+    issueDraftId,
+    previewForceIssue,
+    previewValues,
+    savedDraftId,
+    setSearchParams,
+  ]);
 
   const isIssuedInvoice = useMemo(
     () =>
@@ -1169,6 +1186,7 @@ export function InvoiceFormPage() {
   const closePreview = useCallback(() => {
     setPreviewOpen(false);
     setPreviewValues(null);
+    setPreviewForceIssue(false);
     setIssueDraftId(null);
   }, []);
 
@@ -2697,7 +2715,11 @@ export function InvoiceFormPage() {
               disabled={issuing || !previewValues}
               onClick={() => void onConfirmIssue()}
             >
-              {issuing ? "Issuing…" : "Confirm & issue invoice"}
+              {issuing
+                ? "Issuing…"
+                : previewForceIssue
+                  ? "Confirm & force issue invoice"
+                  : "Confirm & issue invoice"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2714,6 +2736,11 @@ export function InvoiceFormPage() {
         onOpenChange={setIssueRequirementsDialogOpen}
         lines={issueRequirementLines}
         documentLabel="invoice"
+        onForceIssue={
+          canForceIssue && forceCandidateValues
+            ? () => void runPreviewFlow(forceCandidateValues, true)
+            : undefined
+        }
       />
 
       <InvoicePrefixManagerDialog

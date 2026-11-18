@@ -72,6 +72,8 @@ export function buildGenerateReceiptPayload(args: {
   approveByUserId: number;
   approvedDate?: string;
   trxId?: number;
+  /** Issue without company stamp / e-sign; server verifies the force-issue permission. */
+  forceIssue?: boolean;
 }): GenerateReceiptRequestBody {
   const refInvoice =
     args.values.items
@@ -86,7 +88,9 @@ export function buildGenerateReceiptPayload(args: {
       referenceInvoice: idx === arr.length - 1 ? refInvoice : "",
     })),
   };
-  const base = buildTaxInvoiceDraftPayload(normalizedValues, null);
+  const base = buildTaxInvoiceDraftPayload(normalizedValues, null, {
+    forceIssue: args.forceIssue,
+  });
   delete base.draftId;
   return {
     ...base,
