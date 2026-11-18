@@ -182,6 +182,9 @@ export type TaxInvoiceDetail = {
     approvedBySignatureImageUrl?: string | null;
   };
   templateRevision?: string | null;
+  /** Set when issued with the Super "force issue" override (stamp / e-sign missing). */
+  forceIssuedAt?: string | null;
+  forceIssuedBy?: number | null;
   paymentProvider?: string | null;
   payniTransactionId?: string | null;
   payniRedirectUrl?: string | null;
@@ -332,10 +335,17 @@ export async function postTaxInvoicesPageable(
 export async function patchTaxInvoiceStatus(
   id: number,
   status: TaxInvoiceStatusValue,
+  options?: {
+    /** ISSUED without company stamp / e-sign; server verifies the force-issue permission. */
+    forceIssue?: boolean;
+  },
 ): Promise<TaxInvoiceStatusResponse> {
   const res = await lilyBillingClient.patch<
     LilyBillingApiResponse<TaxInvoiceStatusResponse>
-  >(`/tax-invoices/${id}/status`, { status });
+  >(`/tax-invoices/${id}/status`, {
+    status,
+    ...(options?.forceIssue ? { forceIssue: true } : {}),
+  });
   const payload = res.data;
   if (!payload.success || !payload.data) {
     throw new Error(payload.message || "Failed to update status");

@@ -41,6 +41,8 @@ import {
 } from "@/pages/billing/tax-invoice-document-kind";
 import { usePermissionAuthorization } from "@repo/admin-access";
 import { BILLING_PERM } from "@/pages/billing/billing-permission-codes";
+import { InvoiceIssueRequirementsDialog } from "@/pages/billing/InvoiceIssueRequirementsDialog";
+import { getTaxInvoiceDetailIssueGaps } from "@/pages/billing/invoice-issue-requirements";
 import { InvoicePreview, printInvoiceDocument } from "@/features/billing/component/Invoice";
 import { PageHeader } from "@/components/shell/PageHeader";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
@@ -657,8 +659,16 @@ function TaxInvoiceManualPaymentForm({
 export function TaxInvoiceDetailPage() {
   const { invoiceId: invoiceIdParam } = useParams<{ invoiceId: string }>();
   const invoiceId = Number(invoiceIdParam);
-  const { hasPermission } = usePermissionAuthorization();
+  const { hasPermission, hasAssignedPermission } = usePermissionAuthorization();
   const canEditPaid = hasPermission(BILLING_PERM.editPaid);
+  const canForceIssueInvoice = hasAssignedPermission(
+    BILLING_PERM.forceIssueInvoice,
+  );
+  const canForceIssueReceipt = hasAssignedPermission(
+    BILLING_PERM.forceIssueReceipt,
+  );
+  const [issueGapDialogOpen, setIssueGapDialogOpen] = useState(false);
+  const [issueGapLines, setIssueGapLines] = useState<string[]>([]);
 
   const [detail, setDetail] = useState<TaxInvoiceDetail | null>(null);
   const [previewValues, setPreviewValues] =
@@ -815,6 +825,46 @@ export function TaxInvoiceDetailPage() {
   const detailIsReceipt = isReceiptDocumentTitle(
     detail.document?.documentTitleEn,
   );
+  const canForceIssue = detailIsReceipt
+    ? canForceIssueReceipt
+    : canForceIssueInvoice;
+
+  /** Changing to ISSUED needs company stamp + e-sign unless force-issued (Super permission). */
+  const saveStatus = async (
+    nextStatus: TaxInvoiceStatusValue,
+    forceIssue: boolean,
+  ) => {
+    const isIssuing =
+      nextStatus === "ISSUED" &&
+      (detail.status ?? "").trim().toUpperCase() !== "ISSUED";
+    if (isIssuing && !forceIssue) {
+      const gaps = getTaxInvoiceDetailIssueGaps(detail);
+      if (gaps.length > 0) {
+        setIssueGapLines(gaps);
+        setIssueGapDialogOpen(true);
+        return;
+      }
+    }
+    setStatusSaving(true);
+    try {
+      await patchTaxInvoiceStatus(detail.id, nextStatus, { forceIssue });
+      await refreshAfterManual();
+      showToast.success({
+        title: "Status updated",
+        description: forceIssue
+          ? `Invoice is now ${nextStatus} (force issued).`
+          : `Invoice is now ${nextStatus}.`,
+      });
+      setStatusDialogOpen(false);
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not update status",
+        description: axiosErrorMessage(e, "Request failed"),
+      });
+    } finally {
+      setStatusSaving(false);
+    }
+  };
 
   const totalPaidCalculated = transactions.reduce(
     (acc, t) => acc + (Number(t.amount) || 0),
@@ -1298,33 +1348,23 @@ export function TaxInvoiceDetailPage() {
                 statusSaving ||
                 statusDraft === (detail.status ?? "DRAFT").trim().toUpperCase()
               }
-              onClick={() => {
-                void (async () => {
-                  setStatusSaving(true);
-                  try {
-                    await patchTaxInvoiceStatus(detail.id, statusDraft);
-                    await refreshAfterManual();
-                    showToast.success({
-                      title: "Status updated",
-                      description: `Invoice is now ${statusDraft}.`,
-                    });
-                    setStatusDialogOpen(false);
-                  } catch (e: unknown) {
-                    showToast.error({
-                      title: "Could not update status",
-                      description: axiosErrorMessage(e, "Request failed"),
-                    });
-                  } finally {
-                    setStatusSaving(false);
-                  }
-                })();
-              }}
+              onClick={() => void saveStatus(statusDraft, false)}
             >
               {statusSaving ? "Saving…" : "Save status"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <InvoiceIssueRequirementsDialog
+        open={issueGapDialogOpen}
+        onOpenChange={setIssueGapDialogOpen}
+        lines={issueGapLines}
+        documentLabel={detailIsReceipt ? "receipt" : "invoice"}
+        onForceIssue={
+          canForceIssue ? () => void saveStatus("ISSUED", true) : undefined
+        }
+      />
 
       {linkedMemos.length > 0 ? (
         <div className="rounded-xl border p-4">
