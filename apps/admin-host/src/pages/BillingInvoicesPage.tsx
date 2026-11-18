@@ -85,6 +85,9 @@ function statusBadgeClass(status: string | null | undefined) {
   if (s === "RECORDED") {
     return "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200";
   }
+  if (s === "FINISHED_APPROVAL") {
+    return "bg-teal-50 text-teal-700 ring-1 ring-teal-200";
+  }
   if (s === "CANCELLED" || s === "FAILED" || s === "REFUNDED") {
     return "bg-rose-50 text-rose-700 ring-1 ring-rose-200";
   }

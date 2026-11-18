@@ -197,6 +197,8 @@ export const TAX_INVOICE_STATUS_OPTIONS = [
   "DRAFT",
   "PENDING",
   "RECORDED",
+  "REQUIRED_APPROVAL",
+  "FINISHED_APPROVAL",
   "ISSUED",
   "PAYMENT_PENDING",
   "PAID",
@@ -213,6 +215,8 @@ export const TAX_INVOICE_STATUS_DESCRIPTIONS: Record<TaxInvoiceStatusValue, stri
   PENDING: "Waiting to be issued or internal billing workflow.",
   RECORDED:
     "Recorded for accounting & revenue; not yet issued to customer.",
+  REQUIRED_APPROVAL: "Waiting for internal approval before it can be issued.",
+  FINISHED_APPROVAL: "Internal approval completed; ready to issue.",
   PAYMENT_PENDING:
     "Customer submitted bank-transfer proof; awaiting admin approval.",
   ISSUED: "Invoice issued to the customer; payment may still be outstanding.",

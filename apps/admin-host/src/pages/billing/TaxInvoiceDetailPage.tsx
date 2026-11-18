@@ -82,6 +82,9 @@ function statusBadgeClass(status: string | null | undefined) {
   if (s === "RECORDED") {
     return "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200";
   }
+  if (s === "FINISHED_APPROVAL") {
+    return "bg-teal-50 text-teal-800 ring-1 ring-teal-200";
+  }
   if (s === "CANCELLED" || s === "FAILED" || s === "REFUNDED") {
     return "bg-rose-50 text-rose-800 ring-1 ring-rose-200";
   }
@@ -914,6 +917,19 @@ export function TaxInvoiceDetailPage() {
               >
                 <CheckCircle2 className="size-4" />
                 Change status to PAID
+              </Button>
+            ) : null}
+            {(detail.status ?? "").trim().toUpperCase() ===
+            "REQUIRED_APPROVAL" ? (
+              <Button
+                type="button"
+                variant="default"
+                disabled={statusSaving}
+                className="shrink-0 gap-2 bg-teal-600 text-white hover:bg-teal-700"
+                onClick={() => void saveStatus("FINISHED_APPROVAL", false)}
+              >
+                <CheckCircle2 className="size-4" />
+                {statusSaving ? "Saving…" : "Finish approval"}
               </Button>
             ) : null}
             {!isInvoiceFullyPaidNotMarked &&
