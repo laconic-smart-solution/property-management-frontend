@@ -646,7 +646,7 @@ export function CustomerBookingFormDialog({
       accountantDate: formatToDmyDate(new Date()),
       approvedByDate: formatToDmyDate(new Date()),
     },
-    templateRevision: "",
+    templateRevision: "22-12-17",
   }));
 
   // Sync initialUnit day pass & fetch organization seller overrides

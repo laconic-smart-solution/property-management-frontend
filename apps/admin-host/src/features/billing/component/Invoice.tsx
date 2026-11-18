@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { InvoiceFormValues } from "@/pages/billing/invoice-form.schema";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { LilyAuthenticatedFileImage } from "@/pages/billing/LilyAuthenticatedFileImage";
-import { isReceiptDocumentTitle } from "@/pages/billing/tax-invoice-document-kind";
+import {
+  isReceiptDocumentTitle,
+  toPrintedCopyDocumentTitle,
+} from "@/pages/billing/tax-invoice-document-kind";
+import { resolveInvoiceTemplateRevision } from "@/pages/billing/invoice-template-revision";
 import {
   computeItemsSubtotal,
   computeTaxInvoiceDiscountAppliedThb,
@@ -223,6 +227,27 @@ export function printInvoiceDocument(
 
   const title = documentTitle?.trim() || "Invoice";
 
+  const sheetsHost = document.createElement("div");
+  sheetsHost.innerHTML = previewEl.outerHTML;
+  const originalSheet = sheetsHost.firstElementChild as HTMLElement | null;
+  if (originalSheet) originalSheet.removeAttribute("id");
+  const originalHtml = originalSheet?.outerHTML ?? previewEl.outerHTML;
+
+  function printCopySheetHtml(): string {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = originalHtml;
+    const sheet = wrap.firstElementChild as HTMLElement | null;
+    if (!sheet) return "";
+    sheet.removeAttribute("id");
+    const th = sheet.querySelector('[data-invoice-title="th"]');
+    const en = sheet.querySelector('[data-invoice-title="en"]');
+    if (th) th.textContent = toPrintedCopyDocumentTitle(th.textContent ?? "");
+    if (en) en.textContent = toPrintedCopyDocumentTitle(en.textContent ?? "");
+    return sheet.outerHTML;
+  }
+
+  const printSheetsHtml = `${originalHtml}${printCopySheetHtml()}${printCopySheetHtml()}`;
+
   frameDoc.open();
   frameDoc.write(`
     <!DOCTYPE html>
@@ -271,7 +296,13 @@ export function printInvoiceDocument(
             box-sizing: border-box !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
+            page-break-after: always !important;
+            break-after: page !important;
             overflow: hidden !important;
+          }
+          .invoice-paper-sheet:last-child {
+            page-break-after: auto !important;
+            break-after: auto !important;
           }
           .invoice-baht-cell {
             position: relative !important;
@@ -279,7 +310,8 @@ export function printInvoiceDocument(
           .invoice-template-rev {
             position: absolute !important;
             right: 6px !important;
-            bottom: 4px !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
             font-size: 10px !important;
             font-weight: 400 !important;
             letter-spacing: 0 !important;
@@ -432,7 +464,7 @@ export function printInvoiceDocument(
         </style>
       </head>
       <body>
-        ${previewEl.outerHTML}
+        ${printSheetsHtml}
         <script>
           window.onload = function() {
             setTimeout(function() {
@@ -497,7 +529,7 @@ export function InvoicePreview({
     signatures,
     templateRevision,
   } = data;
-  const templateRevisionText = templateRevision?.trim() || "22-12-17";
+  const templateRevisionText = resolveInvoiceTemplateRevision(templateRevision);
   const lines = items ?? [];
   const discountEnabled =
     data.discountEnabled === "yes"
@@ -519,15 +551,6 @@ export function InvoicePreview({
   const totalsRowSpan =
     1 + (showDiscountRow ? 1 : 0) + (showVatRow ? 1 : 0) + 1;
   const isReceiptDoc = isReceiptDocumentTitle(doc.documentTitleEn);
-  const singleReferenceInvoice = useMemo(() => {
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const ref = lines[i]?.referenceInvoice?.trim();
-      if (ref && ref !== doc.taxInvoiceNumber) {
-        return ref;
-      }
-    }
-    return "";
-  }, [lines, doc.taxInvoiceNumber]);
   const docTitleEn =
     doc.documentTitleEn?.trim() || (isReceiptDoc ? "TAX INVOICE & RECEIPT" : "ORIGINAL INVOICE");
   const docTitleTh = doc.documentTitleTh?.trim();
@@ -683,7 +706,10 @@ export function InvoicePreview({
               }
             }}
           >
-            <p className="font-bold text-[13px] text-black leading-tight">
+            <p
+              data-invoice-title="th"
+              className="font-bold text-[13px] text-black leading-tight"
+            >
               {docTitleTh}
             </p>
           </div>
@@ -705,6 +731,7 @@ export function InvoicePreview({
             {customer.name}
           </span>
           <p
+            data-invoice-title="en"
             className={previewHotspotClass(
               interactive,
               "col-span-2 text-right font-bold uppercase text-[13px] text-black leading-tight",
@@ -888,11 +915,9 @@ export function InvoicePreview({
                         </p>
                       ) : null}
                     </div>
-                    {lineIndex === lines.length - 1 &&
-                    singleReferenceInvoice &&
-                    isReceiptDoc ? (
+                    {row.referenceInvoice?.trim() ? (
                       <p className="mt-auto pt-2 mb-2 sm:mb-2.5 text-[10px] text-gray-600 font-medium">
-                        Reference Invoice: {singleReferenceInvoice}
+                        Reference Invoice: {row.referenceInvoice.trim()}
                       </p>
                     ) : null}
                   </div>
@@ -1294,11 +1319,6 @@ export function InvoicePreview({
                       </div>
                     </div>
                   </div>
-                  {templateRevisionText ? (
-                    <span className="invoice-template-rev pointer-events-none absolute right-1.5 bottom-1 text-[10px] leading-none text-black">
-                      {templateRevisionText}
-                    </span>
-                  ) : null}
                 </td>
               </tr>
             ) : null}
@@ -1308,11 +1328,9 @@ export function InvoicePreview({
                 className="invoice-bottom-center-label relative border-x border-b border-black py-0 text-center text-[9px] uppercase leading-none text-black select-none"
               >
                 {isReceiptDoc ? "TAX INVOICE / RECEIPT" : "INVOICE"}
-                {!showSignatureRow && templateRevisionText ? (
-                  <span className="invoice-template-rev pointer-events-none absolute right-1.5 bottom-0.5 text-[10px] font-normal normal-case tracking-normal text-black">
-                    {templateRevisionText}
-                  </span>
-                ) : null}
+                <span className="invoice-template-rev pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-normal normal-case tracking-normal text-black">
+                  {templateRevisionText}
+                </span>
               </td>
             </tr>
           </tbody>

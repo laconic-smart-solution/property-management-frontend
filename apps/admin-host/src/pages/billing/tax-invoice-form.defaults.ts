@@ -6,6 +6,7 @@ import {
   type TaxInvoiceDocumentKind,
   taxInvoiceTitlesForKind,
 } from "./tax-invoice-document-kind";
+import { DEFAULT_INVOICE_TEMPLATE_REVISION } from "./invoice-template-revision";
 
 export function getTaxInvoiceFormDefaults(overrides?: {
   linkedBookingReference?: string | null;
@@ -108,6 +109,6 @@ export function getTaxInvoiceFormDefaults(overrides?: {
       approvedByDate: documentDate,
       approvedBySignatureImageUrl: "",
     },
-    templateRevision: "22-12-17",
+    templateRevision: DEFAULT_INVOICE_TEMPLATE_REVISION,
   };
 }

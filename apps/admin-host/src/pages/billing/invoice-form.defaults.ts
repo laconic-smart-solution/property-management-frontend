@@ -6,6 +6,7 @@ import {
   TAX_INVOICE_ONLY_TITLE_EN,
   TAX_INVOICE_ONLY_TITLE_TH,
 } from "./tax-invoice-document-kind";
+import { DEFAULT_INVOICE_TEMPLATE_REVISION } from "./invoice-template-revision";
 
 export function getInvoiceFormDefaults(overrides?: {
   linkedBookingReference?: string | null;
@@ -104,6 +105,6 @@ export function getInvoiceFormDefaults(overrides?: {
       approvedByDate: documentDate,
       approvedBySignatureImageUrl: "",
     },
-    templateRevision: "22-12-17",
+    templateRevision: DEFAULT_INVOICE_TEMPLATE_REVISION,
   };
 }
