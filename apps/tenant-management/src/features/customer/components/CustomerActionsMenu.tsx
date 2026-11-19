@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Trash2,
   UserCog,
+  UserRound,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { TnntCustomerDto } from "@tenant-management/shared/types/tnnt-api.types";
@@ -38,6 +39,16 @@ export function CustomerActionsMenu({
 }: Props) {
   const detailPath =
     customer.id != null ? `/tenants/${String(customer.id)}` : null;
+  const profileUserId =
+    customer.userId != null && customer.userId > 0
+      ? customer.userId
+      : customer.userAccountId != null && customer.userAccountId > 0
+        ? customer.userAccountId
+        : customer.id;
+  const profilePath =
+    profileUserId != null && profileUserId > 0
+      ? `/profile/${profileUserId}`
+      : null;
 
   return (
     <DropdownMenu>
@@ -62,6 +73,14 @@ export function CustomerActionsMenu({
         ) : null}
         <RequirePermission code="tenants.customer.update">
           {detailPath ? <DropdownMenuSeparator /> : null}
+          {profilePath ? (
+            <DropdownMenuItem asChild>
+              <Link to={profilePath}>
+                <UserRound className="size-4" />
+                Manage profile
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem onClick={() => onRequestCredentials(customer)}>
             <Mail className="size-4" />
             Change email &amp; username

@@ -10,7 +10,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui";
-import { FileText, Loader2, Mail, Pencil, Plus, Receipt, ShieldCheck, Trash2, UserCog } from "lucide-react";
+import { FileText, Loader2, Mail, Pencil, Plus, Receipt, ShieldCheck, Trash2, UserCog, UserRound } from "lucide-react";
 import { type MouseEvent, type ReactNode, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import {
@@ -690,6 +690,17 @@ export function CustomerDetailPage() {
               >
                 <ShieldCheck className="size-4" />
                 Mark OTP verified
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="border-primary/50 text-primary hover:bg-primary/10 hover:text-primary"
+                asChild
+              >
+                <Link to={`/profile/${lilyUserIdForActions}`}>
+                  <UserRound className="size-4" />
+                  Manage profile
+                </Link>
               </Button>
               <Button
                 type="button"

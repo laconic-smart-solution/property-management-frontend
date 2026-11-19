@@ -22,6 +22,7 @@ export type TaxInvoicePrefillSellerPayload = {
   email?: string;
   taxId?: string;
   stampImageUrl?: string;
+  signatureImageUrl?: string;
   signatoryTitle?: string;
   signatoryName?: string;
   signatoryNameEn?: string;
@@ -75,6 +76,7 @@ export type TaxInvoicePrefillPayload = {
   discount?: number | string;
   discountKind?: "fixed" | "percent";
   discountPercentage?: number | string;
+  discountEnabled?: boolean | null;
   vatEnabled?: boolean | null;
   vatPercent?: number | string;
   subtotal?: number | string;
@@ -293,6 +295,8 @@ export function mergeTaxInvoicePrefill<
       taxId: mergeNonEmpty(s.taxId, base.seller.taxId),
       stampImageUrl: mergeImageUrl(s.stampImageUrl, base.seller.stampImageUrl),
       stampFile: base.seller.stampFile ?? null,
+      signatureImageUrl: mergeImageUrl(s.signatureImageUrl, base.seller.signatureImageUrl),
+      signatureFile: base.seller.signatureFile ?? null,
       signatoryTitle: mergeNonEmpty(s.signatoryTitle, base.seller.signatoryTitle),
       signatoryName: mergeNonEmpty(s.signatoryName, base.seller.signatoryName),
       signatoryNameEn: mergeNonEmpty(s.signatoryNameEn, base.seller.signatoryNameEn),
@@ -330,6 +334,14 @@ export function mergeTaxInvoicePrefill<
       p.discountPercentage != null
         ? num(p.discountPercentage, base.discountPercentage)
         : base.discountPercentage,
+    discountEnabled:
+      p.discountEnabled != null
+        ? p.discountEnabled
+          ? "yes"
+          : "no"
+        : p.discount != null && num(p.discount, 0) > 0
+          ? "yes"
+          : base.discountEnabled,
     vatEnabled:
       p.vatEnabled != null
         ? p.vatEnabled

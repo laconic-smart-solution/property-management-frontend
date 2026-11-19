@@ -59,8 +59,13 @@ export function OrganizationCreatePage() {
   const [formContactPhone, setFormContactPhone] = useState("");
   const [formContactEmail, setFormContactEmail] = useState("");
   const [formLogoUrl, setFormLogoUrl] = useState("");
+  const [formStampImageUrl, setFormStampImageUrl] = useState("");
+  const [formSignatoryName, setFormSignatoryName] = useState("");
+  const [formSignatoryNameEn, setFormSignatoryNameEn] = useState("");
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingStamp, setUploadingStamp] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const stampInputRef = useRef<HTMLInputElement>(null);
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [modules, setModules] = useState<RbacModuleDto[]>([]);
@@ -173,6 +178,9 @@ export function OrganizationCreatePage() {
         contactPhone: formContactPhone.trim() || null,
         contactEmail: formContactEmail.trim() || null,
         logoUrl: formLogoUrl.trim() || null,
+        stampImageUrl: formStampImageUrl.trim() || null,
+        signatoryName: formSignatoryName.trim() || null,
+        signatoryNameEn: formSignatoryNameEn.trim() || null,
         moduleIds: selectedModuleIds,
       });
 
@@ -488,6 +496,124 @@ export function OrganizationCreatePage() {
                       )}
                     </div>
                   )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Company stamp</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Default stamp on invoices and receipts.
+                  </p>
+                  <input
+                    ref={stampInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={saving || uploadingStamp}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingStamp(true);
+                      try {
+                        const url = await uploadLilyImageFile(file, "organization/stamp");
+                        setFormStampImageUrl(url);
+                        showToast.success({ title: "Company stamp uploaded" });
+                      } catch (err) {
+                        showToast.error({
+                          title: "Failed to upload stamp",
+                          description: err instanceof Error ? err.message : undefined,
+                        });
+                      } finally {
+                        setUploadingStamp(false);
+                        if (stampInputRef.current) stampInputRef.current.value = "";
+                      }
+                    }}
+                  />
+                  {formStampImageUrl ? (
+                    <div className="flex items-center gap-4 rounded-xl border border-border bg-card p-4">
+                      <div className="relative flex h-20 w-32 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-white p-2">
+                        <LilyAuthenticatedFileImage
+                          source={formStampImageUrl}
+                          alt="Organization stamp"
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={saving || uploadingStamp}
+                          onClick={() => stampInputRef.current?.click()}
+                        >
+                          <Upload className="mr-1.5 size-3.5" />
+                          Change stamp
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={saving || uploadingStamp}
+                          className="text-destructive hover:bg-destructive/10"
+                          onClick={() => setFormStampImageUrl("")}
+                        >
+                          <Trash2 className="mr-1.5 size-3.5" />
+                          Remove
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => !uploadingStamp && !saving && stampInputRef.current?.click()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          stampInputRef.current?.click();
+                        }
+                      }}
+                      className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted/20 p-6 text-center transition-colors hover:border-primary/50 hover:bg-muted/40"
+                    >
+                      {uploadingStamp ? (
+                        <>
+                          <Loader2 className="size-8 animate-spin text-primary" />
+                          <p className="text-sm font-medium text-foreground">Uploading stamp…</p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                            <ImageIcon className="size-5" />
+                          </div>
+                          <p className="text-sm font-medium text-foreground">
+                            Click to upload organization stamp
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="org-create-signatory-th">In the name of (Thai)</Label>
+                  <Input
+                    id="org-create-signatory-th"
+                    value={formSignatoryName}
+                    onChange={(e) => setFormSignatoryName(e.target.value)}
+                    placeholder="ในนามของบริษัท ซีนิคฮับ จำกัด"
+                    className="h-11"
+                    disabled={saving}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-create-signatory-en">In the name of (English)</Label>
+                  <Input
+                    id="org-create-signatory-en"
+                    value={formSignatoryNameEn}
+                    onChange={(e) => setFormSignatoryNameEn(e.target.value)}
+                    placeholder="In the name of Zenichub Co., Ltd"
+                    className="h-11"
+                    disabled={saving}
+                  />
                 </div>
               </StepperContent>
 

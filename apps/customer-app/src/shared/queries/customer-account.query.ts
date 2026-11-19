@@ -17,6 +17,25 @@ export const useMyProfile = (options: { enabled?: boolean } = {}) => {
   });
 };
 
+export const useUpdateESignImage = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (eSignImageUrl: string) =>
+      customerAccountService.updateESignImage(eSignImageUrl),
+    onSuccess: (profile: MeProfile) => {
+      qc.setQueryData(customerKeys.account.profile(), profile);
+      showToast.success({ title: "E-sign image saved" });
+    },
+    onError: (error: unknown) => {
+      showToast.error({
+        title: "Could not save e-sign image",
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      });
+    },
+  });
+};
+
 export const useChangeCredentials = () => {
   const qc = useQueryClient();
   return useMutation({

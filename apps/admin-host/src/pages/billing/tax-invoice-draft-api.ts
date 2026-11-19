@@ -7,6 +7,7 @@ import {
   computeItemsSubtotal,
   computeTaxInvoiceDiscountAppliedThb,
 } from "./tax-invoice-form.totals";
+import { isReceiptDocumentTitle } from "./tax-invoice-document-kind";
 
 export type TaxInvoiceDraftApiEnvelope<T> = {
   success: boolean;
@@ -19,33 +20,57 @@ export type TaxInvoiceDraftSaveResponse = {
   id: number;
 };
 
+export type TaxInvoiceIssueOptions = {
+  /** Issue without company stamp / e-sign; server verifies the force-issue permission. */
+  forceIssue?: boolean;
+};
+
 export function buildTaxInvoiceDraftPayload(
   values: TaxInvoiceFormValues | InvoiceFormValues,
   draftId: number | null,
+  options?: TaxInvoiceIssueOptions,
 ): Record<string, unknown> {
   const seller = {
     ...values.seller,
     // File uploads are handled on selection in the UI, before save/submit.
     logoFile: undefined,
     stampFile: undefined,
+    signatureFile: undefined,
   };
   const subtotal = computeItemsSubtotal(values.items);
+  const discountEnabledChoice =
+    values.discountEnabled === "yes" ? "yes" : "no";
   const discountAppliedThb = computeTaxInvoiceDiscountAppliedThb(subtotal, {
     discount: values.discount,
     discountKind: values.discountKind,
     discountPercentage: values.discountPercentage,
+    discountEnabled: discountEnabledChoice,
   });
   const {
     discountKind: _omitDiscountKind,
     discountPercentage: _omitDiscountPct,
+    discountEnabled: _omitDiscountEnabled,
     vatEnabled: vatEnabledChoice,
+    items,
     ...rest
   } = values;
+  let itemsToUse = items;
+  if (isReceiptDocumentTitle(values.document?.documentTitleEn)) {
+    const singleRef =
+      items.slice().reverse().find((it) => it.referenceInvoice?.trim())?.referenceInvoice?.trim() || "";
+    itemsToUse = items.map((it, idx, arr) => ({
+      ...it,
+      referenceInvoice: idx === arr.length - 1 ? singleRef : "",
+    }));
+  }
   return {
     ...rest,
+    items: itemsToUse,
     seller,
     discount: discountAppliedThb,
+    discountEnabled: discountEnabledChoice === "yes",
     vatEnabled: vatEnabledChoice === "yes",
+    ...(options?.forceIssue ? { forceIssue: true } : {}),
     ...(draftId != null && draftId > 0 ? { draftId } : {}),
   };
 }
@@ -103,14 +128,15 @@ export async function saveTaxInvoiceDraft(
 
 /** Final submit: validates on Lily, sets status ISSUED. Same JSON shape as draft save (include `draftId` when updating). */
 export async function submitTaxInvoice(
-  values: TaxInvoiceFormValues,
+  values: TaxInvoiceFormValues | InvoiceFormValues,
   draftId: number | null,
+  options?: TaxInvoiceIssueOptions,
 ): Promise<TaxInvoiceDraftSaveResponse> {
   try {
     const { data: envelope } =
       await lilyBillingClient.post<TaxInvoiceDraftApiEnvelope<TaxInvoiceDraftSaveResponse>>(
         "/tax-invoices/submit",
-        buildTaxInvoiceDraftPayload(values, draftId),
+        buildTaxInvoiceDraftPayload(values, draftId, options),
       );
     if (!envelope.success || envelope.data?.id == null) {
       throw new Error(envelope.message || "Submit response invalid");

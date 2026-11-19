@@ -50,12 +50,15 @@ import { AdditionalFormTemplateEditorPage } from "@/pages/AdditionalFormTemplate
 import { AdditionalFormTemplatesPage } from "@/pages/AdditionalFormTemplatesPage";
 import { DocumentsPage } from "@/pages/DocumentsPage";
 import { HomePage } from "@/pages/HomePage";
+import { AdminUserProfilePage } from "@/pages/profile/AdminUserProfilePage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { OrganizationsLayout } from "@/pages/organizations/OrganizationsLayout";
 import { OrganizationsListPage } from "@/pages/organizations/OrganizationsListPage";
 import { OrganizationCreatePage } from "@/pages/organizations/OrganizationCreatePage";
 import { OrganizationDetailPage } from "@/pages/organizations/OrganizationDetailPage";
+import { OrganizationSettingsPage } from "@/pages/organization-settings/OrganizationSettingsPage";
+import { OrganizationSettingsEditPage } from "@/pages/organization-settings/OrganizationSettingsEditPage";
 import { ModuleId } from "./module-ids";
 import { RequireAdminSession } from "@/auth/RequireAdminSession";
 
@@ -238,6 +241,10 @@ export function createAdminRouteObjects(
   const children: RouteObject[] = [
     { index: true, element: <Navigate to="/home" replace /> },
     { path: "home", element: <HomePage /> },
+    { path: "profile", element: <AdminUserProfilePage /> },
+    { path: "profile/:userId", element: <AdminUserProfilePage /> },
+    { path: "organization-settings", element: <OrganizationSettingsPage /> },
+    { path: "organization-settings/edit", element: <OrganizationSettingsEditPage /> },
   ];
 
   for (const def of PLACEHOLDER_ROUTES) {

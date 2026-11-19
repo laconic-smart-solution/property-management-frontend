@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isReceiptDocumentTitle } from "./tax-invoice-document-kind";
+import { resolveInvoiceTemplateRevision } from "./invoice-template-revision";
 
 const thaiTaxIdRequired = z
   .string()
@@ -40,6 +41,8 @@ const sellerSchema = z.object({
   taxId: thaiTaxIdRequired,
   stampImageUrl: z.string().optional(),
   stampFile: z.instanceof(File).nullable().optional(),
+  signatureImageUrl: z.string().optional(),
+  signatureFile: z.instanceof(File).nullable().optional(),
   signatoryTitle: z.string().optional(),
   signatoryName: z.string().min(1, "Signatory (TH) is required"),
   signatoryNameEn: z.string().optional(),
@@ -87,7 +90,9 @@ const signaturesSchema = z.object({
   /** Empty when document is invoice-only (no “Received by” on combined invoice & receipt). */
   receivedByDate: z.union([z.literal(""), dmy]).optional(),
   accountantDate: dmy,
+  accountantSignatureImageUrl: z.string().optional(),
   approvedByDate: dmy,
+  approvedBySignatureImageUrl: z.string().optional(),
 });
 
 const maintenanceBreakdownSchema = z.object({
@@ -128,6 +133,8 @@ const taxInvoiceFormBaseSchema = z.object({
   discountKind: z.enum(["fixed", "percent"]),
   /** Used when {@link discountKind} is {@code percent} (0–100). */
   discountPercentage: z.coerce.number().min(0).max(100),
+  /** When `no`, discount inputs are hidden and the discount line is omitted from documents. */
+  discountEnabled: z.enum(["yes", "no"]),
   /** When `no`, VAT % is hidden and the VAT line is omitted from documents. */
   vatEnabled: z.enum(["yes", "no"]),
   vatPercent: z.coerce.number().min(0).max(100),
@@ -140,7 +147,10 @@ const taxInvoiceFormBaseSchema = z.object({
   maintenanceBreakdown: maintenanceBreakdownSchema.optional(),
   remarks: remarksSchema,
   signatures: signaturesSchema,
-  templateRevision: z.string().optional(),
+  templateRevision: z
+    .string()
+    .optional()
+    .transform((v) => resolveInvoiceTemplateRevision(v)),
 });
 
 export const taxInvoiceFormSchema = taxInvoiceFormBaseSchema.superRefine((data, ctx) => {
@@ -172,15 +182,14 @@ export const taxInvoiceFormSchema = taxInvoiceFormBaseSchema.superRefine((data, 
       message: "Received by date is required for invoice & receipt",
     });
   }
-  data.items.forEach((item, index) => {
-    if (!item.referenceInvoice?.trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["items", index, "referenceInvoice"],
-        message: "Reference invoice is required for receipts",
-      });
-    }
-  });
+  const hasRefInvoice = data.items.some((item) => item.referenceInvoice?.trim());
+  if (!hasRefInvoice) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["items", Math.max(0, data.items.length - 1), "referenceInvoice"],
+      message: "Reference invoice is required for receipts",
+    });
+  }
 });
 
 export type TaxInvoiceFormValues = z.infer<typeof taxInvoiceFormSchema>;

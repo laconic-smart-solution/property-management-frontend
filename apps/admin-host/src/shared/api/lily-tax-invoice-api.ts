@@ -85,10 +85,16 @@ export type TaxInvoiceStatusResponse = {
 
 export type TaxInvoiceSummary = {
   totalInvoices: number;
+  totalAmount?: number | string | null;
   pending: number;
+  issued?: number;
+  issuedAmount?: number | string | null;
   paid: number;
+  paidAmount?: number | string | null;
   dueSoon: number;
+  dueSoonAmount?: number | string | null;
   overdue: number;
+  overdueAmount?: number | string | null;
   recurringCount: number;
   revenue: number | string | null;
 };
@@ -118,6 +124,7 @@ export type TaxInvoiceDetail = {
     email?: string | null;
     taxId?: string | null;
     stampImageUrl?: string | null;
+    signatureImageUrl?: string | null;
     signatoryName?: string | null;
     signatoryNameEn?: string | null;
   };
@@ -151,6 +158,7 @@ export type TaxInvoiceDetail = {
     amount?: number | string | null;
   }>;
   discount: number | string | null;
+  discountEnabled?: boolean | null;
   vatEnabled?: boolean | null;
   vatPercent: number | string | null;
   subtotal: number | string | null;
@@ -169,9 +177,14 @@ export type TaxInvoiceDetail = {
     customerDate?: string | null;
     receivedByDate?: string | null;
     accountantDate?: string | null;
+    accountantSignatureImageUrl?: string | null;
     approvedByDate?: string | null;
+    approvedBySignatureImageUrl?: string | null;
   };
   templateRevision?: string | null;
+  /** Set when issued with the Super "force issue" override (stamp / e-sign missing). */
+  forceIssuedAt?: string | null;
+  forceIssuedBy?: number | null;
   paymentProvider?: string | null;
   payniTransactionId?: string | null;
   payniRedirectUrl?: string | null;
@@ -184,10 +197,11 @@ export const TAX_INVOICE_STATUS_OPTIONS = [
   "DRAFT",
   "PENDING",
   "RECORDED",
+  "REQUIRED_APPROVAL",
+  "FINISHED_APPROVAL",
   "ISSUED",
   "PAYMENT_PENDING",
   "PAID",
-  "OVERDUE",
   "CANCELLED",
   "REFUNDED",
   "FAILED",
@@ -201,11 +215,12 @@ export const TAX_INVOICE_STATUS_DESCRIPTIONS: Record<TaxInvoiceStatusValue, stri
   PENDING: "Waiting to be issued or internal billing workflow.",
   RECORDED:
     "Recorded for accounting & revenue; not yet issued to customer.",
+  REQUIRED_APPROVAL: "Waiting for internal approval before it can be issued.",
+  FINISHED_APPROVAL: "Internal approval completed; ready to issue.",
   PAYMENT_PENDING:
     "Customer submitted bank-transfer proof; awaiting admin approval.",
   ISSUED: "Invoice issued to the customer; payment may still be outstanding.",
   PAID: "Payment received; paid date is recorded when applicable.",
-  OVERDUE: "Past the due date without full payment.",
   CANCELLED: "Invoice voided and no longer valid.",
   REFUNDED: "Payment returned to the customer.",
   FAILED: "Issue or payment attempt did not complete successfully.",
@@ -324,10 +339,17 @@ export async function postTaxInvoicesPageable(
 export async function patchTaxInvoiceStatus(
   id: number,
   status: TaxInvoiceStatusValue,
+  options?: {
+    /** ISSUED without company stamp / e-sign; server verifies the force-issue permission. */
+    forceIssue?: boolean;
+  },
 ): Promise<TaxInvoiceStatusResponse> {
   const res = await lilyBillingClient.patch<
     LilyBillingApiResponse<TaxInvoiceStatusResponse>
-  >(`/tax-invoices/${id}/status`, { status });
+  >(`/tax-invoices/${id}/status`, {
+    status,
+    ...(options?.forceIssue ? { forceIssue: true } : {}),
+  });
   const payload = res.data;
   if (!payload.success || !payload.data) {
     throw new Error(payload.message || "Failed to update status");
@@ -440,6 +462,8 @@ export type InvcTrxDto = {
   notes?: string | null;
   status: string;
   createdAt: string;
+  receiptId?: number | null;
+  receiptNumber?: string | null;
 };
 
 export type TaxInvoicePaymentResponse = {
@@ -484,4 +508,21 @@ export async function getTaxInvoiceTransactions(id: number): Promise<InvcTrxDto[
     throw new Error(payload.message || "Failed to load transactions");
   }
   return payload.data;
+}
+
+/**
+ * `GET /api/v1/billing/tax-invoices/next-number` — dynamic sequence number (e.g. IV202610-0024).
+ */
+export async function getNextInvoiceNumber(date?: string): Promise<string> {
+  const res = await lilyBillingClient.get<
+    LilyBillingApiResponse<string | { taxInvoiceNumber?: string }>
+  >(`/tax-invoices/next-number`, { params: date ? { date } : undefined });
+  const payload = res.data;
+  if (!payload.success || !payload.data) {
+    throw new Error(payload.message || "Failed to get next invoice number");
+  }
+  if (typeof payload.data === "object" && payload.data !== null && "taxInvoiceNumber" in payload.data) {
+    return String(payload.data.taxInvoiceNumber ?? "");
+  }
+  return typeof payload.data === "string" ? payload.data : String(payload.data);
 }

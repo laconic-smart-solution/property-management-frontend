@@ -204,12 +204,16 @@ export function TaxInvoiceInteractiveEditor({
 
   const editorContainerRef = useRef<HTMLDivElement>(null);
 
+  const discountEnabledChoice: "yes" | "no" =
+    value.discountEnabled === "no" ? "no" : "yes";
+
   // Recalculate totals dynamically
   const currentTotals = computeTaxInvoiceTotals({
     items: value.items,
     discountKind: value.discountKind,
     discount: value.discount,
     discountPercentage: value.discountPercentage,
+    discountEnabled: discountEnabledChoice,
     vatEnabled: value.vatEnabled,
     vatPercent: value.vatPercent,
   });
@@ -263,6 +267,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount: value.discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -297,6 +302,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount: value.discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -321,6 +327,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount: value.discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -335,12 +342,33 @@ export function TaxInvoiceInteractiveEditor({
     });
   };
 
+  const updateDiscountEnabled = (discountEnabled: "yes" | "no") => {
+    const totals = computeTaxInvoiceTotals({
+      items: value.items,
+      discountKind: value.discountKind,
+      discount: value.discount,
+      discountPercentage: value.discountPercentage,
+      discountEnabled,
+      vatEnabled: value.vatEnabled,
+      vatPercent: value.vatPercent,
+    });
+    onChange({
+      ...value,
+      discountEnabled,
+      subtotal: totals.subtotal,
+      beforeVat: totals.beforeVat,
+      vatAmount: totals.vatAmount,
+      grandTotal: totals.grandTotal,
+    });
+  };
+
   const updateDiscountKind = (discountKind: DiscountKind) => {
     const totals = computeTaxInvoiceTotals({
       items: value.items,
       discountKind,
       discount: value.discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -360,6 +388,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -379,6 +408,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount: value.discount,
       discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -398,6 +428,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount: value.discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled,
       vatPercent: value.vatPercent,
     });
@@ -417,6 +448,7 @@ export function TaxInvoiceInteractiveEditor({
       discountKind: value.discountKind,
       discount: value.discount,
       discountPercentage: value.discountPercentage,
+      discountEnabled: discountEnabledChoice,
       vatEnabled: value.vatEnabled,
       vatPercent,
     });
@@ -505,6 +537,7 @@ export function TaxInvoiceInteractiveEditor({
   ]
     .filter(Boolean)
     .join(" | ");
+
 
   return (
     <div className={cn("space-y-4", className)} ref={editorContainerRef}>
@@ -609,6 +642,34 @@ export function TaxInvoiceInteractiveEditor({
                       )}
                     </div>
                   </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Authorized signature (e-sign)</Label>
+                    <div className="relative rounded-xl border border-dashed border-border p-4 flex flex-col items-center justify-center bg-muted/10 min-h-[85px] transition-all hover:bg-muted/20">
+                      {value.seller.signatureImageUrl?.trim() ? (
+                        <div className="relative group flex items-center justify-center">
+                          <img
+                            src={value.seller.signatureImageUrl.trim()}
+                            alt="Authorized signature"
+                            className="max-h-16 max-w-[160px] object-contain"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => updateSeller({ signatureImageUrl: "" })}
+                            className="absolute -top-2 -right-2 p-1 rounded-full bg-background border border-border shadow-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                            title="Remove e-sign"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center gap-1 text-center">
+                          <PenLine className="size-5 text-muted-foreground/60" />
+                          <span className="text-xs text-muted-foreground">Uses the signer&apos;s profile e-sign</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 {/* REGISTRATION SECTION */}
@@ -679,7 +740,7 @@ export function TaxInvoiceInteractiveEditor({
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Signatory Name (Thai)</Label>
+                      <Label className="text-xs font-semibold">In the name of (Thai)</Label>
                       <Input
                         value={value.seller.signatoryName || ""}
                         onChange={(e) => updateSeller({ signatoryName: e.target.value })}
@@ -1010,20 +1071,43 @@ export function TaxInvoiceInteractiveEditor({
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Discount Type</Label>
+                      <Label className="text-xs font-semibold">Apply Discount</Label>
                       <select
-                        value={value.discountKind}
-                        onChange={(e) => updateDiscountKind(e.target.value as DiscountKind)}
+                        value={discountEnabledChoice}
+                        onChange={(e) =>
+                          updateDiscountEnabled(e.target.value as "yes" | "no")
+                        }
                         className="w-full h-9 px-2.5 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
                       >
-                        <option value="fixed">Fixed amount (THB)</option>
-                        <option value="percent">Percentage (%)</option>
+                        <option value="yes">Yes</option>
+                        <option value="no">No</option>
                       </select>
                     </div>
+                    {discountEnabledChoice === "yes" ? (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold">Discount Type</Label>
+                        <select
+                          value={value.discountKind}
+                          onChange={(e) =>
+                            updateDiscountKind(e.target.value as DiscountKind)
+                          }
+                          className="w-full h-9 px-2.5 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
+                        >
+                          <option value="fixed">Fixed amount (THB)</option>
+                          <option value="percent">Percentage (%)</option>
+                        </select>
+                      </div>
+                    ) : (
+                      <div />
+                    )}
+                  </div>
 
+                  {discountEnabledChoice === "yes" ? (
                     <div className="space-y-1.5">
                       <Label className="text-xs font-semibold">
-                        {value.discountKind === "percent" ? "Discount (%)" : "Discount (THB)"}
+                        {value.discountKind === "percent"
+                          ? "Discount (%)"
+                          : "Discount (THB)"}
                       </Label>
                       {value.discountKind === "percent" ? (
                         <Input
@@ -1032,7 +1116,9 @@ export function TaxInvoiceInteractiveEditor({
                           max={100}
                           value={value.discountPercentage}
                           onChange={(e) =>
-                            updateDiscountPercentage(Math.max(0, Number(e.target.value) || 0))
+                            updateDiscountPercentage(
+                              Math.max(0, Number(e.target.value) || 0),
+                            )
                           }
                           className="h-9 text-xs font-mono"
                         />
@@ -1048,7 +1134,7 @@ export function TaxInvoiceInteractiveEditor({
                         />
                       )}
                     </div>
-                  </div>
+                  ) : null}
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
@@ -1087,17 +1173,19 @@ export function TaxInvoiceInteractiveEditor({
                         {formatThb(currentTotals.subtotal)}
                       </span>
                     </div>
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>
-                        Discount
-                        {value.discountKind === "percent"
-                          ? ` (${value.discountPercentage}%)`
-                          : ""}
-                      </span>
-                      <span className="font-mono font-medium text-rose-600">
-                        − {formatThb(currentTotals.discountAppliedThb)}
-                      </span>
-                    </div>
+                    {discountEnabledChoice === "yes" ? (
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>
+                          Discount
+                          {value.discountKind === "percent"
+                            ? ` (${value.discountPercentage}%)`
+                            : ""}
+                        </span>
+                        <span className="font-mono font-medium text-rose-600">
+                          − {formatThb(currentTotals.discountAppliedThb)}
+                        </span>
+                      </div>
+                    ) : null}
                     <div className="flex justify-between text-muted-foreground">
                       <span>Before VAT</span>
                       <span className="font-mono font-medium text-foreground">
@@ -1160,7 +1248,7 @@ export function TaxInvoiceInteractiveEditor({
                     <Input
                       value={value.remarks.paymentInstructionTh || ""}
                       onChange={(e) => updateRemarks({ paymentInstructionTh: e.target.value })}
-                      placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ"
+                      placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิคฮับ"
                       className="h-9 text-xs"
                     />
                   </div>
@@ -1404,14 +1492,18 @@ export function TaxInvoiceInteractiveEditor({
                       role="button"
                       tabIndex={0}
                       onClick={() => handleHotspotNavigate({ kind: "line", index: idx })}
-                      className="cursor-pointer border-b border-black align-top transition-colors hover:bg-amber-100/70"
+                      className="cursor-pointer align-top transition-colors hover:bg-amber-100/70"
                     >
                       <td className="border-r border-black p-2 text-center">{item.no}</td>
                       <td className="border-r border-black p-2 align-top h-full">
                         <div
                           className={cn(
                             "flex flex-col justify-between h-full",
-                            value.items.length <= 2 ? "min-h-[140px]" : "min-h-full",
+                            value.items.length <= 2
+                              ? "min-h-[140px]"
+                              : idx === value.items.length - 1
+                                ? "min-h-[80px]"
+                                : "min-h-full",
                           )}
                         >
                           <div>
@@ -1422,15 +1514,6 @@ export function TaxInvoiceInteractiveEditor({
                               </p>
                             ) : null}
                           </div>
-                          {item.referenceInvoice?.trim() &&
-                          item.referenceInvoice.trim() !== value.document.taxInvoiceNumber &&
-                          !((value.document.documentTitleEn || "").toUpperCase().includes("ORIGINAL INVOICE")) &&
-                          !((value.document.documentTitleEn || "").toUpperCase().includes("INVOICE") &&
-                            !((value.document.documentTitleEn || "").toUpperCase().includes("RECEIPT"))) ? (
-                            <p className="text-[9px] text-gray-500 mt-auto pt-2 mb-2 sm:mb-2.5 font-medium">
-                              Reference Invoice: {item.referenceInvoice}
-                            </p>
-                          ) : null}
                         </div>
                       </td>
                       <td className="border-r border-black p-2 text-center font-mono">
@@ -1446,10 +1529,21 @@ export function TaxInvoiceInteractiveEditor({
                     </tr>
                   ))}
 
-                  {/* Print Visual Spacing Row */}
-                  <tr className="h-8 border-b border-black">
+                  <tr className="h-16 border-b border-black">
                     <td className="border-r border-black"></td>
-                    <td className="border-r border-black"></td>
+                    <td className="border-r border-black align-bottom p-2">
+                      {(() => {
+                        const ref = [...value.items]
+                          .reverse()
+                          .map((it) => it.referenceInvoice?.trim() ?? "")
+                          .find((r) => r.length > 0);
+                        return ref ? (
+                          <p className="text-[9px] font-medium text-gray-500">
+                            Reference Invoice: {ref}
+                          </p>
+                        ) : null;
+                      })()}
+                    </td>
                     <td className="border-r border-black"></td>
                     <td className="border-r border-black"></td>
                     <td className="border-r border-black"></td>
@@ -1481,17 +1575,22 @@ export function TaxInvoiceInteractiveEditor({
                   </tr>
 
                   {/* Discount */}
-                  <tr>
-                    <td colSpan={5} className="border-l border-black border-t-0 border-r-0 border-b-0 p-1.5 text-right font-medium">
-                      ส่วนลด / Discount
-                      {value.discountKind === "percent"
-                        ? ` (${value.discountPercentage}%)`
-                        : ""}
-                    </td>
-                    <td className="p-1.5 text-right font-mono w-24 bg-white border-l border-b border-black">
-                      {formatThb(currentTotals.discountAppliedThb)}
-                    </td>
-                  </tr>
+                  {discountEnabledChoice === "yes" ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="border-l border-black border-t-0 border-r-0 border-b-0 p-1.5 text-right font-medium"
+                      >
+                        ส่วนลด / Discount
+                        {value.discountKind === "percent"
+                          ? ` (${value.discountPercentage}%)`
+                          : ""}
+                      </td>
+                      <td className="p-1.5 text-right font-mono w-24 bg-white border-l border-b border-black">
+                        {formatThb(currentTotals.discountAppliedThb)}
+                      </td>
+                    </tr>
+                  ) : null}
 
                   {/* Before VAT */}
                   <tr>
@@ -1557,19 +1656,6 @@ export function TaxInvoiceInteractiveEditor({
                             {value.remarks.bankAccountDetails?.trim() && (
                               <p className="text-black font-medium">{value.remarks.bankAccountDetails.trim()}</p>
                             )}
-                            {value.templateRevision && (
-                              <p
-                                role="button"
-                                tabIndex={0}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleHotspotNavigate({ kind: "template" });
-                                }}
-                                className="text-gray-500 pt-1 hover:underline"
-                              >
-                                Template {value.templateRevision}
-                              </p>
-                            )}
                           </div>
                         </td>
 
@@ -1590,6 +1676,13 @@ export function TaxInvoiceInteractiveEditor({
                                 />
                               ) : null}
                             </div>
+                            {value.seller.signatureImageUrl?.trim() ? (
+                              <img
+                                src={value.seller.signatureImageUrl.trim()}
+                                alt="Authorized signature"
+                                className="mt-1 max-h-12 max-w-[160px] object-contain"
+                              />
+                            ) : null}
                             {value.seller.signatoryName && (
                               <p className="text-[10px] text-black mt-0.5 ml-auto whitespace-pre-line">{value.seller.signatoryName}</p>
                             )}
@@ -1620,7 +1713,7 @@ export function TaxInvoiceInteractiveEditor({
                             onClick={() => handleHotspotNavigate({ kind: "signatures" })}
                             className="cursor-pointer transition-colors hover:bg-amber-100/70"
                           >
-                            <td colSpan={2} className="border-t border-dashed border-gray-300 px-2 py-2 text-left align-top">
+                            <td colSpan={2} className="relative border-t border-dashed border-gray-300 px-2 py-2 text-left align-top">
                               <div
                                 className={cn(
                                   "grid gap-1 text-[10px] text-center text-gray-600",
@@ -1644,6 +1737,15 @@ export function TaxInvoiceInteractiveEditor({
                                   </div>
                                 )}
                                 <div className="flex flex-col items-center">
+                                  <span className="flex h-10 w-full items-center justify-center">
+                                    {value.signatures.accountantSignatureImageUrl?.trim() ? (
+                                      <img
+                                        src={value.signatures.accountantSignatureImageUrl.trim()}
+                                        alt=""
+                                        className="max-h-10 max-w-[88px] object-contain"
+                                      />
+                                    ) : null}
+                                  </span>
                                   <span className="block font-medium">Accountant</span>
                                   <span className="min-h-[14px]">{value.signatures.accountantDate || ""}</span>
                                   <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
@@ -1651,6 +1753,15 @@ export function TaxInvoiceInteractiveEditor({
                                   </span>
                                 </div>
                                 <div className="flex flex-col items-center">
+                                  <span className="flex h-10 w-full items-center justify-center">
+                                    {value.signatures.approvedBySignatureImageUrl?.trim() ? (
+                                      <img
+                                        src={value.signatures.approvedBySignatureImageUrl.trim()}
+                                        alt=""
+                                        className="max-h-10 max-w-[88px] object-contain"
+                                      />
+                                    ) : null}
+                                  </span>
                                   <span className="block font-medium">Approved by</span>
                                   <span className="min-h-[14px]">{value.signatures.approvedByDate || ""}</span>
                                   <span className="text-gray-400 font-mono text-[9px] tracking-wider select-none leading-none mt-0.5">
@@ -1665,12 +1776,20 @@ export function TaxInvoiceInteractiveEditor({
                     </tbody>
                   </table>
                 </div>
-              <div className="invoice-bottom-center-label text-center pt-2 pb-0.5 text-[9px] font-semibold text-gray-500 tracking-wider select-none">
+              <div className="invoice-bottom-center-label relative text-center pt-2 pb-0.5 text-[9px] font-semibold text-gray-500 tracking-wider select-none">
                 {((value.document.documentTitleEn || "").toUpperCase().includes("TAX INVOICE") ||
                  ((value.document.documentTitleEn || "").toUpperCase().includes("RECEIPT") &&
                   !(value.document.documentTitleEn || "").toUpperCase().includes("ORIGINAL INVOICE")))
                   ? "Tax Invoice / Receipt"
                   : "Invoice"}
+                <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-normal normal-case tracking-normal text-black">
+                  {(() => {
+                    const revision = value.templateRevision?.trim() ?? "";
+                    return /^\d{2}-\d{2}-\d{2}$/.test(revision)
+                      ? revision
+                      : "22-12-17";
+                  })()}
+                </span>
               </div>
             </div>
           </div>

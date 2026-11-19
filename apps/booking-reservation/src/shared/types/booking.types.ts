@@ -93,6 +93,7 @@ export type CustomerBookingAdminActionStatus = "APPROVED" | "REJECTED";
 
 export type CustomerBooking = {
   id: string;
+  organization_id?: number;
   booking_reference: string;
   /** Booking service unit identifier (string; may be code or external id). */
   unit_id: string;

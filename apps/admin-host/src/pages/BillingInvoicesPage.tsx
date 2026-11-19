@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
   getReceiptByInvoiceId,
+  listReceiptsByInvoiceId,
   receiptDetailNumericId,
 } from "@/shared/api/lily-receipt-api";
 import {
@@ -13,6 +14,7 @@ import {
   TAX_INVOICE_STATUS_DESCRIPTIONS,
   TAX_INVOICE_STATUS_OPTIONS,
   patchTaxInvoiceStatus,
+  getTaxInvoiceById,
   deleteAutoPrefixedTaxInvoices,
   postTaxInvoicesPageable,
 } from "@/shared/api/lily-tax-invoice-api";
@@ -31,6 +33,8 @@ import {
 } from "@/pages/billing/tax-invoice-document-kind";
 import { usePermissionAuthorization } from "@repo/admin-access";
 import { BILLING_PERM } from "@/pages/billing/billing-permission-codes";
+import { InvoiceIssueRequirementsDialog } from "@/pages/billing/InvoiceIssueRequirementsDialog";
+import { getTaxInvoiceDetailIssueGaps } from "@/pages/billing/invoice-issue-requirements";
 import {
   Button,
   ConfirmAlertModal,
@@ -51,6 +55,7 @@ import {
   showToast,
   TableSkeletonRows,
   cn,
+  Pagination,
 } from "@repo/ui";
 import {
   CreditCard,
@@ -61,6 +66,7 @@ import {
   MoreVertical,
   Pencil,
   Plus,
+  Receipt,
   RefreshCw,
   Stamp,
   Trash2,
@@ -78,6 +84,9 @@ function statusBadgeClass(status: string | null | undefined) {
   }
   if (s === "RECORDED") {
     return "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200";
+  }
+  if (s === "FINISHED_APPROVAL") {
+    return "bg-teal-50 text-teal-700 ring-1 ring-teal-200";
   }
   if (s === "CANCELLED" || s === "FAILED" || s === "REFUNDED") {
     return "bg-rose-50 text-rose-700 ring-1 ring-rose-200";
@@ -181,14 +190,26 @@ function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
 
 export function BillingInvoicesPage() {
   const navigate = useNavigate();
-  const { hasPermission } = usePermissionAuthorization();
+  const { hasPermission, hasAssignedPermission } = usePermissionAuthorization();
   const canEditPaid = hasPermission(BILLING_PERM.editPaid);
+  const canForceIssueInvoice = hasAssignedPermission(
+    BILLING_PERM.forceIssueInvoice,
+  );
+  const canForceIssueReceipt = hasAssignedPermission(
+    BILLING_PERM.forceIssueReceipt,
+  );
+  const [issueGate, setIssueGate] = useState<{
+    row: TaxInvoiceListItem;
+    nextStatus: TaxInvoiceStatusValue;
+    lines: string[];
+    approve: boolean;
+  } | null>(null);
   const [rows, setRows] = useState<TaxInvoiceListItem[]>([]);
   const [summary, setSummary] = useState<TaxInvoiceSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [selectedContractId, setSelectedContractId] = useState<number | null>(
@@ -216,12 +237,15 @@ export function BillingInvoicesPage() {
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [dueDateFrom, setDueDateFrom] = useState("");
   const [dueDateTo, setDueDateTo] = useState("");
-  /** Lily receipt id per tax invoice id (`null` = none). Filled after `/receipts/by-invoice/{id}` checks. */
+  /** Lily receipt id per tax invoice id (`null` = none). Filled after `/receipts/list-by-invoice/{id}` checks. */
   const [receiptIdByInvoiceId, setReceiptIdByInvoiceId] = useState<
     Record<number, number | null>
   >({});
   const [receiptTaxInvoiceNumberByInvoiceId, setReceiptTaxInvoiceNumberByInvoiceId] =
     useState<Record<number, string | null>>({});
+  const [receiptCountByInvoiceId, setReceiptCountByInvoiceId] = useState<
+    Record<number, number>
+  >({});
   const [receiptFilter, setReceiptFilter] = useState<
     "all" | "not_generated" | "generated"
   >("all");
@@ -327,53 +351,97 @@ export function BillingInvoicesPage() {
     if (rows.length === 0) {
       setReceiptIdByInvoiceId({});
       setReceiptTaxInvoiceNumberByInvoiceId({});
+      setReceiptCountByInvoiceId({});
       return;
     }
     let cancelled = false;
     void (async () => {
       const settled = await Promise.allSettled(
         rows.map(async (row) => {
-          const r = await getReceiptByInvoiceId(row.id);
-          const rid = r != null ? receiptDetailNumericId(r) : null;
+          const list = await listReceiptsByInvoiceId(row.id);
+          const count = list.length;
+          const first = list[0] ?? null;
+          const rid = first != null ? receiptDetailNumericId(first) : null;
           const taxInvoiceNum =
-            r?.document?.taxInvoiceNumber?.trim() ||
-            (r as Record<string, unknown> | null)?.taxInvoiceNumber?.toString().trim() ||
+            first?.document?.taxInvoiceNumber?.trim() ||
+            (first as Record<string, unknown> | null)?.taxInvoiceNumber?.toString().trim() ||
             null;
-          return [row.id, rid, taxInvoiceNum] as const;
+          return [row.id, rid, taxInvoiceNum, count] as const;
         }),
       );
       if (cancelled) return;
       const nextIds: Record<number, number | null> = {};
       const nextNumbers: Record<number, string | null> = {};
+      const nextCounts: Record<number, number> = {};
       for (const s of settled) {
         if (s.status === "fulfilled") {
-          const [id, rid, taxInvoiceNum] = s.value;
+          const [id, rid, taxInvoiceNum, count] = s.value;
           nextIds[id] = rid;
           nextNumbers[id] = taxInvoiceNum;
+          nextCounts[id] = count;
         }
       }
       setReceiptIdByInvoiceId(nextIds);
       setReceiptTaxInvoiceNumberByInvoiceId(nextNumbers);
+      setReceiptCountByInvoiceId(nextCounts);
     })();
     return () => {
       cancelled = true;
     };
   }, [rows]);
 
+  /**
+   * Changing to ISSUED needs company stamp + e-sign. List rows don't carry them, so load the
+   * detail; returns true (and opens the requirements modal) when something is missing.
+   */
+  async function blockedByIssueRequirements(
+    row: TaxInvoiceListItem,
+    nextStatus: TaxInvoiceStatusValue,
+    approve: boolean,
+  ): Promise<boolean> {
+    if (
+      nextStatus !== "ISSUED" ||
+      (row.status ?? "").trim().toUpperCase() === "ISSUED"
+    ) {
+      return false;
+    }
+    setSavingId(row.id);
+    try {
+      const detail = await getTaxInvoiceById(row.id);
+      const lines = getTaxInvoiceDetailIssueGaps(detail);
+      if (lines.length === 0) {
+        return false;
+      }
+      setIssueGate({ row, nextStatus, lines, approve });
+      return true;
+    } catch {
+      // Could not load detail — let the server enforce the rule.
+      return false;
+    } finally {
+      setSavingId(null);
+    }
+  }
+
   async function saveStatus(
     row: TaxInvoiceListItem,
     nextStatus: TaxInvoiceStatusValue,
+    forceIssue = false,
   ) {
     if (nextStatus === (row.status ?? "")) {
       return;
     }
+    if (!forceIssue && (await blockedByIssueRequirements(row, nextStatus, false))) {
+      return;
+    }
     setSavingId(row.id);
     try {
-      await patchTaxInvoiceStatus(row.id, nextStatus);
+      await patchTaxInvoiceStatus(row.id, nextStatus, { forceIssue });
       await loadInvoices({ silent: true });
       showToast.success({
         title: "Status updated",
-        description: `${row.taxInvoiceNumber ?? `#${row.id}`} → ${nextStatus}`,
+        description: `${row.taxInvoiceNumber ?? `#${row.id}`} → ${nextStatus}${
+          forceIssue ? " (force issued)" : ""
+        }`,
       });
     } catch (e: unknown) {
       showToast.error({
@@ -393,17 +461,27 @@ export function BillingInvoicesPage() {
     setStatusModalRow(null);
   }
 
-  async function confirmApproveReceipt() {
-    if (!approveRow) {
+  async function confirmApproveReceipt(
+    rowArg: TaxInvoiceListItem | null = approveRow,
+    forceIssue = false,
+  ) {
+    if (!rowArg) {
       return;
     }
-    setSavingId(approveRow.id);
+    const target = rowArg;
+    if (!forceIssue && (await blockedByIssueRequirements(target, "ISSUED", true))) {
+      setApproveRow(null);
+      return;
+    }
+    setSavingId(target.id);
     try {
-      await patchTaxInvoiceStatus(approveRow.id, "ISSUED");
+      await patchTaxInvoiceStatus(target.id, "ISSUED", { forceIssue });
       await loadInvoices({ silent: true });
       showToast.success({
         title: "Receipt approved",
-        description: `${approveRow.taxInvoiceNumber ?? `#${approveRow.id}`} is now issued.`,
+        description: `${target.taxInvoiceNumber ?? `#${target.id}`} is now issued${
+          forceIssue ? " (force issued)" : ""
+        }.`,
       });
       setApproveRow(null);
     } catch (e: unknown) {
@@ -424,9 +502,6 @@ export function BillingInvoicesPage() {
     setStatusModalRow(row);
     setStatusModalValue(safe);
   }
-
-  const hasPrev = page > 1;
-  const hasNext = page < totalPages;
 
   const displayedRows = useMemo(() => {
     if (receiptFilter === "all") return rows;
@@ -530,9 +605,23 @@ export function BillingInvoicesPage() {
                 </td>
                 <td className="px-3 py-2">
                   {(() => {
+                    const count = receiptCountByInvoiceId[row.id] ?? 0;
                     const rid = receiptIdByInvoiceId[row.id];
                     const taxInvoiceNum = receiptTaxInvoiceNumberByInvoiceId[row.id];
-                    if (rid != null && rid > 0) {
+                    if (count > 1) {
+                      return (
+                        <Link
+                          to={`/billing/tax-invoice/${row.id}`}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-blue-200 hover:bg-blue-100 hover:text-blue-800 transition-colors"
+                          onClick={(e) => e.stopPropagation()}
+                          title="This invoice has multiple partial payments. Click to view transactions & receipts."
+                        >
+                          <Receipt className="size-3" />
+                          Multiple receipts ({count})
+                        </Link>
+                      );
+                    }
+                    if (count === 1 && rid != null && rid > 0) {
                       return (
                         <Link
                           to={`/billing/generated-receipt/${rid}`}
@@ -737,10 +826,19 @@ export function BillingInvoicesPage() {
                         </Link>
                       </DropdownMenuItem>
                       {(() => {
+                        const count = receiptCountByInvoiceId[row.id] ?? 0;
                         const genRid = receiptIdByInvoiceId[row.id];
-                        const isPaidInvoice =
-                          (row.status ?? "").toUpperCase() === "PAID";
-                        if (genRid != null && genRid > 0) {
+                        if (count > 1) {
+                          return (
+                            <DropdownMenuItem asChild>
+                              <Link to={`/billing/tax-invoice/${row.id}`}>
+                                <Receipt className="size-4" />
+                                View receipts ({count})
+                              </Link>
+                            </DropdownMenuItem>
+                          );
+                        }
+                        if (count === 1 && genRid != null && genRid > 0) {
                           return (
                             <>
                               <DropdownMenuItem asChild>
@@ -760,32 +858,7 @@ export function BillingInvoicesPage() {
                             </>
                           );
                         }
-                        if (Object.hasOwn(receiptIdByInvoiceId, row.id)) {
-                          return (
-                            <DropdownMenuItem
-                              onSelect={() =>
-                                navigate(
-                                  `/billing/receipt/new?fromInvoiceId=${row.id}`,
-                                )
-                              }
-                              disabled={savingId === row.id || !isPaidInvoice}
-                              title={
-                                !isPaidInvoice
-                                  ? "Invoice status must be PAID to generate tax invoice"
-                                  : undefined
-                              }
-                            >
-                              <FilePlus2 className="size-4" />
-                              Generate receipt
-                            </DropdownMenuItem>
-                          );
-                        }
-                        return (
-                          <DropdownMenuItem disabled>
-                            <FilePlus2 className="size-4" />
-                            Generate receipt…
-                          </DropdownMenuItem>
-                        );
+                        return null;
                       })()}
                       {isTaxInvoiceEditableStatus(row.status, canEditPaid) ? (
                         <DropdownMenuItem asChild>
@@ -840,6 +913,7 @@ export function BillingInvoicesPage() {
     error,
     loading,
     navigate,
+    receiptCountByInvoiceId,
     receiptFilter,
     receiptIdByInvoiceId,
     receiptTaxInvoiceNumberByInvoiceId,
@@ -890,7 +964,7 @@ export function BillingInvoicesPage() {
         }
       />
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           <button
             type="button"
             className={cn(
@@ -906,31 +980,37 @@ export function BillingInvoicesPage() {
           >
             <div className="flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-slate-500" />
-              <p className="text-xs font-medium text-slate-700">Total invoices</p>
+              <p className="text-xs font-medium text-slate-700">Total</p>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-slate-900">
-              {summary?.totalInvoices ?? 0}
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-950">
+              {formatMoneyThb(summary?.totalAmount)}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-700/80">
+              {summary?.totalInvoices ?? 0} {summary?.totalInvoices === 1 ? "invoice" : "invoices"}
             </p>
           </button>
           <button
             type="button"
             className={cn(
               invoiceSummaryCardCls(
-                statusFilter === "PENDING" && !dueQuickFilter,
+                statusFilter === "ISSUED" && !dueQuickFilter,
               ),
-              "border-orange-200 bg-orange-50/50",
+              "border-sky-200 bg-sky-50/50",
             )}
             onClick={() => {
               setDueQuickFilter(null);
-              setStatusFilter("PENDING");
+              setStatusFilter("ISSUED");
             }}
           >
             <div className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-orange-500" />
-              <p className="text-xs font-medium text-orange-700">Pending</p>
+              <span className="size-2 rounded-full bg-sky-500" />
+              <p className="text-xs font-medium text-sky-700">Issued</p>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-orange-900">
-              {summary?.pending ?? 0}
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-sky-950">
+              {formatMoneyThb(summary?.issuedAmount)}
+            </p>
+            <p className="mt-0.5 text-xs text-sky-700/80">
+              {summary?.issued ?? 0} {summary?.issued === 1 ? "invoice" : "invoices"}
             </p>
           </button>
           <button
@@ -950,8 +1030,11 @@ export function BillingInvoicesPage() {
               <span className="size-2 rounded-full bg-emerald-500" />
               <p className="text-xs font-medium text-emerald-700">Paid</p>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-emerald-900">
-              {summary?.paid ?? 0}
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-emerald-950">
+              {formatMoneyThb(summary?.paidAmount ?? summary?.revenue)}
+            </p>
+            <p className="mt-0.5 text-xs text-emerald-700/80">
+              {summary?.paid ?? 0} {summary?.paid === 1 ? "invoice" : "invoices"}
             </p>
           </button>
 
@@ -970,8 +1053,11 @@ export function BillingInvoicesPage() {
               <span className="size-2 rounded-full bg-amber-500" />
               <p className="text-xs font-medium text-amber-700">Due soon</p>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-amber-900">
-              {summary?.dueSoon ?? 0}
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-amber-950">
+              {formatMoneyThb(summary?.dueSoonAmount)}
+            </p>
+            <p className="mt-0.5 text-xs text-amber-700/80">
+              {summary?.dueSoon ?? 0} {summary?.dueSoon === 1 ? "invoice" : "invoices"}
             </p>
           </button>
           <button
@@ -989,22 +1075,13 @@ export function BillingInvoicesPage() {
               <span className="size-2 rounded-full bg-rose-500" />
               <p className="text-xs font-medium text-rose-700">Overdue</p>
             </div>
-            <p className="mt-1 text-2xl font-semibold text-rose-900">
-              {summary?.overdue ?? 0}
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-rose-950">
+              {formatMoneyThb(summary?.overdueAmount)}
+            </p>
+            <p className="mt-0.5 text-xs text-rose-700/80">
+              {summary?.overdue ?? 0} {summary?.overdue === 1 ? "invoice" : "invoices"}
             </p>
           </button>
-          <Link
-            to="/analytics/revenue"
-            className={cn(
-              "block rounded-xl border border-[#E7AE59]/30 bg-[#FDF6EB] px-5 py-4 transition-all",
-              "hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-            )}
-          >
-            <p className="text-xs font-medium text-[#8B6520]">Revenue</p>
-            <p className="mt-1 text-2xl font-semibold text-[#8B6520]">
-              {formatMoneyThb(summary?.revenue)}
-            </p>
-          </Link>
         </div>
       </div>
       <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-stone-50/50 p-3.5 xl:flex-row xl:items-center xl:justify-between">
@@ -1113,26 +1190,20 @@ export function BillingInvoicesPage() {
       </div>
       <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
         {content}
-        <div className="mt-4 flex items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!hasPrev}
-            onClick={() => setPage((p) => p - 1)}
-          >
-            Previous
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            Page {page} / {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!hasNext}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Next
-          </Button>
+        <div className="mt-4 flex flex-wrap items-center justify-end border-t border-stone-100 pt-4">
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(newSize) => {
+              setPageSize(newSize);
+              setPage(1);
+            }}
+            pageSizeOptions={[10, 20, 50, 100]}
+            showQuickJumper
+            showPageSize
+          />
         </div>
       </div>
       <Dialog
@@ -1232,7 +1303,7 @@ export function BillingInvoicesPage() {
               Cancel
             </Button>
             <Button
-              onClick={() => void confirmApproveReceipt()}
+              onClick={() => void confirmApproveReceipt(approveRow, false)}
               disabled={
                 approveRow == null ||
                 (savingId != null && savingId === approveRow.id)
@@ -1245,6 +1316,30 @@ export function BillingInvoicesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <InvoiceIssueRequirementsDialog
+        open={issueGate != null}
+        onOpenChange={(open) => {
+          if (!open) setIssueGate(null);
+        }}
+        lines={issueGate?.lines ?? []}
+        documentLabel={
+          issueGate && isReceiptDocumentTitle(issueGate.row.documentTitleEn)
+            ? "receipt"
+            : "invoice"
+        }
+        onForceIssue={
+          issueGate &&
+          (isReceiptDocumentTitle(issueGate.row.documentTitleEn)
+            ? canForceIssueReceipt
+            : canForceIssueInvoice)
+            ? () =>
+                void (issueGate.approve
+                  ? confirmApproveReceipt(issueGate.row, true)
+                  : saveStatus(issueGate.row, issueGate.nextStatus, true))
+            : undefined
+        }
+      />
 
       <ConfirmAlertModal
         open={deleteAutoOpen}
@@ -1285,6 +1380,7 @@ export function BillingInvoicesPage() {
         }}
         invoiceId={paymentTargetRow?.id ?? null}
         invoiceNumber={paymentTargetRow?.taxInvoiceNumber}
+        grandTotal={paymentTargetRow?.grandTotal}
         defaultAmount={paymentTargetRow?.grandTotal}
         invoiceStatus={paymentTargetRow?.status}
         customerName={paymentTargetRow?.customerName}

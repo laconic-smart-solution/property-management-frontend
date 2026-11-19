@@ -67,6 +67,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { readOrganizationIdFromCookie } from "@repo/auth-shared";
+import { InvoiceRoleSignControl } from "@/features/billing/InvoiceRoleSignControl";
 import { LilyUserCombobox } from "@/features/billing/LilyUserCombobox";
 import { InvoiceUnitFormSelect } from "@/features/billing/InvoiceUnitFormSelect";
 import { InvoicePrefixSelect } from "@/features/billing/InvoicePrefixSelect";
@@ -80,6 +81,7 @@ import {
 } from "@/features/billing/component/Invoice";
 import { axiosErrorMessage } from "@/shared/api/axios-error-message";
 import {
+  getNextInvoiceNumber,
   getTaxInvoiceById,
   type TaxInvoiceDetail,
 } from "@/shared/api/lily-tax-invoice-api";
@@ -129,6 +131,8 @@ import {
   getFirstInvoiceErrorPath,
 } from "./invoice-form.validation-feedback";
 import { LilyAuthenticatedFileImage } from "./LilyAuthenticatedFileImage";
+import { InvoiceIssueRequirementsDialog } from "./InvoiceIssueRequirementsDialog";
+import { getInvoiceIssueRequirementGaps } from "./invoice-issue-requirements";
 import { TaxInvoiceValidationIssuesDialog } from "./TaxInvoiceValidationIssuesDialog";
 import { usePermissionAuthorization } from "@repo/admin-access";
 import { BILLING_PERM } from "./billing-permission-codes";
@@ -156,8 +160,10 @@ function formatThb(n: number): string {
 export function InvoiceFormPage() {
   const documentKindProp: TaxInvoiceDocumentKind = "invoice";
   const navigate = useNavigate();
-  const { hasPermission } = usePermissionAuthorization();
+  const { hasPermission, hasAssignedPermission } = usePermissionAuthorization();
   const canEditPaid = hasPermission(BILLING_PERM.editPaid);
+  const canSignApprovedBy = hasAssignedPermission(BILLING_PERM.signApprovedBy);
+  const canForceIssue = hasAssignedPermission(BILLING_PERM.forceIssueInvoice);
   const { invoiceId } = useParams<{ invoiceId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [prefillPayload, setPrefillPayload] =
@@ -200,6 +206,14 @@ export function InvoiceFormPage() {
   const [validationIssueLines, setValidationIssueLines] = useState<string[]>(
     [],
   );
+  const [issueRequirementsDialogOpen, setIssueRequirementsDialogOpen] =
+    useState(false);
+  const [issueRequirementLines, setIssueRequirementLines] = useState<string[]>(
+    [],
+  );
+  const [forceCandidateValues, setForceCandidateValues] =
+    useState<InvoiceFormValues | null>(null);
+  const [previewForceIssue, setPreviewForceIssue] = useState(false);
 
   const draftIdFromUrl = useMemo(() => {
     const raw = (searchParams.get("draftId") || invoiceId)?.trim();
@@ -462,6 +476,25 @@ export function InvoiceFormPage() {
   const [loadingContracts, setLoadingContracts] = useState(false);
 
   useEffect(() => {
+    if (draftIdFromUrl != null || editDetail != null) {
+      return;
+    }
+    let cancelled = false;
+    void getNextInvoiceNumber()
+      .then((num) => {
+        if (!cancelled && typeof num === "string" && num.trim()) {
+          setValue("document.taxInvoiceNumber", num.trim(), { shouldDirty: false });
+        }
+      })
+      .catch(() => {
+        // keep fallback
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [draftIdFromUrl, editDetail, setValue]);
+
+  useEffect(() => {
     if (!customerUserIdWatch || customerUserIdWatch <= 0) {
       setCustomerContracts([]);
       return;
@@ -500,6 +533,17 @@ export function InvoiceFormPage() {
       ) ?? null
     );
   }, [customerContracts, entityTypeWatch, entityIdWatch]);
+
+  const activeContractSource = useMemo(() => {
+    if (resolvedSource) return resolvedSource;
+    if (entityTypeWatch && entityIdWatch) {
+      return {
+        entityType: entityTypeWatch,
+        entityId: Number(entityIdWatch),
+      };
+    }
+    return null;
+  }, [resolvedSource, entityTypeWatch, entityIdWatch]);
 
   const handleContractSelect = useCallback(
     async (combinedKey: string) => {
@@ -563,6 +607,7 @@ export function InvoiceFormPage() {
   const itemsWatch = useWatch({ control, name: "items" });
   const discountWatch = useWatch({ control, name: "discount" });
   const discountKindWatch = useWatch({ control, name: "discountKind" });
+  const discountEnabledWatch = useWatch({ control, name: "discountEnabled" });
   const discountPercentageWatch = useWatch({
     control,
     name: "discountPercentage",
@@ -576,6 +621,14 @@ export function InvoiceFormPage() {
     control,
     name: "seller.stampImageUrl",
   });
+  const accountantSignUrl = useWatch({
+    control,
+    name: "signatures.accountantSignatureImageUrl",
+  }) ?? "";
+  const approvedBySignUrl = useWatch({
+    control,
+    name: "signatures.approvedBySignatureImageUrl",
+  }) ?? "";
   const subtotalW = useWatch({ control, name: "subtotal" });
   const beforeVatW = useWatch({ control, name: "beforeVat" });
   const vatAmountW = useWatch({ control, name: "vatAmount" });
@@ -766,10 +819,11 @@ export function InvoiceFormPage() {
       discount: Number(discountWatch) || 0,
       discountKind,
       discountPercentage: Number(discountPercentageWatch) || 0,
+      discountEnabled: discountEnabledWatch === "yes" ? "yes" : "no",
       vatEnabled: vatEnabledWatch === "yes" ? "yes" : "no",
       vatPercent: safeVat,
     });
-    if (discountKind === "percent") {
+    if (discountEnabledWatch === "yes" && discountKind === "percent") {
       const synced = totals.discountAppliedThb;
       if (getValues("discount") !== synced) {
         setValue("discount", synced, {
@@ -786,6 +840,7 @@ export function InvoiceFormPage() {
       },
     );
   }, [
+    discountEnabledWatch,
     discountKindWatch,
     discountPercentageWatch,
     discountWatch,
@@ -910,8 +965,24 @@ export function InvoiceFormPage() {
     [setSearchParams],
   );
 
-  const onSubmitForPreview = handleSubmit(
-    async (values) => {
+  const runPreviewFlow = async (values: InvoiceFormValues, force: boolean) => {
+      const issueGaps = getInvoiceIssueRequirementGaps(values);
+      if (issueGaps.length > 0 && !(force && canForceIssue)) {
+        setForceCandidateValues(values);
+        setIssueRequirementLines(issueGaps.map((g) => g.message));
+        setIssueRequirementsDialogOpen(true);
+        const firstPath = issueGaps[0]?.fieldPath;
+        if (firstPath) {
+          const section = accordionKeyForInvoiceFieldPath(firstPath);
+          setAccordionOpen((prev) =>
+            prev.includes(section) ? prev : [...prev, section],
+          );
+          window.setTimeout(() => {
+            setFocus(firstPath as Parameters<typeof setFocus>[0]);
+          }, 150);
+        }
+        return;
+      }
       try {
         const data = await saveTaxInvoiceDraft(values, savedDraftId);
         setSavedDraftId(data.id);
@@ -924,6 +995,7 @@ export function InvoiceFormPage() {
           },
           { replace: true },
         );
+        setPreviewForceIssue(issueGaps.length > 0);
         setPreviewValues(values);
         setPreviewOpen(true);
       } catch (e) {
@@ -953,7 +1025,10 @@ export function InvoiceFormPage() {
           });
         }
       }
-    },
+  };
+
+  const onSubmitForPreview = handleSubmit(
+    (values) => runPreviewFlow(values, false),
     (errors) => {
       const lines = formatInvoiceValidationIssues(errors);
       const display =
@@ -997,9 +1072,12 @@ export function InvoiceFormPage() {
     const draftId = issueDraftId ?? savedDraftId;
     setIssuing(true);
     try {
-      const data = await submitTaxInvoice(previewValues, draftId);
+      const data = await submitTaxInvoice(previewValues, draftId, {
+        forceIssue: previewForceIssue,
+      });
       setPreviewOpen(false);
       setPreviewValues(null);
+      setPreviewForceIssue(false);
       setIssueDraftId(null);
       showToast.success({
         title: "Invoice issued",
@@ -1042,7 +1120,13 @@ export function InvoiceFormPage() {
     } finally {
       setIssuing(false);
     }
-  }, [issueDraftId, previewValues, savedDraftId, setSearchParams]);
+  }, [
+    issueDraftId,
+    previewForceIssue,
+    previewValues,
+    savedDraftId,
+    setSearchParams,
+  ]);
 
   const isIssuedInvoice = useMemo(
     () =>
@@ -1102,6 +1186,7 @@ export function InvoiceFormPage() {
   const closePreview = useCallback(() => {
     setPreviewOpen(false);
     setPreviewValues(null);
+    setPreviewForceIssue(false);
     setIssueDraftId(null);
   }, []);
 
@@ -1233,35 +1318,18 @@ export function InvoiceFormPage() {
             </p>
           ) : null}
         </div>
-      ) : resolvedSource ? (
-        <div className="shrink-0 rounded-lg border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950">
-          <span className="font-semibold">Invoice source: </span>
-          {TAX_INVOICE_ENTITY_TYPE_LABEL[resolvedSource.entityType]} · id{" "}
-          <span className="font-mono">{resolvedSource.entityId}</span>
-          {resolvedSource.entityType === "CUSTOMER_BOOKING" ? (
-            <span className="text-amber-900/90">
-              {" "}
-              — customer and lines can be pre-filled from Lily when available.
-            </span>
-          ) : resolvedSource.entityType === "SERVICE_CONTRACT" ? (
-            <span className="text-amber-900/90">
-              {" "}
-              — line items and parties are pre-filled from the service contract
-              when available.
-            </span>
-          ) : resolvedSource.entityType === "RENTAL_CONTRACT" ? (
-            <span className="text-amber-900/90">
-              {" "}
-              — line items and parties are pre-filled from the rental contract
-              (agreed rent and customer) when available.
-            </span>
-          ) : (
-            <span className="text-amber-900/90">
-              {" "}
-              — fill seller, customer, and line items manually (no booking
-              prefill).
-            </span>
-          )}
+      ) : activeContractSource ? (
+        <div className="shrink-0 rounded-lg border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-sm text-emerald-950">
+          <span className="font-semibold">Linked contract: </span>
+          {TAX_INVOICE_ENTITY_TYPE_LABEL[activeContractSource.entityType]} · id{" "}
+          <span className="font-mono">{activeContractSource.entityId}</span>
+          {selectedContract?.contractNumber ? (
+            <span className="font-mono font-medium text-emerald-900"> ({selectedContract.contractNumber})</span>
+          ) : null}
+          <span className="text-emerald-900/90">
+            {" "}
+            — line items and invoice details prefilled from this contract.
+          </span>
         </div>
       ) : !draftIdFromUrl ? (
         <div className="shrink-0 rounded-lg border border-amber-200/90 bg-amber-50/70 px-4 py-3 text-sm text-stone-700">
@@ -1270,12 +1338,12 @@ export function InvoiceFormPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(260px,360px)_minmax(0,1fr)] xl:grid-rows-1 xl:items-stretch xl:gap-8 flex-1 min-h-0 xl:h-full xl:max-h-full xl:overflow-hidden">
-        <ScrollArea className="h-full min-h-0 overflow-hidden pr-3">
+      <div className="grid gap-6 xl:grid-cols-[minmax(460px,560px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(520px,640px)_minmax(0,1fr)] xl:grid-rows-1 xl:items-stretch xl:gap-8 flex-1 min-h-0 xl:h-full xl:max-h-full xl:overflow-hidden">
+        <ScrollArea className="h-full min-h-0 pr-3 [&>div>div]:!block [&>div>div]:!w-full [&>div>div]:!min-w-0">
           <Form {...form}>
             <form
               ref={invoiceFormRef}
-              className="space-y-6"
+              className="space-y-6 w-full min-w-0"
               onSubmit={handleFormSubmit}
               noValidate
             >
@@ -1440,14 +1508,14 @@ export function InvoiceFormPage() {
                         <FormTextInput
                           form={form}
                           name="seller.signatoryName"
-                          label="Signatory name (Thai)"
+                          label="In the name of (Thai)"
                           placeholder="ในนามของบริษัท ซีนิคฮับ จำกัด"
                           required
                         />
                         <FormTextInput
                           form={form}
                           name="seller.signatoryNameEn"
-                          label="Signatory name (English)"
+                          label="In the name of (English)"
                           placeholder="In the name of Zenichub Co., Ltd"
                         />
                       </div>
@@ -1620,7 +1688,7 @@ export function InvoiceFormPage() {
                               >
                                 <SelectValue placeholder="Select a rental or service contract…">
                                   {selectedContract ? (
-                                    <div className="flex items-center gap-1.5 min-w-0 max-w-full overflow-hidden text-xs">
+                                    <div className="flex items-center gap-1.5 min-w-0 max-w-full w-full overflow-hidden text-xs">
                                       <span
                                         className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase ${
                                           selectedContract.entityType === "RENTAL_CONTRACT"
@@ -1634,7 +1702,7 @@ export function InvoiceFormPage() {
                                         {selectedContract.contractNumber}
                                       </span>
                                       <span className="text-stone-300 shrink-0">·</span>
-                                      <span className="truncate text-stone-700 font-normal">
+                                      <span className="truncate min-w-0 flex-1 text-stone-700 font-normal">
                                         {selectedContract.title}
                                       </span>
                                       {selectedContract.amount != null && (
@@ -1644,11 +1712,11 @@ export function InvoiceFormPage() {
                                       )}
                                     </div>
                                   ) : entityTypeWatch && entityIdWatch ? (
-                                    <div className="flex items-center gap-2 min-w-0 max-w-full overflow-hidden text-xs">
+                                    <div className="flex items-center gap-2 min-w-0 max-w-full w-full overflow-hidden text-xs">
                                       <span className="shrink-0 rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-bold uppercase text-stone-800">
                                         {entityTypeWatch === "RENTAL_CONTRACT" ? "Rental" : "Service"}
                                       </span>
-                                      <span className="font-semibold text-stone-900">
+                                      <span className="font-semibold text-stone-900 truncate min-w-0">
                                         Contract #{entityIdWatch}
                                       </span>
                                     </div>
@@ -2006,11 +2074,11 @@ export function InvoiceFormPage() {
                             id={`tax-inv-line-${i}`}
                             className="scroll-mt-28 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm ring-1 ring-stone-950/5"
                           >
-                            <div className="flex items-center justify-between gap-3 border-b border-stone-100 bg-stone-50/80 px-4 py-3 sm:px-5">
-                              <span className="text-sm font-semibold text-stone-900">
+                            <div className="flex items-center justify-between gap-2 border-b border-stone-100 bg-stone-50/80 px-4 py-3 sm:px-5">
+                              <span className="text-sm font-semibold text-stone-900 shrink-0">
                                 Line {i + 1}
                               </span>
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-2 shrink-0">
                                 <InvoicePrefixSelect
                                   onSelect={(prefix) => {
                                     if (prefix.description != null) {
@@ -2173,9 +2241,10 @@ export function InvoiceFormPage() {
                   </AccordionTrigger>
                   <AccordionContent className="[&>div]:border-none [&>div]:px-4 [&>div]:pb-5 [&>div]:pt-1">
                     <p className="mb-6 max-w-xl text-sm text-stone-600">
-                      Choose a fixed discount in THB or a percentage of the line
-                      subtotal (applied before VAT). The summary shows the
-                      resulting discount amount.
+                      Turn discount and VAT on or off. When enabled, choose a
+                      fixed THB amount or a percentage of the line subtotal
+                      (discount applies before VAT). The summary and preview
+                      update live.
                     </p>
 
                     <div className="flex flex-col gap-6">
@@ -2192,33 +2261,53 @@ export function InvoiceFormPage() {
                         <div className="flex flex-col gap-4">
                           <FormSelect
                             form={form}
-                            name="discountKind"
-                            label="Discount type"
+                            name="discountEnabled"
+                            label="Apply Discount"
                             options={[
-                              { value: "fixed", label: "Fixed amount (THB)" },
-                              { value: "percent", label: "Percentage (%)" },
+                              { value: "yes", label: "Yes" },
+                              { value: "no", label: "No" },
                             ]}
-                            placeholder="Select discount type"
+                            placeholder="Select"
                           />
-                          {discountKindWatch === "percent" ? (
-                            <FormMoneyInput
-                              form={form}
-                              name="discountPercentage"
-                              label="Discount percentage"
-                              currencyHint="%"
-                              placeholder="0"
-                              min={0}
-                              max={100}
-                            />
-                          ) : (
-                            <FormMoneyInput
-                              form={form}
-                              name="discount"
-                              label="Discount amount"
-                              placeholder="0.00"
-                              min={0}
-                            />
-                          )}
+                          {discountEnabledWatch === "yes" ? (
+                            <>
+                              <FormSelect
+                                form={form}
+                                name="discountKind"
+                                label="Discount type"
+                                options={[
+                                  {
+                                    value: "fixed",
+                                    label: "Fixed amount (THB)",
+                                  },
+                                  {
+                                    value: "percent",
+                                    label: "Percentage (%)",
+                                  },
+                                ]}
+                                placeholder="Select discount type"
+                              />
+                              {discountKindWatch === "percent" ? (
+                                <FormMoneyInput
+                                  form={form}
+                                  name="discountPercentage"
+                                  label="Discount percentage"
+                                  currencyHint="%"
+                                  placeholder="0"
+                                  min={0}
+                                  max={100}
+                                />
+                              ) : (
+                                <FormMoneyInput
+                                  form={form}
+                                  name="discount"
+                                  label="Discount amount"
+                                  placeholder="0.00"
+                                  min={0}
+                                />
+                              )}
+                            </>
+                          ) : null}
                           <FormSelect
                             form={form}
                             name="vatEnabled"
@@ -2263,32 +2352,34 @@ export function InvoiceFormPage() {
                               {formatThb(Number(subtotalW) || 0)}
                             </span>
                           </div>
-                          <div className="flex justify-between gap-4">
-                            <span className="text-stone-600">
-                              Discount
-                              {discountKindWatch === "percent" ? (
-                                <span className="font-normal text-stone-500">
-                                  {" "}
-                                  (
-                                  {(
-                                    Number(discountPercentageWatch) || 0
-                                  ).toLocaleString(undefined, {
-                                    maximumFractionDigits: 2,
-                                  })}
-                                  %)
-                                </span>
-                              ) : null}
-                            </span>
-                            <span className="font-mono font-medium tabular-nums text-rose-700">
-                              −
-                              {formatThb(
-                                roundMoney(
-                                  Math.max(0, Number(subtotalW) || 0) -
-                                    Math.max(0, Number(beforeVatW) || 0),
-                                ),
-                              )}
-                            </span>
-                          </div>
+                          {discountEnabledWatch === "yes" ? (
+                            <div className="flex justify-between gap-4">
+                              <span className="text-stone-600">
+                                Discount
+                                {discountKindWatch === "percent" ? (
+                                  <span className="font-normal text-stone-500">
+                                    {" "}
+                                    (
+                                    {(
+                                      Number(discountPercentageWatch) || 0
+                                    ).toLocaleString(undefined, {
+                                      maximumFractionDigits: 2,
+                                    })}
+                                    %)
+                                  </span>
+                                ) : null}
+                              </span>
+                              <span className="font-mono font-medium tabular-nums text-rose-700">
+                                −
+                                {formatThb(
+                                  roundMoney(
+                                    Math.max(0, Number(subtotalW) || 0) -
+                                      Math.max(0, Number(beforeVatW) || 0),
+                                  ),
+                                )}
+                              </span>
+                            </div>
+                          ) : null}
                           <div className="flex justify-between gap-4">
                             <span className="text-stone-600">Before VAT</span>
                             <span className="font-mono font-medium tabular-nums text-stone-900">
@@ -2361,7 +2452,7 @@ export function InvoiceFormPage() {
                           name="remarks.paymentInstructionTh"
                           label="Payment instruction (Thai)"
                           wrapperClassName="w-full"
-                          placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ"
+                          placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิคฮับ"
                           rows={2}
                           required
                         />
@@ -2420,12 +2511,42 @@ export function InvoiceFormPage() {
                             placeholder="DD/MM/YYYY"
                             required
                           />
+                          <InvoiceRoleSignControl
+                            label="Accountant"
+                            imageUrl={accountantSignUrl}
+                            canSign
+                            onSigned={(url) =>
+                              setValue("signatures.accountantSignatureImageUrl", url, {
+                                shouldDirty: true,
+                              })
+                            }
+                            onCleared={() =>
+                              setValue("signatures.accountantSignatureImageUrl", "", {
+                                shouldDirty: true,
+                              })
+                            }
+                          />
                           <FormDmyDateInput
                             form={form}
                             name="signatures.approvedByDate"
                             label="Approved by date"
                             placeholder="DD/MM/YYYY"
                             required
+                          />
+                          <InvoiceRoleSignControl
+                            label="Approved by"
+                            imageUrl={approvedBySignUrl}
+                            canSign={canSignApprovedBy}
+                            onSigned={(url) =>
+                              setValue("signatures.approvedBySignatureImageUrl", url, {
+                                shouldDirty: true,
+                              })
+                            }
+                            onCleared={() =>
+                              setValue("signatures.approvedBySignatureImageUrl", "", {
+                                shouldDirty: true,
+                              })
+                            }
                           />
                         </div>
                       </div>
@@ -2594,7 +2715,11 @@ export function InvoiceFormPage() {
               disabled={issuing || !previewValues}
               onClick={() => void onConfirmIssue()}
             >
-              {issuing ? "Issuing…" : "Confirm & issue invoice"}
+              {issuing
+                ? "Issuing…"
+                : previewForceIssue
+                  ? "Confirm & force issue invoice"
+                  : "Confirm & issue invoice"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2604,6 +2729,18 @@ export function InvoiceFormPage() {
         open={validationIssueDialogOpen}
         onOpenChange={setValidationIssueDialogOpen}
         lines={validationIssueLines}
+      />
+
+      <InvoiceIssueRequirementsDialog
+        open={issueRequirementsDialogOpen}
+        onOpenChange={setIssueRequirementsDialogOpen}
+        lines={issueRequirementLines}
+        documentLabel="invoice"
+        onForceIssue={
+          canForceIssue && forceCandidateValues
+            ? () => void runPreviewFlow(forceCandidateValues, true)
+            : undefined
+        }
       />
 
       <InvoicePrefixManagerDialog

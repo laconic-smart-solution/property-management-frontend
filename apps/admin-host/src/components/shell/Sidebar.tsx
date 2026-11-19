@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { PanelLeft, PanelLeftClose } from "lucide-react";
+import { NavLink } from "react-router-dom";
+import { PanelLeft, PanelLeftClose, Settings } from "lucide-react";
 import { cn } from "@repo/ui";
 import { readSessionFromCookies } from "@repo/auth-shared";
 import { ModuleId, useModuleAuthorization } from "@/modules";
@@ -85,6 +86,25 @@ export function Sidebar({
             collapsed={collapsed}
           />
         ))}
+        <div className="my-3 border-t border-stone-700/80" role="separator" />
+        <NavLink
+          to="/organization-settings"
+          title={collapsed ? "Organization settings" : undefined}
+          className={({ isActive }) =>
+            cn(
+              "flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium transition-colors duration-200",
+              collapsed && "justify-center px-0",
+              isActive
+                ? "border-l-2 border-primary bg-primary/12 text-primary"
+                : "border-l-2 border-transparent text-stone-400 hover:bg-stone-800 hover:text-stone-100",
+            )
+          }
+        >
+          <Settings className="size-5 shrink-0" aria-hidden />
+          {!collapsed ? (
+            <span className="min-w-0 flex-1 leading-snug">Organization settings</span>
+          ) : null}
+        </NavLink>
       </nav>
 
       <div className="shrink-0 border-t border-stone-800 p-2">

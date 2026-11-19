@@ -1,11 +1,12 @@
 import { todayDmyString } from "@repo/ui";
 import type { TaxInvoiceFormValues } from "./tax-invoice-form.schema";
-import { suggestTaxInvoiceNumber } from "./tax-invoice-number";
+import { suggestReceiptNumber } from "./tax-invoice-number";
 import type { TaxInvoiceEntityType } from "./tax-invoice-entity";
 import {
   type TaxInvoiceDocumentKind,
   taxInvoiceTitlesForKind,
 } from "./tax-invoice-document-kind";
+import { DEFAULT_INVOICE_TEMPLATE_REVISION } from "./invoice-template-revision";
 
 export function getTaxInvoiceFormDefaults(overrides?: {
   linkedBookingReference?: string | null;
@@ -41,6 +42,8 @@ export function getTaxInvoiceFormDefaults(overrides?: {
       taxId: "",
       stampImageUrl: "",
       stampFile: null,
+      signatureImageUrl: "",
+      signatureFile: null,
       signatoryTitle: "",
       signatoryName: "ในนามของบริษัท ซีนิคฮับ จำกัด",
       signatoryNameEn: "In the name of Zenichub Co., Ltd",
@@ -57,7 +60,7 @@ export function getTaxInvoiceFormDefaults(overrides?: {
       documentTitleEn: docTitles.documentTitleEn,
       documentDate,
       dueDate: "",
-      taxInvoiceNumber: suggestTaxInvoiceNumber({
+      taxInvoiceNumber: suggestReceiptNumber({
         documentDateDmy: documentDate,
         linkedBookingId: linkedBookingId || undefined,
       }),
@@ -81,6 +84,7 @@ export function getTaxInvoiceFormDefaults(overrides?: {
     discount: 0,
     discountKind: "fixed",
     discountPercentage: 0,
+    discountEnabled: "no",
     vatEnabled: "yes",
     vatPercent: 7,
     subtotal: 0,
@@ -93,7 +97,7 @@ export function getTaxInvoiceFormDefaults(overrides?: {
         "หมายเหตุ : บริษัทได้รับการยกเว้นหักภาษี ณ ที่จ่าย 3% ตามเลขที่บัตรส่งเสริม 68-0755-2-00-5-0",
       withholdingTaxNoteEn:
         "Remark : Please do not withhold Tax 3% - Tax exemption by BOI No. 68-0755-2-00-5-0",
-      paymentInstructionTh: "กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิฮับ",
+      paymentInstructionTh: "กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิคฮับ",
       bankAccountDetails:
         "บัญชีออมทรัพย์ ธ.กสิกรไทย สาขาถนนรัชดาภิเษก(สุขุมวิท-พระราม4) เลขที่บัญชี 212-8-05026-7",
     },
@@ -101,8 +105,10 @@ export function getTaxInvoiceFormDefaults(overrides?: {
       customerDate: "",
       receivedByDate: documentKind === "receipt" ? documentDate : "",
       accountantDate: documentDate,
+      accountantSignatureImageUrl: "",
       approvedByDate: documentDate,
+      approvedBySignatureImageUrl: "",
     },
-    templateRevision: "",
+    templateRevision: DEFAULT_INVOICE_TEMPLATE_REVISION,
   };
 }

@@ -7,6 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Button,
+  cn,
 } from "@repo/ui";
 import {
   getInvcPrefixes,
@@ -56,7 +57,10 @@ export function InvoicePrefixSelect({ onSelect, onOpenManager, className }: Prop
           type="button"
           variant="outline"
           size="sm"
-          className={className ?? "h-7 gap-1 px-2 text-[11px] font-medium border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10"}
+          className={cn(
+            "h-7 gap-1 px-2 text-[11px] font-medium border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10 shrink-0 whitespace-nowrap",
+            className
+          )}
         >
           <Sparkles className="size-3 text-amber-500" />
           <span>Apply prefix template</span>

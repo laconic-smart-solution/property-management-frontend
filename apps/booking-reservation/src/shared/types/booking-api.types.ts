@@ -119,6 +119,7 @@ export type CustomerBookingStatusUpdateRequest = {
 export type CustomerBookingDto = {
   id: number;
   createdAt?: string;
+  organizationId?: number;
   bookingReference?: string;
   unitId?: string;
   unitName?: string;

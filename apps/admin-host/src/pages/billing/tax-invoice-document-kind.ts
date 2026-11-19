@@ -9,6 +9,19 @@ export const TAX_INVOICE_ONLY_TITLE_TH = "ต้นฉบับใบกำก�
 
 export const TAX_INVOICE_RECEIPT_TITLE_TH = "ต้นฉบับใบกำกับภาษี/ใบเสร็จรับเงิน";
 
+export const TAX_INVOICE_COPY_TITLE_EN = "COPY INVOICE";
+
+export const TAX_INVOICE_RECEIPT_COPY_TITLE_EN = "COPY TAX INVOICE & RECEIPT";
+
+export const TAX_INVOICE_COPY_TITLE_TH = "สำเนาใบกำกับภาษี";
+
+export const TAX_INVOICE_RECEIPT_COPY_TITLE_TH = "สำเนาใบกำกับภาษี/ใบเสร็จรับเงิน";
+
+/** Print copies: ต้นฉบับ → สำเนา, ORIGINAL → COPY. */
+export function toPrintedCopyDocumentTitle(title: string): string {
+  return title.replace(/ต้นฉบับ/g, "สำเนา").replace(/ORIGINAL/gi, "COPY");
+}
+
 export function isReceiptDocumentTitle(
   documentTitleEn: string | null | undefined,
 ): boolean {

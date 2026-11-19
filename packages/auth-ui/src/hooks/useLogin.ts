@@ -1,8 +1,6 @@
-import type { AuthUser } from "@repo/auth-shared";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuthJoinPath } from "./useAuthJoinPath";
-import { authService } from "../shared/services/auth.service";
 import {
   getAuthErrorMessage,
   useAuthSignInMutation,
@@ -10,27 +8,11 @@ import {
 import { applyAuthRedirect, resolvePostLoginRedirect } from "../lib/redirect";
 import { orgScopedAuthSegment } from "../lib/auth-path";
 import { useAuthStore } from "../store/auth.store";
+import {
+  AccountNotRegisteredError,
+  loadAuthUserAfterSignIn,
+} from "../lib/load-auth-user";
 import { useRouteOrganizationCode } from "./useRouteOrganizationCode";
-
-function userFromMe(
-  me: Awaited<ReturnType<typeof authService.getMe>>,
-  fallbackUserId: number,
-  fallbackEmail: string,
-): AuthUser {
-  const fullName =
-    `${String(me.firstName ?? "").trim()} ${String(me.lastName ?? "").trim()}`.trim();
-  return {
-    id: String(me.id ?? fallbackUserId),
-    email: String(me.email ?? fallbackEmail),
-    name: fullName || String(me.username ?? me.email ?? fallbackEmail),
-    role: String(me.roleName).toLowerCase() === "admin" ? "admin" : "customer",
-    roleId: me.roleId ?? (String(me.roleName).toLowerCase().includes("admin") ? 2 : undefined),
-    roleName: me.roleName,
-    avatarUrl: null,
-    phoneNumber: null,
-    profilePictureUrl: null,
-  };
-}
 
 export function useLogin() {
   const navigate = useNavigate();
@@ -77,8 +59,7 @@ export function useLogin() {
         },
       });
 
-      const me = await authService.getMe(String(res.userId));
-      const finalUser = userFromMe(me, res.userId, res.email);
+      const finalUser = await loadAuthUserAfterSignIn(res.userId, res.email);
       login({
         accessToken,
         refreshToken,
@@ -93,7 +74,11 @@ export function useLogin() {
       );
       return;
     } catch (e: unknown) {
-      setError(getAuthErrorMessage(e, "Sign in failed. Please try again."));
+      setError(
+        e instanceof AccountNotRegisteredError
+          ? e.message
+          : getAuthErrorMessage(e, "Sign in failed. Please try again."),
+      );
     } finally {
       setIsBusy(false);
     }

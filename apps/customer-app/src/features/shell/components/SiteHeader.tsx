@@ -1,4 +1,10 @@
-import { useState, type ComponentType, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -94,6 +100,9 @@ function MegaLink({
   );
 }
 
+/** Short grace period so the pointer can cross the gap between trigger and menu. */
+const NAV_DROPDOWN_CLOSE_DELAY_MS = 150;
+
 function NavDropdown({
   label,
   contentClassName,
@@ -103,21 +112,42 @@ function NavDropdown({
   contentClassName?: string;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const cancelClose = () => {
+    clearTimeout(closeTimer.current);
+  };
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => setOpen(false), NAV_DROPDOWN_CLOSE_DELAY_MS);
+  };
+
+  useEffect(() => cancelClose, []);
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        className={cn(navigationMenuTriggerStyle(), "group gap-1")}
-      >
-        {label}
-        <ChevronDown
-          className="relative top-px size-3 transition duration-200 group-data-[state=open]:rotate-180"
-          aria-hidden
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className={cn("p-2", contentClassName)}>
-        {children}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div onPointerEnter={() => { cancelClose(); setOpen(true); }} onPointerLeave={scheduleClose}>
+      <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+        <DropdownMenuTrigger
+          className={cn(navigationMenuTriggerStyle(), "group gap-1")}
+        >
+          {label}
+          <ChevronDown
+            className="relative top-px size-3 transition duration-200 group-data-[state=open]:rotate-180"
+            aria-hidden
+          />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          sideOffset={4}
+          className={cn("p-2", contentClassName)}
+          onPointerEnter={cancelClose}
+          onPointerLeave={scheduleClose}
+        >
+          {children}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 

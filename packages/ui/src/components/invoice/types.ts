@@ -9,6 +9,7 @@ export interface TaxInvoiceSellerData {
   signatoryNameEn?: string;
   logoUrl?: string;
   stampImageUrl?: string;
+  signatureImageUrl?: string;
 }
 
 export interface TaxInvoiceCustomerData {
@@ -49,6 +50,8 @@ export interface TaxInvoiceTotalsData {
   discountKind: DiscountKind;
   discount: number;
   discountPercentage: number;
+  /** When omitted, treated as `"yes"` for backward compatibility. */
+  discountEnabled?: "yes" | "no";
   vatEnabled: "yes" | "no";
   vatPercent: number;
   subtotal: number;
@@ -68,7 +71,9 @@ export interface TaxInvoiceRemarksData {
 export interface TaxInvoiceSignaturesData {
   customerDate?: string;
   accountantDate?: string;
+  accountantSignatureImageUrl?: string;
   approvedByDate?: string;
+  approvedBySignatureImageUrl?: string;
   receivedByDate?: string;
 }
 
@@ -80,6 +85,8 @@ export interface TaxInvoiceFullData {
   discountKind: DiscountKind;
   discount: number;
   discountPercentage: number;
+  /** When omitted, treated as `"yes"` for backward compatibility. */
+  discountEnabled?: "yes" | "no";
   vatEnabled: "yes" | "no";
   vatPercent: number;
   subtotal: number;
