@@ -158,8 +158,7 @@ function formatThaiTaxIdDisplay(raw?: string): string {
   const t = (raw ?? "").trim();
   if (!t) return "";
   const d = t.replace(/\D/g, "");
-  if (d.length !== 13) return t;
-  return `${d.slice(0, 1)}-${d.slice(1, 5)}-${d.slice(5, 10)}-${d.slice(10, 12)}-${d.slice(12, 13)}`;
+  return d || t;
 }
 
 const COMMON_UNIT_OPTIONS = [
@@ -1398,15 +1397,15 @@ export function TaxInvoiceInteractiveEditor({
                   </p>
                   <p>
                     <span className="font-bold">TAX ID:</span>{" "}
-                    <span>{formatThaiTaxIdDisplay(value.customer.taxId) || "—"}</span>
+                    <span className="font-semibold">{formatThaiTaxIdDisplay(value.customer.taxId) || "—"}</span>
                   </p>
                   <p>
                     <span className="font-bold">PHONE:</span>{" "}
-                    <span>{value.customer.phone || "—"}</span>
+                    <span className="font-semibold">{value.customer.phone || "—"}</span>
                   </p>
                   <p>
                     <span className="font-bold">ADDRESS:</span>{" "}
-                    <span>{value.customer.address || "—"}</span>
+                    <span className="font-semibold">{value.customer.address || "—"}</span>
                   </p>
                 </div>
 
@@ -1427,7 +1426,7 @@ export function TaxInvoiceInteractiveEditor({
                   </p>
                   <p>
                     <span className="font-bold">DATE:</span>{" "}
-                    <span>{value.document.documentDate}</span>
+                    <span className="font-semibold">{value.document.documentDate}</span>
                   </p>
                   <p>
                     <span className="font-bold">
@@ -1442,7 +1441,7 @@ export function TaxInvoiceInteractiveEditor({
                   {value.document.dueDate ? (
                     <p>
                       <span className="font-bold">DUE DATE:</span>{" "}
-                      <span>{value.document.dueDate}</span>
+                      <span className="font-semibold">{value.document.dueDate}</span>
                     </p>
                   ) : null}
                   {value.document.documentLabel?.trim() ? (
@@ -1667,27 +1666,20 @@ export function TaxInvoiceInteractiveEditor({
                             onClick={() => handleHotspotNavigate({ kind: "seller" })}
                             className="cursor-pointer transition-colors hover:bg-amber-100/70 p-1 rounded-sm flex flex-col items-end"
                           >
-                            <div className="h-[60px] sm:h-[70px] w-full min-w-[120px] flex items-center justify-end">
+                            <div className="mx-auto flex h-[80px] w-full min-w-[120px] max-w-[180px] items-center justify-center">
                               {value.seller.stampImageUrl?.trim() ? (
                                 <img
                                   src={value.seller.stampImageUrl.trim()}
                                   alt="Stamp"
-                                  className="max-h-[60px] sm:max-h-[70px] max-w-[140px] object-contain"
+                                  className="max-h-[80px] max-w-[160px] object-contain"
                                 />
                               ) : null}
                             </div>
-                            {value.seller.signatureImageUrl?.trim() ? (
-                              <img
-                                src={value.seller.signatureImageUrl.trim()}
-                                alt="Authorized signature"
-                                className="mt-1 max-h-12 max-w-[160px] object-contain"
-                              />
-                            ) : null}
                             {value.seller.signatoryName && (
-                              <p className="text-[10px] text-black mt-0.5 ml-auto whitespace-pre-line">{value.seller.signatoryName}</p>
+                              <p className="text-[10px] text-black text-center mt-0.5 w-full whitespace-pre-line">{value.seller.signatoryName}</p>
                             )}
                             {value.seller.signatoryNameEn && (
-                              <p className="text-[10px] text-black mt-0.5 ml-auto whitespace-pre-line">{value.seller.signatoryNameEn}</p>
+                              <p className="text-[10px] text-black text-center mt-0.5 w-full whitespace-pre-line">{value.seller.signatoryNameEn}</p>
                             )}
                           </div>
                         </td>

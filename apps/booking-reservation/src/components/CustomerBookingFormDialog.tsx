@@ -597,7 +597,7 @@ export function CustomerBookingFormDialog({
       address: "198 Sukhumvit Soi 21, Asoke, Bangkok",
     },
     document: {
-      documentTitleTh: "ต้นฉบับใบกำกับภาษี",
+      documentTitleTh: "ต้นฉบับใบแจ้งหนี้",
       documentTitleEn: "ORIGINAL INVOICE",
       documentDate: formatToDmyDate(new Date()),
       taxInvoiceNumber: `INV-BK-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`,
@@ -1179,7 +1179,7 @@ export function CustomerBookingFormDialog({
       },
       document: {
         ...prev.document,
-        documentTitleTh: "ต้นฉบับใบกำกับภาษี",
+        documentTitleTh: "ต้นฉบับใบแจ้งหนี้",
         documentTitleEn: "ORIGINAL INVOICE",
         dueDate: formatToDmyDate(startDate),
         linkedBookingReference: `BK-${startDate.replace(/-/g, "")}`,
