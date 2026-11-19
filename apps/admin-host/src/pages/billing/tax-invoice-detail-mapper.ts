@@ -4,6 +4,7 @@ import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.sche
 import { isTaxInvoiceEntityType, type TaxInvoiceEntityType } from "@/pages/billing/tax-invoice-entity";
 import {
   applyInvoiceSignatureDefaults,
+  documentTitleThMatchingEnglish,
   isReceiptDocumentTitle,
   type TaxInvoiceDocumentKind,
 } from "@/pages/billing/tax-invoice-document-kind";
@@ -145,8 +146,12 @@ export function mapTaxInvoiceDetailToFormValues(detail: TaxInvoiceDetail): TaxIn
   const docDateRaw = str(detail.document?.documentDate);
   const dueDateRaw = str(detail.document?.dueDate);
   const document = {
-    documentTitleTh: str(detail.document?.documentTitleTh) || defaults.document.documentTitleTh,
     documentTitleEn: str(detail.document?.documentTitleEn) || defaults.document.documentTitleEn,
+    documentTitleTh:
+      documentTitleThMatchingEnglish(
+        str(detail.document?.documentTitleEn) || defaults.document.documentTitleEn,
+        str(detail.document?.documentTitleTh),
+      ) || defaults.document.documentTitleTh,
     documentDate: isDmy(docDateRaw) ? docDateRaw : defaults.document.documentDate,
     dueDate: isDmy(dueDateRaw) ? dueDateRaw : "",
     taxInvoiceNumber: str(detail.document?.taxInvoiceNumber) || "—",

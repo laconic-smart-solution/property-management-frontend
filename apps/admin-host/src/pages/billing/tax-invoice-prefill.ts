@@ -97,6 +97,15 @@ function mergeNonEmpty(api: string | undefined | null, base: string | undefined)
   return t !== "" && t !== "—" && t !== "-" ? t : b;
 }
 
+/** Keep the form's current seller/org value; fill from API only when empty. */
+function mergeKeepExisting(api: string | undefined | null, base: string | undefined): string {
+  const b = (base ?? "").trim();
+  if (b && b !== "—" && b !== "-") {
+    return base ?? "";
+  }
+  return mergeNonEmpty(api, base);
+}
+
 function mergeImageUrl(api: string | undefined | null, base: string | undefined): string {
   const merged = mergeNonEmpty(api, base).trim();
   if (!merged) {
@@ -170,7 +179,7 @@ export async function fetchTaxInvoicePrefillFromContract(params: {
     if (!body.success || !body.data) {
       throw new Error(body.message || "Prefill response invalid");
     }
-    return body.data;
+    return { ...body.data, customer: {} };
   } catch (e) {
     if (isAxiosError(e)) {
       throw new Error(
@@ -286,27 +295,30 @@ export function mergeTaxInvoicePrefill<
     entityType: base.entityType,
     entityId: base.entityId,
     seller: {
-      logoUrl: mergeImageUrl(s.logoUrl, base.seller.logoUrl),
+      logoUrl: mergeKeepExisting(s.logoUrl, base.seller.logoUrl),
       logoFile: base.seller.logoFile ?? null,
-      companyName: mergeNonEmpty(s.companyName, base.seller.companyName),
-      address: mergeNonEmpty(s.address, base.seller.address),
-      phone: mergeNonEmpty(s.phone, base.seller.phone),
-      email: mergeNonEmpty(s.email, base.seller.email),
-      taxId: mergeNonEmpty(s.taxId, base.seller.taxId),
-      stampImageUrl: mergeImageUrl(s.stampImageUrl, base.seller.stampImageUrl),
+      companyName: mergeKeepExisting(s.companyName, base.seller.companyName),
+      address: mergeKeepExisting(s.address, base.seller.address),
+      phone: mergeKeepExisting(s.phone, base.seller.phone),
+      email: mergeKeepExisting(s.email, base.seller.email),
+      taxId: mergeKeepExisting(s.taxId, base.seller.taxId),
+      stampImageUrl: mergeKeepExisting(s.stampImageUrl, base.seller.stampImageUrl),
       stampFile: base.seller.stampFile ?? null,
-      signatureImageUrl: mergeImageUrl(s.signatureImageUrl, base.seller.signatureImageUrl),
+      signatureImageUrl: mergeKeepExisting(
+        s.signatureImageUrl,
+        base.seller.signatureImageUrl,
+      ),
       signatureFile: base.seller.signatureFile ?? null,
-      signatoryTitle: mergeNonEmpty(s.signatoryTitle, base.seller.signatoryTitle),
-      signatoryName: mergeNonEmpty(s.signatoryName, base.seller.signatoryName),
-      signatoryNameEn: mergeNonEmpty(s.signatoryNameEn, base.seller.signatoryNameEn),
+      signatoryTitle: mergeKeepExisting(s.signatoryTitle, base.seller.signatoryTitle),
+      signatoryName: mergeKeepExisting(s.signatoryName, base.seller.signatoryName),
+      signatoryNameEn: mergeKeepExisting(s.signatoryNameEn, base.seller.signatoryNameEn),
     },
     customer: {
       ...base.customer,
-      name: mergeNonEmpty(c.name, base.customer.name),
-      taxId: mergeNonEmpty(c.taxId, base.customer.taxId),
-      address: mergeNonEmpty(c.address, base.customer.address),
-      phone: mergeNonEmpty(c.phone, base.customer.phone),
+      name: mergeKeepExisting(c.name, base.customer.name),
+      taxId: mergeKeepExisting(c.taxId, base.customer.taxId),
+      address: mergeKeepExisting(c.address, base.customer.address),
+      phone: mergeKeepExisting(c.phone, base.customer.phone),
       ...(c.customerUserId != null ? { customerUserId: c.customerUserId } : {}),
     },
     document: {
