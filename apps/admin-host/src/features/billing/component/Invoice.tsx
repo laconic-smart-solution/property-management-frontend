@@ -3,6 +3,7 @@ import type { InvoiceFormValues } from "@/pages/billing/invoice-form.schema";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { LilyAuthenticatedFileImage } from "@/pages/billing/LilyAuthenticatedFileImage";
 import {
+  documentTitleThMatchingEnglish,
   isReceiptDocumentTitle,
   toPrintedCopyDocumentTitle,
 } from "@/pages/billing/tax-invoice-document-kind";
@@ -12,6 +13,35 @@ import {
   computeTaxInvoiceDiscountAppliedThb,
 } from "@/pages/billing/tax-invoice-form.totals";
 import { cn } from "@repo/ui";
+
+function InvoiceSellerMedia({
+  source,
+  alt,
+  className,
+  imgClassName,
+}: {
+  source: string;
+  alt: string;
+  className?: string;
+  imgClassName?: string;
+}) {
+  if (source.startsWith("blob:") || source.startsWith("data:")) {
+    return (
+      <span className={className}>
+        <img src={source} alt={alt} className={imgClassName} />
+      </span>
+    );
+  }
+  return (
+    <LilyAuthenticatedFileImage
+      source={source}
+      alt={alt}
+      className={className}
+      imgClassName={imgClassName}
+      minHeightClass="min-h-0"
+    />
+  );
+}
 
 function InvoiceFooterRoleImage({
   source,
@@ -132,9 +162,9 @@ function formatThaiTaxIdDisplay(raw: string): string {
   const t = (raw ?? "").trim();
   if (!t) return "";
   const d = t.replace(/\D/g, "");
-  if (d.length !== 13) return "";
+  if (!d) return t;
   if (/^0{13}$/.test(d)) return "";
-  return `${d.slice(0, 1)}-${d.slice(1, 5)}-${d.slice(5, 10)}-${d.slice(10, 12)}-${d.slice(12, 13)}`;
+  return d;
 }
 
 function formatReceivedAtFromIso(iso: string | null | undefined): string {
@@ -556,7 +586,9 @@ export function InvoicePreview({
   const isReceiptDoc = isReceiptDocumentTitle(doc.documentTitleEn);
   const docTitleEn =
     doc.documentTitleEn?.trim() || (isReceiptDoc ? "TAX INVOICE & RECEIPT" : "ORIGINAL INVOICE");
-  const docTitleTh = doc.documentTitleTh?.trim();
+  const docTitleTh =
+    documentTitleThMatchingEnglish(docTitleEn, doc.documentTitleTh) ||
+    doc.documentTitleTh?.trim();
   const useApiReceivedBy = receivedByFromApi != null;
   const hasApiReceivedByContent = useApiReceivedBy
     ? Boolean(
@@ -611,18 +643,6 @@ export function InvoicePreview({
     setFileStampUrl(null);
   }, [seller.stampFile]);
 
-  const [fileSignatureUrl, setFileSignatureUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (seller.signatureFile instanceof File) {
-      const u = URL.createObjectURL(seller.signatureFile);
-      setFileSignatureUrl(u);
-      return () => {
-        URL.revokeObjectURL(u);
-      };
-    }
-    setFileSignatureUrl(null);
-  }, [seller.signatureFile]);
-
   const footerReferenceInvoice = [...lines]
     .reverse()
     .map((row) => row.referenceInvoice?.trim() ?? "")
@@ -630,8 +650,6 @@ export function InvoicePreview({
 
   const sellerLogoSource = fileLogoUrl || seller.logoUrl?.trim() || "";
   const sellerStampSource = fileStampUrl || seller.stampImageUrl?.trim() || "";
-  const sellerSignatureSource =
-    fileSignatureUrl || seller.signatureImageUrl?.trim() || "";
 
   return (
     <div
@@ -732,7 +750,7 @@ export function InvoicePreview({
           <span
             className={previewHotspotClass(
               interactive,
-              "min-w-0 text-left break-words [overflow-wrap:anywhere]",
+              "min-w-0 text-left font-semibold break-words [overflow-wrap:anywhere]",
             )}
             onClick={() => fireNavigate(interactive, onNavigate, { kind: "customer" })}
           >
@@ -755,7 +773,7 @@ export function InvoicePreview({
             TAX ID:
           </span>
           <span
-            className={previewHotspotClass(interactive, "min-w-0 text-left break-words")}
+            className={previewHotspotClass(interactive, "min-w-0 text-left font-semibold break-words")}
             onClick={() => fireNavigate(interactive, onNavigate, { kind: "customer" })}
           >
             {formatThaiTaxIdDisplay(customer.taxId) || customer.taxId?.trim() || ""}
@@ -767,7 +785,7 @@ export function InvoicePreview({
             DATE:
           </span>
           <span
-            className={previewHotspotClass(interactive, "text-left whitespace-nowrap")}
+            className={previewHotspotClass(interactive, "text-left font-semibold whitespace-nowrap")}
             onClick={() => fireNavigate(interactive, onNavigate, { kind: "document" })}
           >
             {doc.documentDate}
@@ -782,7 +800,7 @@ export function InvoicePreview({
           <span
             className={previewHotspotClass(
               interactive,
-              "min-w-0 text-left break-words [overflow-wrap:anywhere] whitespace-pre-wrap",
+              "min-w-0 text-left font-semibold break-words [overflow-wrap:anywhere] whitespace-pre-wrap",
             )}
             onClick={() => fireNavigate(interactive, onNavigate, { kind: "customer" })}
           >
@@ -795,7 +813,7 @@ export function InvoicePreview({
             {isReceiptDoc ? "TAX INVOICE NO:" : "INVOICE NO:"}
           </span>
           <span
-            className={previewHotspotClass(interactive, "text-left break-words")}
+            className={previewHotspotClass(interactive, "text-left font-semibold break-words")}
             onClick={() => fireNavigate(interactive, onNavigate, { kind: "document" })}
           >
             {doc.taxInvoiceNumber}
@@ -808,7 +826,7 @@ export function InvoicePreview({
             Tel:
           </span>
           <span
-            className={previewHotspotClass(interactive, "min-w-0 text-left")}
+            className={previewHotspotClass(interactive, "min-w-0 text-left font-semibold")}
             onClick={() => fireNavigate(interactive, onNavigate, { kind: "customer" })}
           >
             {customer.phone?.trim() || "-"}
@@ -822,7 +840,7 @@ export function InvoicePreview({
                 DUE DATE:
               </span>
               <span
-                className={previewHotspotClass(interactive, "text-left whitespace-nowrap")}
+                className={previewHotspotClass(interactive, "text-left font-semibold whitespace-nowrap")}
                 onClick={() => fireNavigate(interactive, onNavigate, { kind: "document" })}
               >
                 {doc.dueDate.trim()}
@@ -1186,45 +1204,16 @@ export function InvoicePreview({
                     }
                   }}
                 >
-                  <div className="h-[75px] sm:h-[65px] w-full min-w-[120px] flex items-center justify-center gap-2">
+                  <div className="mx-auto flex h-[88px] w-full min-w-[120px] max-w-[180px] items-center justify-center">
                     {sellerStampSource ? (
-                      sellerStampSource.startsWith("blob:") || sellerStampSource.startsWith("data:") ? (
-                        <img
-                          src={sellerStampSource}
-                          alt="Stamp"
-                          className="max-h-[70px] sm:max-h-[80px] max-w-[140px] object-contain"
-                        />
-                      ) : (
-                        <LilyAuthenticatedFileImage
-                          source={sellerStampSource}
-                          alt="Stamp"
-                          className="flex items-center justify-end"
-                          imgClassName="max-h-[70px] sm:max-h-[80px] max-w-[140px] object-contain"
-                          minHeightClass="min-h-10"
-                        />
-                      )
+                      <InvoiceSellerMedia
+                        source={sellerStampSource}
+                        alt="Stamp"
+                        className="flex h-full w-full items-center justify-center"
+                        imgClassName="max-h-[88px] max-w-[160px] object-contain"
+                      />
                     ) : null}
                   </div>
-                  {sellerSignatureSource ? (
-                    <div className="mt-1 flex w-full min-w-[120px] items-center justify-center">
-                      {sellerSignatureSource.startsWith("blob:") ||
-                      sellerSignatureSource.startsWith("data:") ? (
-                        <img
-                          src={sellerSignatureSource}
-                          alt="Authorized signature"
-                          className="max-h-[48px] sm:max-h-[56px] max-w-[160px] object-contain"
-                        />
-                      ) : (
-                        <LilyAuthenticatedFileImage
-                          source={sellerSignatureSource}
-                          alt="Authorized signature"
-                          className="flex items-center justify-end"
-                          imgClassName="max-h-[48px] sm:max-h-[56px] max-w-[160px] object-contain"
-                          minHeightClass="min-h-8"
-                        />
-                      )}
-                    </div>
-                  ) : null}
                   {seller.signatoryName?.trim() ? (
                     <p className="mt-1 w-full text-center font-semibold text-[10px] text-black whitespace-pre-line">
                       {seller.signatoryName.trim()}
