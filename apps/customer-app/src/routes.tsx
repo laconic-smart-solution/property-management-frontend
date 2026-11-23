@@ -34,6 +34,7 @@ import { MessagesPage } from "@customer-app/features/messaging/pages/MessagesPag
 import { NotificationsPage } from "@customer-app/features/notifications/pages/NotificationsPage";
 import { CustomerInvoiceDetailPage } from "@customer-app/features/invoices/pages/CustomerInvoiceDetailPage";
 import { CustomerInvoiceListPage } from "@customer-app/features/invoices/pages/CustomerInvoiceListPage";
+import { PayniReturnPage } from "@customer-app/features/invoices/pages/PayniReturnPage";
 import { HoldingDepositDetailPage } from "@customer-app/features/holding-deposits/pages/HoldingDepositDetailPage";
 import { HoldingDepositListPage } from "@customer-app/features/holding-deposits/pages/HoldingDepositListPage";
 import { ProfileDocumentsPage } from "@customer-app/features/account/pages/ProfileDocumentsPage";
@@ -50,6 +51,8 @@ import { NotFoundPage } from "@customer-app/pages/NotFoundPage";
 export const customerRoutes: RouteObject[] = [
   ...authShellRoutes,
   { path: "magic-login", element: <MagicLoginPage /> },
+  /** Payni popup callback — must stay outside the app shell (the-pop pattern). */
+  { path: "payni-return", element: <PayniReturnPage /> },
   {
     element: <MarketingLayout />,
     children: [
