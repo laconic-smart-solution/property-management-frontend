@@ -304,7 +304,7 @@ export function CustomerRentFormDialog({
       address: "198 Sukhumvit Soi 21, Asoke, Bangkok",
     },
     document: {
-      documentTitleTh: "ต้นฉบับใบกำกับภาษี",
+      documentTitleTh: "ต้นฉบับใบแจ้งหนี้",
       documentTitleEn: "ORIGINAL INVOICE",
       documentDate: formatToDmyDate(defaultStartDate),
       taxInvoiceNumber: "RC-202609-048",

@@ -577,9 +577,14 @@ export function InvoiceFormPage() {
         });
         const currentVals = getValues();
         const merged = mergeTaxInvoicePrefill(currentVals, data);
+        const withOrg = orgSellerProfile
+          ? mergeOrganizationSellerProfile(merged, orgSellerProfile)
+          : { ...merged, seller: currentVals.seller };
         reset(
           {
-            ...merged,
+            ...withOrg,
+            seller: withOrg.seller,
+            customer: currentVals.customer,
             entityType: contractType,
             entityId: contractId,
           },
@@ -601,7 +606,7 @@ export function InvoiceFormPage() {
         });
       }
     },
-    [draftIdFromUrl, editDetail, getValues, reset, setValue],
+    [draftIdFromUrl, editDetail, getValues, orgSellerProfile, reset, setValue],
   );
 
   const itemsWatch = useWatch({ control, name: "items" });
@@ -640,7 +645,7 @@ export function InvoiceFormPage() {
   const prevDocDateRef = useRef(defaultValues.document.documentDate);
 
   useEffect(() => {
-    reset(defaultValues, { keepDirtyValues: false, keepErrors: false });
+    reset(defaultValues, { keepDirtyValues: true, keepErrors: false });
     prevDocDateRef.current = defaultValues.document.documentDate;
   }, [defaultValues, reset]);
 
@@ -1945,7 +1950,7 @@ export function InvoiceFormPage() {
                           name="document.documentTitleTh"
                           label="Document title (Thai)"
                           className="bg-stone-50 text-stone-800"
-                          placeholder="ต้นฉบับใบกำกับภาษี"
+                          placeholder="ต้นฉบับใบแจ้งหนี้"
                           required
                           readOnly
                         />

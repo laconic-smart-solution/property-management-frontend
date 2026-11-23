@@ -5,7 +5,8 @@ export const TAX_INVOICE_ONLY_TITLE_EN = "ORIGINAL INVOICE";
 
 export const TAX_INVOICE_RECEIPT_TITLE_EN = "ORIGINAL TAX INVOICE & RECEIPT";
 
-export const TAX_INVOICE_ONLY_TITLE_TH = "ต้นฉบับใบกำกับภาษี";
+/** Thai pair for {@link TAX_INVOICE_ONLY_TITLE_EN} (invoice, not tax invoice). */
+export const TAX_INVOICE_ONLY_TITLE_TH = "ต้นฉบับใบแจ้งหนี้";
 
 export const TAX_INVOICE_RECEIPT_TITLE_TH = "ต้นฉบับใบกำกับภาษี/ใบเสร็จรับเงิน";
 
@@ -13,9 +14,39 @@ export const TAX_INVOICE_COPY_TITLE_EN = "COPY INVOICE";
 
 export const TAX_INVOICE_RECEIPT_COPY_TITLE_EN = "COPY TAX INVOICE & RECEIPT";
 
-export const TAX_INVOICE_COPY_TITLE_TH = "สำเนาใบกำกับภาษี";
+export const TAX_INVOICE_COPY_TITLE_TH = "สำเนาใบแจ้งหนี้";
 
 export const TAX_INVOICE_RECEIPT_COPY_TITLE_TH = "สำเนาใบกำกับภาษี/ใบเสร็จรับเงิน";
+
+const INVOICE_AND_RECEIPT_TITLE_TH = "ต้นฉบับใบแจ้งหนี้/ใบเสร็จรับเงิน";
+
+/** Align stored Thai with English for known invoice titles. */
+export function documentTitleThMatchingEnglish(
+  documentTitleEn: string | null | undefined,
+  documentTitleTh?: string | null,
+): string {
+  const en = (documentTitleEn ?? "").trim().toUpperCase().replace(/\s+/g, " ");
+  const th = (documentTitleTh ?? "").trim();
+  if (
+    en === "ORIGINAL INVOICE" ||
+    en === "INVOICE" ||
+    en === "COPY INVOICE"
+  ) {
+    return en.startsWith("COPY")
+      ? TAX_INVOICE_COPY_TITLE_TH
+      : TAX_INVOICE_ONLY_TITLE_TH;
+  }
+  if (
+    en === "ORIGINAL INVOICE & RECEIPT" ||
+    en === "ORIGINAL INVOICE&RECEIPT"
+  ) {
+    return INVOICE_AND_RECEIPT_TITLE_TH;
+  }
+  if (en === "COPY INVOICE & RECEIPT" || en === "COPY INVOICE&RECEIPT") {
+    return "สำเนาใบแจ้งหนี้/ใบเสร็จรับเงิน";
+  }
+  return th;
+}
 
 /** Print copies: ต้นฉบับ → สำเนา, ORIGINAL → COPY. */
 export function toPrintedCopyDocumentTitle(title: string): string {
