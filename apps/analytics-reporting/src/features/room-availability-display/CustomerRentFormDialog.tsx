@@ -22,6 +22,7 @@ import {
   computeTaxInvoiceTotals,
   cn,
 } from "@repo/ui";
+import { renderTaxInvoiceBrandingPreview } from "@repo/booking-reservation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -2021,6 +2022,7 @@ export function CustomerRentFormDialog({
                 value={invoiceData}
                 onChange={setInvoiceData}
                 sourceBadgeLabel={`Rental contract #${unit?.code || "48"} · ${invoiceData.document.taxInvoiceNumber}`}
+                renderBrandingPreview={renderTaxInvoiceBrandingPreview}
               />
             </div>
           )}

@@ -50,6 +50,7 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { LilyUserCombobox } from "./LilyUserCombobox";
+import { renderTaxInvoiceBrandingPreview } from "./LilyAuthenticatedFileImage";
 import {
   CustomerIdentificationSection,
   type CustomerIdentificationMode,
@@ -2634,6 +2635,7 @@ export function CustomerBookingFormDialog({
                   value={invoiceData}
                   onChange={setInvoiceData}
                   sourceBadgeLabel={`Booking contract · ${invoiceData.document.taxInvoiceNumber}`}
+                  renderBrandingPreview={renderTaxInvoiceBrandingPreview}
                 />
               </div>
             )}
