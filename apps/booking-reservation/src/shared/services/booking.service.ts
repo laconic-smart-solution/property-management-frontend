@@ -590,6 +590,50 @@ export const bookingService = {
     };
   },
 
+  /**
+   * Customer portal: paginated "my" bookings (POST `/my/pageable`).
+   * Ownership is enforced server-side from the JWT — do not use the admin pageable here.
+   */
+  async pageMyCustomerBookings(
+    body: CustomerBookingPageRequest,
+  ): Promise<CustomerBookingPageResult> {
+    const req = {
+      pageNumber: Math.max(1, body.pageNumber),
+      pageSize: Math.max(1, Math.min(500, body.pageSize)),
+      sortBy: body.sortBy ?? "bookingDate",
+      sortOrder: body.sortOrder ?? "DESC",
+      filter: {
+        ...(body.filter?.bookingReference
+          ? { bookingReference: body.filter.bookingReference }
+          : {}),
+        ...(body.filter?.unitId ? { unitId: body.filter.unitId } : {}),
+        ...(body.filter?.prtyUnitId != null
+          ? { prtyUnitId: body.filter.prtyUnitId }
+          : {}),
+        ...(body.filter?.bookingDate
+          ? { bookingDate: body.filter.bookingDate }
+          : {}),
+        ...(body.filter?.status ? { status: body.filter.status } : {}),
+      },
+    };
+    const res = await bookingsClient.post<ApiEnvelope<CustomerBookingDto[]>>(
+      "/my/pageable",
+      req,
+    );
+    const rows = (res.data.data ?? []).map(mapCustomerBooking);
+    const meta = parsePageMeta(res.data.meta);
+    const totalCount =
+      meta.totalElements ??
+      ((meta.pageNumber ?? req.pageNumber) - 1) * (meta.pageSize ?? req.pageSize) +
+        rows.length;
+    return {
+      data: rows,
+      totalCount: Math.max(rows.length, totalCount),
+      pageNumber: meta.pageNumber ?? req.pageNumber,
+      pageSize: meta.pageSize ?? req.pageSize,
+    };
+  },
+
   /** All customer bookings on a calendar day (admin / org-scoped) for slot collision checks. */
   async listCustomerBookingsForDate(isoDate: string): Promise<CustomerBooking[]> {
     const day = isoDate.trim().slice(0, 10);

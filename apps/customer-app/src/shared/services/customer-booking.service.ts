@@ -12,20 +12,13 @@ export const customerBookingService = {
     bookingService.listMyCustomerBookings(),
 
   /**
-   * `POST /api/v1/bookings/customer-bookings/pageable` (OpenAPI `CustomerBookingAdminPageRequest`).
-   * Optional `authServerUserId` is merged into `filter` for server-side scoping.
+   * `POST /api/v1/bookings/my/pageable` — JWT-scoped customer bookings only.
+   * Do not call the admin `/customer-bookings/pageable` from the customer app.
    */
   pageMyBookings: async (
     body: CustomerBookingPageRequest,
-    authServerUserId?: string,
   ): Promise<CustomerBookingPageResult> =>
-    bookingService.pageCustomerBookings({
-      ...body,
-      filter: {
-        ...body.filter,
-        ...(authServerUserId ? { authServerUserId } : {}),
-      },
-    }),
+    bookingService.pageMyCustomerBookings(body),
 
   getMyBookingById: async (id: string): Promise<CustomerBooking | undefined> =>
     bookingService.getMyCustomerBookingById(id),
