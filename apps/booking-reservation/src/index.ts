@@ -8,6 +8,7 @@ export {
 export {
   LilyAuthenticatedFileImage,
   renderTaxInvoiceBrandingPreview,
+  resolveBrandingSourceToDataUrl,
   type LilyAuthenticatedFileImageProps,
 } from "./components/LilyAuthenticatedFileImage";
 export {
