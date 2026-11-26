@@ -3,14 +3,11 @@ import {
   Building2,
   Calculator,
   FileText,
-  ImageIcon,
   ListOrdered,
   PenLine,
   Plus,
   Trash2,
-  Upload,
   UserRound,
-  X,
 } from "lucide-react";
 import {
   Accordion,
@@ -22,7 +19,19 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
+import { ImageDropzone } from "../form/FormImageInput";
 import { cn } from "../../lib/utils";
+
+/** Match `/billing/tax-invoice/new` (`InvoiceFormPage`) accordion chrome. */
+const FORM_ACCORDION_ITEM =
+  "scroll-mt-24 border-stone-200/90";
+const FORM_ACCORDION_TRIGGER =
+  "px-4 py-4 hover:no-underline data-[state=open]:bg-stone-50/90";
+const FORM_ACCORDION_CONTENT =
+  "[&>div]:border-none [&>div]:px-4 [&>div]:pb-5 [&>div]:pt-1";
+const FORM_SECTION_HINT = "mb-6 max-w-xl text-sm text-stone-600";
+const FORM_SECTION_HEADING =
+  "text-xs font-semibold uppercase tracking-wide text-stone-500";
 
 export function ZenicHubLogo({ className = "h-11 w-auto" }: { className?: string }) {
   return (
@@ -540,366 +549,443 @@ export function TaxInvoiceInteractiveEditor({
 
   return (
     <div className={cn("space-y-4", className)} ref={editorContainerRef}>
-      {/* Source Notice Banner */}
-      <div className="rounded-xl border border-amber-300/80 bg-amber-50/90 dark:bg-amber-950/40 dark:border-amber-800/60 p-3.5 text-xs text-amber-950 dark:text-amber-200 shadow-2xs leading-relaxed">
-        <span className="font-bold">Invoice source: </span>
+      {/* Match InvoiceFormPage amber info banner */}
+      <div className="rounded-lg border border-amber-200/90 bg-amber-50/70 px-4 py-3 text-sm text-stone-700">
+        <span className="font-semibold text-amber-900">Invoice source:</span>{" "}
         {sourceBadgeLabel || `Invoice #${value.document.taxInvoiceNumber || "—"}`}
-        <span className="text-amber-900/90 dark:text-amber-300/90">
+        <span className="text-stone-600">
           {" "}
-          — line items, seller, customer, discount, and VAT are fully editable with live interactive preview.
+          — company, customer, document, lines, totals, and signatures use the same form layout as Billing → New invoice.
         </span>
       </div>
 
-      {/* 2-Column Responsive Layout */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      {/* 2-Column Responsive Layout — same proportions as InvoiceFormPage */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(460px,560px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(520px,640px)_minmax(0,1fr)] items-start">
         {/* Left Column: Form Accordion Sections */}
-        <div className="xl:col-span-5 space-y-4">
+        <div className="space-y-4 min-w-0">
           <Accordion
             type="multiple"
             value={accordionOpen}
             onValueChange={setAccordionOpen}
             className="w-full space-y-3"
           >
-            {/* Section 1: Seller */}
+            {/* Section 1: Seller — parity with InvoiceFormPage */}
             <AccordionItem
               value="seller"
               id="tax-inv-section-seller"
-              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+              className={FORM_ACCORDION_ITEM}
             >
-              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
-                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <Building2 className="size-4 text-[#D49A42]" aria-hidden />
+              <AccordionTrigger className={FORM_ACCORDION_TRIGGER}>
+                <span className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                  <Building2 className="size-5 text-[#D49A42]" aria-hidden />
                   Company (seller)
                 </span>
               </AccordionTrigger>
-              <AccordionContent className="p-4 space-y-4 pt-2">
-                <p className="text-xs text-muted-foreground">
-                  Logo and stamp appear on the printed invoice. Legal name, tax ID, and address must match your Revenue Department registration.
+              <AccordionContent className={FORM_ACCORDION_CONTENT}>
+                <p className={FORM_SECTION_HINT}>
+                  Logo and stamp appear on the printed invoice. Legal name,
+                  tax ID, and address must match your Revenue Department
+                  registration.
                 </p>
 
-                {/* BRANDING SECTION */}
-                <div className="space-y-3.5 pt-1 border-b border-border/60 pb-4">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    BRANDING
-                  </div>
-
-                  {/* Company logo card */}
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Company logo</Label>
-                    <div className="relative rounded-xl border border-dashed border-border p-4 flex flex-col items-center justify-center bg-muted/20 min-h-[95px] transition-all hover:bg-muted/30">
-                      {value.seller.logoUrl?.trim() ? (
-                        <div className="relative group flex items-center justify-center">
-                          <img
-                            src={value.seller.logoUrl.trim()}
-                            alt="Company logo"
-                            className="max-h-16 max-w-[220px] object-contain"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => updateSeller({ logoUrl: "" })}
-                            className="absolute -top-2 -right-2 p-1 rounded-full bg-background border border-border shadow-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                            title="Remove logo"
-                          >
-                            <X className="size-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center gap-1.5">
-                          <ZenicHubLogo className="h-10 w-auto" />
-                          <span className="text-[10px] text-muted-foreground">Default ZenicHub logo active</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Company stamp / seal card */}
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Company stamp / seal</Label>
-                    <div className="relative rounded-xl border border-dashed border-border p-4 flex flex-col items-center justify-center bg-muted/10 min-h-[85px] transition-all hover:bg-muted/20">
-                      {value.seller.stampImageUrl?.trim() ? (
-                        <div className="relative group flex items-center justify-center">
-                          <img
-                            src={value.seller.stampImageUrl.trim()}
-                            alt="Company stamp"
-                            className="max-h-16 max-w-[160px] object-contain"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => updateSeller({ stampImageUrl: "" })}
-                            className="absolute -top-2 -right-2 p-1 rounded-full bg-background border border-border shadow-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                            title="Remove stamp"
-                          >
-                            <X className="size-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center gap-1 text-center">
-                          <ImageIcon className="size-5 text-muted-foreground/60" />
-                          <span className="text-xs text-muted-foreground">Drag and drop or click to choose</span>
-                          <span className="text-[10px] text-muted-foreground/70">Images only</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Authorized signature (e-sign)</Label>
-                    <div className="relative rounded-xl border border-dashed border-border p-4 flex flex-col items-center justify-center bg-muted/10 min-h-[85px] transition-all hover:bg-muted/20">
-                      {value.seller.signatureImageUrl?.trim() ? (
-                        <div className="relative group flex items-center justify-center">
-                          <img
-                            src={value.seller.signatureImageUrl.trim()}
-                            alt="Authorized signature"
-                            className="max-h-16 max-w-[160px] object-contain"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => updateSeller({ signatureImageUrl: "" })}
-                            className="absolute -top-2 -right-2 p-1 rounded-full bg-background border border-border shadow-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                            title="Remove e-sign"
-                          >
-                            <X className="size-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center gap-1 text-center">
-                          <PenLine className="size-5 text-muted-foreground/60" />
-                          <span className="text-xs text-muted-foreground">Uses the signer&apos;s profile e-sign</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* REGISTRATION SECTION */}
-                <div className="space-y-3 pt-1">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    REGISTRATION
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">
-                      Company name <span className="text-destructive">*</span>
-                    </Label>
-                    <Input
-                      value={value.seller.companyName}
-                      onChange={(e) => updateSeller({ companyName: e.target.value })}
-                      placeholder="e.g. ZenicHub Co., Ltd. (Head Office)"
-                      className="h-9 text-xs"
+                <section
+                  className="rounded-xl border border-stone-200 bg-stone-50/60 p-4 sm:p-5"
+                  aria-labelledby="seller-step-branding-heading"
+                >
+                  <h4
+                    id="seller-step-branding-heading"
+                    className={cn(FORM_SECTION_HEADING, "mb-4")}
+                  >
+                    Branding
+                  </h4>
+                  <div className="flex flex-col gap-6">
+                    <ImageDropzone
+                      label="Company logo"
+                      remoteUrl={value.seller.logoUrl?.trim() || null}
+                      onRemoteUrlChange={(url) => updateSeller({ logoUrl: url })}
+                      dropzoneClassName="min-h-[160px] bg-white/90"
+                    />
+                    <ImageDropzone
+                      label="Company stamp / seal"
+                      remoteUrl={value.seller.stampImageUrl?.trim() || null}
+                      onRemoteUrlChange={(url) =>
+                        updateSeller({ stampImageUrl: url })
+                      }
+                      dropzoneClassName="min-h-[160px] bg-white/90"
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">
-                      Company tax ID <span className="text-destructive">*</span>
-                    </Label>
-                    <Input
-                      value={value.seller.taxId}
-                      onChange={(e) => updateSeller({ taxId: e.target.value })}
-                      placeholder="0105567015789"
-                      className="h-9 text-xs font-mono"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Registered address</Label>
-                    <Textarea
-                      value={value.seller.address}
-                      onChange={(e) => updateSeller({ address: e.target.value })}
-                      rows={3}
-                      className="text-xs resize-none"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
+                </section>
+
+                <section
+                  className="mt-6 space-y-4"
+                  aria-labelledby="seller-step-registration-heading"
+                >
+                  <h4
+                    id="seller-step-registration-heading"
+                    className={FORM_SECTION_HEADING}
+                  >
+                    Registration
+                  </h4>
+                  <div className="flex flex-col gap-4">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Phone</Label>
+                      <Label className="text-sm font-medium text-foreground">
+                        Company name <span className="text-destructive">*</span>
+                      </Label>
+                      <Input
+                        value={value.seller.companyName}
+                        onChange={(e) =>
+                          updateSeller({ companyName: e.target.value })
+                        }
+                        placeholder="Laconic Property Management Co., Ltd."
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-sm font-medium text-foreground">
+                        Company tax ID <span className="text-destructive">*</span>
+                      </Label>
+                      <Input
+                        value={value.seller.taxId}
+                        onChange={(e) => updateSeller({ taxId: e.target.value })}
+                        placeholder="0105567015789"
+                        className="font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-sm font-medium text-foreground">
+                        Registered address <span className="text-destructive">*</span>
+                      </Label>
+                      <Textarea
+                        value={value.seller.address}
+                        onChange={(e) =>
+                          updateSeller({ address: e.target.value })
+                        }
+                        placeholder="123 Sukhumvit Road, Khlong Toei, Bangkok 10110"
+                        rows={4}
+                        className="resize-none"
+                      />
+                    </div>
+                  </div>
+                </section>
+
+                <section
+                  className="mt-6 space-y-4"
+                  aria-labelledby="seller-step-contact-heading"
+                >
+                  <h4
+                    id="seller-step-contact-heading"
+                    className={FORM_SECTION_HEADING}
+                  >
+                    Contact
+                  </h4>
+                  <div className="flex flex-col gap-4">
+                    <div className="space-y-1.5">
+                      <Label className="text-sm font-medium text-foreground">
+                        Phone
+                      </Label>
                       <Input
                         value={value.seller.phone || ""}
                         onChange={(e) => updateSeller({ phone: e.target.value })}
                         placeholder="02-123-4567"
-                        className="h-9 text-xs"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Email</Label>
+                      <Label className="text-sm font-medium text-foreground">
+                        Email
+                      </Label>
                       <Input
+                        type="email"
                         value={value.seller.email || ""}
                         onChange={(e) => updateSeller({ email: e.target.value })}
-                        placeholder="billing@zenichub.com"
-                        className="h-9 text-xs"
+                        placeholder="billing@laconic.co.th"
                       />
                     </div>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Signatory Title</Label>
-                    <Input
-                      value={value.seller.signatoryTitle || ""}
-                      onChange={(e) => updateSeller({ signatoryTitle: e.target.value })}
-                      placeholder=""
-                      className="h-9 text-xs"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
+                </section>
+
+                <section
+                  className="mt-6 space-y-4"
+                  aria-labelledby="seller-step-signatory-heading"
+                >
+                  <h4
+                    id="seller-step-signatory-heading"
+                    className={FORM_SECTION_HEADING}
+                  >
+                    Authorized signatory
+                  </h4>
+                  <div className="flex flex-col gap-4">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">In the name of (Thai)</Label>
+                      <Label className="text-sm font-medium text-foreground">
+                        Signatory title / label
+                      </Label>
+                      <Input
+                        value={value.seller.signatoryTitle || ""}
+                        onChange={(e) =>
+                          updateSeller({ signatoryTitle: e.target.value })
+                        }
+                        placeholder="Authorized signature"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-sm font-medium text-foreground">
+                        In the name of (Thai){" "}
+                        <span className="text-destructive">*</span>
+                      </Label>
                       <Input
                         value={value.seller.signatoryName || ""}
-                        onChange={(e) => updateSeller({ signatoryName: e.target.value })}
+                        onChange={(e) =>
+                          updateSeller({ signatoryName: e.target.value })
+                        }
                         placeholder="ในนามของบริษัท ซีนิคฮับ จำกัด"
-                        className="h-9 text-xs"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Signatory Name (EN)</Label>
+                      <Label className="text-sm font-medium text-foreground">
+                        In the name of (English)
+                      </Label>
                       <Input
                         value={value.seller.signatoryNameEn || ""}
-                        onChange={(e) => updateSeller({ signatoryNameEn: e.target.value })}
+                        onChange={(e) =>
+                          updateSeller({ signatoryNameEn: e.target.value })
+                        }
                         placeholder="In the name of Zenichub Co., Ltd"
-                        className="h-9 text-xs"
                       />
                     </div>
                   </div>
-                </div>
+                </section>
               </AccordionContent>
             </AccordionItem>
 
-            {/* Section 2: Customer */}
+            {/* Section 2: Customer — parity with InvoiceFormPage */}
             <AccordionItem
               value="customer"
               id="tax-inv-section-customer"
-              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+              className={FORM_ACCORDION_ITEM}
             >
-              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
-                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <UserRound className="size-4 text-[#D49A42]" aria-hidden />
+              <AccordionTrigger className={FORM_ACCORDION_TRIGGER}>
+                <span className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                  <UserRound className="size-5 text-[#D49A42]" aria-hidden />
                   Customer (buyer)
                 </span>
               </AccordionTrigger>
-              <AccordionContent className="p-4 space-y-4 pt-2">
-                <p className="text-xs text-muted-foreground">
-                  Buyer details for tax reporting and legal receipt generation.
+              <AccordionContent className={FORM_ACCORDION_CONTENT}>
+                <p className={FORM_SECTION_HINT}>
+                  Confirm legal name, tax ID, and address match the buyer’s tax
+                  registration. Prefill comes from the booking or rent flow.
                 </p>
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">
-                      Customer / Legal Name <span className="text-destructive">*</span>
-                    </Label>
-                    <Input
-                      value={value.customer.name}
-                      onChange={(e) => updateCustomer({ name: e.target.value })}
-                      placeholder="Customer name"
-                      className="h-9 text-xs font-medium"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
+
+                <section
+                  className="space-y-4"
+                  aria-labelledby="customer-step-identity-heading"
+                >
+                  <h4
+                    id="customer-step-identity-heading"
+                    className={FORM_SECTION_HEADING}
+                  >
+                    Customer identity
+                  </h4>
+                  <div className="flex flex-col gap-4">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Customer Tax ID</Label>
+                      <Label className="text-sm font-medium text-foreground">
+                        Customer / legal name{" "}
+                        <span className="text-destructive">*</span>
+                      </Label>
                       <Input
-                        value={value.customer.taxId || ""}
-                        onChange={(e) => updateCustomer({ taxId: e.target.value })}
-                        placeholder="0105567000000"
-                        className="h-9 text-xs font-mono"
+                        value={value.customer.name}
+                        onChange={(e) => updateCustomer({ name: e.target.value })}
+                        placeholder="บริษัท ตัวอย่าง จำกัด / Example Customer Co., Ltd."
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Phone</Label>
+                      <Label className="text-sm font-medium text-foreground">
+                        Customer tax ID
+                      </Label>
+                      <Input
+                        value={value.customer.taxId || ""}
+                        onChange={(e) => updateCustomer({ taxId: e.target.value })}
+                        placeholder="0105567015789"
+                        className="font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-sm font-medium text-foreground">
+                        Phone
+                      </Label>
                       <Input
                         value={value.customer.phone || ""}
                         onChange={(e) => updateCustomer({ phone: e.target.value })}
                         placeholder="081-234-5678"
-                        className="h-9 text-xs"
                       />
                     </div>
                   </div>
+                </section>
+
+                <section
+                  className="mt-6 space-y-4"
+                  aria-labelledby="customer-step-address-heading"
+                >
+                  <h4
+                    id="customer-step-address-heading"
+                    className={FORM_SECTION_HEADING}
+                  >
+                    Billing address
+                  </h4>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Billing Address</Label>
+                    <Label className="text-sm font-medium text-foreground">
+                      Address <span className="text-destructive">*</span>
+                    </Label>
                     <Textarea
                       value={value.customer.address || ""}
-                      onChange={(e) => updateCustomer({ address: e.target.value })}
-                      rows={3}
+                      onChange={(e) =>
+                        updateCustomer({ address: e.target.value })
+                      }
+                      rows={4}
                       placeholder="เลขที่ / อาคาร / ถนน / แขวง / เขต / จังหวัด / รหัสไปรษณีย์"
-                      className="text-xs resize-none"
+                      className="resize-none"
                     />
                   </div>
-                </div>
+                </section>
               </AccordionContent>
             </AccordionItem>
 
-            {/* Section 3: Document */}
+            {/* Section 3: Document — parity with InvoiceFormPage */}
             <AccordionItem
               value="document"
               id="tax-inv-section-document"
-              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+              className={FORM_ACCORDION_ITEM}
             >
-              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
-                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <FileText className="size-4 text-[#D49A42]" aria-hidden />
+              <AccordionTrigger className={FORM_ACCORDION_TRIGGER}>
+                <span className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                  <FileText className="size-5 text-[#D49A42]" aria-hidden />
                   Document
                 </span>
               </AccordionTrigger>
-              <AccordionContent className="p-4 space-y-4 pt-2">
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
+              <AccordionContent className={FORM_ACCORDION_CONTENT}>
+                <p className={FORM_SECTION_HINT}>
+                  Titles, issue date, invoice number, and footer. Linking to a
+                  booking or contract is optional when opened from Billing.
+                </p>
+
+                <section
+                  className="space-y-4"
+                  aria-labelledby="document-step-titles-heading"
+                >
+                  <h4
+                    id="document-step-titles-heading"
+                    className={FORM_SECTION_HEADING}
+                  >
+                    Document titles
+                  </h4>
+                  <div className="flex flex-col gap-4">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Document Title (Thai)</Label>
+                      <Label className="text-sm font-medium text-foreground">
+                        Document title (Thai)
+                      </Label>
                       <Input
                         value={value.document.documentTitleTh}
-                        onChange={(e) => updateDocument({ documentTitleTh: e.target.value })}
-                        className="h-9 text-xs"
+                        onChange={(e) =>
+                          updateDocument({ documentTitleTh: e.target.value })
+                        }
+                        placeholder="ต้นฉบับใบแจ้งหนี้"
+                        className="bg-stone-50 text-stone-800"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Document Title (EN)</Label>
+                      <Label className="text-sm font-medium text-foreground">
+                        Document title (English)
+                      </Label>
                       <Input
                         value={value.document.documentTitleEn}
-                        onChange={(e) => updateDocument({ documentTitleEn: e.target.value })}
-                        className="h-9 text-xs"
+                        onChange={(e) =>
+                          updateDocument({ documentTitleEn: e.target.value })
+                        }
+                        placeholder="ORIGINAL INVOICE"
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                </section>
+
+                <section
+                  className="mt-6 space-y-4"
+                  aria-labelledby="document-step-date-number-heading"
+                >
+                  <h4
+                    id="document-step-date-number-heading"
+                    className={FORM_SECTION_HEADING}
+                  >
+                    Issue date & number
+                  </h4>
+                  <div className="flex flex-col gap-4">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Document Date</Label>
+                      <Label className="text-sm font-medium text-foreground">
+                        Document date
+                      </Label>
                       <Input
                         value={value.document.documentDate}
-                        onChange={(e) => updateDocument({ documentDate: e.target.value })}
+                        onChange={(e) =>
+                          updateDocument({ documentDate: e.target.value })
+                        }
                         placeholder="DD/MM/YYYY"
-                        className="h-9 text-xs font-mono"
+                        className="font-mono"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">
-                        {(value.document.documentTitleEn || "").toUpperCase().includes("RECEIPT")
-                          ? "Tax Invoice Number"
-                          : "Invoice Number"}
+                      <Label className="text-sm font-medium text-foreground">
+                        {(value.document.documentTitleEn || "")
+                          .toUpperCase()
+                          .includes("RECEIPT")
+                          ? "Tax invoice number"
+                          : "Invoice number"}
                       </Label>
                       <Input
                         value={value.document.taxInvoiceNumber}
-                        onChange={(e) => updateDocument({ taxInvoiceNumber: e.target.value })}
-                        placeholder="INV-BK-202604-001"
-                        className="h-9 text-xs font-mono font-medium"
+                        onChange={(e) =>
+                          updateDocument({ taxInvoiceNumber: e.target.value })
+                        }
+                        placeholder="YYYYMM-NNN (e.g. 202604-019)"
+                        className="font-mono"
                       />
                     </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Payment Due Date</Label>
+                      <Label className="text-sm font-medium text-foreground">
+                        Due date
+                      </Label>
                       <Input
                         value={value.document.dueDate || ""}
-                        onChange={(e) => updateDocument({ dueDate: e.target.value })}
+                        onChange={(e) =>
+                          updateDocument({ dueDate: e.target.value })
+                        }
                         placeholder="DD/MM/YYYY"
-                        className="h-9 text-xs font-mono"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Footer Label</Label>
-                      <Input
-                        value={value.document.documentLabel || ""}
-                        onChange={(e) => updateDocument({ documentLabel: e.target.value })}
-                        placeholder="Original tax invoice / Receipt"
-                        className="h-9 text-xs"
+                        className="font-mono"
                       />
                     </div>
                   </div>
-                </div>
+                </section>
+
+                <section
+                  className="mt-6 space-y-4"
+                  aria-labelledby="document-step-footer-heading"
+                >
+                  <h4
+                    id="document-step-footer-heading"
+                    className={FORM_SECTION_HEADING}
+                  >
+                    Footer & references
+                  </h4>
+                  <div className="flex flex-col gap-4">
+                    <div className="space-y-1.5">
+                      <Label className="text-sm font-medium text-foreground">
+                        Footer document label (optional)
+                      </Label>
+                      <Input
+                        value={value.document.documentLabel || ""}
+                        onChange={(e) =>
+                          updateDocument({ documentLabel: e.target.value })
+                        }
+                        placeholder="Original tax invoice / Receipt"
+                      />
+                    </div>
+                  </div>
+                </section>
               </AccordionContent>
             </AccordionItem>
 
@@ -907,28 +993,39 @@ export function TaxInvoiceInteractiveEditor({
             <AccordionItem
               value="lines"
               id="tax-inv-section-lines"
-              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+              className={FORM_ACCORDION_ITEM}
             >
-              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
-                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <ListOrdered className="size-4 text-[#D49A42]" aria-hidden />
-                  Line items ({value.items.length})
+              <AccordionTrigger className={FORM_ACCORDION_TRIGGER}>
+                <span className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                  <ListOrdered className="size-5 text-[#D49A42]" aria-hidden />
+                  Line items
                 </span>
               </AccordionTrigger>
-              <AccordionContent className="p-4 space-y-4 pt-2">
-                <p className="text-xs text-muted-foreground">
-                  Quantity × Unit price in THB. Add custom lines for cleaning, equipment, or deposits.
+              <AccordionContent className={FORM_ACCORDION_CONTENT}>
+                <p className={FORM_SECTION_HINT}>
+                  Each line is quantity × unit price in THB. Add a reference
+                  invoice or document id when you need an audit trail (e.g.
+                  booking invoice).
                 </p>
 
-                <div className="space-y-3">
+                <section className="space-y-4" aria-labelledby="lines-step-lines-heading">
+                  <div className="flex flex-col gap-1">
+                    <h4 id="lines-step-lines-heading" className={FORM_SECTION_HEADING}>
+                      Invoice lines
+                    </h4>
+                    <p className="text-xs text-stone-500">
+                      {value.items.length} line{value.items.length === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                <div className="space-y-4">
                   {value.items.map((item, idx) => (
                     <div
                       key={item.id || idx}
                       id={`tax-inv-line-${idx}`}
-                      className="scroll-mt-28 rounded-xl border border-border bg-muted/20 p-3.5 space-y-3 shadow-2xs transition-all hover:border-[#D49A42]/50"
+                      className="scroll-mt-28 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm ring-1 ring-stone-950/5"
                     >
-                      <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
-                        <span className="text-xs font-bold text-foreground">
+                      <div className="flex items-center justify-between gap-2 border-b border-stone-100 bg-stone-50/80 px-4 py-3 sm:px-5">
+                        <span className="text-sm font-semibold text-stone-900 shrink-0">
                           Line {idx + 1}
                         </span>
                         {value.items.length > 1 && (
@@ -936,54 +1033,55 @@ export function TaxInvoiceInteractiveEditor({
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                            className="h-8 px-2 text-xs text-destructive hover:bg-destructive/10"
                             onClick={() => removeLineItem(idx)}
                           >
-                            <Trash2 className="size-3 mr-1" />
+                            <Trash2 className="size-3.5 mr-1" />
                             Remove
                           </Button>
                         )}
                       </div>
 
-                      <div className="space-y-2.5">
-                        <div className="space-y-1">
-                          <Label className="text-[11px] font-semibold">Description (Details)</Label>
+                      <div className="space-y-4 p-4 sm:p-5">
+                        <div className="space-y-1.5">
+                          <Label className="text-sm font-medium text-foreground">
+                            Description (Details)
+                          </Label>
                           <Input
                             value={item.description}
                             onChange={(e) => updateLineItem(idx, { description: e.target.value })}
                             placeholder="e.g. Facility Room Booking / Rental Payment"
-                            className="h-8 text-xs font-medium"
                           />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <Label className="text-[11px] font-semibold">Sub-detail</Label>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <div className="space-y-1.5">
+                            <Label className="text-sm font-medium text-foreground">Sub-detail</Label>
                             <Input
                               value={item.descriptionDetails || ""}
                               onChange={(e) =>
                                 updateLineItem(idx, { descriptionDetails: e.target.value })
                               }
                               placeholder="e.g. Additional details, scope, or schedule"
-                              className="h-8 text-xs"
                             />
                           </div>
-                          <div className="space-y-1">
-                            <Label className="text-[11px] font-semibold">Reference Ref / Note</Label>
+                          <div className="space-y-1.5">
+                            <Label className="text-sm font-medium text-foreground">
+                              Reference / note
+                            </Label>
                             <Input
                               value={item.referenceInvoice || item.note || ""}
                               onChange={(e) =>
                                 updateLineItem(idx, { referenceInvoice: e.target.value })
                               }
                               placeholder="e.g. BK-202609-01"
-                              className="h-8 text-xs"
                             />
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-12 gap-2 pt-1 border-t border-border/50">
-                          <div className="col-span-3 space-y-1">
-                            <Label className="text-[11px] font-semibold">Qty</Label>
+                        <div className="grid grid-cols-12 gap-3 border-t border-stone-100 pt-4">
+                          <div className="col-span-3 space-y-1.5">
+                            <Label className="text-sm font-medium text-foreground">Qty</Label>
                             <Input
                               type="number"
                               min={0.01}
@@ -994,15 +1092,15 @@ export function TaxInvoiceInteractiveEditor({
                                   quantity: Math.max(0, Number(e.target.value) || 0),
                                 })
                               }
-                              className="h-8 text-xs font-mono"
+                              className="font-mono"
                             />
                           </div>
-                          <div className="col-span-4 space-y-1">
-                            <Label className="text-[11px] font-semibold">Unit</Label>
+                          <div className="col-span-4 space-y-1.5">
+                            <Label className="text-sm font-medium text-foreground">Unit</Label>
                             <select
                               value={item.unit}
                               onChange={(e) => updateLineItem(idx, { unit: e.target.value })}
-                              className="w-full h-8 px-2 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
+                              className="w-full h-9 px-3 text-sm rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
                             >
                               {COMMON_UNIT_OPTIONS.map((opt) => (
                                 <option key={opt} value={opt}>
@@ -1014,8 +1112,10 @@ export function TaxInvoiceInteractiveEditor({
                               )}
                             </select>
                           </div>
-                          <div className="col-span-5 space-y-1">
-                            <Label className="text-[11px] font-semibold">Unit Price (THB)</Label>
+                          <div className="col-span-5 space-y-1.5">
+                            <Label className="text-sm font-medium text-foreground">
+                              Unit price (THB)
+                            </Label>
                             <Input
                               type="number"
                               min={0}
@@ -1025,14 +1125,14 @@ export function TaxInvoiceInteractiveEditor({
                                   unitPrice: Math.max(0, Number(e.target.value) || 0),
                                 })
                               }
-                              className="h-8 text-xs font-mono"
+                              className="font-mono"
                             />
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between text-xs pt-1">
-                          <span className="text-muted-foreground font-medium">Line Amount:</span>
-                          <span className="font-mono font-bold text-foreground">
+                        <div className="flex items-center justify-between text-sm pt-1">
+                          <span className="text-stone-500 font-medium">Line amount</span>
+                          <span className="font-mono font-semibold text-stone-900">
                             THB {formatThb(item.amount)}
                           </span>
                         </div>
@@ -1044,13 +1144,14 @@ export function TaxInvoiceInteractiveEditor({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="w-full h-9 text-xs font-semibold gap-1.5 border-dashed"
+                    className="w-full h-10 text-sm font-semibold gap-1.5 border-dashed border-stone-300"
                     onClick={addLineItem}
                   >
-                    <Plus className="size-3.5" />
+                    <Plus className="size-4" />
                     Add line item
                   </Button>
                 </div>
+                </section>
               </AccordionContent>
             </AccordionItem>
 
@@ -1058,25 +1159,25 @@ export function TaxInvoiceInteractiveEditor({
             <AccordionItem
               value="totals"
               id="tax-inv-section-totals"
-              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+              className={FORM_ACCORDION_ITEM}
             >
-              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
-                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <Calculator className="size-4 text-[#D49A42]" aria-hidden />
+              <AccordionTrigger className={FORM_ACCORDION_TRIGGER}>
+                <span className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                  <Calculator className="size-5 text-[#D49A42]" aria-hidden />
                   Totals &amp; VAT
                 </span>
               </AccordionTrigger>
-              <AccordionContent className="p-4 space-y-4 pt-2">
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
+              <AccordionContent className={FORM_ACCORDION_CONTENT}>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Apply Discount</Label>
+                      <Label className="text-sm font-medium text-foreground">Apply discount</Label>
                       <select
                         value={discountEnabledChoice}
                         onChange={(e) =>
                           updateDiscountEnabled(e.target.value as "yes" | "no")
                         }
-                        className="w-full h-9 px-2.5 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
+                        className="w-full h-9 px-3 text-sm rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
                       >
                         <option value="yes">Yes</option>
                         <option value="no">No</option>
@@ -1084,13 +1185,13 @@ export function TaxInvoiceInteractiveEditor({
                     </div>
                     {discountEnabledChoice === "yes" ? (
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">Discount Type</Label>
+                        <Label className="text-sm font-medium text-foreground">Discount type</Label>
                         <select
                           value={value.discountKind}
                           onChange={(e) =>
                             updateDiscountKind(e.target.value as DiscountKind)
                           }
-                          className="w-full h-9 px-2.5 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
+                          className="w-full h-9 px-3 text-sm rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
                         >
                           <option value="fixed">Fixed amount (THB)</option>
                           <option value="percent">Percentage (%)</option>
@@ -1103,7 +1204,7 @@ export function TaxInvoiceInteractiveEditor({
 
                   {discountEnabledChoice === "yes" ? (
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">
+                      <Label className="text-sm font-medium text-foreground">
                         {value.discountKind === "percent"
                           ? "Discount (%)"
                           : "Discount (THB)"}
@@ -1119,7 +1220,7 @@ export function TaxInvoiceInteractiveEditor({
                               Math.max(0, Number(e.target.value) || 0),
                             )
                           }
-                          className="h-9 text-xs font-mono"
+                          className="font-mono"
                         />
                       ) : (
                         <Input
@@ -1129,19 +1230,19 @@ export function TaxInvoiceInteractiveEditor({
                           onChange={(e) =>
                             updateDiscount(Math.max(0, Number(e.target.value) || 0))
                           }
-                          className="h-9 text-xs font-mono"
+                          className="font-mono"
                         />
                       )}
                     </div>
                   ) : null}
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-semibold">Apply VAT</Label>
+                      <Label className="text-sm font-medium text-foreground">Apply VAT</Label>
                       <select
                         value={value.vatEnabled}
                         onChange={(e) => updateVatEnabled(e.target.value as "yes" | "no")}
-                        className="w-full h-9 px-2.5 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
+                        className="w-full h-9 px-3 text-sm rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
                       >
                         <option value="yes">Yes (Include VAT)</option>
                         <option value="no">No (0% VAT)</option>
@@ -1150,11 +1251,11 @@ export function TaxInvoiceInteractiveEditor({
 
                     {value.vatEnabled === "yes" && (
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">VAT %</Label>
+                        <Label className="text-sm font-medium text-foreground">VAT %</Label>
                         <select
                           value={value.vatPercent}
                           onChange={(e) => updateVatPercent(Number(e.target.value) || 7)}
-                          className="w-full h-9 px-2.5 text-xs rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
+                          className="w-full h-9 px-3 text-sm rounded-md border border-input bg-background font-normal focus:outline-none focus:ring-1 focus:ring-ring"
                         >
                           <option value={7}>7% (Thailand Standard)</option>
                           <option value={0}>0%</option>
@@ -1164,16 +1265,15 @@ export function TaxInvoiceInteractiveEditor({
                     )}
                   </div>
 
-                  {/* Calculated Totals Summary Box */}
-                  <div className="rounded-xl border border-border/80 bg-muted/30 p-3.5 space-y-2 text-xs">
-                    <div className="flex justify-between text-muted-foreground">
+                  <div className="rounded-xl border border-stone-200 bg-stone-50/80 p-4 space-y-2 text-sm">
+                    <div className="flex justify-between text-stone-600">
                       <span>Subtotal</span>
-                      <span className="font-mono font-medium text-foreground">
+                      <span className="font-mono font-medium text-stone-900">
                         {formatThb(currentTotals.subtotal)}
                       </span>
                     </div>
                     {discountEnabledChoice === "yes" ? (
-                      <div className="flex justify-between text-muted-foreground">
+                      <div className="flex justify-between text-stone-600">
                         <span>
                           Discount
                           {value.discountKind === "percent"
@@ -1185,22 +1285,22 @@ export function TaxInvoiceInteractiveEditor({
                         </span>
                       </div>
                     ) : null}
-                    <div className="flex justify-between text-muted-foreground">
+                    <div className="flex justify-between text-stone-600">
                       <span>Before VAT</span>
-                      <span className="font-mono font-medium text-foreground">
+                      <span className="font-mono font-medium text-stone-900">
                         {formatThb(currentTotals.beforeVat)}
                       </span>
                     </div>
                     {value.vatEnabled === "yes" && (
-                      <div className="flex justify-between text-muted-foreground">
+                      <div className="flex justify-between text-stone-600">
                         <span>VAT ({value.vatPercent}%)</span>
-                        <span className="font-mono font-medium text-foreground">
+                        <span className="font-mono font-medium text-stone-900">
                           {formatThb(currentTotals.vatAmount)}
                         </span>
                       </div>
                     )}
-                    <div className="flex justify-between pt-2 border-t border-border font-bold text-sm text-foreground">
-                      <span>Grand Total (THB)</span>
+                    <div className="flex justify-between pt-2 border-t border-stone-200 font-bold text-base text-stone-900">
+                      <span>Grand total (THB)</span>
                       <span className="font-mono text-[#D49A42]">
                         {formatThb(currentTotals.grandTotal)}
                       </span>
@@ -1214,51 +1314,56 @@ export function TaxInvoiceInteractiveEditor({
             <AccordionItem
               value="remarks"
               id="tax-inv-section-remarks"
-              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+              className={FORM_ACCORDION_ITEM}
             >
-              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
-                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <PenLine className="size-4 text-[#D49A42]" aria-hidden />
-                  Notes &amp; Payment
+              <AccordionTrigger className={FORM_ACCORDION_TRIGGER}>
+                <span className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                  <PenLine className="size-5 text-[#D49A42]" aria-hidden />
+                  Notes &amp; payment
                 </span>
               </AccordionTrigger>
-              <AccordionContent className="p-4 space-y-4 pt-2">
-                <div className="space-y-3">
+              <AccordionContent className={FORM_ACCORDION_CONTENT}>
+                <div className="flex flex-col gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Withholding Tax Note (Thai)</Label>
+                    <Label className="text-sm font-medium text-foreground">
+                      Withholding tax note (Thai)
+                    </Label>
                     <Input
                       value={value.remarks.withholdingTaxNoteTh || ""}
                       onChange={(e) => updateRemarks({ withholdingTaxNoteTh: e.target.value })}
                       placeholder="e.g. หมายเหตุ : บริษัทได้รับการยกเว้นหักภาษี ณ ที่จ่าย 3% ตามเลขที่บัตรส่งเสริม 68-0755-2-00-5-0"
-                      className="h-9 text-xs"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Withholding Tax Note (EN)</Label>
+                    <Label className="text-sm font-medium text-foreground">
+                      Withholding tax note (EN)
+                    </Label>
                     <Input
                       value={value.remarks.withholdingTaxNoteEn || ""}
                       onChange={(e) => updateRemarks({ withholdingTaxNoteEn: e.target.value })}
                       placeholder="e.g. Remark : Please do not withhold Tax 3% - Tax exemption by BOI No. 68-0755-2-00-5-0"
-                      className="h-9 text-xs"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Payment Instruction (Thai)</Label>
+                    <Label className="text-sm font-medium text-foreground">
+                      Payment instruction (Thai)
+                    </Label>
                     <Input
                       value={value.remarks.paymentInstructionTh || ""}
                       onChange={(e) => updateRemarks({ paymentInstructionTh: e.target.value })}
                       placeholder="e.g. กรุณาโอนเงินเข้าบัญชีในนาม บจก. ซีนิคฮับ"
-                      className="h-9 text-xs"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Bank Account Details</Label>
+                    <Label className="text-sm font-medium text-foreground">
+                      Bank account details
+                    </Label>
                     <Textarea
                       value={value.remarks.bankAccountDetails || ""}
                       onChange={(e) => updateRemarks({ bankAccountDetails: e.target.value })}
                       rows={3}
                       placeholder="e.g. บัญชีออมทรัพย์ ธ.กสิกรไทย สาขาถนนรัชดาภิเษก(สุขุมวิท-พระราม4) เลขที่บัญชี 212-8-05026-7"
-                      className="text-xs resize-none"
+                      className="resize-none"
                     />
                   </div>
                 </div>
@@ -1269,58 +1374,58 @@ export function TaxInvoiceInteractiveEditor({
             <AccordionItem
               value="signatures"
               id="tax-inv-section-signatures"
-              className="scroll-mt-24 border border-border bg-card rounded-xl shadow-2xs overflow-hidden"
+              className={FORM_ACCORDION_ITEM}
             >
-              <AccordionTrigger className="px-4 py-3 hover:no-underline data-[state=open]:bg-muted/40">
-                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <PenLine className="size-4 text-[#D49A42]" aria-hidden />
+              <AccordionTrigger className={FORM_ACCORDION_TRIGGER}>
+                <span className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                  <PenLine className="size-5 text-[#D49A42]" aria-hidden />
                   Signature dates
                 </span>
               </AccordionTrigger>
-              <AccordionContent className="p-4 space-y-4 pt-2">
+              <AccordionContent className={FORM_ACCORDION_CONTENT}>
                 {(() => {
                   const isReceipt =
                     (value.document.documentTitleEn || "").toUpperCase().includes("TAX INVOICE") ||
                     ((value.document.documentTitleEn || "").toUpperCase().includes("RECEIPT") &&
                       !(value.document.documentTitleEn || "").toUpperCase().includes("ORIGINAL INVOICE"));
                   return (
-                    <div className={cn("grid gap-3", isReceipt ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
+                    <div className={cn("grid gap-4", isReceipt ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" : "grid-cols-1 sm:grid-cols-3")}>
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">Customer Date</Label>
+                        <Label className="text-sm font-medium text-foreground">Customer date</Label>
                         <Input
                           value={value.signatures.customerDate || ""}
                           onChange={(e) => updateSignatures({ customerDate: e.target.value })}
                           placeholder="DD/MM/YYYY"
-                          className="h-9 text-xs font-mono"
+                          className="font-mono"
                         />
                       </div>
                       {isReceipt ? (
                         <div className="space-y-1.5">
-                          <Label className="text-xs font-semibold">Received by Date</Label>
+                          <Label className="text-sm font-medium text-foreground">Received by date</Label>
                           <Input
                             value={value.signatures.receivedByDate || ""}
                             onChange={(e) => updateSignatures({ receivedByDate: e.target.value })}
                             placeholder="DD/MM/YYYY"
-                            className="h-9 text-xs font-mono"
+                            className="font-mono"
                           />
                         </div>
                       ) : null}
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">Accountant Date</Label>
+                        <Label className="text-sm font-medium text-foreground">Accountant date</Label>
                         <Input
                           value={value.signatures.accountantDate || ""}
                           onChange={(e) => updateSignatures({ accountantDate: e.target.value })}
                           placeholder="DD/MM/YYYY"
-                          className="h-9 text-xs font-mono"
+                          className="font-mono"
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold">Approved Date</Label>
+                        <Label className="text-sm font-medium text-foreground">Approved date</Label>
                         <Input
                           value={value.signatures.approvedByDate || ""}
                           onChange={(e) => updateSignatures({ approvedByDate: e.target.value })}
                           placeholder="DD/MM/YYYY"
-                          className="h-9 text-xs font-mono"
+                          className="font-mono"
                         />
                       </div>
                     </div>
@@ -1334,19 +1439,19 @@ export function TaxInvoiceInteractiveEditor({
         </div>
 
         {/* Right Column: Live Paper Preview with Hotspot Click Navigation */}
-        <div className="xl:col-span-7 space-y-2">
+        <div className="min-w-0 space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="w-1 h-3.5 bg-[#D49A42] rounded-full" />
-              <span className="text-[11px] font-bold tracking-wider text-foreground uppercase">
-                LIVE PREVIEW
+              <span className="text-[11px] font-bold tracking-wider text-stone-800 uppercase">
+                Live preview
               </span>
             </div>
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-[10px] text-stone-500">
               Click any section to edit
             </span>
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-stone-500">
             Thai B2B/B2C template with live paper layout. Click anywhere on the preview to jump to matching fields.
           </p>
 

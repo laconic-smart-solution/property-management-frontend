@@ -137,7 +137,12 @@ export type {
   MentionSuggestionItem,
 } from "./components/rich-text/mention/types";
 export { FormTextarea, type FormTextareaProps } from "./components/form/FormTextarea";
-export { FormImageInput, type FormImageInputProps } from "./components/form/FormImageInput";
+export {
+  FormImageInput,
+  ImageDropzone,
+  type FormImageInputProps,
+  type ImageDropzoneProps,
+} from "./components/form/FormImageInput";
 export { FormTextInput, type FormTextInputProps } from "./components/form/FormTextInput";
 export { FormCheckbox, type FormCheckboxProps } from "./components/form/FormCheckbox";
 export { FormRadioGroup, type FormRadioGroupProps } from "./components/form/FormRadioGroup";
