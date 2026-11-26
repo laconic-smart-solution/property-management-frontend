@@ -842,7 +842,7 @@ export function CustomerRentFormDialog({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-          className="max-w-6xl w-[96vw] max-h-[92vh] overflow-hidden flex flex-col p-0 bg-background sm:rounded-2xl border border-border shadow-2xl transition-all duration-300"
+          className="w-[min(98vw,1680px)] max-w-[min(98vw,1680px)] max-h-[92vh] overflow-hidden flex flex-col p-0 bg-background sm:rounded-2xl border border-border shadow-2xl transition-all duration-300"
         >
         {/* Header */}
         <DialogHeader className="shrink-0 border-b border-border/70 px-6 py-4 bg-muted/20">
