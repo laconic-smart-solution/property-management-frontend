@@ -50,7 +50,10 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { LilyUserCombobox } from "./LilyUserCombobox";
-import { renderTaxInvoiceBrandingPreview } from "./LilyAuthenticatedFileImage";
+import {
+  renderTaxInvoiceBrandingPreview,
+  resolveBrandingSourceToDataUrl,
+} from "./LilyAuthenticatedFileImage";
 import {
   CustomerIdentificationSection,
   type CustomerIdentificationMode,
@@ -691,26 +694,44 @@ export function CustomerBookingFormDialog({
       let cancelled = false;
       void lilyMainClient
         .get<{ data?: any }>(`/organizations/${orgId}`)
-        .then((res) => {
+        .then(async (res) => {
           if (cancelled) return;
           const org = res.data?.data;
-          if (org) {
-            setInvoiceData((prev) => ({
-              ...prev,
-              seller: {
-                ...prev.seller,
-                companyName: org.name
-                  ? (/\((?:head office|สำนักงานใหญ่)\)$/i.test(org.name) ? org.name : `${org.name} (Head Office)`)
-                  : prev.seller.companyName,
-                taxId: org.companyTaxId ? org.companyTaxId.replace(/\D/g, "") : prev.seller.taxId,
-                address: org.registeredAddress || prev.seller.address,
-                phone: org.contactPhone || prev.seller.phone,
-                email: org.contactEmail || prev.seller.email,
-                logoUrl: org.logoUrl || prev.seller.logoUrl,
-                stampImageUrl: org.stampImageUrl || prev.seller.stampImageUrl,
-              },
-            }));
-          }
+          if (!org) return;
+
+          const rawLogo = typeof org.logoUrl === "string" ? org.logoUrl.trim() : "";
+          const rawStamp =
+            typeof org.stampImageUrl === "string" ? org.stampImageUrl.trim() : "";
+
+          // Prefetch JWT-protected org branding into data URLs so dropzone +
+          // live preview can use plain <img> (same as a freshly uploaded file).
+          const [logoDataUrl, stampDataUrl] = await Promise.all([
+            rawLogo ? resolveBrandingSourceToDataUrl(rawLogo) : Promise.resolve(null),
+            rawStamp
+              ? resolveBrandingSourceToDataUrl(rawStamp)
+              : Promise.resolve(null),
+          ]);
+          if (cancelled) return;
+
+          setInvoiceData((prev) => ({
+            ...prev,
+            seller: {
+              ...prev.seller,
+              companyName: org.name
+                ? (/\((?:head office|สำนักงานใหญ่)\)$/i.test(org.name)
+                    ? org.name
+                    : `${org.name} (Head Office)`)
+                : prev.seller.companyName,
+              taxId: org.companyTaxId
+                ? org.companyTaxId.replace(/\D/g, "")
+                : prev.seller.taxId,
+              address: org.registeredAddress || prev.seller.address,
+              phone: org.contactPhone || prev.seller.phone,
+              email: org.contactEmail || prev.seller.email,
+              logoUrl: logoDataUrl || rawLogo || prev.seller.logoUrl,
+              stampImageUrl: stampDataUrl || rawStamp || prev.seller.stampImageUrl,
+            },
+          }));
         })
         .catch(() => {});
       return () => {
