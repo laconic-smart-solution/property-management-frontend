@@ -241,6 +241,80 @@ function ImageDropzoneBody({
   );
 }
 
+/** Controlled image dropzone (no RHF) — same look as {@link FormImageInput}. */
+export type ImageDropzoneProps = {
+  label: ReactNode;
+  /** Existing image URL / data-URL shown when no local file is staged. */
+  remoteUrl?: string | null;
+  /** Called with a data-URL after pick, or `""` when cleared. */
+  onRemoteUrlChange: (url: string) => void;
+  accept?: string;
+  maxFileSizeBytes?: number;
+  dropzoneClassName?: string;
+  wrapperClassName?: string;
+  labelClassName?: string;
+  disabled?: boolean;
+  required?: boolean;
+  renderRemotePreview?: (remoteUrl: string) => ReactNode;
+};
+
+export function ImageDropzone({
+  label,
+  remoteUrl,
+  onRemoteUrlChange,
+  accept = "image/*",
+  maxFileSizeBytes = 10 * 1024 * 1024,
+  dropzoneClassName,
+  wrapperClassName,
+  labelClassName,
+  disabled,
+  required,
+  renderRemotePreview,
+}: ImageDropzoneProps) {
+  const id = useId();
+  const [error, setError] = useState<string | null>(null);
+
+  const readFileAsDataUrl = useCallback((file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      onRemoteUrlChange(result);
+    };
+    reader.onerror = () => setError("Could not read image file.");
+    reader.readAsDataURL(file);
+  }, [onRemoteUrlChange]);
+
+  return (
+    <div className={cn("space-y-2", wrapperClassName)}>
+      <label htmlFor={id} className={cn("text-sm font-medium text-foreground", labelClassName)}>
+        {label}
+        {required ? <span className="text-destructive"> *</span> : null}
+      </label>
+      <ImageDropzoneBody
+        id={id}
+        file={null}
+        onFileChange={(f) => {
+          setError(null);
+          if (!f) {
+            onRemoteUrlChange("");
+            return;
+          }
+          readFileAsDataUrl(f);
+        }}
+        accept={accept}
+        maxFileSizeBytes={maxFileSizeBytes}
+        disabled={disabled}
+        dropzoneClassName={dropzoneClassName}
+        remoteUrl={remoteUrl}
+        onClearRemote={() => onRemoteUrlChange("")}
+        renderRemotePreview={renderRemotePreview}
+        onValidationError={setError}
+      />
+      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+    </div>
+  );
+}
+
 export type FormImageInputProps<T extends FieldValues> = {
   form: UseFormReturn<T>;
   name: Path<T>;
