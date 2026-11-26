@@ -8,7 +8,7 @@ import {
   HandCoins,
   MessageSquare,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, showToast } from "@repo/ui";
 import { extractApiErrorMessage, type CustomerBooking } from "@repo/booking-reservation";
@@ -112,6 +112,7 @@ function formatBaht(amount: number): string {
 
 function DashboardPage() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const quickActions = [
     {
       action: "bookings" as const,
@@ -662,6 +663,10 @@ function DashboardPage() {
         checkoutPending={checkoutInvoiceMutation.isPending}
         manualPaymentPending={manualPaymentMutation.isPending}
         onPayNow={payNowInvoice}
+        onSelectBooking={(booking) => {
+          setAction(null);
+          navigate(appHref(`bookings/${booking.id}`));
+        }}
       />
     </div>
   );
