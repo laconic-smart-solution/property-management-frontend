@@ -192,6 +192,11 @@ export interface TaxInvoiceInteractiveEditorProps {
   onChange: (data: TaxInvoiceFullData) => void;
   className?: string;
   sourceBadgeLabel?: string;
+  /**
+   * Lily/file-service branding URLs need JWT blob load — plain {@code <img src>} 401s.
+   * Pass the same authenticated preview used on Billing → New invoice.
+   */
+  renderBrandingPreview?: (url: string) => React.ReactNode;
 }
 
 export function TaxInvoiceInteractiveEditor({
@@ -199,6 +204,7 @@ export function TaxInvoiceInteractiveEditor({
   onChange,
   className,
   sourceBadgeLabel,
+  renderBrandingPreview,
 }: TaxInvoiceInteractiveEditorProps) {
   const [accordionOpen, setAccordionOpen] = useState<string[]>([
     "seller",
@@ -604,6 +610,7 @@ export function TaxInvoiceInteractiveEditor({
                       remoteUrl={value.seller.logoUrl?.trim() || null}
                       onRemoteUrlChange={(url) => updateSeller({ logoUrl: url })}
                       dropzoneClassName="min-h-[160px] bg-white/90"
+                      renderRemotePreview={renderBrandingPreview}
                     />
                     <ImageDropzone
                       label="Company stamp / seal"
@@ -612,6 +619,7 @@ export function TaxInvoiceInteractiveEditor({
                         updateSeller({ stampImageUrl: url })
                       }
                       dropzoneClassName="min-h-[160px] bg-white/90"
+                      renderRemotePreview={renderBrandingPreview}
                     />
                   </div>
                 </section>
@@ -1467,11 +1475,15 @@ export function TaxInvoiceInteractiveEditor({
               >
                 <div className="mb-2 flex justify-center">
                   {value.seller.logoUrl?.trim() ? (
-                    <img
-                      src={value.seller.logoUrl.trim()}
-                      alt={value.seller.companyName || "Logo"}
-                      className="max-h-14 sm:max-h-16 max-w-[220px] object-contain"
-                    />
+                    renderBrandingPreview ? (
+                      renderBrandingPreview(value.seller.logoUrl.trim())
+                    ) : (
+                      <img
+                        src={value.seller.logoUrl.trim()}
+                        alt={value.seller.companyName || "Logo"}
+                        className="max-h-14 sm:max-h-16 max-w-[220px] object-contain"
+                      />
+                    )
                   ) : (
                     <ZenicHubLogo className="max-h-14 sm:max-h-16 max-w-[220px] object-contain" />
                   )}
@@ -1773,11 +1785,15 @@ export function TaxInvoiceInteractiveEditor({
                           >
                             <div className="mx-auto flex h-[80px] w-full min-w-[120px] max-w-[180px] items-center justify-center">
                               {value.seller.stampImageUrl?.trim() ? (
-                                <img
-                                  src={value.seller.stampImageUrl.trim()}
-                                  alt="Stamp"
-                                  className="max-h-[80px] max-w-[160px] object-contain"
-                                />
+                                renderBrandingPreview ? (
+                                  renderBrandingPreview(value.seller.stampImageUrl.trim())
+                                ) : (
+                                  <img
+                                    src={value.seller.stampImageUrl.trim()}
+                                    alt="Stamp"
+                                    className="max-h-[80px] max-w-[160px] object-contain"
+                                  />
+                                )
                               ) : null}
                             </div>
                             {value.seller.signatoryName && (
