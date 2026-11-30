@@ -41,6 +41,13 @@ export type TaxInvoiceListItem = {
   /** English document title when returned by Lily (e.g. for receipt vs invoice in the list). */
   documentTitleEn?: string | null;
   dueState?: "DUE_SOON" | "OVERDUE" | null;
+  /** Local ERP GL voucher linked to this invoice (null when none). */
+  erpVoucherId?: number | null;
+  /** Local voucher number, e.g. `JV-202611-001`. */
+  erpVoucherNumber?: string | null;
+  /** ERP `FM_GL_VOUCHER.VOUCHER_NO`, set once posted. */
+  erpVoucherNo?: string | null;
+  erpVoucherStatus?: "GENERATED" | "POSTED" | "FAILED" | null;
 };
 
 export type TaxInvoiceListPageableBody = {
