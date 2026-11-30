@@ -397,7 +397,7 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
         >
           <div className="flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-sky-500" />
-            <p className="text-xs font-medium text-sky-700">Issued</p>
+            <p className="text-xs font-medium text-sky-700">Unpaid</p>
           </div>
           <p className="mt-1.5 text-2xl font-semibold tracking-tight text-sky-950">
             {formatMoneyThb(summary?.issuedAmount)}
