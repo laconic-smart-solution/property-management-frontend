@@ -82,11 +82,9 @@ export function SpaceBookStepperPanel({
   onConfirm,
 }: SpaceBookStepperPanelProps) {
   const [step, setStep] = useState(1);
-  const [bookingMode, setBookingMode] = useState<"single" | "multi">("single");
   const [submitted, setSubmitted] = useState<CustomerBooking | null>(null);
   const [submittedList, setSubmittedList] = useState<CustomerBooking[]>([]);
   const [copied, setCopied] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(defaultGuestBookingIsoDate());
   const [startDate, setStartDate] = useState(defaultGuestBookingIsoDate());
   const [endDate, setEndDate] = useState(defaultGuestBookingIsoDate());
   const [startMinutes, setStartMinutes] = useState(0);
@@ -94,18 +92,12 @@ export function SpaceBookStepperPanel({
   const [stepError, setStepError] = useState<string | null>(null);
 
   const selectedDates = useMemo(() => {
-    if (bookingMode === "single") {
-      return [selectedDate];
-    }
     return getDatesInRange(startDate, endDate);
-  }, [bookingMode, selectedDate, startDate, endDate]);
+  }, [startDate, endDate]);
 
   const daysCount = selectedDates.length;
 
   const dateError = useMemo(() => {
-    if (bookingMode === "single") {
-      return validateGuestBookableIsoDate(selectedDate);
-    }
     const startErr = validateGuestBookableIsoDate(startDate);
     if (startErr !== true) return startErr;
     const endErr = validateGuestBookableIsoDate(endDate);
@@ -113,7 +105,7 @@ export function SpaceBookStepperPanel({
     if (endDate < startDate) return "End date cannot be before start date.";
     if (selectedDates.length > 14) return "Choose at most 14 days.";
     return true;
-  }, [bookingMode, selectedDate, startDate, endDate, selectedDates.length]);
+  }, [startDate, endDate, selectedDates.length]);
 
   const availableFromMinutes = toMinutes(unit.availableFromTime) ?? 8 * 60;
   const availableToMinutes = toMinutes(unit.availableToTime) ?? 22 * 60;
@@ -145,7 +137,7 @@ export function SpaceBookStepperPanel({
   const amountBeforeVat = exploreBookingTaxableAmountBeforeVatThb(totalPayable);
   const vatAmount = exploreBookingVatFromInclusiveThb(totalPayable);
 
-  const calendarSelected = isoToLocalDate(selectedDate);
+  const calendarSelected = isoToLocalDate(startDate);
 
   function applyPresetDays(numDays: number) {
     const start = new Date(`${startDate}T00:00:00`);
@@ -161,7 +153,6 @@ export function SpaceBookStepperPanel({
     setSubmitted(null);
     setSubmittedList([]);
     setCopied(false);
-    setSelectedDate(defaultGuestBookingIsoDate());
     setStartDate(defaultGuestBookingIsoDate());
     setEndDate(defaultGuestBookingIsoDate());
     setStepError(null);
@@ -235,7 +226,7 @@ export function SpaceBookStepperPanel({
     setStepError(null);
     try {
       const res = await onConfirm({
-        date: selectedDates[0] || selectedDate,
+        date: selectedDates[0] || startDate,
         dates: selectedDates,
         slots,
         totalPrice: totalPayable,
@@ -361,109 +352,65 @@ export function SpaceBookStepperPanel({
 
             <StepperPanel>
               <StepperContent value={1} className="space-y-3">
-                {/* Booking Mode Selector Toggle */}
-                <div className="flex rounded-xl bg-muted/60 p-1 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBookingMode("single");
-                      setStepError(null);
-                    }}
-                    className={cn(
-                      "flex-1 rounded-lg py-1.5 font-medium transition-all text-center",
-                      bookingMode === "single"
-                        ? "bg-white text-foreground shadow-xs font-semibold dark:bg-card"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    Single Day
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBookingMode("multi");
-                      setStepError(null);
-                      if (startDate === endDate) {
-                        const s = new Date(`${startDate}T00:00:00`);
-                        if (!Number.isNaN(s.getTime())) {
-                          const e = new Date(s);
-                          e.setDate(e.getDate() + 4); // 5 days default like user circled
-                          setEndDate(formatLocalIsoDate(e));
-                        }
-                      }
-                    }}
-                    className={cn(
-                      "flex-1 rounded-lg py-1.5 font-medium transition-all text-center",
-                      bookingMode === "multi"
-                        ? "bg-white text-foreground shadow-xs font-semibold dark:bg-card"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    Multi-Day Stay
-                  </button>
-                </div>
+                <div className="space-y-2">
+                  {/* Quick Stay Length Presets */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      Stay length:
+                    </span>
+                    {[1, 2, 3, 5, 7, 14].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => applyPresetDays(n)}
+                        className={cn(
+                          "rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors",
+                          selectedDates.length === n
+                            ? "border-[#E7AE59] bg-[#E7AE59]/15 font-semibold text-[#8B6520] dark:text-[#E7AE59]"
+                            : "border-border text-muted-foreground hover:bg-muted",
+                        )}
+                      >
+                        {n === 1 ? "1 day" : `${n} days`}
+                      </button>
+                    ))}
+                  </div>
 
-                {bookingMode === "multi" ? (
-                  <div className="space-y-2">
-                    {/* Quick Stay Length Presets */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-medium text-muted-foreground">
-                        Stay length:
-                      </span>
-                      {[2, 3, 5, 7, 14].map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          onClick={() => applyPresetDays(n)}
-                          className={cn(
-                            "rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors",
-                            selectedDates.length === n
-                              ? "border-[#E7AE59] bg-[#E7AE59]/15 font-semibold text-[#8B6520] dark:text-[#E7AE59]"
-                              : "border-border text-muted-foreground hover:bg-muted",
-                          )}
-                        >
-                          {n} days
-                        </button>
-                      ))}
+                  {/* Start & End Date Inputs */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <Label className="text-[11px] font-medium text-muted-foreground">
+                        Start date
+                      </Label>
+                      <Input
+                        type="date"
+                        min={defaultGuestBookingIsoDate()}
+                        value={startDate}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setStartDate(next);
+                          if (endDate < next) setEndDate(next);
+                          setStepError(null);
+                        }}
+                        className="mt-0.5 h-8 rounded-lg text-xs"
+                      />
                     </div>
-
-                    {/* Start & End Date Inputs */}
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <Label className="text-[11px] font-medium text-muted-foreground">
-                          Start date
-                        </Label>
-                        <Input
-                          type="date"
-                          min={defaultGuestBookingIsoDate()}
-                          value={startDate}
-                          onChange={(e) => {
-                            const next = e.target.value;
-                            setStartDate(next);
-                            if (endDate < next) setEndDate(next);
-                            setStepError(null);
-                          }}
-                          className="mt-0.5 h-8 rounded-lg text-xs"
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-[11px] font-medium text-muted-foreground">
-                          End date
-                        </Label>
-                        <Input
-                          type="date"
-                          min={startDate}
-                          value={endDate}
-                          onChange={(e) => {
-                            setEndDate(e.target.value);
-                            setStepError(null);
-                          }}
-                          className="mt-0.5 h-8 rounded-lg text-xs"
-                        />
-                      </div>
+                    <div>
+                      <Label className="text-[11px] font-medium text-muted-foreground">
+                        End date
+                      </Label>
+                      <Input
+                        type="date"
+                        min={startDate}
+                        value={endDate}
+                        onChange={(e) => {
+                          setEndDate(e.target.value);
+                          setStepError(null);
+                        }}
+                        className="mt-0.5 h-8 rounded-lg text-xs"
+                      />
                     </div>
                   </div>
-                ) : null}
+                </div>
 
                 <p className="text-xs text-muted-foreground">
                   Book from tomorrow onward. Hours: {toAmPm(availableFromMinutes)} –{" "}
@@ -471,65 +418,44 @@ export function SpaceBookStepperPanel({
                 </p>
 
                 <div className="rounded-xl border border-border bg-white p-2 dark:bg-card">
-                  {bookingMode === "single" ? (
-                    <Calendar
-                      mode="single"
-                      className="w-full bg-white p-0 [--cell-size:1.7rem] dark:bg-card"
-                      classNames={{
-                        root: "w-full bg-white dark:bg-card",
-                        months: "relative flex w-full flex-col",
-                        month: "flex w-full flex-col gap-2",
-                        week: "mt-1 flex w-full",
-                      }}
-                      selected={calendarSelected}
-                      onSelect={(day) => {
-                        if (!day || formDisabled) return;
-                        const iso = formatLocalIsoDate(day);
-                        setSelectedDate(iso);
-                        setStartDate(iso);
-                        setEndDate(iso);
-                        setStepError(null);
-                      }}
-                      disabled={{ before: minBookableGuestDay() }}
-                    />
-                  ) : (
-                    <Calendar
-                      mode="range"
-                      className="w-full bg-white p-0 [--cell-size:1.7rem] dark:bg-card"
-                      classNames={{
-                        root: "w-full bg-white dark:bg-card",
-                        months: "relative flex w-full flex-col",
-                        month: "flex w-full flex-col gap-2",
-                        week: "mt-1 flex w-full",
-                      }}
-                      selected={{
-                        from: isoToLocalDate(startDate),
-                        to: isoToLocalDate(endDate),
-                      }}
-                      onSelect={(range: { from?: Date; to?: Date } | undefined) => {
-                        if (formDisabled || !range) return;
-                        if (range.from) {
-                          const fromIso = formatLocalIsoDate(range.from);
-                          setStartDate(fromIso);
-                          if (range.to) {
-                            setEndDate(formatLocalIsoDate(range.to));
-                          } else {
-                            setEndDate(fromIso);
-                          }
-                          setStepError(null);
+                  <Calendar
+                    mode="range"
+                    className="w-full bg-white p-0 [--cell-size:1.7rem] dark:bg-card"
+                    classNames={{
+                      root: "w-full bg-white dark:bg-card",
+                      months: "relative flex w-full flex-col",
+                      month: "flex w-full flex-col gap-2",
+                      week: "mt-1 flex w-full",
+                    }}
+                    selected={{
+                      from: isoToLocalDate(startDate),
+                      to: isoToLocalDate(endDate),
+                    }}
+                    onSelect={(range: { from?: Date; to?: Date } | undefined) => {
+                      if (formDisabled || !range) return;
+                      if (range.from) {
+                        const fromIso = formatLocalIsoDate(range.from);
+                        setStartDate(fromIso);
+                        if (range.to) {
+                          setEndDate(formatLocalIsoDate(range.to));
+                        } else {
+                          setEndDate(fromIso);
                         }
-                      }}
-                      disabled={{ before: minBookableGuestDay() }}
-                    />
-                  )}
+                        setStepError(null);
+                      }
+                    }}
+                    disabled={{ before: minBookableGuestDay() }}
+                  />
 
                   {/* Range preview pill */}
-                  {bookingMode === "multi" ? (
-                    <div className="mt-2 flex items-center justify-between rounded-lg bg-[#FDF6EB] px-2.5 py-1.5 text-xs font-medium text-[#8B6520] dark:bg-[#E7AE59]/10 dark:text-[#E7AE59]">
-                      <span>🗓️ {selectedDates.length} Days Selected</span>
-                      <span className="font-mono text-[11px]">{startDate} → {endDate}</span>
-                    </div>
-                  ) : null}
+                  <div className="mt-2 flex items-center justify-between rounded-lg bg-[#FDF6EB] px-2.5 py-1.5 text-xs font-medium text-[#8B6520] dark:bg-[#E7AE59]/10 dark:text-[#E7AE59]">
+                    <span>
+                      🗓️ {daysCount === 1 ? "1 Day Selected" : `${daysCount} Days Selected`}
+                    </span>
+                    <span className="font-mono text-[11px]">
+                      {daysCount === 1 ? startDate : `${startDate} → ${endDate}`}
+                    </span>
+                  </div>
 
                   {dateError !== true ? (
                     <p className="mt-2 px-1 text-xs text-destructive">{dateError}</p>
@@ -542,7 +468,7 @@ export function SpaceBookStepperPanel({
                       Operating Hours / Daily Schedule
                     </Label>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {bookingMode === "multi" ? "Applies to all days · " : ""}
+                      {daysCount > 1 ? "Applies to all selected days · " : ""}
                       Steps of {formatMinBookingLabel(unit.minimumReservationTimeHours)}.
                     </p>
                   </div>
@@ -696,9 +622,9 @@ export function SpaceBookStepperPanel({
                         Duration
                       </span>
                       <span className="font-semibold">
-                        {formatDuration(selectedDuration)} / day
-                        {bookingMode === "multi" && daysCount > 1
-                          ? ` (${formatDuration(selectedDuration * daysCount)} total)`
+                        {formatDuration(selectedDuration)}
+                        {daysCount > 1
+                          ? ` / day (${formatDuration(selectedDuration * daysCount)} total)`
                           : ""}
                         {durationTooShort
                           ? ` (min ${formatDuration(minDurationMinutes)})`
@@ -718,15 +644,15 @@ export function SpaceBookStepperPanel({
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted-foreground">Booking type</dt>
                     <dd className="text-right font-medium">
-                      {bookingMode === "multi"
-                        ? `Multi-Day Stay (${daysCount} days)`
-                        : "Single Day"}
+                      {daysCount === 1
+                        ? "Single Day"
+                        : `Multi-Day Stay (${daysCount} days)`}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4">
                     <dt className="text-muted-foreground">Stay period</dt>
                     <dd className="text-right font-medium">
-                      {bookingMode === "multi" ? (
+                      {daysCount > 1 ? (
                         <span>
                           {startDate} → {endDate}
                           <span className="block text-xs font-normal text-muted-foreground">
@@ -741,7 +667,7 @@ export function SpaceBookStepperPanel({
                           year: "numeric",
                         })
                       ) : (
-                        selectedDate
+                        startDate
                       )}
                     </dd>
                   </div>
@@ -749,7 +675,7 @@ export function SpaceBookStepperPanel({
                     <dt className="text-muted-foreground">Daily schedule</dt>
                     <dd className="text-right font-medium">
                       {selectedDuration > 0
-                        ? `${toAmPm(startMinutes)} – ${toAmPm(endMinutes)} (${formatDuration(selectedDuration)}/day)`
+                        ? `${toAmPm(startMinutes)} – ${toAmPm(endMinutes)} (${formatDuration(selectedDuration)}${daysCount > 1 ? "/day" : ""})`
                         : "—"}
                     </dd>
                   </div>
