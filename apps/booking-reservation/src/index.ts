@@ -6,6 +6,12 @@ export {
   type CustomerBookingFormDialogProps,
 } from "./components/CustomerBookingFormDialog";
 export {
+  LilyAuthenticatedFileImage,
+  renderTaxInvoiceBrandingPreview,
+  resolveBrandingSourceToDataUrl,
+  type LilyAuthenticatedFileImageProps,
+} from "./components/LilyAuthenticatedFileImage";
+export {
   PrtyUnitMultiSelect,
   type PrtyUnitMultiSelectProps,
   type SelectedUnitItem,

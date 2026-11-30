@@ -51,6 +51,10 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import { LilyUserCombobox } from "./LilyUserCombobox";
 import {
+  renderTaxInvoiceBrandingPreview,
+  resolveBrandingSourceToDataUrl,
+} from "./LilyAuthenticatedFileImage";
+import {
   CustomerIdentificationSection,
   type CustomerIdentificationMode,
   type WalkInCustomerData,
@@ -690,26 +694,44 @@ export function CustomerBookingFormDialog({
       let cancelled = false;
       void lilyMainClient
         .get<{ data?: any }>(`/organizations/${orgId}`)
-        .then((res) => {
+        .then(async (res) => {
           if (cancelled) return;
           const org = res.data?.data;
-          if (org) {
-            setInvoiceData((prev) => ({
-              ...prev,
-              seller: {
-                ...prev.seller,
-                companyName: org.name
-                  ? (/\((?:head office|สำนักงานใหญ่)\)$/i.test(org.name) ? org.name : `${org.name} (Head Office)`)
-                  : prev.seller.companyName,
-                taxId: org.companyTaxId ? org.companyTaxId.replace(/\D/g, "") : prev.seller.taxId,
-                address: org.registeredAddress || prev.seller.address,
-                phone: org.contactPhone || prev.seller.phone,
-                email: org.contactEmail || prev.seller.email,
-                logoUrl: org.logoUrl || prev.seller.logoUrl,
-                stampImageUrl: org.stampImageUrl || prev.seller.stampImageUrl,
-              },
-            }));
-          }
+          if (!org) return;
+
+          const rawLogo = typeof org.logoUrl === "string" ? org.logoUrl.trim() : "";
+          const rawStamp =
+            typeof org.stampImageUrl === "string" ? org.stampImageUrl.trim() : "";
+
+          // Prefetch JWT-protected org branding into data URLs so dropzone +
+          // live preview can use plain <img> (same as a freshly uploaded file).
+          const [logoDataUrl, stampDataUrl] = await Promise.all([
+            rawLogo ? resolveBrandingSourceToDataUrl(rawLogo) : Promise.resolve(null),
+            rawStamp
+              ? resolveBrandingSourceToDataUrl(rawStamp)
+              : Promise.resolve(null),
+          ]);
+          if (cancelled) return;
+
+          setInvoiceData((prev) => ({
+            ...prev,
+            seller: {
+              ...prev.seller,
+              companyName: org.name
+                ? (/\((?:head office|สำนักงานใหญ่)\)$/i.test(org.name)
+                    ? org.name
+                    : `${org.name} (Head Office)`)
+                : prev.seller.companyName,
+              taxId: org.companyTaxId
+                ? org.companyTaxId.replace(/\D/g, "")
+                : prev.seller.taxId,
+              address: org.registeredAddress || prev.seller.address,
+              phone: org.contactPhone || prev.seller.phone,
+              email: org.contactEmail || prev.seller.email,
+              logoUrl: logoDataUrl || rawLogo || prev.seller.logoUrl,
+              stampImageUrl: stampDataUrl || rawStamp || prev.seller.stampImageUrl,
+            },
+          }));
         })
         .catch(() => {});
       return () => {
@@ -2090,7 +2112,7 @@ export function CustomerBookingFormDialog({
   return (
     <>
       <Dialog open={open && !paymentPendingOpen} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-6xl w-[96vw] h-[90vh] max-h-[92vh] overflow-hidden flex flex-col p-0 bg-background sm:rounded-2xl border border-border shadow-2xl transition-all duration-300">
+        <DialogContent className="w-[min(98vw,1680px)] max-w-[min(98vw,1680px)] h-[90vh] max-h-[92vh] overflow-hidden flex flex-col p-0 bg-background sm:rounded-2xl border border-border shadow-2xl transition-all duration-300">
           {/* Fixed Header */}
           <DialogHeader className="shrink-0 border-b border-border/70 px-6 py-4 bg-muted/20">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2634,6 +2656,7 @@ export function CustomerBookingFormDialog({
                   value={invoiceData}
                   onChange={setInvoiceData}
                   sourceBadgeLabel={`Booking contract · ${invoiceData.document.taxInvoiceNumber}`}
+                  renderBrandingPreview={renderTaxInvoiceBrandingPreview}
                 />
               </div>
             )}
