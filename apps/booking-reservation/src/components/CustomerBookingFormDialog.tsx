@@ -1258,17 +1258,15 @@ export function CustomerBookingFormDialog({
       });
       return false;
     }
-    // Schedule conflict detection disabled for now
-    /*
     if (scheduleConflicts.hasConflict && scheduleConflicts.conflicts.length > 0) {
       const first = scheduleConflicts.conflicts[0];
       showToast.error({
         title: "Schedule conflict detected",
-        description: `Unit ${first.unitName} on ${first.date} (${first.requestedStart}–${first.requestedEnd}) conflicts with an existing booking${first.conflictingSlot.bookingRef ? ` (${first.conflictingSlot.bookingRef})` : ""}. Please select another time or unit.`,
+        description: `Unit ${first.unitName} is already booked on ${first.date} (${first.requestedStart}–${first.requestedEnd})${first.conflictingSlot.bookingRef ? ` (${first.conflictingSlot.bookingRef})` : ""}. Please switch room on conflict days or pick another unit.`,
       });
+      setCustomDailyScheduleOpen(true);
       return false;
     }
-    */
     return true;
   };
 
@@ -2894,6 +2892,30 @@ export function CustomerBookingFormDialog({
                       </div>
                     </div>
 
+                    {/* Partial Conflict Quick Alert Banner */}
+                    {scheduleConflicts.hasConflict && (
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs">
+                        <div className="flex items-start gap-2">
+                          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500 mt-0.5" />
+                          <div>
+                            <span className="font-bold">Partial Availability Detected (Split Stay Needed):</span>
+                            <span className="ml-1 text-muted-foreground">
+                              This room is only available on {daySchedules.length - scheduleConflicts.conflicts.length} of {daySchedules.length} days. {scheduleConflicts.conflicts.length} day(s) have existing reservations.
+                            </span>
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setCustomDailyScheduleOpen(true)}
+                          className="h-7 text-xs font-semibold shrink-0 border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                        >
+                          Switch Room on Conflict Days
+                        </Button>
+                      </div>
+                    )}
+
                     {/* Collapsed Stay Summary Table (PMS / Agoda Style) */}
                     {!customDailyScheduleOpen ? (
                       <div className="rounded-lg border border-border/70 overflow-hidden bg-muted/20">
@@ -2909,23 +2931,46 @@ export function CustomerBookingFormDialog({
                           <tbody className="divide-y divide-border/40">
                             {daySchedules.map((day, idx) => {
                               const hasUnits = day.selectedUnits.length > 0;
+                              const dayConflicts = scheduleConflicts.conflicts.filter((c) => c.date === day.date);
+                              const isDayConflicted = dayConflicts.length > 0;
+
                               return (
-                                <tr key={day.date} className="hover:bg-muted/30 transition-colors">
+                                <tr
+                                  key={day.date}
+                                  className={cn(
+                                    "transition-colors",
+                                    isDayConflicted
+                                      ? "bg-destructive/10 hover:bg-destructive/15"
+                                      : "hover:bg-muted/30"
+                                  )}
+                                >
                                   <td className="py-2.5 px-3 font-medium text-foreground whitespace-nowrap">
                                     {formatDayHeader(day.date, idx)}
                                   </td>
                                   <td className="py-2.5 px-3 text-muted-foreground">
                                     {hasUnits ? (
-                                      <div className="flex flex-wrap gap-1">
-                                        {day.selectedUnits.map((u) => (
-                                          <span
-                                            key={u.id}
-                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary font-medium text-[11px]"
-                                          >
-                                            <Building2 className="h-3 w-3" />
-                                            {u.name} {u.code ? `(${u.code})` : ""}
-                                          </span>
-                                        ))}
+                                      <div className="space-y-1">
+                                        <div className="flex flex-wrap gap-1">
+                                          {day.selectedUnits.map((u) => (
+                                            <span
+                                              key={u.id}
+                                              className={cn(
+                                                "inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium text-[11px]",
+                                                isDayConflicted
+                                                  ? "bg-destructive/15 text-destructive border border-destructive/25"
+                                                  : "bg-primary/10 text-primary"
+                                              )}
+                                            >
+                                              <Building2 className="h-3 w-3" />
+                                              {u.name} {u.code ? `(${u.code})` : ""}
+                                            </span>
+                                          ))}
+                                        </div>
+                                        {isDayConflicted && (
+                                          <p className="text-[10px] text-destructive font-semibold">
+                                            Occupied: {dayConflicts.map((c) => c.conflictingSlot.bookingRef || "Existing booking").join(", ")}
+                                          </p>
+                                        )}
                                       </div>
                                     ) : (
                                       <span className="text-amber-500 font-medium italic">
@@ -2937,10 +2982,15 @@ export function CustomerBookingFormDialog({
                                     {day.startTime} – {day.endTime}
                                   </td>
                                   <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                                    {hasUnits ? (
+                                    {isDayConflicted ? (
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-destructive bg-destructive/15 border border-destructive/25 px-2 py-0.5 rounded-full">
+                                        <AlertTriangle className="h-3 w-3" />
+                                        Conflict / Booked
+                                      </span>
+                                    ) : hasUnits ? (
                                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
                                         <Check className="h-3 w-3" />
-                                        Ready
+                                        Available
                                       </span>
                                     ) : (
                                       <span className="text-[11px] text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full">
