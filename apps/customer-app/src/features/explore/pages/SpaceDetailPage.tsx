@@ -9,8 +9,11 @@ import {
   Users,
 } from "lucide-react";
 import type { CustomerBooking } from "@repo/booking-reservation";
-import { Button, cn } from "@repo/ui";
+import { Button, cn, showToast } from "@repo/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
+import { customerBookingService } from "@customer-app/shared/services/customer-booking.service";
+import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 import { UnitImageHeroDialog } from "@customer-app/features/explore/components/UnitImageHeroDialog";
 import { SpaceBookStepperPanel } from "@customer-app/features/explore/components/SpaceBookStepperPanel";
 import { SpaceFloorPlanPreview } from "@customer-app/features/explore/components/SpaceFloorPlanPreview";
@@ -38,10 +41,12 @@ export function SpaceDetailPage() {
   const navigate = useNavigate();
   const { unitId } = useParams();
   const session = useAuthSession();
+  const qc = useQueryClient();
 
   const spaceQuery = useExploreSpace(unitId);
   const unitImagesQuery = useExploreUnitImageStoredKeys(unitId);
   const submitBookingMutation = useSubmitCustomerBooking();
+  const [submitting, setSubmitting] = useState(false);
   const unit = spaceQuery.data ?? null;
   useBreadcrumbCurrentLabel(unit?.name);
   const unitImageStoredKeys = unitImagesQuery.data ?? [];
@@ -113,20 +118,54 @@ export function SpaceDetailPage() {
 
   async function submitBooking(input: {
     date: string;
+    dates: string[];
     slots: string[];
     totalPrice: number;
-  }): Promise<CustomerBooking> {
+    dailyPrice: number;
+  }): Promise<CustomerBooking[]> {
     if (!unit) {
       throw new Error("Unit not found");
     }
-    return submitBookingMutation.mutateAsync({
-      unitId: space.bookingUnitId || space.id,
-      date: input.date,
-      slots: input.slots,
-      totalPrice: input.totalPrice,
-      needApproval: space.needApproval,
-      currencyCode: "THB",
-    });
+    const dates =
+      input.dates && input.dates.length > 0 ? input.dates : [input.date];
+    const unitId = space.bookingUnitId || space.id;
+    const createdList: CustomerBooking[] = [];
+
+    setSubmitting(true);
+    try {
+      for (const d of dates) {
+        const booking = await customerBookingService.submitBooking({
+          unitId,
+          date: d,
+          slots: input.slots,
+          totalPrice: input.dailyPrice,
+          needApproval: space.needApproval,
+          currencyCode: "THB",
+        });
+        createdList.push(booking);
+      }
+      void qc.invalidateQueries({ queryKey: customerKeys.bookings.all() });
+      showToast.success({
+        title:
+          createdList.length === 1
+            ? "Booking submitted"
+            : `${createdList.length} bookings submitted`,
+        description: "Open My bookings to track status and payment.",
+      });
+      return createdList;
+    } catch (error) {
+      if (createdList.length > 0) {
+        void qc.invalidateQueries({ queryKey: customerKeys.bookings.all() });
+        showToast.error({
+          title: `${createdList.length} of ${dates.length} bookings submitted`,
+          description: extractApiErrorMessage(error),
+        });
+        return createdList;
+      }
+      throw error;
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -276,7 +315,7 @@ export function SpaceDetailPage() {
             <>
               <SpaceBookStepperPanel
                 unit={unit}
-                pending={submitBookingMutation.isPending}
+                pending={submitting || submitBookingMutation.isPending}
                 signedIn={Boolean(session?.accessToken)}
                 slotSelectable={slotSelectable}
                 onRequireSignIn={openBookFlow}

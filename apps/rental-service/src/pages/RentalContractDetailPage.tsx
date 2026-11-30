@@ -611,7 +611,7 @@ export function RentalContractDetailPage() {
                 <Button size="sm" asChild>
                   <Link to={`/billing/tax-invoice/new?${taxParams}`}>
                     <FileText className="mr-1 size-3.5" />
-                    New tax invoice
+                    New invoice
                   </Link>
                 </Button>
               ) : null}
@@ -626,7 +626,7 @@ export function RentalContractDetailPage() {
                     : "Could not load invoices."}
                 </p>
               ) : (invoicesQ.data ?? []).length === 0 ? (
-                <p className="text-sm text-muted-foreground">No tax invoices linked yet.</p>
+                <p className="text-sm text-muted-foreground">No invoices linked yet.</p>
               ) : (
                 <ul className="divide-y divide-border rounded-md border border-border">
                   {(invoicesQ.data ?? []).map((inv) => (

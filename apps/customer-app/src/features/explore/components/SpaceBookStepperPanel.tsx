@@ -17,6 +17,7 @@ import {
 import {
   Button,
   Calendar,
+  Input,
   Label,
   Stepper,
   StepperContent,
@@ -55,6 +56,7 @@ import {
   minBookableGuestDay,
   validateGuestBookableIsoDate,
 } from "@customer-app/features/booking/lib/customer-guest-booking-date";
+import { getDatesInRange } from "@customer-app/features/booking/lib/multi-booking";
 
 type SpaceBookStepperPanelProps = {
   unit: ExploreSpace;
@@ -64,9 +66,11 @@ type SpaceBookStepperPanelProps = {
   onRequireSignIn: () => void;
   onConfirm: (input: {
     date: string;
+    dates: string[];
     slots: string[];
     totalPrice: number;
-  }) => Promise<CustomerBooking>;
+    dailyPrice: number;
+  }) => Promise<CustomerBooking | CustomerBooking[]>;
 };
 
 export function SpaceBookStepperPanel({
@@ -79,11 +83,29 @@ export function SpaceBookStepperPanel({
 }: SpaceBookStepperPanelProps) {
   const [step, setStep] = useState(1);
   const [submitted, setSubmitted] = useState<CustomerBooking | null>(null);
+  const [submittedList, setSubmittedList] = useState<CustomerBooking[]>([]);
   const [copied, setCopied] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(defaultGuestBookingIsoDate());
+  const [startDate, setStartDate] = useState(defaultGuestBookingIsoDate());
+  const [endDate, setEndDate] = useState(defaultGuestBookingIsoDate());
   const [startMinutes, setStartMinutes] = useState(0);
   const [endMinutes, setEndMinutes] = useState(0);
   const [stepError, setStepError] = useState<string | null>(null);
+
+  const selectedDates = useMemo(() => {
+    return getDatesInRange(startDate, endDate);
+  }, [startDate, endDate]);
+
+  const daysCount = selectedDates.length;
+
+  const dateError = useMemo(() => {
+    const startErr = validateGuestBookableIsoDate(startDate);
+    if (startErr !== true) return startErr;
+    const endErr = validateGuestBookableIsoDate(endDate);
+    if (endErr !== true) return endErr;
+    if (endDate < startDate) return "End date cannot be before start date.";
+    if (selectedDates.length > 14) return "Choose at most 14 days.";
+    return true;
+  }, [startDate, endDate, selectedDates.length]);
 
   const availableFromMinutes = toMinutes(unit.availableFromTime) ?? 8 * 60;
   const availableToMinutes = toMinutes(unit.availableToTime) ?? 22 * 60;
@@ -97,9 +119,6 @@ export function SpaceBookStepperPanel({
     endMinutes > startMinutes ? endMinutes - startMinutes : 0;
   const durationTooShort =
     selectedDuration > 0 && selectedDuration < minDurationMinutes;
-  const totalPayable = exploreBookingTotalThb(unit.pricePerMinute, selectedDuration);
-  const amountBeforeVat = exploreBookingTaxableAmountBeforeVatThb(totalPayable);
-  const vatAmount = exploreBookingVatFromInclusiveThb(totalPayable);
   const listedHourlyThb = exploreListedHourlyThb(unit.pricePerMinute);
   const isFullDaySelection =
     selectedDuration > 0 &&
@@ -110,14 +129,32 @@ export function SpaceBookStepperPanel({
       ? unit.pricePerDay
       : 0;
 
-  const calendarSelected = isoToLocalDate(selectedDate);
-  const dateError = validateGuestBookableIsoDate(selectedDate);
+  const singleDayPayable =
+    listedDailyThb > 0
+      ? listedDailyThb
+      : exploreBookingTotalThb(unit.pricePerMinute, selectedDuration);
+  const totalPayable = singleDayPayable * daysCount;
+  const amountBeforeVat = exploreBookingTaxableAmountBeforeVatThb(totalPayable);
+  const vatAmount = exploreBookingVatFromInclusiveThb(totalPayable);
+
+  const calendarSelected = isoToLocalDate(startDate);
+
+  function applyPresetDays(numDays: number) {
+    const start = new Date(`${startDate}T00:00:00`);
+    if (Number.isNaN(start.getTime())) return;
+    const end = new Date(start);
+    end.setDate(end.getDate() + (numDays - 1));
+    setEndDate(formatLocalIsoDate(end));
+    setStepError(null);
+  }
 
   useEffect(() => {
     setStep(1);
     setSubmitted(null);
+    setSubmittedList([]);
     setCopied(false);
-    setSelectedDate(defaultGuestBookingIsoDate());
+    setStartDate(defaultGuestBookingIsoDate());
+    setEndDate(defaultGuestBookingIsoDate());
     setStepError(null);
     if (!hasValidWindow) {
       setStartMinutes(availableFromMinutes);
@@ -156,7 +193,7 @@ export function SpaceBookStepperPanel({
     }
     if (step === 1) {
       if (dateError !== true) {
-        setStepError(typeof dateError === "string" ? dateError : "Pick a date.");
+        setStepError(typeof dateError === "string" ? dateError : "Pick a valid date.");
         return;
       }
       if (!scheduleValid) {
@@ -188,12 +225,20 @@ export function SpaceBookStepperPanel({
     }
     setStepError(null);
     try {
-      const created = await onConfirm({
-        date: selectedDate,
+      const res = await onConfirm({
+        date: selectedDates[0] || startDate,
+        dates: selectedDates,
         slots,
         totalPrice: totalPayable,
+        dailyPrice: singleDayPayable,
       });
-      setSubmitted(created);
+      if (Array.isArray(res)) {
+        setSubmittedList(res);
+        setSubmitted(res[0] || null);
+      } else {
+        setSubmitted(res);
+        setSubmittedList([res]);
+      }
       setStep(3);
     } catch {
       /* parent / mutation handler shows the error */
@@ -307,6 +352,66 @@ export function SpaceBookStepperPanel({
 
             <StepperPanel>
               <StepperContent value={1} className="space-y-3">
+                <div className="space-y-2">
+                  {/* Quick Stay Length Presets */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      Stay length:
+                    </span>
+                    {[1, 2, 3, 5, 7, 14].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => applyPresetDays(n)}
+                        className={cn(
+                          "rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors",
+                          selectedDates.length === n
+                            ? "border-[#E7AE59] bg-[#E7AE59]/15 font-semibold text-[#8B6520] dark:text-[#E7AE59]"
+                            : "border-border text-muted-foreground hover:bg-muted",
+                        )}
+                      >
+                        {n === 1 ? "1 day" : `${n} days`}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Start & End Date Inputs */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <Label className="text-[11px] font-medium text-muted-foreground">
+                        Start date
+                      </Label>
+                      <Input
+                        type="date"
+                        min={defaultGuestBookingIsoDate()}
+                        value={startDate}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setStartDate(next);
+                          if (endDate < next) setEndDate(next);
+                          setStepError(null);
+                        }}
+                        className="mt-0.5 h-8 rounded-lg text-xs"
+                      />
+                    </div>
+                    <div>
+                      <Label className="text-[11px] font-medium text-muted-foreground">
+                        End date
+                      </Label>
+                      <Input
+                        type="date"
+                        min={startDate}
+                        value={endDate}
+                        onChange={(e) => {
+                          setEndDate(e.target.value);
+                          setStepError(null);
+                        }}
+                        className="mt-0.5 h-8 rounded-lg text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 <p className="text-xs text-muted-foreground">
                   Book from tomorrow onward. Hours: {toAmPm(availableFromMinutes)} –{" "}
                   {toAmPm(availableToMinutes)}
@@ -314,7 +419,7 @@ export function SpaceBookStepperPanel({
 
                 <div className="rounded-xl border border-border bg-white p-2 dark:bg-card">
                   <Calendar
-                    mode="single"
+                    mode="range"
                     className="w-full bg-white p-0 [--cell-size:1.7rem] dark:bg-card"
                     classNames={{
                       root: "w-full bg-white dark:bg-card",
@@ -322,14 +427,36 @@ export function SpaceBookStepperPanel({
                       month: "flex w-full flex-col gap-2",
                       week: "mt-1 flex w-full",
                     }}
-                    selected={calendarSelected}
-                    onSelect={(day) => {
-                      if (!day || formDisabled) return;
-                      setSelectedDate(formatLocalIsoDate(day));
-                      setStepError(null);
+                    selected={{
+                      from: isoToLocalDate(startDate),
+                      to: isoToLocalDate(endDate),
+                    }}
+                    onSelect={(range: { from?: Date; to?: Date } | undefined) => {
+                      if (formDisabled || !range) return;
+                      if (range.from) {
+                        const fromIso = formatLocalIsoDate(range.from);
+                        setStartDate(fromIso);
+                        if (range.to) {
+                          setEndDate(formatLocalIsoDate(range.to));
+                        } else {
+                          setEndDate(fromIso);
+                        }
+                        setStepError(null);
+                      }
                     }}
                     disabled={{ before: minBookableGuestDay() }}
                   />
+
+                  {/* Range preview pill */}
+                  <div className="mt-2 flex items-center justify-between rounded-lg bg-[#FDF6EB] px-2.5 py-1.5 text-xs font-medium text-[#8B6520] dark:bg-[#E7AE59]/10 dark:text-[#E7AE59]">
+                    <span>
+                      🗓️ {daysCount === 1 ? "1 Day Selected" : `${daysCount} Days Selected`}
+                    </span>
+                    <span className="font-mono text-[11px]">
+                      {daysCount === 1 ? startDate : `${startDate} → ${endDate}`}
+                    </span>
+                  </div>
+
                   {dateError !== true ? (
                     <p className="mt-2 px-1 text-xs text-destructive">{dateError}</p>
                   ) : null}
@@ -338,12 +465,74 @@ export function SpaceBookStepperPanel({
                 <div className="flex flex-col gap-3 rounded-xl border border-border bg-white p-3 dark:bg-card">
                   <div>
                     <Label className="text-xs font-medium text-muted-foreground">
-                      Time range
+                      Operating Hours / Daily Schedule
                     </Label>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {daysCount > 1 ? "Applies to all selected days · " : ""}
                       Steps of {formatMinBookingLabel(unit.minimumReservationTimeHours)}.
                     </p>
                   </div>
+
+                  {/* Preset quick pills */}
+                  {hasValidWindow ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStartMinutes(availableFromMinutes);
+                          setEndMinutes(availableToMinutes);
+                          setStepError(null);
+                        }}
+                        className={cn(
+                          "rounded-md border px-2 py-0.5 text-[11px] transition-colors",
+                          startMinutes === availableFromMinutes &&
+                            endMinutes === availableToMinutes
+                            ? "border-primary bg-primary/10 font-semibold text-primary"
+                            : "border-border text-muted-foreground hover:bg-muted",
+                        )}
+                      >
+                        Full Day ({toHm(availableFromMinutes)}–{toHm(availableToMinutes)})
+                      </button>
+                      {availableFromMinutes <= 9 * 60 &&
+                      availableToMinutes >= 18 * 60 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStartMinutes(9 * 60);
+                            setEndMinutes(18 * 60);
+                            setStepError(null);
+                          }}
+                          className={cn(
+                            "rounded-md border px-2 py-0.5 text-[11px] transition-colors",
+                            startMinutes === 9 * 60 && endMinutes === 18 * 60
+                              ? "border-primary bg-primary/10 font-semibold text-primary"
+                              : "border-border text-muted-foreground hover:bg-muted",
+                          )}
+                        >
+                          Business (09:00–18:00)
+                        </button>
+                      ) : null}
+                      {availableFromMinutes <= 9 * 60 &&
+                      availableToMinutes >= 13 * 60 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStartMinutes(9 * 60);
+                            setEndMinutes(13 * 60);
+                            setStepError(null);
+                          }}
+                          className={cn(
+                            "rounded-md border px-2 py-0.5 text-[11px] transition-colors",
+                            startMinutes === 9 * 60 && endMinutes === 13 * 60
+                              ? "border-primary bg-primary/10 font-semibold text-primary"
+                              : "border-border text-muted-foreground hover:bg-muted",
+                          )}
+                        >
+                          Morning (09:00–13:00)
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
 
                   {hasValidWindow ? (
                     <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
@@ -434,6 +623,9 @@ export function SpaceBookStepperPanel({
                       </span>
                       <span className="font-semibold">
                         {formatDuration(selectedDuration)}
+                        {daysCount > 1
+                          ? ` / day (${formatDuration(selectedDuration * daysCount)} total)`
+                          : ""}
                         {durationTooShort
                           ? ` (min ${formatDuration(minDurationMinutes)})`
                           : ""}
@@ -450,39 +642,60 @@ export function SpaceBookStepperPanel({
                     <dd className="text-right font-medium">{unit.name}</dd>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Date</dt>
+                    <dt className="text-muted-foreground">Booking type</dt>
                     <dd className="text-right font-medium">
-                      {calendarSelected
-                        ? calendarSelected.toLocaleDateString("en-GB", {
-                            weekday: "short",
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })
-                        : selectedDate}
+                      {daysCount === 1
+                        ? "Single Day"
+                        : `Multi-Day Stay (${daysCount} days)`}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Time</dt>
+                    <dt className="text-muted-foreground">Stay period</dt>
+                    <dd className="text-right font-medium">
+                      {daysCount > 1 ? (
+                        <span>
+                          {startDate} → {endDate}
+                          <span className="block text-xs font-normal text-muted-foreground">
+                            ({daysCount} consecutive days)
+                          </span>
+                        </span>
+                      ) : calendarSelected ? (
+                        calendarSelected.toLocaleDateString("en-GB", {
+                          weekday: "short",
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      ) : (
+                        startDate
+                      )}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">Daily schedule</dt>
                     <dd className="text-right font-medium">
                       {selectedDuration > 0
-                        ? `${toAmPm(startMinutes)} – ${toAmPm(endMinutes)} (${formatDuration(selectedDuration)})`
+                        ? `${toAmPm(startMinutes)} – ${toAmPm(endMinutes)} (${formatDuration(selectedDuration)}${daysCount > 1 ? "/day" : ""})`
                         : "—"}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <dt className="text-muted-foreground">Rate</dt>
+                    <dt className="text-muted-foreground">Daily rate</dt>
                     <dd className="text-right font-medium">
-                      {listedDailyThb > 0
-                        ? `฿${listedDailyThb.toLocaleString()} / day`
-                        : listedHourlyThb > 0
-                          ? `฿${listedHourlyThb.toLocaleString()} / hr`
-                          : "—"}
+                      ฿{singleDayPayable.toLocaleString()} / day
                     </dd>
                   </div>
                 </dl>
 
                 <div className="space-y-2 rounded-xl border border-border/80 bg-muted/25 px-3.5 py-3 text-sm">
+                  {daysCount > 1 ? (
+                    <div className="flex justify-between gap-4 tabular-nums">
+                      <span className="text-muted-foreground">Stay breakdown</span>
+                      <span className="font-medium">
+                        ฿{singleDayPayable.toLocaleString()} × {daysCount} days
+                      </span>
+                    </div>
+                  ) : null}
                   <div className="flex justify-between gap-4 tabular-nums">
                     <span className="text-muted-foreground">Before VAT</span>
                     <span className="font-medium">฿{amountBeforeVat.toLocaleString()}</span>
@@ -522,7 +735,15 @@ export function SpaceBookStepperPanel({
               </StepperContent>
 
               <StepperContent value={3} className="space-y-4">
-                {submitted ? (
+                {submittedList.length > 1 ? (
+                  <MultiBookingSubmittedPanel
+                    bookings={submittedList}
+                    unitName={unit.name}
+                    startDate={selectedDates[0] || startDate}
+                    endDate={selectedDates[selectedDates.length - 1] || endDate}
+                    totalAmount={totalPayable}
+                  />
+                ) : submitted ? (
                   <BookingSubmittedPanel
                     booking={submitted}
                     unitName={unit.name}
@@ -573,7 +794,7 @@ export function SpaceBookStepperPanel({
               >
                 {pending
                   ? "Submitting…"
-                  : `Confirm — ฿${totalPayable.toLocaleString()}`}
+                  : `Confirm — ฿${totalPayable.toLocaleString()}${daysCount > 1 ? ` (${daysCount} days)` : ""}`}
               </Button>
               <Button
                 type="button"
@@ -812,6 +1033,151 @@ function BookingSubmittedPanel({
               ฿{booking.total_price.toLocaleString()}
               <span className="ml-1.5 text-[11px] font-medium text-muted-foreground">
                 {booking.currency_code}
+              </span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MultiBookingSubmittedPanel({
+  bookings,
+  unitName,
+  startDate,
+  endDate,
+  totalAmount,
+}: {
+  bookings: CustomerBooking[];
+  unitName: string;
+  startDate: string;
+  endDate: string;
+  totalAmount: number;
+}) {
+  const [copiedAll, setCopiedAll] = useState(false);
+  const anyPendingApproval = bookings.some(
+    (b) => b.status === "PENDING_APPROVAL",
+  );
+  const isAllConfirmed = bookings.every((b) => b.status === "CONFIRMED");
+
+  const copyAllReferences = async () => {
+    const text = bookings
+      .map((b) => `${b.booking_date}: ${b.booking_reference || b.id}`)
+      .join("\n");
+    await navigator.clipboard.writeText(text);
+    setCopiedAll(true);
+    window.setTimeout(() => setCopiedAll(false), 2000);
+  };
+
+  return (
+    <div className="flex flex-col items-center text-center">
+      <div className="flex size-12 items-center justify-center rounded-full bg-[#FDF6EB] dark:bg-[#E7AE59]/20">
+        <div className="flex size-8 items-center justify-center rounded-full bg-[#E7AE59]">
+          <Check className="size-4 text-white" strokeWidth={3} />
+        </div>
+      </div>
+      <h3 className="mt-3 text-base font-bold text-foreground">
+        {bookings.length} Bookings Submitted!
+      </h3>
+      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+        {anyPendingApproval
+          ? "Your multi-day reservation has been created and is waiting for approval."
+          : "Your multi-day reservation is confirmed. We look forward to hosting you!"}
+      </p>
+
+      <button
+        type="button"
+        onClick={() => void copyAllReferences()}
+        className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground hover:bg-muted"
+      >
+        <Hash className="size-3" />
+        <span>Copy {bookings.length} booking references</span>
+        {copiedAll ? (
+          <span className="flex items-center gap-1 text-[#B07D2E]">
+            <Check className="size-3" />
+            Copied
+          </span>
+        ) : (
+          <Copy className="size-3" />
+        )}
+      </button>
+
+      <div className="mt-4 w-full overflow-hidden rounded-2xl border border-border bg-card text-left">
+        <div className="h-1 w-full bg-[#E7AE59]" />
+        <div className="space-y-3 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+              Multi-Day Stay Details
+            </span>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset",
+                isAllConfirmed
+                  ? "bg-emerald-500/15 text-emerald-800 ring-emerald-500/25"
+                  : "bg-orange-500/15 text-orange-800 ring-orange-500/25",
+              )}
+            >
+              {bookings.length} Days Reserved
+            </span>
+          </div>
+
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+              <MapPin className="size-4 text-muted-foreground" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] text-muted-foreground">Unit</p>
+              <p className="truncate text-sm font-semibold">{unitName}</p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+              <CalendarDays className="size-4 text-muted-foreground" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] text-muted-foreground">Stay Dates</p>
+              <p className="text-sm font-semibold">
+                {startDate} → {endDate} ({bookings.length} days)
+              </p>
+            </div>
+          </div>
+
+          <div className="max-h-48 divide-y divide-border overflow-y-auto rounded-xl border border-border bg-muted/20 text-xs">
+            {bookings.map((b, i) => (
+              <div
+                key={b.id || i}
+                className="flex items-center justify-between p-2.5"
+              >
+                <div>
+                  <span className="font-semibold text-foreground">
+                    Day {i + 1}: {formatBookingDateLabel(b.booking_date)}
+                  </span>
+                  <span className="block font-mono text-[10px] text-muted-foreground">
+                    Ref: {b.booking_reference || b.id}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="font-medium tabular-nums text-foreground">
+                    ฿{b.total_price.toLocaleString()}
+                  </span>
+                  <span className="block text-[10px] text-muted-foreground">
+                    {customerStatusLabel(b.status)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-baseline justify-between border-t border-dashed border-border pt-3">
+            <span className="text-xs text-muted-foreground">
+              Total ({bookings.length} days)
+            </span>
+            <span className="text-lg font-bold">
+              ฿{totalAmount.toLocaleString()}
+              <span className="ml-1.5 text-[11px] font-medium text-muted-foreground">
+                THB
               </span>
             </span>
           </div>

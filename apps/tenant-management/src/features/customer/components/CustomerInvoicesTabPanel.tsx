@@ -236,7 +236,7 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
         setSummary(summaryData);
         setTotalPages(Math.max(1, Number(meta?.totalPages ?? 1)));
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Failed to load tax invoices");
+        setError(err instanceof Error ? err.message : "Failed to load invoices");
       } finally {
         if (!silent) {
           setLoading(false);
@@ -333,9 +333,9 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
       {/* Header Bar */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-stone-900">Tax invoices</h2>
+          <h2 className="text-xl font-bold tracking-tight text-stone-900">Invoices</h2>
           <p className="text-sm text-muted-foreground">
-            Tax invoices linked to {customerName?.trim() ? customerName.trim() : "this user"}.
+            Invoices linked to {customerName?.trim() ? customerName.trim() : "this user"}.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -397,7 +397,7 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
         >
           <div className="flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-sky-500" />
-            <p className="text-xs font-medium text-sky-700">Issued</p>
+            <p className="text-xs font-medium text-sky-700">Unpaid</p>
           </div>
           <p className="mt-1.5 text-2xl font-semibold tracking-tight text-sky-950">
             {formatMoneyThb(summary?.issuedAmount)}
@@ -491,7 +491,7 @@ export function CustomerInvoicesTabPanel({ customerUserId, customerName }: Props
               setSearchQuery(e.target.value);
               setPage(1);
             }}
-            aria-label="Search by tax invoice number or customer name"
+            aria-label="Search by invoice number or customer name"
           />
           <div className="flex items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1 shadow-sm">
             <span className="text-xs font-medium text-stone-500 whitespace-nowrap">Due:</span>
