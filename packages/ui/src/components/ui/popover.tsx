@@ -14,7 +14,7 @@ const PopoverContent = React.forwardRef<
   React.ComponentRef<typeof PopoverPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
 >(function PopoverContent(
-  { className, align = "center", sideOffset = 4, ...props },
+  { className, align = "center", sideOffset = 4, onWheel, onTouchMove, ...props },
   ref,
 ) {
   return (
@@ -30,6 +30,14 @@ const PopoverContent = React.forwardRef<
           "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
           className,
         )}
+        onWheel={(e) => {
+          e.stopPropagation();
+          onWheel?.(e);
+        }}
+        onTouchMove={(e) => {
+          e.stopPropagation();
+          onTouchMove?.(e);
+        }}
         {...props}
       />
     </PopoverPrimitive.Portal>
