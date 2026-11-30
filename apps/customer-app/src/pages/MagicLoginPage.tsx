@@ -121,7 +121,9 @@ export function MagicLoginPage() {
         // 3. Smooth transition to destination route
         setTimeout(() => {
           const prefix = organizationCode ? `/${organizationCode}` : "";
-          const target = data.targetRoute ? (data.targetRoute.startsWith("/") ? data.targetRoute : `/${data.targetRoute}`) : "/explore";
+          const queryReturnUrl = searchParams.get("returnUrl");
+          const destination = queryReturnUrl || data.targetRoute || "/invoices";
+          const target = destination.startsWith("/") ? destination : `/${destination}`;
           const finalUrl = `${prefix}${target}`;
           navigate(finalUrl, { replace: true });
         }, 1200);
