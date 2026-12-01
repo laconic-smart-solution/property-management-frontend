@@ -235,7 +235,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       sorted[1];
 
     if (standard) {
-      form.setValue("standardDayPassPackageId", standard.id ?? null);
+      form.setValue("standardDayPassPackageId", standard.id);
       form.setValue(
         "standardDayPassStartTime",
         toTimeInputValue(standard.startTime) || DEFAULT_STANDARD.startTime,
@@ -250,7 +250,7 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       );
     }
     if (extended) {
-      form.setValue("extendedDayPassPackageId", extended.id ?? null);
+      form.setValue("extendedDayPassPackageId", extended.id);
       form.setValue(
         "extendedDayPassStartTime",
         toTimeInputValue(extended.startTime) || DEFAULT_EXTENDED.startTime,

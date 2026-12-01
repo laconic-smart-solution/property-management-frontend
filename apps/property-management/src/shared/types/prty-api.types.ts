@@ -683,7 +683,7 @@ export type PrtyProjectNestedCreateRequest = {
 };
 
 export type DayPassPackageDto = {
-  id?: number;
+  id: number;
   unitId?: number;
   unitCode?: string;
   unitName?: string;
