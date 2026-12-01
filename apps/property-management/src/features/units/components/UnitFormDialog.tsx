@@ -32,6 +32,10 @@ import {
   minuteToHourPriceWhole,
 } from "@property-management/lib/pricing";
 import type { z } from "zod";
+import {
+  usePrtyDayPassPackages,
+  useReplacePrtyDayPassPackages,
+} from "@property-management/shared/queries/prty-day-pass-package.query";
 import { useUpdatePrtyUnit } from "@property-management/shared/queries/prty-unit.query";
 import { usePrtyUnitTypes } from "@property-management/shared/queries/prty-unit-type.query";
 import type { PrtyUnitDto } from "@property-management/shared/types/prty-api.types";
@@ -49,6 +53,18 @@ const STATUS_OPTIONS = ["AVAILABLE", "ON_HOLD", "OCCUPIED", "MAINTENANCE", "DISA
   label: formatStatusLabel(s),
 }));
 
+const DEFAULT_STANDARD = {
+  startTime: "09:00",
+  endTime: "18:00",
+  price: "349",
+} as const;
+
+const DEFAULT_EXTENDED = {
+  startTime: "09:00",
+  endTime: "22:00",
+  price: "460",
+} as const;
+
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -59,7 +75,11 @@ type Props = {
 
 export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) {
   const update = useUpdatePrtyUnit();
+  const replacePackages = useReplacePrtyDayPassPackages();
   const unitTypes = usePrtyUnitTypes({ enabled: open });
+  const dayPassPackagesQuery = usePrtyDayPassPackages(editing?.id, {
+    enabled: open && editing?.id != null,
+  });
 
   const typeOptions: FormSelectOption[] = useMemo(() => {
     return (unitTypes.data ?? [])
@@ -102,6 +122,15 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       depositPricePerDay: "",
       facility: false,
       needApproval: true,
+      isDayPass: false,
+      standardDayPassPackageId: null,
+      extendedDayPassPackageId: null,
+      standardDayPassStartTime: DEFAULT_STANDARD.startTime,
+      standardDayPassEndTime: DEFAULT_STANDARD.endTime,
+      standardDayPassPrice: DEFAULT_STANDARD.price,
+      extendedDayPassStartTime: DEFAULT_EXTENDED.startTime,
+      extendedDayPassEndTime: DEFAULT_EXTENDED.endTime,
+      extendedDayPassPrice: DEFAULT_EXTENDED.price,
       status: "AVAILABLE",
     },
   });
@@ -143,6 +172,15 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
         depositPricePerDay: optionalMoneyToForm(editing.depositPricePerDay),
         facility: editing.facility ?? false,
         needApproval: editing.needApproval ?? true,
+        isDayPass: Boolean(editing.isDayPass),
+        standardDayPassPackageId: null,
+        extendedDayPassPackageId: null,
+        standardDayPassStartTime: DEFAULT_STANDARD.startTime,
+        standardDayPassEndTime: DEFAULT_STANDARD.endTime,
+        standardDayPassPrice: DEFAULT_STANDARD.price,
+        extendedDayPassStartTime: DEFAULT_EXTENDED.startTime,
+        extendedDayPassEndTime: DEFAULT_EXTENDED.endTime,
+        extendedDayPassPrice: DEFAULT_EXTENDED.price,
         status: (editing.status as UnitFormValues["status"]) ?? "AVAILABLE",
       });
       return;
@@ -168,19 +206,84 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       depositPricePerDay: "",
       facility: false,
       needApproval: true,
+      isDayPass: false,
+      standardDayPassPackageId: null,
+      extendedDayPassPackageId: null,
+      standardDayPassStartTime: DEFAULT_STANDARD.startTime,
+      standardDayPassEndTime: DEFAULT_STANDARD.endTime,
+      standardDayPassPrice: DEFAULT_STANDARD.price,
+      extendedDayPassStartTime: DEFAULT_EXTENDED.startTime,
+      extendedDayPassEndTime: DEFAULT_EXTENDED.endTime,
+      extendedDayPassPrice: DEFAULT_EXTENDED.price,
       status: "AVAILABLE",
     });
   }, [open, editing, form, typeOptions]);
+
+  useEffect(() => {
+    if (!open || !editing?.id || dayPassPackagesQuery.isLoading) return;
+    const packages = dayPassPackagesQuery.data ?? [];
+    if (packages.length === 0) return;
+
+    const sorted = [...packages].sort(
+      (a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99),
+    );
+    const standard =
+      sorted.find((p) => /standard/i.test(p.packageName)) ?? sorted[0];
+    const extended =
+      sorted.find((p) => /extended/i.test(p.packageName)) ??
+      sorted.find((p) => p.id !== standard?.id) ??
+      sorted[1];
+
+    if (standard) {
+      form.setValue("standardDayPassPackageId", standard.id ?? null);
+      form.setValue(
+        "standardDayPassStartTime",
+        toTimeInputValue(standard.startTime) || DEFAULT_STANDARD.startTime,
+      );
+      form.setValue(
+        "standardDayPassEndTime",
+        toTimeInputValue(standard.endTime) || DEFAULT_STANDARD.endTime,
+      );
+      form.setValue(
+        "standardDayPassPrice",
+        standard.price != null ? String(standard.price) : DEFAULT_STANDARD.price,
+      );
+    }
+    if (extended) {
+      form.setValue("extendedDayPassPackageId", extended.id ?? null);
+      form.setValue(
+        "extendedDayPassStartTime",
+        toTimeInputValue(extended.startTime) || DEFAULT_EXTENDED.startTime,
+      );
+      form.setValue(
+        "extendedDayPassEndTime",
+        toTimeInputValue(extended.endTime) || DEFAULT_EXTENDED.endTime,
+      );
+      form.setValue(
+        "extendedDayPassPrice",
+        extended.price != null ? String(extended.price) : DEFAULT_EXTENDED.price,
+      );
+    }
+  }, [
+    open,
+    editing?.id,
+    dayPassPackagesQuery.data,
+    dayPassPackagesQuery.isLoading,
+    form,
+  ]);
 
   const isBookable = useWatch({ control: form.control, name: "bookable" });
   const isRentable = useWatch({ control: form.control, name: "rentable" });
   const isVirtualOffice = useWatch({ control: form.control, name: "virtualOffice" });
   const isFacility = useWatch({ control: form.control, name: "facility" });
+  const isDayPass = useWatch({ control: form.control, name: "isDayPass" });
+
   useEffect(() => {
     if (isFacility === true) {
       form.setValue("bookable", false);
       form.setValue("rentable", false);
       form.setValue("virtualOffice", false);
+      form.setValue("isDayPass", false);
     }
   }, [isFacility, form]);
   useEffect(() => {
@@ -194,8 +297,13 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       form.setValue("virtualOfficeMaxSlots", "");
     }
   }, [isVirtualOffice, form]);
+  useEffect(() => {
+    if (isDayPass === true) {
+      form.setValue("bookable", true);
+    }
+  }, [isDayPass, form]);
 
-  const saving = update.isPending;
+  const saving = update.isPending || replacePackages.isPending;
 
   const formForFields = form as unknown as UseFormReturn<
     z.input<typeof unitFormSchemaWithVirtualOffice>
@@ -233,12 +341,47 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
       depositPricePerDay: values.depositPricePerDay ?? null,
       needApproval: values.needApproval,
       facility: values.facility,
+      isDayPass: values.facility ? false : values.isDayPass,
       status: values.status,
     };
     await update.mutateAsync({
       id: editing.id,
       body: { floorId: editing.floorId ?? floorId, ...body },
     });
+
+    if (!values.facility && values.isDayPass) {
+      await replacePackages.mutateAsync({
+        unitId: editing.id,
+        body: {
+          packages: [
+            {
+              id: values.standardDayPassPackageId ?? undefined,
+              packageName: "Standard Day Pass",
+              startTime: values.standardDayPassStartTime || DEFAULT_STANDARD.startTime,
+              endTime: values.standardDayPassEndTime || DEFAULT_STANDARD.endTime,
+              price: values.standardDayPassPrice ?? 0,
+              isActive: true,
+              sortOrder: 1,
+            },
+            {
+              id: values.extendedDayPassPackageId ?? undefined,
+              packageName: "Extended Day Pass",
+              startTime: values.extendedDayPassStartTime || DEFAULT_EXTENDED.startTime,
+              endTime: values.extendedDayPassEndTime || DEFAULT_EXTENDED.endTime,
+              price: values.extendedDayPassPrice ?? 0,
+              isActive: true,
+              sortOrder: 2,
+            },
+          ],
+        },
+      });
+    } else {
+      await replacePackages.mutateAsync({
+        unitId: editing.id,
+        body: { packages: [] },
+      });
+    }
+
     onOpenChange(false);
   }
 
@@ -346,6 +489,12 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
               <div className="flex flex-col gap-2">
                 <FormCheckbox form={formForFields} name="bookable" label="Bookable" />
                 <FormCheckbox form={formForFields} name="rentable" label="Rentable" />
+                <FormCheckbox
+                  form={formForFields}
+                  name="isDayPass"
+                  label="Is Day Pass?"
+                  description="When enabled, bookings use Standard / Extended day-pass packages instead of hourly slots."
+                />
               </div>
             ) : (
               <p className="text-muted-foreground text-xs">
@@ -359,7 +508,66 @@ export function UnitFormDialog({ open, onOpenChange, floorId, editing }: Props) 
               description="If unchecked, bookings are approved immediately and a tax invoice is generated. Customers must have a complete billing profile (tax ID, address) or booking will fail."
             />
           </div>
-          {isFacility !== true && isBookable === true ? (
+          {isFacility !== true && isDayPass === true ? (
+            <div className="space-y-3 border-t pt-4">
+              <p className="text-sm font-medium">Day Pass packages</p>
+              <p className="text-muted-foreground text-xs">
+                These packages appear on the booking schedule step and set the time window
+                and amount per person.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-3 rounded-lg border p-3">
+                  <p className="text-sm font-medium">Standard Day Pass</p>
+                  <FormTextInput
+                    form={formForFields}
+                    name="standardDayPassStartTime"
+                    label="Start time"
+                    required
+                    type="time"
+                  />
+                  <FormTextInput
+                    form={formForFields}
+                    name="standardDayPassEndTime"
+                    label="End time"
+                    required
+                    type="time"
+                  />
+                  <FormTextInput
+                    form={formForFields}
+                    name="standardDayPassPrice"
+                    label="Price / person (THB)"
+                    required
+                    type="number"
+                  />
+                </div>
+                <div className="space-y-3 rounded-lg border p-3">
+                  <p className="text-sm font-medium">Extended Day Pass</p>
+                  <FormTextInput
+                    form={formForFields}
+                    name="extendedDayPassStartTime"
+                    label="Start time"
+                    required
+                    type="time"
+                  />
+                  <FormTextInput
+                    form={formForFields}
+                    name="extendedDayPassEndTime"
+                    label="End time"
+                    required
+                    type="time"
+                  />
+                  <FormTextInput
+                    form={formForFields}
+                    name="extendedDayPassPrice"
+                    label="Price / person (THB)"
+                    required
+                    type="number"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : null}
+          {isFacility !== true && isBookable === true && isDayPass !== true ? (
             <div className="space-y-3 border-t pt-4">
               <p className="text-sm font-medium">Hourly booking</p>
               <FormTextInput
