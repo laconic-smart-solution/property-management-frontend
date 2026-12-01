@@ -31,6 +31,12 @@ export const prtyKeys = {
     detail: (id: number) => [...prtyKeys.units.all(), "detail", id] as const,
   },
 
+  dayPassPackages: {
+    all: () => [...prtyKeys.all, "day-pass-packages"] as const,
+    byUnit: (unitId: number) =>
+      [...prtyKeys.dayPassPackages.all(), "unit", unitId] as const,
+  },
+
   unitImages: {
     all: () => [...prtyKeys.all, "unit-images"] as const,
     page: (scope: string) => [...prtyKeys.unitImages.all(), "page", scope] as const,
