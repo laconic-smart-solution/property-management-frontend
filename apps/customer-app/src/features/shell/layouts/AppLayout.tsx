@@ -5,6 +5,7 @@ import { UrgentAnnouncementBanner } from "@customer-app/features/announcements/c
 import { BookingAssistantWidget } from "@customer-app/features/faq/components/BookingAssistantWidget";
 import { BreadcrumbLabelProvider } from "@customer-app/features/shell/components/BreadcrumbLabelContext";
 import { SiteBreadcrumb } from "@customer-app/features/shell/components/SiteBreadcrumb";
+import { MobileBottomNav } from "@customer-app/features/shell/components/MobileBottomNav";
 import { SiteFooter } from "@customer-app/features/shell/components/SiteFooter";
 import { MaintenanceTicketsProvider } from "@customer-app/features/maintenance/context/MaintenanceTicketsContext";
 import { useMaintenanceTickets } from "@customer-app/features/maintenance/context/MaintenanceTicketsContext";
@@ -31,7 +32,7 @@ function isBookingDetailPath(pathname: string): boolean {
 }
 
 /**
- * Signed-in / app area: top navigation only (no sidebar, no bottom tab bar).
+ * Signed-in / app area: flat top navigation on desktop, bottom tab bar on phones/tablets.
  */
 export function AppLayout() {
   const session = useAuthSession();
@@ -75,6 +76,7 @@ export function AppLayout() {
       />
       {fullBleedLayout ? null : <SiteFooter variant="app" />}
       {deskLayout ? null : <BookingAssistantWidget />}
+      <MobileBottomNav />
     </div>
     </BreadcrumbLabelProvider>
   );

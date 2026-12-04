@@ -113,8 +113,8 @@ function leasesCrumbs(
   e: string | undefined,
   f: string | undefined,
 ): CustomerBreadcrumb[] {
-  const list = link("Leases", "leases");
-  if (!b) return [HOME, current("Leases")];
+  const list = link("My Spaces", "leases");
+  if (!b) return [HOME, current("My Spaces")];
   if (b === "rental") {
     return [HOME, list, current("Rental contract")];
   }

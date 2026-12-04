@@ -246,7 +246,7 @@ export function ExploreProjectsListPage() {  const [search, setSearch] = useSta
                         <Button
                           asChild
                           size="sm"
-                          className="w-full gap-1 bg-[#E7AE59] text-white hover:bg-[#D49A42]"
+                          className="w-full gap-1 bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                           <Link to={appHref(`explore/projects/${id}/units`)}>
                             View units

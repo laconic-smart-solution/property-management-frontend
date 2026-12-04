@@ -6,10 +6,10 @@ import { appHref } from "@customer-app/shared/lib/app-href";
 
 export function AboutPage() {
   return (
-    <div className="bg-[#F7F3F0]">
+    <div className="bg-muted/60">
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#8B6520]">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brass-ink">
             About us
           </p>
           <h1 className="mt-3 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">

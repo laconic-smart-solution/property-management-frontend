@@ -82,7 +82,7 @@ export function LandingUnitsShowcase() {
               {s.type ? (
                 <p className="mt-1 text-xs text-muted-foreground">{s.type}</p>
               ) : null}
-              <p className="mt-auto pt-3 text-sm font-semibold text-[#8B6520]">
+              <p className="mt-auto pt-3 text-sm font-semibold text-brass-ink">
                 From ฿{s.hourlyThb.toLocaleString()}/hr
               </p>
             </div>

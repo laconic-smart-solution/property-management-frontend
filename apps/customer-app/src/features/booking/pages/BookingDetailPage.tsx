@@ -257,9 +257,9 @@ export function BookingDetailPage() {
                   <Button
                     type="button"
                     className={cn(
-                      "h-11 w-full shrink-0 gap-2 bg-[#E7AE59] px-6 text-base font-semibold text-white shadow-md",
-                      "transition-[box-shadow,background-color,transform] hover:bg-[#D49A42] hover:shadow-lg",
-                      "focus-visible:ring-2 focus-visible:ring-[#C5A373]/45 focus-visible:ring-offset-2",
+                      "h-11 w-full shrink-0 gap-2 bg-primary px-6 text-base font-semibold text-primary-foreground shadow-md",
+                      "transition-[box-shadow,background-color,transform] hover:bg-primary/90 hover:shadow-lg",
+                      "focus-visible:ring-2 focus-visible:ring-ring/45 focus-visible:ring-offset-2",
                       "active:scale-[0.98] sm:w-auto",
                     )}
                   >

@@ -308,8 +308,8 @@ export function ModifyBookingPage() {
         </p>
       ) : null}
 
-      <section className="overflow-hidden rounded-2xl border border-[#E7AE59]/30 bg-card shadow-sm">
-        <div className="h-1 w-full bg-[#E7AE59]" />
+      <section className="overflow-hidden rounded-2xl border border-brass/30 bg-card shadow-sm">
+        <div className="h-1 w-full bg-primary" />
 
         <div className="px-5 pt-4 pb-2">
           <h2 className="text-base font-semibold text-foreground">
@@ -386,7 +386,7 @@ export function ModifyBookingPage() {
                   }}
                   className={cn(
                     "h-11 w-full min-w-0 rounded-lg border border-border bg-background py-2 pl-9 pr-2 text-sm font-medium tabular-nums text-foreground shadow-sm outline-none transition-[border-color,box-shadow]",
-                    "focus-visible:border-[#C5A373] focus-visible:ring-2 focus-visible:ring-[#C5A373]/25",
+                    "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25",
                     "disabled:cursor-not-allowed disabled:opacity-50",
                   )}
                   aria-label="Start time"
@@ -430,7 +430,7 @@ export function ModifyBookingPage() {
                   }}
                   className={cn(
                     "h-11 w-full min-w-0 rounded-lg border border-border bg-background py-2 pl-9 pr-2 text-sm font-medium tabular-nums text-foreground shadow-sm outline-none transition-[border-color,box-shadow]",
-                    "focus-visible:border-[#C5A373] focus-visible:ring-2 focus-visible:ring-[#C5A373]/25",
+                    "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25",
                     "disabled:cursor-not-allowed disabled:opacity-50",
                   )}
                   aria-label="End time"
@@ -502,7 +502,7 @@ export function ModifyBookingPage() {
           ) : null}
 
           <Button
-            className="mt-4 h-12 w-full bg-[#E7AE59] text-base font-semibold text-white hover:bg-[#D49A42]"
+            className="mt-4 h-12 w-full bg-primary text-base font-semibold text-primary-foreground hover:bg-primary/90"
             type="button"
             onClick={() => void handleSave()}
             disabled={

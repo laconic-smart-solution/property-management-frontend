@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from "react-router-dom";
 import { BreadcrumbLabelProvider } from "@customer-app/features/shell/components/BreadcrumbLabelContext";
 import { SiteBreadcrumb } from "@customer-app/features/shell/components/SiteBreadcrumb";
+import { MobileBottomNav } from "@customer-app/features/shell/components/MobileBottomNav";
 import { SiteFooter } from "@customer-app/features/shell/components/SiteFooter";
 import { SiteHeader } from "@customer-app/features/shell/components/SiteHeader";
 
@@ -27,6 +28,7 @@ export function MarketingLayout() {
         <Outlet />
       </main>
       {hideFooter ? null : <SiteFooter variant="marketing" />}
+      <MobileBottomNav />
     </div>
     </BreadcrumbLabelProvider>
   );

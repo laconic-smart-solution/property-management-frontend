@@ -1,1 +1,90 @@
 @import "../../../packages/ui/src/styles/globals.css";
+
+/*
+ * Customer app theme — "Warm Architectural Hospitality"
+ *   Deep Forest Teal (primary) + Warm Alabaster (surface) + Refined Brass (accent)
+ *
+ * These overrides are scoped to this app's stylesheet so the shared UI package
+ * (and therefore admin-host) keeps its own palette.
+ * Components must use semantic tokens (bg-primary, bg-brass-soft, …) — never raw hex.
+ */
+:root {
+  --background: #faf9f6;
+  --foreground: #161b19;
+  --card: #ffffff;
+  --card-foreground: #161b19;
+  --popover: #ffffff;
+  --popover-foreground: #161b19;
+
+  --primary: #134e4a;
+  --primary-foreground: #ffffff;
+  --secondary: #f2efe9;
+  --secondary-foreground: #161b19;
+  --muted: #f2efe9;
+  --muted-foreground: #5c6560;
+  --accent: #e8f1ef;
+  --accent-foreground: #134e4a;
+
+  --destructive: #c53030;
+  --border: #e6e1d8;
+  --input: #ddd7cb;
+  --ring: #134e4a;
+
+  --radius: 0.75rem;
+
+  /* Brass accent: highlights, selection, "featured" — never white text on solid brass. */
+  --brass: #c6882b;
+  --brass-foreground: #1c1917;
+  --brass-soft: #fdf5e6;
+  --brass-ink: #8a5a12;
+
+  /* Status colours (soft background + readable ink) */
+  --success: #15803d;
+  --success-soft: #ecfdf3;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+}
+
+.dark {
+  --background: #0f1413;
+  --foreground: #f3f2ee;
+  --card: #171f1d;
+  --card-foreground: #f3f2ee;
+  --popover: #171f1d;
+  --popover-foreground: #f3f2ee;
+
+  --primary: #34b3a0;
+  --primary-foreground: #081c1a;
+  --secondary: #212c29;
+  --secondary-foreground: #f3f2ee;
+  --muted: #212c29;
+  --muted-foreground: #9ca8a3;
+  --accent: #1c3430;
+  --accent-foreground: #f3f2ee;
+
+  --destructive: #f26b6b;
+  --border: #2a3734;
+  --input: #34433f;
+  --ring: #34b3a0;
+
+  --brass: #e7ae59;
+  --brass-foreground: #1c1917;
+  --brass-soft: #2a2314;
+  --brass-ink: #e7ae59;
+
+  --success: #4ade80;
+  --success-soft: #11251a;
+  --warning: #fbbf24;
+  --warning-soft: #2a2110;
+}
+
+@theme inline {
+  --color-brass: var(--brass);
+  --color-brass-foreground: var(--brass-foreground);
+  --color-brass-soft: var(--brass-soft);
+  --color-brass-ink: var(--brass-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+}

@@ -46,7 +46,6 @@ export function NotificationPopover() {  const session = useAuthSession();
         <Button
           variant="ghost"
           size="icon"
-          className="hidden sm:inline-flex"
           aria-label="Notifications"
         >
           <span className="relative">
@@ -59,7 +58,7 @@ export function NotificationPopover() {  const session = useAuthSession();
           </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[360px] p-0">
+      <PopoverContent align="end" className="w-[min(360px,calc(100vw-1.5rem))] p-0">
         <div className="border-b px-4 py-3">
           <p className="text-sm font-semibold text-foreground">Notifications</p>
           <p className="text-xs text-muted-foreground">

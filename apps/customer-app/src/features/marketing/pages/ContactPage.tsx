@@ -6,7 +6,7 @@ import { appHref } from "@customer-app/shared/lib/app-href";
 
 export function ContactPage() {
   return (
-    <div className="bg-[#F7F3F0]">
+    <div className="bg-muted/60">
       <section className="relative isolate overflow-hidden">
         <img
           src={contactWorkspace}
@@ -30,7 +30,7 @@ export function ContactPage() {
 
       <section className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-2">
         <div className="rounded-2xl border border-border bg-background p-8 shadow-sm">
-          <span className="flex size-11 items-center justify-center rounded-full bg-[#E7AE59]/15 text-[#8B6520]">
+          <span className="flex size-11 items-center justify-center rounded-full bg-brass/15 text-brass-ink">
             <MessageSquare className="size-5" aria-hidden />
           </span>
           <h2 className="mt-5 text-xl font-semibold text-foreground">

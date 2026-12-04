@@ -940,7 +940,7 @@ export function ExploreUnitsPanel({
                             Unavailable
                           </span>
                         ) : (
-                          <span className="inline-flex h-8 items-center gap-1 rounded-md bg-[#E7AE59] px-3 text-xs font-medium text-white group-hover:bg-[#D49A42]">
+                          <span className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground group-hover:bg-primary/90">
                             {listingMode === "rent" ? "Rent" : "Book"}
                             <ArrowRight className="size-3" />
                           </span>
@@ -985,7 +985,7 @@ export function ExploreUnitsPanel({
                     <Button
                       type="button"
                       size="sm"
-                      className="rounded-xl bg-[#E7AE59] text-white hover:bg-[#D49A42]"
+                      className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
                       onClick={() => setListingMode("book")}
                     >
                       Switch to Book
@@ -994,7 +994,7 @@ export function ExploreUnitsPanel({
                     <Button
                       type="button"
                       size="sm"
-                      className="rounded-xl bg-[#E7AE59] text-white hover:bg-[#D49A42]"
+                      className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
                       onClick={() => setListingMode("rent")}
                     >
                       Switch to Rent

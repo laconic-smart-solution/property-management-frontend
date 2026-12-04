@@ -1,4 +1,4 @@
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import {
   ArrowRight,
   CalendarDays,
@@ -34,9 +34,14 @@ export function LandingPage() {
   const signedIn = Boolean(
     session?.accessToken && session.user?.role === "customer",
   );
+  const location = useLocation();
   const secondaryHref = customerSignInUrl();
+  // Signed-in users land on the dashboard, unless they deliberately opened the public site (state.stay).
+  const stayOnPublicSite = Boolean(
+    (location.state as { stay?: boolean } | null)?.stay,
+  );
 
-  if (signedIn) {
+  if (signedIn && !stayOnPublicSite) {
     return <Navigate to={appHref("dashboard")} replace />;
   }
 
@@ -62,7 +67,7 @@ export function LandingPage() {
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
             <Button
               size="lg"
-              className="bg-[#E7AE59] text-stone-950 hover:bg-[#d9a04d]"
+              className="bg-brass text-brass-foreground hover:bg-brass/90"
               asChild
             >
               <Link to={appHref("explore/units")}>
@@ -75,7 +80,9 @@ export function LandingPage() {
               className="border-white/70 bg-transparent text-white hover:bg-white/10 hover:text-white"
               asChild
             >
-              <Link to={secondaryHref}>Sign in</Link>
+              <Link to={signedIn ? appHref("dashboard") : secondaryHref}>
+                {signedIn ? "Go to dashboard" : "Sign in"}
+              </Link>
             </Button>
           </div>
         </div>
@@ -83,7 +90,7 @@ export function LandingPage() {
 
       <section
         id="spaces"
-        className="scroll-mt-20 bg-[#F7F3F0] px-4 py-16 sm:px-6 sm:py-24"
+        className="scroll-mt-20 bg-muted/60 px-4 py-16 sm:px-6 sm:py-24"
       >
         <div className="mx-auto max-w-6xl">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -121,7 +128,7 @@ export function LandingPage() {
                   className="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:gap-8"
                 >
                   <div className="flex min-w-0 items-start gap-4">
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#E7AE59]/15 text-[#8B6520]">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brass/15 text-brass-ink">
                       <Icon className="size-5" aria-hidden />
                     </span>
                     <div className="min-w-0">
@@ -160,7 +167,7 @@ export function LandingPage() {
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
             <Button
               size="lg"
-              className="bg-[#E7AE59] text-stone-950 hover:bg-[#d9a04d]"
+              className="bg-brass text-brass-foreground hover:bg-brass/90"
               asChild
             >
               <Link to={appHref("explore/units")}>Browse spaces</Link>
@@ -171,7 +178,9 @@ export function LandingPage() {
               className="border-background/70 bg-transparent text-background hover:bg-background/10 hover:text-background"
               asChild
             >
-              <Link to={customerSignUpUrl()}>Get started</Link>
+              <Link to={signedIn ? appHref("dashboard") : customerSignUpUrl()}>
+                {signedIn ? "Go to dashboard" : "Get started"}
+              </Link>
             </Button>
           </div>
         </div>

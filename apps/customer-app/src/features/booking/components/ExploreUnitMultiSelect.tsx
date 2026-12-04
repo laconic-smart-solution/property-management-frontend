@@ -168,7 +168,7 @@ export function ExploreUnitMultiSelect({
                       onClick={() => toggleUnit(u)}
                       className={cn(
                         "flex w-full cursor-pointer items-center justify-between rounded-lg p-2 text-left text-xs hover:bg-accent/80",
-                        isSelected && "bg-[#E7AE59]/15",
+                        isSelected && "bg-brass/15",
                       )}
                     >
                       <span className="min-w-0 pr-2">
@@ -190,7 +190,7 @@ export function ExploreUnitMultiSelect({
                         className={cn(
                           "flex size-4 shrink-0 items-center justify-center rounded border",
                           isSelected
-                            ? "border-[#D49A42] bg-[#D49A42] text-white"
+                            ? "border-primary bg-primary text-primary-foreground"
                             : "border-input bg-background",
                         )}
                       >
@@ -222,13 +222,13 @@ export function ExploreUnitMultiSelect({
           {selectedUnits.map((u) => (
             <span
               key={u.id}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#E7AE59]/40 bg-[#E7AE59]/15 px-2.5 py-1 text-xs font-semibold text-[#6B4E16]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-brass/40 bg-brass/15 px-2.5 py-1 text-xs font-semibold text-brass-ink"
             >
               {unitDisplayLabel(u)}
               <button
                 type="button"
                 onClick={() => onChange(selectedUnits.filter((x) => x.id !== u.id))}
-                className="cursor-pointer text-[#6B4E16]/70 hover:text-[#6B4E16]"
+                className="cursor-pointer text-brass-ink/70 hover:text-brass-ink"
                 aria-label={`Remove ${unitDisplayLabel(u)}`}
               >
                 <X className="size-3" />

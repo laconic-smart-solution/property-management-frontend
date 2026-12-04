@@ -201,7 +201,7 @@ export function SpaceDetailPage() {
                 : "Available"}
           </span>
           {typeLabel ? (
-            <span className="inline-flex items-center rounded-full bg-[#FDF6EB] px-2.5 py-1 text-xs font-medium text-[#8B6520]">
+            <span className="inline-flex items-center rounded-full bg-brass-soft px-2.5 py-1 text-xs font-medium text-brass-ink">
               {typeLabel}
             </span>
           ) : null}
@@ -240,8 +240,8 @@ export function SpaceDetailPage() {
               </div>
             </div>
             <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
-              <div className="flex size-9 items-center justify-center rounded-lg bg-[#FDF6EB]">
-                <Clock className="size-4 text-[#8B6520]" />
+              <div className="flex size-9 items-center justify-center rounded-lg bg-brass-soft">
+                <Clock className="size-4 text-brass-ink" />
               </div>
               <div>
                 <p className="text-lg font-semibold tabular-nums text-foreground">

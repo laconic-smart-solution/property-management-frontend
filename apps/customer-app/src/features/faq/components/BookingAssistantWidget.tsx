@@ -89,7 +89,7 @@ export function BookingAssistantWidget() {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div className="fixed bottom-20 right-4 z-50 lg:bottom-6 lg:right-6">
       {isOpen ? (
         <div className="flex h-120 w-[min(90vw,24rem)] flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">

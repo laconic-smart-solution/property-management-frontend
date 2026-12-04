@@ -410,7 +410,7 @@ export function MultiBookingPage() {
             ) : null}
             <Button
               type="button"
-              className="h-11 bg-[#e7ae59] text-white hover:bg-[#D49A42]"
+              className="h-11 bg-primary text-primary-foreground hover:bg-primary/90"
               disabled={submitting || ticket.length === 0}
               onClick={() => void handleConfirm()}
             >
@@ -477,8 +477,8 @@ function SubmittedDesk({
     <div className="flex min-h-0 flex-1 flex-col border-t border-border md:flex-row">
       <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6">
         <div className="mb-5 flex items-start gap-3">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#FDF6EB]">
-            <div className="flex size-7 items-center justify-center rounded-full bg-[#E7AE59]">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brass-soft">
+            <div className="flex size-7 items-center justify-center rounded-full bg-primary">
               <Check className="size-3.5 text-white" strokeWidth={3} />
             </div>
           </div>
@@ -572,7 +572,7 @@ function SubmittedDesk({
             </div>
           </div>
           <div className="mt-auto flex flex-col gap-2">
-            <Button asChild className="h-11 bg-[#E7AE59] text-white hover:bg-[#D49A42]">
+            <Button asChild className="h-11 bg-primary text-primary-foreground hover:bg-primary/90">
               <Link to={appHref("bookings")}>
                 <CalendarDays className="mr-1.5 size-4" />
                 View my bookings

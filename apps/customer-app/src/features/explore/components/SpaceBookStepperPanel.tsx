@@ -265,8 +265,8 @@ export function SpaceBookStepperPanel({
   const formDisabled = !slotSelectable || pending;
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-2xl border border-[#E7AE59]/35 bg-card shadow-md">
-      <div className="h-1 w-full bg-linear-to-r from-[#efb968] via-[#e7ae59] to-[#d9a04a]" />
+    <section className="flex flex-col overflow-hidden rounded-2xl border border-brass/35 bg-card shadow-md">
+      <div className="h-1 w-full bg-linear-to-r from-brass/70 via-brass to-brass/70" />
       <div className="border-b border-border px-4 py-4 sm:px-5">
         <h2 className="text-base font-semibold text-foreground">Book this space</h2>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -366,7 +366,7 @@ export function SpaceBookStepperPanel({
                         className={cn(
                           "rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors",
                           selectedDates.length === n
-                            ? "border-[#E7AE59] bg-[#E7AE59]/15 font-semibold text-[#8B6520] dark:text-[#E7AE59]"
+                            ? "border-brass bg-brass/15 font-semibold text-brass-ink"
                             : "border-border text-muted-foreground hover:bg-muted",
                         )}
                       >
@@ -422,7 +422,7 @@ export function SpaceBookStepperPanel({
                     mode="range"
                     className="w-full bg-white p-0 [--cell-size:1.7rem] dark:bg-card"
                     classNames={{
-                      root: "w-full bg-white dark:bg-card",
+                      root: "w-full bg-card",
                       months: "relative flex w-full flex-col",
                       month: "flex w-full flex-col gap-2",
                       week: "mt-1 flex w-full",
@@ -448,7 +448,7 @@ export function SpaceBookStepperPanel({
                   />
 
                   {/* Range preview pill */}
-                  <div className="mt-2 flex items-center justify-between rounded-lg bg-[#FDF6EB] px-2.5 py-1.5 text-xs font-medium text-[#8B6520] dark:bg-[#E7AE59]/10 dark:text-[#E7AE59]">
+                  <div className="mt-2 flex items-center justify-between rounded-lg bg-brass-soft px-2.5 py-1.5 text-xs font-medium text-brass-ink">
                     <span>
                       🗓️ {daysCount === 1 ? "1 Day Selected" : `${daysCount} Days Selected`}
                     </span>
@@ -771,7 +771,7 @@ export function SpaceBookStepperPanel({
           {step === 1 ? (
             <Button
               type="button"
-              className="h-11 w-full gap-1.5 bg-[#e7ae59] text-base font-semibold text-white hover:bg-[#D49A42]"
+              className="h-11 w-full gap-1.5 bg-primary text-base font-semibold text-primary-foreground hover:bg-primary/90"
               onClick={goNext}
               disabled={!hasValidWindow || !slotSelectable}
             >
@@ -808,7 +808,7 @@ export function SpaceBookStepperPanel({
             </div>
           ) : (
             <div className="flex flex-col gap-2">
-              <Button asChild className="h-11 w-full bg-[#E7AE59] text-white hover:bg-[#D49A42]">
+              <Button asChild className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90">
                 <Link to={appHref("bookings")}>View my bookings</Link>
               </Button>
               <Button
@@ -918,13 +918,13 @@ function BookingSubmittedPanel({
           "flex size-12 items-center justify-center rounded-full",
           needsActionOrPayment
             ? "bg-orange-100 dark:bg-orange-950/50"
-            : "bg-[#FDF6EB] dark:bg-[#E7AE59]/20",
+            : "bg-brass-soft",
         )}
       >
         <div
           className={cn(
             "flex size-8 items-center justify-center rounded-full",
-            needsActionOrPayment ? "bg-orange-500" : "bg-[#E7AE59]",
+            needsActionOrPayment ? "bg-orange-500" : "bg-primary",
           )}
         >
           {awaitingManagerApproval ? (
@@ -944,7 +944,7 @@ function BookingSubmittedPanel({
         <Hash className="size-3" />
         <span className="truncate font-mono text-foreground">{ref}</span>
         {copied ? (
-          <span className="flex items-center gap-1 text-[#B07D2E]">
+          <span className="flex items-center gap-1 text-brass-ink">
             <Check className="size-3" />
             Copied
           </span>
@@ -960,7 +960,7 @@ function BookingSubmittedPanel({
         <div
           className={cn(
             "h-1 w-full",
-            needsActionOrPayment ? "bg-orange-400" : "bg-[#E7AE59]",
+            needsActionOrPayment ? "bg-orange-400" : "bg-primary",
           )}
         />
         <div className="space-y-3 p-3">
@@ -1072,8 +1072,8 @@ function MultiBookingSubmittedPanel({
 
   return (
     <div className="flex flex-col items-center text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-[#FDF6EB] dark:bg-[#E7AE59]/20">
-        <div className="flex size-8 items-center justify-center rounded-full bg-[#E7AE59]">
+      <div className="flex size-12 items-center justify-center rounded-full bg-brass-soft">
+        <div className="flex size-8 items-center justify-center rounded-full bg-primary">
           <Check className="size-4 text-white" strokeWidth={3} />
         </div>
       </div>
@@ -1094,7 +1094,7 @@ function MultiBookingSubmittedPanel({
         <Hash className="size-3" />
         <span>Copy {bookings.length} booking references</span>
         {copiedAll ? (
-          <span className="flex items-center gap-1 text-[#B07D2E]">
+          <span className="flex items-center gap-1 text-brass-ink">
             <Check className="size-3" />
             Copied
           </span>
@@ -1104,7 +1104,7 @@ function MultiBookingSubmittedPanel({
       </button>
 
       <div className="mt-4 w-full overflow-hidden rounded-2xl border border-border bg-card text-left">
-        <div className="h-1 w-full bg-[#E7AE59]" />
+        <div className="h-1 w-full bg-primary" />
         <div className="space-y-3 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
