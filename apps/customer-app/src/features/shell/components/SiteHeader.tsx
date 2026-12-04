@@ -1,3 +1,4 @@
+import { spacesHubHref } from "@customer-app/features/spaces/lib/spaces-hub";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Check, Menu, MessageSquare, Monitor, Moon, Sun, X } from "lucide-react";
@@ -173,7 +174,7 @@ function AccountMenu() {
           <Link to={appHref("profile/notifications")}>Notification settings</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to={appHref("holding-deposits")}>Holding deposits</Link>
+          <Link to={spacesHubHref("holds")}>Holding deposits</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">

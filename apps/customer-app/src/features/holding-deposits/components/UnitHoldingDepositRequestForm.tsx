@@ -1,3 +1,4 @@
+import { spacesHubHref } from "@customer-app/features/spaces/lib/spaces-hub";
 import { useEffect, useMemo, useState } from "react";
 import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useNavigate } from "react-router-dom";
@@ -208,7 +209,7 @@ export function UnitHoldingDepositRequestForm({
       if (created?.id) {
         navigate(appHref(`holding-deposits/${created.id}`));
       } else {
-        navigate(appHref("holding-deposits"));
+        navigate(spacesHubHref("holds"));
       }
     } catch (e) {
       showToast.error({

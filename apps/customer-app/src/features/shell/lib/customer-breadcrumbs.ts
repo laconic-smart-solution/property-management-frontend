@@ -50,7 +50,7 @@ export function customerBreadcrumbsForPath(pathname: string): CustomerBreadcrumb
       return [HOME, link("Invoices", "invoices"), current("Invoice")];
     case "holding-deposits":
       if (!b) return [HOME, current("Holding deposits")];
-      return [HOME, link("Holding deposits", "holding-deposits"), current("Agreement")];
+      return [HOME, { label: "Holding deposits", href: appHref("leases") + "?tab=holds" }, current("Agreement")];
     case "leases":
       return leasesCrumbs(b, c, d, e, f);
     case "messages":

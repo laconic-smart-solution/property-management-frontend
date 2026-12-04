@@ -1,3 +1,4 @@
+import { spacesHubHref } from "@customer-app/features/spaces/lib/spaces-hub";
 import { useMemo, type ComponentType } from "react";
 import { appHref } from "@customer-app/shared/lib/app-href";
 import {
@@ -259,7 +260,7 @@ export function ProfilePage() {
                 iconClassName="bg-muted text-muted-foreground"
               />
               <QuickLink
-                to={appHref("holding-deposits")}
+                to={spacesHubHref("holds")}
                 label="Holding deposits"
                 hint={
                   activeHolds > 0 ? `${activeHolds} active hold` : "Unit hold requests"

@@ -7,15 +7,14 @@ import { extractApiErrorMessage } from "@property-management/shared/api/extract-
 import { useCustomerRentalContract } from "@customer-app/shared/queries/customer-rental-contract.query";
 import { customerRentalContractService } from "@customer-app/shared/services/customer-rental-contract.service";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
-import { UnitChatSidebar } from "@customer-app/features/messaging/components/UnitChatSidebar";
-
+import { Button, RichTextAnswerDisplay, showToast, Skeleton } from "@repo/ui";
+import { Banknote, CalendarDays, FileDown, FileText } from "lucide-react";
 import {
-  Button,
-  RichTextAnswerDisplay,
-  showToast,
-  Skeleton,
-} from "@repo/ui";
-import { ArrowLeft, CalendarDays, FileDown, FileText, RefreshCw } from "lucide-react";
+  ContractBackLink,
+  ContractDetailHeader,
+  ContractSection,
+  DetailRow,
+} from "../components/contract-detail-ui";
 import {
   humanizeRentalBillingCycle,
   rentalContractLifecycleStatus,
@@ -34,7 +33,8 @@ function parseRentalContractRouteId(raw: string | undefined): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-export function RentalContractDetailPage() {  const { rentalContractId: rentalContractIdParam } = useParams();
+export function RentalContractDetailPage() {
+  const { rentalContractId: rentalContractIdParam } = useParams();
   const contractId = parseRentalContractRouteId(rentalContractIdParam);
   const contractQ = useCustomerRentalContract(contractId ?? undefined);
   const [pdfLoading, setPdfLoading] = useState(false);
@@ -62,22 +62,18 @@ export function RentalContractDetailPage() {  const { rentalContractId: rentalC
 
   if (contractQ.isPending) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-40 w-full rounded-2xl" />
+      <div className="mx-auto max-w-5xl space-y-4">
+        <Skeleton className="h-8 w-32" />
+        <Skeleton className="h-44 w-full rounded-2xl" />
+        <Skeleton className="h-64 w-full rounded-2xl" />
       </div>
     );
   }
 
   if (contractQ.isError || !contract) {
     return (
-      <div className="space-y-4">
-        <Button variant="ghost" size="sm" className="gap-2" asChild>
-          <Link to={appHref("leases")}>
-            <ArrowLeft className="size-4" aria-hidden />
-            Back to contracts
-          </Link>
-        </Button>
+      <div className="mx-auto max-w-5xl">
+        <ContractBackLink />
         <p className="text-sm text-destructive">
           {contractQ.isError
             ? extractApiErrorMessage(contractQ.error)
@@ -114,139 +110,113 @@ export function RentalContractDetailPage() {  const { rentalContractId: rentalC
     }
   };
 
+  const formRows = contract.additionalFormValues ?? [];
+
   return (
-    <div className="space-y-6">
-      <Button variant="ghost" size="sm" className="gap-2" asChild>
-        <Link to={appHref("leases")}>
-          <ArrowLeft className="size-4" aria-hidden />
-          Back to contracts
-        </Link>
-      </Button>
-
-      <div className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight">
-              {rentalContractListTitle(contract, labelOptions)}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {rentalContractListSubtitle(contract, labelOptions)}
-            </p>
-          </div>
-          {status ? (
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${rentalContractStatusBadgeClass(status)}`}
-            >
-              {rentalContractStatusLabel(status)}
-            </span>
-          ) : null}
-        </div>
-
-        <dl className="mt-6 grid gap-4 sm:grid-cols-2">
-          <div className="flex gap-3 rounded-xl border border-border/80 bg-muted/20 p-4">
-            <CalendarDays className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
-            <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Contract period
-              </dt>
-              <dd className="mt-1 text-sm font-medium text-foreground">
-                {rentalContractPeriodLabel(contract)}
-              </dd>
-            </div>
-          </div>
-          <div className="flex gap-3 rounded-xl border border-border/80 bg-muted/20 p-4">
-            <FileText className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden />
-            <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Agreed payment
-              </dt>
-              <dd className="mt-1 text-sm font-medium text-foreground">
-                {rentalContractRentLabel(contract)}
-              </dd>
-            </div>
-          </div>
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Billing cycle
-            </dt>
-            <dd className="mt-1 text-sm text-foreground">
-              {humanizeRentalBillingCycle(contract.billingCycle) || "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Renewal
-            </dt>
-            <dd className="mt-1 flex items-center gap-1.5 text-sm text-foreground">
-              <RefreshCw className="size-3.5 text-muted-foreground" aria-hidden />
-              {contract.renew ? "Renewable" : "Non-renewable"}
-            </dd>
-          </div>
-          {contract.invoiceDueDayOfMonth != null ? (
-            <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Payment due day
-              </dt>
-              <dd className="mt-1 text-sm text-foreground">
-                Day {contract.invoiceDueDayOfMonth} of each period
-              </dd>
-            </div>
-          ) : null}
-          {contract.cancellationNoticePeriod != null ? (
-            <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Cancellation notice
-              </dt>
-              <dd className="mt-1 text-sm text-foreground">
-                {contract.cancellationNoticePeriod} days
-              </dd>
-            </div>
-          ) : null}
-        </dl>
-
-        {contract.organizationId != null ? (
-          <div className="mt-6 flex flex-wrap gap-2">
-            <UnitChatSidebar
-              organizationId={contract.organizationId}
-              triggerSize="sm"
-              triggerClassName="gap-2"
-            />
-          </div>
-        ) : null}
-
-        {contract.additionalFormId != null ? (
-          <div className="mt-6 flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="gap-2"
-              disabled={pdfLoading}
-              onClick={() => void downloadPdf()}
-            >
-              <FileDown className="size-4" aria-hidden />
-              {pdfLoading ? "Downloading…" : "Download agreement PDF"}
-            </Button>
-          </div>
-        ) : null}
+    <div className="mx-auto max-w-5xl space-y-5 pb-10">
+      <div>
+        <ContractBackLink />
+        <ContractDetailHeader
+          eyebrow="Your rental contract"
+          title={rentalContractListTitle(contract, labelOptions)}
+          subtitle={rentalContractListSubtitle(contract, labelOptions)}
+          statusLabel={status ? rentalContractStatusLabel(status) : null}
+          statusClassName={status ? rentalContractStatusBadgeClass(status) : undefined}
+          actions={
+            <>
+              {contract.organizationId != null ? (
+                <Button asChild variant="outline" size="sm" className="gap-2 shadow-sm">
+                  <Link to={appHref(`messages?org=${contract.organizationId}`)}>Chat</Link>
+                </Button>
+              ) : null}
+              {contract.additionalFormId != null ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="gap-2 shadow-sm"
+                  disabled={pdfLoading}
+                  onClick={() => void downloadPdf()}
+                >
+                  <FileDown className="size-4 shrink-0" aria-hidden />
+                  {pdfLoading ? "Preparing…" : "Download PDF"}
+                </Button>
+              ) : null}
+            </>
+          }
+        />
       </div>
 
-      {(contract.additionalFormValues?.length ?? 0) > 0 ? (
-        <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-          <h2 className="text-sm font-semibold text-foreground">Agreement details</h2>
-          <dl className="mt-4 space-y-4">
-            {contract.additionalFormValues!.map((row, idx) => (
-              <div key={row.id ?? row.inputId ?? idx}>
-                <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <ContractSection
+        icon={FileText}
+        title="Key terms"
+        description="Summary of dates and how billing works for this contract."
+      >
+        <div className="mt-6 grid gap-8 lg:grid-cols-2">
+          <div className="flex gap-3">
+            <CalendarDays className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+            <div className="min-w-0 flex-1 space-y-3">
+              <DetailRow label="Contract period" value={rentalContractPeriodLabel(contract)} />
+              <DetailRow
+                label="Renewal"
+                value={contract.renew ? "Renewable" : "Non-renewable"}
+              />
+              {contract.cancellationNoticePeriod != null ? (
+                <DetailRow
+                  label="Notice period"
+                  value={`${contract.cancellationNoticePeriod} days`}
+                />
+              ) : null}
+            </div>
+          </div>
+          <div className="flex gap-3 lg:border-l lg:border-border lg:pl-8">
+            <Banknote className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+            <div className="min-w-0 flex-1 space-y-3">
+              <DetailRow
+                label="Agreed payment"
+                value={
+                  <span className="text-base font-semibold tabular-nums text-foreground">
+                    {rentalContractRentLabel(contract)}
+                  </span>
+                }
+              />
+              <DetailRow
+                label="Billing cycle"
+                value={humanizeRentalBillingCycle(contract.billingCycle) || "—"}
+              />
+              {contract.invoiceDueDayOfMonth != null ? (
+                <DetailRow
+                  label="Payment due"
+                  value={`Day ${contract.invoiceDueDayOfMonth} of each period`}
+                />
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </ContractSection>
+
+      {formRows.length > 0 ? (
+        <ContractSection
+          icon={FileText}
+          title="Agreement details"
+          description="Information your provider recorded on this agreement."
+        >
+          <ul className="mt-6 space-y-4">
+            {formRows.map((row, idx) => (
+              <li
+                key={row.id ?? row.inputId ?? idx}
+                className="rounded-xl border border-border/90 bg-muted/10 p-4"
+              >
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {(row.fieldName ?? "Field").replace(/_/g, " ")}
-                </dt>
-                <dd className="mt-1 text-sm text-foreground">
+                </p>
+                <div className="mt-3 min-w-0 text-sm text-foreground">
                   <RichTextAnswerDisplay content={row.valueText ?? ""} />
-                </dd>
-              </div>
+                </div>
+              </li>
             ))}
-          </dl>
-        </section>
+          </ul>
+        </ContractSection>
       ) : null}
     </div>
   );

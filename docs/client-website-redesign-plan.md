@@ -458,11 +458,14 @@ Each phase is shippable, independently verifiable via `yarn workspace @repo/cust
   - Strictly enforce **`Invoice` (`INVOICE NO:`)** vs **`Tax Invoice` (`TAX INVOICE NO:`)** labels.
   - Add popup-blocker-safe Payni checkout recovery UI.
 
-### Phase 4 — My Spaces Hub (Contracts, Holding Deposits, Maintenance)
-- Build unified **My Spaces** hub (`/leases`) integrating `Contracts`, `Holding Deposits`, and first-class `/maintenance` hub (stopping the `/maintenance` → `/leases` redirect).
-- Unify `LeaseDetailPage` and `RentalContractDetailPage` layouts.
-- Redesign `UnitHoldingDepositRequestForm` into a calm 3-step guided flow and polish `HoldingDepositDetailPage` extension dialog.
-- Redesign `LeaseMaintenanceListPage`, `LeaseMaintenanceNewPage`, and `LeaseMaintenanceDetailPage`.
+### Phase 4 — My Spaces Hub (Contracts, Holding Deposits, Maintenance) ✅ Done
+- ✅ Unified **My Spaces** hub at `/leases` with URL-synced tabs (`?tab=contracts|holds|maintenance`) and live count badges (`features/spaces/`). `/holding-deposits` (list) and `/maintenance` now redirect into the matching hub tab; detail routes are unchanged. Account menu, dashboard, profile, breadcrumbs and the mobile "More" sheet deep-link into the tabs.
+- ✅ Contracts tab merges rental contracts and service agreements into one list with All / Rentals / Service agreements filter chips.
+- ✅ Maintenance tab lists requests across all leases (All / Open / Resolved filter, "action needed" banner) and a "New request" action that goes straight to the form, or asks which space when several are eligible.
+- ✅ `LeaseDetailPage` and `RentalContractDetailPage` share one layout (`leases/components/contract-detail-ui.tsx`: back link, header, section cards, detail rows).
+- ✅ `HoldingDepositDetailPage`: calendar date picker with +7/+14/+30 day quick picks, "adds N days" summary, payment fields only when a fee is entered, timeline-style extension history. (The 3-step `UnitHoldingDepositRequestForm` was completed earlier.)
+- ✅ Maintenance list/new/detail redesigned: shared request row, 4-step progress bar, quick-topic chips, "What happens next" aside, submit pending/error handling, semantic token colours for every status badge (contract, rental, holding-deposit and maintenance badges no longer use hardcoded palette colours).
+- ⏭ Skipped (needs new API): maintenance photo upload.
 
 ### Phase 5 — Connect, Account Polish & API Integration
 - Upgrade `MessagesPage` (ability to start a new property chat, context header), `NotificationsPage` (category icons, unread filter), and `BookingAssistantWidget` (starter prompts, better tab labels, mobile safe positioning).

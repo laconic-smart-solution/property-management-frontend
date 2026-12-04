@@ -1,3 +1,4 @@
+import { spacesHubHref } from "@customer-app/features/spaces/lib/spaces-hub";
 import { useMemo, useState } from "react";
 import { appHref } from "@customer-app/shared/lib/app-href";
 import {
@@ -299,7 +300,7 @@ function DashboardPage() {
           }
         />
         <KpiCell
-          to={appHref("holding-deposits")}
+          to={spacesHubHref("holds")}
           accent="bg-emerald-500"
           label="Active holds"
           value={String(activeHolds.length)}
@@ -581,7 +582,7 @@ function DashboardPage() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-base font-semibold text-foreground">Active unit holds</h2>
             <Link
-              to={appHref("holding-deposits")}
+              to={spacesHubHref("holds")}
               className="text-xs font-medium text-primary hover:underline"
             >
               See all

@@ -51,7 +51,7 @@ export type MoreNavItem = {
 /** Secondary destinations — shown in the mobile "More" sheet. */
 export const MORE_NAV: MoreNavItem[] = [
   { label: "My Spaces", icon: Building2, to: appHref("leases") },
-  { label: "Maintenance", icon: Wrench, to: appHref("leases") },
+  { label: "Maintenance", icon: Wrench, to: appHref("leases") + "?tab=maintenance" },
   { label: "Messages", icon: MessageSquare, to: appHref("messages"), badgeKey: "messages" },
   { label: "Notifications", icon: Bell, to: appHref("notifications"), badgeKey: "notifications" },
   { label: "Profile & documents", icon: User, to: appHref("profile") },
