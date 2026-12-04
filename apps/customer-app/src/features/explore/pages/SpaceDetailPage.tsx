@@ -3,10 +3,14 @@ import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import {
   Clock,
+  Link2,
   MapPin,
   MessageSquare,
   Ruler,
+  ShieldCheck,
+  Timer,
   Users,
+  Wallet,
 } from "lucide-react";
 import type { CustomerBooking } from "@repo/booking-reservation";
 import { Button, cn, showToast } from "@repo/ui";
@@ -30,6 +34,11 @@ import {
 import { UnitHoldingDepositRequestForm } from "@customer-app/features/holding-deposits/components/UnitHoldingDepositRequestForm";
 import { exploreListedHourlyThb } from "@customer-app/features/explore/lib/explore-price-rounding";
 import { useBreadcrumbCurrentLabel } from "@customer-app/features/shell/components/BreadcrumbLabelContext";
+import {
+  formatMinBookingLabel,
+  toAmPm,
+  toMinutes,
+} from "@customer-app/features/explore/lib/space-booking-time";
 
 function displayUnitTypeLabel(raw: string | undefined): string {
   const t = (raw ?? "").trim().replace(/_/g, " ");
@@ -108,6 +117,25 @@ export function SpaceDetailPage() {
   const listedHourlyThb = exploreListedHourlyThb(space.pricePerMinute);
   const slotSelectable = space.availability !== "unavailable";
 
+  const fromMin = toMinutes(space.availableFromTime);
+  const toMin = toMinutes(space.availableToTime);
+  const hoursLabel =
+    fromMin != null && toMin != null
+      ? `${toAmPm(fromMin)} – ${toAmPm(toMin)}`
+      : "—";
+  const dayRate = space.pricePerDay != null && space.pricePerDay > 0 ? space.pricePerDay : 0;
+  const keyFacts = [
+    { icon: Users, value: String(unit.capacity), label: "Capacity" },
+    { icon: Ruler, value: `${unit.areaSqm} sqm`, label: "Area" },
+    { icon: Clock, value: hoursLabel, label: "Open hours" },
+    {
+      icon: Wallet,
+      value:
+        listedHourlyThb > 0 ? `฿${listedHourlyThb.toLocaleString()}/hr` : "—",
+      label: dayRate > 0 ? `Day rate ฿${dayRate.toLocaleString()}` : "Hourly rate",
+    },
+  ];
+
   function openBookFlow() {
     const returnPath =
       unitId != null && String(unitId).trim() !== ""
@@ -183,7 +211,7 @@ export function SpaceDetailPage() {
               "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1",
               unit.availability === "unavailable"
                 ? "bg-destructive/10 text-destructive ring-destructive/20"
-                : "bg-emerald-50 text-emerald-900 ring-emerald-200/80",
+                : "bg-success-soft text-success ring-success/20",
             )}
           >
             <span
@@ -191,7 +219,7 @@ export function SpaceDetailPage() {
                 "size-1.5 rounded-full",
                 unit.availability === "unavailable"
                   ? "bg-destructive"
-                  : "bg-emerald-500",
+                  : "bg-success",
               )}
             />
             {unit.availability === "unavailable"
@@ -207,9 +235,26 @@ export function SpaceDetailPage() {
           ) : null}
         </div>
 
-        <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          {unit.name}
-        </h1>
+        <div className="mt-3 flex items-start justify-between gap-3">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            {unit.name}
+          </h1>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="shrink-0 gap-1.5"
+            onClick={() => {
+              void navigator.clipboard
+                ?.writeText(window.location.href)
+                .then(() => showToast.success({ title: "Link copied" }))
+                .catch(() => showToast.error({ title: "Could not copy link" }));
+            }}
+          >
+            <Link2 className="size-3.5" aria-hidden />
+            Share
+          </Button>
+        </div>
         {placeLine ? (
           <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <MapPin className="size-3.5 shrink-0" />
@@ -220,36 +265,21 @@ export function SpaceDetailPage() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,0.9fr)] lg:items-start">
         <div className="min-w-0 space-y-4 self-start">
-          <section className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Key facts">
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
-              <div className="flex size-9 items-center justify-center rounded-lg bg-indigo-50">
-                <Users className="size-4 text-indigo-600" />
+          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Key facts">
+            {keyFacts.map(({ icon: Icon, value, label }) => (
+              <div
+                key={label}
+                className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm"
+              >
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                  <Icon className="size-4" aria-hidden />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-base font-semibold tabular-nums text-foreground">{value}</p>
+                  <p className="text-[11px] text-muted-foreground">{label}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-lg font-semibold text-foreground">{unit.capacity}</p>
-                <p className="text-[11px] text-muted-foreground">Capacity</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
-              <div className="flex size-9 items-center justify-center rounded-lg bg-teal-50">
-                <Ruler className="size-4 text-teal-600" />
-              </div>
-              <div>
-                <p className="text-lg font-semibold text-foreground">{unit.areaSqm}</p>
-                <p className="text-[11px] text-muted-foreground">sqm</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-sm">
-              <div className="flex size-9 items-center justify-center rounded-lg bg-brass-soft">
-                <Clock className="size-4 text-brass-ink" />
-              </div>
-              <div>
-                <p className="text-lg font-semibold tabular-nums text-foreground">
-                  {listedHourlyThb > 0 ? `฿${listedHourlyThb.toLocaleString()}` : "—"}
-                </p>
-                <p className="text-[11px] text-muted-foreground">per hour</p>
-              </div>
-            </div>
+            ))}
           </section>
 
           {unit.rentable && unit.virtualOffice && unit.virtualOfficeMaxSlots != null ? (
@@ -300,6 +330,49 @@ export function SpaceDetailPage() {
               ))}
             </dl>
           </section>
+
+          {unit.bookable ? (
+            <section className="rounded-2xl border border-border bg-card shadow-sm">
+              <div className="border-b border-border/60 px-5 py-3">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <ShieldCheck className="size-3.5 text-muted-foreground" />
+                  Good to know
+                </h2>
+              </div>
+              <ul className="space-y-3 px-5 py-4 text-sm text-muted-foreground">
+                <li className="flex gap-3">
+                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                  <span>
+                    <span className="font-medium text-foreground">
+                      {unit.needApproval ? "Manager approval required" : "Instant confirmation"}
+                    </span>
+                    {" — "}
+                    {unit.needApproval
+                      ? "the property team reviews your request first; you pay once it is approved."
+                      : "your booking is confirmed as soon as you submit it."}
+                  </span>
+                </li>
+                <li className="flex gap-3">
+                  <Timer className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                  <span>
+                    <span className="font-medium text-foreground">
+                      Minimum booking {formatMinBookingLabel(unit.minimumReservationTimeHours)}
+                    </span>
+                    {" — "}
+                    book in blocks of that length within the open hours.
+                  </span>
+                </li>
+                <li className="flex gap-3">
+                  <Wallet className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                  <span>
+                    <span className="font-medium text-foreground">Prices include 7% VAT</span>
+                    {" — "}
+                    the review step shows the amount before VAT, the VAT, and your total.
+                  </span>
+                </li>
+              </ul>
+            </section>
+          ) : null}
 
           <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
             <SpaceFloorPlanPreview

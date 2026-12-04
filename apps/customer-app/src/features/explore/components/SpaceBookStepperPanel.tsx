@@ -57,6 +57,11 @@ import {
   validateGuestBookableIsoDate,
 } from "@customer-app/features/booking/lib/customer-guest-booking-date";
 import { getDatesInRange } from "@customer-app/features/booking/lib/multi-booking";
+import {
+  clearSpaceBookingDraft,
+  readSpaceBookingDraft,
+  saveSpaceBookingDraft,
+} from "@customer-app/features/explore/lib/space-booking-draft";
 
 type SpaceBookStepperPanelProps = {
   unit: ExploreSpace;
@@ -165,7 +170,32 @@ export function SpaceBookStepperPanel({
     setEndMinutes(
       Math.min(availableToMinutes, availableFromMinutes + minDurationMinutes),
     );
+
+    // Returning from sign-in: restore the guest's selection and jump to the review step.
+    if (signedIn) {
+      const draft = readSpaceBookingDraft(unit.id);
+      if (draft) {
+        clearSpaceBookingDraft(unit.id);
+        const duration = draft.endMinutes - draft.startMinutes;
+        const draftValid =
+          validateGuestBookableIsoDate(draft.startDate) === true &&
+          validateGuestBookableIsoDate(draft.endDate) === true &&
+          draft.endDate >= draft.startDate &&
+          draft.startMinutes >= availableFromMinutes &&
+          draft.endMinutes <= availableToMinutes &&
+          duration >= minDurationMinutes &&
+          duration % minDurationMinutes === 0;
+        if (draftValid) {
+          setStartDate(draft.startDate);
+          setEndDate(draft.endDate);
+          setStartMinutes(draft.startMinutes);
+          setEndMinutes(draft.endMinutes);
+          setStep(2);
+        }
+      }
+    }
   }, [
+    signedIn,
     unit.id,
     availableFromMinutes,
     availableToMinutes,
@@ -186,8 +216,15 @@ export function SpaceBookStepperPanel({
     selectedDuration,
   ]);
 
+  function rememberDraftForSignIn() {
+    if (scheduleValid) {
+      saveSpaceBookingDraft(unit.id, { startDate, endDate, startMinutes, endMinutes });
+    }
+  }
+
   function goNext() {
     if (!signedIn) {
+      rememberDraftForSignIn();
       onRequireSignIn();
       return;
     }
@@ -207,6 +244,7 @@ export function SpaceBookStepperPanel({
 
   async function handleConfirm() {
     if (!signedIn) {
+      rememberDraftForSignIn();
       onRequireSignIn();
       return;
     }
