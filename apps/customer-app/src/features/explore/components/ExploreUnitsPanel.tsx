@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@repo/ui";
 import { ExploreBrowseSidebar } from "@customer-app/features/explore/components/ExploreBrowseSidebar";
+import { ExploreViewSwitcher } from "@customer-app/features/explore/components/ExploreViewSwitcher";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import type { PrtyUnitTypeDto } from "@property-management/shared/types/prty-api.types";
 import { ExploreUnitImageFromStoredKey } from "@customer-app/features/explore/components/ExploreUnitImageFromStoredKey";
@@ -46,6 +47,10 @@ import type {
   CustomerExploreUnitsScope,
 } from "@customer-app/features/explore/lib/customer-explore-unit-filter";
 import { exploreLocationOptionsFromCities } from "@customer-app/features/explore/lib/explore-filters";
+import {
+  displayUnitTypeLabel,
+  sortedCustomerUnitTypes,
+} from "@customer-app/features/explore/lib/explore-unit-types";
 import {
   exploreAccentPillStyle,
   parseHexColor,
@@ -99,38 +104,6 @@ function placeLine(u: {
     .join(" · ");
 }
 
-/** Collapse Hot Desk / Hotdesk / spacing variants to one chip key. */
-function normalizeUnitTypeKey(label: string): string {
-  return label
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "");
-}
-
-/** Display label for type chips — fix known typos we control. */
-function displayUnitTypeLabel(raw: string | undefined, id: number): string {
-  const t = (raw ?? "").trim() || `Type ${id}`;
-  const key = normalizeUnitTypeKey(t);
-  if (key === "hotdesk") return "Hot Desk";
-  // Fix API typos like "Stardard" / "Stardard Desk"
-  return t.replace(/\bStardard\b/gi, "Standard");
-}
-
-/** Dedupe catalog unit types by normalized label (e.g. Hot Desk once). */
-function dedupeUnitTypesByLabel(types: PrtyUnitTypeDto[]): PrtyUnitTypeDto[] {
-  const seen = new Set<string>();
-  const out: PrtyUnitTypeDto[] = [];
-  for (const ut of types) {
-    if (ut.id == null) continue;
-    const label = displayUnitTypeLabel(ut.type, ut.id);
-    const key = normalizeUnitTypeKey(label);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ ...ut, type: label });
-  }
-  return out;
-}
-
 type ExploreUnitsPanelProps = {
   scope?: CustomerExploreUnitsScope;
   emptyHint?: string;
@@ -147,13 +120,22 @@ export function ExploreUnitsPanel({
   const [searchParams, setSearchParams] = useSearchParams();
   const listingMode = parseListingMode(searchParams.get("mode"));
 
-  const [searchDraft, setSearchDraft] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  // Deep links (landing quick-search, category tiles): ?q=…&city=<id>&type=<id>
+  const [searchDraft, setSearchDraft] = useState(() => searchParams.get("q") ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(() =>
+    (searchParams.get("q") ?? "").trim(),
+  );
   const [countryId, setCountryId] = useState<number | "all">("all");
-  const [cityId, setCityId] = useState<number | "all">("all");
+  const [cityId, setCityId] = useState<number | "all">(() => {
+    const n = Number(searchParams.get("city"));
+    return Number.isFinite(n) && n > 0 ? n : "all";
+  });
   const [projectId, setProjectId] = useState<number | "all">("all");
   const [buildingId, setBuildingId] = useState<number | "all">("all");
-  const [unitTypeId, setUnitTypeId] = useState<number | undefined>(undefined);
+  const [unitTypeId, setUnitTypeId] = useState<number | undefined>(() => {
+    const n = Number(searchParams.get("type"));
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  });
   const [priceFilter, setPriceFilter] = useState<ExploreSpacePriceFilter>({
     sort: "relevance",
   });
@@ -301,15 +283,10 @@ export function ExploreUnitsPanel({
     if (!stillValid) setBuildingId("all");
   }, [buildingId, buildingsForProject]);
 
-  const sortedUnitTypes = useMemo(() => {
-    return dedupeUnitTypesByLabel(
-      [...(catalog.data?.unitTypes ?? [])].sort((a, b) =>
-        (a.type ?? "").localeCompare(b.type ?? "", undefined, {
-          sensitivity: "base",
-        }),
-      ),
-    );
-  }, [catalog.data?.unitTypes]);
+  const sortedUnitTypes = useMemo(
+    () => sortedCustomerUnitTypes(catalog.data?.unitTypes),
+    [catalog.data?.unitTypes],
+  );
 
   const catalogError = catalog.isError ? catalog.error : null;
   const unitsError = unitsQ.isError ? unitsQ.error : null;
@@ -345,6 +322,16 @@ export function ExploreUnitsPanel({
     unitTypeId != null ||
     Boolean(debouncedSearch) ||
     isExploreSpacePriceFilterActive(priceFilter);
+
+  const activeFilterCount = [
+    countryId !== "all",
+    cityId !== "all",
+    projectId !== "all",
+    buildingId !== "all",
+    unitTypeId != null,
+    Boolean(debouncedSearch),
+    isExploreSpacePriceFilterActive(priceFilter),
+  ].filter(Boolean).length;
 
   function clearFilters() {
     setSearchDraft("");
@@ -407,12 +394,14 @@ export function ExploreUnitsPanel({
       >
       {browseChrome ? (
         <header className="space-y-3">
+          <ExploreViewSwitcher active="list" />
+
           <div className="flex items-center justify-between gap-3 lg:hidden">
             <Drawer>
               <DrawerTrigger asChild>
                 <Button variant="outline" size="sm" className="gap-2">
                   <SlidersHorizontal className="size-3.5" />
-                  Filters
+                  Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
                 </Button>
               </DrawerTrigger>
               <DrawerContent className="max-h-[90vh]">
@@ -822,9 +811,9 @@ export function ExploreUnitsPanel({
                           className={cn(
                             "inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold backdrop-blur-sm",
                             u.availability === "available"
-                              ? "bg-emerald-500/90 text-white"
+                              ? "bg-success text-white dark:text-background"
                               : u.availability === "limited"
-                                ? "bg-amber-500/90 text-white"
+                                ? "bg-warning text-white dark:text-background"
                                 : "bg-stone-800/70 text-white",
                           )}
                         >
