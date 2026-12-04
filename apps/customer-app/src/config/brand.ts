@@ -14,6 +14,16 @@ export const BRAND = {
   /** Longer description for the footer on desktop. */
   description:
     "Book, manage, and pay for co-working spaces, meeting rooms, and private offices with ease.",
+  /**
+   * Public contact details for the Contact page. Leave a field empty ("") and its card
+   * is simply not shown — fill them in when the operator provides real details.
+   */
+  contact: {
+    email: "" as string,
+    phone: "" as string,
+    address: "" as string,
+    hours: "" as string,
+  },
 } as const;
 
 export const BRAND_NAME = BRAND.name;
