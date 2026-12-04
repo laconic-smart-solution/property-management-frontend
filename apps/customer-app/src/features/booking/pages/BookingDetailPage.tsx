@@ -6,7 +6,6 @@ import {
   Banknote,
   Calendar,
   Clock,
-  ExternalLink,
   Hash,
   MapPin,
   MessageSquare,
@@ -17,9 +16,6 @@ import {
 import {
   Button,
   cn,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   showToast,
   Skeleton,
 } from "@repo/ui";
@@ -75,6 +71,75 @@ function statusBadgeClass(status: CustomerBooking["status"]): string {
   }
 }
 
+const BOOKING_PROGRESS_STEPS = ["Requested", "Awaiting payment", "Confirmed", "Visit"] as const;
+
+function bookingProgressIndex(
+  status: CustomerBooking["status"],
+  bookingDate: string,
+): number {
+  if (status === "PENDING_APPROVAL") return 0;
+  if (status === "APPROVED") return 1;
+  const today = new Date().toLocaleDateString("en-CA");
+  return bookingDate < today ? 3 : 2;
+}
+
+function BookingProgress({
+  status,
+  bookingDate,
+}: {
+  status: CustomerBooking["status"];
+  bookingDate: string;
+}) {
+  if (status === "CANCELLED" || status === "REJECTED") {
+    return (
+      <section className="rounded-2xl border border-border bg-card px-5 py-4 text-sm text-muted-foreground shadow-sm">
+        {status === "REJECTED"
+          ? "This request was not approved."
+          : "This booking was cancelled."}
+      </section>
+    );
+  }
+  const current = bookingProgressIndex(status, bookingDate);
+  return (
+    <section
+      aria-label="Booking progress"
+      className="rounded-2xl border border-border bg-card px-5 py-4 shadow-sm"
+    >
+      <ol className="grid grid-cols-4 gap-2">
+        {BOOKING_PROGRESS_STEPS.map((label, i) => {
+          const done = i < current;
+          const active = i === current;
+          return (
+            <li
+              key={label}
+              aria-current={active ? "step" : undefined}
+              className="min-w-0"
+            >
+              <div
+                className={
+                  "h-1 rounded-full " + (done || active ? "bg-primary" : "bg-border")
+                }
+              />
+              <p
+                className={
+                  "mt-2 truncate text-xs font-medium " +
+                  (active
+                    ? "text-foreground"
+                    : done
+                      ? "text-primary"
+                      : "text-muted-foreground")
+                }
+              >
+                {label}
+              </p>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
 export function BookingDetailPage() {
   const { bookingId } = useParams();
   const bookingQuery = useMyCustomerBooking(bookingId);
@@ -95,7 +160,7 @@ export function BookingDetailPage() {
     : null;
   const [cancelOpen, setCancelOpen] = useState(false);
   const [requestServiceOpen, setRequestServiceOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(true);
+  const [chatOpen, setChatOpen] = useState(false);
   const cancelBookingMutation = useCancelMyCustomerBooking();
   const bookingNumericId = booking?.id ? Number(booking.id) : undefined;
   const resolvedBookingId =
@@ -181,7 +246,6 @@ export function BookingDetailPage() {
     ? formatCustomerBookingDurationLabel(scheduleWindow.durationMinutes)
     : "";
 
-  const showChatPanel = chatOpen && b.organization_id != null;
 
   return (
     <div className="w-full space-y-6 pb-8">
@@ -197,31 +261,10 @@ export function BookingDetailPage() {
             Bookings
           </Link>
         </Button>
-        {b.organization_id != null ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className={cn(
-              "gap-1.5 overflow-hidden transition-all duration-300 ease-in-out",
-              chatOpen ? "pointer-events-none w-0 max-w-0 scale-90 px-0 opacity-0" : "scale-100 opacity-100",
-            )}
-            onClick={() => setChatOpen(true)}
-            tabIndex={chatOpen ? -1 : 0}
-            aria-hidden={chatOpen}
-          >
-            <MessageSquare className="size-4 shrink-0" aria-hidden />
-            <span className="whitespace-nowrap">Show chat</span>
-          </Button>
-        ) : null}
       </div>
 
-      <div
-        className={cn(
-          "grid items-start transition-[grid-template-columns] duration-300 ease-in-out",
-          showChatPanel ? "gap-6 lg:grid-cols-[minmax(0,1fr)_580px]" : "gap-0 lg:grid-cols-[minmax(0,1fr)_0px]",
-        )}
-      >
+      <div className="min-w-0 space-y-6">
+        <BookingProgress status={b.status} bookingDate={b.booking_date} />
         <div className="min-w-0 space-y-6">
           <div className="w-full">
             <UnitImageHeroDialog
@@ -251,47 +294,17 @@ export function BookingDetailPage() {
             </span>
           </div>
           {b.status === "APPROVED" || b.status === "CONFIRMED" ? (
-            <Popover>
-              <PopoverTrigger asChild>
-                {b.status === "APPROVED" ? (
-                  <Button
-                    type="button"
-                    className={cn(
-                      "h-11 w-full shrink-0 gap-2 bg-primary px-6 text-base font-semibold text-primary-foreground shadow-md",
-                      "transition-[box-shadow,background-color,transform] hover:bg-primary/90 hover:shadow-lg",
-                      "focus-visible:ring-2 focus-visible:ring-ring/45 focus-visible:ring-offset-2",
-                      "active:scale-[0.98] sm:w-auto",
-                    )}
-                  >
-                    <ExternalLink className="size-4 shrink-0 opacity-95" aria-hidden />
-                    Pay now
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0 gap-1.5"
-                  >
-                    <Receipt className="size-3.5" />
-                    Payment details
-                  </Button>
-                )}
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                className="w-[min(calc(100vw-1.5rem),22rem)] p-4"
-              >
-                <BookingInvoiceSection
-                  bookingReferenceDisplay={refDisplay}
-                  bookingId={b.id}
-                  invoice={invoice}
-                  invoiceLoading={invoiceQuery.isPending}
-                  checkoutInvoiceMutation={checkoutInvoiceMutation}
-                  variant="popover"
-                />
-              </PopoverContent>
-            </Popover>
+            <Button
+              asChild
+              size="sm"
+              variant={b.status === "APPROVED" ? "default" : "outline"}
+              className="shrink-0 gap-1.5"
+            >
+              <a href="#booking-billing">
+                <Receipt className="size-3.5" aria-hidden />
+                {b.status === "APPROVED" ? "Pay now" : "Billing"}
+              </a>
+            </Button>
           ) : null}
         </div>
 
@@ -468,22 +481,46 @@ export function BookingDetailPage() {
           </div>
         </div>
 
+        <section id="booking-billing" className="scroll-mt-24">
+          <BookingInvoiceSection
+            bookingReferenceDisplay={refDisplay}
+            bookingId={b.id}
+            invoice={invoice}
+            invoiceLoading={invoiceQuery.isPending}
+            checkoutInvoiceMutation={checkoutInvoiceMutation}
+            variant="section"
+          />
+        </section>
+
         {b.organization_id != null ? (
-          <div
-            className={cn(
-              "overflow-hidden transition-all duration-300 ease-in-out",
-              chatOpen
-                ? "mt-6 max-h-500 opacity-100 lg:mt-0 lg:max-h-none"
-                : "pointer-events-none max-h-0 opacity-0 lg:max-h-none",
-            )}
-          >
+          chatOpen ? (
             <UnitChatPanel
               organizationId={b.organization_id}
               onCollapse={() => setChatOpen(false)}
               onRequestService={() => setRequestServiceOpen(true)}
-              className="h-[70vh] lg:sticky lg:top-20 lg:h-[calc(100vh-6rem)]"
+              className="h-[65vh] min-h-[420px]"
             />
-          </div>
+          ) : (
+            <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-foreground">
+                  Questions about this booking?
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Message the property team. The chat opens only when you need it.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0 gap-2"
+                onClick={() => setChatOpen(true)}
+              >
+                <MessageSquare className="size-4" aria-hidden />
+                Open chat
+              </Button>
+            </section>
+          )
         ) : null}
       </div>
 
