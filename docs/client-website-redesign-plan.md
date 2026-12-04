@@ -449,9 +449,8 @@ Each phase is shippable, independently verifiable via `yarn workspace @repo/cust
 - Unify `/explore/*` (`ExploreAllUnitsPage`, `Projects`, `Buildings`, `Floors`, `FloorPlanViewerPage`) under one cohesive marketplace architecture with proper radio/checkbox controls, cleaner cards, and hidden internal admin statuses.
 - Redesign `SpaceDetailPage`, `SpaceBookStepperPanel` (preserving guest state across login), `MultiBookingPage` (removing POS jargon), and `ModifyBookingPage`.
 
-### Phase 3 — Member Home, Bookings & Billing Experience  ✅ Done (front-end; partial scope)
-> Done: Dashboard modal removed (KPIs/quick actions link to real pages), "Next visit" hero, Dashboard support chat replaced with `/messages` (fixes org-less room bug), Bookings tabs URL-synced, BookingDetail inline billing + status stepper + collapsible chat, invoice detail itemized document (INVOICE NO / TAX INVOICE NO, VAT, bank/remarks), Payni popup-blocked fallback link.
-> Not yet: Invoice list page redesign, BookingsListCard redesign, Payni fallback on list/dashboard "Pay now" buttons.
+### Phase 3 — Member Home, Bookings & Billing Experience  ✅ Done (front-end)
+> Done: Dashboard modal removed (KPIs/quick actions link to real pages), "Next visit" hero, Dashboard support chat replaced with `/messages` (fixes org-less room bug), Bookings tabs URL-synced, `BookingsListCard` redesign (token colours, Today/Tomorrow chip, inline "Pay now" for approved bookings), BookingDetail inline billing + status stepper + collapsible chat, invoice detail itemized document (INVOICE NO / TAX INVOICE NO, VAT, bank/remarks), invoice list redesign (amount-due summary, unpaid/paid filter, category icons, overdue accent), shared `usePayniInvoicePayment` hook + popup-blocked fallback on list, dashboard and detail pages.
 - Redesign `DashboardPage`: Remove the `DashboardActionDialog` modal anti-pattern, surface urgent unpaid bills / expiring holds / active contracts (both Rental & Service Agreements) / next visit hero card, and fix the support chat room ID bug.
 - Redesign `BookingsPage` (richer cards, better search/tabs) and `BookingDetailPage` (collapsible chat drawer instead of 580px always-open panel, inline Billing Card instead of tiny popover, status stepper).
 - Redesign `CustomerInvoiceListPage` and `CustomerInvoiceDetailPage`:

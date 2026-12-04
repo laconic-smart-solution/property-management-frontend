@@ -9,9 +9,8 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { Button, showToast } from "@repo/ui";
-import { extractApiErrorMessage, type CustomerBooking } from "@repo/booking-reservation";
+import { Button } from "@repo/ui";
+import type { CustomerBooking } from "@repo/booking-reservation";
 import { cn } from "@customer-app/lib/cn";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
@@ -44,17 +43,12 @@ import { DashboardRentalCard } from "@customer-app/features/dashboard/components
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
 import {
-  useCheckoutMyInvoice,
   useCustomerInvoicesPage,
   useSubmitMyInvoiceManualPayment,
 } from "@customer-app/shared/queries/customer-invoice.query";
-import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
-import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
 import { isCustomerTaxInvoiceUnpaidForModifyCancel } from "@customer-app/shared/types/customer-invoice.types";
-import {
-  openPayniCheckoutWindow,
-  watchPayniInvoicePaid,
-} from "@customer-app/shared/utils/payni-checkout";
+import { PayniPopupBlockedNotice } from "@customer-app/features/invoices/components/PayniPopupBlockedNotice";
+import { usePayniInvoicePayment } from "@customer-app/features/invoices/hooks/use-payni-invoice-payment";
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -109,7 +103,6 @@ function formatBaht(amount: number): string {
 }
 
 function DashboardPage() {
-  const qc = useQueryClient();
   const navigate = useNavigate();
   const quickActions = [
     { to: appHref("bookings"), label: "My bookings", hint: "Upcoming and past visits", icon: Calendar },
@@ -134,7 +127,7 @@ function DashboardPage() {
     pageNumber: 1,
     pageSize: 20,
   });
-  const checkoutInvoiceMutation = useCheckoutMyInvoice();
+  const payni = usePayniInvoicePayment();
   const manualPaymentMutation = useSubmitMyInvoiceManualPayment();
   const bookings = (bookingsQuery.data ?? []) as CustomerBooking[];
   const announcements: CustomerAnnouncement[] = announcementsQuery.data ?? [];
@@ -153,37 +146,6 @@ function DashboardPage() {
       return ad.localeCompare(bd);
     });
   }, [invoicesPageQuery.data?.data]);
-
-  async function payNowInvoice(inv: CustomerTaxInvoiceListItem) {
-    try {
-      const checkout = await checkoutInvoiceMutation.mutateAsync({
-        invoiceId: inv.id,
-      });
-      if (checkout.redirectUrl?.trim()) {
-        const popup = openPayniCheckoutWindow(checkout.redirectUrl);
-        showToast.success({ title: "Complete payment in the Payni window" });
-        watchPayniInvoicePaid({
-          invoiceId: inv.id,
-          popup,
-          onPaid: () => {
-            showToast.success({ title: "Payment received" });
-            void qc.invalidateQueries({ queryKey: customerKeys.all });
-          },
-        });
-      } else {
-        showToast.error({
-          title: "Payment link not ready",
-          description:
-            "We could not open the payment page. Try again shortly or contact support.",
-        });
-      }
-    } catch (e: unknown) {
-      showToast.error({
-        title: "Could not start payment",
-        description: extractApiErrorMessage(e),
-      });
-    }
-  }
 
   const t = todayIso();
   const ym = currentYearMonth();
@@ -364,14 +326,21 @@ function DashboardPage() {
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
         <div className="flex min-h-0 flex-col gap-4">
+          {payni.fallbackUrl ? (
+            <PayniPopupBlockedNotice
+              url={payni.fallbackUrl}
+              onDismiss={payni.dismissFallback}
+            />
+          ) : null}
+
           {invoicesPageQuery.isLoading || unpaidIssuedInvoices.length > 0 ? (
             <DashboardUnpaidInvoicesAlert
               appHref={appHref}
               invoices={unpaidIssuedInvoices}
               isLoading={invoicesPageQuery.isLoading}
-              checkoutPending={checkoutInvoiceMutation.isPending}
+              checkoutPending={payni.isPending}
               manualPaymentPending={manualPaymentMutation.isPending}
-              onPayNow={payNowInvoice}
+              onPayNow={(inv) => void payni.pay(inv.id)}
             />
           ) : null}
 
