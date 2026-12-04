@@ -31,7 +31,7 @@ export function AccountPage() {
   const tab = parseTab(searchParams.get("tab"));
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-10">
+    <div className="space-y-6 pb-10">
       <header className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
         {user.avatarUrl ? (
           <img

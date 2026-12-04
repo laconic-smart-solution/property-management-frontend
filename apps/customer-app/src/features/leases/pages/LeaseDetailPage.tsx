@@ -263,7 +263,7 @@ export function LeaseDetailPage() {  const { leaseId } = useParams();
   }
 
   return (
-    <div className="mx-auto max-w-5xl pb-10">
+    <div className="pb-10">
       <div>
         <ContractBackLink />
 

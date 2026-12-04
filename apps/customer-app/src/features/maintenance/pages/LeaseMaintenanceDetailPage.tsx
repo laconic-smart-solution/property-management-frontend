@@ -126,7 +126,7 @@ export function LeaseMaintenanceDetailPage() {  const { leaseId, ticketId } = u
 
   if ((loading || detailLoading) && !ticket) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4 pb-10">
+      <div className="space-y-4 pb-10">
         <div className="h-9 w-32 animate-pulse rounded-md bg-muted" />
         <div className="h-40 animate-pulse rounded-2xl border border-border bg-card" />
         <div className="h-32 animate-pulse rounded-2xl border border-border bg-card" />
@@ -179,7 +179,7 @@ export function LeaseMaintenanceDetailPage() {  const { leaseId, ticketId } = u
       : null;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-10">
+    <div className="space-y-6 pb-10">
       <Button
         asChild
         variant="ghost"

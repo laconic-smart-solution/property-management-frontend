@@ -45,7 +45,7 @@ export function MySpacesPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-10">
+    <div className="space-y-6 pb-10">
       <header>
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           My Spaces
