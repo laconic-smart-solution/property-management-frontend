@@ -9,8 +9,6 @@ import {
   Copy,
   Hash,
   MapPin,
-  Minus,
-  Plus,
   ShieldCheck,
   Timer,
 } from "lucide-react";
@@ -19,6 +17,11 @@ import {
   Calendar,
   Input,
   Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Stepper,
   StepperContent,
   StepperItem,
@@ -120,6 +123,28 @@ export function SpaceBookStepperPanel({
   );
   const hasValidWindow =
     availableToMinutes - availableFromMinutes >= minDurationMinutes;
+  const startOptions = useMemo(() => {
+    const out: number[] = [];
+    for (
+      let m = availableFromMinutes;
+      m <= availableToMinutes - minDurationMinutes;
+      m += minDurationMinutes
+    ) {
+      out.push(m);
+    }
+    return out;
+  }, [availableFromMinutes, availableToMinutes, minDurationMinutes]);
+  const endOptions = useMemo(() => {
+    const out: number[] = [];
+    for (
+      let m = startMinutes + minDurationMinutes;
+      m <= availableToMinutes;
+      m += minDurationMinutes
+    ) {
+      out.push(m);
+    }
+    return out;
+  }, [startMinutes, availableToMinutes, minDurationMinutes]);
   const selectedDuration =
     endMinutes > startMinutes ? endMinutes - startMinutes : 0;
   const durationTooShort =
@@ -455,10 +480,10 @@ export function SpaceBookStepperPanel({
                   {toAmPm(availableToMinutes)}
                 </p>
 
-                <div className="rounded-xl border border-border bg-white p-2 dark:bg-card">
+                <div className="rounded-xl border border-border bg-card p-2">
                   <Calendar
                     mode="range"
-                    className="w-full bg-white p-0 [--cell-size:1.7rem] dark:bg-card"
+                    className="w-full bg-card p-0 [--cell-size:1.7rem]"
                     classNames={{
                       root: "w-full bg-card",
                       months: "relative flex w-full flex-col",
@@ -488,7 +513,7 @@ export function SpaceBookStepperPanel({
                   {/* Range preview pill */}
                   <div className="mt-2 flex items-center justify-between rounded-lg bg-brass-soft px-2.5 py-1.5 text-xs font-medium text-brass-ink">
                     <span>
-                      🗓️ {daysCount === 1 ? "1 Day Selected" : `${daysCount} Days Selected`}
+                      {daysCount === 1 ? "1 Day Selected" : `${daysCount} Days Selected`}
                     </span>
                     <span className="font-mono text-[11px]">
                       {daysCount === 1 ? startDate : `${startDate} → ${endDate}`}
@@ -500,7 +525,7 @@ export function SpaceBookStepperPanel({
                   ) : null}
                 </div>
 
-                <div className="flex flex-col gap-3 rounded-xl border border-border bg-white p-3 dark:bg-card">
+                <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
                   <div>
                     <Label className="text-xs font-medium text-muted-foreground">
                       Operating Hours / Daily Schedule
@@ -574,14 +599,12 @@ export function SpaceBookStepperPanel({
 
                   {hasValidWindow ? (
                     <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
-                      <TimeStepperField
+                      <TimeSelectField
                         label="Start"
-                        valueLabel={toAmPm(startMinutes)}
-                        onDecrement={() => {
-                          const next = Math.max(
-                            availableFromMinutes,
-                            startMinutes - minDurationMinutes,
-                          );
+                        value={startMinutes}
+                        options={startOptions}
+                        disabled={formDisabled}
+                        onChange={(next) => {
                           setStartMinutes(next);
                           if (endMinutes < next + minDurationMinutes) {
                             setEndMinutes(
@@ -590,54 +613,19 @@ export function SpaceBookStepperPanel({
                           }
                           setStepError(null);
                         }}
-                        onIncrement={() => {
-                          const maxStart = availableToMinutes - minDurationMinutes;
-                          const next = Math.min(maxStart, startMinutes + minDurationMinutes);
-                          setStartMinutes(next);
-                          if (endMinutes < next + minDurationMinutes) {
-                            setEndMinutes(
-                              Math.min(next + minDurationMinutes, availableToMinutes),
-                            );
-                          }
-                          setStepError(null);
-                        }}
-                        decrementDisabled={
-                          formDisabled || startMinutes <= availableFromMinutes
-                        }
-                        incrementDisabled={
-                          formDisabled ||
-                          startMinutes >= availableToMinutes - minDurationMinutes
-                        }
                       />
-                      <span className="mb-3 text-sm text-muted-foreground" aria-hidden>
+                      <span className="mb-2.5 text-sm text-muted-foreground" aria-hidden>
                         →
                       </span>
-                      <TimeStepperField
+                      <TimeSelectField
                         label="End"
-                        valueLabel={toAmPm(endMinutes)}
-                        onDecrement={() => {
-                          const next = Math.max(
-                            startMinutes + minDurationMinutes,
-                            endMinutes - minDurationMinutes,
-                          );
+                        value={endMinutes}
+                        options={endOptions}
+                        disabled={formDisabled}
+                        onChange={(next) => {
                           setEndMinutes(next);
                           setStepError(null);
                         }}
-                        onIncrement={() => {
-                          const next = Math.min(
-                            availableToMinutes,
-                            endMinutes + minDurationMinutes,
-                          );
-                          setEndMinutes(next);
-                          setStepError(null);
-                        }}
-                        decrementDisabled={
-                          formDisabled ||
-                          endMinutes <= startMinutes + minDurationMinutes
-                        }
-                        incrementDisabled={
-                          formDisabled || endMinutes >= availableToMinutes
-                        }
                       />
                     </div>
                   ) : (
@@ -869,47 +857,38 @@ export function SpaceBookStepperPanel({
   );
 }
 
-function TimeStepperField({
+function TimeSelectField({
   label,
-  valueLabel,
-  onDecrement,
-  onIncrement,
-  decrementDisabled,
-  incrementDisabled,
+  value,
+  options,
+  disabled,
+  onChange,
 }: {
   label: string;
-  valueLabel: string;
-  onDecrement: () => void;
-  onIncrement: () => void;
-  decrementDisabled: boolean;
-  incrementDisabled: boolean;
+  value: number;
+  options: number[];
+  disabled: boolean;
+  onChange: (minutes: number) => void;
 }) {
   return (
     <div className="min-w-0">
       <p className="mb-1 text-[11px] font-medium text-muted-foreground">{label}</p>
-      <div className="flex items-center gap-0.5 rounded-lg border border-border bg-white px-0.5 py-1 dark:bg-background">
-        <button
-          type="button"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-30"
-          onClick={onDecrement}
-          disabled={decrementDisabled}
-          aria-label={`Earlier ${label.toLowerCase()}`}
-        >
-          <Minus className="size-3.5" />
-        </button>
-        <span className="min-w-0 flex-1 text-center text-xs font-semibold tabular-nums text-foreground sm:text-sm">
-          {valueLabel}
-        </span>
-        <button
-          type="button"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-30"
-          onClick={onIncrement}
-          disabled={incrementDisabled}
-          aria-label={`Later ${label.toLowerCase()}`}
-        >
-          <Plus className="size-3.5" />
-        </button>
-      </div>
+      <Select
+        value={String(value)}
+        onValueChange={(v) => onChange(Number(v))}
+        disabled={disabled}
+      >
+        <SelectTrigger className="h-9 w-full rounded-lg text-xs font-semibold tabular-nums" aria-label={`${label} time`}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="max-h-64">
+          {options.map((m) => (
+            <SelectItem key={m} value={String(m)} className="tabular-nums">
+              {toAmPm(m)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }

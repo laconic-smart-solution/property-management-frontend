@@ -432,7 +432,7 @@ Per repository domain rules, every redesigned screen and component in `apps/cust
 
 Each phase is shippable, independently verifiable via `yarn workspace @repo/customer-app typecheck` and `yarn workspace @repo/customer-app build`, and keeps `admin-host` 100% untouched.
 
-### Phase 1 — Design Foundation, Theme & Navigation Shell
+### Phase 1 — Design Foundation, Theme & Navigation Shell  ✅ Done
 - Define client-scoped **"Warm Architectural Hospitality"** CSS variables (Light + Dark) in `apps/customer-app/src/index.css`.
 - Remove all hardcoded hex colors (`#E7AE59`, `#F7F3F0`, `#8B6520`, `bg-slate-50`) across `apps/customer-app`.
 - Rebuild `SiteHeader`, `SiteFooter`, `AppLayout`, `MarketingLayout`:
@@ -442,7 +442,8 @@ Each phase is shippable, independently verifiable via `yarn workspace @repo/cust
   - Fix signed-in `/` redirect loop.
 - Restyle `MagicLoginPage` to match the new client theme.
 
-### Phase 2 — Public Marketing, Space Discovery & Booking Experience
+### Phase 2 — Public Marketing, Space Discovery & Booking Experience  ✅ Done (front-end only)
+> Not done — needs new API: time-slot availability grid, "Pay now" at booking confirmation, photo carousel on unit cards, floor-plan slide-over preview.
 - Redesign `LandingPage` with Hero Quick-Search bar, Category Strip, Book/Rent Featured Showcase, and clean dark-mode-safe sections.
 - Rewrite & redesign `AboutPage` and `ContactPage` (removing all developer placeholder text).
 - Unify `/explore/*` (`ExploreAllUnitsPage`, `Projects`, `Buildings`, `Floors`, `FloorPlanViewerPage`) under one cohesive marketplace architecture with proper radio/checkbox controls, cleaner cards, and hidden internal admin statuses.

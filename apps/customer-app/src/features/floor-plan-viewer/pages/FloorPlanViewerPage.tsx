@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
+import { ExploreViewSwitcher } from "@customer-app/features/explore/components/ExploreViewSwitcher";
 import { FloorPlanViewer } from "../components/FloorPlanViewer";
 import { facilitiesForProject } from "../lib/prty-floor-plan-loader";
 import { clusterBlocksByUnit, clusterUnitId } from "../lib/group-units";
@@ -155,10 +156,11 @@ export function FloorPlanViewerPage() {  const { floorId } = useParams();
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button asChild variant="outline" size="sm">
           <Link to={appHref("explore/floors")}>Back to floors</Link>
         </Button>
+        <ExploreViewSwitcher active="floor-plan" />
       </div>
 
       <div className="rounded-xl border border-border bg-card p-4">

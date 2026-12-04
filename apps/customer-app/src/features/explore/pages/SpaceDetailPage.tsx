@@ -67,6 +67,7 @@ export function SpaceDetailPage() {
     null;
 
   const [rentRequestOpen, setRentRequestOpen] = useState(false);
+  const [panelTab, setPanelTab] = useState<"book" | "rent">("book");
 
   useEffect(() => {
     setRentRequestOpen(false);
@@ -116,6 +117,8 @@ export function SpaceDetailPage() {
     .join(" · ");
   const listedHourlyThb = exploreListedHourlyThb(space.pricePerMinute);
   const slotSelectable = space.availability !== "unavailable";
+  const activeTab: "book" | "rent" =
+    unit.bookable && unit.rentable ? panelTab : unit.bookable ? "book" : "rent";
 
   const fromMin = toMinutes(space.availableFromTime);
   const toMin = toMinutes(space.availableToTime);
@@ -384,7 +387,33 @@ export function SpaceDetailPage() {
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24">
-          {unit.bookable ? (
+          {unit.bookable && unit.rentable ? (
+            <div
+              role="tablist"
+              aria-label="How would you like to use this space?"
+              className="grid grid-cols-2 rounded-xl bg-muted p-1"
+            >
+              {(["book", "rent"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === m}
+                  onClick={() => setPanelTab(m)}
+                  className={cn(
+                    "rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
+                    activeTab === m
+                      ? "bg-card text-foreground shadow-sm ring-1 ring-border"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {m === "book" ? "Book by the hour" : "Rent monthly"}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {unit.bookable && activeTab === "book" ? (
             <>
               <SpaceBookStepperPanel
                 unit={unit}
@@ -394,8 +423,10 @@ export function SpaceDetailPage() {
                 onRequireSignIn={openBookFlow}
                 onConfirm={submitBooking}
               />
-              <Button asChild variant="outline" className="h-9 w-full">
+              <p className="px-1 text-center text-xs text-muted-foreground">
+                Need several rooms?{" "}
                 <Link
+                  className="font-medium text-primary underline-offset-2 hover:underline"
                   to={
                     session?.accessToken
                       ? `${appHref("bookings/new")}?unitId=${encodeURIComponent(space.id)}`
@@ -406,52 +437,51 @@ export function SpaceDetailPage() {
                         )
                   }
                 >
-                  Book with other spaces
+                  Open multi-space booking →
                 </Link>
-              </Button>
+              </p>
             </>
           ) : null}
-          {unit.bookable && unit.rentable ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 w-full"
-              onClick={() => setRentRequestOpen(true)}
-            >
-              Request to rent
-            </Button>
-          ) : null}
 
-          {unit.rentable && !unit.bookable ? (
-            <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-              <div className="space-y-3 px-4 py-4 sm:px-5">
-                <h2 className="text-base font-semibold text-foreground">Rent this space</h2>
-                <p className="text-xs text-muted-foreground">
-                  Place a holding deposit to reserve this unit.
+          {unit.rentable && activeTab === "rent" ? (
+            <section className="overflow-hidden rounded-2xl border border-brass/35 bg-card shadow-md">
+              <div className="h-1 w-full bg-linear-to-r from-brass/70 via-brass to-brass/70" />
+              <div className="space-y-4 px-4 py-4 sm:px-5">
+                <div>
+                  <h2 className="text-base font-semibold text-foreground">Rent this space</h2>
+                  <div className="mt-2 flex items-baseline gap-1">
+                    {space.listedRentMonthlyThb != null && space.listedRentMonthlyThb > 0 ? (
+                      <>
+                        <span className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
+                          ฿{space.listedRentMonthlyThb.toLocaleString()}
+                        </span>
+                        <span className="text-sm font-medium text-muted-foreground">/ month</span>
+                      </>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">
+                        Rate confirmed with the property team
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Reserve this unit with a holding deposit while the lease is prepared. You can
+                  track and extend the hold from My Spaces.
                 </p>
                 <Button
                   type="button"
                   className="h-11 w-full"
                   onClick={() => setRentRequestOpen(true)}
                 >
-                  Request to rent
+                  Request holding deposit
+                </Button>
+                <Button asChild variant="outline" className="h-10 w-full gap-2">
+                  <Link to={appHref("messages")}>
+                    <MessageSquare className="size-4 shrink-0" />
+                    Chat with the property team
+                  </Link>
                 </Button>
               </div>
-            </section>
-          ) : null}
-
-          {unit.rentable ? (
-            <section className="rounded-2xl border border-border bg-muted/40 p-4 shadow-sm">
-              <h2 className="text-sm font-semibold text-foreground">Questions?</h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                Need help with terms or availability? Message the property team.
-              </p>
-              <Button asChild variant="outline" size="sm" className="mt-3 w-full gap-2">
-                <Link to={appHref("messages")}>
-                  <MessageSquare className="size-3.5 shrink-0" />
-                  Open messages
-                </Link>
-              </Button>
             </section>
           ) : null}
 

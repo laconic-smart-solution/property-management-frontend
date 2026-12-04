@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CalendarDays, Check, Clock, Trash2 } from "lucide-react";
-import { Button, Input, Label, cn, showToast } from "@repo/ui";
+import { Button, Calendar, Input, Label, Popover, PopoverContent, PopoverTrigger, cn, showToast } from "@repo/ui";
 import type { CustomerBooking } from "@repo/booking-reservation";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 import { appHref } from "@customer-app/shared/lib/app-href";
@@ -20,8 +20,12 @@ import {
 } from "@customer-app/features/booking/lib/customer-booking-display";
 import {
   defaultGuestBookingIsoDate,
+  formatLocalIsoDate,
+  minBookableGuestDay,
   validateGuestBookableIsoDate,
 } from "@customer-app/features/booking/lib/customer-guest-booking-date";
+import { isoToLocalDate } from "@customer-app/features/explore/lib/space-booking-time";
+import { ExploreViewSwitcher } from "@customer-app/features/explore/components/ExploreViewSwitcher";
 import {
   buildMultiBookingLine,
   exploreSpaceToMultiBookingUnit,
@@ -230,32 +234,48 @@ export function MultiBookingPage() {
               </p>
               <h1 className="text-lg font-semibold tracking-tight">Book multiple spaces</h1>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              {dateList.length === 1 ? "Single day" : `${dateList.length} days`} · tap a tile to add
-            </p>
+            <div className="flex flex-col items-end gap-1.5">
+              <ExploreViewSwitcher active="multi" />
+              <p className="text-[11px] text-muted-foreground">
+                {dateList.length === 1 ? "Single day" : `${dateList.length} days`} · tap a tile to add
+              </p>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            <Field label="Start date">
-              <Input
-                type="date"
-                min={defaultGuestBookingIsoDate()}
-                value={startDate}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setStartDate(next);
-                  if (endDate < next) setEndDate(next);
-                }}
-                className="h-9 rounded-xl"
-              />
-            </Field>
-            <Field label="End date">
-              <Input
-                type="date"
-                min={startDate}
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="h-9 rounded-xl"
-              />
+            <Field label="Dates" className="col-span-2">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-9 w-full justify-start gap-2 rounded-xl px-3 text-sm font-normal"
+                  >
+                    <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate">
+                      {startDate === endDate
+                        ? formatLongDate(startDate)
+                        : `${formatLongDate(startDate)} → ${formatLongDate(endDate)}`}
+                    </span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-auto p-2">
+                  <Calendar
+                    mode="range"
+                    numberOfMonths={1}
+                    selected={{ from: isoToLocalDate(startDate), to: isoToLocalDate(endDate) }}
+                    onSelect={(range: { from?: Date; to?: Date } | undefined) => {
+                      if (!range?.from) return;
+                      const fromIso = formatLocalIsoDate(range.from);
+                      setStartDate(fromIso);
+                      setEndDate(range.to ? formatLocalIsoDate(range.to) : fromIso);
+                    }}
+                    disabled={{ before: minBookableGuestDay() }}
+                  />
+                  <p className="px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">
+                    Pick a start and end day (up to {MULTI_BOOKING_MAX_DAYS} days).
+                  </p>
+                </PopoverContent>
+              </Popover>
             </Field>
             <Field label="Start time">
               <Input
@@ -472,12 +492,14 @@ export function MultiBookingPage() {
 function Field({
   label,
   children,
+  className,
 }: {
   label: string;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="space-y-1">
+    <div className={cn("space-y-1", className)}>
       <Label className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
         {label}
       </Label>

@@ -1,9 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
-import { HandCoins, MessageSquare } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, HandCoins, MessageSquare } from "lucide-react";
 import {
   Button,
   Dialog,
@@ -16,6 +16,7 @@ import {
   FormDateInput,
   Input,
   Label,
+  cn,
   showToast,
 } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
@@ -46,6 +47,18 @@ function formatThb(amount: number): string {
     maximumFractionDigits: 2,
   });
 }
+
+const STEPS = [
+  { title: "Hold period", hint: "When do you need the unit?" },
+  { title: "Payment", hint: "How are you paying the deposit?" },
+  { title: "Your details", hint: "Review and confirm" },
+] as const;
+
+const STEP_FIELDS: Array<Array<keyof UnitHoldingDepositRequestFormValues>> = [
+  ["holdStartDate", "holdEndDate", "depositAmount"],
+  ["paymentDate", "paymentMethod", "applyOnSign", "bankTransferReference"],
+  ["customerFullName", "customerEmail", "customerPhone"],
+];
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -141,6 +154,21 @@ export function UnitHoldingDepositRequestForm({
     unit.virtualOfficeMaxSlots != null &&
     (unit.virtualOfficeAvailableSlots ?? 0) <= 0;
 
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    if (open) setStep(0);
+  }, [open, unit.id]);
+
+  const paymentMethod = form.watch("paymentMethod");
+  const depositAmountValue = form.watch("depositAmount");
+  const lastStep = STEPS.length - 1;
+
+  async function goNext() {
+    const ok = await form.trigger(STEP_FIELDS[step]);
+    if (ok) setStep((s) => Math.min(s + 1, lastStep));
+  }
+
   async function onSubmit(values: UnitHoldingDepositRequestFormValues) {
     if (!signedIn) {
       navigate(customerSignInUrl(buildCustomerReturnUrl(appHref(`explore/${unit.id}`))));
@@ -196,7 +224,7 @@ export function UnitHoldingDepositRequestForm({
         <DialogContent className="flex max-h-[min(92vh,40rem)] w-[calc(100%-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="border-b border-border px-5 py-4 text-left">
             <DialogTitle className="flex items-center gap-2">
-              <HandCoins className="size-5 text-sky-600" aria-hidden />
+              <HandCoins className="size-5 text-brass" aria-hidden />
               Active hold on this unit
             </DialogTitle>
             <DialogDescription>
@@ -252,7 +280,7 @@ export function UnitHoldingDepositRequestForm({
       <DialogContent className="flex max-h-[min(92vh,44rem)] w-[calc(100%-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="shrink-0 border-b border-border px-5 py-4 text-left">
           <DialogTitle className="flex items-center gap-2">
-            <HandCoins className="size-5 text-sky-600" aria-hidden />
+            <HandCoins className="size-5 text-brass" aria-hidden />
             Request a holding deposit
           </DialogTitle>
           <DialogDescription>
@@ -264,195 +292,289 @@ export function UnitHoldingDepositRequestForm({
               </>
             ) : (
               <>
-                Reserve this unit for a limited period with a holding deposit. After payment details are
-                submitted, the unit will be placed on hold until your hold end date.
+                Reserve {unit.name} for a limited period with a holding deposit. The unit is placed on
+                hold until your hold end date.
               </>
             )}
           </DialogDescription>
+
+          <ol className="mt-3 grid grid-cols-3 gap-2" aria-label="Progress">
+            {STEPS.map((s, i) => {
+              const done = i < step;
+              const current = i === step;
+              return (
+                <li key={s.title} className="min-w-0" aria-current={current ? "step" : undefined}>
+                  <div
+                    className={cn(
+                      "h-1 rounded-full transition-colors",
+                      done || current ? "bg-primary" : "bg-border",
+                    )}
+                  />
+                  <p
+                    className={cn(
+                      "mt-1.5 flex items-center gap-1 truncate text-[11px] font-semibold",
+                      current ? "text-foreground" : "text-muted-foreground",
+                    )}
+                  >
+                    {done ? <Check className="size-3 text-success" aria-hidden /> : null}
+                    {i + 1}. {s.title}
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
         </DialogHeader>
 
-      <Form {...form}>
-        <form
-          className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4"
-          onSubmit={form.handleSubmit((values) => void onSubmit(values))}
-          id="holding-deposit-request-form"
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormDateInput
-              form={form}
-              name="holdStartDate"
-              label="Hold start"
-              required
-              disabledDate={{ before: isoToLocalDate(todayIso()) }}
-              wrapperClassName="space-y-1.5"
-              labelClassName="text-xs font-medium text-muted-foreground"
-            />
-            <FormDateInput
-              form={form}
-              name="holdEndDate"
-              label="Hold end"
-              required
-              disabledDate={{
-                before: isoToLocalDate(form.watch("holdStartDate") || todayIso()),
-              }}
-              wrapperClassName="space-y-1.5"
-              labelClassName="text-xs font-medium text-muted-foreground"
-            />
-          </div>
+        <Form {...form}>
+          <form
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (step < lastStep) {
+                void goNext();
+                return;
+              }
+              void form.handleSubmit((values) => void onSubmit(values))(e);
+            }}
+            id="holding-deposit-request-form"
+          >
+            <p className="text-sm font-medium text-foreground">{STEPS[step].hint}</p>
 
-          {unit.pricePerMonth != null || unit.pricePerYear != null ? (
-            <div className="rounded-lg border border-border/60 bg-muted/10 px-3 py-2 text-xs text-muted-foreground">
-              {unit.pricePerMonth != null ? (
-                <p>Listed rent: ฿{formatThb(unit.pricePerMonth)} / month</p>
-              ) : null}
-              {unit.pricePerYear != null ? (
-                <p>Listed rent: ฿{formatThb(unit.pricePerYear)} / year</p>
-              ) : null}
-            </div>
-          ) : null}
+            {step === 0 ? (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormDateInput
+                    form={form}
+                    name="holdStartDate"
+                    label="Hold start"
+                    required
+                    disabledDate={{ before: isoToLocalDate(todayIso()) }}
+                    wrapperClassName="space-y-1.5"
+                    labelClassName="text-xs font-medium text-muted-foreground"
+                  />
+                  <FormDateInput
+                    form={form}
+                    name="holdEndDate"
+                    label="Hold end"
+                    required
+                    disabledDate={{
+                      before: isoToLocalDate(form.watch("holdStartDate") || todayIso()),
+                    }}
+                    wrapperClassName="space-y-1.5"
+                    labelClassName="text-xs font-medium text-muted-foreground"
+                  />
+                </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">
-                Deposit amount (THB)
-              </Label>
-              <Input
-                type="number"
-                min={1}
-                step="0.01"
-                {...form.register("depositAmount", { valueAsNumber: true })}
-              />
-              {unit.depositPricePerDay != null &&
-              unit.depositPricePerDay > 0 &&
-              holdDays != null &&
-              autoDepositAmount != null ? (
-                <p className="text-xs text-muted-foreground">
-                  ฿{formatThb(unit.depositPricePerDay)}/day × {holdDays} day
-                  {holdDays === 1 ? "" : "s"} = ฿{formatThb(autoDepositAmount)}
-                </p>
-              ) : unit.depositPricePerDay == null || unit.depositPricePerDay <= 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  Enter deposit amount manually — no daily rate configured for this unit.
-                </p>
-              ) : null}
-              {form.formState.errors.depositAmount ? (
-                <p className="text-xs text-destructive">
-                  {form.formState.errors.depositAmount.message}
-                </p>
-              ) : null}
-            </div>
-            <FormDateInput
-              form={form}
-              name="paymentDate"
-              label="Payment date"
-              wrapperClassName="space-y-1.5"
-              labelClassName="text-xs font-medium text-muted-foreground"
-            />
-          </div>
+                {unit.pricePerMonth != null || unit.pricePerYear != null ? (
+                  <div className="rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                    {unit.pricePerMonth != null ? (
+                      <p>Listed rent: ฿{formatThb(unit.pricePerMonth)} / month</p>
+                    ) : null}
+                    {unit.pricePerYear != null ? (
+                      <p>Listed rent: ฿{formatThb(unit.pricePerYear)} / year</p>
+                    ) : null}
+                  </div>
+                ) : null}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="hd-payment-method" className="text-xs font-medium text-muted-foreground">
-                Payment method
-              </Label>
-              <select
-                id="hd-payment-method"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                {...form.register("paymentMethod")}
-              >
-                <option value="BANK_TRANSFER">Bank transfer</option>
-                <option value="CASH">Cash</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">
-                Apply deposit when you sign
-              </Label>
-              <select
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                {...form.register("applyOnSign")}
-              >
-                <option value="FIRST_MONTH_RENT">First month rent</option>
-                <option value="FULL_REFUND">Full refund</option>
-              </select>
-            </div>
-          </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium text-muted-foreground">
+                    Deposit amount (THB)
+                  </Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    step="0.01"
+                    {...form.register("depositAmount", { valueAsNumber: true })}
+                  />
+                  {unit.depositPricePerDay != null &&
+                  unit.depositPricePerDay > 0 &&
+                  holdDays != null &&
+                  autoDepositAmount != null ? (
+                    <p className="text-xs text-muted-foreground">
+                      ฿{formatThb(unit.depositPricePerDay)}/day × {holdDays} day
+                      {holdDays === 1 ? "" : "s"} = ฿{formatThb(autoDepositAmount)}
+                    </p>
+                  ) : unit.depositPricePerDay == null || unit.depositPricePerDay <= 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Enter deposit amount manually — no daily rate configured for this unit.
+                    </p>
+                  ) : null}
+                  {form.formState.errors.depositAmount ? (
+                    <p className="text-xs text-destructive">
+                      {form.formState.errors.depositAmount.message}
+                    </p>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
 
-          {form.watch("paymentMethod") === "BANK_TRANSFER" ? (
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">
-                Transfer reference
-              </Label>
-              <Input placeholder="Slip or transaction ID" {...form.register("bankTransferReference")} />
-              {form.formState.errors.bankTransferReference ? (
-                <p className="text-xs text-destructive">
-                  {form.formState.errors.bankTransferReference.message}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+            {step === 1 ? (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="hd-payment-method"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      Payment method
+                    </Label>
+                    <select
+                      id="hd-payment-method"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      {...form.register("paymentMethod")}
+                    >
+                      <option value="BANK_TRANSFER">Bank transfer</option>
+                      <option value="CASH">Cash</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                  </div>
+                  <FormDateInput
+                    form={form}
+                    name="paymentDate"
+                    label="Payment date"
+                    wrapperClassName="space-y-1.5"
+                    labelClassName="text-xs font-medium text-muted-foreground"
+                  />
+                </div>
 
-          <div className="rounded-xl border border-border/80 bg-muted/20 p-4">
-            <p className="text-xs font-medium text-muted-foreground">Your details</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs text-muted-foreground">Full name</Label>
-                <Input {...form.register("customerFullName")} />
-                {form.formState.errors.customerFullName ? (
-                  <p className="text-xs text-destructive">
-                    {form.formState.errors.customerFullName.message}
+                {paymentMethod === "BANK_TRANSFER" ? (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium text-muted-foreground">
+                      Transfer reference
+                    </Label>
+                    <Input
+                      placeholder="Slip or transaction ID"
+                      {...form.register("bankTransferReference")}
+                    />
+                    {form.formState.errors.bankTransferReference ? (
+                      <p className="text-xs text-destructive">
+                        {form.formState.errors.bankTransferReference.message}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="hd-apply-on-sign"
+                    className="text-xs font-medium text-muted-foreground"
+                  >
+                    When you sign the lease, apply this deposit as
+                  </Label>
+                  <select
+                    id="hd-apply-on-sign"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    {...form.register("applyOnSign")}
+                  >
+                    <option value="FIRST_MONTH_RENT">First month rent</option>
+                    <option value="FULL_REFUND">Full refund</option>
+                  </select>
+                </div>
+              </>
+            ) : null}
+
+            {step === 2 ? (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="text-xs text-muted-foreground">Full name</Label>
+                    <Input {...form.register("customerFullName")} />
+                    {form.formState.errors.customerFullName ? (
+                      <p className="text-xs text-destructive">
+                        {form.formState.errors.customerFullName.message}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Email</Label>
+                    <Input type="email" {...form.register("customerEmail")} />
+                    {form.formState.errors.customerEmail ? (
+                      <p className="text-xs text-destructive">
+                        {form.formState.errors.customerEmail.message}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Phone (optional)</Label>
+                    <Input {...form.register("customerPhone")} />
+                  </div>
+                </div>
+
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-xl border border-border bg-muted/40 p-4 text-sm">
+                  <dt className="text-muted-foreground">Unit</dt>
+                  <dd className="text-right font-medium text-foreground">{unit.name}</dd>
+                  <dt className="text-muted-foreground">Hold period</dt>
+                  <dd className="text-right font-medium text-foreground">
+                    {holdStartDate} → {holdEndDate}
+                    {holdDays != null ? ` (${holdDays} day${holdDays === 1 ? "" : "s"})` : ""}
+                  </dd>
+                  <dt className="text-muted-foreground">Deposit</dt>
+                  <dd className="text-right font-semibold text-foreground">
+                    ฿{formatThb(Number.isFinite(depositAmountValue) ? depositAmountValue : 0)}
+                  </dd>
+                  <dt className="text-muted-foreground">Payment</dt>
+                  <dd className="text-right font-medium text-foreground">
+                    {paymentMethod === "BANK_TRANSFER"
+                      ? "Bank transfer"
+                      : paymentMethod === "CASH"
+                        ? "Cash"
+                        : "Other"}
+                  </dd>
+                </dl>
+
+                {!signedIn ? (
+                  <p className="text-xs text-muted-foreground">
+                    Sign in to submit a holding deposit for this unit.
                   </p>
                 ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">Email</Label>
-                <Input type="email" {...form.register("customerEmail")} />
-                {form.formState.errors.customerEmail ? (
-                  <p className="text-xs text-destructive">
-                    {form.formState.errors.customerEmail.message}
-                  </p>
-                ) : null}
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">Phone (optional)</Label>
-                <Input {...form.register("customerPhone")} />
-              </div>
-            </div>
-          </div>
-
-          {!signedIn ? (
-            <p className="text-xs text-muted-foreground">
-              Sign in to submit a holding deposit for this unit.
-            </p>
-          ) : null}
-        </form>
-      </Form>
+              </>
+            ) : null}
+          </form>
+        </Form>
 
         <DialogFooter className="shrink-0 gap-2 border-t border-border px-5 py-4 sm:justify-between">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+          {step === 0 ? (
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={() => setStep((s) => Math.max(s - 1, 0))}
+            >
+              <ArrowLeft className="size-4" aria-hidden />
+              Back
+            </Button>
+          )}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button type="button" variant="outline" asChild className="gap-2">
+            <Button type="button" variant="ghost" asChild className="gap-2">
               <Link to={appHref("messages")}>
                 <MessageSquare className="size-4" aria-hidden />
                 Contact admin
               </Link>
             </Button>
-            <Button
-              type="submit"
-              form="holding-deposit-request-form"
-              className="gap-2"
-              disabled={createMut.isPending || virtualOfficeFull}
-            >
-              <HandCoins className="size-4" aria-hidden />
-              {createMut.isPending
-                ? "Submitting…"
-                : signedIn
-                  ? "Submit holding deposit"
-                  : "Sign in to submit"}
-            </Button>
+            {step < lastStep ? (
+              <Button type="button" className="gap-2" onClick={() => void goNext()}>
+                Continue
+                <ArrowRight className="size-4" aria-hidden />
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                form="holding-deposit-request-form"
+                className="gap-2"
+                disabled={createMut.isPending || virtualOfficeFull}
+              >
+                <HandCoins className="size-4" aria-hidden />
+                {createMut.isPending
+                  ? "Submitting…"
+                  : signedIn
+                    ? "Submit holding deposit"
+                    : "Sign in to submit"}
+              </Button>
+            )}
           </div>
         </DialogFooter>
       </DialogContent>
