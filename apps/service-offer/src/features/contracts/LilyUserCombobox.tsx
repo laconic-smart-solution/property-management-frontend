@@ -72,7 +72,7 @@ export function LilyUserCombobox({ value, onChange, disabled, invalid }: Props) 
         : null;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover modal={true} open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -89,14 +89,23 @@ export function LilyUserCombobox({ value, onChange, disabled, invalid }: Props) 
           <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+      <PopoverContent
+        className="w-[var(--radix-popover-trigger-width)] p-0"
+        align="start"
+        onWheel={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
+      >
         <Command shouldFilter={false}>
           <CommandInput
             placeholder="Search by name, @username, or email…"
             value={search}
             onValueChange={setSearch}
           />
-          <CommandList>
+          <CommandList
+            className="max-h-60 overflow-y-auto overscroll-contain touch-pan-y"
+            onWheel={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
+          >
             <CommandEmpty>
               {infinite.isFetching && !infinite.data ? "Loading…" : "No users found."}
             </CommandEmpty>

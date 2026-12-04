@@ -93,7 +93,7 @@ export function ServiceOffersMultiCombobox({ value, onChange, disabled, invalid 
 
   return (
     <div className="space-y-2">
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover modal={true} open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             type="button"
@@ -110,14 +110,23 @@ export function ServiceOffersMultiCombobox({ value, onChange, disabled, invalid 
             <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+        <PopoverContent
+          className="w-[var(--radix-popover-trigger-width)] p-0"
+          align="start"
+          onWheel={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+        >
           <Command shouldFilter={false}>
             <CommandInput
               placeholder="Search by name or code…"
               value={search}
               onValueChange={setSearch}
             />
-            <CommandList>
+            <CommandList
+              className="max-h-60 overflow-y-auto overscroll-contain touch-pan-y"
+              onWheel={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
+            >
               <CommandEmpty>
                 {infinite.isFetching && !infinite.data ? "Loading…" : "No services found."}
               </CommandEmpty>
