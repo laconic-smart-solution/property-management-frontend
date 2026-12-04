@@ -57,7 +57,7 @@ export function LeaseMaintenanceListPage() {
     .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-10">
+    <div className="space-y-6 pb-10">
       <Button
         asChild
         variant="ghost"

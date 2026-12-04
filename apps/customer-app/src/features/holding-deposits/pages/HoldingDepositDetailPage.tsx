@@ -169,7 +169,7 @@ export function HoldingDepositDetailPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-10">
+    <div className="space-y-6 pb-10">
       <div>
         <Button
           type="button"

@@ -73,9 +73,19 @@ export function DashboardUnpaidInvoicesAlert({
   return (
     <>
       <section
-        className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+        className={cn(
+          "overflow-hidden rounded-2xl border bg-card shadow-sm",
+          overdue.length > 0 ? "border-red-200" : "border-amber-200",
+        )}
         aria-labelledby="dashboard-unpaid-invoices-heading"
       >
+        <div
+          className={cn(
+            "h-1 w-full",
+            overdue.length > 0 ? "bg-red-500" : "bg-amber-500",
+          )}
+          aria-hidden
+        />
         <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
           <div>
             <p className="text-xs font-medium text-muted-foreground">Payments due</p>

@@ -62,7 +62,7 @@ export function RentalContractDetailPage() {
 
   if (contractQ.isPending) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
+      <div className="space-y-4">
         <Skeleton className="h-8 w-32" />
         <Skeleton className="h-44 w-full rounded-2xl" />
         <Skeleton className="h-64 w-full rounded-2xl" />
@@ -72,7 +72,7 @@ export function RentalContractDetailPage() {
 
   if (contractQ.isError || !contract) {
     return (
-      <div className="mx-auto max-w-5xl">
+      <div>
         <ContractBackLink />
         <p className="text-sm text-destructive">
           {contractQ.isError
@@ -113,7 +113,7 @@ export function RentalContractDetailPage() {
   const formRows = contract.additionalFormValues ?? [];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 pb-10">
+    <div className="space-y-5 pb-10">
       <div>
         <ContractBackLink />
         <ContractDetailHeader
