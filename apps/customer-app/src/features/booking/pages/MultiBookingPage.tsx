@@ -34,6 +34,12 @@ import {
   type MultiBookingUnit,
 } from "@customer-app/features/booking/lib/multi-booking";
 
+const TIME_PRESETS = [
+  { label: "Morning", start: "09:00", end: "13:00" },
+  { label: "Afternoon", start: "13:00", end: "17:00" },
+  { label: "Business", start: "09:00", end: "18:00" },
+] as const;
+
 export function MultiBookingPage() {
   const [searchParams] = useSearchParams();
   const qc = useQueryClient();
@@ -155,7 +161,7 @@ export function MultiBookingPage() {
       return;
     }
     if (ticket.length === 0) {
-      setFormError("Tap a space to add it to the ticket.");
+      setFormError("Select at least one space.");
       return;
     }
     if (lineErrors.length > 0) {
@@ -220,7 +226,7 @@ export function MultiBookingPage() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-[10px] font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-                Order desk
+                Multi-space booking
               </p>
               <h1 className="text-lg font-semibold tracking-tight">Book multiple spaces</h1>
             </div>
@@ -268,6 +274,31 @@ export function MultiBookingPage() {
               />
             </Field>
           </div>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time presets">
+            <span className="mr-1 text-[11px] text-muted-foreground">Quick times</span>
+            {TIME_PRESETS.map((p) => {
+              const active = defaultStartTime === p.start && defaultEndTime === p.end;
+              return (
+                <button
+                  key={p.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setDefaultStartTime(p.start);
+                    setDefaultEndTime(p.end);
+                  }}
+                  className={cn(
+                    "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
+                    active
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-background text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {p.label} {p.start}–{p.end}
+                </button>
+              );
+            })}
+          </div>
         </div>
         <div className="flex min-h-0 flex-1 flex-col p-4">
           <MultiBookingSpaceGrid
@@ -281,16 +312,16 @@ export function MultiBookingPage() {
         <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
           <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
             <span className="text-[10px] font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-              Ticket
+              Booking summary
             </span>
             <span className="text-[11px] text-muted-foreground">
-              {ticket.length} line{ticket.length === 1 ? "" : "s"}
+              {ticket.length} space booking{ticket.length === 1 ? "" : "s"}
             </span>
           </div>
 
           {ticket.length === 0 ? (
             <p className="rounded-xl border border-border bg-muted/20 p-3 text-center text-sm text-muted-foreground">
-              No lines yet — tap a space to add.
+              No spaces selected yet — tap a space to add it.
             </p>
           ) : (
             <div className="flex flex-col gap-2">
@@ -378,7 +409,7 @@ export function MultiBookingPage() {
             disabled={ticket.length === 0}
             onClick={applyTimesToTicket}
           >
-            Apply times to ticket
+            Apply times to all spaces
           </Button>
 
           <div className="mt-auto flex flex-col gap-2 border-t border-border pt-3">
@@ -414,7 +445,11 @@ export function MultiBookingPage() {
               disabled={submitting || ticket.length === 0}
               onClick={() => void handleConfirm()}
             >
-              {submitting ? "Submitting…" : "Confirm booking"}
+              {submitting
+                ? "Submitting…"
+                : ticket.length > 1
+                  ? `Confirm ${ticket.length} bookings`
+                  : "Confirm booking"}
             </Button>
             <Button
               type="button"
@@ -425,7 +460,7 @@ export function MultiBookingPage() {
                 setFormError(null);
               }}
             >
-              Discard ticket
+              Clear selection
             </Button>
           </div>
         </div>
@@ -479,12 +514,12 @@ function SubmittedDesk({
         <div className="mb-5 flex items-start gap-3">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brass-soft">
             <div className="flex size-7 items-center justify-center rounded-full bg-primary">
-              <Check className="size-3.5 text-white" strokeWidth={3} />
+              <Check className="size-3.5 text-primary-foreground" strokeWidth={3} />
             </div>
           </div>
           <div>
             <p className="text-[10px] font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-              Ticket confirmed
+              Confirmation
             </p>
             <h1 className="text-xl font-semibold tracking-tight">
               {bookings.length === 1
@@ -555,15 +590,15 @@ function SubmittedDesk({
         <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
           <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
             <span className="text-[10px] font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-              Receipt
+              Summary
             </span>
             <span className="text-[11px] text-muted-foreground">
-              {bookings.length} line{bookings.length === 1 ? "" : "s"}
+              {bookings.length} booking{bookings.length === 1 ? "" : "s"}
             </span>
           </div>
           <div className="space-y-2 rounded-2xl border border-border bg-card p-4 text-sm">
             <div className="flex justify-between tabular-nums">
-              <span className="text-muted-foreground">Lines</span>
+              <span className="text-muted-foreground">Bookings</span>
               <span>{bookings.length}</span>
             </div>
             <div className="flex justify-between border-t border-dashed border-border pt-2 font-semibold tabular-nums">
@@ -579,7 +614,7 @@ function SubmittedDesk({
               </Link>
             </Button>
             <Button type="button" variant="outline" onClick={onNewTicket}>
-              New ticket
+              Book more spaces
             </Button>
           </div>
         </div>

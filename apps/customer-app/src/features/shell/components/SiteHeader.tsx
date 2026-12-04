@@ -51,7 +51,7 @@ function Logo({ to }: { to: string }) {
       <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-xs text-primary-foreground">
         {BRAND_INITIALS}
       </span>
-      <span className="truncate">{BRAND_NAME}</span>
+      <span className="hidden truncate sm:inline">{BRAND_NAME}</span>
     </Link>
   );
 }
