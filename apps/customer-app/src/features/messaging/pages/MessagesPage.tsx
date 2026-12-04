@@ -1,14 +1,23 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, MessageSquare } from "lucide-react";
+import { ArrowLeft, MessageSquare, Plus, Search } from "lucide-react";
 import {
   Button,
   ChatConversationList,
   ChatSplitView,
   cn,
   type ChatConversationSummary,
+  Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
 } from "@repo/ui";
+import { Link } from "react-router-dom";
+import { useCustomerLeaseContractsPage } from "@customer-app/shared/queries/customer-lease-contract.query";
+import { useCustomerRentalContractsPage } from "@customer-app/shared/queries/customer-rental-contract.query";
+import { leaseListTitle } from "@customer-app/features/leases/lib/lease-contract-view";
+import { rentalContractListTitle } from "@customer-app/features/leases/lib/rental-contract-view";
 import { appHref } from "@customer-app/shared/lib/app-href";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { resolveAuthServerUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
@@ -54,6 +63,9 @@ export function MessagesPage() {
   const greetName = customerGreetingName(toCustomerUserView(session));
 
   const [requestServiceOpen, setRequestServiceOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const rentalQ = useCustomerRentalContractsPage(1, 50);
+  const leaseQ = useCustomerLeaseContractsPage(1, 50);
 
   const requestedOrgRaw = searchParams.get("org");
   const requestedOrgId =
@@ -94,6 +106,30 @@ export function MessagesPage() {
     unreadCount: c.unreadForCustomer ?? 0,
   }));
 
+  const query = search.trim().toLowerCase();
+  const visibleItems = query
+    ? items.filter((i) =>
+        `${i.title ?? ""} ${i.lastMessagePreview ?? ""}`.toLowerCase().includes(query),
+      )
+    : items;
+  const totalUnread = items.reduce((sum, i) => sum + (i.unreadCount ?? 0), 0);
+
+  // Organizations the customer has a contract with but no chat room yet.
+  const chattedOrgIds = new Set(conversations.map((c) => c.organizationId));
+  const newChatTargets: { orgId: number; label: string }[] = [];
+  const seenOrgIds = new Set<number>();
+  const pushTarget = (orgId: number | null | undefined, label: string) => {
+    if (orgId == null || seenOrgIds.has(orgId) || chattedOrgIds.has(orgId)) return;
+    seenOrgIds.add(orgId);
+    newChatTargets.push({ orgId, label });
+  };
+  for (const c of rentalQ.data?.data ?? []) {
+    pushTarget(c.organizationId, rentalContractListTitle(c, { unit: null }));
+  }
+  for (const c of leaseQ.data?.data ?? []) {
+    pushTarget(c.organizationId, leaseListTitle(c));
+  }
+
   const selectConversation = (roomId: string) => {
     navigate(appHref(`messages/${encodeURIComponent(roomId)}`));
   };
@@ -104,18 +140,78 @@ export function MessagesPage() {
 
   const list = (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 px-4 py-4">
-        <h1 className="text-lg font-semibold tracking-tight">Messages</h1>
-        <p className="mt-0.5 text-xs text-muted-foreground">One chat per property</p>
+      <div className="shrink-0 space-y-3 px-4 py-4">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h1 className="text-lg font-semibold tracking-tight">Messages</h1>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {totalUnread > 0 ? `${totalUnread} unread` : "One chat per property"}
+            </p>
+          </div>
+          {newChatTargets.length > 0 ? (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button type="button" size="sm" variant="outline" className="gap-1.5">
+                  <Plus className="size-4" aria-hidden />
+                  New
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-72 p-2">
+                <p className="px-2 pb-1.5 pt-1 text-xs font-medium text-muted-foreground">
+                  Start a conversation with your property team
+                </p>
+                <ul className="space-y-0.5">
+                  {newChatTargets.map((t) => (
+                    <li key={t.orgId}>
+                      <Link
+                        to={appHref(`messages?org=${t.orgId}`)}
+                        className="block rounded-md px-2 py-2 text-sm text-foreground transition-colors hover:bg-accent"
+                      >
+                        {t.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </PopoverContent>
+            </Popover>
+          ) : null}
+        </div>
+        {items.length > 0 ? (
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search conversations"
+              aria-label="Search conversations"
+              className="h-9 pl-9"
+            />
+          </div>
+        ) : null}
       </div>
       {conversationsQuery.isPending ? (
         <p className="px-4 text-sm text-muted-foreground">Loading…</p>
       ) : items.length === 0 ? (
-        <p className="px-4 text-sm leading-relaxed text-muted-foreground">
-          No conversations yet. Open a booking or rental and tap Chat to start one.
-        </p>
+        <div className="px-4 text-sm leading-relaxed text-muted-foreground">
+          <p>
+            No conversations yet. Open a booking, contract or space and tap Chat to start one
+            with the property team.
+          </p>
+          <Button asChild variant="outline" size="sm" className="mt-3">
+            <Link to={appHref("explore/units")}>Explore spaces</Link>
+          </Button>
+        </div>
+      ) : visibleItems.length === 0 ? (
+        <p className="px-4 text-sm text-muted-foreground">No conversations match “{search.trim()}”.</p>
       ) : (
-        <ChatConversationList items={items} activeId={activeRoomId || null} onSelect={selectConversation} />
+        <ChatConversationList
+          items={visibleItems}
+          activeId={activeRoomId || null}
+          onSelect={selectConversation}
+        />
       )}
     </div>
   );

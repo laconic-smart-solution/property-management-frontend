@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   CalendarClock,
+  CalendarDays,
   FileDown,
   HandCoins,
   History,
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import {
   Button,
+  Calendar,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -19,12 +20,19 @@ import {
   DialogTitle,
   Input,
   Label,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Skeleton,
+  Textarea,
   cn,
   showToast,
 } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 
+import { spacesHubHref } from "@customer-app/features/spaces/lib/spaces-hub";
+import { formatLocalIsoDate } from "@customer-app/features/booking/lib/customer-guest-booking-date";
+import { isoToLocalDate } from "@customer-app/features/explore/lib/space-booking-time";
 import {
   useAddCustomerHoldingDepositExtension,
   useCustomerHoldingDepositDetail,
@@ -43,26 +51,41 @@ import {
   holdingDepositUnitTitle,
 } from "@customer-app/features/holding-deposits/lib/holding-deposit-view";
 
+const QUICK_EXTEND_DAYS = [7, 14, 30] as const;
+
 function parseRouteId(raw: string | undefined): number | undefined {
   if (!raw) return undefined;
   const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
-function minExtendDate(holdEndDate: string | null | undefined): string {
-  if (!holdEndDate) return "";
-  const d = new Date(holdEndDate.includes("T") ? holdEndDate : `${holdEndDate}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return holdEndDate;
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().slice(0, 10);
+/** `YYYY-MM-DD` of a hold end date (accepts full ISO timestamps). */
+function toDateOnly(iso: string | null | undefined): string {
+  return iso ? iso.slice(0, 10) : "";
 }
 
-export function HoldingDepositDetailPage() {  const { agreementId: agreementIdParam } = useParams<{ agreementId: string }>();
+function addDaysIso(iso: string, days: number): string {
+  const base = isoToLocalDate(toDateOnly(iso));
+  if (!base) return "";
+  base.setDate(base.getDate() + days);
+  return formatLocalIsoDate(base);
+}
+
+function diffDaysIso(fromIso: string, toIso: string): number | null {
+  const a = isoToLocalDate(toDateOnly(fromIso));
+  const b = isoToLocalDate(toDateOnly(toIso));
+  if (!a || !b) return null;
+  return Math.round((b.getTime() - a.getTime()) / 86_400_000);
+}
+
+export function HoldingDepositDetailPage() {
+  const { agreementId: agreementIdParam } = useParams<{ agreementId: string }>();
   const agreementId = parseRouteId(agreementIdParam);
   const detailQ = useCustomerHoldingDepositDetail(agreementId);
   const extendMut = useAddCustomerHoldingDepositExtension();
 
   const [extendOpen, setExtendOpen] = useState(false);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [newHoldEndDate, setNewHoldEndDate] = useState("");
   const [extensionFeeAmount, setExtensionFeeAmount] = useState("");
   const [paymentMethod, setPaymentMethod] =
@@ -81,6 +104,13 @@ export function HoldingDepositDetailPage() {  const { agreementId: agreementIdP
   );
 
   const error = detailQ.isError ? extractApiErrorMessage(detailQ.error) : null;
+
+  const currentEnd = toDateOnly(agreement?.holdEndDate);
+  const minNewEnd = currentEnd ? addDaysIso(currentEnd, 1) : "";
+  const minNewEndDate = minNewEnd ? isoToLocalDate(minNewEnd) : undefined;
+  const addedDays =
+    newHoldEndDate && currentEnd ? diffDaysIso(currentEnd, newHoldEndDate) : null;
+  const hasFee = Number(extensionFeeAmount) > 0;
 
   async function onDownloadPdf() {
     if (!agreementId || !canPdf) return;
@@ -139,12 +169,18 @@ export function HoldingDepositDetailPage() {  const { agreementId: agreementIdP
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="ghost" size="sm" className="gap-1.5" asChild>
-          <Link to={appHref("holding-deposits")}>
+    <div className="mx-auto max-w-3xl space-y-6 pb-10">
+      <div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-2 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
+          asChild
+        >
+          <Link to={spacesHubHref("holds")}>
             <ArrowLeft className="size-4" aria-hidden />
-            Back
+            My Spaces
           </Link>
         </Button>
       </div>
@@ -158,34 +194,43 @@ export function HoldingDepositDetailPage() {  const { agreementId: agreementIdP
         <p className="text-sm text-destructive">{error}</p>
       ) : agreement ? (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-muted-foreground">Holding deposit</p>
-              <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold tracking-tight">
-                <HandCoins className="size-7 shrink-0 text-primary" aria-hidden />
-                {agreement.documentRef?.trim() || `Agreement #${agreement.id}`}
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {holdingDepositUnitTitle(agreement)} · {holdingDepositLocationSubtitle(agreement)}
-              </p>
+          <header className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+            <div
+              className="pointer-events-none absolute inset-0 bg-linear-to-br from-primary/[0.06] via-transparent to-transparent"
+              aria-hidden
+            />
+            <div className="relative flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0 space-y-2">
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Holding deposit
+                </p>
+                <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                  <HandCoins className="size-7 shrink-0 text-primary" aria-hidden />
+                  {agreement.documentRef?.trim() || `Agreement #${agreement.id}`}
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                  {holdingDepositUnitTitle(agreement)} ·{" "}
+                  {holdingDepositLocationSubtitle(agreement)}
+                </p>
+              </div>
+              <span
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset",
+                  holdingDepositStatusBadgeClass(agreement.status),
+                )}
+              >
+                {holdingDepositStatusLabel(agreement.status)}
+              </span>
             </div>
-            <span
-              className={cn(
-                "rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset",
-                holdingDepositStatusBadgeClass(agreement.status),
-              )}
-            >
-              {holdingDepositStatusLabel(agreement.status)}
-            </span>
-          </div>
+          </header>
 
           {agreement.status === "ACTIVE" && daysLeft != null && daysLeft <= 3 ? (
             <div
               className={cn(
                 "rounded-2xl border px-4 py-3 text-sm",
                 daysLeft < 0
-                  ? "border-red-200 bg-red-50 text-red-900 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-100"
-                  : "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100",
+                  ? "border-destructive/30 bg-destructive/5 text-destructive"
+                  : "border-brass/40 bg-brass-soft text-brass-ink",
               )}
             >
               <p className="font-medium">
@@ -204,12 +249,12 @@ export function HoldingDepositDetailPage() {  const { agreementId: agreementIdP
             </div>
           ) : null}
 
-          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
             <h2 className="flex items-center gap-2 text-sm font-semibold">
               <CalendarClock className="size-4 text-primary" aria-hidden />
               Hold summary
             </h2>
-            <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+            <dl className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
                 <dt className="text-xs font-medium text-muted-foreground">Hold period</dt>
                 <dd className="mt-0.5 text-sm">
@@ -268,7 +313,7 @@ export function HoldingDepositDetailPage() {  const { agreementId: agreementIdP
             </div>
           </section>
 
-          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
             <h2 className="flex items-center gap-2 text-sm font-semibold">
               <History className="size-4 text-primary" aria-hidden />
               Extension history
@@ -276,26 +321,23 @@ export function HoldingDepositDetailPage() {  const { agreementId: agreementIdP
             {extensions.length === 0 ? (
               <p className="mt-3 text-sm text-muted-foreground">No extensions yet.</p>
             ) : (
-              <ol className="mt-4 space-y-3">
+              <ol className="mt-4 space-y-4 border-l-2 border-primary/25 pl-5">
                 {extensions.map((ext) => (
-                  <li
-                    key={ext.id}
-                    className="relative rounded-xl border border-border/80 bg-muted/20 px-4 py-3 pl-8 text-sm"
-                  >
+                  <li key={ext.id} className="relative text-sm">
                     <span
-                      className="absolute left-3 top-4 size-2 rounded-full bg-primary"
+                      className="absolute -left-[1.6rem] top-1.5 size-2.5 rounded-full bg-primary ring-4 ring-card"
                       aria-hidden
                     />
-                    <p className="font-medium">
+                    <p className="font-medium text-foreground">
                       Extension {ext.extensionNumber ?? "—"}
                     </p>
-                    <p className="mt-1 text-muted-foreground">
+                    <p className="mt-0.5 text-muted-foreground">
                       {formatHoldingDepositDate(ext.originalHoldEndDate)} →{" "}
                       {formatHoldingDepositDate(ext.newHoldEndDate)}
                       {ext.additionalDays != null ? ` (+${ext.additionalDays} days)` : null}
                     </p>
                     {ext.extensionFeeAmount != null ? (
-                      <p className="mt-1 text-muted-foreground">
+                      <p className="mt-0.5 text-muted-foreground">
                         Fee {formatBaht(ext.extensionFeeAmount)}
                         {ext.extensionFeePaymentMethod
                           ? ` · ${ext.extensionFeePaymentMethod.replace(/_/g, " ")}`
@@ -318,24 +360,76 @@ export function HoldingDepositDetailPage() {  const { agreementId: agreementIdP
           <DialogHeader>
             <DialogTitle>Extend your hold</DialogTitle>
             <DialogDescription>
-              Choose a new end date after{" "}
-              {formatHoldingDepositDate(agreement?.holdEndDate)}. Your property team may
-              review payment details before the extension is final.
+              Your hold currently ends on {formatHoldingDepositDate(agreement?.holdEndDate)}.
+              Pick a new end date — your property team may review payment details before the
+              extension is final.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-2">
+
+          <div className="grid gap-5 py-1">
             <div className="grid gap-2">
-              <Label htmlFor="new-hold-end">New hold end date</Label>
-              <Input
-                id="new-hold-end"
-                type="date"
-                min={minExtendDate(agreement?.holdEndDate)}
-                value={newHoldEndDate}
-                onChange={(e) => setNewHoldEndDate(e.target.value)}
-              />
+              <Label>New hold end date</Label>
+              <div className="flex flex-wrap gap-2">
+                {QUICK_EXTEND_DAYS.map((n) => {
+                  const iso = currentEnd ? addDaysIso(currentEnd, n) : "";
+                  return (
+                    <Button
+                      key={n}
+                      type="button"
+                      size="sm"
+                      variant={newHoldEndDate === iso && iso ? "default" : "outline"}
+                      className="rounded-full"
+                      disabled={!iso}
+                      onClick={() => setNewHoldEndDate(iso)}
+                    >
+                      +{n} days
+                    </Button>
+                  );
+                })}
+              </div>
+              <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start gap-2 font-normal",
+                      !newHoldEndDate && "text-muted-foreground",
+                    )}
+                  >
+                    <CalendarDays className="size-4" aria-hidden />
+                    {newHoldEndDate
+                      ? formatHoldingDepositDate(newHoldEndDate)
+                      : "Or pick a custom date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={newHoldEndDate ? isoToLocalDate(newHoldEndDate) : undefined}
+                    defaultMonth={
+                      (newHoldEndDate ? isoToLocalDate(newHoldEndDate) : undefined) ??
+                      minNewEndDate
+                    }
+                    disabled={minNewEndDate ? { before: minNewEndDate } : undefined}
+                    onSelect={(d) => {
+                      if (d) {
+                        setNewHoldEndDate(formatLocalIsoDate(d));
+                        setDatePickerOpen(false);
+                      }
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
+              {addedDays != null && addedDays > 0 ? (
+                <p className="text-xs font-medium text-primary">
+                  Adds {addedDays} day{addedDays === 1 ? "" : "s"} to your hold.
+                </p>
+              ) : null}
             </div>
+
             <div className="grid gap-2">
-              <Label htmlFor="extension-fee">Extension fee (optional)</Label>
+              <Label htmlFor="extension-fee">Extension fee paid (optional)</Label>
               <Input
                 id="extension-fee"
                 type="number"
@@ -346,40 +440,50 @@ export function HoldingDepositDetailPage() {  const { agreementId: agreementIdP
                 onChange={(e) => setExtensionFeeAmount(e.target.value)}
               />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="payment-method">Payment method</Label>
-              <select
-                id="payment-method"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                value={paymentMethod}
-                onChange={(e) =>
-                  setPaymentMethod(e.target.value as CustomerHoldingDepositPaymentMethod)
-                }
-              >
-                <option value="BANK_TRANSFER">Bank transfer</option>
-                <option value="CASH">Cash</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="transfer-ref">Transfer reference</Label>
-              <Input
-                id="transfer-ref"
-                value={transferRef}
-                onChange={(e) => setTransferRef(e.target.value)}
-                placeholder="e.g. slip or transaction ID"
-              />
-            </div>
+
+            {hasFee ? (
+              <div className="grid gap-4 rounded-xl border border-border bg-muted/20 p-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="payment-method">Payment method</Label>
+                  <select
+                    id="payment-method"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    value={paymentMethod}
+                    onChange={(e) =>
+                      setPaymentMethod(e.target.value as CustomerHoldingDepositPaymentMethod)
+                    }
+                  >
+                    <option value="BANK_TRANSFER">Bank transfer</option>
+                    <option value="CASH">Cash</option>
+                    <option value="OTHER">Other</option>
+                  </select>
+                </div>
+                {paymentMethod === "BANK_TRANSFER" ? (
+                  <div className="grid gap-2">
+                    <Label htmlFor="transfer-ref">Transfer reference</Label>
+                    <Input
+                      id="transfer-ref"
+                      value={transferRef}
+                      onChange={(e) => setTransferRef(e.target.value)}
+                      placeholder="e.g. slip or transaction ID"
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
             <div className="grid gap-2">
               <Label htmlFor="extend-notes">Notes (optional)</Label>
-              <Input
+              <Textarea
                 id="extend-notes"
+                rows={3}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Anything we should know"
               />
             </div>
           </div>
+
           <DialogFooter className="gap-2 sm:gap-0">
             <Button type="button" variant="outline" onClick={() => setExtendOpen(false)}>
               Cancel

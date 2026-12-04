@@ -121,7 +121,7 @@ export function BookingConfirmationPage() {  const { bookingId } = useParams();
           <div
             className={cn(
               "absolute inset-0 animate-ping rounded-full opacity-20",
-              needsActionOrPayment ? "bg-orange-400" : "bg-[#E7AE59]",
+              needsActionOrPayment ? "bg-orange-400" : "bg-primary",
             )}
             style={{ animationDuration: "2s", animationIterationCount: "2" }}
           />
@@ -131,13 +131,13 @@ export function BookingConfirmationPage() {  const { bookingId } = useParams();
               "relative flex size-20 items-center justify-center rounded-full",
               needsActionOrPayment
                 ? "bg-gradient-to-br from-orange-100 to-orange-50 dark:from-orange-950/50 dark:to-orange-900/30"
-                : "bg-gradient-to-br from-[#FDF6EB] to-[#FAE8C8] dark:from-[#E7AE59]/25 dark:to-[#E7AE59]/10",
+                : "bg-brass-soft",
             )}
           >
             <div
               className={cn(
                 "flex size-14 items-center justify-center rounded-full",
-                needsActionOrPayment ? "bg-orange-500" : "bg-[#E7AE59]",
+                needsActionOrPayment ? "bg-orange-500" : "bg-primary",
               )}
             >
               {awaitingManagerApproval ? (
@@ -165,7 +165,7 @@ export function BookingConfirmationPage() {  const { bookingId } = useParams();
           <span className="font-mono text-foreground">{ref}</span>
           <span className="h-3 w-px bg-border" />
           {copied ? (
-            <span className="flex items-center gap-1 text-[#B07D2E] dark:text-[#E7AE59]">
+            <span className="flex items-center gap-1 text-brass-ink">
               <Check className="size-3" />
               Copied
             </span>
@@ -183,7 +183,7 @@ export function BookingConfirmationPage() {  const { bookingId } = useParams();
         <div
           className={cn(
             "h-1 w-full",
-            needsActionOrPayment ? "bg-orange-400" : "bg-[#E7AE59]",
+            needsActionOrPayment ? "bg-orange-400" : "bg-primary",
           )}
         />
 
@@ -280,7 +280,7 @@ export function BookingConfirmationPage() {  const { bookingId } = useParams();
       <div className="mt-6 space-y-2">
         <Button
           asChild
-          className="h-11 w-full bg-[#E7AE59] text-white hover:bg-[#D49A42]"
+          className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90"
         >
           <Link to={appHref("bookings")}>View my bookings</Link>
         </Button>

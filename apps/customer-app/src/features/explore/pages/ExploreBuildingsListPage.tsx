@@ -9,29 +9,18 @@ import { prtyBuildingService } from "@property-management/shared/services/prty-b
 import { prtyCityService } from "@property-management/shared/services/prty-city.service";
 import { prtyProjectService } from "@property-management/shared/services/prty-project.service";
 import type {
-  BuildingStatusDto,
   PrtyCityDto,
   PrtyProjectDto,
 } from "@property-management/shared/types/prty-api.types";
 import { ExploreHubNav } from "@customer-app/features/explore/components/ExploreHubNav";
 import { ExploreListToolbar } from "@customer-app/features/explore/components/ExploreListToolbar";
-import {
-  ExplorePillTabs,
-  type ExplorePillTabDef,
-} from "@customer-app/features/explore/components/ExplorePillTabs";
+import { isCustomerVisibleStatus } from "@customer-app/features/explore/lib/explore-visibility";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 
-
-const BUILDING_STATUS_TABS: ExplorePillTabDef[] = [
-  { value: "", label: "All" },
-  { value: "ACTIVE", label: "Active", accentHex: "#1d7a4a" },
-  { value: "CLOSED", label: "Closed", accentHex: "#b42318" },
-];
 
 export function ExploreBuildingsListPage() {  const [search, setSearch] = useState("");
   const [countryId, setCountryId] = useState<number | "all">("all");
   const [cityId, setCityId] = useState<number | "all">("all");
-  const [status, setStatus] = useState<"" | BuildingStatusDto>("");
 
   const buildingsQ = useQuery({
     queryKey: customerKeys.explore.prtyBuildingsAll(),
@@ -88,7 +77,7 @@ export function ExploreBuildingsListPage() {  const [search, setSearch] = useSt
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (buildingsQ.data ?? []).filter((b) => {
-      if (status && b.status !== status) return false;
+      if (!isCustomerVisibleStatus(b.status)) return false;
       const pid = b.projectId;
       const project = pid != null ? projectById.get(pid) : undefined;
       const cid = project?.cityId;
@@ -108,7 +97,6 @@ export function ExploreBuildingsListPage() {  const [search, setSearch] = useSt
   }, [
     buildingsQ.data,
     search,
-    status,
     countryId,
     cityId,
     projectById,
@@ -134,12 +122,11 @@ export function ExploreBuildingsListPage() {  const [search, setSearch] = useSt
     if (n) filterSummaryParts.push(n);
   }
   if (search.trim()) filterSummaryParts.push(`“${search.trim()}”`);
-  if (status) filterSummaryParts.push(status);
 
   const resultsSubtitle = loading
     ? "Fetching the latest list…"
     : filtered.length === 0
-      ? "Try widening your search or status filter."
+      ? "Try widening your search."
       : `${filtered.length} shown`;
 
   return (
@@ -205,16 +192,6 @@ export function ExploreBuildingsListPage() {  const [search, setSearch] = useSt
             ) : null}
           </div>
 
-          <div>
-            <p className="mb-2 text-xs text-muted-foreground">Status</p>
-            <ExplorePillTabs
-              variant="chip"
-              tabs={BUILDING_STATUS_TABS}
-              value={status}
-              onChange={(v) => setStatus(v as "" | BuildingStatusDto)}
-              ariaLabel="Building status"
-            />
-          </div>
 
           {loading ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -276,17 +253,12 @@ export function ExploreBuildingsListPage() {  const [search, setSearch] = useSt
                         Units: {b.totalUnitCount}
                       </p>
                     ) : null}
-                    {b.status ? (
-                      <p className="mt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                        {b.status}
-                      </p>
-                    ) : null}
                     <div className="mt-auto pt-5">
                       {canOpen ? (
                         <Button
                           asChild
                           size="sm"
-                          className="w-full gap-1 bg-[#E7AE59] text-white hover:bg-[#D49A42]"
+                          className="w-full gap-1 bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                           <Link to={appHref(`explore/buildings/${id}/units`)}>
                             View units

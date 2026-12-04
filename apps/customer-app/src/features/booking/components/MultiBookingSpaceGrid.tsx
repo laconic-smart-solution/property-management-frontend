@@ -109,7 +109,7 @@ export function MultiBookingSpaceGrid({
                   type="button"
                   role="listitem"
                   disabled={unavailable}
-                  title={selected ? "Remove from ticket" : "Add to ticket"}
+                  title={selected ? "Remove from booking" : "Add to booking"}
                   onClick={() => onToggleSpace(space)}
                   className={cn(
                     "group relative flex w-full flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition-[border-color,background,box-shadow]",
@@ -147,7 +147,7 @@ export function MultiBookingSpaceGrid({
                     </div>
                     {selected ? (
                       <span className="text-[10px] font-semibold tracking-wider text-primary uppercase">
-                        On ticket
+                        Selected
                       </span>
                     ) : null}
                   </div>

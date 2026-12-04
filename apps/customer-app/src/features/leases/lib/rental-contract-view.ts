@@ -83,11 +83,11 @@ export function rentalContractStatusLabel(status: RentalContractLifecycleStatus)
 export function rentalContractStatusBadgeClass(status: RentalContractLifecycleStatus): string {
   switch (status) {
     case "UPCOMING":
-      return "bg-sky-50 text-sky-950 ring-sky-200 dark:bg-sky-950/35 dark:text-sky-100 dark:ring-sky-800/80";
+      return "bg-primary/10 text-primary ring-1 ring-primary/20";
     case "ACTIVE":
-      return "bg-emerald-50 text-emerald-950 ring-emerald-200 dark:bg-emerald-950/35 dark:text-emerald-100 dark:ring-emerald-800/80";
+      return "bg-success-soft text-success ring-1 ring-success/25";
     case "EXPIRED":
-      return "bg-muted text-muted-foreground ring-border";
+      return "bg-muted text-muted-foreground ring-1 ring-border";
   }
 }
 

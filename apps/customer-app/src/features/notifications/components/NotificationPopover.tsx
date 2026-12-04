@@ -9,6 +9,8 @@ import {
   PopoverTrigger,
   Skeleton,
 } from "@repo/ui";
+import { NotificationCategoryIcon } from "./NotificationCategoryIcon";
+import { notificationCategory } from "../lib/notification-category";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
 import { resolveAuthServerUserId } from "@customer-app/shared/lib/customer-auth-server-user-id";
 import { isUnreadNotification, relativeTimeFromDateTime } from "@customer-app/shared/lib/customer-notification.utils";
@@ -40,13 +42,23 @@ export function NotificationPopover() {  const session = useAuthSession();
     [authServerUserId, markOneRead],
   );
 
+  const markAllRead = useCustomerNotificationStore((s) => s.markAllRead);
+  const onMarkAllRead = useCallback(() => {
+    if (!authServerUserId || unreadCount <= 0) return;
+    markAllRead();
+    void customerNotificationService
+      .markAllRead({ recipientAuthServerUserId: authServerUserId })
+      .catch(() => {
+        // Keep optimistic state; next periodic sync will reconcile.
+      });
+  }, [authServerUserId, unreadCount, markAllRead]);
+
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
           size="icon"
-          className="hidden sm:inline-flex"
           aria-label="Notifications"
         >
           <span className="relative">
@@ -59,12 +71,23 @@ export function NotificationPopover() {  const session = useAuthSession();
           </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[360px] p-0">
-        <div className="border-b px-4 py-3">
-          <p className="text-sm font-semibold text-foreground">Notifications</p>
-          <p className="text-xs text-muted-foreground">
-            {unreadCount > 0 ? `${unreadCount} unread` : "You're all caught up"}
-          </p>
+      <PopoverContent align="end" className="w-[min(360px,calc(100vw-1.5rem))] p-0">
+        <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
+          <div>
+            <p className="text-sm font-semibold text-foreground">Notifications</p>
+            <p className="text-xs text-muted-foreground">
+              {unreadCount > 0 ? `${unreadCount} unread` : "You're all caught up"}
+            </p>
+          </div>
+          {unreadCount > 0 ? (
+            <button
+              type="button"
+              className="text-xs font-medium text-primary hover:underline"
+              onClick={onMarkAllRead}
+            >
+              Mark all read
+            </button>
+          ) : null}
         </div>
 
         <div className="max-h-80 overflow-y-auto p-2">
@@ -89,12 +112,15 @@ export function NotificationPopover() {  const session = useAuthSession();
                       className="block rounded-lg px-3 py-2 hover:bg-accent"
                       onClick={() => onOpenNotification(n.id, isUnread)}
                     >
-                      <div className="flex items-start gap-2">
-                        <span
-                          className={`mt-1 size-2 rounded-full ${isUnread ? "bg-primary" : "bg-muted-foreground/30"}`}
+                      <div className="flex items-start gap-3">
+                        <NotificationCategoryIcon
+                          category={notificationCategory(n)}
+                          className="size-8 rounded-lg"
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="line-clamp-1 text-sm font-medium text-foreground">
+                          <p
+                            className={`line-clamp-1 text-sm text-foreground ${isUnread ? "font-semibold" : "font-medium"}`}
+                          >
                             {n.title?.trim() || "Notification"}
                           </p>
                           <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
@@ -104,6 +130,12 @@ export function NotificationPopover() {  const session = useAuthSession();
                             {relativeTimeFromDateTime(n.createdAt)}
                           </p>
                         </div>
+                        {isUnread ? (
+                          <span
+                            className="mt-1.5 size-2 shrink-0 rounded-full bg-primary"
+                            aria-label="Unread"
+                          />
+                        ) : null}
                       </div>
                     </Link>
                   </li>

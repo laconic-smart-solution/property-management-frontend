@@ -9,26 +9,15 @@ import { prtyCityService } from "@property-management/shared/services/prty-city.
 import { prtyFloorService } from "@property-management/shared/services/prty-floor.service";
 import { prtyProjectService } from "@property-management/shared/services/prty-project.service";
 import type {
-  FloorStatusDto,
   PrtyBuildingDto,
   PrtyCityDto,
   PrtyProjectDto,
 } from "@property-management/shared/types/prty-api.types";
 import { ExploreHubNav } from "@customer-app/features/explore/components/ExploreHubNav";
 import { ExploreListToolbar } from "@customer-app/features/explore/components/ExploreListToolbar";
-import {
-  ExplorePillTabs,
-  type ExplorePillTabDef,
-} from "@customer-app/features/explore/components/ExplorePillTabs";
+import { isCustomerVisibleStatus } from "@customer-app/features/explore/lib/explore-visibility";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 
-
-const FLOOR_STATUS_TABS: ExplorePillTabDef[] = [
-  { value: "", label: "All" },
-  { value: "ACTIVE", label: "Active", accentHex: "#15803d" },
-  { value: "RESTRICTED", label: "Restricted", accentHex: "#7c3aed" },
-  { value: "CLOSED", label: "Closed", accentHex: "#dc2626" },
-];
 
 function floorTitle(displayName: string | undefined, floorNumber: number | undefined) {
   const name = displayName?.trim();
@@ -40,7 +29,6 @@ function floorTitle(displayName: string | undefined, floorNumber: number | undef
 export function ExploreFloorsListPage() {  const [search, setSearch] = useState("");
   const [countryId, setCountryId] = useState<number | "all">("all");
   const [cityId, setCityId] = useState<number | "all">("all");
-  const [status, setStatus] = useState<"" | FloorStatusDto>("");
 
   const floorsQ = useQuery({
     queryKey: customerKeys.explore.prtyFloorsAll(),
@@ -109,7 +97,7 @@ export function ExploreFloorsListPage() {  const [search, setSearch] = useState
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (floorsQ.data ?? []).filter((floor) => {
-      if (status && floor.status !== status) return false;
+      if (!isCustomerVisibleStatus(floor.status)) return false;
       const bid = floor.buildingId;
       const building = bid != null ? buildingById.get(bid) : undefined;
       const pid = building?.projectId;
@@ -136,7 +124,6 @@ export function ExploreFloorsListPage() {  const [search, setSearch] = useState
   }, [
     floorsQ.data,
     search,
-    status,
     countryId,
     cityId,
     buildingById,
@@ -181,12 +168,6 @@ export function ExploreFloorsListPage() {  const [search, setSearch] = useState
         onCityChange={setCityId}
       />
 
-      <ExplorePillTabs
-        tabs={FLOOR_STATUS_TABS}
-        value={status}
-        onChange={(v) => setStatus(v as "" | FloorStatusDto)}
-        ariaLabel="Floor status"
-      />
 
       {errorMessage && !loading ? (
         <p className="text-sm text-destructive">{errorMessage}</p>
@@ -212,8 +193,7 @@ export function ExploreFloorsListPage() {  const [search, setSearch] = useState
             const city = cid != null ? cityById.get(cid) : undefined;
             const loc = [city?.name, city?.countryName].filter(Boolean).join(", ");
             const title = floorTitle(floor.displayName, floor.floorNumber);
-            const closed = floor.status === "CLOSED";
-            const canOpen = typeof id === "number" && Number.isFinite(id) && !closed;
+            const canOpen = typeof id === "number" && Number.isFinite(id);
             return (
               <article
                 key={id ?? `${bid}-${floor.floorNumber}-${title}`}
@@ -232,9 +212,9 @@ export function ExploreFloorsListPage() {  const [search, setSearch] = useState
                 ) : null}
                 <p className="mt-2 text-xs text-muted-foreground">
                   Units: {floor.totalUnitCount ?? 0}
-                  {floor.status ? (
+                  {floor.status?.toUpperCase() === "RESTRICTED" ? (
                     <span className="ml-2 text-[10px] uppercase tracking-wide text-muted-foreground/90">
-                      · {floor.status}
+                      · Restricted access
                     </span>
                   ) : null}
                 </p>
@@ -251,11 +231,7 @@ export function ExploreFloorsListPage() {  const [search, setSearch] = useState
                     variant="secondary"
                     className="mt-3 w-full"
                     disabled
-                    title={
-                      closed
-                        ? "This floor is closed."
-                        : "This floor cannot be opened."
-                    }
+                    title="This floor cannot be opened."
                   >
                     Unavailable
                   </Button>

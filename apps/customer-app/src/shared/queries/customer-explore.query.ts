@@ -9,6 +9,7 @@ import {
   buildCustomerExploreUnitFilter,
   customerExploreUnitsPageSize,
   exploreSpaceMatchesListingMode,
+  type CustomerExploreListingMode,
   type CustomerExploreUnitsFilters,
   type CustomerExploreUnitsScope,
 } from "@customer-app/features/explore/lib/customer-explore-unit-filter";
@@ -56,10 +57,15 @@ export function useExploreCatalogBundle() {
 const LANDING_UNITS_PREVIEW = 8;
 
 /** Featured units for the marketing landing page (public property API). */
-export function useLandingUnitsPreview() {
+export function useLandingUnitsPreview(
+  listingMode: CustomerExploreListingMode = "book",
+) {
   const catalog = useExploreCatalogBundle();
   return useQuery({
-    queryKey: customerKeys.explore.landingPreview(LANDING_UNITS_PREVIEW),
+    queryKey: customerKeys.explore.landingPreview(
+      LANDING_UNITS_PREVIEW,
+      listingMode,
+    ),
     enabled: catalog.isSuccess,
     queryFn: async (): Promise<ExploreSpace[]> => {
       const bundle = catalog.data!;
@@ -76,7 +82,7 @@ export function useLandingUnitsPreview() {
           countryId: "all",
           cityId: "all",
           unitTypeId: undefined,
-          listingMode: "book",
+          listingMode,
         },
         undefined,
       );

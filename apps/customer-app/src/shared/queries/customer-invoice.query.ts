@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CustomerInvoice } from "@customer-app/shared/types/customer-invoice.types";
 import {
+  customerInvoiceDocumentFromTaxDetail,
   customerInvoiceFromTaxDetail,
   customerInvoiceService,
 } from "@customer-app/shared/services/customer-invoice.service";
@@ -124,5 +125,17 @@ export function useConfirmMyInvoicePaid() {
       void qc.invalidateQueries({ queryKey: customerKeys.bookings.all() });
       void qc.invalidateQueries({ queryKey: customerKeys.leases.all() });
     },
+  });
+}
+
+/** Itemized invoice document (line items, VAT, bank/remarks) — works for unpaid and paid rows. */
+export function useCustomerInvoiceDocument(invoiceId: number | undefined) {
+  return useQuery({
+    queryKey: [...customerKeys.invoices.mineDetail(invoiceId ?? 0), "document"] as const,
+    queryFn: async () => {
+      const dto = await customerInvoiceService.getMineDetailDto(invoiceId ?? 0);
+      return customerInvoiceDocumentFromTaxDetail(dto);
+    },
+    enabled: typeof invoiceId === "number" && invoiceId > 0,
   });
 }
