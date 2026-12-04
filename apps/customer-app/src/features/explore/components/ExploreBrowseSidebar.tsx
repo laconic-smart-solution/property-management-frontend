@@ -173,6 +173,12 @@ export function ExploreBrowseSidebar({
 
       <FilterGroup title="Listing">
         <FilterRow
+          active={listingMode === "any"}
+          onClick={() => onListingModeChange("any")}
+        >
+          Any listing
+        </FilterRow>
+        <FilterRow
           active={listingMode === "book"}
           onClick={() => onListingModeChange("book")}
         >
@@ -203,7 +209,9 @@ export function ExploreBrowseSidebar({
           </FilterRow>
         ))}
         <p className="px-1 pt-1 text-[11px] text-muted-foreground">
-          Amounts in THB {unitHint}
+          {listingMode === "any"
+            ? "Choose Book or Rent to filter by price."
+            : `Amounts in THB ${unitHint}`}
         </p>
       </FilterGroup>
 

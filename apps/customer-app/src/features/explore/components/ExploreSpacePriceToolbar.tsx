@@ -65,7 +65,11 @@ export function ExploreSpacePriceToolbar({
   const priceActive = filter.min != null || filter.max != null;
   const unitHint = exploreSpacePriceUnitLabel(listingMode);
   const priceLabel =
-    listingMode === "rent" ? "Monthly price (THB)" : "Hourly price (THB)";
+    listingMode === "rent"
+      ? "Monthly price (THB)"
+      : listingMode === "book"
+        ? "Hourly price (THB)"
+        : "Price (THB)";
 
   function applyRangeDraft() {
     const min = parseOptionalAmount(minDraft);

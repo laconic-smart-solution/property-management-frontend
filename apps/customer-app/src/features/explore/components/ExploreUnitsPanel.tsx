@@ -90,7 +90,7 @@ function unitTypePillStyle(
 function parseListingMode(
   raw: string | null,
 ): CustomerExploreListingMode {
-  return raw === "rent" ? "rent" : "book";
+  return raw === "rent" || raw === "any" ? raw : "book";
 }
 
 function placeLine(u: {
@@ -143,9 +143,11 @@ export function ExploreUnitsPanel({
 
   const resolvedEmptyHint =
     emptyHint ??
-    (listingMode === "rent"
-      ? "Try another city, clear price filters, or switch to Book."
-      : "Try another city, clear price filters, or switch to Rent.");
+    (listingMode === "any"
+      ? "Try another city or clear the filters."
+      : listingMode === "rent"
+        ? "Try another city, clear price filters, or switch to Book."
+        : "Try another city, clear price filters, or switch to Rent.");
 
   function setListingMode(mode: CustomerExploreListingMode) {
     setSearchParams(
@@ -154,7 +156,7 @@ export function ExploreUnitsPanel({
         if (mode === "book") {
           next.delete("mode");
         } else {
-          next.set("mode", "rent");
+          next.set("mode", mode);
         }
         return next;
       },
@@ -345,7 +347,11 @@ export function ExploreUnitsPanel({
   }
 
   const resultsHeading =
-    listingMode === "book" ? "Bookable spaces" : "Rentable spaces";
+    listingMode === "book"
+      ? "Bookable spaces"
+      : listingMode === "rent"
+        ? "Rentable spaces"
+        : "All spaces";
 
   const sidebar = (
     <ExploreBrowseSidebar
@@ -489,6 +495,20 @@ export function ExploreUnitsPanel({
             role="tablist"
             aria-label="Listing mode"
           >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={listingMode === "any"}
+              onClick={() => setListingMode("any")}
+              className={cn(
+                "rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all",
+                listingMode === "any"
+                  ? "bg-card text-foreground shadow-sm ring-1 ring-border/80"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Any
+            </button>
             <button
               type="button"
               role="tab"
@@ -734,7 +754,11 @@ export function ExploreUnitsPanel({
               {loading
                 ? "Fetching the latest list…"
                 : `Showing ${spaces.length} of ${loadedSpaces.length} · ${
-                    listingMode === "book" ? "Book" : "Rent"
+                    listingMode === "book"
+                      ? "Book"
+                      : listingMode === "rent"
+                        ? "Rent"
+                        : "Any"
                   } mode`}
               {!loading && priceFilterSummary(priceFilter, listingMode) ? (
                 <span className="text-muted-foreground/90">
@@ -776,6 +800,12 @@ export function ExploreUnitsPanel({
                 const badgeHex = parseHexColor(u.unitTypeColor);
                 const isUnavailable = u.availability === "unavailable";
                 const place = placeLine(u);
+                const cardMode =
+                  listingMode === "any"
+                    ? u.usageKind === "rent"
+                      ? "rent"
+                      : "book"
+                    : listingMode;
 
                 return (
                   <Link
@@ -873,7 +903,7 @@ export function ExploreUnitsPanel({
                         </span>
                       </div>
 
-                      {listingMode === "rent" &&
+                      {cardMode === "rent" &&
                       u.virtualOffice &&
                       u.virtualOfficeMaxSlots != null ? (
                         <p className="mt-2 text-xs font-medium text-muted-foreground">
@@ -887,7 +917,7 @@ export function ExploreUnitsPanel({
 
                       <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-3">
                         <div className="min-w-0">
-                          {listingMode === "rent" ? (
+                          {cardMode === "rent" ? (
                             exploreSpaceListPrice(u, "rent") != null ? (
                               <p className="text-sm font-semibold text-foreground">
                                 ฿
@@ -930,7 +960,7 @@ export function ExploreUnitsPanel({
                           </span>
                         ) : (
                           <span className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground group-hover:bg-primary/90">
-                            {listingMode === "rent" ? "Rent" : "Book"}
+                            {cardMode === "rent" ? "Rent" : "Book"}
                             <ArrowRight className="size-3" />
                           </span>
                         )}
@@ -979,7 +1009,7 @@ export function ExploreUnitsPanel({
                     >
                       Switch to Book
                     </Button>
-                  ) : (
+                  ) : listingMode === "book" ? (
                     <Button
                       type="button"
                       size="sm"
@@ -988,7 +1018,7 @@ export function ExploreUnitsPanel({
                     >
                       Switch to Rent
                     </Button>
-                  )}
+                  ) : null}
                 </div>
               </div>
             ) : null}
