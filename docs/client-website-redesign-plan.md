@@ -467,10 +467,16 @@ Each phase is shippable, independently verifiable via `yarn workspace @repo/cust
 - ✅ Maintenance list/new/detail redesigned: shared request row, 4-step progress bar, quick-topic chips, "What happens next" aside, submit pending/error handling, semantic token colours for every status badge (contract, rental, holding-deposit and maintenance badges no longer use hardcoded palette colours).
 - ⏭ Skipped (needs new API): maintenance photo upload.
 
-### Phase 5 — Connect, Account Polish & API Integration
-- Upgrade `MessagesPage` (ability to start a new property chat, context header), `NotificationsPage` (category icons, unread filter), and `BookingAssistantWidget` (starter prompts, better tab labels, mobile safe positioning).
-- Consolidate `ProfilePage`, `ProfileEditPage`, `ProfileDocumentsPage`, and `ProfileNotificationSettingsPage` into a clean tabbed Account Settings hub (removing leaked admin copy and fake dummy items; showing real agreement PDFs in Documents immediately).
-- Progressively wire Backend API Requests (Section 9) as backend endpoints become available (starting with P0: real-time slot availability, enriched catalog search, profile save, maintenance photo upload).
+### Phase 5 — Connect, Account Polish & API Integration ✅ Done (client side)
+- ✅ **Account hub** (`/profile?tab=info|security|esign|documents|notifications`, `features/account/`): replaces `ProfilePage`, `ProfileEditPage`, `ProfileDocumentsPage` and `ProfileNotificationSettingsPage`; old `/profile/edit|documents|notifications` URLs redirect to the matching tab.
+  - Personal info is **read-only** (no fake "Save"/"Change photo") with a "Message support to update" action until a profile-update API exists.
+  - E-signature copy is customer-appropriate (leaked staff-invoice text removed).
+  - Documents lists **real** agreement PDFs (rental contracts, service agreements, active holding deposits).
+  - Notifications tab states plainly that preferences aren't configurable yet instead of showing checkboxes that don't save.
+- ✅ **Notifications**: category icons (Booking / Payment / Maintenance / Announcement), All/Unread toggle, whole-row links, tinted unread rows, "Mark all read" in the bell popover, token colours for announcement badges.
+- ✅ **Messages**: conversation search, unread total, "New" picker listing property teams from the customer's contracts that have no chat yet, friendlier empty/no-match states.
+- ✅ **AI assistant**: tabs renamed to "My Bookings & Billing" / "Spaces & Pricing", clickable starter prompts, error reply instead of silence, auto-scroll, viewport-safe height, hidden on the mobile chat view, now also shown on Explore/marketing pages **for signed-in users**.
+- ⏭ Needs backend (still open): guest access to the assistant (endpoint requires auth), organisation directory for "start chat with any property", `PUT /me/profile`, `GET/PUT /me/notification-preferences`, uploaded-document storage, maintenance photo upload, real-time slot availability.
 
 ---
 

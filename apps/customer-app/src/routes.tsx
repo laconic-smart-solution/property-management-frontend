@@ -36,11 +36,8 @@ import { CustomerInvoiceDetailPage } from "@customer-app/features/invoices/pages
 import { CustomerInvoiceListPage } from "@customer-app/features/invoices/pages/CustomerInvoiceListPage";
 import { PayniReturnPage } from "@customer-app/features/invoices/pages/PayniReturnPage";
 import { HoldingDepositDetailPage } from "@customer-app/features/holding-deposits/pages/HoldingDepositDetailPage";
-import { ProfileDocumentsPage } from "@customer-app/features/account/pages/ProfileDocumentsPage";
-import { ProfileEditPage } from "@customer-app/features/account/pages/ProfileEditPage";
 import { ProfileLeasePage } from "@customer-app/features/account/pages/ProfileLeasePage";
-import { ProfileNotificationSettingsPage } from "@customer-app/features/account/pages/ProfileNotificationSettingsPage";
-import { ProfilePage } from "@customer-app/features/account/pages/ProfilePage";
+import { AccountPage } from "@customer-app/features/account/pages/AccountPage";
 import { AppLayout } from "@customer-app/features/shell/layouts/AppLayout";
 import { MarketingLayout } from "@customer-app/features/shell/layouts/MarketingLayout";
 import { MagicLoginPage } from "@customer-app/pages/MagicLoginPage";
@@ -134,14 +131,11 @@ export const customerRoutes: RouteObject[] = [
       { path: "messages/:conversationId", element: <MessagesPage /> },
       { path: "messages", element: <MessagesPage /> },
       { path: "notifications", element: <NotificationsPage /> },
-      { path: "profile/edit", element: <ProfileEditPage /> },
-      { path: "profile/documents", element: <ProfileDocumentsPage /> },
-      {
-        path: "profile/notifications",
-        element: <ProfileNotificationSettingsPage />,
-      },
+      { path: "profile/edit", element: <Navigate to="/profile" replace /> },
+      { path: "profile/documents", element: <Navigate to="/profile?tab=documents" replace /> },
+      { path: "profile/notifications", element: <Navigate to="/profile?tab=notifications" replace /> },
       { path: "profile/lease", element: <ProfileLeasePage /> },
-      { path: "profile", element: <ProfilePage /> },
+      { path: "profile", element: <AccountPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

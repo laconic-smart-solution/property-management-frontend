@@ -168,10 +168,10 @@ function AccountMenu() {
           <Link to={appHref("profile")}>Profile</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to={appHref("profile/documents")}>Documents</Link>
+          <Link to={appHref("profile") + "?tab=documents"}>Documents</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to={appHref("profile/notifications")}>Notification settings</Link>
+          <Link to={appHref("profile") + "?tab=notifications"}>Notification settings</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link to={spacesHubHref("holds")}>Holding deposits</Link>

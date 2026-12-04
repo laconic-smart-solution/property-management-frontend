@@ -75,7 +75,9 @@ export function AppLayout() {
         }}
       />
       {fullBleedLayout ? null : <SiteFooter variant="app" />}
-      {deskLayout ? null : <BookingAssistantWidget />}
+      {deskLayout ? null : (
+        <BookingAssistantWidget className={messagesLayout ? "hidden md:block" : undefined} />
+      )}
       <MobileBottomNav />
     </div>
     </BreadcrumbLabelProvider>
