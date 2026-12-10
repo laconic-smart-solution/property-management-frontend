@@ -382,6 +382,7 @@ export type PrtyUnitCreateRequest = {
   virtualOfficeMaxSlots?: number | null;
   needApproval: boolean;
   facility: boolean;
+  isDayPass?: boolean;
   status: UnitStatusDto;
 };
 
@@ -409,6 +410,7 @@ export type PrtyUnitUpdateRequest = {
   virtualOfficeMaxSlots?: number | null;
   needApproval: boolean;
   facility: boolean;
+  isDayPass?: boolean;
   status: UnitStatusDto;
 };
 
@@ -691,5 +693,19 @@ export type DayPassPackageDto = {
   price: number;
   isActive?: boolean;
   sortOrder?: number;
+};
+
+export type DayPassPackageUpsertItem = {
+  id?: number | null;
+  packageName: string;
+  startTime: string;
+  endTime: string;
+  price: number;
+  isActive?: boolean;
+  sortOrder?: number;
+};
+
+export type DayPassPackageReplaceRequest = {
+  packages: DayPassPackageUpsertItem[];
 };
 

@@ -163,6 +163,46 @@ function dueStateBadgeClass(dueState: string | null | undefined) {
   return "bg-slate-50 text-slate-500 ring-1 ring-slate-200";
 }
 
+/** ERP Voucher No column: ERP number once posted, otherwise the local voucher state. */
+function ErpVoucherCell({ row }: { row: TaxInvoiceListItem }) {
+  const local = row.erpVoucherNumber?.trim();
+  if (row.erpVoucherStatus === "POSTED" && row.erpVoucherNo?.trim()) {
+    return (
+      <span
+        className="font-medium tabular-nums text-stone-800"
+        title={local ? `Local voucher ${local}` : undefined}
+      >
+        {row.erpVoucherNo.trim()}
+      </span>
+    );
+  }
+  if (row.erpVoucherStatus === "FAILED") {
+    return (
+      <span
+        className="inline-flex w-fit rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-red-200"
+        title={
+          local
+            ? `Voucher ${local} failed to post to ERP`
+            : "ERP post failed"
+        }
+      >
+        ERP post failed
+      </span>
+    );
+  }
+  if (row.erpVoucherStatus === "GENERATED") {
+    return (
+      <span
+        className="inline-flex w-fit rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-500 ring-1 ring-stone-200"
+        title={local ? `Voucher ${local} generated, not posted to ERP` : undefined}
+      >
+        Not posted
+      </span>
+    );
+  }
+  return <span className="text-muted-foreground">—</span>;
+}
+
 function resolveLinkedEntityTo(row: TaxInvoiceListItem): string | null {
   const entityType = row.entityType;
   const entityId = row.entityId ?? null;
@@ -537,12 +577,13 @@ export function BillingInvoicesPage() {
                 <th className="px-3 py-2">Billing date</th>
                 <th className="px-3 py-2">Issued date</th>
                 <th className="px-3 py-2">Due</th>
+                <th className="px-3 py-2">ERP Voucher No</th>
                 <th className="px-3 py-2 text-right">Actions</th>
               </tr>
             </thead>
             <tbody aria-busy>
               <TableSkeletonRows
-                columnCount={12}
+                columnCount={13}
                 rowCount={8}
                 tdClassName="px-3 py-2"
               />
@@ -579,6 +620,7 @@ export function BillingInvoicesPage() {
               <th className="px-3 py-2">Billing date</th>
               <th className="px-3 py-2">Issued date</th>
               <th className="px-3 py-2">Due</th>
+              <th className="px-3 py-2">ERP Voucher No</th>
               <th className="px-3 py-2 text-right">Actions</th>
             </tr>
           </thead>
@@ -804,6 +846,9 @@ export function BillingInvoicesPage() {
                       <span className="text-muted-foreground">—</span>
                     ) : null}
                   </div>
+                </td>
+                <td className="px-3 py-2">
+                  <ErpVoucherCell row={row} />
                 </td>
                 <td className="px-3 py-2 text-right">
                   <DropdownMenu>

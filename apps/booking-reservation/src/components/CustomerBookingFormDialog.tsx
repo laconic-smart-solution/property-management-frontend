@@ -26,6 +26,8 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Copy,
   CreditCard,
@@ -38,6 +40,7 @@ import {
   Printer,
   AlertTriangle,
   RotateCcw,
+  SlidersHorizontal,
   Eye,
   EyeOff,
   Mail,
@@ -47,6 +50,7 @@ import {
   Sparkles,
   Tag,
   User,
+  Users,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { LilyUserCombobox } from "./LilyUserCombobox";
@@ -60,8 +64,13 @@ import {
   type WalkInCustomerData,
 } from "./CustomerIdentificationSection";
 import { generateSecurePassword } from "./walk-in-customer.utils";
-import { PrtyUnitMultiSelect, resolveUnitPricePerDay, type SelectedUnitItem } from "./PrtyUnitMultiSelect";
-import { DayScheduleCard, type DayScheduleItem } from "./DayScheduleCard";
+import {
+  PrtyUnitMultiSelect,
+  resolveUnitPricePerDay,
+  resolveUnitCapacity,
+  type SelectedUnitItem,
+} from "./PrtyUnitMultiSelect";
+import { DayScheduleCard, formatDayHeader, type DayScheduleItem } from "./DayScheduleCard";
 import { UnitScheduleList } from "./UnitScheduleList";
 import { CustomDatePicker } from "./CustomDatePicker";
 import { CustomTimePicker } from "./CustomTimePicker";
@@ -303,6 +312,7 @@ export function CustomerBookingFormDialog({
   const [markingAsPaid, setMarkingAsPaid] = useState(false);
   const [payingWithPayni, setPayingWithPayni] = useState(false);
   const [paymentCompleted, setPaymentCompleted] = useState(false);
+  const [showCustomerQr, setShowCustomerQr] = useState(false);
 
   // Magic Login Ticket & Notification state
   const [magicTicket, setMagicTicket] = useState<{
@@ -313,6 +323,7 @@ export function CustomerBookingFormDialog({
   const [generatingTicket, setGeneratingTicket] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [sendingLine, setSendingLine] = useState(false);
   const [credentialsSentEmail, setCredentialsSentEmail] = useState(false);
   const [credentialsSentLine, setCredentialsSentLine] = useState(false);
   const [customerAppBaseUrl, setCustomerAppBaseUrl] = useState<string>("https://ai-pms.laconic.co.th");
@@ -325,6 +336,13 @@ export function CustomerBookingFormDialog({
       targetUrl = `${cleanBase}/login`;
     }
 
+    // Auto-resolve localhost port for local development
+    if (typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")) {
+      if (targetUrl.includes("ai-pms.laconic.co.th")) {
+        targetUrl = targetUrl.replace("https://ai-pms.laconic.co.th", `${window.location.protocol}//${window.location.hostname}:7007`);
+      }
+    }
+
     if (magicTicket?.ticket) {
       try {
         const u = new URL(targetUrl);
@@ -333,6 +351,12 @@ export function CustomerBookingFormDialog({
         }
         if (targetOrgCode && !u.searchParams.has("org")) {
           u.searchParams.set("org", targetOrgCode);
+        }
+        const targetRoute = issuedPaymentInfo?.invoiceId
+          ? `/invoices/${issuedPaymentInfo.invoiceId}`
+          : (issuedPaymentInfo?.bookingId ? "/invoices" : "/dashboard");
+        if (!u.searchParams.has("returnUrl")) {
+          u.searchParams.set("returnUrl", targetRoute);
         }
         if (issuedPaymentInfo?.username && issuedPaymentInfo?.password && !u.searchParams.has("magic")) {
           const payload = btoa(`${issuedPaymentInfo.username}:${issuedPaymentInfo.password}`);
@@ -408,6 +432,8 @@ export function CustomerBookingFormDialog({
   const [defaultStartTime, setDefaultStartTime] = useState(initialStartTime?.trim() || "08:00");
   const [defaultEndTime, setDefaultEndTime] = useState(initialEndTime?.trim() || "22:00");
   const [defaultUnits, setDefaultUnits] = useState<SelectedUnitItem[]>([]);
+  const [stayUnits, setStayUnits] = useState<SelectedUnitItem[]>([]);
+  const [customDailyScheduleOpen, setCustomDailyScheduleOpen] = useState(false);
 
   // Day Pass Packages State & Handlers
   const [dayPassPackages, setDayPassPackages] = useState<DayPassPackageDto[]>(DEFAULT_DAY_PASS_PACKAGES);
@@ -419,15 +445,21 @@ export function CustomerBookingFormDialog({
   const [bulkEndTime, setBulkEndTime] = useState(initialEndTime?.trim() || "22:00");
   const [daySchedules, setDaySchedules] = useState<DayScheduleItem[]>([]);
 
+  // Total capacity across stay units
+  const stayTotalCapacity = useMemo(() => {
+    return stayUnits.reduce((sum, u) => sum + resolveUnitCapacity(u), 0);
+  }, [stayUnits]);
+
   // Check if any selected unit is a Day Pass unit (e.g. code "23-000" or isDayPass flag)
   const dayPassUnit = useMemo(() => {
     return (
+      stayUnits.find((u) => u.isDayPass || u.code === "23-000") ||
       defaultUnits.find((u) => u.isDayPass || u.code === "23-000") ||
       daySchedules.flatMap((s) => s.selectedUnits).find((u) => u.isDayPass || u.code === "23-000") ||
       (initialUnit && (initialUnit.isDayPass || initialUnit.code === "23-000") ? initialUnit : null) ||
       null
     );
-  }, [defaultUnits, daySchedules, initialUnit]);
+  }, [stayUnits, defaultUnits, daySchedules, initialUnit]);
 
   const hasDayPassUnit = Boolean(dayPassUnit);
 
@@ -456,6 +488,22 @@ export function CustomerBookingFormDialog({
     setDefaultEndTime(pkg.endTime);
     setBulkStartTime(pkg.startTime);
     setBulkEndTime(pkg.endTime);
+
+    setStayUnits((prev) =>
+      prev.map((u) => {
+        if (u.isDayPass || u.code === "23-000") {
+          return {
+            ...u,
+            dayPassPackageId: pkg.id,
+            dayPassPackageName: pkg.packageName,
+            dayPassPackagePrice: pkg.price,
+            startTime: pkg.startTime,
+            endTime: pkg.endTime,
+          };
+        }
+        return u;
+      })
+    );
 
     setDefaultUnits((prev) =>
       prev.map((u) => {
@@ -497,6 +545,102 @@ export function CustomerBookingFormDialog({
     showToast.success({
       title: `${pkg.packageName} Selected`,
       description: `Time set to ${pkg.startTime} – ${pkg.endTime} (฿${pkg.price.toLocaleString()})`,
+    });
+  };
+
+  // Primary Stay Room & Space Handler (Applies to all days in stay)
+  const handleStayUnitsChange = (newUnits: SelectedUnitItem[]) => {
+    const activePkg =
+      dayPassPackages.find((p) => p.id === selectedPackageId) ||
+      dayPassPackages[0] ||
+      DEFAULT_DAY_PASS_PACKAGES[0];
+
+    const normalized = newUnits.map((u) => {
+      const isDayPass = Boolean(u.isDayPass || u.code === "23-000");
+      if (isDayPass) {
+        return {
+          ...u,
+          isDayPass: true,
+          dayPassPackageId: activePkg?.id,
+          dayPassPackageName: activePkg?.packageName,
+          dayPassPackagePrice: activePkg?.price,
+          startTime: activePkg?.startTime || u.startTime || bulkStartTime || defaultStartTime,
+          endTime: activePkg?.endTime || u.endTime || bulkEndTime || defaultEndTime,
+        };
+      }
+      return {
+        ...u,
+        startTime: u.startTime || bulkStartTime || defaultStartTime,
+        endTime: u.endTime || bulkEndTime || defaultEndTime,
+      };
+    });
+
+    setStayUnits(normalized);
+    setDefaultUnits(normalized);
+
+    setDaySchedules((prev) =>
+      prev.map((day) => ({
+        ...day,
+        selectedUnits: normalized.map((u) => ({
+          ...u,
+          startTime: u.startTime || day.startTime || bulkStartTime || defaultStartTime,
+          endTime: u.endTime || day.endTime || bulkEndTime || defaultEndTime,
+        })),
+      }))
+    );
+  };
+
+  const handleApplyTimePreset = (start: string, end: string) => {
+    setBulkStartTime(start);
+    setBulkEndTime(end);
+    setDefaultStartTime(start);
+    setDefaultEndTime(end);
+
+    setStayUnits((prev) =>
+      prev.map((u) => ({
+        ...u,
+        startTime: start,
+        endTime: end,
+      }))
+    );
+
+    setDaySchedules((prev) =>
+      prev.map((day) => ({
+        ...day,
+        startTime: start,
+        endTime: end,
+        selectedUnits: day.selectedUnits.map((u) => ({
+          ...u,
+          startTime: start,
+          endTime: end,
+        })),
+      }))
+    );
+  };
+
+  const handleReapplyStayUnitsToAll = () => {
+    if (stayUnits.length === 0) {
+      showToast.info({
+        title: "No stay units selected",
+        description: "Please choose a room or space in the selector above first.",
+      });
+      return;
+    }
+    setDaySchedules((prev) =>
+      prev.map((day) => ({
+        ...day,
+        startTime: bulkStartTime || day.startTime,
+        endTime: bulkEndTime || day.endTime,
+        selectedUnits: stayUnits.map((u) => ({
+          ...u,
+          startTime: u.startTime || bulkStartTime || day.startTime,
+          endTime: u.endTime || bulkEndTime || day.endTime,
+        })),
+      }))
+    );
+    showToast.success({
+      title: "Stay Units Re-applied",
+      description: `Applied ${stayUnits.map((u) => u.name).join(", ")} across all ${daySchedules.length} days.`,
     });
   };
 
@@ -754,12 +898,20 @@ export function CustomerBookingFormDialog({
   useEffect(() => {
     setDaySchedules((prev) => {
       const prevMap = new Map(prev.map((s) => [s.date, s]));
-      const templateUnits = prev[0]?.selectedUnits || defaultUnits;
-      const templateStart = prev[0]?.startTime || defaultStartTime;
-      const templateEnd = prev[0]?.endTime || defaultEndTime;
+      const templateUnits = stayUnits.length > 0 ? stayUnits : (prev[0]?.selectedUnits || defaultUnits);
+      const templateStart = bulkStartTime || defaultStartTime;
+      const templateEnd = bulkEndTime || defaultEndTime;
       return dateList.map((d) => {
         const existing = prevMap.get(d);
-        if (existing) return existing;
+        if (existing) {
+          if (existing.selectedUnits.length === 0 && templateUnits.length > 0) {
+            return {
+              ...existing,
+              selectedUnits: templateUnits.map((u) => ({ ...u })),
+            };
+          }
+          return existing;
+        }
         return {
           date: d,
           startTime: templateStart,
@@ -768,7 +920,7 @@ export function CustomerBookingFormDialog({
         };
       });
     });
-  }, [dateList.join("|")]);
+  }, [dateList.join("|"), stayUnits]);
 
   // Preselect initial unit and initial dates when dialog opens
   useEffect(() => {
@@ -776,6 +928,13 @@ export function CustomerBookingFormDialog({
     setStep(1);
     setMaxStepReached(1);
     setShowBulkTimePanel(false);
+    setInvoiceData((prev) => ({
+      ...prev,
+      document: {
+        ...prev.document,
+        taxInvoiceNumber: `INV-BK-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`,
+      },
+    }));
     if (initialStartTime?.trim()) {
       setDefaultStartTime(initialStartTime.trim());
       setBulkStartTime(initialStartTime.trim());
@@ -812,6 +971,7 @@ export function CustomerBookingFormDialog({
           dayPassPackageName: isDayPassUnit ? defaultPkg?.packageName : undefined,
           dayPassPackagePrice: isDayPassUnit ? defaultPkg?.price : undefined,
         };
+        setStayUnits([preselected]);
         setDefaultUnits([preselected]);
         if (isDayPassUnit) {
           setDefaultStartTime(defaultPkg?.startTime || "09:00");
@@ -837,7 +997,11 @@ export function CustomerBookingFormDialog({
           }));
         });
       }
+    } else {
+      setStayUnits([]);
+      setDefaultUnits([]);
     }
+    setCustomDailyScheduleOpen(false);
     if (initialDate?.trim()) {
       setStartDate(initialDate.trim());
       setEndDate(initialDate.trim());
@@ -909,6 +1073,7 @@ export function CustomerBookingFormDialog({
     if (daySchedules.length === 0) return;
     const first = daySchedules[0];
     if (!first) return;
+    setStayUnits(first.selectedUnits.map((u) => ({ ...u })));
     setDaySchedules((prev) =>
       prev.map((s, idx) =>
         idx === 0
@@ -1030,6 +1195,8 @@ export function CustomerBookingFormDialog({
     setDefaultStartTime("08:00");
     setDefaultEndTime("22:00");
     setDefaultUnits([]);
+    setStayUnits([]);
+    setCustomDailyScheduleOpen(false);
     setShowBulkTimePanel(false);
     setBulkStartTime("08:00");
     setBulkEndTime("22:00");
@@ -1037,6 +1204,13 @@ export function CustomerBookingFormDialog({
     setSelectedTemplateId(null);
     setIsDocumentEdited(false);
     setCustomerAgreedTerms(true);
+    setInvoiceData((prev) => ({
+      ...prev,
+      document: {
+        ...prev.document,
+        taxInvoiceNumber: `INV-BK-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`,
+      },
+    }));
   };
 
   const validateStep1 = (): boolean => {
@@ -1084,17 +1258,15 @@ export function CustomerBookingFormDialog({
       });
       return false;
     }
-    // Schedule conflict detection disabled for now
-    /*
     if (scheduleConflicts.hasConflict && scheduleConflicts.conflicts.length > 0) {
       const first = scheduleConflicts.conflicts[0];
       showToast.error({
         title: "Schedule conflict detected",
-        description: `Unit ${first.unitName} on ${first.date} (${first.requestedStart}–${first.requestedEnd}) conflicts with an existing booking${first.conflictingSlot.bookingRef ? ` (${first.conflictingSlot.bookingRef})` : ""}. Please select another time or unit.`,
+        description: `Unit ${first.unitName} is already booked on ${first.date} (${first.requestedStart}–${first.requestedEnd})${first.conflictingSlot.bookingRef ? ` (${first.conflictingSlot.bookingRef})` : ""}. Please switch room on conflict days or pick another unit.`,
       });
+      setCustomDailyScheduleOpen(true);
       return false;
     }
-    */
     return true;
   };
 
@@ -1420,6 +1592,7 @@ export function CustomerBookingFormDialog({
 
         setIssuedPaymentInfo(info);
         setPaymentCompleted(false);
+        setShowCustomerQr(false);
         setPaymentPendingOpen(true);
 
         void ensureMagicTicket({
@@ -1427,6 +1600,7 @@ export function CustomerBookingFormDialog({
           username: customerUserIdentifier,
           password: customerPassword,
           bookingId: createdBookingId,
+          invoiceId: createdInvoiceId,
         });
       }
     } catch (err) {
@@ -1444,9 +1618,13 @@ export function CustomerBookingFormDialog({
     username: string;
     password?: string;
     bookingId: number | null;
+    invoiceId?: number | null;
   }) => {
     try {
       setGeneratingTicket(true);
+      const targetRoute = info.invoiceId
+        ? `/invoices/${info.invoiceId}`
+        : (info.bookingId ? "/invoices" : "/dashboard");
       const res = await lilyMainClient.post<{
         ticket: string;
         magicLoginUrl: string;
@@ -1456,7 +1634,7 @@ export function CustomerBookingFormDialog({
         identifier: info.username,
         password: info.password,
         bookingId: info.bookingId,
-        targetRoute: "/dashboard",
+        targetRoute,
         organizationCode: targetOrgCode,
         ttlMinutes: 60,
       });
@@ -1515,6 +1693,7 @@ export function CustomerBookingFormDialog({
           username: issuedPaymentInfo.username,
           password: issuedPaymentInfo.password,
           bookingId: issuedPaymentInfo.bookingId,
+          invoiceId: issuedPaymentInfo.invoiceId,
         });
       }
 
@@ -1612,6 +1791,7 @@ export function CustomerBookingFormDialog({
             username: issuedPaymentInfo.username,
             password: issuedPaymentInfo.password,
             bookingId: issuedPaymentInfo.bookingId,
+            invoiceId: issuedPaymentInfo.invoiceId,
           });
         }
 
@@ -1718,11 +1898,18 @@ export function CustomerBookingFormDialog({
         recipientEmail: issuedPaymentInfo.email,
         password: issuedPaymentInfo.password,
         ticket: magicTicket?.ticket,
+        paymentCompleted: paymentCompleted,
+        invoiceNumber: issuedPaymentInfo.invoiceNumber,
+        amount: issuedPaymentInfo.amount,
+        dueDate: issuedPaymentInfo.dueDate,
+        magicUrl: activeMagicLoginUrl,
       });
       setCredentialsSentEmail(true);
       showToast.success({
         title: "Email Sent Successfully",
-        description: `Login credentials & magic pass sent to ${issuedPaymentInfo.email}.`,
+        description: paymentCompleted
+          ? `Login credentials & magic pass sent to ${issuedPaymentInfo.email}.`
+          : `Reservation details & 1-click payment link sent to ${issuedPaymentInfo.email}.`,
       });
     } catch (err) {
       showToast.error({
@@ -1746,25 +1933,66 @@ export function CustomerBookingFormDialog({
     window.open(`https://line.me/ti/p/~${cleanId}`, "_blank");
   };
 
-  const handleShareLineDirect = () => {
+  const handleShareLineDirect = async () => {
     if (!issuedPaymentInfo) return;
+    setSendingLine(true);
     const magicUrl = activeMagicLoginUrl;
-    const msg = `🎉 Welcome to your reservation!\nCustomer Portal: ${magicUrl}\n\nLogin Details:\nUsername: ${issuedPaymentInfo.username}\nPassword: ${issuedPaymentInfo.password || "(Your registered password)"}\n\nTap link to auto-login without password.`;
+    const amountStr = `THB ${(issuedPaymentInfo.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const orgHeader = "ZENICHUB COWORKING SPACE";
+
+    const msg = paymentCompleted
+      ? `🎉 ${orgHeader}\n━━━━━━━━━━━━━━━━━━━━\n✅ Workspace Booking Confirmed & Access Pass\n\n• Invoice: ${issuedPaymentInfo.invoiceNumber}\n• Member: ${issuedPaymentInfo.customerName}\n• Total Paid: ${amountStr}\n\n⚡ 1-Tap Member Portal Link:\n${magicUrl}\n\n(Tap link to view your confirmed workspace booking, Wi-Fi pass & tax invoice)\n\n🔑 Member Portal Credentials:\n• Username: ${issuedPaymentInfo.username}\n• Password: ${issuedPaymentInfo.password || "(Your registered password)"}\n━━━━━━━━━━━━━━━━━━━━\n📍 Ocean Tower 1, 23rd Fl., Asoke, Bangkok\n🌐 zenichub.com • 📞 02 261 2430`
+      : `🏢 ${orgHeader}\n━━━━━━━━━━━━━━━━━━━━\n📋 Workspace Booking Reserved — Payment Required\n\n• Invoice: ${issuedPaymentInfo.invoiceNumber}\n• Member: ${issuedPaymentInfo.customerName}\n• Total Due: ${amountStr}\n• Due Date: ${issuedPaymentInfo.dueDate || "Immediate"}\n\n⚡ 1-Tap Online Payment Link:\n${magicUrl}\n\n(Tap link to review invoice and pay directly via PromptPay QR or Card)\n\n🔑 Member Portal Credentials:\n• Username: ${issuedPaymentInfo.username}\n• Password: ${issuedPaymentInfo.password || "(Your registered password)"}\n━━━━━━━━━━━━━━━━━━━━\n📍 Ocean Tower 1, 23rd Fl., Asoke, Bangkok\n🌐 zenichub.com • 📞 02 261 2430`;
 
     try {
       if (navigator?.clipboard?.writeText) {
-        navigator.clipboard.writeText(msg).catch(() => {});
+        await navigator.clipboard.writeText(msg);
       }
     } catch {
       // clipboard fallback
     }
 
-    window.open(`https://line.me/R/msg/text/?${encodeURIComponent(msg)}`, "_blank");
-    setCredentialsSentLine(true);
-    showToast.success({
-      title: "LINE Share Ready! 📲",
-      description: "Direct message link opened in LINE. Details copied to clipboard.",
-    });
+    try {
+      const bId = issuedPaymentInfo.bookingId ?? 0;
+      const res = await lilyMainClient.post<{ lineSent?: boolean; lineStatusNote?: string }>(
+        `/property-bookings/${bId}/send-credentials`,
+        {
+          channel: "LINE",
+          recipientEmail: issuedPaymentInfo.email,
+          password: issuedPaymentInfo.password,
+          ticket: magicTicket?.ticket,
+          paymentCompleted: paymentCompleted,
+          invoiceNumber: issuedPaymentInfo.invoiceNumber,
+          amount: issuedPaymentInfo.amount,
+          dueDate: issuedPaymentInfo.dueDate,
+          magicUrl: activeMagicLoginUrl,
+        }
+      );
+      setCredentialsSentLine(true);
+      if (res.data?.lineSent) {
+        showToast.success({
+          title: "LINE Notification Dispatched! 📲",
+          description: res.data.lineStatusNote || "Direct notification pushed via LINE.",
+        });
+      } else {
+        showToast.success({
+          title: "Message & Magic Link Copied! 📲",
+          description: "Details copied to clipboard. You can paste directly to the customer on LINE or chat.",
+        });
+      }
+    } catch {
+      setCredentialsSentLine(true);
+      showToast.success({
+        title: "Message & Magic Link Copied! 📲",
+        description: "Credentials message and magic pass copied to clipboard for direct sharing.",
+      });
+    } finally {
+      setSendingLine(false);
+    }
+
+    try {
+      window.open(`https://line.me/R/msg/text/?${encodeURIComponent(msg)}`, "_blank");
+    } catch {}
   };
 
   const handlePrintCustomerPass = () => {
@@ -1791,38 +2019,55 @@ export function CustomerBookingFormDialog({
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Customer Access Pass - ${issuedPaymentInfo.customerName}</title>
+          <meta charset="utf-8"/>
+          <title>Member Access Pass - ${issuedPaymentInfo.customerName}</title>
           <style>
-            @page { size: auto; margin: 12mm; }
+            @page {
+              size: portrait;
+              margin: 6mm;
+            }
+            * {
+              box-sizing: border-box;
+            }
+            html, body {
+              margin: 0;
+              padding: 0;
+              background: #fff;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
+            }
             body {
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-              margin: 0;
-              padding: 24px;
               color: #1e293b;
-              background: #fff;
+              display: flex;
+              justify-content: center;
+              padding: 10px;
             }
             .pass-card {
-              max-width: 480px;
+              width: 100%;
+              max-width: 420px;
               margin: 0 auto;
-              border: 2px dashed #cbd5e1;
-              border-radius: 16px;
-              padding: 28px 24px;
+              border: 1.5px dashed #94a3b8;
+              border-radius: 12px;
+              padding: 16px 18px;
               text-align: center;
+              page-break-inside: avoid;
+              break-inside: avoid;
             }
             .header {
               border-bottom: 1px solid #e2e8f0;
-              padding-bottom: 16px;
-              margin-bottom: 20px;
+              padding-bottom: 8px;
+              margin-bottom: 10px;
             }
             .title {
-              font-size: 20px;
+              font-size: 17px;
               font-weight: 800;
               color: #0f172a;
-              margin: 0 0 4px 0;
-              letter-spacing: -0.02em;
+              margin: 0 0 2px 0;
+              letter-spacing: -0.01em;
             }
             .subtitle {
-              font-size: 13px;
+              font-size: 11px;
               color: #64748b;
               margin: 0;
             }
@@ -1831,73 +2076,97 @@ export function CustomerBookingFormDialog({
               background: #ecfdf5;
               color: #059669;
               border: 1px solid #a7f3d0;
-              font-size: 12px;
+              font-size: 11px;
               font-weight: 700;
-              padding: 4px 14px;
+              padding: 3px 12px;
               border-radius: 9999px;
-              margin-top: 10px;
+              margin-top: 6px;
+            }
+            .badge-unpaid {
+              display: inline-block;
+              background: #fef3c7;
+              color: #b45309;
+              border: 1px solid #fcd34d;
+              font-size: 11px;
+              font-weight: 700;
+              padding: 3px 12px;
+              border-radius: 9999px;
+              margin-top: 6px;
             }
             .instructions {
-              font-size: 13px;
+              font-size: 11px;
               color: #334155;
               font-weight: 600;
-              margin: 16px 0;
-              line-height: 1.4;
+              margin: 8px 0;
+              line-height: 1.35;
             }
             .qr-container {
               display: flex;
               justify-content: center;
-              margin: 16px 0;
+              margin: 8px 0;
             }
             .qr-box {
-              padding: 12px;
+              padding: 8px;
               background: #f8fafc;
-              border-radius: 12px;
+              border-radius: 8px;
               border: 1px solid #e2e8f0;
               display: inline-block;
+            }
+            .qr-box svg {
+              width: 140px !important;
+              height: 140px !important;
+              max-width: 140px;
+              max-height: 140px;
+              display: block;
             }
             .credentials-table {
               width: 100%;
               border-collapse: collapse;
-              margin: 16px 0;
+              margin: 8px 0;
               text-align: left;
               background: #f8fafc;
-              border-radius: 10px;
+              border-radius: 8px;
               overflow: hidden;
-              font-size: 13px;
+              font-size: 11px;
             }
             .credentials-table td {
-              padding: 9px 14px;
+              padding: 5px 10px;
               border-bottom: 1px solid #f1f5f9;
             }
             .credentials-table td.label {
               color: #64748b;
               font-weight: 500;
-              width: 35%;
+              width: 32%;
             }
             .credentials-table td.value {
               font-weight: 600;
               color: #0f172a;
-              font-family: monospace;
+              word-break: break-all;
             }
             .footer-notes {
-              font-size: 11px;
+              font-size: 10px;
               color: #94a3b8;
-              margin-top: 16px;
-              line-height: 1.4;
+              margin-top: 8px;
+              line-height: 1.35;
             }
           </style>
         </head>
         <body>
           <div class="pass-card">
             <div class="header">
-              <h1 class="title">CUSTOMER ACCESS PASS</h1>
-              <p class="subtitle">Property Reservation & Portal Access</p>
-              <div class="badge-paid">PAYMENT RECEIVED • THB ${issuedPaymentInfo.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+              <h1 class="title">ZENICHUB COWORKING SPACE</h1>
+              <p class="subtitle">Workspace Reservation &amp; Member Access Pass</p>
+              ${paymentCompleted
+                ? `<div class="badge-paid">PAYMENT RECEIVED • THB ${issuedPaymentInfo.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>`
+                : `<div class="badge-unpaid">AWAITING PAYMENT • THB ${issuedPaymentInfo.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>`
+              }
             </div>
 
             <div class="instructions">
-              📷 Scan this QR code with your phone camera to instantly log in to your Customer Portal without entering username or password.
+              ${paymentCompleted
+                ? "📷 Scan this QR code with your phone camera to instantly log in to your Member Portal, view your Wi-Fi pass & receipts."
+                : "📷 Scan this QR code with your phone camera to open your workspace booking and complete payment online via PromptPay QR / Visa Card."
+              }
             </div>
 
             <div class="qr-container">
@@ -1912,7 +2181,7 @@ export function CustomerBookingFormDialog({
                 <td class="value">${issuedPaymentInfo.invoiceNumber}</td>
               </tr>
               <tr>
-                <td class="label">Customer Name:</td>
+                <td class="label">Member Name:</td>
                 <td class="value" style="font-family: inherit;">${issuedPaymentInfo.customerName}</td>
               </tr>
               <tr>
@@ -1930,12 +2199,13 @@ export function CustomerBookingFormDialog({
               </tr>` : ""}
               <tr>
                 <td class="label">Portal URL:</td>
-                <td class="value" style="font-size: 11px;">${activeMagicLoginUrl}</td>
+                <td class="value" style="font-size: 10px;">${activeMagicLoginUrl}</td>
               </tr>
             </table>
 
             <div class="footer-notes">
-              This one-time magic QR pass is valid for 60 minutes. You can also sign in manually anytime with your username and password.
+              This one-time magic QR pass is valid for 60 minutes. You can also sign in manually anytime with your credentials.<br/>
+              Ocean Tower 1, 23rd Fl., Asoke, Bangkok • info@zenichub.com
             </div>
           </div>
         </body>
@@ -1956,6 +2226,7 @@ export function CustomerBookingFormDialog({
     setPaymentPendingOpen(false);
     setIssuedPaymentInfo(null);
     setPaymentCompleted(false);
+    setShowCustomerQr(false);
     setMagicTicket(null);
     setCredentialsSentEmail(false);
     setCredentialsSentLine(false);
@@ -1967,6 +2238,62 @@ export function CustomerBookingFormDialog({
       window.dispatchEvent(new CustomEvent("property-booking-changed"));
     }
   };
+
+  // Background polling while Waiting for Payment dialog is open
+  useEffect(() => {
+    if (!paymentPendingOpen || paymentCompleted || !issuedPaymentInfo) return;
+
+    let active = true;
+    let targetId = issuedPaymentInfo.invoiceId;
+
+    const pollPaymentStatus = async () => {
+      try {
+        if (!targetId) {
+          const invRes = await lilyMainClient.post<{ data?: Array<{ id: number; taxInvoiceNumber: string }> }>(
+            "/billing/tax-invoices/pageable",
+            {
+              filter: { taxInvoiceNumber: issuedPaymentInfo.invoiceNumber },
+              page: 0,
+              size: 1,
+            }
+          );
+          targetId = invRes.data?.data?.[0]?.id ?? null;
+        }
+        if (!targetId || !active) return;
+
+        const invDetail = await lilyMainClient.get<{ data?: { status?: string } }>(
+          `/billing/tax-invoices/${targetId}`
+        );
+        if (active && invDetail.data?.data?.status === "PAID") {
+          setPaymentCompleted(true);
+          setShowCustomerQr(false);
+          showToast.success({
+            title: "Payment Received! 🎉",
+            description: `Invoice ${issuedPaymentInfo.invoiceNumber} has been updated to PAID.`,
+          });
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("property-booking-changed"));
+            window.dispatchEvent(new CustomEvent("tax-invoice-changed"));
+          }
+          onSuccess?.();
+        }
+      } catch {
+        /* silent polling */
+      }
+    };
+
+    const timer = window.setInterval(pollPaymentStatus, 4000);
+    const handleFocus = () => { void pollPaymentStatus(); };
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleFocus);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleFocus);
+    };
+  }, [paymentPendingOpen, paymentCompleted, issuedPaymentInfo, onSuccess]);
 
   const handleSaveDraft = async () => {
     if (!validateStep1()) return;
@@ -2301,6 +2628,144 @@ export function CustomerBookingFormDialog({
                   </div>
                 </div>
 
+                {/* Primary Stay Room & Unit Selection (PMS / Agoda Style) */}
+                <div className="rounded-xl border border-primary/25 bg-card p-4 space-y-4 shadow-xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+                    <div>
+                      <h4 className="font-semibold text-sm text-foreground flex items-center gap-2">
+                        <Building2 className="h-4 w-4 text-primary" />
+                        <span>Room &amp; Space Selection</span>
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                          {isMultiDay ? `Applies to all ${dateList.length} days` : "Single Day"}
+                        </span>
+                      </h4>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {isMultiDay
+                          ? `Select unit(s) once for the entire stay (${startDate} to ${endDate}). All ${dateList.length} days will be automatically assigned.`
+                          : "Select the facility unit or room for this reservation."}
+                      </p>
+                    </div>
+
+                    {stayUnits.length > 0 && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                          <Check className="h-3 w-3" />
+                          <span>{stayUnits.length} unit(s) selected</span>
+                        </span>
+                        <span className="text-xs font-semibold bg-primary/10 text-primary border border-primary/20 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                          <Users className="h-3 w-3" />
+                          <span>Capacity: {stayTotalCapacity} pax</span>
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Stay Units Combobox */}
+                  <div className="space-y-2">
+                    <PrtyUnitMultiSelect
+                      selectedUnits={stayUnits}
+                      scheduleDate={startDate}
+                      existingSlots={existingSlots}
+                      onChange={handleStayUnitsChange}
+                      defaultStartTime={bulkStartTime}
+                      defaultEndTime={bulkEndTime}
+                      showChips={true}
+                      placeholder={isMultiDay ? "Choose room or space for all days in this stay..." : "Choose room or space..."}
+                    />
+                  </div>
+
+                  {/* Unified Time Range & Operating Hours */}
+                  <div className="rounded-lg border border-border/70 bg-muted/30 p-3.5 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 text-primary" />
+                        <span>Operating Hours &amp; Schedule {isMultiDay ? `(All ${dateList.length} Days)` : ""}</span>
+                      </Label>
+
+                      {/* Quick preset buttons */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleApplyTimePreset("08:00", "22:00")}
+                          className={cn(
+                            "px-2.5 py-0.5 text-[11px] font-medium rounded-full border transition-all cursor-pointer",
+                            bulkStartTime === "08:00" && bulkEndTime === "22:00"
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-background text-muted-foreground border-border hover:border-primary/50"
+                          )}
+                        >
+                          Full Day (08:00–22:00)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleApplyTimePreset("09:00", "18:00")}
+                          className={cn(
+                            "px-2.5 py-0.5 text-[11px] font-medium rounded-full border transition-all cursor-pointer",
+                            bulkStartTime === "09:00" && bulkEndTime === "18:00"
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-background text-muted-foreground border-border hover:border-primary/50"
+                          )}
+                        >
+                          Business (09:00–18:00)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleApplyTimePreset("09:00", "13:00")}
+                          className={cn(
+                            "px-2.5 py-0.5 text-[11px] font-medium rounded-full border transition-all cursor-pointer",
+                            bulkStartTime === "09:00" && bulkEndTime === "13:00"
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-background text-muted-foreground border-border hover:border-primary/50"
+                          )}
+                        >
+                          Morning (09:00–13:00)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleApplyTimePreset("13:00", "18:00")}
+                          className={cn(
+                            "px-2.5 py-0.5 text-[11px] font-medium rounded-full border transition-all cursor-pointer",
+                            bulkStartTime === "13:00" && bulkEndTime === "18:00"
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "bg-background text-muted-foreground border-border hover:border-primary/50"
+                          )}
+                        >
+                          Afternoon (13:00–18:00)
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2 pt-1">
+                      <div className="space-y-1">
+                        <Label htmlFor="bulk-start-time" className="text-[11px] text-muted-foreground">
+                          Start Time
+                        </Label>
+                        <CustomTimePicker
+                          id="bulk-start-time"
+                          value={bulkStartTime}
+                          onChange={(val) => handleApplyTimePreset(val, bulkEndTime)}
+                          isEndTime={false}
+                          maxTime={bulkEndTime}
+                          className="h-8.5 text-xs bg-background w-full"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="bulk-end-time" className="text-[11px] text-muted-foreground">
+                          End Time
+                        </Label>
+                        <CustomTimePicker
+                          id="bulk-end-time"
+                          value={bulkEndTime}
+                          onChange={(val) => handleApplyTimePreset(bulkStartTime, val)}
+                          isEndTime={true}
+                          minTime={bulkStartTime}
+                          className="h-8.5 text-xs bg-background w-full"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Day Pass Package Selection (when a Day Pass unit like 23-000 is included) */}
                 {hasDayPassUnit && (
                   <div className="rounded-xl border-2 border-primary/25 bg-primary/5 p-4 space-y-3.5 shadow-2xs animate-in fade-in-50 duration-200">
@@ -2377,151 +2842,234 @@ export function CustomerBookingFormDialog({
                   </div>
                 )}
 
-                {/* Schedules Mode: Single-Day vs Multi-Day */}
-                {/* Multi-Day Bulk Apply Action Header & Collapsible Setting Box (Only for Multi-Day) */}
+                {/* Schedule Conflicts Banner */}
+                {scheduleConflicts.hasConflict && (
+                  <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 flex items-start gap-3 shadow-2xs animate-in fade-in duration-200">
+                    <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+                    <div className="space-y-1 text-xs">
+                      <div className="font-bold text-destructive">
+                        Schedule Conflict Detected ({scheduleConflicts.conflicts.length})
+                      </div>
+                      <p className="text-muted-foreground">
+                        The requested time slot for {scheduleConflicts.conflicts.map((c) => `${c.unitName} (${c.date} ${c.requestedStart}–${c.requestedEnd})`).join(", ")} overlaps with an existing reservation. Please modify the unit schedule or pick another time slot.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Multi-Day Schedule Breakdown (Agoda / PMS Collapsible Style) */}
                 {isMultiDay && (
-                  <div className="rounded-lg border border-border bg-card p-4 space-y-4 shadow-xs">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="rounded-xl border border-border bg-card p-4 space-y-4 shadow-2xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
                       <div>
-                        <h4 className="font-medium text-foreground text-sm flex items-center gap-2">
-                          <Clock className="h-4 w-4 text-primary" />
-                          Multi-Day Schedule Settings
+                        <h4 className="font-semibold text-sm text-foreground flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-primary" />
+                          <span>Daily Schedule Breakdown ({daySchedules.length} Days)</span>
                         </h4>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          Set unified time range for all days, or customize individual days below.
+                          {stayUnits.length > 0
+                            ? `All ${daySchedules.length} days are automatically booked with ${stayUnits.map((u) => u.name).join(", ")}.`
+                            : "Select rooms above to automatically assign to all days."}
                         </p>
                       </div>
 
-                      <Button
-                        type="button"
-                        variant={showBulkTimePanel ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setShowBulkTimePanel((prev) => !prev)}
-                        className="shrink-0 flex items-center gap-1.5 text-xs font-medium"
-                      >
-                        <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                        <span>Apply same time range for all day</span>
-                      </Button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          type="button"
+                          variant={customDailyScheduleOpen ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setCustomDailyScheduleOpen((prev) => !prev)}
+                          className="h-8 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <SlidersHorizontal className="h-3.5 w-3.5" />
+                          <span>{customDailyScheduleOpen ? "Hide Day Breakdown" : "Customize Individual Days"}</span>
+                          {customDailyScheduleOpen ? (
+                            <ChevronUp className="h-3.5 w-3.5 ml-0.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5 ml-0.5" />
+                          )}
+                        </Button>
+                      </div>
                     </div>
 
-                    {/* Multi-Day Schedule Setting Section */}
-                    {showBulkTimePanel && (
-                      <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-4 transition-all">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                            <Clock className="h-3.5 w-3.5 text-primary" />
-                            Time Range Settings (Applied to all days &amp; units)
-                          </Label>
-                          <span className="text-[11px] text-muted-foreground">
-                            Applies across {daySchedules.length} day(s)
+                    {/* Partial Conflict Quick Alert Banner */}
+                    {scheduleConflicts.hasConflict && (
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs">
+                        <div className="flex items-start gap-2">
+                          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500 mt-0.5" />
+                          <div>
+                            <span className="font-bold">Partial Availability Detected (Split Stay Needed):</span>
+                            <span className="ml-1 text-muted-foreground">
+                              This room is only available on {daySchedules.length - scheduleConflicts.conflicts.length} of {daySchedules.length} days. {scheduleConflicts.conflicts.length} day(s) have existing reservations.
+                            </span>
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setCustomDailyScheduleOpen(true)}
+                          className="h-7 text-xs font-semibold shrink-0 border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                        >
+                          Switch Room on Conflict Days
+                        </Button>
+                      </div>
+                    )}
+
+                    {/* Collapsed Stay Summary Table (PMS / Agoda Style) */}
+                    {!customDailyScheduleOpen ? (
+                      <div className="rounded-lg border border-border/70 overflow-hidden bg-muted/20">
+                        <table className="w-full text-xs">
+                          <thead className="bg-muted/60 text-muted-foreground font-semibold border-b border-border/60">
+                            <tr>
+                              <th className="py-2.5 px-3 text-left">Day &amp; Date</th>
+                              <th className="py-2.5 px-3 text-left">Assigned Room / Unit</th>
+                              <th className="py-2.5 px-3 text-left">Schedule Hours</th>
+                              <th className="py-2.5 px-3 text-right">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border/40">
+                            {daySchedules.map((day, idx) => {
+                              const hasUnits = day.selectedUnits.length > 0;
+                              const dayConflicts = scheduleConflicts.conflicts.filter((c) => c.date === day.date);
+                              const isDayConflicted = dayConflicts.length > 0;
+
+                              return (
+                                <tr
+                                  key={day.date}
+                                  className={cn(
+                                    "transition-colors",
+                                    isDayConflicted
+                                      ? "bg-destructive/10 hover:bg-destructive/15"
+                                      : "hover:bg-muted/30"
+                                  )}
+                                >
+                                  <td className="py-2.5 px-3 font-medium text-foreground whitespace-nowrap">
+                                    {formatDayHeader(day.date, idx)}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-muted-foreground">
+                                    {hasUnits ? (
+                                      <div className="space-y-1">
+                                        <div className="flex flex-wrap gap-1">
+                                          {day.selectedUnits.map((u) => (
+                                            <span
+                                              key={u.id}
+                                              className={cn(
+                                                "inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium text-[11px]",
+                                                isDayConflicted
+                                                  ? "bg-destructive/15 text-destructive border border-destructive/25"
+                                                  : "bg-primary/10 text-primary"
+                                              )}
+                                            >
+                                              <Building2 className="h-3 w-3" />
+                                              {u.name} {u.code ? `(${u.code})` : ""}
+                                            </span>
+                                          ))}
+                                        </div>
+                                        {isDayConflicted && (
+                                          <p className="text-[10px] text-destructive font-semibold">
+                                            Occupied: {dayConflicts.map((c) => c.conflictingSlot.bookingRef || "Existing booking").join(", ")}
+                                          </p>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <span className="text-amber-500 font-medium italic">
+                                        No unit selected (choose above)
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-muted-foreground font-mono whitespace-nowrap">
+                                    {day.startTime} – {day.endTime}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                    {isDayConflicted ? (
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-destructive bg-destructive/15 border border-destructive/25 px-2 py-0.5 rounded-full">
+                                        <AlertTriangle className="h-3 w-3" />
+                                        Conflict / Booked
+                                      </span>
+                                    ) : hasUnits ? (
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+                                        <Check className="h-3 w-3" />
+                                        Available
+                                      </span>
+                                    ) : (
+                                      <span className="text-[11px] text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full">
+                                        Pending
+                                      </span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      /* Expanded Full Day Cards for granular overrides */
+                      <div className="space-y-4 pt-1">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+                          <span className="text-xs text-muted-foreground font-medium">
+                            Customize individual days (e.g. room switches mid-stay or varying hours):
                           </span>
-                        </div>
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <div className="space-y-1">
-                            <Label htmlFor="bulk-start-time" className="text-[11px] text-muted-foreground">
-                              Start Time
-                            </Label>
-                            <CustomTimePicker
-                              id="bulk-start-time"
-                              value={bulkStartTime}
-                              onChange={(val) => setBulkStartTime(val)}
-                              isEndTime={false}
-                              maxTime={bulkEndTime}
-                              className="h-8.5 text-xs bg-background w-full"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label htmlFor="bulk-end-time" className="text-[11px] text-muted-foreground">
-                              End Time
-                            </Label>
-                            <CustomTimePicker
-                              id="bulk-end-time"
-                              value={bulkEndTime}
-                              onChange={(val) => setBulkEndTime(val)}
-                              isEndTime={true}
-                              minTime={bulkStartTime}
-                              className="h-8.5 text-xs bg-background w-full"
-                            />
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={handleReapplyStayUnitsToAll}
+                              className="h-7 text-xs flex items-center gap-1"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              Re-apply Stay Units
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={handleCopyDay1ToAll}
+                              className="h-7 text-xs flex items-center gap-1"
+                            >
+                              <Copy className="h-3 w-3" />
+                              Copy Day 1 to All
+                            </Button>
                           </div>
                         </div>
 
-                        {/* Apply Button at Bottom of Section */}
-                        <div className="flex justify-end pt-1">
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={handleApplyBulkTimeToAllDays}
-                            className="h-8 px-4 text-xs font-semibold bg-primary text-primary-foreground flex items-center gap-1.5"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            Apply
-                          </Button>
+                        <div className="space-y-3.5">
+                          {daySchedules.map((schedule, idx) => (
+                            <DayScheduleCard
+                              key={schedule.date}
+                              dayIndex={idx}
+                              schedule={schedule}
+                              existingSlots={existingSlots}
+                              dayPassPackages={dayPassPackages}
+                              onChange={(updated) => handleUpdateDaySchedule(idx, updated)}
+                            />
+                          ))}
                         </div>
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* Daily Schedule Cards List (Rendered for both Single-Day and Multi-Day) */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between px-1">
+                {/* For Single-Day booking: show UnitScheduleList if unit selected */}
+                {!isMultiDay && stayUnits.length > 0 && (
+                  <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-2xs">
                     <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                      {isMultiDay ? `Daily Schedule Breakdown (${daySchedules.length} Days)` : "Unit Schedule & Time Slot"}
+                      Unit Schedule Slots &amp; Pricing
                     </h4>
-                    {isMultiDay && daySchedules.length > 1 && (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={handleCopyDay1ToAll}
-                          className="h-7 text-xs flex items-center gap-1"
-                        >
-                          <Copy className="h-3 w-3" />
-                          Copy Day 1 to All
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={handleResetToDefaults}
-                          className="h-7 text-xs flex items-center gap-1"
-                        >
-                          <RotateCcw className="h-3 w-3" />
-                          Reset All
-                        </Button>
-                      </div>
-                    )}
+                    <UnitScheduleList
+                      units={stayUnits}
+                      scheduleDate={startDate}
+                      existingSlots={existingSlots}
+                      defaultStartTime={bulkStartTime}
+                      defaultEndTime={bulkEndTime}
+                      dayPassPackages={dayPassPackages}
+                      onChange={handleStayUnitsChange}
+                      title="Scheduled Units"
+                    />
                   </div>
-
-                  {scheduleConflicts.hasConflict && (
-                    <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 flex items-start gap-3 shadow-2xs animate-in fade-in duration-200">
-                      <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
-                      <div className="space-y-1 text-xs">
-                        <div className="font-bold text-destructive">
-                          Schedule Conflict Detected ({scheduleConflicts.conflicts.length})
-                        </div>
-                        <p className="text-muted-foreground">
-                          The requested time slot for {scheduleConflicts.conflicts.map((c) => `${c.unitName} (${c.date} ${c.requestedStart}–${c.requestedEnd})`).join(", ")} overlaps with an existing reservation. Please modify the unit schedule or pick another time slot.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-4">
-                    {daySchedules.map((schedule, idx) => (
-                      <DayScheduleCard
-                        key={schedule.date}
-                        dayIndex={idx}
-                        schedule={schedule}
-                        existingSlots={existingSlots}
-                        dayPassPackages={dayPassPackages}
-                        onChange={(updated) => handleUpdateDaySchedule(idx, updated)}
-                      />
-                    ))}
-                  </div>
-                </div>
+                )}
               </div>
             )}
 
@@ -2775,7 +3323,7 @@ export function CustomerBookingFormDialog({
         <DialogContent
           className={cn(
             "w-[94vw] p-0 overflow-hidden rounded-2xl border border-border shadow-2xl bg-card transition-all flex flex-col",
-            paymentCompleted ? "max-w-2xl max-h-[92vh]" : "max-w-md"
+            paymentCompleted || showCustomerQr ? "max-w-2xl max-h-[92vh]" : "max-w-lg"
           )}
         >
           {/* Header Banner */}
@@ -2859,37 +3407,80 @@ export function CustomerBookingFormDialog({
               </div>
             </div>
 
-            {/* Notice / Guidance Box (Waiting State) */}
-            {!paymentCompleted ? (
+            {/* Notice / Guidance Box (Waiting State when QR is not expanded) */}
+            {!paymentCompleted && !showCustomerQr && (
               <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-muted-foreground flex items-start gap-2.5">
                 <Sparkles className="size-4 text-amber-600 shrink-0 mt-0.5" />
                 <p className="leading-relaxed">
-                  The customer can now pay via the <strong className="text-foreground">Client App</strong> (PromptPay / Card). If paying at the front desk (cash / EDC machine), click <strong className="text-foreground font-semibold">Mark as Paid</strong> below.
+                  The customer can now pay via the <strong className="text-foreground">Client App</strong> (PromptPay / Card). If paying at the front desk (cash / EDC machine), click <strong className="text-foreground font-semibold">Mark as Paid</strong>. To show, print, or email the payment QR, click <strong className="text-purple-600 dark:text-purple-400 font-semibold">Send QR to Customer</strong> below.
                 </p>
               </div>
-            ) : (
+            )}
+
+            {(paymentCompleted || showCustomerQr) && (
               <>
                 {/* 1. Magic Login QR Code Section */}
-                <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/10 via-emerald-500/5 to-transparent p-5 text-center space-y-3">
+                <div
+                  className={cn(
+                    "rounded-2xl border p-5 text-center space-y-3 transition-colors",
+                    paymentCompleted
+                      ? "border-emerald-500/30 bg-gradient-to-b from-emerald-500/10 via-emerald-500/5 to-transparent"
+                      : "border-purple-500/30 bg-gradient-to-b from-purple-500/10 via-purple-500/5 to-transparent"
+                  )}
+                >
                   <div className="flex items-center justify-center gap-2">
-                    <QrCode className="size-5 text-emerald-600 dark:text-emerald-400" />
+                    <QrCode
+                      className={cn(
+                        "size-5",
+                        paymentCompleted
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-purple-600 dark:text-purple-400"
+                      )}
+                    />
                     <h4 className="text-sm font-bold text-foreground">
-                      Customer App Auto-Login QR Code
+                      {paymentCompleted
+                        ? "Customer App Auto-Login QR Code"
+                        : "Customer Payment & Auto-Login QR Code"}
                     </h4>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
-                      No Password / OTP Needed
+                    <span
+                      className={cn(
+                        "text-[10px] font-bold px-2 py-0.5 rounded-full",
+                        paymentCompleted
+                          ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                          : "bg-purple-500/20 text-purple-700 dark:text-purple-300"
+                      )}
+                    >
+                      {paymentCompleted
+                        ? "No Password / OTP Needed"
+                        : "⚡ 60-min Pass • Auto-Login & Pay"}
                     </span>
                   </div>
 
                   <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                    Customer can scan this QR code directly with their phone camera to open the Customer App login page and automatically sign in immediately.
+                    {paymentCompleted
+                      ? "Customer can scan this QR code directly with their phone camera to open the Customer App login page and automatically sign in immediately."
+                      : "Customer can scan this QR code with their phone camera to open this reservation in their Customer Portal and complete payment directly via PromptPay QR or Card."}
                   </p>
 
                   <div className="flex justify-center py-2">
-                    <div className="bg-white p-3.5 rounded-2xl border border-emerald-500/20 shadow-md inline-block">
+                    <div
+                      className={cn(
+                        "bg-white p-3.5 rounded-2xl border shadow-md inline-block",
+                        paymentCompleted
+                          ? "border-emerald-500/20"
+                          : "border-purple-500/20"
+                      )}
+                    >
                       {generatingTicket ? (
                         <div className="size-40 flex flex-col items-center justify-center text-xs text-muted-foreground gap-2">
-                          <Loader2 className="size-6 animate-spin text-emerald-600" />
+                          <Loader2
+                            className={cn(
+                              "size-6 animate-spin",
+                              paymentCompleted
+                                ? "text-emerald-600"
+                                : "text-purple-600"
+                            )}
+                          />
                           <span>Generating pass...</span>
                         </div>
                       ) : (
@@ -2910,8 +3501,18 @@ export function CustomerBookingFormDialog({
                     <span className="text-border">•</span>
                     <button
                       type="button"
-                      onClick={() => handleCopyText(activeMagicLoginUrl, "Magic Login Link")}
-                      className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 inline-flex items-center gap-1 cursor-pointer"
+                      onClick={() =>
+                        handleCopyText(
+                          activeMagicLoginUrl,
+                          paymentCompleted ? "Magic Login Link" : "Payment & Login Link"
+                        )
+                      }
+                      className={cn(
+                        "text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer",
+                        paymentCompleted
+                          ? "text-emerald-600 hover:text-emerald-700"
+                          : "text-purple-600 hover:text-purple-700"
+                      )}
                     >
                       <Copy className="size-3" />
                       Copy Link
@@ -2921,7 +3522,12 @@ export function CustomerBookingFormDialog({
                       href={activeMagicLoginUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 inline-flex items-center gap-1"
+                      className={cn(
+                        "text-[11px] font-semibold inline-flex items-center gap-1",
+                        paymentCompleted
+                          ? "text-emerald-600 hover:text-emerald-700"
+                          : "text-purple-600 hover:text-purple-700"
+                      )}
                     >
                       <ExternalLink className="size-3" />
                       Open in New Tab
@@ -3124,17 +3730,23 @@ export function CustomerBookingFormDialog({
                       )}
                     </Button>
 
-                    {/* Share via LINE Button (Direct 1-Tap Share) */}
+                    {/* Share via LINE Button */}
                     <Button
                       type="button"
                       variant="outline"
+                      disabled={sendingLine}
                       className={cn(
                         "h-10 text-xs font-semibold gap-1.5 border-border hover:bg-muted/80 cursor-pointer text-[#06C755] hover:text-[#05A344] hover:border-[#06C755]/40",
                         credentialsSentLine && "border-[#06C755]/50 bg-[#06C755]/5"
                       )}
                       onClick={handleShareLineDirect}
                     >
-                      {credentialsSentLine ? (
+                      {sendingLine ? (
+                        <>
+                          <Loader2 className="size-4 animate-spin text-[#06C755]" />
+                          Sending...
+                        </>
+                      ) : credentialsSentLine ? (
                         <>
                           <Check className="size-4 text-[#06C755]" />
                           LINE Shared ✓
@@ -3156,45 +3768,68 @@ export function CustomerBookingFormDialog({
           <div className="p-6 pt-0 space-y-2 shrink-0 border-t border-border/60 mt-auto bg-card">
             {!paymentCompleted ? (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="flex flex-col gap-2">
+                  {/* Primary Action: Send/Show QR to Customer */}
                   <Button
                     type="button"
                     size="lg"
                     disabled={markingAsPaid || payingWithPayni}
-                    className="h-11 text-sm font-bold gap-2 bg-[#0284c7] hover:bg-[#0369a1] text-white shadow-xs border-0 cursor-pointer"
-                    onClick={handlePayWithPayni}
-                  >
-                    {payingWithPayni ? (
-                      <>
-                        <Loader2 className="size-4 animate-spin" />
-                        Opening Payni...
-                      </>
-                    ) : (
-                      <>
-                        <CreditCard className="size-4 stroke-[2.5]" />
-                        Pay with Payni
-                      </>
+                    className={cn(
+                      "w-full h-11 text-xs sm:text-sm font-bold gap-2 shadow-xs cursor-pointer transition-all",
+                      showCustomerQr
+                        ? "bg-purple-600 hover:bg-purple-700 text-white border-0"
+                        : "bg-purple-600 hover:bg-purple-700 text-white border-0"
                     )}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="lg"
-                    disabled={markingAsPaid || payingWithPayni}
-                    className="h-11 text-sm font-bold gap-2 bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0 cursor-pointer"
-                    onClick={handleMarkAsPaid}
+                    onClick={() => setShowCustomerQr((prev) => !prev)}
                   >
-                    {markingAsPaid ? (
-                      <>
-                        <Loader2 className="size-4 animate-spin" />
-                        Updating to Paid...
-                      </>
-                    ) : (
-                      <>
-                        <Check className="size-4 stroke-[3]" />
-                        Mark as Paid
-                      </>
-                    )}
+                    <QrCode className="size-4 shrink-0" />
+                    <span className="truncate">
+                      {showCustomerQr ? "Hide QR Code" : "Send QR to Customer"}
+                    </span>
                   </Button>
+
+                  {/* Secondary Actions: 2 columns for Payni Checkout & Front Desk Mark as Paid */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      size="default"
+                      disabled={markingAsPaid || payingWithPayni}
+                      className="h-10 text-xs sm:text-sm font-semibold gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white shadow-xs border-0 cursor-pointer min-w-0"
+                      onClick={handlePayWithPayni}
+                    >
+                      {payingWithPayni ? (
+                        <>
+                          <Loader2 className="size-3.5 animate-spin shrink-0" />
+                          <span className="truncate">Opening...</span>
+                        </>
+                      ) : (
+                        <>
+                          <CreditCard className="size-3.5 stroke-[2.5] shrink-0" />
+                          <span className="truncate">Pay with Payni</span>
+                        </>
+                      )}
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="default"
+                      disabled={markingAsPaid || payingWithPayni}
+                      className="h-10 text-xs sm:text-sm font-semibold gap-1.5 bg-[#D49A42] hover:bg-[#c48d39] text-white shadow-xs border-0 cursor-pointer min-w-0"
+                      onClick={handleMarkAsPaid}
+                    >
+                      {markingAsPaid ? (
+                        <>
+                          <Loader2 className="size-3.5 animate-spin shrink-0" />
+                          <span className="truncate">Updating...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check className="size-3.5 stroke-[3] shrink-0" />
+                          <span className="truncate">Mark as Paid</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
                 <Button
                   type="button"

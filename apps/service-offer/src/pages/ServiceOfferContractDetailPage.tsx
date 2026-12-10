@@ -1037,7 +1037,7 @@ export function ServiceOfferContractDetailPage({
           { label: `Contract #${contractId}` },
         ]}
         title={`Contract #${contractId}`}
-        description="Read-only Lily service contract. Use the Documents, Notes, and Invoices tabs for files, rich-text notes, and tax invoices (you can create more than one)."
+        description="Read-only Lily service contract. Use the Documents, Notes, and Invoices tabs for files, rich-text notes, and invoices (you can create more than one)."
         actions={
           <>
             {contractPdfActions}
@@ -1593,7 +1593,7 @@ export function ServiceOfferContractDetailPage({
                   <Button size="sm" className="shrink-0 gap-1.5" asChild>
                     <Link to={`/billing/tax-invoice/new?${taxParams}`}>
                       <FileText className="size-3.5" aria-hidden />
-                      New tax invoice
+                      New invoice
                     </Link>
                   </Button>
                 ) : null}
@@ -1616,7 +1616,7 @@ export function ServiceOfferContractDetailPage({
                 </p>
               ) : (invoicesQ.data?.length ?? 0) === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No tax invoices yet for this contract&apos;s billing sources. Use New tax invoice when you&apos;re
+                  No invoices yet for this contract&apos;s billing sources. Use New invoice when you&apos;re
                   ready.
                 </p>
               ) : (
