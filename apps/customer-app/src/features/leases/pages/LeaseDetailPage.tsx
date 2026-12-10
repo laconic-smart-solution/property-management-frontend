@@ -1,4 +1,3 @@
-import type { ComponentType, ReactNode } from "react";
 import { appHref } from "@customer-app/shared/lib/app-href";
 import { useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
@@ -38,6 +37,12 @@ import { customerLeaseContractService } from "@customer-app/shared/services/cust
 import type { CustomerSvoServiceOfferDetail } from "@customer-app/shared/services/customer-svo-service-offer.service";
 import { useQuery } from "@tanstack/react-query";
 import { prtyUnitService } from "@property-management/shared/services/prty-unit.service";
+import {
+  ContractBackLink,
+  ContractDetailHeader,
+  DetailRow,
+  SectionTitle,
+} from "../components/contract-detail-ui";
 import { parseLeaseContractRouteId } from "../lib/parse-lease-route-id";
 import { isInactiveCustomerLeaseStatus } from "../lib/customer-lease-visibility";
 import {
@@ -82,7 +87,7 @@ const SERVICE_OFFER_DESCRIPTION_DETAIL_THRESHOLD = 72;
 function catalogOfferStatusClass(status: string): string {
   const u = status.trim().toUpperCase();
   if (u === "ACTIVE") {
-    return "bg-emerald-50 text-emerald-950 ring-emerald-200 dark:bg-emerald-950/35 dark:text-emerald-100 dark:ring-emerald-800/80";
+    return "bg-success-soft text-success ring-success/25";
   }
   if (u === "INACTIVE") {
     return "bg-muted text-muted-foreground ring-border";
@@ -95,39 +100,6 @@ function serviceOfferDescriptionWantsDetail(desc: string): boolean {
   if (!t) return false;
   if (t.length > SERVICE_OFFER_DESCRIPTION_DETAIL_THRESHOLD) return true;
   return /\r?\n/.test(t);
-}
-
-function SectionTitle({
-  icon: Icon,
-  children,
-  description,
-}: {
-  icon: ComponentType<{ className?: string }>;
-  children: ReactNode;
-  description?: ReactNode;
-}) {
-  return (
-    <div className="space-y-1">
-      <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
-        <Icon className="size-4 shrink-0 text-primary" aria-hidden />
-        {children}
-      </h2>
-      {description ? (
-        <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
-      ) : null}
-    </div>
-  );
-}
-
-function DetailRow({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3">
-      <span className="min-w-[8.5rem] text-xs font-medium text-muted-foreground">
-        {label}
-      </span>
-      <div className="min-w-0 flex-1 text-sm text-foreground">{value}</div>
-    </div>
-  );
 }
 
 function ReferenceChips({
@@ -291,19 +263,9 @@ export function LeaseDetailPage() {  const { leaseId } = useParams();
   }
 
   return (
-    <div className="mx-auto max-w-5xl pb-10">
+    <div className="pb-10">
       <div>
-        <Button
-          asChild
-          variant="ghost"
-          size="sm"
-          className="-ml-2 mb-4 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
-        >
-          <Link to={appHref("leases")}>
-            <ArrowLeft className="size-4" />
-            All contracts
-          </Link>
-        </Button>
+        <ContractBackLink />
 
         {loading ? (
           <div className="space-y-3 animate-pulse rounded-2xl border border-border bg-card p-8">
@@ -315,41 +277,14 @@ export function LeaseDetailPage() {  const { leaseId } = useParams();
           <p className="text-sm text-destructive">{error}</p>
         ) : contract ? (
           <div className="space-y-5">
-            <header className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
-              <div
-                className="pointer-events-none absolute inset-0 bg-linear-to-br from-primary/[0.06] via-transparent to-transparent dark:from-primary/[0.09]"
-                aria-hidden
-              />
-              <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 space-y-3">
-                  <p className="flex flex-wrap items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    <span>Your agreement</span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-muted/80 px-2 py-0.5 font-normal normal-case tracking-normal text-muted-foreground ring-1 ring-border">
-                      <Eye className="size-3" aria-hidden />
-                      View only
-                    </span>
-                  </p>
-                  <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                    {leaseListTitle(contract, listLabelOptions)}
-                  </h1>
-                  <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                    {leaseListSubtitle(contract, form, listLabelOptions)}
-                  </p>
-                  <ReferenceChips
-                    serviceLabel={Object.values(serviceNameById)[0] ?? null}
-                    locationLabel={
-                      linkedUnitQ.data?.floorDisplayName?.trim() ??
-                      linkedUnitQ.data?.name?.trim() ??
-                      null
-                    }
-                  />
-                </div>
-                <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
-                  <span
-                    className={`self-start rounded-full px-3 py-1 text-xs font-semibold sm:self-end ${leaseContractStatusBadgeClass(contract.status)}`}
-                  >
-                    {leaseContractStatusLabel(contract.status)}
-                  </span>
+            <ContractDetailHeader
+              eyebrow="Your agreement"
+              title={leaseListTitle(contract, listLabelOptions)}
+              subtitle={leaseListSubtitle(contract, form, listLabelOptions)}
+              statusLabel={leaseContractStatusLabel(contract.status)}
+              statusClassName={leaseContractStatusBadgeClass(contract.status)}
+              actions={
+                <>
                   {contract.organizationId != null ? (
                     <Button asChild variant="outline" size="sm" className="gap-2 shadow-sm">
                       <Link to={appHref(`messages?org=${contract.organizationId}`)}>Chat</Link>
@@ -368,9 +303,18 @@ export function LeaseDetailPage() {  const { leaseId } = useParams();
                       {pdfLoading ? "Preparing…" : "Download PDF"}
                     </Button>
                   ) : null}
-                </div>
-              </div>
-            </header>
+                </>
+              }
+            >
+              <ReferenceChips
+                serviceLabel={Object.values(serviceNameById)[0] ?? null}
+                locationLabel={
+                  linkedUnitQ.data?.floorDisplayName?.trim() ??
+                  linkedUnitQ.data?.name?.trim() ??
+                  null
+                }
+              />
+            </ContractDetailHeader>
 
             {bundledOfferIds.length > 0 ? (
               <section className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-7">

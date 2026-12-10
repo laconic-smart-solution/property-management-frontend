@@ -148,15 +148,15 @@ export function MagicLoginPage() {
   }, [ticket, organizationCode, login, navigate]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-xl shadow-slate-200/50 text-center">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 shadow-xl shadow-black/5 text-center">
         {status === "PROCESSING" && (
           <div className="py-6">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-accent text-primary">
               <Loader2 className="h-8 w-8 animate-spin" />
             </div>
-            <h2 className="text-xl font-bold text-slate-800">Logging you in...</h2>
-            <p className="mt-2 text-sm text-slate-500">
+            <h2 className="text-xl font-bold text-foreground">Logging you in...</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
               Verifying your one-time magic QR pass. Please wait a moment.
             </p>
           </div>
@@ -164,16 +164,16 @@ export function MagicLoginPage() {
 
         {status === "SUCCESS" && (
           <div className="py-6">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 animate-in zoom-in-75 duration-300">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-accent text-primary animate-in zoom-in-75 duration-300">
               <CheckCircle2 className="h-9 w-9" />
             </div>
-            <h2 className="text-xl font-bold text-slate-800">Welcome, {customerName}!</h2>
-            <p className="mt-2 text-sm text-slate-500">
+            <h2 className="text-xl font-bold text-foreground">Welcome, {customerName}!</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
               Authentication verified successfully. Redirecting you to your portal...
             </p>
             <div className="mt-6 flex justify-center">
-              <div className="h-1.5 w-32 overflow-hidden rounded-full bg-emerald-100">
-                <div className="h-full w-full animate-pulse bg-emerald-600" />
+              <div className="h-1.5 w-32 overflow-hidden rounded-full bg-accent">
+                <div className="h-full w-full animate-pulse bg-primary" />
               </div>
             </div>
           </div>
@@ -181,17 +181,17 @@ export function MagicLoginPage() {
 
         {status === "ERROR" && (
           <div className="py-4">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-red-600">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10 text-destructive">
               <AlertCircle className="h-8 w-8" />
             </div>
-            <h2 className="text-xl font-bold text-slate-800">Unable to Auto-Login</h2>
-            <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+            <h2 className="text-xl font-bold text-foreground">Unable to Auto-Login</h2>
+            <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
               {errorMessage}
             </p>
-            <div className="mt-6 pt-4 border-t border-slate-100 flex flex-col gap-2">
+            <div className="mt-6 pt-4 border-t border-border flex flex-col gap-2">
               <Button
                 variant="default"
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
                 onClick={() => {
                   const loginPath = organizationCode ? `/${organizationCode}/login` : "/login";
                   navigate(loginPath);

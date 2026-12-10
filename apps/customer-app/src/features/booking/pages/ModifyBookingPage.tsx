@@ -256,7 +256,7 @@ export function ModifyBookingPage() {
     return (
       <div className="space-y-4 pb-8">
         <Skeleton className="h-4 w-48" />
-        <Skeleton className="h-96 w-full max-w-3xl rounded-2xl" />
+        <Skeleton className="h-96 w-full max-w-5xl rounded-2xl" />
       </div>
     );
   }
@@ -264,7 +264,7 @@ export function ModifyBookingPage() {
   const disabledControls = !canModify || updateMutation.isPending;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 pb-8">
+    <div className="mx-auto max-w-5xl space-y-5 pb-8">
       <Button
         asChild
         variant="ghost"
@@ -308,8 +308,9 @@ export function ModifyBookingPage() {
         </p>
       ) : null}
 
-      <section className="overflow-hidden rounded-2xl border border-[#E7AE59]/30 bg-card shadow-sm">
-        <div className="h-1 w-full bg-[#E7AE59]" />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <div className="h-1 w-full bg-primary" />
 
         <div className="px-5 pt-4 pb-2">
           <h2 className="text-base font-semibold text-foreground">
@@ -386,7 +387,7 @@ export function ModifyBookingPage() {
                   }}
                   className={cn(
                     "h-11 w-full min-w-0 rounded-lg border border-border bg-background py-2 pl-9 pr-2 text-sm font-medium tabular-nums text-foreground shadow-sm outline-none transition-[border-color,box-shadow]",
-                    "focus-visible:border-[#C5A373] focus-visible:ring-2 focus-visible:ring-[#C5A373]/25",
+                    "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25",
                     "disabled:cursor-not-allowed disabled:opacity-50",
                   )}
                   aria-label="Start time"
@@ -430,7 +431,7 @@ export function ModifyBookingPage() {
                   }}
                   className={cn(
                     "h-11 w-full min-w-0 rounded-lg border border-border bg-background py-2 pl-9 pr-2 text-sm font-medium tabular-nums text-foreground shadow-sm outline-none transition-[border-color,box-shadow]",
-                    "focus-visible:border-[#C5A373] focus-visible:ring-2 focus-visible:ring-[#C5A373]/25",
+                    "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25",
                     "disabled:cursor-not-allowed disabled:opacity-50",
                   )}
                   aria-label="End time"
@@ -460,67 +461,77 @@ export function ModifyBookingPage() {
           </div>
         </div>
 
-        <div className="border-t border-border/60 bg-muted/20 px-5 py-4">
-          <div className="space-y-2 text-sm">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Calendar className="size-3.5" />
-                Date
-              </span>
-              <span className="font-medium text-foreground">
-                {selectedDate
-                  ? new Date(selectedDate + "T12:00:00").toLocaleDateString(
-                      "en-GB",
-                      {
-                        weekday: "short",
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      },
-                    )
-                  : "—"}
-              </span>
+      </section>
+
+      <aside className="overflow-hidden rounded-2xl border border-brass/35 bg-card shadow-md lg:sticky lg:top-24">
+        <div className="h-1 w-full bg-linear-to-r from-brass/70 via-brass to-brass/70" />
+        <div className="space-y-4 px-5 py-4">
+          <h2 className="text-base font-semibold text-foreground">Your change</h2>
+
+          <div className="space-y-3 text-sm">
+            <div className="rounded-xl bg-muted/50 px-3 py-2.5">
+              <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                Current
+              </p>
+              <p className="mt-1 font-medium text-muted-foreground">
+                {formatBookingDateLabel(b.booking_date)}
+              </p>
+              <p className="text-muted-foreground">{formatSlotsRange(b.slots)}</p>
             </div>
 
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Clock className="size-3.5" />
-                Time
-              </span>
-              <span className="text-right font-medium text-foreground">
+            <div className="rounded-xl border border-primary/25 bg-primary/5 px-3 py-2.5">
+              <p className="text-[11px] font-semibold tracking-wider text-primary uppercase">
+                New
+              </p>
+              <p className="mt-1 flex items-center gap-1.5 font-semibold text-foreground">
+                <Calendar className="size-3.5 shrink-0 text-muted-foreground" />
+                {selectedDate
+                  ? new Date(selectedDate + "T12:00:00").toLocaleDateString("en-GB", {
+                      weekday: "short",
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : "—"}
+              </p>
+              <p className="mt-0.5 flex items-center gap-1.5 font-semibold text-foreground">
+                <Clock className="size-3.5 shrink-0 text-muted-foreground" />
                 {selectedDuration > 0
                   ? `${toAmPm(startMinutes)} – ${toAmPm(endMinutes)} (${formatDuration(selectedDuration)})`
                   : "Select time"}
-              </span>
+              </p>
             </div>
           </div>
 
           {localError ? (
-            <p className="mt-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <p className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
               {localError}
             </p>
           ) : null}
 
-          <Button
-            className="mt-4 h-12 w-full bg-[#E7AE59] text-base font-semibold text-white hover:bg-[#D49A42]"
-            type="button"
-            onClick={() => void handleSave()}
-            disabled={
-              disabledControls ||
-              !!bookingDateErrors.bookingDate ||
-              !hasValidWindow ||
-              !slotSelectable ||
-              selectedDuration <= 0 ||
-              durationTooShort
-            }
-          >
-            {updateMutation.isPending ? "Saving…" : "Save changes"}
-          </Button>
-          <Button asChild variant="outline" className="mt-2 w-full">
-            <Link to={appHref(`bookings/${b.id}`)}>Cancel</Link>
-          </Button>
+          <div className="space-y-2">
+            <Button
+              className="h-11 w-full text-base font-semibold"
+              type="button"
+              onClick={() => void handleSave()}
+              disabled={
+                disabledControls ||
+                !!bookingDateErrors.bookingDate ||
+                !hasValidWindow ||
+                !slotSelectable ||
+                selectedDuration <= 0 ||
+                durationTooShort
+              }
+            >
+              {updateMutation.isPending ? "Saving…" : "Save changes"}
+            </Button>
+            <Button asChild variant="outline" className="w-full">
+              <Link to={appHref(`bookings/${b.id}`)}>Cancel</Link>
+            </Button>
+          </div>
         </div>
-      </section>
+      </aside>
+      </div>
     </div>
   );
 }

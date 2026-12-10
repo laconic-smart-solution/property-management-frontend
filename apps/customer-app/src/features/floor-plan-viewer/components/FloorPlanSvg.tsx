@@ -118,7 +118,7 @@ const UnitCluster = memo(function UnitCluster({
         const y = b.pos_y * ppm;
         const w = b.width_m * ppm;
         const h = b.length_m * ppm;
-        const stroke = isSelected ? "#E7AE59" : typeColors.stroke;
+        const stroke = isSelected ? "#134E4A" : typeColors.stroke;
         const sw = isSelected ? 2.5 : 1;
         return (
           <g key={b.block_id}>

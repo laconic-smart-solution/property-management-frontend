@@ -9,8 +9,6 @@ import {
   Copy,
   Hash,
   MapPin,
-  Minus,
-  Plus,
   ShieldCheck,
   Timer,
 } from "lucide-react";
@@ -19,6 +17,11 @@ import {
   Calendar,
   Input,
   Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Stepper,
   StepperContent,
   StepperItem,
@@ -57,6 +60,11 @@ import {
   validateGuestBookableIsoDate,
 } from "@customer-app/features/booking/lib/customer-guest-booking-date";
 import { getDatesInRange } from "@customer-app/features/booking/lib/multi-booking";
+import {
+  clearSpaceBookingDraft,
+  readSpaceBookingDraft,
+  saveSpaceBookingDraft,
+} from "@customer-app/features/explore/lib/space-booking-draft";
 
 type SpaceBookStepperPanelProps = {
   unit: ExploreSpace;
@@ -115,6 +123,28 @@ export function SpaceBookStepperPanel({
   );
   const hasValidWindow =
     availableToMinutes - availableFromMinutes >= minDurationMinutes;
+  const startOptions = useMemo(() => {
+    const out: number[] = [];
+    for (
+      let m = availableFromMinutes;
+      m <= availableToMinutes - minDurationMinutes;
+      m += minDurationMinutes
+    ) {
+      out.push(m);
+    }
+    return out;
+  }, [availableFromMinutes, availableToMinutes, minDurationMinutes]);
+  const endOptions = useMemo(() => {
+    const out: number[] = [];
+    for (
+      let m = startMinutes + minDurationMinutes;
+      m <= availableToMinutes;
+      m += minDurationMinutes
+    ) {
+      out.push(m);
+    }
+    return out;
+  }, [startMinutes, availableToMinutes, minDurationMinutes]);
   const selectedDuration =
     endMinutes > startMinutes ? endMinutes - startMinutes : 0;
   const durationTooShort =
@@ -165,7 +195,32 @@ export function SpaceBookStepperPanel({
     setEndMinutes(
       Math.min(availableToMinutes, availableFromMinutes + minDurationMinutes),
     );
+
+    // Returning from sign-in: restore the guest's selection and jump to the review step.
+    if (signedIn) {
+      const draft = readSpaceBookingDraft(unit.id);
+      if (draft) {
+        clearSpaceBookingDraft(unit.id);
+        const duration = draft.endMinutes - draft.startMinutes;
+        const draftValid =
+          validateGuestBookableIsoDate(draft.startDate) === true &&
+          validateGuestBookableIsoDate(draft.endDate) === true &&
+          draft.endDate >= draft.startDate &&
+          draft.startMinutes >= availableFromMinutes &&
+          draft.endMinutes <= availableToMinutes &&
+          duration >= minDurationMinutes &&
+          duration % minDurationMinutes === 0;
+        if (draftValid) {
+          setStartDate(draft.startDate);
+          setEndDate(draft.endDate);
+          setStartMinutes(draft.startMinutes);
+          setEndMinutes(draft.endMinutes);
+          setStep(2);
+        }
+      }
+    }
   }, [
+    signedIn,
     unit.id,
     availableFromMinutes,
     availableToMinutes,
@@ -186,8 +241,15 @@ export function SpaceBookStepperPanel({
     selectedDuration,
   ]);
 
+  function rememberDraftForSignIn() {
+    if (scheduleValid) {
+      saveSpaceBookingDraft(unit.id, { startDate, endDate, startMinutes, endMinutes });
+    }
+  }
+
   function goNext() {
     if (!signedIn) {
+      rememberDraftForSignIn();
       onRequireSignIn();
       return;
     }
@@ -207,6 +269,7 @@ export function SpaceBookStepperPanel({
 
   async function handleConfirm() {
     if (!signedIn) {
+      rememberDraftForSignIn();
       onRequireSignIn();
       return;
     }
@@ -265,8 +328,8 @@ export function SpaceBookStepperPanel({
   const formDisabled = !slotSelectable || pending;
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-2xl border border-[#E7AE59]/35 bg-card shadow-md">
-      <div className="h-1 w-full bg-linear-to-r from-[#efb968] via-[#e7ae59] to-[#d9a04a]" />
+    <section className="flex flex-col overflow-hidden rounded-2xl border border-brass/35 bg-card shadow-md">
+      <div className="h-1 w-full bg-linear-to-r from-brass/70 via-brass to-brass/70" />
       <div className="border-b border-border px-4 py-4 sm:px-5">
         <h2 className="text-base font-semibold text-foreground">Book this space</h2>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -366,7 +429,7 @@ export function SpaceBookStepperPanel({
                         className={cn(
                           "rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors",
                           selectedDates.length === n
-                            ? "border-[#E7AE59] bg-[#E7AE59]/15 font-semibold text-[#8B6520] dark:text-[#E7AE59]"
+                            ? "border-brass bg-brass/15 font-semibold text-brass-ink"
                             : "border-border text-muted-foreground hover:bg-muted",
                         )}
                       >
@@ -417,12 +480,12 @@ export function SpaceBookStepperPanel({
                   {toAmPm(availableToMinutes)}
                 </p>
 
-                <div className="rounded-xl border border-border bg-white p-2 dark:bg-card">
+                <div className="rounded-xl border border-border bg-card p-2">
                   <Calendar
                     mode="range"
-                    className="w-full bg-white p-0 [--cell-size:1.7rem] dark:bg-card"
+                    className="w-full bg-card p-0 [--cell-size:1.7rem]"
                     classNames={{
-                      root: "w-full bg-white dark:bg-card",
+                      root: "w-full bg-card",
                       months: "relative flex w-full flex-col",
                       month: "flex w-full flex-col gap-2",
                       week: "mt-1 flex w-full",
@@ -448,9 +511,9 @@ export function SpaceBookStepperPanel({
                   />
 
                   {/* Range preview pill */}
-                  <div className="mt-2 flex items-center justify-between rounded-lg bg-[#FDF6EB] px-2.5 py-1.5 text-xs font-medium text-[#8B6520] dark:bg-[#E7AE59]/10 dark:text-[#E7AE59]">
+                  <div className="mt-2 flex items-center justify-between rounded-lg bg-brass-soft px-2.5 py-1.5 text-xs font-medium text-brass-ink">
                     <span>
-                      🗓️ {daysCount === 1 ? "1 Day Selected" : `${daysCount} Days Selected`}
+                      {daysCount === 1 ? "1 Day Selected" : `${daysCount} Days Selected`}
                     </span>
                     <span className="font-mono text-[11px]">
                       {daysCount === 1 ? startDate : `${startDate} → ${endDate}`}
@@ -462,7 +525,7 @@ export function SpaceBookStepperPanel({
                   ) : null}
                 </div>
 
-                <div className="flex flex-col gap-3 rounded-xl border border-border bg-white p-3 dark:bg-card">
+                <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
                   <div>
                     <Label className="text-xs font-medium text-muted-foreground">
                       Operating Hours / Daily Schedule
@@ -536,14 +599,12 @@ export function SpaceBookStepperPanel({
 
                   {hasValidWindow ? (
                     <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
-                      <TimeStepperField
+                      <TimeSelectField
                         label="Start"
-                        valueLabel={toAmPm(startMinutes)}
-                        onDecrement={() => {
-                          const next = Math.max(
-                            availableFromMinutes,
-                            startMinutes - minDurationMinutes,
-                          );
+                        value={startMinutes}
+                        options={startOptions}
+                        disabled={formDisabled}
+                        onChange={(next) => {
                           setStartMinutes(next);
                           if (endMinutes < next + minDurationMinutes) {
                             setEndMinutes(
@@ -552,54 +613,19 @@ export function SpaceBookStepperPanel({
                           }
                           setStepError(null);
                         }}
-                        onIncrement={() => {
-                          const maxStart = availableToMinutes - minDurationMinutes;
-                          const next = Math.min(maxStart, startMinutes + minDurationMinutes);
-                          setStartMinutes(next);
-                          if (endMinutes < next + minDurationMinutes) {
-                            setEndMinutes(
-                              Math.min(next + minDurationMinutes, availableToMinutes),
-                            );
-                          }
-                          setStepError(null);
-                        }}
-                        decrementDisabled={
-                          formDisabled || startMinutes <= availableFromMinutes
-                        }
-                        incrementDisabled={
-                          formDisabled ||
-                          startMinutes >= availableToMinutes - minDurationMinutes
-                        }
                       />
-                      <span className="mb-3 text-sm text-muted-foreground" aria-hidden>
+                      <span className="mb-2.5 text-sm text-muted-foreground" aria-hidden>
                         →
                       </span>
-                      <TimeStepperField
+                      <TimeSelectField
                         label="End"
-                        valueLabel={toAmPm(endMinutes)}
-                        onDecrement={() => {
-                          const next = Math.max(
-                            startMinutes + minDurationMinutes,
-                            endMinutes - minDurationMinutes,
-                          );
+                        value={endMinutes}
+                        options={endOptions}
+                        disabled={formDisabled}
+                        onChange={(next) => {
                           setEndMinutes(next);
                           setStepError(null);
                         }}
-                        onIncrement={() => {
-                          const next = Math.min(
-                            availableToMinutes,
-                            endMinutes + minDurationMinutes,
-                          );
-                          setEndMinutes(next);
-                          setStepError(null);
-                        }}
-                        decrementDisabled={
-                          formDisabled ||
-                          endMinutes <= startMinutes + minDurationMinutes
-                        }
-                        incrementDisabled={
-                          formDisabled || endMinutes >= availableToMinutes
-                        }
                       />
                     </div>
                   ) : (
@@ -771,7 +797,7 @@ export function SpaceBookStepperPanel({
           {step === 1 ? (
             <Button
               type="button"
-              className="h-11 w-full gap-1.5 bg-[#e7ae59] text-base font-semibold text-white hover:bg-[#D49A42]"
+              className="h-11 w-full gap-1.5 bg-primary text-base font-semibold text-primary-foreground hover:bg-primary/90"
               onClick={goNext}
               disabled={!hasValidWindow || !slotSelectable}
             >
@@ -808,7 +834,7 @@ export function SpaceBookStepperPanel({
             </div>
           ) : (
             <div className="flex flex-col gap-2">
-              <Button asChild className="h-11 w-full bg-[#E7AE59] text-white hover:bg-[#D49A42]">
+              <Button asChild className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90">
                 <Link to={appHref("bookings")}>View my bookings</Link>
               </Button>
               <Button
@@ -831,47 +857,38 @@ export function SpaceBookStepperPanel({
   );
 }
 
-function TimeStepperField({
+function TimeSelectField({
   label,
-  valueLabel,
-  onDecrement,
-  onIncrement,
-  decrementDisabled,
-  incrementDisabled,
+  value,
+  options,
+  disabled,
+  onChange,
 }: {
   label: string;
-  valueLabel: string;
-  onDecrement: () => void;
-  onIncrement: () => void;
-  decrementDisabled: boolean;
-  incrementDisabled: boolean;
+  value: number;
+  options: number[];
+  disabled: boolean;
+  onChange: (minutes: number) => void;
 }) {
   return (
     <div className="min-w-0">
       <p className="mb-1 text-[11px] font-medium text-muted-foreground">{label}</p>
-      <div className="flex items-center gap-0.5 rounded-lg border border-border bg-white px-0.5 py-1 dark:bg-background">
-        <button
-          type="button"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-30"
-          onClick={onDecrement}
-          disabled={decrementDisabled}
-          aria-label={`Earlier ${label.toLowerCase()}`}
-        >
-          <Minus className="size-3.5" />
-        </button>
-        <span className="min-w-0 flex-1 text-center text-xs font-semibold tabular-nums text-foreground sm:text-sm">
-          {valueLabel}
-        </span>
-        <button
-          type="button"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-30"
-          onClick={onIncrement}
-          disabled={incrementDisabled}
-          aria-label={`Later ${label.toLowerCase()}`}
-        >
-          <Plus className="size-3.5" />
-        </button>
-      </div>
+      <Select
+        value={String(value)}
+        onValueChange={(v) => onChange(Number(v))}
+        disabled={disabled}
+      >
+        <SelectTrigger className="h-9 w-full rounded-lg text-xs font-semibold tabular-nums" aria-label={`${label} time`}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="max-h-64">
+          {options.map((m) => (
+            <SelectItem key={m} value={String(m)} className="tabular-nums">
+              {toAmPm(m)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
@@ -918,13 +935,13 @@ function BookingSubmittedPanel({
           "flex size-12 items-center justify-center rounded-full",
           needsActionOrPayment
             ? "bg-orange-100 dark:bg-orange-950/50"
-            : "bg-[#FDF6EB] dark:bg-[#E7AE59]/20",
+            : "bg-brass-soft",
         )}
       >
         <div
           className={cn(
             "flex size-8 items-center justify-center rounded-full",
-            needsActionOrPayment ? "bg-orange-500" : "bg-[#E7AE59]",
+            needsActionOrPayment ? "bg-orange-500" : "bg-primary",
           )}
         >
           {awaitingManagerApproval ? (
@@ -944,7 +961,7 @@ function BookingSubmittedPanel({
         <Hash className="size-3" />
         <span className="truncate font-mono text-foreground">{ref}</span>
         {copied ? (
-          <span className="flex items-center gap-1 text-[#B07D2E]">
+          <span className="flex items-center gap-1 text-brass-ink">
             <Check className="size-3" />
             Copied
           </span>
@@ -960,7 +977,7 @@ function BookingSubmittedPanel({
         <div
           className={cn(
             "h-1 w-full",
-            needsActionOrPayment ? "bg-orange-400" : "bg-[#E7AE59]",
+            needsActionOrPayment ? "bg-orange-400" : "bg-primary",
           )}
         />
         <div className="space-y-3 p-3">
@@ -1072,8 +1089,8 @@ function MultiBookingSubmittedPanel({
 
   return (
     <div className="flex flex-col items-center text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-[#FDF6EB] dark:bg-[#E7AE59]/20">
-        <div className="flex size-8 items-center justify-center rounded-full bg-[#E7AE59]">
+      <div className="flex size-12 items-center justify-center rounded-full bg-brass-soft">
+        <div className="flex size-8 items-center justify-center rounded-full bg-primary">
           <Check className="size-4 text-white" strokeWidth={3} />
         </div>
       </div>
@@ -1094,7 +1111,7 @@ function MultiBookingSubmittedPanel({
         <Hash className="size-3" />
         <span>Copy {bookings.length} booking references</span>
         {copiedAll ? (
-          <span className="flex items-center gap-1 text-[#B07D2E]">
+          <span className="flex items-center gap-1 text-brass-ink">
             <Check className="size-3" />
             Copied
           </span>
@@ -1104,7 +1121,7 @@ function MultiBookingSubmittedPanel({
       </button>
 
       <div className="mt-4 w-full overflow-hidden rounded-2xl border border-border bg-card text-left">
-        <div className="h-1 w-full bg-[#E7AE59]" />
+        <div className="h-1 w-full bg-primary" />
         <div className="space-y-3 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">

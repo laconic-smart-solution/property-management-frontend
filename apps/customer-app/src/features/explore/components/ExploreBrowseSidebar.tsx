@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Checkbox, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@repo/ui";
+import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@repo/ui";
 import type { PrtyBuildingDto, PrtyProjectDto, PrtyUnitTypeDto } from "@property-management/shared/types/prty-api.types";
 import type { CustomerExploreListingMode } from "@customer-app/features/explore/lib/customer-explore-unit-filter";
 import {
@@ -74,20 +74,25 @@ function FilterRow({
   return (
     <button
       type="button"
+      role="radio"
+      aria-checked={active}
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-[13px] transition-colors",
+        "flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left text-[13px] transition-colors",
         active
           ? "font-medium text-foreground"
           : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
       )}
     >
-      <Checkbox
-        checked={active}
-        className="pointer-events-none size-3.5"
-        tabIndex={-1}
+      <span
         aria-hidden
-      />
+        className={cn(
+          "flex size-3.5 shrink-0 items-center justify-center rounded-full border transition-colors",
+          active ? "border-primary" : "border-muted-foreground/50",
+        )}
+      >
+        {active ? <span className="size-1.5 rounded-full bg-primary" /> : null}
+      </span>
       {children}
     </button>
   );
@@ -168,6 +173,12 @@ export function ExploreBrowseSidebar({
 
       <FilterGroup title="Listing">
         <FilterRow
+          active={listingMode === "any"}
+          onClick={() => onListingModeChange("any")}
+        >
+          Any listing
+        </FilterRow>
+        <FilterRow
           active={listingMode === "book"}
           onClick={() => onListingModeChange("book")}
         >
@@ -198,7 +209,9 @@ export function ExploreBrowseSidebar({
           </FilterRow>
         ))}
         <p className="px-1 pt-1 text-[11px] text-muted-foreground">
-          Amounts in THB {unitHint}
+          {listingMode === "any"
+            ? "Choose Book or Rent to filter by price."
+            : `Amounts in THB ${unitHint}`}
         </p>
       </FilterGroup>
 

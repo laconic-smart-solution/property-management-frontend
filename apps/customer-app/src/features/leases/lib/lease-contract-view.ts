@@ -381,14 +381,14 @@ export function leaseContractStatusBadgeClass(status?: LeaseContractStatusDto): 
     return "bg-muted/80 text-muted-foreground ring-1 ring-border";
   switch (status) {
     case "ACTIVE":
-      return "bg-teal-50 text-teal-950 ring-1 ring-teal-200";
+      return "bg-success-soft text-success ring-1 ring-success/25";
     case "PENDING_SIGNATURE":
-      return "bg-amber-50 text-amber-950 ring-1 ring-amber-200";
+      return "bg-warning-soft text-warning ring-1 ring-warning/25";
     case "DRAFT":
       return "bg-muted text-muted-foreground ring-1 ring-border";
     case "EXPIRED":
     case "TERMINATED":
-      return "bg-red-50 text-red-950 ring-1 ring-red-200";
+      return "bg-destructive/10 text-destructive ring-1 ring-destructive/20";
     default:
       return "bg-muted text-muted-foreground";
   }

@@ -7,6 +7,11 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { NotificationCategoryIcon } from "@customer-app/features/notifications/components/NotificationCategoryIcon";
+import {
+  notificationCategory,
+  notificationCategoryLabel,
+} from "@customer-app/features/notifications/lib/notification-category";
 import { cn } from "@customer-app/lib/cn";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
@@ -33,6 +38,7 @@ export function NotificationsPage() {
   const authServerUserId = resolveAuthServerUserId(session);
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState<CustomerAnnouncement | null>(null);
+  const [onlyUnread, setOnlyUnread] = useState(false);
   const tab =
     searchParams.get("tab") === "announcements" ? "announcements" : "activity";
   const activityRows = useCustomerNotificationStore((s) => s.notifications);
@@ -71,6 +77,7 @@ export function NotificationsPage() {
     };
   }, [tab, authServerUserId, replaceFromApi, setError]);
 
+  const visibleRows = onlyUnread ? activityRows.filter(isUnreadNotification) : activityRows;
   const showActivityLoading = isHydrating || isActivityTabSyncing;
   const showAnnouncementsLoading =
     tab === "announcements" &&
@@ -157,45 +164,73 @@ export function NotificationsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => setSearchParams({ tab: "activity" })}
-          className={cn(
-            "rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all",
-            tab === "activity"
-              ? "bg-primary text-primary-foreground"
-              : "bg-muted text-muted-foreground hover:bg-muted/80",
-          )}
-        >
-          Activity
-        </button>
-        <button
-          type="button"
-          onClick={() => setSearchParams({ tab: "announcements" })}
-          className={cn(
-            "rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all",
-            tab === "announcements"
-              ? "bg-primary text-primary-foreground"
-              : "bg-muted text-muted-foreground hover:bg-muted/80",
-          )}
-        >
-          Announcements
-        </button>
-      </div>
-      {tab === "activity" ? (
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Notification type">
+        {(
+          [
+            { key: "activity", label: "Activity", badge: unreadCount },
+            { key: "announcements", label: "Announcements", badge: 0 },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setSearchParams({ tab: t.key })}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+              tab === t.key
+                ? "bg-primary text-primary-foreground"
+                : "border border-border bg-card text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+            {t.badge > 0 ? (
+              <span
+                className={cn(
+                  "rounded-full px-1.5 text-[11px] font-semibold tabular-nums",
+                  tab === t.key ? "bg-primary-foreground/20" : "bg-primary/10 text-primary",
+                )}
+              >
+                {t.badge}
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </div>      {tab === "activity" ? (
         <>
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex gap-1 rounded-full border border-border bg-card p-1">
+              {(
+                [
+                  { value: false, label: "All" },
+                  { value: true, label: "Unread" },
+                ] as const
+              ).map((o) => (
+                <button
+                  key={o.label}
+                  type="button"
+                  onClick={() => setOnlyUnread(o.value)}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                    onlyUnread === o.value
+                      ? "bg-muted text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
-              className="text-sm font-medium text-muted-foreground"
+              className="text-sm font-medium text-primary hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline"
               onClick={onMarkAllRead}
               disabled={unreadCount <= 0}
             >
               {unreadCount > 0 ? `Mark all as read (${unreadCount})` : "You're all caught up"}
             </button>
-          </div>
-          {showActivityLoading ? (
+          </div>          {showActivityLoading ? (
             <ul className="space-y-2">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <li
@@ -210,14 +245,14 @@ export function NotificationsPage() {
             <p className="text-sm text-destructive">
               {syncError}
             </p>
-          ) : activityRows.length === 0 ? (
+          ) : visibleRows.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
               <div className="flex size-14 items-center justify-center rounded-2xl bg-muted">
                 <Megaphone className="size-6 text-muted-foreground" />
               </div>
               <div>
                 <p className="text-sm font-medium text-foreground">
-                  No activity notifications
+                  {onlyUnread ? "No unread notifications" : "No activity notifications"}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   You're all caught up. Check back later for updates.
@@ -226,51 +261,52 @@ export function NotificationsPage() {
             </div>
           ) : (
             <ul className="space-y-2">
-              {activityRows.map((n) => {
+              {visibleRows.map((n) => {
                 const isUnread = isUnreadNotification(n);
+                const category = notificationCategory(n);
                 return (
-                  <li
-                    key={n.id}
-                    className="rounded-2xl border border-border bg-card p-4 shadow-sm"
-                  >
-                    <div className="flex gap-2">
-                      {isUnread ? (
-                        <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
-                      ) : (
-                        <span className="w-2" />
+                  <li key={n.id}>
+                    <Link
+                      to={appHref(toNotificationTargetPath(n))}
+                      onClick={() => onMarkOneRead(n.id, isUnread)}
+                      className={cn(
+                        "flex gap-3 rounded-2xl border p-4 shadow-sm transition-colors hover:border-primary/30",
+                        isUnread ? "border-primary/25 bg-primary/[0.04]" : "border-border bg-card",
                       )}
+                    >
+                      <NotificationCategoryIcon category={category} />
                       <div className="min-w-0 flex-1">
-                        <p
-                          className={
-                            isUnread
-                              ? "font-semibold text-foreground"
-                              : "font-medium text-muted-foreground"
-                          }
-                        >
-                          {n.title?.trim() || "Notification"}
-                        </p>
+                        <div className="flex items-start justify-between gap-2">
+                          <p
+                            className={cn(
+                              "text-sm text-foreground",
+                              isUnread ? "font-semibold" : "font-medium text-foreground/80",
+                            )}
+                          >
+                            {n.title?.trim() || "Notification"}
+                          </p>
+                          {isUnread ? (
+                            <span
+                              className="mt-1.5 size-2 shrink-0 rounded-full bg-primary"
+                              aria-label="Unread"
+                            />
+                          ) : null}
+                        </div>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {n.body?.trim() || "Open for details."}
                         </p>
                         <p className="mt-2 text-xs text-muted-foreground">
+                          {notificationCategoryLabel(category)} ·{" "}
                           {relativeTimeFromDateTime(n.createdAt)}
                         </p>
-                        <Link
-                          to={appHref(toNotificationTargetPath(n))}
-                          className="mt-2 inline-block text-sm font-medium text-primary hover:underline"
-                          onClick={() => onMarkOneRead(n.id, isUnread)}
-                        >
-                          View details →
-                        </Link>
                       </div>
-                    </div>
+                    </Link>
                   </li>
                 );
               })}
             </ul>
           )}
-        </>
-      ) : (
+        </>      ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
             {[
@@ -349,7 +385,7 @@ export function NotificationsPage() {
                       className={cn(
                         "group w-full cursor-pointer overflow-hidden rounded-xl border bg-card p-5 text-left transition-all hover:border-border hover:shadow-sm",
                         a.priority === "URGENT" && "border-destructive/30",
-                        a.priority === "IMPORTANT" && "border-amber-500/30",
+                        a.priority === "IMPORTANT" && "border-brass/40",
                         a.priority === "NORMAL" && "border-border",
                       )}
                     >
@@ -361,7 +397,7 @@ export function NotificationsPage() {
                               Urgent
                             </span>
                           ) : a.priority === "IMPORTANT" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-brass-soft px-2 py-0.5 text-xs font-medium text-brass-ink">
                               <AlertCircle className="size-3" />
                               Important
                             </span>
@@ -384,11 +420,11 @@ export function NotificationsPage() {
                       {a.requiresAction === true ? (
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           {isAnnouncementActionCompleted(a) ? (
-                            <span className="inline-flex max-w-full items-center rounded-full border border-emerald-200/90 bg-emerald-50/90 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/35 dark:text-emerald-200">
+                            <span className="inline-flex max-w-full items-center rounded-full border border-success/30 bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-success">
                               {completedAnnouncementActionHeadline(a.actionType)}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center rounded-full border border-amber-200/90 bg-amber-50/90 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/35 dark:text-amber-200">
+                            <span className="inline-flex items-center rounded-full border border-brass/40 bg-brass-soft px-2.5 py-0.5 text-[11px] font-semibold text-brass-ink">
                               Action required
                             </span>
                           )}

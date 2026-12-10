@@ -85,6 +85,7 @@ export function BookingInvoiceSection({
   const qc = useQueryClient();
   const manualPaymentMutation = useSubmitMyInvoiceManualPayment();
   const [manualPayOpen, setManualPayOpen] = useState(false);
+  const [payniFallbackUrl, setPayniFallbackUrl] = useState<string | null>(null);
   const resolvedReceiptPath =
     paidReceiptHref?.trim() ||
     (bookingId?.trim() ? appHref(`bookings/${bookingId}/receipt`) : "");
@@ -206,9 +207,17 @@ export function BookingInvoiceSection({
                     });
                     if (checkout.redirectUrl?.trim()) {
                       const popup = openPayniCheckoutWindow(checkout.redirectUrl);
-                      showToast.success({
-                        title: "Complete payment in the Payni window",
-                      });
+                      if (popup) {
+                        setPayniFallbackUrl(null);
+                        showToast.success({ title: "Complete payment in the Payni window" });
+                      } else {
+                        setPayniFallbackUrl(checkout.redirectUrl.trim());
+                        showToast.error({
+                          title: "Pop-up blocked",
+                          description: "Use Open payment page below to continue to checkout.",
+                        });
+                      }
+                      
                       watchPayniInvoicePaid({
                         invoiceId: invoice.id,
                         popup,
@@ -278,6 +287,18 @@ export function BookingInvoiceSection({
       )}
     </div>
   );
+
+  const payniFallback = payniFallbackUrl ? (
+    <div className="mt-3 space-y-2 rounded-xl border border-brass/40 bg-brass-soft p-3 text-xs text-brass-ink">
+      <p className="font-medium">Your browser blocked the payment window.</p>
+      <Button asChild size="sm" variant="outline" className="w-full gap-2 bg-card">
+        <a href={payniFallbackUrl} target="_blank" rel="noreferrer">
+          <ExternalLink className="size-3.5" />
+          Open payment page
+        </a>
+      </Button>
+    </div>
+  ) : null;
 
   const body = (
     <>
@@ -355,7 +376,8 @@ export function BookingInvoiceSection({
               </div>
             </div>
             {popoverSummaryDl}
-            {actionBlock}
+            {payniFallback}
+          {actionBlock}
           </div>
         ) : (
           <div className="space-y-4">
@@ -405,7 +427,8 @@ export function BookingInvoiceSection({
               ) : null}
             </dl>
 
-            {actionBlock}
+            {payniFallback}
+          {actionBlock}
           </div>
         )}
       </div>

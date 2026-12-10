@@ -7,30 +7,16 @@ import { Search } from "lucide-react";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import { prtyCityService } from "@property-management/shared/services/prty-city.service";
 import { prtyProjectService } from "@property-management/shared/services/prty-project.service";
-import type {
-  PrtyCityDto,
-  ProjectStatusDto,
-} from "@property-management/shared/types/prty-api.types";
+import type { PrtyCityDto } from "@property-management/shared/types/prty-api.types";
 import { ExploreHubNav } from "@customer-app/features/explore/components/ExploreHubNav";
 import { ExploreListToolbar } from "@customer-app/features/explore/components/ExploreListToolbar";
-import {
-  ExplorePillTabs,
-  type ExplorePillTabDef,
-} from "@customer-app/features/explore/components/ExplorePillTabs";
+import { isCustomerVisibleStatus } from "@customer-app/features/explore/lib/explore-visibility";
 import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
 
-
-const PROJECT_STATUS_TABS: ExplorePillTabDef[] = [
-  { value: "", label: "All" },
-  { value: "ACTIVE", label: "Active", accentHex: "#5f6e2e" },
-  { value: "MAINTENANCE", label: "Maintenance", accentHex: "#c45f0a" },
-  { value: "CLOSED", label: "Closed", accentHex: "#c41e3a" },
-];
 
 export function ExploreProjectsListPage() {  const [search, setSearch] = useState("");
   const [countryId, setCountryId] = useState<number | "all">("all");
   const [cityId, setCityId] = useState<number | "all">("all");
-  const [status, setStatus] = useState<"" | ProjectStatusDto>("");
 
   const projectsQ = useQuery({
     queryKey: customerKeys.explore.prtyProjectsAll(),
@@ -75,7 +61,7 @@ export function ExploreProjectsListPage() {  const [search, setSearch] = useSta
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (projectsQ.data ?? []).filter((p) => {
-      if (status && p.status !== status) return false;
+      if (!isCustomerVisibleStatus(p.status)) return false;
       const cid = p.cityId;
       const city = cid != null ? cityById.get(cid) : undefined;
       const pCountryId = city?.countryId;
@@ -87,7 +73,7 @@ export function ExploreProjectsListPage() {  const [search, setSearch] = useSta
       const ctry = city?.countryName?.trim().toLowerCase() ?? "";
       return name.includes(q) || cn.includes(q) || ctry.includes(q);
     });
-  }, [projectsQ.data, search, status, countryId, cityId, cityById]);
+  }, [projectsQ.data, search, countryId, cityId, cityById]);
 
   const loading = projectsQ.isPending || citiesQ.isPending;
   const err =
@@ -106,12 +92,11 @@ export function ExploreProjectsListPage() {  const [search, setSearch] = useSta
     if (n) filterSummaryParts.push(n);
   }
   if (search.trim()) filterSummaryParts.push(`“${search.trim()}”`);
-  if (status) filterSummaryParts.push(status);
 
   const resultsSubtitle = loading
     ? "Fetching the latest list…"
     : filtered.length === 0
-      ? "Try widening your search or status filter."
+      ? "Try widening your search."
       : `${filtered.length} shown`;
 
   return (
@@ -177,16 +162,6 @@ export function ExploreProjectsListPage() {  const [search, setSearch] = useSta
             ) : null}
           </div>
 
-          <div>
-            <p className="mb-2 text-xs text-muted-foreground">Status</p>
-            <ExplorePillTabs
-              variant="chip"
-              tabs={PROJECT_STATUS_TABS}
-              value={status}
-              onChange={(v) => setStatus(v as "" | ProjectStatusDto)}
-              ariaLabel="Project status"
-            />
-          </div>
 
           {loading ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -236,17 +211,12 @@ export function ExploreProjectsListPage() {  const [search, setSearch] = useSta
                     {loc ? (
                       <p className="mt-1 text-sm text-muted-foreground">{loc}</p>
                     ) : null}
-                    {p.status ? (
-                      <p className="mt-3 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                        {p.status}
-                      </p>
-                    ) : null}
                     <div className="mt-auto pt-5">
                       {canOpen ? (
                         <Button
                           asChild
                           size="sm"
-                          className="w-full gap-1 bg-[#E7AE59] text-white hover:bg-[#D49A42]"
+                          className="w-full gap-1 bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                           <Link to={appHref(`explore/projects/${id}/units`)}>
                             View units

@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CalendarPlus, CalendarX2, Compass, Search } from "lucide-react";
 import { Button, Input, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
 import type { CustomerBooking } from "@repo/booking-reservation";
@@ -14,6 +14,12 @@ import {
   tabUpcomingFilter,
 } from "@customer-app/features/booking/lib/customer-booking-display";
 import { BookingsListCard } from "@customer-app/features/booking/components/BookingsListCard";
+
+type BookingTab = "all" | "upcoming" | "past" | "cancelled";
+
+function parseBookingTab(raw: string | null): BookingTab {
+  return raw === "upcoming" || raw === "past" || raw === "cancelled" ? raw : "all";
+}
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -86,6 +92,8 @@ function SectionHeading({ children }: { children: string }) {
 
 export function BookingsPage() {
   const [search, setSearch] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = parseBookingTab(searchParams.get("tab"));
   const deferredSearch = useDeferredValue(search.trim());
   const bookingsQuery = useMyCustomerBookings({
     bookingReference: deferredSearch || undefined,
@@ -233,7 +241,11 @@ export function BookingsPage() {
         />
       </div>
 
-      <Tabs defaultValue="all" className="w-full">
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setSearchParams(v === "all" ? {} : { tab: v }, { replace: true })}
+        className="w-full"
+      >
         <TabsList className="mb-1 h-auto w-full justify-start gap-0 rounded-none border-b border-border bg-transparent p-0">
           <TabsTrigger value="all" className={tabTriggerClass}>
             All

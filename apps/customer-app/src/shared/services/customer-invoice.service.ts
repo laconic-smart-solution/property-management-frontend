@@ -374,6 +374,13 @@ export function customerInvoiceFromTaxDetail(d: TaxInvoiceDetailDto): CustomerIn
   return mapDetailToCustomerInvoice(d);
 }
 
+/** Itemized document (line items, VAT, remarks) for any issued status. */
+export function customerInvoiceDocumentFromTaxDetail(
+  d: TaxInvoiceDetailDto,
+): CustomerPaymentReceipt {
+  return mapDetailToCustomerReceipt(d);
+}
+
 export const customerInvoiceService = {
   /**
    * Latest tax invoice for the booking (`GET .../tax-invoices/latest/by-booking/{bookingId}`).

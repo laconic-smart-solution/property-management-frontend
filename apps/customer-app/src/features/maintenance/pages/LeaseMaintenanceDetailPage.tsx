@@ -13,6 +13,8 @@ import {
 } from "@customer-app/features/leases/lib/lease-contract-view";
 import { useCustomerLeaseContract } from "@customer-app/shared/queries/customer-lease-contract.query";
 import { useMaintenanceTickets } from "../context/MaintenanceTicketsContext";
+import { MaintenanceProgress } from "../components/MaintenanceProgress";
+import { spacesHubHref } from "@customer-app/features/spaces/lib/spaces-hub";
 
 import {
   maintenanceStatusBadgeClass,
@@ -124,7 +126,7 @@ export function LeaseMaintenanceDetailPage() {  const { leaseId, ticketId } = u
 
   if ((loading || detailLoading) && !ticket) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4 pb-10">
+      <div className="space-y-4 pb-10">
         <div className="h-9 w-32 animate-pulse rounded-md bg-muted" />
         <div className="h-40 animate-pulse rounded-2xl border border-border bg-card" />
         <div className="h-32 animate-pulse rounded-2xl border border-border bg-card" />
@@ -141,9 +143,9 @@ export function LeaseMaintenanceDetailPage() {  const { leaseId, ticketId } = u
           size="sm"
           className="-ml-2 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
         >
-          <Link to={appHref(`leases/${idStr}/maintenance`)}>
+          <Link to={spacesHubHref("maintenance")}>
             <ArrowLeft className="size-4" />
-            Requests
+            My Spaces
           </Link>
         </Button>
         <div className="rounded-2xl border border-dashed border-border bg-muted/15 px-6 py-10 text-center">
@@ -177,23 +179,23 @@ export function LeaseMaintenanceDetailPage() {  const { leaseId, ticketId } = u
       : null;
 
   return (
-    <div className="mx-auto space-y-8 pb-10">
+    <div className="space-y-6 pb-10">
       <Button
         asChild
         variant="ghost"
         size="sm"
         className="-ml-2 h-9 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
       >
-        <Link to={appHref(`leases/${idStr}/maintenance`)}>
+        <Link to={spacesHubHref("maintenance")}>
           <ArrowLeft className="size-4" />
-          Requests
+          My Spaces
         </Link>
       </Button>
 
       {/* Hero */}
       <header className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
         <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/[0.07] via-transparent to-transparent"
+          className="pointer-events-none absolute inset-0 bg-linear-to-br from-primary/[0.06] via-transparent to-transparent"
           aria-hidden
         />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -229,22 +231,25 @@ export function LeaseMaintenanceDetailPage() {  const { leaseId, ticketId } = u
           </div>
           <span
             className={`shrink-0 self-start rounded-full px-3 py-1 text-xs font-semibold ${maintenanceStatusBadgeClass(ticket.status)}`}
+            role="status"
           >
             {maintenanceStatusLabel(ticket.status)}
           </span>
         </div>
       </header>
 
+      <MaintenanceProgress status={ticket.status} />
+
       {ticket.status === "AWAITING_CUSTOMER_CONFIRMATION" &&
       ticket.proposedCustomerChargeThb != null ? (
-        <section className="rounded-2xl border border-orange-200 bg-orange-50/60 p-6 shadow-sm">
-          <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-orange-950">
+        <section className="rounded-2xl border border-brass/40 bg-brass-soft p-6 shadow-sm">
+          <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-brass-ink">
             <HandCoins className="size-4 shrink-0" aria-hidden />
             Confirm maintenance charge
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-orange-900/90">
+          <p className="mt-3 text-sm leading-relaxed text-brass-ink">
             Property management proposed a charge of{" "}
-            <span className="font-semibold text-orange-950">
+            <span className="font-semibold">
               ฿
               {ticket.proposedCustomerChargeThb.toLocaleString(undefined, {
                 minimumFractionDigits: 0,

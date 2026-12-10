@@ -6,7 +6,7 @@ export type UnitTypeFilter = "ALL" | string;
 export type UnitTypeStyle = { fill: string; stroke: string; text: string };
 
 const FALLBACK_PALETTE: UnitTypeStyle[] = [
-  { fill: "#FDF6EB", stroke: "#E7AE59", text: "#8B6520" },
+  { fill: "#FDF5E6", stroke: "#C6882B", text: "#8A5A12" },
   { fill: "#EEF2FF", stroke: "#6366F1", text: "#3730A3" },
   { fill: "#F5F3FF", stroke: "#8B5CF6", text: "#5B21B6" },
   { fill: "#F0FDFA", stroke: "#0D9488", text: "#115E59" },
