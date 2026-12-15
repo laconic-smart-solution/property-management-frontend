@@ -296,6 +296,12 @@ export function CustomerBookingDetailPage() {
             {booking.contract_status && (
               <Info label="Contract status" value={booking.contract_status} />
             )}
+            {booking.confirmed_at && (
+              <Info
+                label="Confirmed by"
+                value={`${booking.confirmed_by_name || "Unknown"} · ${formatDateTime(booking.confirmed_at)}`}
+              />
+            )}
             {booking.tax_invoice_number && (
               <p className="text-sm">
                 <span className="text-stone-500">Tax Invoice:</span>{" "}
