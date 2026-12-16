@@ -11,7 +11,7 @@ export function maintenanceStatusLabel(status: MaintenanceTicketStatus): string 
     case "APPROVED":
       return "Approved";
     case "IN_PROGRESS":
-      return "Doing";
+      return "In progress";
     case "RESOLVED":
       return "Resolved";
     default:
@@ -22,18 +22,40 @@ export function maintenanceStatusLabel(status: MaintenanceTicketStatus): string 
 export function maintenanceStatusBadgeClass(status: MaintenanceTicketStatus): string {
   switch (status) {
     case "PENDING":
-      return "bg-amber-50 text-amber-950 ring-1 ring-amber-200";
+      return "bg-warning-soft text-warning ring-1 ring-warning/25";
     case "AWAITING_CUSTOMER_CONFIRMATION":
-      return "bg-orange-50 text-orange-950 ring-1 ring-orange-200";
+      return "bg-brass-soft text-brass-ink ring-1 ring-brass/30";
     case "CUSTOMER_CONFIRMED":
-      return "bg-teal-50 text-teal-950 ring-1 ring-teal-200";
+      return "bg-success-soft text-success ring-1 ring-success/25";
     case "APPROVED":
-      return "bg-violet-50 text-violet-950 ring-1 ring-violet-200";
+      return "bg-primary/10 text-primary ring-1 ring-primary/20";
     case "IN_PROGRESS":
-      return "bg-sky-50 text-sky-950 ring-1 ring-sky-200";
+      return "bg-accent text-accent-foreground ring-1 ring-border";
     case "RESOLVED":
-      return "bg-emerald-50 text-emerald-950 ring-1 ring-emerald-200";
+      return "bg-success-soft text-success ring-1 ring-success/25";
     default:
       return "bg-muted text-muted-foreground";
+  }
+}
+
+export function maintenanceIsOpen(status: MaintenanceTicketStatus): boolean {
+  return status !== "RESOLVED";
+}
+
+/** Index in the 4-step progress bar: Submitted → Approved → In progress → Resolved. */
+export function maintenanceProgressIndex(status: MaintenanceTicketStatus): number {
+  switch (status) {
+    case "PENDING":
+    case "AWAITING_CUSTOMER_CONFIRMATION":
+      return 0;
+    case "CUSTOMER_CONFIRMED":
+    case "APPROVED":
+      return 1;
+    case "IN_PROGRESS":
+      return 2;
+    case "RESOLVED":
+      return 3;
+    default:
+      return 0;
   }
 }

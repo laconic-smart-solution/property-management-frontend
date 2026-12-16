@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CalendarDays, Check, Clock, Trash2 } from "lucide-react";
-import { Button, Input, Label, cn, showToast } from "@repo/ui";
+import { Button, Calendar, Input, Label, Popover, PopoverContent, PopoverTrigger, cn, showToast } from "@repo/ui";
 import type { CustomerBooking } from "@repo/booking-reservation";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 import { appHref } from "@customer-app/shared/lib/app-href";
@@ -20,8 +20,12 @@ import {
 } from "@customer-app/features/booking/lib/customer-booking-display";
 import {
   defaultGuestBookingIsoDate,
+  formatLocalIsoDate,
+  minBookableGuestDay,
   validateGuestBookableIsoDate,
 } from "@customer-app/features/booking/lib/customer-guest-booking-date";
+import { isoToLocalDate } from "@customer-app/features/explore/lib/space-booking-time";
+import { ExploreViewSwitcher } from "@customer-app/features/explore/components/ExploreViewSwitcher";
 import {
   buildMultiBookingLine,
   exploreSpaceToMultiBookingUnit,
@@ -33,6 +37,12 @@ import {
   type MultiBookingTicketItem,
   type MultiBookingUnit,
 } from "@customer-app/features/booking/lib/multi-booking";
+
+const TIME_PRESETS = [
+  { label: "Morning", start: "09:00", end: "13:00" },
+  { label: "Afternoon", start: "13:00", end: "17:00" },
+  { label: "Business", start: "09:00", end: "18:00" },
+] as const;
 
 export function MultiBookingPage() {
   const [searchParams] = useSearchParams();
@@ -155,7 +165,7 @@ export function MultiBookingPage() {
       return;
     }
     if (ticket.length === 0) {
-      setFormError("Tap a space to add it to the ticket.");
+      setFormError("Select at least one space.");
       return;
     }
     if (lineErrors.length > 0) {
@@ -220,36 +230,52 @@ export function MultiBookingPage() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-[10px] font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-                Order desk
+                Multi-space booking
               </p>
               <h1 className="text-lg font-semibold tracking-tight">Book multiple spaces</h1>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              {dateList.length === 1 ? "Single day" : `${dateList.length} days`} · tap a tile to add
-            </p>
+            <div className="flex flex-col items-end gap-1.5">
+              <ExploreViewSwitcher active="multi" />
+              <p className="text-[11px] text-muted-foreground">
+                {dateList.length === 1 ? "Single day" : `${dateList.length} days`} · tap a tile to add
+              </p>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            <Field label="Start date">
-              <Input
-                type="date"
-                min={defaultGuestBookingIsoDate()}
-                value={startDate}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setStartDate(next);
-                  if (endDate < next) setEndDate(next);
-                }}
-                className="h-9 rounded-xl"
-              />
-            </Field>
-            <Field label="End date">
-              <Input
-                type="date"
-                min={startDate}
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="h-9 rounded-xl"
-              />
+            <Field label="Dates" className="col-span-2">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-9 w-full justify-start gap-2 rounded-xl px-3 text-sm font-normal"
+                  >
+                    <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate">
+                      {startDate === endDate
+                        ? formatLongDate(startDate)
+                        : `${formatLongDate(startDate)} → ${formatLongDate(endDate)}`}
+                    </span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-auto p-2">
+                  <Calendar
+                    mode="range"
+                    numberOfMonths={1}
+                    selected={{ from: isoToLocalDate(startDate), to: isoToLocalDate(endDate) }}
+                    onSelect={(range: { from?: Date; to?: Date } | undefined) => {
+                      if (!range?.from) return;
+                      const fromIso = formatLocalIsoDate(range.from);
+                      setStartDate(fromIso);
+                      setEndDate(range.to ? formatLocalIsoDate(range.to) : fromIso);
+                    }}
+                    disabled={{ before: minBookableGuestDay() }}
+                  />
+                  <p className="px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">
+                    Pick a start and end day (up to {MULTI_BOOKING_MAX_DAYS} days).
+                  </p>
+                </PopoverContent>
+              </Popover>
             </Field>
             <Field label="Start time">
               <Input
@@ -268,6 +294,31 @@ export function MultiBookingPage() {
               />
             </Field>
           </div>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time presets">
+            <span className="mr-1 text-[11px] text-muted-foreground">Quick times</span>
+            {TIME_PRESETS.map((p) => {
+              const active = defaultStartTime === p.start && defaultEndTime === p.end;
+              return (
+                <button
+                  key={p.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setDefaultStartTime(p.start);
+                    setDefaultEndTime(p.end);
+                  }}
+                  className={cn(
+                    "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
+                    active
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-background text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {p.label} {p.start}–{p.end}
+                </button>
+              );
+            })}
+          </div>
         </div>
         <div className="flex min-h-0 flex-1 flex-col p-4">
           <MultiBookingSpaceGrid
@@ -281,16 +332,16 @@ export function MultiBookingPage() {
         <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
           <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
             <span className="text-[10px] font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-              Ticket
+              Booking summary
             </span>
             <span className="text-[11px] text-muted-foreground">
-              {ticket.length} line{ticket.length === 1 ? "" : "s"}
+              {ticket.length} space booking{ticket.length === 1 ? "" : "s"}
             </span>
           </div>
 
           {ticket.length === 0 ? (
             <p className="rounded-xl border border-border bg-muted/20 p-3 text-center text-sm text-muted-foreground">
-              No lines yet — tap a space to add.
+              No spaces selected yet — tap a space to add it.
             </p>
           ) : (
             <div className="flex flex-col gap-2">
@@ -378,7 +429,7 @@ export function MultiBookingPage() {
             disabled={ticket.length === 0}
             onClick={applyTimesToTicket}
           >
-            Apply times to ticket
+            Apply times to all spaces
           </Button>
 
           <div className="mt-auto flex flex-col gap-2 border-t border-border pt-3">
@@ -410,11 +461,15 @@ export function MultiBookingPage() {
             ) : null}
             <Button
               type="button"
-              className="h-11 bg-[#e7ae59] text-white hover:bg-[#D49A42]"
+              className="h-11 bg-primary text-primary-foreground hover:bg-primary/90"
               disabled={submitting || ticket.length === 0}
               onClick={() => void handleConfirm()}
             >
-              {submitting ? "Submitting…" : "Confirm booking"}
+              {submitting
+                ? "Submitting…"
+                : ticket.length > 1
+                  ? `Confirm ${ticket.length} bookings`
+                  : "Confirm booking"}
             </Button>
             <Button
               type="button"
@@ -425,7 +480,7 @@ export function MultiBookingPage() {
                 setFormError(null);
               }}
             >
-              Discard ticket
+              Clear selection
             </Button>
           </div>
         </div>
@@ -437,12 +492,14 @@ export function MultiBookingPage() {
 function Field({
   label,
   children,
+  className,
 }: {
   label: string;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="space-y-1">
+    <div className={cn("space-y-1", className)}>
       <Label className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
         {label}
       </Label>
@@ -477,14 +534,14 @@ function SubmittedDesk({
     <div className="flex min-h-0 flex-1 flex-col border-t border-border md:flex-row">
       <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 sm:p-6">
         <div className="mb-5 flex items-start gap-3">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#FDF6EB]">
-            <div className="flex size-7 items-center justify-center rounded-full bg-[#E7AE59]">
-              <Check className="size-3.5 text-white" strokeWidth={3} />
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brass-soft">
+            <div className="flex size-7 items-center justify-center rounded-full bg-primary">
+              <Check className="size-3.5 text-primary-foreground" strokeWidth={3} />
             </div>
           </div>
           <div>
             <p className="text-[10px] font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-              Ticket confirmed
+              Confirmation
             </p>
             <h1 className="text-xl font-semibold tracking-tight">
               {bookings.length === 1
@@ -555,15 +612,15 @@ function SubmittedDesk({
         <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
           <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
             <span className="text-[10px] font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-              Receipt
+              Summary
             </span>
             <span className="text-[11px] text-muted-foreground">
-              {bookings.length} line{bookings.length === 1 ? "" : "s"}
+              {bookings.length} booking{bookings.length === 1 ? "" : "s"}
             </span>
           </div>
           <div className="space-y-2 rounded-2xl border border-border bg-card p-4 text-sm">
             <div className="flex justify-between tabular-nums">
-              <span className="text-muted-foreground">Lines</span>
+              <span className="text-muted-foreground">Bookings</span>
               <span>{bookings.length}</span>
             </div>
             <div className="flex justify-between border-t border-dashed border-border pt-2 font-semibold tabular-nums">
@@ -572,14 +629,14 @@ function SubmittedDesk({
             </div>
           </div>
           <div className="mt-auto flex flex-col gap-2">
-            <Button asChild className="h-11 bg-[#E7AE59] text-white hover:bg-[#D49A42]">
+            <Button asChild className="h-11 bg-primary text-primary-foreground hover:bg-primary/90">
               <Link to={appHref("bookings")}>
                 <CalendarDays className="mr-1.5 size-4" />
                 View my bookings
               </Link>
             </Button>
             <Button type="button" variant="outline" onClick={onNewTicket}>
-              New ticket
+              Book more spaces
             </Button>
           </div>
         </div>

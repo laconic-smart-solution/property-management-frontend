@@ -1,14 +1,23 @@
 import { useMemo, useState } from "react";
 import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useSearchParams } from "react-router-dom";
-import { Receipt, ExternalLink, Upload } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Button, cn, Skeleton, showToast, Tabs, TabsList, TabsTrigger } from "@repo/ui";
-import { extractApiErrorMessage } from "@repo/booking-reservation";
+import {
+  CalendarDays,
+  ExternalLink,
+  FileText,
+  Home,
+  Receipt,
+  Upload,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
+import { Button, cn, Skeleton, Tabs, TabsList, TabsTrigger } from "@repo/ui";
 
 import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
 import { CustomerManualPaymentDialog } from "@customer-app/features/invoices/components/CustomerManualPaymentDialog";
+import { PayniPopupBlockedNotice } from "@customer-app/features/invoices/components/PayniPopupBlockedNotice";
 import { useInvoiceListEnrichment } from "@customer-app/features/invoices/hooks/use-invoice-list-enrichment";
+import { usePayniInvoicePayment } from "@customer-app/features/invoices/hooks/use-payni-invoice-payment";
 import { invoiceDisplayLabel } from "@customer-app/features/invoices/lib/invoice-list-labels";
 import {
   CUSTOMER_INVOICE_LIST_TABS,
@@ -18,20 +27,17 @@ import {
   parseCustomerInvoiceListTab,
   type CustomerInvoiceListTab,
 } from "@customer-app/features/invoices/lib/invoice-list-tabs";
-import {
-  useCheckoutMyInvoice,
-  useCustomerInvoicesPage,
-} from "@customer-app/shared/queries/customer-invoice.query";
-import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
+import { useCustomerInvoicesPage } from "@customer-app/shared/queries/customer-invoice.query";
 import {
   customerInvoiceStatusBadgeClass,
   customerInvoiceStatusLabel,
 } from "@customer-app/shared/lib/customer-invoice-status-label";
-import { isCustomerTaxInvoiceUnpaidForModifyCancel } from "@customer-app/shared/types/customer-invoice.types";
 import {
-  openPayniCheckoutWindow,
-  watchPayniInvoicePaid,
-} from "@customer-app/shared/utils/payni-checkout";
+  isCustomerTaxInvoicePaid,
+  isCustomerTaxInvoiceUnpaidForModifyCancel,
+} from "@customer-app/shared/types/customer-invoice.types";
+
+type StatusFilter = "all" | "unpaid" | "paid";
 
 function formatBaht(amount: number): string {
   return amount.toLocaleString(undefined, {
@@ -40,11 +46,26 @@ function formatBaht(amount: number): string {
   });
 }
 
+function categoryIcon(category: string): LucideIcon {
+  switch (category) {
+    case "Booking":
+      return CalendarDays;
+    case "Rental":
+      return Home;
+    case "Service agreement":
+      return FileText;
+    case "Maintenance":
+      return Wrench;
+    default:
+      return Receipt;
+  }
+}
+
 export function CustomerInvoiceListPage() {
-  const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = parseCustomerInvoiceListTab(searchParams.get("tab"));
   const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const pageSize = 20;
 
   const entityTypeFilter = customerInvoiceListTabEntityType(activeTab);
@@ -55,97 +76,137 @@ export function CustomerInvoiceListPage() {
     entityTypeFilter,
   });
 
-  const checkoutMutation = useCheckoutMyInvoice();
+  const payni = usePayniInvoicePayment();
   const [manualPayInvoice, setManualPayInvoice] =
     useState<CustomerTaxInvoiceListItem | null>(null);
 
   const rawRows = listQuery.data?.data ?? [];
-  const rows = useMemo(() => {
+  const tabRows = useMemo(() => {
     if (activeTab !== "services") return rawRows;
     return rawRows.filter((row) => invoiceMatchesServicesTab(row.sourceEntityType));
   }, [activeTab, rawRows]);
   const totalPages = Math.max(1, listQuery.data?.totalPages ?? 1);
-  const { labelsForRow } = useInvoiceListEnrichment(rows);
+  const { labelsForRow } = useInvoiceListEnrichment(tabRows);
 
-  const unpaidOnPage = rows.filter((row) =>
-    isCustomerTaxInvoiceUnpaidForModifyCancel(row.status),
-  ).length;
+  const unpaidRows = useMemo(
+    () => tabRows.filter((r) => isCustomerTaxInvoiceUnpaidForModifyCancel(r.status)),
+    [tabRows],
+  );
+  const paidCount = useMemo(
+    () => tabRows.filter((r) => isCustomerTaxInvoicePaid(r.status)).length,
+    [tabRows],
+  );
+  const overdueCount = unpaidRows.filter((r) => r.status === "OVERDUE").length;
+  const dueTotal = unpaidRows.reduce((sum, r) => sum + (r.amount || 0), 0);
+
+  const rows = useMemo(() => {
+    if (statusFilter === "unpaid") return unpaidRows;
+    if (statusFilter === "paid") {
+      return tabRows.filter((r) => isCustomerTaxInvoicePaid(r.status));
+    }
+    return tabRows;
+  }, [statusFilter, tabRows, unpaidRows]);
 
   const setTab = (tab: CustomerInvoiceListTab) => {
     setPage(1);
+    setStatusFilter("all");
     setSearchParams(tab === "all" ? {} : { tab }, { replace: true });
   };
 
-  async function payNow(inv: CustomerTaxInvoiceListItem) {
-    try {
-      const checkout = await checkoutMutation.mutateAsync({
-        invoiceId: inv.id,
-      });
-      if (checkout.redirectUrl?.trim()) {
-        const popup = openPayniCheckoutWindow(checkout.redirectUrl);
-        showToast.success({ title: "Complete payment in the Payni window" });
-        watchPayniInvoicePaid({
-          invoiceId: inv.id,
-          popup,
-          onPaid: () => {
-            showToast.success({ title: "Payment received" });
-            void qc.invalidateQueries({ queryKey: customerKeys.all });
-          },
-        });
-      } else {
-        showToast.error({
-          title: "Payment link not ready",
-          description:
-            "We could not open the payment page. Try again shortly or contact support.",
-        });
-      }
-    } catch (e: unknown) {
-      showToast.error({
-        title: "Could not start payment",
-        description: extractApiErrorMessage(e),
-      });
-    }
-  }
+  const filterChips: Array<{ value: StatusFilter; label: string; count: number }> = [
+    { value: "all", label: "All", count: tabRows.length },
+    { value: "unpaid", label: "Unpaid", count: unpaidRows.length },
+    { value: "paid", label: "Paid", count: paidCount },
+  ];
 
   return (
-    <div className="w-full space-y-6 pb-10">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Billing
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Invoices
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Tax invoices for bookings, rentals, service agreements, and maintenance.
-          </p>
-        </div>
-        {unpaidOnPage > 0 ? (
-          <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100">
-            <span className="size-2 rounded-full bg-amber-500" aria-hidden />
-            {unpaidOnPage} awaiting payment
-          </div>
-        ) : null}
+    <div className="w-full space-y-5 pb-10">
+      <header>
+        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          Billing
+        </p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Invoices
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Pay unpaid invoices and review tax invoices for bookings, rentals, service
+          agreements, and maintenance.
+        </p>
       </header>
+
+      {unpaidRows.length > 0 ? (
+        <section
+          aria-label="Amount due"
+          className="flex flex-col gap-3 rounded-2xl border border-brass/35 bg-brass-soft p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+        >
+          <div>
+            <p className="text-xs font-semibold tracking-wide text-brass-ink uppercase">
+              Awaiting payment
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+              ฿{formatBaht(dueTotal)}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {unpaidRows.length} unpaid invoice{unpaidRows.length === 1 ? "" : "s"}
+              {overdueCount > 0 ? ` · ${overdueCount} overdue` : ""}
+            </p>
+          </div>
+          {statusFilter !== "unpaid" ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="bg-card"
+              onClick={() => setStatusFilter("unpaid")}
+            >
+              Show unpaid only
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
+
+      {payni.fallbackUrl ? (
+        <PayniPopupBlockedNotice url={payni.fallbackUrl} onDismiss={payni.dismissFallback} />
+      ) : null}
 
       <Tabs
         value={activeTab}
         onValueChange={(value) => setTab(parseCustomerInvoiceListTab(value))}
         className="space-y-4"
       >
-        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          <TabsList className="inline-flex h-auto gap-1 rounded-full border border-border bg-card p-1 shadow-sm">
-            {CUSTOMER_INVOICE_LIST_TABS.map((tab) => (
-              <TabsTrigger
-                key={tab.value}
-                value={tab.value}
-                className="whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+            <TabsList className="inline-flex h-auto gap-1 rounded-full border border-border bg-card p-1 shadow-sm">
+              {CUSTOMER_INVOICE_LIST_TABS.map((tab) => (
+                <TabsTrigger
+                  key={tab.value}
+                  value={tab.value}
+                  className="rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+                >
+                  {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by payment status">
+            {filterChips.map((chip) => (
+              <button
+                key={chip.value}
+                type="button"
+                aria-pressed={statusFilter === chip.value}
+                onClick={() => setStatusFilter(chip.value)}
+                className={cn(
+                  "rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
+                  statusFilter === chip.value
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground",
+                )}
               >
-                {tab.label}
-              </TabsTrigger>
+                {chip.label}
+                <span className="ml-1.5 tabular-nums opacity-80">{chip.count}</span>
+              </button>
             ))}
-          </TabsList>
+          </div>
         </div>
 
         <div className="space-y-4">
@@ -166,22 +227,50 @@ export function CustomerInvoiceListPage() {
                   <Receipt className="size-5" aria-hidden />
                 </span>
                 <p className="text-sm text-muted-foreground">
-                  {customerInvoiceListTabEmptyMessage(activeTab)}
+                  {tabRows.length === 0
+                    ? customerInvoiceListTabEmptyMessage(activeTab)
+                    : statusFilter === "unpaid"
+                      ? "You're all paid up on this page."
+                      : "No paid invoices on this page yet."}
                 </p>
+                {tabRows.length > 0 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setStatusFilter("all")}
+                  >
+                    Show all
+                  </Button>
+                ) : null}
               </div>
             ) : (
               <ul className="divide-y divide-border">
                 {rows.map((row) => {
                   const labels = labelsForRow(row);
                   const unpaid = isCustomerTaxInvoiceUnpaidForModifyCancel(row.status);
+                  const paid = isCustomerTaxInvoicePaid(row.status);
+                  const overdue = row.status === "OVERDUE";
+                  const Icon = categoryIcon(labels.categoryLabel);
                   return (
                     <li
                       key={row.id}
-                      className="flex flex-col gap-4 p-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                      className="relative flex flex-col gap-4 p-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:gap-5 sm:px-5"
                     >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "absolute inset-y-0 left-0 w-1",
+                          overdue ? "bg-destructive" : unpaid ? "bg-brass" : "bg-transparent",
+                        )}
+                      />
+                      <span className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground sm:flex">
+                        <Icon className="size-5" aria-hidden />
+                      </span>
+
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                             {labels.categoryLabel}
                           </span>
                           <span
@@ -212,16 +301,17 @@ export function CustomerInvoiceListPage() {
                           {labels.subtitle ? <span>{labels.subtitle}</span> : null}
                           {labels.documentRef ? (
                             <span className="font-mono text-[11px] text-muted-foreground/80">
+                              {paid ? "Tax invoice no. " : "Invoice no. "}
                               {labels.documentRef}
                             </span>
                           ) : null}
                         </p>
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 sm:justify-end">
+                      <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end sm:justify-center">
                         <p className="text-right">
                           <span className="block text-lg font-bold tabular-nums text-foreground">
-                            {formatBaht(row.amount)}
+                            ฿{formatBaht(row.amount)}
                           </span>
                           <span className="block text-[11px] font-medium text-muted-foreground">
                             {row.currencyCode}
@@ -234,7 +324,7 @@ export function CustomerInvoiceListPage() {
                               size="sm"
                               variant="outline"
                               className="gap-1.5"
-                              disabled={checkoutMutation.isPending}
+                              disabled={payni.isPending}
                               onClick={() => setManualPayInvoice(row)}
                             >
                               <Upload className="size-3.5" aria-hidden />
@@ -243,15 +333,19 @@ export function CustomerInvoiceListPage() {
                             <Button
                               type="button"
                               size="sm"
-                              className="gap-1.5 text-white"
-                              disabled={checkoutMutation.isPending}
-                              onClick={() => void payNow(row)}
+                              className="gap-1.5"
+                              disabled={payni.isPending}
+                              onClick={() => void payni.pay(row.id)}
                             >
                               <ExternalLink className="size-3.5" aria-hidden />
                               Pay now
                             </Button>
                           </div>
-                        ) : null}
+                        ) : (
+                          <Button asChild size="sm" variant="outline">
+                            <Link to={appHref(`invoices/${row.id}`)}>View</Link>
+                          </Button>
+                        )}
                       </div>
                     </li>
                   );

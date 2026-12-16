@@ -25,11 +25,11 @@ export function holdingDepositStatusBadgeClass(
 ): string {
   switch (status) {
     case "ACTIVE":
-      return "bg-sky-50 text-sky-900 ring-sky-200/80 dark:bg-sky-950/40 dark:text-sky-100 dark:ring-sky-800/60";
+      return "bg-primary/10 text-primary ring-primary/20";
     case "SIGNED":
-      return "bg-emerald-50 text-emerald-900 ring-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-100 dark:ring-emerald-800/60";
+      return "bg-success-soft text-success ring-success/25";
     case "FORFEITED":
-      return "bg-red-50 text-red-900 ring-red-200/80 dark:bg-red-950/40 dark:text-red-100 dark:ring-red-800/60";
+      return "bg-destructive/10 text-destructive ring-destructive/20";
     case "CANCELLED":
       return "bg-muted text-muted-foreground ring-border";
     default:

@@ -3,8 +3,7 @@ import { appHref } from "@customer-app/shared/lib/app-href";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-const BRAND_NAME = "Customer portal";
-const BRAND_INITIALS = "CP";
+import { BRAND, BRAND_INITIALS, BRAND_NAME } from "@customer-app/config/brand";
 
 type SiteFooterProps = {
   variant: "marketing" | "app";
@@ -59,8 +58,8 @@ function BrandLogo({
 }) {
   return (
     <Link to={homeTo} className="flex min-w-0 max-w-full items-center gap-2">
-      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#E7AE59]">
-        <span className="text-[11px] font-bold leading-none text-white">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary">
+        <span className="text-[11px] font-bold leading-none text-primary-foreground">
           {initials}
         </span>
       </div>
@@ -86,8 +85,7 @@ function MarketingFooterDesktop({
           <div className="lg:col-span-5">
             <BrandLogo homeTo={appHref("")} brandName={brandName} initials={initials} />
             <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
-              Your workspace, beautifully managed. Book, manage, and pay for
-              co-working spaces, meeting rooms, and private offices with ease.
+              {BRAND.tagline} {BRAND.description}
             </p>
           </div>
           {sections.map((section) => (
@@ -121,7 +119,7 @@ function MarketingFooterMobile({
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <BrandLogo homeTo={appHref("")} brandName={brandName} initials={initials} />
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          Your workspace, beautifully managed.
+          {BRAND.tagline}
         </p>
         <div className="mt-6 space-y-2">
           {sections.map((section) => (

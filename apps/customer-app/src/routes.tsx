@@ -24,7 +24,7 @@ import { PrivacyPolicyPage } from "@customer-app/features/marketing/pages/Privac
 import { TermsOfServicePage } from "@customer-app/features/marketing/pages/TermsOfServicePage";
 import { LeaseAgreementPreviewPage } from "@customer-app/features/leases/pages/LeaseAgreementPreviewPage";
 import { LeaseDetailPage } from "@customer-app/features/leases/pages/LeaseDetailPage";
-import { LeaseListPage } from "@customer-app/features/leases/pages/LeaseListPage";
+import { MySpacesPage } from "@customer-app/features/spaces/pages/MySpacesPage";
 import { RentalContractDetailPage } from "@customer-app/features/leases/pages/RentalContractDetailPage";
 import { LeaseMaintenanceDetailPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceDetailPage";
 import { LeaseMaintenanceListPage } from "@customer-app/features/maintenance/pages/LeaseMaintenanceListPage";
@@ -36,12 +36,8 @@ import { CustomerInvoiceDetailPage } from "@customer-app/features/invoices/pages
 import { CustomerInvoiceListPage } from "@customer-app/features/invoices/pages/CustomerInvoiceListPage";
 import { PayniReturnPage } from "@customer-app/features/invoices/pages/PayniReturnPage";
 import { HoldingDepositDetailPage } from "@customer-app/features/holding-deposits/pages/HoldingDepositDetailPage";
-import { HoldingDepositListPage } from "@customer-app/features/holding-deposits/pages/HoldingDepositListPage";
-import { ProfileDocumentsPage } from "@customer-app/features/account/pages/ProfileDocumentsPage";
-import { ProfileEditPage } from "@customer-app/features/account/pages/ProfileEditPage";
 import { ProfileLeasePage } from "@customer-app/features/account/pages/ProfileLeasePage";
-import { ProfileNotificationSettingsPage } from "@customer-app/features/account/pages/ProfileNotificationSettingsPage";
-import { ProfilePage } from "@customer-app/features/account/pages/ProfilePage";
+import { AccountPage } from "@customer-app/features/account/pages/AccountPage";
 import { AppLayout } from "@customer-app/features/shell/layouts/AppLayout";
 import { MarketingLayout } from "@customer-app/features/shell/layouts/MarketingLayout";
 import { MagicLoginPage } from "@customer-app/pages/MagicLoginPage";
@@ -102,12 +98,12 @@ export const customerRoutes: RouteObject[] = [
       { path: "bookings", element: <BookingsPage /> },
       { path: "invoices", element: <CustomerInvoiceListPage /> },
       { path: "invoices/:invoiceId", element: <CustomerInvoiceDetailPage /> },
-      { path: "holding-deposits", element: <HoldingDepositListPage /> },
+      { path: "holding-deposits", element: <Navigate to="/leases?tab=holds" replace /> },
       {
         path: "holding-deposits/:agreementId",
         element: <HoldingDepositDetailPage />,
       },
-      { path: "leases", element: <LeaseListPage /> },
+      { path: "leases", element: <MySpacesPage /> },
       { path: "leases/rental/:rentalContractId", element: <RentalContractDetailPage /> },
       {
         path: "leases/:leaseId/agreement-preview",
@@ -126,23 +122,20 @@ export const customerRoutes: RouteObject[] = [
       { path: "leases/:leaseId/maintenance", element: <LeaseMaintenanceListPage /> },
       {
         path: "maintenance",
-        element: <Navigate to="/leases" replace />,
+        element: <Navigate to="/leases?tab=maintenance" replace />,
       },
       {
         path: "maintenance/*",
-        element: <Navigate to="/leases" replace />,
+        element: <Navigate to="/leases?tab=maintenance" replace />,
       },
       { path: "messages/:conversationId", element: <MessagesPage /> },
       { path: "messages", element: <MessagesPage /> },
       { path: "notifications", element: <NotificationsPage /> },
-      { path: "profile/edit", element: <ProfileEditPage /> },
-      { path: "profile/documents", element: <ProfileDocumentsPage /> },
-      {
-        path: "profile/notifications",
-        element: <ProfileNotificationSettingsPage />,
-      },
+      { path: "profile/edit", element: <Navigate to="/profile" replace /> },
+      { path: "profile/documents", element: <Navigate to="/profile?tab=documents" replace /> },
+      { path: "profile/notifications", element: <Navigate to="/profile?tab=notifications" replace /> },
       { path: "profile/lease", element: <ProfileLeasePage /> },
-      { path: "profile", element: <ProfilePage /> },
+      { path: "profile", element: <AccountPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

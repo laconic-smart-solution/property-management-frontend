@@ -6,13 +6,14 @@ export type CustomerExploreUnitsScope = {
   floorId?: number;
 };
 
-/** Primary explore split: hourly booking vs lease-style rent (see unit `bookable` / `rentable`). */
-export type CustomerExploreListingMode = "book" | "rent";
+/** Primary explore split: hourly booking, lease-style rent, or both (see unit `bookable` / `rentable`). */
+export type CustomerExploreListingMode = "any" | "book" | "rent";
 
 export function exploreSpaceMatchesListingMode(
   space: { bookable?: boolean; rentable?: boolean },
   mode: CustomerExploreListingMode,
 ): boolean {
+  if (mode === "any") return space.bookable === true || space.rentable === true;
   if (mode === "rent") return space.rentable === true;
   return space.bookable === true;
 }
@@ -39,7 +40,7 @@ export function buildCustomerExploreUnitFilter(
   };
   if (filters.listingMode === "rent") {
     f.rentable = true;
-  } else {
+  } else if (filters.listingMode === "book") {
     f.bookable = true;
   }
   const q = filters.search.trim();

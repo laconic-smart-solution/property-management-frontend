@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BRAND_NAME } from "@customer-app/config/brand";
 
 type MarketingDocumentProps = {
   title: string;
@@ -7,10 +8,10 @@ type MarketingDocumentProps = {
 
 export function MarketingDocument({ title, children }: MarketingDocumentProps) {
   return (
-    <div className="border-b border-border bg-[#F7F3F0]">
+    <div className="border-b border-border bg-muted/60">
       <div className="mx-auto max-w-3xl px-6 py-14 sm:py-20 lg:px-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#8B6520]">
-          Customer portal
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brass-ink">
+          {BRAND_NAME}
         </p>
         <h1 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           {title}

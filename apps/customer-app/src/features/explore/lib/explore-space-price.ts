@@ -17,13 +17,21 @@ export function exploreSpaceListPrice(
   if (mode === "rent") {
     return space.listedRentMonthlyThb ?? null;
   }
+  if (mode === "any") {
+    if (space.bookable && space.listedBookHourlyThb != null) {
+      return space.listedBookHourlyThb;
+    }
+    return space.listedRentMonthlyThb ?? space.listedBookHourlyThb ?? null;
+  }
   return space.listedBookHourlyThb ?? null;
 }
 
 export function exploreSpacePriceUnitLabel(
   mode: CustomerExploreListingMode,
 ): string {
-  return mode === "rent" ? "/ month" : "/ hr";
+  if (mode === "rent") return "/ month";
+  if (mode === "book") return "/ hr";
+  return "";
 }
 
 export function exploreSpacePriceSortLabel(
@@ -124,6 +132,9 @@ export type ExploreSpacePricePreset = {
 export function exploreSpacePricePresets(
   mode: CustomerExploreListingMode,
 ): ExploreSpacePricePreset[] {
+  if (mode === "any") {
+    return [{ id: "any", label: "Any price" }];
+  }
   if (mode === "rent") {
     return [
       { id: "any", label: "Any price" },
@@ -146,7 +157,7 @@ export function priceFilterSummary(
   filter: ExploreSpacePriceFilter,
   mode: CustomerExploreListingMode,
 ): string | null {
-  const unit = mode === "rent" ? "/mo" : "/hr";
+  const unit = mode === "rent" ? "/mo" : mode === "book" ? "/hr" : "";
   const parts: string[] = [];
   if (filter.min != null && filter.max != null) {
     parts.push(

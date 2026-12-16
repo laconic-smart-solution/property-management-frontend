@@ -48,7 +48,18 @@ const CommandList = React.forwardRef<
     <CommandPrimitive.List
       ref={ref}
       data-slot="command-list"
-      className={cn("max-h-[min(18rem,50vh)] overflow-y-auto overflow-x-hidden p-1", className)}
+      className={cn(
+        "max-h-[min(18rem,50vh)] overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-1",
+        className,
+      )}
+      onWheel={(e) => {
+        e.stopPropagation();
+        props.onWheel?.(e);
+      }}
+      onTouchMove={(e) => {
+        e.stopPropagation();
+        props.onTouchMove?.(e);
+      }}
       {...props}
     />
   );

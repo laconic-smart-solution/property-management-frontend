@@ -42,7 +42,9 @@ export function SiteBreadcrumb({ className }: { className?: string }) {
       ? { ...crumb, label: currentLabel, href: undefined }
       : crumb,
   );
-  if (items.length === 0) return null;
+  // Top-level pages ([Home, Page]) are reachable from the main navigation, so
+  // breadcrumbs only appear once the user is two or more levels deep.
+  if (items.length <= 2) return null;
 
   return (
     <nav

@@ -1,3 +1,4 @@
+import { spacesHubHref } from "@customer-app/features/spaces/lib/spaces-hub";
 import { useMemo, useState } from "react";
 import { appHref } from "@customer-app/shared/lib/app-href";
 import {
@@ -9,9 +10,8 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { Button, showToast } from "@repo/ui";
-import { extractApiErrorMessage, type CustomerBooking } from "@repo/booking-reservation";
+import { Button } from "@repo/ui";
+import type { CustomerBooking } from "@repo/booking-reservation";
 import { cn } from "@customer-app/lib/cn";
 import { AnnouncementDetailDialog } from "@customer-app/features/announcements/components/AnnouncementDetailDialog";
 import { useAuthSession } from "@customer-app/shared/hooks/useAuthSession";
@@ -39,24 +39,17 @@ import {
   formatSlotsRangeAmPm,
 } from "@customer-app/features/booking/lib/customer-booking-display";
 import { DashboardUnpaidInvoicesAlert } from "@customer-app/features/dashboard/components/DashboardUnpaidInvoicesAlert";
-import { DashboardActionDialog } from "@customer-app/features/dashboard/components/DashboardActionDialog";
 import { DashboardLeaseCard } from "@customer-app/features/dashboard/components/DashboardLeaseCard";
 import { DashboardRentalCard } from "@customer-app/features/dashboard/components/DashboardRentalCard";
-import type { DashboardAction } from "@customer-app/features/dashboard/components/DashboardActionDialog";
 import type { CustomerAnnouncement } from "@customer-app/shared/types/customer-announcement.types";
 
 import {
-  useCheckoutMyInvoice,
   useCustomerInvoicesPage,
   useSubmitMyInvoiceManualPayment,
 } from "@customer-app/shared/queries/customer-invoice.query";
-import { customerKeys } from "@customer-app/shared/queries/customer.query-keys";
-import type { CustomerTaxInvoiceListItem } from "@customer-app/shared/services/customer-invoice.service";
 import { isCustomerTaxInvoiceUnpaidForModifyCancel } from "@customer-app/shared/types/customer-invoice.types";
-import {
-  openPayniCheckoutWindow,
-  watchPayniInvoicePaid,
-} from "@customer-app/shared/utils/payni-checkout";
+import { PayniPopupBlockedNotice } from "@customer-app/features/invoices/components/PayniPopupBlockedNotice";
+import { usePayniInvoicePayment } from "@customer-app/features/invoices/hooks/use-payni-invoice-payment";
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -111,37 +104,15 @@ function formatBaht(amount: number): string {
 }
 
 function DashboardPage() {
-  const qc = useQueryClient();
   const navigate = useNavigate();
   const quickActions = [
-    {
-      action: "bookings" as const,
-      label: "My bookings",
-      hint: "Upcoming and past visits",
-      icon: Calendar,
-    },
-    {
-      action: "contracts" as const,
-      label: "My contracts",
-      hint: "Agreements and renewals",
-      icon: FileText,
-    },
-    {
-      action: "invoices" as const,
-      label: "Invoices",
-      hint: "Pay and download receipts",
-      icon: CreditCard,
-    },
-    {
-      action: "chat" as const,
-      label: "Support chat",
-      hint: "Message the property team",
-      icon: MessageSquare,
-    },
+    { to: appHref("bookings"), label: "My bookings", hint: "Upcoming and past visits", icon: Calendar },
+    { to: appHref("leases"), label: "My spaces", hint: "Agreements and renewals", icon: FileText },
+    { to: appHref("invoices"), label: "Invoices", hint: "Pay and download receipts", icon: CreditCard },
+    { to: appHref("messages"), label: "Messages", hint: "Chat with the property team", icon: MessageSquare },
   ];
 
   const [detail, setDetail] = useState<CustomerAnnouncement | null>(null);
-  const [action, setAction] = useState<DashboardAction | null>(null);
   const session = useAuthSession();
   const user = toCustomerUserView(session);
   const bookingsQuery = useMyCustomerBookings();
@@ -157,7 +128,7 @@ function DashboardPage() {
     pageNumber: 1,
     pageSize: 20,
   });
-  const checkoutInvoiceMutation = useCheckoutMyInvoice();
+  const payni = usePayniInvoicePayment();
   const manualPaymentMutation = useSubmitMyInvoiceManualPayment();
   const bookings = (bookingsQuery.data ?? []) as CustomerBooking[];
   const announcements: CustomerAnnouncement[] = announcementsQuery.data ?? [];
@@ -176,37 +147,6 @@ function DashboardPage() {
       return ad.localeCompare(bd);
     });
   }, [invoicesPageQuery.data?.data]);
-
-  async function payNowInvoice(inv: CustomerTaxInvoiceListItem) {
-    try {
-      const checkout = await checkoutInvoiceMutation.mutateAsync({
-        invoiceId: inv.id,
-      });
-      if (checkout.redirectUrl?.trim()) {
-        const popup = openPayniCheckoutWindow(checkout.redirectUrl);
-        showToast.success({ title: "Complete payment in the Payni window" });
-        watchPayniInvoicePaid({
-          invoiceId: inv.id,
-          popup,
-          onPaid: () => {
-            showToast.success({ title: "Payment received" });
-            void qc.invalidateQueries({ queryKey: customerKeys.all });
-          },
-        });
-      } else {
-        showToast.error({
-          title: "Payment link not ready",
-          description:
-            "We could not open the payment page. Try again shortly or contact support.",
-        });
-      }
-    } catch (e: unknown) {
-      showToast.error({
-        title: "Could not start payment",
-        description: extractApiErrorMessage(e),
-      });
-    }
-  }
 
   const t = todayIso();
   const ym = currentYearMonth();
@@ -228,6 +168,9 @@ function DashboardPage() {
   );
 
   const monthDelta = bookingsThisMonth.length - bookingsLastMonth.length;
+  const nextVisit = [...upcomingBookings].sort((a, b) =>
+    a.booking_date.localeCompare(b.booking_date),
+  )[0];
 
   const activeHolds = holdsQuery.data?.data ?? [];
 
@@ -294,68 +237,111 @@ function DashboardPage() {
         </Button>
       </header>
 
+      {nextVisit ? (
+        <section className="overflow-hidden rounded-2xl border border-brass/35 bg-card shadow-md">
+          <div className="h-1 w-full bg-linear-to-r from-brass/70 via-brass to-brass/70" />
+          <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold tracking-[0.18em] text-brass-ink uppercase">
+                Next visit
+              </p>
+              <p className="mt-1 truncate text-lg font-semibold text-foreground">
+                {bookingUnitLabel(nextVisit)}
+              </p>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {nextVisit.booking_date === t
+                  ? "Today"
+                  : formatBookingDateLabel(nextVisit.booking_date)}
+                {nextVisit.slots?.length ? " · " + formatSlotsRangeAmPm(nextVisit.slots) : ""}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {nextVisit.status === "APPROVED" ? (
+                <Button asChild className="gap-2">
+                  <Link to={appHref("bookings/" + nextVisit.id) + "#booking-billing"}>
+                    Pay to confirm
+                  </Link>
+                </Button>
+              ) : null}
+              <Button asChild variant="outline">
+                <Link to={appHref("bookings/" + nextVisit.id)}>View booking</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       <section
         className="grid overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:grid-cols-2 lg:grid-cols-4"
         aria-label="At a glance"
       >
         <KpiCell
+          to={appHref("bookings") + "?tab=upcoming"}
           accent="bg-sky-500"
           label="Upcoming"
           value={String(upcomingBookings.length)}
           hint={
             upcomingBookings.length === 1
               ? "1 visit scheduled"
-              : `${upcomingBookings.length} visits scheduled`
+              : upcomingBookings.length + " visits scheduled"
           }
-          onClick={() => setAction("upcoming")}
         />
         <KpiCell
+          to={appHref("invoices")}
           accent={overdueCount > 0 ? "bg-red-500" : "bg-amber-500"}
           label="Unpaid invoices"
-          value={unpaidIssuedInvoices.length === 0 ? "0" : `฿${formatBaht(unpaidTotal)}`}
+          value={unpaidIssuedInvoices.length === 0 ? "0" : "฿" + formatBaht(unpaidTotal)}
           hint={
             unpaidIssuedInvoices.length === 0
               ? "All paid"
               : overdueCount > 0
-                ? `${overdueCount} overdue`
-                : `${unpaidIssuedInvoices.length} awaiting payment`
+                ? overdueCount + " overdue"
+                : unpaidIssuedInvoices.length + " awaiting payment"
           }
-          onClick={() => setAction("unpaid")}
         />
         <KpiCell
+          to={spacesHubHref("holds")}
           accent="bg-emerald-500"
           label="Active holds"
           value={String(activeHolds.length)}
           hint={
             activeHolds.length === 0
               ? "No unit on hold"
-              : `${activeHolds.length} holding deposit${activeHolds.length === 1 ? "" : "s"}`
+              : activeHolds.length +
+                " holding deposit" +
+                (activeHolds.length === 1 ? "" : "s")
           }
-          onClick={() => setAction("holds")}
         />
         <KpiCell
+          to={appHref("bookings") + "?tab=all"}
           accent="bg-violet-500"
           label="This month"
           value={String(bookingsThisMonth.length)}
           hint={
             monthDelta === 0
               ? "Same as last month"
-              : `${monthDelta > 0 ? "+" : ""}${monthDelta} vs last month`
+              : (monthDelta > 0 ? "+" : "") + monthDelta + " vs last month"
           }
-          onClick={() => setAction("month")}
         />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
         <div className="flex min-h-0 flex-col gap-4">
+          {payni.fallbackUrl ? (
+            <PayniPopupBlockedNotice
+              url={payni.fallbackUrl}
+              onDismiss={payni.dismissFallback}
+            />
+          ) : null}
+
           {invoicesPageQuery.isLoading || unpaidIssuedInvoices.length > 0 ? (
             <DashboardUnpaidInvoicesAlert
               appHref={appHref}
               invoices={unpaidIssuedInvoices}
               isLoading={invoicesPageQuery.isLoading}
-              checkoutPending={checkoutInvoiceMutation.isPending}
+              checkoutPending={payni.isPending}
               manualPaymentPending={manualPaymentMutation.isPending}
-              onPayNow={payNowInvoice}
+              onPayNow={(inv) => void payni.pay(inv.id)}
             />
           ) : null}
 
@@ -419,13 +405,12 @@ function DashboardPage() {
           <section className="rounded-2xl border border-border bg-card shadow-sm">
             <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
               <h2 className="text-sm font-semibold text-foreground">Upcoming visits</h2>
-              <button
-                type="button"
-                onClick={() => setAction("upcoming")}
+              <Link
+                to={appHref("bookings") + "?tab=upcoming"}
                 className="text-xs font-medium text-primary hover:underline"
               >
                 See all
-              </button>
+              </Link>
             </div>
             {upcomingBookings.length === 0 ? (
               <div className="flex flex-1 flex-col justify-center px-4 py-6">
@@ -477,10 +462,9 @@ function DashboardPage() {
             <h2 className="text-sm font-semibold text-foreground">Quick actions</h2>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {quickActions.map((a) => (
-                <button
-                  key={a.action}
-                  type="button"
-                  onClick={() => setAction(a.action)}
+                <Link
+                  key={a.label}
+                  to={a.to}
                   className="flex flex-col gap-1.5 rounded-xl border border-border bg-background px-3 py-2.5 text-left transition-colors hover:border-primary/30 hover:bg-accent/30"
                 >
                   <a.icon className="size-4 text-primary" aria-hidden />
@@ -488,7 +472,7 @@ function DashboardPage() {
                   <span className="text-[11px] leading-snug text-muted-foreground">
                     {a.hint}
                   </span>
-                </button>
+                </Link>
               ))}
             </div>
           </section>
@@ -508,7 +492,7 @@ function DashboardPage() {
             <DashboardLeaseCard
               contract={primaryContract}
               totalCount={leasesQuery.data?.totalCount ?? 1}
-              onViewAll={() => setAction("contracts")}
+              onViewAll={() => navigate(appHref("leases"))}
             />
           ) : null}
 
@@ -527,7 +511,7 @@ function DashboardPage() {
             <DashboardRentalCard
               rental={primaryRental}
               totalCount={rentalsQuery.data?.totalCount ?? 1}
-              onViewAll={() => setAction("contracts")}
+              onViewAll={() => navigate(appHref("leases"))}
             />
           ) : null}
 
@@ -537,14 +521,8 @@ function DashboardPage() {
               <p className="mt-1 text-xs text-muted-foreground">
                 Your agreement details will appear here once a contract is set up for you.
               </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="mt-4"
-                onClick={() => setAction("contracts")}
-              >
-                View contracts
+              <Button asChild size="sm" variant="outline" className="mt-4">
+                <Link to={appHref("leases")}>View contracts</Link>
               </Button>
             </section>
           ) : null}
@@ -604,7 +582,7 @@ function DashboardPage() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-base font-semibold text-foreground">Active unit holds</h2>
             <Link
-              to={appHref("holding-deposits")}
+              to={spacesHubHref("holds")}
               className="text-xs font-medium text-primary hover:underline"
             >
               See all
@@ -648,26 +626,6 @@ function DashboardPage() {
           if (!open) setDetail(null);
         }}
       />
-      <DashboardActionDialog
-        action={action}
-        onOpenChange={(open) => {
-          if (!open) setAction(null);
-        }}
-        bookings={bookings}
-        upcomingBookings={upcomingBookings}
-        bookingsThisMonth={bookingsThisMonth}
-        invoices={invoicesPageQuery.data?.data ?? []}
-        unpaidInvoices={unpaidIssuedInvoices}
-        holds={activeHolds}
-        contracts={leasesQuery.data?.data ?? []}
-        checkoutPending={checkoutInvoiceMutation.isPending}
-        manualPaymentPending={manualPaymentMutation.isPending}
-        onPayNow={payNowInvoice}
-        onSelectBooking={(booking) => {
-          setAction(null);
-          navigate(appHref(`bookings/${booking.id}`));
-        }}
-      />
     </div>
   );
 }
@@ -680,18 +638,17 @@ function KpiCell({
   label,
   value,
   hint,
-  onClick,
+  to,
 }: {
   accent: string;
   label: string;
   value: string;
   hint: string;
-  onClick: () => void;
+  to: string;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <Link
+      to={to}
       className="relative px-4 py-3 text-left transition-colors hover:bg-accent/30 sm:px-5"
     >
       <span className={cn("absolute inset-x-0 top-0 h-0.5", accent)} aria-hidden />
@@ -700,6 +657,6 @@ function KpiCell({
         {value}
       </p>
       <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
-    </button>
+    </Link>
   );
 }
