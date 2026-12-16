@@ -97,6 +97,8 @@ function mapCustomerBooking(d: CustomerBookingDto): CustomerBooking {
     unitName?: string;
     customerName?: string;
     customerEmail?: string;
+    confirmedByName?: string;
+    confirmedAt?: string;
   };
   const status = CUSTOMER_STATUSES.includes(d.status as CustomerBookingStatus)
     ? (d.status as CustomerBookingStatus)
@@ -126,6 +128,8 @@ function mapCustomerBooking(d: CustomerBookingDto): CustomerBooking {
     tax_invoice_id: d.taxInvoiceId ?? undefined,
     booking_contract_id: d.bookingContractId ?? undefined,
     contract_status: d.contractStatus ?? undefined,
+    confirmed_by_name: ext.confirmedByName ?? undefined,
+    confirmed_at: ext.confirmedAt ?? undefined,
   };
 }
 

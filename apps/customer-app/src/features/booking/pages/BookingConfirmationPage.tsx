@@ -2,6 +2,7 @@ import { Calendar, Check, Clock, Copy, Hash, MapPin, Timer } from "lucide-react"
 import { appHref } from "@customer-app/shared/lib/app-href";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { BookingQrCard } from "@customer-app/features/booking/components/BookingQrCard";
 import { Button, cn } from "@repo/ui";
 import { extractApiErrorMessage } from "@repo/booking-reservation";
 import {
@@ -23,7 +24,8 @@ function statusBadgeClass(confirmed: boolean): string {
     : "bg-orange-500/15 text-orange-800 ring-orange-500/25 dark:text-orange-300";
 }
 
-export function BookingConfirmationPage() {  const { bookingId } = useParams();
+export function BookingConfirmationPage() {
+  const { bookingId } = useParams();
   const bookingQuery = useMyCustomerBooking(bookingId);
   const booking = bookingQuery.data ?? null;
   const { key: exploreUnitKey, enabled: exploreEnabled } = exploreUnitRouteId(booking);
@@ -276,6 +278,16 @@ export function BookingConfirmationPage() {  const { bookingId } = useParams();
           </div>
         </div>
       </div>
+
+      {!awaitingManagerApproval && booking.status !== "CANCELLED" && booking.status !== "REJECTED" ? (
+        <div className="mt-6">
+          <BookingQrCard
+            bookingReference={String(ref)}
+            unitName={space?.name?.trim() || null}
+            dateLabel={formatBookingDateLabel(booking.booking_date)}
+          />
+        </div>
+      ) : null}
 
       <div className="mt-6 space-y-2">
         <Button

@@ -45,6 +45,7 @@ import {
   useCancelMyCustomerBooking,
   useMyCustomerBooking,
 } from "@customer-app/shared/queries/customer-booking.query";
+import { BookingQrCard } from "@customer-app/features/booking/components/BookingQrCard";
 import { BookingInvoiceSection } from "@customer-app/features/booking/components/BookingInvoiceSection";
 import { RequestServiceDialog } from "@customer-app/features/service-request/components/RequestServiceDialog";
 import { UnitChatPanel } from "@customer-app/features/messaging/components/UnitChatPanel";
@@ -480,6 +481,12 @@ export function BookingDetailPage() {
         ) : null}
           </div>
         </div>
+
+        {b.status !== "PENDING_APPROVAL" && b.status !== "CANCELLED" && b.status !== "REJECTED" ? (
+          <section id="booking-qr" className="scroll-mt-24">
+            <BookingQrCard bookingReference={String(refDisplay)} />
+          </section>
+        ) : null}
 
         <section id="booking-billing" className="scroll-mt-24">
           <BookingInvoiceSection

@@ -115,6 +115,9 @@ export type CustomerBooking = {
   tax_invoice_id?: number;
   booking_contract_id?: number;
   contract_status?: string;
+  /** Staff member who confirmed (checked in) the booking, and when. */
+  confirmed_by_name?: string;
+  confirmed_at?: string;
 };
 
 export type CustomerBookingPageRequest = {
