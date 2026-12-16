@@ -22,7 +22,7 @@ import {
   showToast,
   cn,
 } from "@repo/ui";
-import { CheckCircle2, Eye, MoreHorizontal, Pencil, Plus, RefreshCw, Search, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Trash2, XCircle } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { TablePagination } from "../components/TablePagination";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
@@ -99,6 +99,7 @@ export function CustomerBookingsPage() {
   const [statusModalValue, setStatusModalValue] =
     useState<CustomerBookingStatus>("PENDING_APPROVAL");
   const [savingStatusId, setSavingStatusId] = useState<string | null>(null);
+  const [deleteRow, setDeleteRow] = useState<CustomerBooking | null>(null);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedQuery(query.trim()), 400);
@@ -180,6 +181,26 @@ export function CustomerBookingsPage() {
         title: "Could not update booking",
         description: extractApiErrorMessage(e),
       });
+    }
+  }
+
+  async function deleteBooking(row: CustomerBooking) {
+    try {
+      await bookingService.deleteCustomerBooking(row.id);
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not delete booking",
+        description: extractApiErrorMessage(e),
+      });
+      throw e; // keeps the confirm dialog open
+    }
+    showToast.success({
+      title: "Booking deleted",
+      description: row.booking_reference || row.id,
+    });
+    setRefreshKey((k) => k + 1);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("property-booking-changed"));
     }
   }
 
@@ -486,6 +507,11 @@ export function CustomerBookingsPage() {
                             </DropdownMenuItem>
                           </>
                         ) : null}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem variant="destructive" onSelect={() => setDeleteRow(r)}>
+                          <Trash2 className="size-4" />
+                          Delete booking
+                        </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </td>
@@ -502,6 +528,25 @@ export function CustomerBookingsPage() {
           onPageSizeChange={setPageSize}
         />
       </div>
+
+      <ConfirmAlertModal
+        open={deleteRow != null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteRow(null);
+        }}
+        title="Delete booking?"
+        description={
+          deleteRow
+            ? `Delete ${deleteRow.booking_reference || deleteRow.id}? Its time slots become available again. Bookings with an issued or paid invoice can't be deleted; cancel them instead.`
+            : undefined
+        }
+        destructive
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (!deleteRow) return;
+          await deleteBooking(deleteRow);
+        }}
+      />
 
       <ConfirmAlertModal
         open={confirmAction != null}
