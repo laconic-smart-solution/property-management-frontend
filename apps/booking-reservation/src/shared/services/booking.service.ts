@@ -717,6 +717,13 @@ export const bookingService = {
     return mapCustomerBooking(data);
   },
 
+  /** DELETE `/customer-bookings/{id}` — admin soft delete (409 when an issued/paid invoice exists). */
+  async deleteCustomerBooking(id: string): Promise<void> {
+    const numericId = parsePositiveInt(id);
+    if (numericId == null) throw new Error("Invalid booking id");
+    await bookingsClient.delete(`/customer-bookings/${numericId}`);
+  },
+
   /** PATCH `/customer-bookings/{id}/status` — admin approve/reject; customer cancel (`CANCELLED`). */
   async updateCustomerBookingStatus(
     id: string,
