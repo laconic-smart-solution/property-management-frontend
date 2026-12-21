@@ -19,6 +19,7 @@ export default defineConfig({
       "@repo/admin-access": path.resolve(repoRoot, "packages/admin-access/src"),
       "@repo/auth-ui": path.resolve(repoRoot, "packages/auth-ui/src"),
       "@repo/auth-shared": path.resolve(repoRoot, "packages/auth-shared/src"),
+      "@repo/ui": path.resolve(repoRoot, "packages/ui/src"),
       react: path.resolve(repoRoot, "node_modules/react"),
       "react-dom": path.resolve(repoRoot, "node_modules/react-dom"),
       "@analytics-reporting": path.resolve(
@@ -59,6 +60,7 @@ export default defineConfig({
       "@repo/admin-access",
       "@repo/auth-ui",
       "@repo/auth-shared",
+      "@repo/ui",
     ],
   },
   server: { host: "::", port: 7006 },

@@ -14,8 +14,9 @@ import {
   ADMIN_ORGANIZATIONS_CHANGED,
   type AdminOrganizationsChangedDetail,
 } from "@/lib/admin-organizations-changed";
+import { markAdminOrgConfirmedForSession } from "@/lib/admin-org-session";
 import { getSessionUserNumericId, isSessionAdmin } from "@/shared/auth/session-user-id";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const ORG_PAGE_SIZE = 100;
 
@@ -55,6 +56,7 @@ export function useOrganizationSwitcher() {
   });
 
   const navigate = useNavigate();
+  const location = useLocation();
   const canManageOrganizations = isSessionAdmin();
   const authRevision = useAuthStore(
     (s) => `${s.isAuthenticated}:${s.user?.id ?? ""}:${s.user?.role ?? ""}`,
@@ -141,6 +143,7 @@ export function useOrganizationSwitcher() {
     const firstId = String(first.id);
     setSelected(firstId);
     writeOrganizationIdToCookie(firstId);
+    markAdminOrgConfirmedForSession(firstId);
     dispatchAdminOrganizationSelectionChanged();
   }, [loading, orgs, selected]);
 
@@ -148,9 +151,23 @@ export function useOrganizationSwitcher() {
     setSelected(id);
     if (id) {
       writeOrganizationIdToCookie(id);
+      markAdminOrgConfirmedForSession(id);
       dispatchAdminOrganizationSelectionChanged();
+      const picked = orgs.find((o) => String(o.id) === id);
+      if (picked) {
+        showToast.success({ title: `Switched to ${picked.name}` });
+      }
     }
     navigate("/home");
+  };
+
+  const onOpenWorkspaceSelector = () => {
+    const current = `${location.pathname}${location.search}`;
+    const qs = new URLSearchParams({ switch: "1" });
+    if (current && current !== "/select-organization") {
+      qs.set("next", current);
+    }
+    navigate(`/select-organization?${qs.toString()}`);
   };
 
   const onManage = () => {
@@ -164,6 +181,7 @@ export function useOrganizationSwitcher() {
     selectedOrg,
     canManageOrganizations,
     onPick,
+    onOpenWorkspaceSelector,
     onManage,
   };
 }

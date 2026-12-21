@@ -11,17 +11,26 @@ import {
   OrgTile,
   organizationMenuContentClassName,
 } from "@/components/shell/OrganizationSwitcherShared";
-import { useOrganizationSwitcher } from "@/components/shell/useOrganizationSwitcher";
+import {
+  orgSubtitleLine,
+  useOrganizationSwitcher,
+} from "@/components/shell/useOrganizationSwitcher";
 
 /**
- * The selected organization *is* the app identity here — this replaces the
- * generic product logo/name at the top of the sidebar (Slack/Notion/Linear
- * convention: the workspace switcher lives where a static logo would
- * otherwise sit, since which org you're in matters more than the product name).
+ * The selected organization is the workspace identity at the top of the
+ * Deep Forest Charcoal sidebar.
  */
 export function SidebarOrganizationSwitcher({ collapsed }: { collapsed: boolean }) {
-  const { orgs, loading, selected, selectedOrg, canManageOrganizations, onPick, onManage } =
-    useOrganizationSwitcher();
+  const {
+    orgs,
+    loading,
+    selected,
+    selectedOrg,
+    canManageOrganizations,
+    onPick,
+    onOpenWorkspaceSelector,
+    onManage,
+  } = useOrganizationSwitcher();
 
   return (
     <DropdownMenu>
@@ -29,10 +38,10 @@ export function SidebarOrganizationSwitcher({ collapsed }: { collapsed: boolean 
         <button
           type="button"
           className={cn(
-            "flex items-center gap-2.5 rounded-lg border border-transparent py-2 text-left transition-colors",
-            "hover:border-stone-700 hover:bg-stone-800",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-stone-900",
-            "data-[state=open]:border-stone-700 data-[state=open]:bg-stone-800",
+            "flex items-center gap-2.5 rounded-lg border border-transparent py-1.5 text-left transition-colors",
+            "hover:border-sidebar-border hover:bg-sidebar-surface",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-primary focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
+            "data-[state=open]:border-sidebar-border data-[state=open]:bg-sidebar-surface",
             collapsed ? "w-auto justify-center px-1.5" : "w-full min-w-0 px-2",
           )}
           disabled={loading}
@@ -40,17 +49,27 @@ export function SidebarOrganizationSwitcher({ collapsed }: { collapsed: boolean 
           title={selectedOrg?.name ?? "Select organization"}
         >
           {loading ? (
-            <Skeleton className="size-9 shrink-0 rounded-lg" />
+            <Skeleton className="size-9 shrink-0 rounded-lg bg-sidebar-surface" />
           ) : (
-            <OrgTile org={selectedOrg ?? null} size="md" />
+            <OrgTile org={selectedOrg ?? null} size="md" tone="sidebar" />
           )}
           {!collapsed ? (
             <>
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-100">
-                {selectedOrg ? selectedOrg.name : "Select organization"}
-              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold leading-tight text-sidebar-foreground">
+                  {selectedOrg ? selectedOrg.name : "Select workspace"}
+                </p>
+                {selectedOrg ? (
+                  <p className="mt-0.5 truncate font-mono text-[10px] uppercase tracking-wider text-sidebar-muted">
+                    {orgSubtitleLine(selectedOrg)}
+                  </p>
+                ) : null}
+              </div>
               {!loading ? (
-                <ChevronsUpDown className="size-3.5 shrink-0 text-stone-500" aria-hidden />
+                <ChevronsUpDown
+                  className="size-3.5 shrink-0 text-sidebar-muted"
+                  aria-hidden
+                />
               ) : null}
             </>
           ) : null}
@@ -67,6 +86,7 @@ export function SidebarOrganizationSwitcher({ collapsed }: { collapsed: boolean 
           orgs={orgs}
           selected={selected}
           onPick={onPick}
+          onOpenWorkspaceSelector={onOpenWorkspaceSelector}
           canManageOrganizations={canManageOrganizations}
           onManage={onManage}
         />

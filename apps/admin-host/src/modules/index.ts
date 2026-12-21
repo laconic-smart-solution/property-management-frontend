@@ -11,10 +11,12 @@ export {
   isModuleAllowed,
 } from "./module-registry";
 export {
+  buildSidebarDomainSections,
   buildSidebarNavEntries,
   SIDEBAR_NAV_GROUPS,
 } from "./sidebar-nav-structure";
 export type {
+  SidebarDomainSection,
   SidebarNavEntry,
   SidebarNavGroup,
   SidebarNavLink,
