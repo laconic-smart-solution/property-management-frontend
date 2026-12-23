@@ -15,7 +15,10 @@ import {
 } from "@/pages/billing/tax-invoice-entity";
 import { InvoicePreview, printInvoiceDocument } from "@/features/billing/component/Invoice";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { taxReceiptEditorPath } from "@/pages/billing/tax-invoice-document-kind";
+import {
+  RECEIPT_VARIANTS,
+  type ReceiptVariantId,
+} from "@/pages/billing/receipt-variant";
 import type { TaxInvoiceFormValues } from "@/pages/billing/tax-invoice-form.schema";
 import { Button, cn, Skeleton } from "@repo/ui";
 import { Pencil, Printer } from "lucide-react";
@@ -59,7 +62,12 @@ function MetaBlock({
   );
 }
 
-export function BillingGeneratedReceiptDetailPage() {
+export function BillingGeneratedReceiptDetailPage({
+  variant: variantId = "tax",
+}: {
+  variant?: ReceiptVariantId;
+}) {
+  const variant = RECEIPT_VARIANTS[variantId];
   const { receiptId: receiptIdParam } = useParams<{ receiptId: string }>();
   const [searchParams] = useSearchParams();
   const rawId = receiptIdParam || searchParams.get("id") || "";
@@ -78,7 +86,7 @@ export function BillingGeneratedReceiptDetailPage() {
 
   const load = useCallback(async () => {
     if (!Number.isFinite(receiptId) || receiptId <= 0) return;
-    const r = await getReceiptById(receiptId);
+    const r = await getReceiptById(receiptId, variant.apiPath);
     setDetail(r);
     const mapped = mapTaxInvoiceDetailToFormValues(
       mapReceiptDetailToTaxInvoiceDetail(r),
@@ -88,7 +96,7 @@ export function BillingGeneratedReceiptDetailPage() {
       ...mapped,
       signatures: { ...mapped.signatures, receivedByDate: "" },
     });
-  }, [receiptId]);
+  }, [receiptId, variant]);
 
   useEffect(() => {
     if (!validId) {
@@ -168,7 +176,7 @@ export function BillingGeneratedReceiptDetailPage() {
               Print
             </Button>
             <Button asChild variant="default" className="shrink-0 gap-2">
-              <Link to={taxReceiptEditorPath(receiptId)}>
+              <Link to={`${variant.editorPath}?receiptId=${receiptId}`}>
                 <Pencil className="size-4" />
                 Edit receipt
               </Link>

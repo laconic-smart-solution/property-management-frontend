@@ -33,6 +33,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   receipt: "Tax Invoice",
   "tax-invoice-receipt": "Tax Invoice",
   "generated-receipt": "Tax Invoice",
+  "customer-receipt": "Receipt",
+  "generated-customer-receipt": "Receipt",
   memos: "Credit / Debit Notes",
   documents: "Documents",
   "additional-forms": "Form Templates",
