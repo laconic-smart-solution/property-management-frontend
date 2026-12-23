@@ -84,6 +84,12 @@ function exploreCrumbs(
     }
     return [HOME, spaces, current("Buildings")];
   }
+  if (b === "floor-plan") {
+    if (c) {
+      return [HOME, spaces, link("Floor plans", "explore/floor-plan"), current("Floor plan")];
+    }
+    return [HOME, spaces, current("Floor plans")];
+  }
   if (b === "floors") {
     if (c) {
       return [HOME, spaces, link("Floors", "explore/floors"), current("Floor")];

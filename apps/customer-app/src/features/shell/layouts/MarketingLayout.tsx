@@ -13,7 +13,7 @@ function isExploreBrowsePath(pathname: string): boolean {
   if (path.startsWith("/explore/projects")) return true;
   if (path.startsWith("/explore/buildings")) return true;
   if (path.startsWith("/explore/floors")) return true;
-  if (path === "/explore/floor-plan") return true;
+  if (path === "/explore/floor-plan" || path.startsWith("/explore/floor-plan/")) return true;
   return false;
 }
 

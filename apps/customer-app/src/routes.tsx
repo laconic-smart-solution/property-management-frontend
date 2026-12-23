@@ -14,6 +14,8 @@ import { ExploreBuildingUnitsPage } from "@customer-app/features/explore/pages/E
 import { ExploreBuildingsListPage } from "@customer-app/features/explore/pages/ExploreBuildingsListPage";
 import { ExploreFloorUnitsPage } from "@customer-app/features/explore/pages/ExploreFloorUnitsPage";
 import { ExploreFloorsListPage } from "@customer-app/features/explore/pages/ExploreFloorsListPage";
+import { FloorListPage } from "@customer-app/features/floor-plan-viewer/pages/FloorListPage";
+import { FloorPlanViewerPage } from "@customer-app/features/floor-plan-viewer/pages/FloorPlanViewerPage";
 import { ExploreProjectUnitsPage } from "@customer-app/features/explore/pages/ExploreProjectUnitsPage";
 import { ExploreProjectsListPage } from "@customer-app/features/explore/pages/ExploreProjectsListPage";
 import { LandingPage } from "@customer-app/features/landing/pages/LandingPage";
@@ -75,9 +77,10 @@ export const customerRoutes: RouteObject[] = [
       { path: "explore/buildings", element: <ExploreBuildingsListPage /> },
       { path: "explore/floors/:floorId", element: <ExploreFloorUnitsPage /> },
       { path: "explore/floors", element: <ExploreFloorsListPage /> },
+      { path: "explore/floor-plan", element: <FloorListPage /> },
       {
-        path: "explore/floor-plan",
-        element: <Navigate to="/explore/units" replace />,
+        path: "explore/floor-plan/:floorId",
+        element: <FloorPlanViewerPage />,
       },
       { path: "explore/:unitId", element: <SpaceDetailPage /> },
       { path: "*", element: <NotFoundPage /> },
