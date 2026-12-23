@@ -3465,7 +3465,7 @@ export function CustomerBookingFormDialog({
                   <div className="flex justify-center py-2">
                     <div
                       className={cn(
-                        "bg-white p-3.5 rounded-2xl border shadow-md inline-block",
+                        "light-surface bg-white p-3.5 rounded-2xl border shadow-md inline-block",
                         paymentCompleted
                           ? "border-emerald-500/20"
                           : "border-purple-500/20"

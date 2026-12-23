@@ -38,7 +38,8 @@ export function Modal({ open, title, onClose, children, user }: ModalProps) {
           maxWidth: "min(520px, 92vw)",
           padding: 20,
           borderRadius: 10,
-          background: "#fff",
+          background: "var(--card, #fff)",
+          color: "var(--card-foreground, inherit)",
           boxShadow: "0 20px 50px rgba(0,0,0,0.2)",
         }}
         onClick={(e) => e.stopPropagation()}
@@ -57,7 +58,7 @@ export function Modal({ open, title, onClose, children, user }: ModalProps) {
               {title}
             </h2>
             {user ? (
-              <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "#64748b" }}>
+              <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "var(--muted-foreground, #64748b)" }}>
                 {user.name}
               </p>
             ) : null}

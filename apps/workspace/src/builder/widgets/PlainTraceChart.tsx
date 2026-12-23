@@ -96,13 +96,13 @@ export function PlainTraceChart({
             x: {
               grid: { display: false },
               border: { display: false },
-              ticks: { color: "#78716c", font: { size: 9 }, maxRotation: 0 },
+              ticks: { color: "#857f79", font: { size: 9 }, maxRotation: 0 },
             },
             y: {
-              grid: { color: "#f5f5f4" },
+              grid: { color: "rgba(120, 113, 108, 0.18)" },
               border: { display: false },
               ticks: {
-                color: "#78716c",
+                color: "#857f79",
                 font: { size: 9 },
                 maxTicksLimit: 4,
                 callback: (value) => formatTick(Number(value)),

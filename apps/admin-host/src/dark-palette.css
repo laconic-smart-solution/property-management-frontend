@@ -1,0 +1,678 @@
+/*
+ * Admin dark mode for hard-coded light utilities.
+ *
+ * Feature modules use literal palette classes (`bg-white`, `text-stone-900`, `bg-emerald-50`, ...).
+ * Tailwind resolves a colour per property (`--background-color-*`, `--text-color-*`, `--border-color-*`,
+ * `--ring-color-*`) before the shared `--color-*`, so light surfaces and dark text can be re-pointed in
+ * dark mode without touching `text-white`, solid buttons, or explicit `dark:` classes.
+ *
+ * Every entry falls back to the stock palette when its `--dm-*` variable is unset, so light mode is
+ * unchanged. Only shades that are unreadable in dark mode are listed.
+ *
+ * Wrap content that must stay light (paper documents, floor plans, QR codes) in `.light-surface`.
+ */
+@theme inline {
+  --background-color-white: var(--dm-bg-white, var(--color-white));
+  --text-color-black: var(--dm-text-black, var(--color-black));
+
+  --background-color-stone-50: var(--dm-bg-50, var(--color-stone-50));
+  --background-color-stone-100: var(--dm-bg-100, var(--color-stone-100));
+  --background-color-stone-200: var(--dm-bg-200, var(--color-stone-200));
+  --background-color-stone-300: var(--dm-bg-300, var(--color-stone-300));
+  --border-color-stone-50: var(--dm-border-50, var(--color-stone-50));
+  --border-color-stone-100: var(--dm-border-100, var(--color-stone-100));
+  --border-color-stone-200: var(--dm-border-200, var(--color-stone-200));
+  --border-color-stone-300: var(--dm-border-300, var(--color-stone-300));
+  --border-color-stone-400: var(--dm-border-400, var(--color-stone-400));
+  --ring-color-stone-100: var(--dm-border-100, var(--color-stone-100));
+  --ring-color-stone-200: var(--dm-border-200, var(--color-stone-200));
+  --ring-color-stone-300: var(--dm-border-300, var(--color-stone-300));
+  --text-color-stone-400: var(--dm-text-400, var(--color-stone-400));
+  --text-color-stone-500: var(--dm-text-500, var(--color-stone-500));
+  --text-color-stone-600: var(--dm-text-600, var(--color-stone-600));
+  --text-color-stone-700: var(--dm-text-700, var(--color-stone-700));
+  --text-color-stone-800: var(--dm-text-800, var(--color-stone-800));
+  --text-color-stone-900: var(--dm-text-900, var(--color-stone-900));
+  --text-color-stone-950: var(--dm-text-950, var(--color-stone-950));
+
+  --background-color-slate-50: var(--dm-bg-50, var(--color-slate-50));
+  --background-color-slate-100: var(--dm-bg-100, var(--color-slate-100));
+  --background-color-slate-200: var(--dm-bg-200, var(--color-slate-200));
+  --background-color-slate-300: var(--dm-bg-300, var(--color-slate-300));
+  --border-color-slate-50: var(--dm-border-50, var(--color-slate-50));
+  --border-color-slate-100: var(--dm-border-100, var(--color-slate-100));
+  --border-color-slate-200: var(--dm-border-200, var(--color-slate-200));
+  --border-color-slate-300: var(--dm-border-300, var(--color-slate-300));
+  --border-color-slate-400: var(--dm-border-400, var(--color-slate-400));
+  --ring-color-slate-100: var(--dm-border-100, var(--color-slate-100));
+  --ring-color-slate-200: var(--dm-border-200, var(--color-slate-200));
+  --ring-color-slate-300: var(--dm-border-300, var(--color-slate-300));
+  --text-color-slate-400: var(--dm-text-400, var(--color-slate-400));
+  --text-color-slate-500: var(--dm-text-500, var(--color-slate-500));
+  --text-color-slate-600: var(--dm-text-600, var(--color-slate-600));
+  --text-color-slate-700: var(--dm-text-700, var(--color-slate-700));
+  --text-color-slate-800: var(--dm-text-800, var(--color-slate-800));
+  --text-color-slate-900: var(--dm-text-900, var(--color-slate-900));
+  --text-color-slate-950: var(--dm-text-950, var(--color-slate-950));
+
+  --background-color-gray-50: var(--dm-bg-50, var(--color-gray-50));
+  --background-color-gray-100: var(--dm-bg-100, var(--color-gray-100));
+  --background-color-gray-200: var(--dm-bg-200, var(--color-gray-200));
+  --background-color-gray-300: var(--dm-bg-300, var(--color-gray-300));
+  --border-color-gray-50: var(--dm-border-50, var(--color-gray-50));
+  --border-color-gray-100: var(--dm-border-100, var(--color-gray-100));
+  --border-color-gray-200: var(--dm-border-200, var(--color-gray-200));
+  --border-color-gray-300: var(--dm-border-300, var(--color-gray-300));
+  --border-color-gray-400: var(--dm-border-400, var(--color-gray-400));
+  --ring-color-gray-100: var(--dm-border-100, var(--color-gray-100));
+  --ring-color-gray-200: var(--dm-border-200, var(--color-gray-200));
+  --ring-color-gray-300: var(--dm-border-300, var(--color-gray-300));
+  --text-color-gray-400: var(--dm-text-400, var(--color-gray-400));
+  --text-color-gray-500: var(--dm-text-500, var(--color-gray-500));
+  --text-color-gray-600: var(--dm-text-600, var(--color-gray-600));
+  --text-color-gray-700: var(--dm-text-700, var(--color-gray-700));
+  --text-color-gray-800: var(--dm-text-800, var(--color-gray-800));
+  --text-color-gray-900: var(--dm-text-900, var(--color-gray-900));
+  --text-color-gray-950: var(--dm-text-950, var(--color-gray-950));
+
+  --background-color-zinc-50: var(--dm-bg-50, var(--color-zinc-50));
+  --background-color-zinc-100: var(--dm-bg-100, var(--color-zinc-100));
+  --background-color-zinc-200: var(--dm-bg-200, var(--color-zinc-200));
+  --background-color-zinc-300: var(--dm-bg-300, var(--color-zinc-300));
+  --border-color-zinc-50: var(--dm-border-50, var(--color-zinc-50));
+  --border-color-zinc-100: var(--dm-border-100, var(--color-zinc-100));
+  --border-color-zinc-200: var(--dm-border-200, var(--color-zinc-200));
+  --border-color-zinc-300: var(--dm-border-300, var(--color-zinc-300));
+  --border-color-zinc-400: var(--dm-border-400, var(--color-zinc-400));
+  --ring-color-zinc-100: var(--dm-border-100, var(--color-zinc-100));
+  --ring-color-zinc-200: var(--dm-border-200, var(--color-zinc-200));
+  --ring-color-zinc-300: var(--dm-border-300, var(--color-zinc-300));
+  --text-color-zinc-400: var(--dm-text-400, var(--color-zinc-400));
+  --text-color-zinc-500: var(--dm-text-500, var(--color-zinc-500));
+  --text-color-zinc-600: var(--dm-text-600, var(--color-zinc-600));
+  --text-color-zinc-700: var(--dm-text-700, var(--color-zinc-700));
+  --text-color-zinc-800: var(--dm-text-800, var(--color-zinc-800));
+  --text-color-zinc-900: var(--dm-text-900, var(--color-zinc-900));
+  --text-color-zinc-950: var(--dm-text-950, var(--color-zinc-950));
+
+  --background-color-neutral-50: var(--dm-bg-50, var(--color-neutral-50));
+  --background-color-neutral-100: var(--dm-bg-100, var(--color-neutral-100));
+  --background-color-neutral-200: var(--dm-bg-200, var(--color-neutral-200));
+  --background-color-neutral-300: var(--dm-bg-300, var(--color-neutral-300));
+  --border-color-neutral-50: var(--dm-border-50, var(--color-neutral-50));
+  --border-color-neutral-100: var(--dm-border-100, var(--color-neutral-100));
+  --border-color-neutral-200: var(--dm-border-200, var(--color-neutral-200));
+  --border-color-neutral-300: var(--dm-border-300, var(--color-neutral-300));
+  --border-color-neutral-400: var(--dm-border-400, var(--color-neutral-400));
+  --ring-color-neutral-100: var(--dm-border-100, var(--color-neutral-100));
+  --ring-color-neutral-200: var(--dm-border-200, var(--color-neutral-200));
+  --ring-color-neutral-300: var(--dm-border-300, var(--color-neutral-300));
+  --text-color-neutral-400: var(--dm-text-400, var(--color-neutral-400));
+  --text-color-neutral-500: var(--dm-text-500, var(--color-neutral-500));
+  --text-color-neutral-600: var(--dm-text-600, var(--color-neutral-600));
+  --text-color-neutral-700: var(--dm-text-700, var(--color-neutral-700));
+  --text-color-neutral-800: var(--dm-text-800, var(--color-neutral-800));
+  --text-color-neutral-900: var(--dm-text-900, var(--color-neutral-900));
+  --text-color-neutral-950: var(--dm-text-950, var(--color-neutral-950));
+
+  --background-color-red-50: var(--dm-red-bg-50, var(--color-red-50));
+  --background-color-red-100: var(--dm-red-bg-100, var(--color-red-100));
+  --background-color-red-200: var(--dm-red-bg-200, var(--color-red-200));
+  --border-color-red-100: var(--dm-red-border, var(--color-red-100));
+  --ring-color-red-100: var(--dm-red-border, var(--color-red-100));
+  --border-color-red-200: var(--dm-red-border, var(--color-red-200));
+  --ring-color-red-200: var(--dm-red-border, var(--color-red-200));
+  --border-color-red-300: var(--dm-red-border, var(--color-red-300));
+  --ring-color-red-300: var(--dm-red-border, var(--color-red-300));
+  --text-color-red-600: var(--dm-red-text, var(--color-red-600));
+  --text-color-red-700: var(--dm-red-text, var(--color-red-700));
+  --text-color-red-800: var(--dm-red-text-strong, var(--color-red-800));
+  --text-color-red-900: var(--dm-red-text-strong, var(--color-red-900));
+  --text-color-red-950: var(--dm-red-text-strong, var(--color-red-950));
+
+  --background-color-orange-50: var(--dm-orange-bg-50, var(--color-orange-50));
+  --background-color-orange-100: var(--dm-orange-bg-100, var(--color-orange-100));
+  --background-color-orange-200: var(--dm-orange-bg-200, var(--color-orange-200));
+  --border-color-orange-100: var(--dm-orange-border, var(--color-orange-100));
+  --ring-color-orange-100: var(--dm-orange-border, var(--color-orange-100));
+  --border-color-orange-200: var(--dm-orange-border, var(--color-orange-200));
+  --ring-color-orange-200: var(--dm-orange-border, var(--color-orange-200));
+  --border-color-orange-300: var(--dm-orange-border, var(--color-orange-300));
+  --ring-color-orange-300: var(--dm-orange-border, var(--color-orange-300));
+  --text-color-orange-600: var(--dm-orange-text, var(--color-orange-600));
+  --text-color-orange-700: var(--dm-orange-text, var(--color-orange-700));
+  --text-color-orange-800: var(--dm-orange-text-strong, var(--color-orange-800));
+  --text-color-orange-900: var(--dm-orange-text-strong, var(--color-orange-900));
+  --text-color-orange-950: var(--dm-orange-text-strong, var(--color-orange-950));
+
+  --background-color-amber-50: var(--dm-amber-bg-50, var(--color-amber-50));
+  --background-color-amber-100: var(--dm-amber-bg-100, var(--color-amber-100));
+  --background-color-amber-200: var(--dm-amber-bg-200, var(--color-amber-200));
+  --border-color-amber-100: var(--dm-amber-border, var(--color-amber-100));
+  --ring-color-amber-100: var(--dm-amber-border, var(--color-amber-100));
+  --border-color-amber-200: var(--dm-amber-border, var(--color-amber-200));
+  --ring-color-amber-200: var(--dm-amber-border, var(--color-amber-200));
+  --border-color-amber-300: var(--dm-amber-border, var(--color-amber-300));
+  --ring-color-amber-300: var(--dm-amber-border, var(--color-amber-300));
+  --text-color-amber-600: var(--dm-amber-text, var(--color-amber-600));
+  --text-color-amber-700: var(--dm-amber-text, var(--color-amber-700));
+  --text-color-amber-800: var(--dm-amber-text-strong, var(--color-amber-800));
+  --text-color-amber-900: var(--dm-amber-text-strong, var(--color-amber-900));
+  --text-color-amber-950: var(--dm-amber-text-strong, var(--color-amber-950));
+
+  --background-color-yellow-50: var(--dm-yellow-bg-50, var(--color-yellow-50));
+  --background-color-yellow-100: var(--dm-yellow-bg-100, var(--color-yellow-100));
+  --background-color-yellow-200: var(--dm-yellow-bg-200, var(--color-yellow-200));
+  --border-color-yellow-100: var(--dm-yellow-border, var(--color-yellow-100));
+  --ring-color-yellow-100: var(--dm-yellow-border, var(--color-yellow-100));
+  --border-color-yellow-200: var(--dm-yellow-border, var(--color-yellow-200));
+  --ring-color-yellow-200: var(--dm-yellow-border, var(--color-yellow-200));
+  --border-color-yellow-300: var(--dm-yellow-border, var(--color-yellow-300));
+  --ring-color-yellow-300: var(--dm-yellow-border, var(--color-yellow-300));
+  --text-color-yellow-600: var(--dm-yellow-text, var(--color-yellow-600));
+  --text-color-yellow-700: var(--dm-yellow-text, var(--color-yellow-700));
+  --text-color-yellow-800: var(--dm-yellow-text-strong, var(--color-yellow-800));
+  --text-color-yellow-900: var(--dm-yellow-text-strong, var(--color-yellow-900));
+  --text-color-yellow-950: var(--dm-yellow-text-strong, var(--color-yellow-950));
+
+  --background-color-lime-50: var(--dm-lime-bg-50, var(--color-lime-50));
+  --background-color-lime-100: var(--dm-lime-bg-100, var(--color-lime-100));
+  --background-color-lime-200: var(--dm-lime-bg-200, var(--color-lime-200));
+  --border-color-lime-100: var(--dm-lime-border, var(--color-lime-100));
+  --ring-color-lime-100: var(--dm-lime-border, var(--color-lime-100));
+  --border-color-lime-200: var(--dm-lime-border, var(--color-lime-200));
+  --ring-color-lime-200: var(--dm-lime-border, var(--color-lime-200));
+  --border-color-lime-300: var(--dm-lime-border, var(--color-lime-300));
+  --ring-color-lime-300: var(--dm-lime-border, var(--color-lime-300));
+  --text-color-lime-600: var(--dm-lime-text, var(--color-lime-600));
+  --text-color-lime-700: var(--dm-lime-text, var(--color-lime-700));
+  --text-color-lime-800: var(--dm-lime-text-strong, var(--color-lime-800));
+  --text-color-lime-900: var(--dm-lime-text-strong, var(--color-lime-900));
+  --text-color-lime-950: var(--dm-lime-text-strong, var(--color-lime-950));
+
+  --background-color-green-50: var(--dm-green-bg-50, var(--color-green-50));
+  --background-color-green-100: var(--dm-green-bg-100, var(--color-green-100));
+  --background-color-green-200: var(--dm-green-bg-200, var(--color-green-200));
+  --border-color-green-100: var(--dm-green-border, var(--color-green-100));
+  --ring-color-green-100: var(--dm-green-border, var(--color-green-100));
+  --border-color-green-200: var(--dm-green-border, var(--color-green-200));
+  --ring-color-green-200: var(--dm-green-border, var(--color-green-200));
+  --border-color-green-300: var(--dm-green-border, var(--color-green-300));
+  --ring-color-green-300: var(--dm-green-border, var(--color-green-300));
+  --text-color-green-600: var(--dm-green-text, var(--color-green-600));
+  --text-color-green-700: var(--dm-green-text, var(--color-green-700));
+  --text-color-green-800: var(--dm-green-text-strong, var(--color-green-800));
+  --text-color-green-900: var(--dm-green-text-strong, var(--color-green-900));
+  --text-color-green-950: var(--dm-green-text-strong, var(--color-green-950));
+
+  --background-color-emerald-50: var(--dm-emerald-bg-50, var(--color-emerald-50));
+  --background-color-emerald-100: var(--dm-emerald-bg-100, var(--color-emerald-100));
+  --background-color-emerald-200: var(--dm-emerald-bg-200, var(--color-emerald-200));
+  --border-color-emerald-100: var(--dm-emerald-border, var(--color-emerald-100));
+  --ring-color-emerald-100: var(--dm-emerald-border, var(--color-emerald-100));
+  --border-color-emerald-200: var(--dm-emerald-border, var(--color-emerald-200));
+  --ring-color-emerald-200: var(--dm-emerald-border, var(--color-emerald-200));
+  --border-color-emerald-300: var(--dm-emerald-border, var(--color-emerald-300));
+  --ring-color-emerald-300: var(--dm-emerald-border, var(--color-emerald-300));
+  --text-color-emerald-600: var(--dm-emerald-text, var(--color-emerald-600));
+  --text-color-emerald-700: var(--dm-emerald-text, var(--color-emerald-700));
+  --text-color-emerald-800: var(--dm-emerald-text-strong, var(--color-emerald-800));
+  --text-color-emerald-900: var(--dm-emerald-text-strong, var(--color-emerald-900));
+  --text-color-emerald-950: var(--dm-emerald-text-strong, var(--color-emerald-950));
+
+  --background-color-teal-50: var(--dm-teal-bg-50, var(--color-teal-50));
+  --background-color-teal-100: var(--dm-teal-bg-100, var(--color-teal-100));
+  --background-color-teal-200: var(--dm-teal-bg-200, var(--color-teal-200));
+  --border-color-teal-100: var(--dm-teal-border, var(--color-teal-100));
+  --ring-color-teal-100: var(--dm-teal-border, var(--color-teal-100));
+  --border-color-teal-200: var(--dm-teal-border, var(--color-teal-200));
+  --ring-color-teal-200: var(--dm-teal-border, var(--color-teal-200));
+  --border-color-teal-300: var(--dm-teal-border, var(--color-teal-300));
+  --ring-color-teal-300: var(--dm-teal-border, var(--color-teal-300));
+  --text-color-teal-600: var(--dm-teal-text, var(--color-teal-600));
+  --text-color-teal-700: var(--dm-teal-text, var(--color-teal-700));
+  --text-color-teal-800: var(--dm-teal-text-strong, var(--color-teal-800));
+  --text-color-teal-900: var(--dm-teal-text-strong, var(--color-teal-900));
+  --text-color-teal-950: var(--dm-teal-text-strong, var(--color-teal-950));
+
+  --background-color-cyan-50: var(--dm-cyan-bg-50, var(--color-cyan-50));
+  --background-color-cyan-100: var(--dm-cyan-bg-100, var(--color-cyan-100));
+  --background-color-cyan-200: var(--dm-cyan-bg-200, var(--color-cyan-200));
+  --border-color-cyan-100: var(--dm-cyan-border, var(--color-cyan-100));
+  --ring-color-cyan-100: var(--dm-cyan-border, var(--color-cyan-100));
+  --border-color-cyan-200: var(--dm-cyan-border, var(--color-cyan-200));
+  --ring-color-cyan-200: var(--dm-cyan-border, var(--color-cyan-200));
+  --border-color-cyan-300: var(--dm-cyan-border, var(--color-cyan-300));
+  --ring-color-cyan-300: var(--dm-cyan-border, var(--color-cyan-300));
+  --text-color-cyan-600: var(--dm-cyan-text, var(--color-cyan-600));
+  --text-color-cyan-700: var(--dm-cyan-text, var(--color-cyan-700));
+  --text-color-cyan-800: var(--dm-cyan-text-strong, var(--color-cyan-800));
+  --text-color-cyan-900: var(--dm-cyan-text-strong, var(--color-cyan-900));
+  --text-color-cyan-950: var(--dm-cyan-text-strong, var(--color-cyan-950));
+
+  --background-color-sky-50: var(--dm-sky-bg-50, var(--color-sky-50));
+  --background-color-sky-100: var(--dm-sky-bg-100, var(--color-sky-100));
+  --background-color-sky-200: var(--dm-sky-bg-200, var(--color-sky-200));
+  --border-color-sky-100: var(--dm-sky-border, var(--color-sky-100));
+  --ring-color-sky-100: var(--dm-sky-border, var(--color-sky-100));
+  --border-color-sky-200: var(--dm-sky-border, var(--color-sky-200));
+  --ring-color-sky-200: var(--dm-sky-border, var(--color-sky-200));
+  --border-color-sky-300: var(--dm-sky-border, var(--color-sky-300));
+  --ring-color-sky-300: var(--dm-sky-border, var(--color-sky-300));
+  --text-color-sky-600: var(--dm-sky-text, var(--color-sky-600));
+  --text-color-sky-700: var(--dm-sky-text, var(--color-sky-700));
+  --text-color-sky-800: var(--dm-sky-text-strong, var(--color-sky-800));
+  --text-color-sky-900: var(--dm-sky-text-strong, var(--color-sky-900));
+  --text-color-sky-950: var(--dm-sky-text-strong, var(--color-sky-950));
+
+  --background-color-blue-50: var(--dm-blue-bg-50, var(--color-blue-50));
+  --background-color-blue-100: var(--dm-blue-bg-100, var(--color-blue-100));
+  --background-color-blue-200: var(--dm-blue-bg-200, var(--color-blue-200));
+  --border-color-blue-100: var(--dm-blue-border, var(--color-blue-100));
+  --ring-color-blue-100: var(--dm-blue-border, var(--color-blue-100));
+  --border-color-blue-200: var(--dm-blue-border, var(--color-blue-200));
+  --ring-color-blue-200: var(--dm-blue-border, var(--color-blue-200));
+  --border-color-blue-300: var(--dm-blue-border, var(--color-blue-300));
+  --ring-color-blue-300: var(--dm-blue-border, var(--color-blue-300));
+  --text-color-blue-600: var(--dm-blue-text, var(--color-blue-600));
+  --text-color-blue-700: var(--dm-blue-text, var(--color-blue-700));
+  --text-color-blue-800: var(--dm-blue-text-strong, var(--color-blue-800));
+  --text-color-blue-900: var(--dm-blue-text-strong, var(--color-blue-900));
+  --text-color-blue-950: var(--dm-blue-text-strong, var(--color-blue-950));
+
+  --background-color-indigo-50: var(--dm-indigo-bg-50, var(--color-indigo-50));
+  --background-color-indigo-100: var(--dm-indigo-bg-100, var(--color-indigo-100));
+  --background-color-indigo-200: var(--dm-indigo-bg-200, var(--color-indigo-200));
+  --border-color-indigo-100: var(--dm-indigo-border, var(--color-indigo-100));
+  --ring-color-indigo-100: var(--dm-indigo-border, var(--color-indigo-100));
+  --border-color-indigo-200: var(--dm-indigo-border, var(--color-indigo-200));
+  --ring-color-indigo-200: var(--dm-indigo-border, var(--color-indigo-200));
+  --border-color-indigo-300: var(--dm-indigo-border, var(--color-indigo-300));
+  --ring-color-indigo-300: var(--dm-indigo-border, var(--color-indigo-300));
+  --text-color-indigo-600: var(--dm-indigo-text, var(--color-indigo-600));
+  --text-color-indigo-700: var(--dm-indigo-text, var(--color-indigo-700));
+  --text-color-indigo-800: var(--dm-indigo-text-strong, var(--color-indigo-800));
+  --text-color-indigo-900: var(--dm-indigo-text-strong, var(--color-indigo-900));
+  --text-color-indigo-950: var(--dm-indigo-text-strong, var(--color-indigo-950));
+
+  --background-color-violet-50: var(--dm-violet-bg-50, var(--color-violet-50));
+  --background-color-violet-100: var(--dm-violet-bg-100, var(--color-violet-100));
+  --background-color-violet-200: var(--dm-violet-bg-200, var(--color-violet-200));
+  --border-color-violet-100: var(--dm-violet-border, var(--color-violet-100));
+  --ring-color-violet-100: var(--dm-violet-border, var(--color-violet-100));
+  --border-color-violet-200: var(--dm-violet-border, var(--color-violet-200));
+  --ring-color-violet-200: var(--dm-violet-border, var(--color-violet-200));
+  --border-color-violet-300: var(--dm-violet-border, var(--color-violet-300));
+  --ring-color-violet-300: var(--dm-violet-border, var(--color-violet-300));
+  --text-color-violet-600: var(--dm-violet-text, var(--color-violet-600));
+  --text-color-violet-700: var(--dm-violet-text, var(--color-violet-700));
+  --text-color-violet-800: var(--dm-violet-text-strong, var(--color-violet-800));
+  --text-color-violet-900: var(--dm-violet-text-strong, var(--color-violet-900));
+  --text-color-violet-950: var(--dm-violet-text-strong, var(--color-violet-950));
+
+  --background-color-purple-50: var(--dm-purple-bg-50, var(--color-purple-50));
+  --background-color-purple-100: var(--dm-purple-bg-100, var(--color-purple-100));
+  --background-color-purple-200: var(--dm-purple-bg-200, var(--color-purple-200));
+  --border-color-purple-100: var(--dm-purple-border, var(--color-purple-100));
+  --ring-color-purple-100: var(--dm-purple-border, var(--color-purple-100));
+  --border-color-purple-200: var(--dm-purple-border, var(--color-purple-200));
+  --ring-color-purple-200: var(--dm-purple-border, var(--color-purple-200));
+  --border-color-purple-300: var(--dm-purple-border, var(--color-purple-300));
+  --ring-color-purple-300: var(--dm-purple-border, var(--color-purple-300));
+  --text-color-purple-600: var(--dm-purple-text, var(--color-purple-600));
+  --text-color-purple-700: var(--dm-purple-text, var(--color-purple-700));
+  --text-color-purple-800: var(--dm-purple-text-strong, var(--color-purple-800));
+  --text-color-purple-900: var(--dm-purple-text-strong, var(--color-purple-900));
+  --text-color-purple-950: var(--dm-purple-text-strong, var(--color-purple-950));
+
+  --background-color-fuchsia-50: var(--dm-fuchsia-bg-50, var(--color-fuchsia-50));
+  --background-color-fuchsia-100: var(--dm-fuchsia-bg-100, var(--color-fuchsia-100));
+  --background-color-fuchsia-200: var(--dm-fuchsia-bg-200, var(--color-fuchsia-200));
+  --border-color-fuchsia-100: var(--dm-fuchsia-border, var(--color-fuchsia-100));
+  --ring-color-fuchsia-100: var(--dm-fuchsia-border, var(--color-fuchsia-100));
+  --border-color-fuchsia-200: var(--dm-fuchsia-border, var(--color-fuchsia-200));
+  --ring-color-fuchsia-200: var(--dm-fuchsia-border, var(--color-fuchsia-200));
+  --border-color-fuchsia-300: var(--dm-fuchsia-border, var(--color-fuchsia-300));
+  --ring-color-fuchsia-300: var(--dm-fuchsia-border, var(--color-fuchsia-300));
+  --text-color-fuchsia-600: var(--dm-fuchsia-text, var(--color-fuchsia-600));
+  --text-color-fuchsia-700: var(--dm-fuchsia-text, var(--color-fuchsia-700));
+  --text-color-fuchsia-800: var(--dm-fuchsia-text-strong, var(--color-fuchsia-800));
+  --text-color-fuchsia-900: var(--dm-fuchsia-text-strong, var(--color-fuchsia-900));
+  --text-color-fuchsia-950: var(--dm-fuchsia-text-strong, var(--color-fuchsia-950));
+
+  --background-color-pink-50: var(--dm-pink-bg-50, var(--color-pink-50));
+  --background-color-pink-100: var(--dm-pink-bg-100, var(--color-pink-100));
+  --background-color-pink-200: var(--dm-pink-bg-200, var(--color-pink-200));
+  --border-color-pink-100: var(--dm-pink-border, var(--color-pink-100));
+  --ring-color-pink-100: var(--dm-pink-border, var(--color-pink-100));
+  --border-color-pink-200: var(--dm-pink-border, var(--color-pink-200));
+  --ring-color-pink-200: var(--dm-pink-border, var(--color-pink-200));
+  --border-color-pink-300: var(--dm-pink-border, var(--color-pink-300));
+  --ring-color-pink-300: var(--dm-pink-border, var(--color-pink-300));
+  --text-color-pink-600: var(--dm-pink-text, var(--color-pink-600));
+  --text-color-pink-700: var(--dm-pink-text, var(--color-pink-700));
+  --text-color-pink-800: var(--dm-pink-text-strong, var(--color-pink-800));
+  --text-color-pink-900: var(--dm-pink-text-strong, var(--color-pink-900));
+  --text-color-pink-950: var(--dm-pink-text-strong, var(--color-pink-950));
+
+  --background-color-rose-50: var(--dm-rose-bg-50, var(--color-rose-50));
+  --background-color-rose-100: var(--dm-rose-bg-100, var(--color-rose-100));
+  --background-color-rose-200: var(--dm-rose-bg-200, var(--color-rose-200));
+  --border-color-rose-100: var(--dm-rose-border, var(--color-rose-100));
+  --ring-color-rose-100: var(--dm-rose-border, var(--color-rose-100));
+  --border-color-rose-200: var(--dm-rose-border, var(--color-rose-200));
+  --ring-color-rose-200: var(--dm-rose-border, var(--color-rose-200));
+  --border-color-rose-300: var(--dm-rose-border, var(--color-rose-300));
+  --ring-color-rose-300: var(--dm-rose-border, var(--color-rose-300));
+  --text-color-rose-600: var(--dm-rose-text, var(--color-rose-600));
+  --text-color-rose-700: var(--dm-rose-text, var(--color-rose-700));
+  --text-color-rose-800: var(--dm-rose-text-strong, var(--color-rose-800));
+  --text-color-rose-900: var(--dm-rose-text-strong, var(--color-rose-900));
+  --text-color-rose-950: var(--dm-rose-text-strong, var(--color-rose-950));
+}
+
+.dark {
+  --dm-bg-white: var(--card);
+  --dm-text-black: var(--foreground);
+  --dm-bg-50: #1a2422;
+  --dm-bg-100: var(--muted);
+  --dm-bg-200: #2a3633;
+  --dm-bg-300: #3a4845;
+  --dm-border-50: #1e2826;
+  --dm-border-100: #222d2a;
+  --dm-border-200: var(--border);
+  --dm-border-300: #384642;
+  --dm-border-400: #4a5a55;
+  --dm-text-400: #7f8d87;
+  --dm-text-500: var(--muted-foreground);
+  --dm-text-600: #aab6b1;
+  --dm-text-700: #c3ccc8;
+  --dm-text-800: #dce2df;
+  --dm-text-900: var(--foreground);
+  --dm-text-950: var(--foreground);
+
+  --dm-red-bg-50: color-mix(in oklab, var(--color-red-500) 14%, var(--card));
+  --dm-red-bg-100: color-mix(in oklab, var(--color-red-500) 20%, var(--card));
+  --dm-red-bg-200: color-mix(in oklab, var(--color-red-500) 30%, var(--card));
+  --dm-red-border: color-mix(in oklab, var(--color-red-500) 38%, var(--card));
+  --dm-red-text: var(--color-red-400);
+  --dm-red-text-strong: var(--color-red-300);
+
+  --dm-orange-bg-50: color-mix(in oklab, var(--color-orange-500) 14%, var(--card));
+  --dm-orange-bg-100: color-mix(in oklab, var(--color-orange-500) 20%, var(--card));
+  --dm-orange-bg-200: color-mix(in oklab, var(--color-orange-500) 30%, var(--card));
+  --dm-orange-border: color-mix(in oklab, var(--color-orange-500) 38%, var(--card));
+  --dm-orange-text: var(--color-orange-400);
+  --dm-orange-text-strong: var(--color-orange-300);
+
+  --dm-amber-bg-50: color-mix(in oklab, var(--color-amber-500) 14%, var(--card));
+  --dm-amber-bg-100: color-mix(in oklab, var(--color-amber-500) 20%, var(--card));
+  --dm-amber-bg-200: color-mix(in oklab, var(--color-amber-500) 30%, var(--card));
+  --dm-amber-border: color-mix(in oklab, var(--color-amber-500) 38%, var(--card));
+  --dm-amber-text: var(--color-amber-400);
+  --dm-amber-text-strong: var(--color-amber-300);
+
+  --dm-yellow-bg-50: color-mix(in oklab, var(--color-yellow-500) 14%, var(--card));
+  --dm-yellow-bg-100: color-mix(in oklab, var(--color-yellow-500) 20%, var(--card));
+  --dm-yellow-bg-200: color-mix(in oklab, var(--color-yellow-500) 30%, var(--card));
+  --dm-yellow-border: color-mix(in oklab, var(--color-yellow-500) 38%, var(--card));
+  --dm-yellow-text: var(--color-yellow-400);
+  --dm-yellow-text-strong: var(--color-yellow-300);
+
+  --dm-lime-bg-50: color-mix(in oklab, var(--color-lime-500) 14%, var(--card));
+  --dm-lime-bg-100: color-mix(in oklab, var(--color-lime-500) 20%, var(--card));
+  --dm-lime-bg-200: color-mix(in oklab, var(--color-lime-500) 30%, var(--card));
+  --dm-lime-border: color-mix(in oklab, var(--color-lime-500) 38%, var(--card));
+  --dm-lime-text: var(--color-lime-400);
+  --dm-lime-text-strong: var(--color-lime-300);
+
+  --dm-green-bg-50: color-mix(in oklab, var(--color-green-500) 14%, var(--card));
+  --dm-green-bg-100: color-mix(in oklab, var(--color-green-500) 20%, var(--card));
+  --dm-green-bg-200: color-mix(in oklab, var(--color-green-500) 30%, var(--card));
+  --dm-green-border: color-mix(in oklab, var(--color-green-500) 38%, var(--card));
+  --dm-green-text: var(--color-green-400);
+  --dm-green-text-strong: var(--color-green-300);
+
+  --dm-emerald-bg-50: color-mix(in oklab, var(--color-emerald-500) 14%, var(--card));
+  --dm-emerald-bg-100: color-mix(in oklab, var(--color-emerald-500) 20%, var(--card));
+  --dm-emerald-bg-200: color-mix(in oklab, var(--color-emerald-500) 30%, var(--card));
+  --dm-emerald-border: color-mix(in oklab, var(--color-emerald-500) 38%, var(--card));
+  --dm-emerald-text: var(--color-emerald-400);
+  --dm-emerald-text-strong: var(--color-emerald-300);
+
+  --dm-teal-bg-50: color-mix(in oklab, var(--color-teal-500) 14%, var(--card));
+  --dm-teal-bg-100: color-mix(in oklab, var(--color-teal-500) 20%, var(--card));
+  --dm-teal-bg-200: color-mix(in oklab, var(--color-teal-500) 30%, var(--card));
+  --dm-teal-border: color-mix(in oklab, var(--color-teal-500) 38%, var(--card));
+  --dm-teal-text: var(--color-teal-400);
+  --dm-teal-text-strong: var(--color-teal-300);
+
+  --dm-cyan-bg-50: color-mix(in oklab, var(--color-cyan-500) 14%, var(--card));
+  --dm-cyan-bg-100: color-mix(in oklab, var(--color-cyan-500) 20%, var(--card));
+  --dm-cyan-bg-200: color-mix(in oklab, var(--color-cyan-500) 30%, var(--card));
+  --dm-cyan-border: color-mix(in oklab, var(--color-cyan-500) 38%, var(--card));
+  --dm-cyan-text: var(--color-cyan-400);
+  --dm-cyan-text-strong: var(--color-cyan-300);
+
+  --dm-sky-bg-50: color-mix(in oklab, var(--color-sky-500) 14%, var(--card));
+  --dm-sky-bg-100: color-mix(in oklab, var(--color-sky-500) 20%, var(--card));
+  --dm-sky-bg-200: color-mix(in oklab, var(--color-sky-500) 30%, var(--card));
+  --dm-sky-border: color-mix(in oklab, var(--color-sky-500) 38%, var(--card));
+  --dm-sky-text: var(--color-sky-400);
+  --dm-sky-text-strong: var(--color-sky-300);
+
+  --dm-blue-bg-50: color-mix(in oklab, var(--color-blue-500) 14%, var(--card));
+  --dm-blue-bg-100: color-mix(in oklab, var(--color-blue-500) 20%, var(--card));
+  --dm-blue-bg-200: color-mix(in oklab, var(--color-blue-500) 30%, var(--card));
+  --dm-blue-border: color-mix(in oklab, var(--color-blue-500) 38%, var(--card));
+  --dm-blue-text: var(--color-blue-400);
+  --dm-blue-text-strong: var(--color-blue-300);
+
+  --dm-indigo-bg-50: color-mix(in oklab, var(--color-indigo-500) 14%, var(--card));
+  --dm-indigo-bg-100: color-mix(in oklab, var(--color-indigo-500) 20%, var(--card));
+  --dm-indigo-bg-200: color-mix(in oklab, var(--color-indigo-500) 30%, var(--card));
+  --dm-indigo-border: color-mix(in oklab, var(--color-indigo-500) 38%, var(--card));
+  --dm-indigo-text: var(--color-indigo-400);
+  --dm-indigo-text-strong: var(--color-indigo-300);
+
+  --dm-violet-bg-50: color-mix(in oklab, var(--color-violet-500) 14%, var(--card));
+  --dm-violet-bg-100: color-mix(in oklab, var(--color-violet-500) 20%, var(--card));
+  --dm-violet-bg-200: color-mix(in oklab, var(--color-violet-500) 30%, var(--card));
+  --dm-violet-border: color-mix(in oklab, var(--color-violet-500) 38%, var(--card));
+  --dm-violet-text: var(--color-violet-400);
+  --dm-violet-text-strong: var(--color-violet-300);
+
+  --dm-purple-bg-50: color-mix(in oklab, var(--color-purple-500) 14%, var(--card));
+  --dm-purple-bg-100: color-mix(in oklab, var(--color-purple-500) 20%, var(--card));
+  --dm-purple-bg-200: color-mix(in oklab, var(--color-purple-500) 30%, var(--card));
+  --dm-purple-border: color-mix(in oklab, var(--color-purple-500) 38%, var(--card));
+  --dm-purple-text: var(--color-purple-400);
+  --dm-purple-text-strong: var(--color-purple-300);
+
+  --dm-fuchsia-bg-50: color-mix(in oklab, var(--color-fuchsia-500) 14%, var(--card));
+  --dm-fuchsia-bg-100: color-mix(in oklab, var(--color-fuchsia-500) 20%, var(--card));
+  --dm-fuchsia-bg-200: color-mix(in oklab, var(--color-fuchsia-500) 30%, var(--card));
+  --dm-fuchsia-border: color-mix(in oklab, var(--color-fuchsia-500) 38%, var(--card));
+  --dm-fuchsia-text: var(--color-fuchsia-400);
+  --dm-fuchsia-text-strong: var(--color-fuchsia-300);
+
+  --dm-pink-bg-50: color-mix(in oklab, var(--color-pink-500) 14%, var(--card));
+  --dm-pink-bg-100: color-mix(in oklab, var(--color-pink-500) 20%, var(--card));
+  --dm-pink-bg-200: color-mix(in oklab, var(--color-pink-500) 30%, var(--card));
+  --dm-pink-border: color-mix(in oklab, var(--color-pink-500) 38%, var(--card));
+  --dm-pink-text: var(--color-pink-400);
+  --dm-pink-text-strong: var(--color-pink-300);
+
+  --dm-rose-bg-50: color-mix(in oklab, var(--color-rose-500) 14%, var(--card));
+  --dm-rose-bg-100: color-mix(in oklab, var(--color-rose-500) 20%, var(--card));
+  --dm-rose-bg-200: color-mix(in oklab, var(--color-rose-500) 30%, var(--card));
+  --dm-rose-border: color-mix(in oklab, var(--color-rose-500) 38%, var(--card));
+  --dm-rose-text: var(--color-rose-400);
+  --dm-rose-text-strong: var(--color-rose-300);
+}
+
+/* Always-light content: unset every remap so the stock light palette applies again. */
+.dark :is(.light-surface, .invoice-paper-sheet) {
+  color-scheme: light;
+  --background: #f6f7f6;
+  --foreground: #141917;
+  --card: #ffffff;
+  --muted: #ecefed;
+  --muted-foreground: #5a6560;
+  --border: #dfe4e1;
+  --dm-bg-white: initial;
+  --dm-text-black: initial;
+  --dm-bg-50: initial;
+  --dm-bg-100: initial;
+  --dm-bg-200: initial;
+  --dm-bg-300: initial;
+  --dm-border-50: initial;
+  --dm-border-100: initial;
+  --dm-border-200: initial;
+  --dm-border-300: initial;
+  --dm-border-400: initial;
+  --dm-text-400: initial;
+  --dm-text-500: initial;
+  --dm-text-600: initial;
+  --dm-text-700: initial;
+  --dm-text-800: initial;
+  --dm-text-900: initial;
+  --dm-text-950: initial;
+  --dm-red-bg-50: initial;
+  --dm-red-bg-100: initial;
+  --dm-red-bg-200: initial;
+  --dm-red-border: initial;
+  --dm-red-text: initial;
+  --dm-red-text-strong: initial;
+  --dm-orange-bg-50: initial;
+  --dm-orange-bg-100: initial;
+  --dm-orange-bg-200: initial;
+  --dm-orange-border: initial;
+  --dm-orange-text: initial;
+  --dm-orange-text-strong: initial;
+  --dm-amber-bg-50: initial;
+  --dm-amber-bg-100: initial;
+  --dm-amber-bg-200: initial;
+  --dm-amber-border: initial;
+  --dm-amber-text: initial;
+  --dm-amber-text-strong: initial;
+  --dm-yellow-bg-50: initial;
+  --dm-yellow-bg-100: initial;
+  --dm-yellow-bg-200: initial;
+  --dm-yellow-border: initial;
+  --dm-yellow-text: initial;
+  --dm-yellow-text-strong: initial;
+  --dm-lime-bg-50: initial;
+  --dm-lime-bg-100: initial;
+  --dm-lime-bg-200: initial;
+  --dm-lime-border: initial;
+  --dm-lime-text: initial;
+  --dm-lime-text-strong: initial;
+  --dm-green-bg-50: initial;
+  --dm-green-bg-100: initial;
+  --dm-green-bg-200: initial;
+  --dm-green-border: initial;
+  --dm-green-text: initial;
+  --dm-green-text-strong: initial;
+  --dm-emerald-bg-50: initial;
+  --dm-emerald-bg-100: initial;
+  --dm-emerald-bg-200: initial;
+  --dm-emerald-border: initial;
+  --dm-emerald-text: initial;
+  --dm-emerald-text-strong: initial;
+  --dm-teal-bg-50: initial;
+  --dm-teal-bg-100: initial;
+  --dm-teal-bg-200: initial;
+  --dm-teal-border: initial;
+  --dm-teal-text: initial;
+  --dm-teal-text-strong: initial;
+  --dm-cyan-bg-50: initial;
+  --dm-cyan-bg-100: initial;
+  --dm-cyan-bg-200: initial;
+  --dm-cyan-border: initial;
+  --dm-cyan-text: initial;
+  --dm-cyan-text-strong: initial;
+  --dm-sky-bg-50: initial;
+  --dm-sky-bg-100: initial;
+  --dm-sky-bg-200: initial;
+  --dm-sky-border: initial;
+  --dm-sky-text: initial;
+  --dm-sky-text-strong: initial;
+  --dm-blue-bg-50: initial;
+  --dm-blue-bg-100: initial;
+  --dm-blue-bg-200: initial;
+  --dm-blue-border: initial;
+  --dm-blue-text: initial;
+  --dm-blue-text-strong: initial;
+  --dm-indigo-bg-50: initial;
+  --dm-indigo-bg-100: initial;
+  --dm-indigo-bg-200: initial;
+  --dm-indigo-border: initial;
+  --dm-indigo-text: initial;
+  --dm-indigo-text-strong: initial;
+  --dm-violet-bg-50: initial;
+  --dm-violet-bg-100: initial;
+  --dm-violet-bg-200: initial;
+  --dm-violet-border: initial;
+  --dm-violet-text: initial;
+  --dm-violet-text-strong: initial;
+  --dm-purple-bg-50: initial;
+  --dm-purple-bg-100: initial;
+  --dm-purple-bg-200: initial;
+  --dm-purple-border: initial;
+  --dm-purple-text: initial;
+  --dm-purple-text-strong: initial;
+  --dm-fuchsia-bg-50: initial;
+  --dm-fuchsia-bg-100: initial;
+  --dm-fuchsia-bg-200: initial;
+  --dm-fuchsia-border: initial;
+  --dm-fuchsia-text: initial;
+  --dm-fuchsia-text-strong: initial;
+  --dm-pink-bg-50: initial;
+  --dm-pink-bg-100: initial;
+  --dm-pink-bg-200: initial;
+  --dm-pink-border: initial;
+  --dm-pink-text: initial;
+  --dm-pink-text-strong: initial;
+  --dm-rose-bg-50: initial;
+  --dm-rose-bg-100: initial;
+  --dm-rose-bg-200: initial;
+  --dm-rose-border: initial;
+  --dm-rose-text: initial;
+  --dm-rose-text-strong: initial;
+}
+
+/* Brand hex classes used by feature modules (gold tint surfaces and gold ink). */
+.dark :is([class~="bg-[#FDF6EB]"], [class~="bg-[#FDF6EB]/30"], [class~="bg-[#FDF6EB]/50"], [class~="bg-[#FDF6EB]/60"], [class~="bg-[#FDF6EB]/90"], [class~="bg-[#FFFDF8]"]),
+.dark [class~="hover:bg-[#FDF6EB]"]:hover {
+  background-color: var(--brass-soft);
+}
+
+.dark [class~="bg-[#e8e7e4]"] {
+  background-color: var(--muted);
+}
+
+.dark [class~="from-[#FDF6EB]"] {
+  --tw-gradient-from: var(--brass-soft);
+}
+
+.dark [class~="border-[#FAE8C8]"] {
+  border-color: color-mix(in oklab, var(--brass) 35%, var(--card));
+}
+
+.dark :is([class~="text-[#8B6520]"], [class~="text-[#8B6520]/80"], [class~="text-[#8B6520]/70"], [class~="text-[#B07D2E]"], [class~="text-[#8a5a14]"]),
+.dark :is([class~="hover:text-[#8B6520]"], [class~="hover:text-[#8a5a14]"]):hover {
+  color: var(--brass-ink);
+}
+
+.dark [class~="text-[#9A3412]"] {
+  color: var(--color-orange-300);
+}
+
+.dark [class~="text-[#991B1B]"] {
+  color: var(--color-red-300);
+}
+
+.dark [class~="text-[#115E59]"] {
+  color: var(--color-teal-300);
+}

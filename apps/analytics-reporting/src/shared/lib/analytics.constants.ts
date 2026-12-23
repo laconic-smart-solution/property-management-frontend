@@ -9,7 +9,7 @@ export const CHART_COLORS = {
   violet: "#8B5CF6",
   pink: "#EC4899",
   stone400: "#A8A29E",
-  stone500: "#78716C",
+  stone500: "#857f79",
   stone700: "#44403C",
   series: ["#E7AE59", "#0D9488", "#6366F1", "#8B5CF6", "#EC4899", "#F97316"],
 } as const;

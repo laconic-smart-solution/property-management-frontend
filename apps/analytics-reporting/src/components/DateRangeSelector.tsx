@@ -34,7 +34,7 @@ export function DateRangeSelector(props: DateRangeSelectorProps) {
           className={cn(
             "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
             activePreset === preset
-              ? "bg-stone-900 text-white"
+              ? "bg-stone-900 text-white dark:bg-primary dark:text-primary-foreground"
               : "text-stone-600 hover:bg-stone-100",
           )}
         >

@@ -32,9 +32,9 @@ export default function RadarChart({ label, data }: { label: string; data: Donut
             scales: {
               r: {
                 ticks: { display: false },
-                grid: { color: "#e7e5e4" },
-                angleLines: { color: "#e7e5e4" },
-                pointLabels: { font: { size: 10 }, color: "#78716c" },
+                grid: { color: "rgba(120, 113, 108, 0.18)" },
+                angleLines: { color: "rgba(120, 113, 108, 0.18)" },
+                pointLabels: { font: { size: 10 }, color: "#857f79" },
               },
             },
           }}

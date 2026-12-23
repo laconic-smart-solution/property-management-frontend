@@ -119,7 +119,7 @@ export function GradientPeakChart({
               x: {
                 grid: { display: false },
                 border: { display: false },
-                ticks: { display: !showPointStrip, color: "#78716c", font: { size: 9 }, maxRotation: 0 },
+                ticks: { display: !showPointStrip, color: "#857f79", font: { size: 9 }, maxRotation: 0 },
               },
               y: { display: false, beginAtZero: true },
             },

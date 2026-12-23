@@ -57,7 +57,7 @@ export default function PolarAreaChart({ label, data }: { label: string; data: D
                   boxHeight: 12,
                   font: { size: 10 },
                   padding: 8,
-                  color: "#78716c",
+                  color: "#857f79",
                   usePointStyle: false,
                 },
               },
