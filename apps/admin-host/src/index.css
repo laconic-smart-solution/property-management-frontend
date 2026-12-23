@@ -1,22 +1,165 @@
 @import "../../../packages/ui/src/styles/globals.css";
 
-/* Single scroll surface: admin shell `<main>`. Avoids document scroll + empty tail below short pages. */
+/*
+ * Admin Portal theme — "Architectural Operations" (Sibling to Customer Portal)
+ *   Deep Forest Teal (primary) + Crisp Neutral Mist (canvas) + Refined Brass (accent)
+ *   + Deep Forest Charcoal left navigation rail (#0F1F1D).
+ *
+ * Scoped to apps/admin-host so customer-app keeps its Warm Architectural Hospitality tokens.
+ */
+:root {
+  --background: #f6f7f6;
+  --foreground: #141917;
+  --card: #ffffff;
+  --card-foreground: #141917;
+  --popover: #ffffff;
+  --popover-foreground: #141917;
+
+  --primary: #134e4a;
+  --primary-foreground: #ffffff;
+  --secondary: #ecefed;
+  --secondary-foreground: #141917;
+  --muted: #ecefed;
+  --muted-foreground: #5a6560;
+  --accent: #e6f2f0;
+  --accent-foreground: #134e4a;
+
+  --destructive: #c53030;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fef2f2;
+  --border: #dfe4e1;
+  --input: #d2d9d5;
+  --ring: #134e4a;
+
+  --radius: 0.5rem;
+
+  /* Brass accent — highlights, active rail indicator, attention callouts (never white text on solid brass) */
+  --brass: #c6882b;
+  --brass-foreground: #1c1917;
+  --brass-soft: #fdf5e6;
+  --brass-ink: #8a5a12;
+
+  /* Semantic status pairs */
+  --success: #15803d;
+  --success-soft: #ecfdf3;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --info: #0369a1;
+  --info-soft: #f0f9ff;
+
+  /* Deep Forest Charcoal sidebar tokens */
+  --sidebar: #0f1f1d;
+  --sidebar-surface: #162b28;
+  --sidebar-border: #1e3531;
+  --sidebar-foreground: #e6ecea;
+  --sidebar-muted: #8fa5a0;
+  --sidebar-accent: #19322e;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-primary: #34b3a0;
+  --sidebar-primary-foreground: #071a18;
+  --sidebar-brass: #d49a42;
+}
+
+.dark {
+  --background: #0d1211;
+  --foreground: #f2f4f3;
+  --card: #151d1b;
+  --card-foreground: #f2f4f3;
+  --popover: #151d1b;
+  --popover-foreground: #f2f4f3;
+
+  --primary: #34b3a0;
+  --primary-foreground: #071a18;
+  --secondary: #1e2826;
+  --secondary-foreground: #f2f4f3;
+  --muted: #1e2826;
+  --muted-foreground: #95a39d;
+  --accent: #18312e;
+  --accent-foreground: #e6f2f0;
+
+  --destructive: #f87171;
+  --destructive-foreground: #1c0b0b;
+  --destructive-soft: #2e1414;
+  --border: #273431;
+  --input: #31403d;
+  --ring: #34b3a0;
+
+  --brass: #e7ae59;
+  --brass-foreground: #1c1917;
+  --brass-soft: #2b2313;
+  --brass-ink: #e7ae59;
+
+  --success: #4ade80;
+  --success-soft: #102619;
+  --warning: #fbbf24;
+  --warning-soft: #2b210f;
+  --info: #38bdf8;
+  --info-soft: #0f2433;
+
+  --sidebar: #081110;
+  --sidebar-surface: #0f1d1b;
+  --sidebar-border: #192b28;
+  --sidebar-foreground: #e6ecea;
+  --sidebar-muted: #849a95;
+  --sidebar-accent: #132624;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-primary: #34b3a0;
+  --sidebar-primary-foreground: #071a18;
+  --sidebar-brass: #e7ae59;
+}
+
+@theme inline {
+  --color-brass: var(--brass);
+  --color-brass-foreground: var(--brass-foreground);
+  --color-brass-soft: var(--brass-soft);
+  --color-brass-ink: var(--brass-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-surface: var(--sidebar-surface);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-brass: var(--sidebar-brass);
+}
+
+/* Single scroll surface: admin shell `<main>` with subtle, accessible thin scrollbars. */
 html,
 body,
 #root {
   height: 100%;
   overflow: hidden;
-  -ms-overflow-style: none;
-  scrollbar-width: none;
 }
 
-html::-webkit-scrollbar,
-body::-webkit-scrollbar,
-#root::-webkit-scrollbar,
-main::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+main.admin-scroll-surface {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent) transparent;
+}
+
+main.admin-scroll-surface::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+main.admin-scroll-surface::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+main.admin-scroll-surface::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--muted-foreground) 32%, transparent);
+}
+
+main.admin-scroll-surface::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
 }
 
 /* Back-to-top FAB: soft primary border pulse while visible. */

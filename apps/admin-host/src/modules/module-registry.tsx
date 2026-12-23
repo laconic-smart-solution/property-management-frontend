@@ -59,8 +59,10 @@ import { OrganizationCreatePage } from "@/pages/organizations/OrganizationCreate
 import { OrganizationDetailPage } from "@/pages/organizations/OrganizationDetailPage";
 import { OrganizationSettingsPage } from "@/pages/organization-settings/OrganizationSettingsPage";
 import { OrganizationSettingsEditPage } from "@/pages/organization-settings/OrganizationSettingsEditPage";
+import { SelectOrganizationPage } from "@/pages/organizations/SelectOrganizationPage";
 import { ModuleId } from "./module-ids";
 import { RequireAdminSession } from "@/auth/RequireAdminSession";
+import { RequireSelectedOrganization } from "@/auth/RequireSelectedOrganization";
 
 export type ModuleNavItem = {
   moduleId: ModuleId;
@@ -86,36 +88,35 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
   {
     moduleId: ModuleId.Workspace,
     to: "/workspace",
-    label: "My workspace",
+    label: "My Workspace",
     icon: LayoutDashboard,
     section: "main",
   },
-  // Keep analytics first in sidebar as requested.
   {
     moduleId: ModuleId.Analytics,
     to: "/analytics",
-    label: "Analytics & Reporting",
+    label: "Analytics & Reports",
     icon: BarChart3,
     section: "main",
   },
   {
     moduleId: ModuleId.PropertyManagement,
-    to: "/properties/overall",
-    label: "Property Management",
+    to: "/properties",
+    label: "Properties",
     icon: Building2,
     section: "main",
   },
   {
     moduleId: ModuleId.Bookings,
     to: "/bookings",
-    label: "Booking & Reservation",
+    label: "Bookings & Rooms",
     icon: CalendarCheck,
     section: "main",
   },
   {
     moduleId: ModuleId.Tenants,
     to: "/tenants",
-    label: "Users",
+    label: "Customers & Users",
     icon: Users,
     section: "main",
   },
@@ -136,14 +137,14 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
   {
     moduleId: ModuleId.ContractAgreement,
     to: "/contracts",
-    label: "Contracts & Agreements",
+    label: "Contracts & Leases",
     icon: FileSignature,
     section: "main",
   },
   {
     moduleId: ModuleId.HoldingDepositAgreement,
     to: "/holding-deposit-agreements",
-    label: "Holding Deposit Agreements",
+    label: "Holding Deposits",
     icon: Vault,
     section: "main",
   },
@@ -157,42 +158,42 @@ export const MODULE_NAV_ITEMS: ModuleNavItem[] = [
   {
     moduleId: ModuleId.Billing,
     to: "/billing",
-    label: "Billing & Payment",
+    label: "Billing & Payments",
     icon: CreditCard,
     section: "main",
   },
   {
     moduleId: ModuleId.Maintenance,
     to: "/maintenance",
-    label: "Maintenance & Service",
+    label: "Maintenance",
     icon: Wrench,
     section: "main",
   },
   {
     moduleId: ModuleId.Communications,
     to: "/communications",
-    label: "Communication & Notification",
+    label: "Communications",
     icon: MessageSquare,
     section: "main",
   },
   {
     moduleId: ModuleId.Documents,
     to: "/documents",
-    label: "Document Management",
+    label: "Documents",
     icon: FileText,
     section: "lower",
   },
   {
     moduleId: ModuleId.AdditionalForms,
     to: "/additional-forms",
-    label: "Additional form templates",
+    label: "Form Templates",
     icon: ClipboardList,
     section: "lower",
   },
   {
     moduleId: ModuleId.Users,
     to: "/users/roles",
-    label: "User & access control",
+    label: "Roles & Access",
     icon: Shield,
     section: "lower",
   },
@@ -366,10 +367,28 @@ export function createAdminRouteObjects(
     ...authShellRoutesAdminHost,
 
     {
+      path: "/select-organization",
+      element: (
+        <RequireAdminSession>
+          <SelectOrganizationPage />
+        </RequireAdminSession>
+      ),
+      errorElement: (
+        <RouteErrorFallback>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/select-organization">Retry workspace selection</Link>
+          </Button>
+        </RouteErrorFallback>
+      ),
+    },
+
+    {
       path: "/",
       element: (
         <RequireAdminSession>
-          <AdminLayout />
+          <RequireSelectedOrganization>
+            <AdminLayout />
+          </RequireSelectedOrganization>
         </RequireAdminSession>
       ),
       errorElement: (

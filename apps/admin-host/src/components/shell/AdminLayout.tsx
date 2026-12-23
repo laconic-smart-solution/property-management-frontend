@@ -1,38 +1,79 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { cn, ErrorBoundary } from "@repo/ui";
-import { HistoryNavigationFab } from "@/components/shell/HistoryNavigationFab";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { TopBar } from "@/components/shell/TopBar";
 import { WorkspaceInvoiceDrillDownProvider } from "@/pages/billing/WorkspaceInvoiceDrillDownProvider";
 
+const SIDEBAR_COLLAPSED_STORAGE_KEY = "admin_sidebar_collapsed_v1";
+
+function readInitialSidebarCollapsed(): boolean {
+  try {
+    const raw = localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
+    if (raw === "true") return true;
+    if (raw === "false") return false;
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
 export function AdminLayout() {
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsed] = useState<boolean>(readInitialSidebarCollapsed);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
-  // The dashboard *builder*'s canvas fills the full shell width — the
-  // icon-rail sidebar (even collapsed) eats into that, so it's hidden
-  // entirely on this one route instead of just collapsed. Every other
-  // dashboard tab (Overview/Inventory/People) keeps the normal sidebar —
-  // this must stay scoped to "/workspace/builder", not "/dashboard".
+
+  // The dashboard *builder*'s canvas fills the full shell width — hide the
+  // sidebar entirely on this one route.
   const isWorkspaceBuilderRoute = location.pathname.startsWith("/workspace/builder");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(collapsed));
+    } catch {
+      /* ignore */
+    }
+  }, [collapsed]);
+
+  const toggleDesktopSidebar = useCallback(() => {
+    setCollapsed((c) => !c);
+  }, []);
+
+  const toggleMobileDrawer = useCallback(() => {
+    setMobileOpen((o) => !o);
+  }, []);
+
+  const closeMobileDrawer = useCallback(() => {
+    setMobileOpen(false);
+  }, []);
 
   return (
     <WorkspaceInvoiceDrillDownProvider>
-      <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background">
-        <TopBar
-          onSidebarToggle={() => setCollapsed((c) => !c)}
-          sidebarCollapsed={collapsed}
-          hideSidebarToggle={isWorkspaceBuilderRoute}
-        />
-        <div className="flex min-h-0 flex-1">
-          {isWorkspaceBuilderRoute ? null : (
-            <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
-          )}
-          <main className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain">
-            <div className={cn("shrink-0 px-6 pt-3 pb-0", isWorkspaceBuilderRoute && "px-4 pt-2")}>
-              <HistoryNavigationFab />
-            </div>
-            <div className={cn("w-full flex-1 min-h-0 flex flex-col", isWorkspaceBuilderRoute ? "p-4" : "px-6 pb-6 pt-2")}>
+      <div className="flex h-dvh min-h-0 overflow-hidden bg-background text-foreground">
+        {isWorkspaceBuilderRoute ? null : (
+          <Sidebar
+            collapsed={collapsed}
+            onToggle={toggleDesktopSidebar}
+            mobileOpen={mobileOpen}
+            onMobileClose={closeMobileDrawer}
+          />
+        )}
+
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <TopBar
+            onDesktopSidebarToggle={toggleDesktopSidebar}
+            onMobileDrawerToggle={toggleMobileDrawer}
+            sidebarCollapsed={collapsed}
+            hideSidebarToggle={isWorkspaceBuilderRoute}
+          />
+
+          <main className="admin-scroll-surface flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain">
+            <div
+              className={cn(
+                "flex min-h-0 w-full flex-1 flex-col",
+                isWorkspaceBuilderRoute ? "p-4" : "px-4 py-5 sm:px-6",
+              )}
+            >
               <ErrorBoundary>
                 <Outlet />
               </ErrorBoundary>

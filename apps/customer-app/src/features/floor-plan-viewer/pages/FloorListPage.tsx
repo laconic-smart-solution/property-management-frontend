@@ -15,22 +15,17 @@ import {
 } from "@repo/ui";
 import { extractApiErrorMessage } from "@property-management/shared/api/extract-api-error-message";
 import type {
-  FloorStatusDto,
   PrtyBuildingDto,
   PrtyFloorDto,
 } from "@property-management/shared/types/prty-api.types";
+import { ExploreViewSwitcher } from "@customer-app/features/explore/components/ExploreViewSwitcher";
+import { isCustomerVisibleStatus } from "@customer-app/features/explore/lib/explore-visibility";
 import {
   customerFloorPageSize,
   useCustomerBuildingsBrief,
   useCustomerFloorsInfinite,
 } from "@customer-app/shared/queries/customer-floor-page.query";
 
-
-const STATUS_OPTIONS: Array<{ value: FloorStatusDto; label: string }> = [
-  { value: "ACTIVE", label: "Active" },
-  { value: "RESTRICTED", label: "Restricted" },
-  { value: "CLOSED", label: "Closed" },
-];
 
 function floorTitle(floor: PrtyFloorDto): string {
   const name = floor.displayName?.trim();
@@ -54,7 +49,6 @@ function buildingLabel(
 export function FloorListPage() {  const [searchDraft, setSearchDraft] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [buildingId, setBuildingId] = useState<number | undefined>(undefined);
-  const [status, setStatus] = useState<FloorStatusDto | "">("");
 
   useEffect(() => {
     const id = window.setTimeout(
@@ -68,7 +62,6 @@ export function FloorListPage() {  const [searchDraft, setSearchDraft] = useSta
     {
       search: debouncedSearch,
       buildingId,
-      status,
     },
     customerFloorPageSize,
   );
@@ -81,7 +74,10 @@ export function FloorListPage() {  const [searchDraft, setSearchDraft] = useSta
   }, [buildingsQuery.data]);
 
   const floors = useMemo(
-    () => floorsQuery.data?.pages.flatMap((p) => p.data) ?? [],
+    () =>
+      (floorsQuery.data?.pages.flatMap((p) => p.data) ?? []).filter((floor) =>
+        isCustomerVisibleStatus(floor.status),
+      ),
     [floorsQuery.data],
   );
 
@@ -107,14 +103,14 @@ export function FloorListPage() {  const [searchDraft, setSearchDraft] = useSta
   }
 
   return (
-    <div className="mx-auto space-y-6 pb-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-8 pt-4 sm:px-6">
+      <ExploreViewSwitcher active="floor-plan" />
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-          Select floor
+          Floor plans
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Choose a floor to browse bookable units. Search by name or narrow by
-          building and status.
+          Choose a floor to open its plan. Search by name or narrow by building.
         </p>
       </div>
 
@@ -164,28 +160,6 @@ export function FloorListPage() {  const [searchDraft, setSearchDraft] = useSta
               </SelectContent>
             </Select>
           </div>
-
-          <div className="w-36 shrink-0 space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Status</Label>
-            <Select
-              value={status === "" ? "all" : status}
-              onValueChange={(v) =>
-                setStatus(v === "all" ? "" : (v as FloorStatusDto))
-              }
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Any status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Any status</SelectItem>
-                {STATUS_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
         </div>
       </div>
 
@@ -207,9 +181,7 @@ export function FloorListPage() {  const [searchDraft, setSearchDraft] = useSta
               const { project, building } = buildingLabel(buildingsById, floor);
               const title = floorTitle(floor);
               const units = floor.totalUnitCount ?? 0;
-              const closed = floor.status === "CLOSED";
-              const canOpen =
-                typeof id === "number" && Number.isFinite(id) && !closed;
+              const canOpen = typeof id === "number" && Number.isFinite(id);
 
               return (
                 <article
@@ -229,15 +201,15 @@ export function FloorListPage() {  const [searchDraft, setSearchDraft] = useSta
                   </p>
                   <p className="mt-2 text-xs text-muted-foreground">
                     Units: {units}
-                    {floor.status ? (
+                    {floor.status?.toUpperCase() === "RESTRICTED" ? (
                       <span className="ml-2 text-[10px] uppercase tracking-wide text-muted-foreground/90">
-                        · {floor.status}
+                        · Restricted access
                       </span>
                     ) : null}
                   </p>
                   {canOpen ? (
                     <Button asChild size="sm" className="mt-3 w-full">
-                      <Link to={appHref(`explore/floors/${id}`)}>Open floor</Link>
+                      <Link to={appHref(`explore/floor-plan/${id}`)}>Open floor plan</Link>
                     </Button>
                   ) : (
                     <Button
@@ -246,11 +218,7 @@ export function FloorListPage() {  const [searchDraft, setSearchDraft] = useSta
                       variant="secondary"
                       className="mt-3 w-full"
                       disabled
-                      title={
-                        closed
-                          ? "This floor is closed and cannot be opened."
-                          : "This floor cannot be opened."
-                      }
+                      title="This floor cannot be opened."
                     >
                       Unavailable
                     </Button>
