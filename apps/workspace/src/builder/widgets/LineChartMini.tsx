@@ -32,7 +32,7 @@ export default function LineChartMini({ label, data }: { label: string; data: Ba
             maintainAspectRatio: false,
             plugins: { legend: { display: false }, tooltip: { enabled: true } },
             scales: {
-              x: { grid: { display: false }, ticks: { font: { size: 9 }, color: "#78716c" } },
+              x: { grid: { display: false }, ticks: { font: { size: 9 }, color: "#857f79" } },
               y: { display: false, beginAtZero: false },
             },
           }}

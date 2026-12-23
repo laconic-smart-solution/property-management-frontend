@@ -330,7 +330,7 @@ export const AvailabilityFloorPlanSvg = forwardRef<SVGSVGElement, Props>(
       onClick={onBackgroundClick}
       {...svgProps}
       className={cn(
-        "block h-full w-full select-none touch-none",
+        "light-surface block h-full w-full select-none touch-none",
         svgProps?.className,
       )}
     >

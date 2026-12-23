@@ -565,7 +565,7 @@ export function AnnouncementListPage() {
             onClick={() => setActiveStatusTab(tab)}
             className={cn(
               "rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all",
-              activeStatusTab === tab ? "bg-stone-900 text-white" : "bg-stone-100 text-stone-500 hover:bg-stone-200",
+              activeStatusTab === tab ? "bg-stone-900 text-white dark:bg-primary dark:text-primary-foreground" : "bg-stone-100 text-stone-500 hover:bg-stone-200",
             )}
           >
             {tab}

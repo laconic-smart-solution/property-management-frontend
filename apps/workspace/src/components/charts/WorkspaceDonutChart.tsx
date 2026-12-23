@@ -1,5 +1,6 @@
 import { Doughnut } from "react-chartjs-2";
 import "@workspace/lib/chartjs";
+import { resolveCssVar } from "@workspace/lib/resolve-css-var";
 import {
   statusRoleCssVar,
   statusRoleForLabel,
@@ -24,7 +25,7 @@ export function WorkspaceDonutChart({ chart }: { chart: WorkspaceChart }) {
               {
                 data: breakdown.map((slice) => slice.value),
                 backgroundColor: colors,
-                borderColor: "#ffffff",
+                borderColor: resolveCssVar("--card", "#ffffff"),
                 borderWidth: 2,
               },
             ],

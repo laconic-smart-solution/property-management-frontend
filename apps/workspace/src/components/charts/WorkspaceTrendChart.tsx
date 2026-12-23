@@ -4,9 +4,9 @@ import "@workspace/lib/chartjs";
 import { resolveCssVar } from "@workspace/lib/resolve-css-var";
 import type { WorkspaceChart } from "@workspace/shared/types/workspace-api.types";
 
-const AXIS_GRID_COLOR = "#f5f5f4"; // stone-100
-const AXIS_TICK_COLOR = "#78716c"; // stone-500
-const LABEL_INK_COLOR = "#44403c"; // stone-700 — a text token, never the series hue
+const AXIS_GRID_COLOR = "rgba(120, 113, 108, 0.18)"; // readable on light and dark cards
+const AXIS_TICK_COLOR = "#857f79";
+const LABEL_INK_COLOR = "#857f79"; // readable on light and dark cards — a text token, never the series hue
 const LABEL_FONT = "600 11px system-ui, -apple-system, sans-serif";
 
 /** Keeps on-canvas labels short — "498.7K" fits the end-of-line label a

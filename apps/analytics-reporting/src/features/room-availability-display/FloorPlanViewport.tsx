@@ -345,7 +345,7 @@ export function FloorPlanViewport({
           preserveAspectRatio="xMidYMid meet"
           role="img"
           aria-label="Floor plan"
-          className="block h-full w-full"
+          className="light-surface block h-full w-full"
         >
           {children}
         </svg>

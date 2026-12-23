@@ -293,7 +293,7 @@ export function OverviewPage() {
                         min: 0,
                         max: 100,
                         ticks: { color: CHART_COLORS.stone500, callback: (v) => `${v}%` },
-                        grid: { color: "#E7E5E4" },
+                        grid: { color: "rgba(120, 113, 108, 0.18)" },
                       },
                     },
                   }}
@@ -460,7 +460,7 @@ export function OverviewPage() {
                       color: CHART_COLORS.stone500,
                       callback: (v) => formatCurrency(Number(v ?? 0)),
                     },
-                    grid: { color: "#E7E5E4" },
+                    grid: { color: "rgba(120, 113, 108, 0.18)" },
                   },
                 },
               }}
@@ -522,7 +522,7 @@ export function OverviewPage() {
                 maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
                 scales: {
-                  x: { ticks: { color: CHART_COLORS.stone500 }, grid: { color: "#E7E5E4" } },
+                  x: { ticks: { color: CHART_COLORS.stone500 }, grid: { color: "rgba(120, 113, 108, 0.18)" } },
                   y: { ticks: { color: CHART_COLORS.stone700 }, grid: { display: false } },
                 },
               }}

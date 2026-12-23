@@ -153,7 +153,7 @@ export function WorkspaceBookingVolumeChart({ chart }: { chart: WorkspaceChart }
               y: {
                 beginAtZero: true,
                 border: { display: false },
-                grid: { color: "#f5f5f4", drawTicks: false },
+                grid: { color: "rgba(120, 113, 108, 0.18)", drawTicks: false },
                 ticks: {
                   color: AXIS_TICK_COLOR,
                   font: { size: 10 },
