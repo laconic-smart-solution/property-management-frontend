@@ -25,6 +25,7 @@ import {
 import { CheckCircle2, Eye, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Trash2, XCircle } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { TablePagination } from "../components/TablePagination";
+import { WalkInPassPanel } from "../components/WalkInPassPanel";
 import { extractApiErrorMessage } from "../shared/api/extract-api-error-message";
 import { canAdminEditCustomerBookingStatus } from "../shared/lib/admin-customer-booking-edit";
 import {
@@ -99,6 +100,8 @@ export function CustomerBookingsPage() {
   const [statusModalValue, setStatusModalValue] =
     useState<CustomerBookingStatus>("PENDING_APPROVAL");
   const [savingStatusId, setSavingStatusId] = useState<string | null>(null);
+  /** Just confirmed day pass whose door PIN is on screen. */
+  const [doorPinRow, setDoorPinRow] = useState<CustomerBooking | null>(null);
   const [deleteRow, setDeleteRow] = useState<CustomerBooking | null>(null);
 
   useEffect(() => {
@@ -165,28 +168,40 @@ export function CustomerBookingsPage() {
     setPage(1);
   }, [debouncedQuery, statusFilter, pageSize]);
 
+  function showUpdated(updated: CustomerBooking, successDescription: string) {
+    // The PIN stays out of the rows: they are passed on as navigation state.
+    const { walk_in_pass, door_pin_warning, ...row } = updated;
+    setRows((prev) => prev.map((r) => (r.id === row.id ? row : r)));
+    refetchSummary();
+    if (door_pin_warning) {
+      showToast.warning({ title: "Door PIN not removed", description: door_pin_warning });
+    } else {
+      showToast.success({ title: "Booking updated", description: successDescription });
+    }
+    if (walk_in_pass) setDoorPinRow(updated);
+  }
+
   async function applyStatus(id: string, nextStatus: CustomerBookingStatus) {
+    setSavingStatusId(id);
     try {
       const updated = await bookingService.updateCustomerBookingStatus(id, nextStatus);
       if (!updated) return;
-      setRows((prev) => prev.map((r) => (r.id === id ? updated : r)));
       setConfirmAction(null);
-      refetchSummary();
-      showToast.success({
-        title: "Booking updated",
-        description: `Status set to ${formatCustomerStatus(nextStatus)}`,
-      });
+      showUpdated(updated, `Status set to ${formatCustomerStatus(nextStatus)}`);
     } catch (e: unknown) {
       showToast.error({
         title: "Could not update booking",
         description: extractApiErrorMessage(e),
       });
+    } finally {
+      setSavingStatusId(null);
     }
   }
 
   async function deleteBooking(row: CustomerBooking) {
+    let doorPinWarning: string | undefined;
     try {
-      await bookingService.deleteCustomerBooking(row.id);
+      doorPinWarning = await bookingService.deleteCustomerBooking(row.id);
     } catch (e: unknown) {
       showToast.error({
         title: "Could not delete booking",
@@ -194,10 +209,14 @@ export function CustomerBookingsPage() {
       });
       throw e; // keeps the confirm dialog open
     }
-    showToast.success({
-      title: "Booking deleted",
-      description: row.booking_reference || row.id,
-    });
+    if (doorPinWarning) {
+      showToast.warning({ title: "Booking deleted", description: doorPinWarning });
+    } else {
+      showToast.success({
+        title: "Booking deleted",
+        description: row.booking_reference || row.id,
+      });
+    }
     setRefreshKey((k) => k + 1);
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("property-booking-changed"));
@@ -219,14 +238,10 @@ export function CustomerBookingsPage() {
         statusModalValue,
       );
       if (updated) {
-        setRows((prev) =>
-          prev.map((r) => (r.id === statusModalRow.id ? updated : r)),
+        showUpdated(
+          updated,
+          `${statusModalRow.booking_reference || statusModalRow.id} → ${formatCustomerStatus(statusModalValue)}`,
         );
-        showToast.success({
-          title: "Status updated",
-          description: `${statusModalRow.booking_reference || statusModalRow.id} → ${formatCustomerStatus(statusModalValue)}`,
-        });
-        refetchSummary();
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("property-booking-changed"));
         }
@@ -474,6 +489,21 @@ export function CustomerBookingsPage() {
                           Change status
                         </DropdownMenuItem>
 
+                        {r.status === "APPROVED" ? (
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              setConfirmAction({
+                                id: r.id,
+                                nextStatus: "CONFIRMED",
+                                title: "Confirm booking?",
+                                description: `Check in ${r.booking_reference || r.id}. A day pass also gets its door PIN, which can take up to a minute.`,
+                              })
+                            }
+                          >
+                            <CheckCircle2 className="size-4 text-teal-600" />
+                            Confirm booking
+                          </DropdownMenuItem>
+                        ) : null}
                         {r.status === "PENDING_APPROVAL" ? (
                           <>
                             <DropdownMenuItem
@@ -556,7 +586,8 @@ export function CustomerBookingsPage() {
         title={confirmAction?.title ?? "Confirm action"}
         description={confirmAction?.description}
         destructive={confirmAction?.destructive}
-        confirmLabel="Confirm"
+        confirmLabel={savingStatusId != null ? "Please wait…" : "Confirm"}
+        pending={savingStatusId != null}
         onConfirm={async () => {
           if (!confirmAction) return;
           await applyStatus(confirmAction.id, confirmAction.nextStatus);
@@ -633,6 +664,29 @@ export function CustomerBookingsPage() {
                 : "Save status"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={doorPinRow != null}
+        onOpenChange={(open) => {
+          if (!open) setDoorPinRow(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Door PIN</DialogTitle>
+            <DialogDescription>
+              {[doorPinRow?.booking_reference, doorPinRow?.customer_name].filter(Boolean).join(" · ")}
+            </DialogDescription>
+          </DialogHeader>
+          {doorPinRow ? (
+            <WalkInPassPanel
+              key={doorPinRow.id}
+              bookingReference={doorPinRow.booking_reference}
+              initialPass={doorPinRow.walk_in_pass}
+            />
+          ) : null}
         </DialogContent>
       </Dialog>
 

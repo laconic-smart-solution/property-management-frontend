@@ -14,6 +14,7 @@ import type {
   RateDto,
   ReservationDto,
   ReservationSummaryDto,
+  WalkInPassDto,
 } from "../types/booking-api.types";
 import type {
   Blackout,
@@ -30,6 +31,7 @@ import type {
   ReservationSource,
   ReservationStatus,
   ReservationSummary,
+  WalkInPass,
 } from "../types/booking.types";
 
 const RESERVATION_STATUSES: ReservationStatus[] = [
@@ -92,6 +94,21 @@ function parsePageMeta(metaRaw: unknown): {
   };
 }
 
+function mapWalkInPass(d: WalkInPassDto): WalkInPass {
+  return {
+    status: d.status,
+    keypad_id: d.keypadId ?? undefined,
+    pin: d.pin ?? undefined,
+    expires_at: d.expiresAt ?? undefined,
+    message: d.message ?? undefined,
+  };
+}
+
+/** The backend adds this to its message when a cancelled booking's PIN may still open the door. */
+function doorPinWarning(message: string | null | undefined): string | undefined {
+  return message?.includes("door PIN") ? message : undefined;
+}
+
 function mapCustomerBooking(d: CustomerBookingDto): CustomerBooking {
   const ext = d as CustomerBookingDto & {
     unitName?: string;
@@ -130,6 +147,7 @@ function mapCustomerBooking(d: CustomerBookingDto): CustomerBooking {
     contract_status: d.contractStatus ?? undefined,
     confirmed_by_name: ext.confirmedByName ?? undefined,
     confirmed_at: ext.confirmedAt ?? undefined,
+    walk_in_pass: d.walkInPass ? mapWalkInPass(d.walkInPass) : undefined,
   };
 }
 
@@ -718,10 +736,12 @@ export const bookingService = {
   },
 
   /** DELETE `/customer-bookings/{id}` — admin soft delete (409 when an issued/paid invoice exists). */
-  async deleteCustomerBooking(id: string): Promise<void> {
+  /** Resolves to a warning when the door PIN could not be removed. */
+  async deleteCustomerBooking(id: string): Promise<string | undefined> {
     const numericId = parsePositiveInt(id);
     if (numericId == null) throw new Error("Invalid booking id");
-    await bookingsClient.delete(`/customer-bookings/${numericId}`);
+    const res = await bookingsClient.delete<ApiEnvelope<null>>(`/customer-bookings/${numericId}`);
+    return doorPinWarning(res.data?.message);
   },
 
   /** PATCH `/customer-bookings/{id}/status` — admin approve/reject; customer cancel (`CANCELLED`). */
@@ -737,6 +757,20 @@ export const bookingService = {
     );
     const data = res.data.data;
     if (data == null) return undefined;
-    return mapCustomerBooking(data);
+    return {
+      ...mapCustomerBooking(data),
+      door_pin_warning: doorPinWarning(res.data.message),
+    };
+  },
+
+  /** POST `/customer-bookings/walkin-pass?ref=` — same PIN when called again; retries after a failure. */
+  async issueWalkInPass(bookingReference: string): Promise<WalkInPass> {
+    const res = await bookingsClient.post<ApiEnvelope<WalkInPassDto>>(
+      "/customer-bookings/walkin-pass",
+      null,
+      { params: { ref: bookingReference } },
+    );
+    if (res.data.data == null) throw new Error("No door PIN in the response");
+    return mapWalkInPass(res.data.data);
   },
 };

@@ -3,6 +3,7 @@ import { appEnv } from "@repo/config/public-env";
 import { DocumentManager } from "@repo/document-manager";
 import {
   Button,
+  ConfirmAlertModal,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -19,7 +20,7 @@ import {
   cn,
   showToast,
 } from "@repo/ui";
-import { Building2, FileText, Pencil, UserRound } from "lucide-react";
+import { Building2, CheckCircle2, FileText, KeyRound, Pencil, UserRound } from "lucide-react";
 import type { PrtyUnitDto } from "@repo/property-management/src/shared/types/prty-api.types";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
@@ -30,6 +31,7 @@ import { bookingService } from "../shared/services/booking.service";
 import type { CustomerBooking, CustomerBookingStatus } from "../shared/types/booking.types";
 import { BookingTimeRangeSummary } from "../components/BookingTimeRangeSummary";
 import { PageHeader } from "../components/PageHeader";
+import { WalkInPassPanel } from "../components/WalkInPassPanel";
 import { adminMinBookingDurationMinutes } from "../shared/lib/booking-time-range-adjust";
 import { canAdminEditCustomerBookingStatus } from "../shared/lib/admin-customer-booking-edit";
 import { SmallServicesSection } from "../features/small-service/SmallServicesSection";
@@ -107,6 +109,7 @@ export function CustomerBookingDetailPage() {
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [statusDraft, setStatusDraft] = useState<CustomerBookingStatus>("PENDING_APPROVAL");
   const [statusSaving, setStatusSaving] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [unitDetail, setUnitDetail] = useState<PrtyUnitDto | null>(null);
   const documentUploadedBy = useMemo(() => {
     const u = readSessionFromCookies()?.user;
@@ -214,6 +217,37 @@ export function CustomerBookingDetailPage() {
     );
   }
 
+  const showDoorPin =
+    booking.status === "CONFIRMED" &&
+    Boolean(booking.booking_reference) &&
+    (Boolean(unitDetail?.isDayPass) || booking.walk_in_pass != null);
+
+  async function applyStatus(next: CustomerBookingStatus) {
+    if (!booking) return;
+    setStatusSaving(true);
+    try {
+      const updated = await bookingService.updateCustomerBookingStatus(booking.id, next);
+      if (!updated) return;
+      setBooking(updated);
+      setStatusDialogOpen(false);
+      if (updated.door_pin_warning) {
+        showToast.warning({ title: "Door PIN not removed", description: updated.door_pin_warning });
+      } else {
+        showToast.success({
+          title: "Status updated",
+          description: `Set to ${formatCustomerStatus(next)}`,
+        });
+      }
+    } catch (e: unknown) {
+      showToast.error({
+        title: "Could not update status",
+        description: extractApiErrorMessage(e),
+      });
+    } finally {
+      setStatusSaving(false);
+    }
+  }
+
   const invoiceQuery = new URLSearchParams({
     bookingReference: booking.booking_reference || booking.id,
     bookingId: booking.id,
@@ -238,6 +272,17 @@ export function CustomerBookingDetailPage() {
         }
         actions={
           <>
+            {booking.status === "APPROVED" ? (
+              <Button
+                type="button"
+                size="sm"
+                disabled={statusSaving}
+                onClick={() => setConfirmOpen(true)}
+              >
+                <CheckCircle2 className="size-3.5" />
+                Confirm booking
+              </Button>
+            ) : null}
             {canAdminEditCustomerBookingStatus(booking.status) ? (
               <Button variant="default" size="sm" asChild>
                 <Link to={`/bookings/customer-bookings/${booking.id}/edit`}>
@@ -286,6 +331,19 @@ export function CustomerBookingDetailPage() {
       />
 
       <div className="grid gap-4 md:grid-cols-2">
+        {showDoorPin ? (
+          <section className="rounded-xl border border-stone-200 bg-white p-4 md:col-span-2">
+            <h2 className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-stone-900">
+              <KeyRound className="size-4 text-stone-500" />
+              Door PIN
+            </h2>
+            <WalkInPassPanel
+              key={booking.id}
+              bookingReference={booking.booking_reference}
+              initialPass={booking.walk_in_pass}
+            />
+          </section>
+        ) : null}
         <section className="rounded-xl border border-stone-200 bg-white p-4 md:col-span-2">
           <h2 className="text-sm font-semibold text-stone-900">Booking overview</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -498,6 +556,20 @@ export function CustomerBookingDetailPage() {
         </TabsContent>
       </Tabs>
 
+      <ConfirmAlertModal
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Confirm booking?"
+        description={
+          unitDetail?.isDayPass
+            ? "Checks the guest in and creates the door PIN. This can take up to a minute."
+            : "Checks the guest in."
+        }
+        confirmLabel={statusSaving ? "Confirming…" : "Confirm"}
+        pending={statusSaving}
+        onConfirm={() => applyStatus("CONFIRMED")}
+      />
+
       <Dialog open={statusDialogOpen} onOpenChange={setStatusDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -554,32 +626,7 @@ export function CustomerBookingDetailPage() {
             <Button
               type="button"
               disabled={statusSaving || statusDraft === booking.status}
-              onClick={() => {
-                void (async () => {
-                  setStatusSaving(true);
-                  try {
-                    const updated = await bookingService.updateCustomerBookingStatus(
-                      booking.id,
-                      statusDraft,
-                    );
-                    if (updated) {
-                      setBooking(updated);
-                      showToast.success({
-                        title: "Status updated",
-                        description: `Set to ${formatCustomerStatus(statusDraft)}`,
-                      });
-                      setStatusDialogOpen(false);
-                    }
-                  } catch (e: unknown) {
-                    showToast.error({
-                      title: "Could not update status",
-                      description: extractApiErrorMessage(e),
-                    });
-                  } finally {
-                    setStatusSaving(false);
-                  }
-                })();
-              }}
+              onClick={() => void applyStatus(statusDraft)}
             >
               {statusSaving ? "Saving…" : "Save status"}
             </Button>
