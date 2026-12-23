@@ -471,6 +471,8 @@ export type InvcTrxDto = {
   createdAt: string;
   receiptId?: number | null;
   receiptNumber?: string | null;
+  customerReceiptId?: number | null;
+  customerReceiptNumber?: string | null;
 };
 
 export type TaxInvoicePaymentResponse = {

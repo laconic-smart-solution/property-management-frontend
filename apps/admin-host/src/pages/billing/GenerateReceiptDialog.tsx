@@ -16,8 +16,10 @@ import {
 import { FilePlus2, FileText } from "lucide-react";
 import type { InvcTrxDto } from "@/shared/api/lily-tax-invoice-api";
 import { formatThb } from "@/shared/api/lily-memo-api";
+import { RECEIPT_VARIANTS, type ReceiptVariantId } from "./receipt-variant";
 
 export interface GenerateReceiptDialogProps {
+  variant: ReceiptVariantId;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   invoiceId: number;
@@ -54,6 +56,7 @@ function TransactionSummary({ trx }: { trx: InvcTrxDto }) {
 
 /** Pick the payment transaction a receipt is generated from, then open the receipt form. */
 export function GenerateReceiptDialog({
+  variant: variantId,
   open,
   onOpenChange,
   invoiceId,
@@ -61,22 +64,23 @@ export function GenerateReceiptDialog({
   transactions,
 }: GenerateReceiptDialogProps) {
   const navigate = useNavigate();
+  const variant = RECEIPT_VARIANTS[variantId];
   const [selectedId, setSelectedId] = useState("");
 
   // Generating again for a transaction with a receipt would overwrite that receipt.
-  const hasSelectable = transactions.some((t) => !t.receiptId);
+  const hasSelectable = transactions.some((t) => !variant.receiptOf(t));
 
   useEffect(() => {
     if (!open) return;
-    const selectable = transactions.filter((t) => !t.receiptId);
+    const selectable = transactions.filter((t) => !variant.receiptOf(t));
     setSelectedId(selectable.length === 1 ? String(selectable[0].id) : "");
-  }, [open, transactions]);
+  }, [open, transactions, variant]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Generate Receipt (Tax Invoice)</DialogTitle>
+          <DialogTitle>{variant.generateLabel}</DialogTitle>
           <DialogDescription>
             {hasSelectable
               ? "Select the payment transaction to generate a receipt for"
@@ -93,7 +97,8 @@ export function GenerateReceiptDialog({
           className="grid max-h-[50vh] gap-2 overflow-y-auto p-0.5"
         >
           {transactions.map((trx) => {
-            if (trx.receiptId) {
+            const existing = variant.receiptOf(trx);
+            if (existing) {
               return (
                 <div
                   key={trx.id}
@@ -101,11 +106,11 @@ export function GenerateReceiptDialog({
                 >
                   <TransactionSummary trx={trx} />
                   <Link
-                    to={`/billing/generated-receipt/${trx.receiptId}`}
+                    to={`${variant.detailPath}/${existing.id}`}
                     className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800 hover:underline"
                   >
                     <FileText className="size-3" />
-                    Receipt #{trx.receiptNumber || trx.receiptId}
+                    Receipt #{existing.number || existing.id}
                   </Link>
                 </div>
               );
@@ -147,7 +152,7 @@ export function GenerateReceiptDialog({
             disabled={!selectedId}
             onClick={() =>
               navigate(
-                `/billing/receipt/new?fromInvoiceId=${invoiceId}&fromTrxId=${selectedId}`,
+                `${variant.editorPath}?fromInvoiceId=${invoiceId}&fromTrxId=${selectedId}`,
               )
             }
           >
