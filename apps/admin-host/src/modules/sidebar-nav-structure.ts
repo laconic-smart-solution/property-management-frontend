@@ -1,10 +1,16 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Building2,
   FileSignature,
   Home,
+  Handshake,
+  LayoutGrid,
   Package,
   Settings,
+  ShieldCheck,
   Users,
+  UsersRound,
+  Wallet,
 } from "lucide-react";
 import { ModuleId, type ModuleId as ModuleSlug } from "./module-ids";
 import {
@@ -31,6 +37,7 @@ export type SidebarNavEntry = SidebarNavLink | SidebarNavGroup;
 export type SidebarDomainSection = {
   id: string;
   label: string;
+  icon: LucideIcon;
   items: ModuleNavItem[];
 };
 
@@ -157,6 +164,7 @@ const ORG_SETTINGS_ITEM: ModuleNavItem = {
 type DomainSectionDef = {
   id: string;
   label: string;
+  icon: LucideIcon;
   /** Either a ModuleSlug looked up in MODULE_NAV_ITEMS or an explicit Core item. */
   entries: Array<ModuleSlug | "command-center" | "org-settings">;
 };
@@ -169,16 +177,19 @@ const SIDEBAR_DOMAIN_DEFS: DomainSectionDef[] = [
   {
     id: "overview",
     label: "Overview",
+    icon: LayoutGrid,
     entries: ["command-center", ModuleId.Workspace, ModuleId.Analytics],
   },
   {
     id: "properties",
     label: "Properties",
+    icon: Building2,
     entries: [ModuleId.PropertyManagement],
   },
   {
     id: "leasing",
     label: "Leasing & Bookings",
+    icon: Handshake,
     entries: [
       ModuleId.Bookings,
       ModuleId.ContractAgreement,
@@ -189,6 +200,7 @@ const SIDEBAR_DOMAIN_DEFS: DomainSectionDef[] = [
   {
     id: "tenants-services",
     label: "Tenants & Services",
+    icon: UsersRound,
     entries: [
       ModuleId.Tenants,
       ModuleId.ServiceOffer,
@@ -199,6 +211,7 @@ const SIDEBAR_DOMAIN_DEFS: DomainSectionDef[] = [
   {
     id: "finance-docs",
     label: "Finance & Docs",
+    icon: Wallet,
     entries: [
       ModuleId.Billing,
       ModuleId.Documents,
@@ -208,6 +221,7 @@ const SIDEBAR_DOMAIN_DEFS: DomainSectionDef[] = [
   {
     id: "administration",
     label: "Administration",
+    icon: ShieldCheck,
     entries: [ModuleId.Organizations, ModuleId.Users, "org-settings"],
   },
 ];
@@ -245,6 +259,7 @@ export function buildSidebarDomainSections(
       sections.push({
         id: def.id,
         label: def.label,
+        icon: def.icon,
         items,
       });
     }

@@ -1,11 +1,139 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { PanelLeft, PanelLeftClose, X } from "lucide-react";
+import { ChevronDown, PanelLeft, PanelLeftClose, X } from "lucide-react";
 import { cn } from "@repo/ui";
 import { readSessionFromCookies } from "@repo/auth-shared";
-import { useModuleAuthorization } from "@/modules";
-import { buildSidebarDomainSections } from "@/modules/sidebar-nav-structure";
+import { useModuleAuthorization, type ModuleNavItem } from "@/modules";
+import {
+  buildSidebarDomainSections,
+  type SidebarDomainSection,
+} from "@/modules/sidebar-nav-structure";
 import { SidebarOrganizationSwitcher } from "@/components/shell/SidebarOrganizationSwitcher";
+
+const CLOSED_SECTIONS_KEY = "admin-sidebar-closed-sections";
+
+function readClosedSections(): Set<string> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(CLOSED_SECTIONS_KEY) ?? "[]");
+    return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveClosedSections(ids: ReadonlySet<string>) {
+  try {
+    localStorage.setItem(CLOSED_SECTIONS_KEY, JSON.stringify([...ids]));
+  } catch {
+    // Storage unavailable: the choice just lasts until reload.
+  }
+}
+
+function isPathActive(pathname: string, to: string): boolean {
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
+
+const ROW_CLASS =
+  "group flex w-full items-center gap-3 rounded-xl py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-primary";
+const ROW_IDLE_CLASS =
+  "text-sidebar-muted hover:bg-sidebar-surface hover:text-sidebar-foreground";
+const ICON_IDLE_CLASS = "text-sidebar-muted group-hover:text-sidebar-foreground";
+
+function SidebarLink({
+  item,
+  iconOnly = false,
+  onNavigate,
+}: {
+  item: ModuleNavItem;
+  iconOnly?: boolean;
+  onNavigate?: () => void;
+}) {
+  return (
+    <NavLink
+      to={item.to}
+      end={item.to === "/home"}
+      onClick={onNavigate}
+      title={iconOnly ? item.label : undefined}
+      aria-label={iconOnly ? item.label : undefined}
+      className={({ isActive }) =>
+        cn(
+          ROW_CLASS,
+          iconOnly ? "justify-center px-0" : "px-2.5",
+          isActive ? "bg-sidebar-accent text-white" : ROW_IDLE_CLASS,
+        )
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <item.icon
+            className={cn(
+              "size-[18px] shrink-0 transition-colors",
+              isActive ? "text-sidebar-primary" : ICON_IDLE_CLASS,
+            )}
+            aria-hidden
+          />
+          {!iconOnly ? (
+            <span className="min-w-0 flex-1 truncate leading-snug">{item.label}</span>
+          ) : null}
+        </>
+      )}
+    </NavLink>
+  );
+}
+
+function SidebarTreeGroup({
+  section,
+  open,
+  active,
+  onToggle,
+  onNavigate,
+}: {
+  section: SidebarDomainSection;
+  open: boolean;
+  active: boolean;
+  onToggle: () => void;
+  onNavigate?: () => void;
+}) {
+  const listId = useId();
+  // With the group closed its active child is hidden, so the parent row shows where you are.
+  const showsActive = active && !open;
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={listId}
+        className={cn(
+          ROW_CLASS,
+          "px-2.5 text-left",
+          showsActive ? "bg-sidebar-accent text-white" : ROW_IDLE_CLASS,
+        )}
+      >
+        <section.icon
+          className={cn(
+            "size-[18px] shrink-0 transition-colors",
+            showsActive ? "text-sidebar-primary" : ICON_IDLE_CLASS,
+          )}
+          aria-hidden
+        />
+        <span className="min-w-0 flex-1 truncate leading-snug">{section.label}</span>
+        <ChevronDown
+          className={cn("size-3.5 shrink-0 transition-transform duration-200", !open && "-rotate-90")}
+          aria-hidden
+        />
+      </button>
+      <ul id={listId} hidden={!open} className="mt-1 space-y-1 pl-4" role="list">
+        {section.items.map((item) => (
+          <li key={item.to}>
+            <SidebarLink item={item} onNavigate={onNavigate} />
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
 
 function SidebarContent({
   collapsed,
@@ -26,6 +154,34 @@ function SidebarContent({
     () => buildSidebarDomainSections(allowedModules, { isPlatformAdmin }),
     [allowedModules, isPlatformAdmin],
   );
+
+  const { pathname } = useLocation();
+  const showLabels = !collapsed || isMobileDrawer;
+  const [closedIds, setClosedIds] = useState(readClosedSections);
+  const activeSectionId = sections.find((section) =>
+    section.items.some((item) => isPathActive(pathname, item.to)),
+  )?.id;
+
+  const toggleSection = useCallback((id: string) => {
+    setClosedIds((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => saveClosedSections(closedIds), [closedIds]);
+
+  // Entering a section (search, link, breadcrumb) opens it; it can still be closed afterwards.
+  useEffect(() => {
+    if (!activeSectionId) return;
+    setClosedIds((prev) => {
+      if (!prev.has(activeSectionId)) return prev;
+      const next = new Set(prev);
+      next.delete(activeSectionId);
+      return next;
+    });
+  }, [activeSectionId]);
 
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
@@ -51,7 +207,7 @@ function SidebarContent({
         ) : null}
       </div>
 
-      {/* 6 Operational Domain sections */}
+      {/* Operational domains as a collapsible tree */}
       <nav
         className={cn(
           "min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-2.5 py-3",
@@ -66,67 +222,41 @@ function SidebarContent({
         )}
         aria-label="Main navigation"
       >
-        <div className="space-y-4">
-          {sections.map((section, sectionIdx) => (
-            <div key={section.id}>
-              {!collapsed || isMobileDrawer ? (
-                <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-sidebar-muted/80">
-                  {section.label}
-                </p>
-              ) : sectionIdx > 0 ? (
-                <div
-                  className="mx-auto my-2 h-px w-7 bg-sidebar-border"
-                  role="separator"
+        {showLabels ? (
+          <ul className="space-y-1" role="list">
+            {sections.map((section) =>
+              section.items.length === 1 ? (
+                <li key={section.id}>
+                  <SidebarLink item={section.items[0]!} onNavigate={onNavigate} />
+                </li>
+              ) : (
+                <SidebarTreeGroup
+                  key={section.id}
+                  section={section}
+                  open={!closedIds.has(section.id)}
+                  active={section.id === activeSectionId}
+                  onToggle={() => toggleSection(section.id)}
+                  onNavigate={onNavigate}
                 />
+              ),
+            )}
+          </ul>
+        ) : (
+          sections.map((section, sectionIdx) => (
+            <div key={section.id}>
+              {sectionIdx > 0 ? (
+                <div className="mx-auto my-2 h-px w-7 bg-sidebar-border" role="separator" />
               ) : null}
-
-              <ul className="space-y-0.5" role="list">
-                {section.items.map((item) => {
-                  const isExact = item.to === "/home";
-                  const showLabel = !collapsed || isMobileDrawer;
-                  return (
-                    <li key={item.to}>
-                      <NavLink
-                        to={item.to}
-                        end={isExact}
-                        onClick={onNavigate}
-                        title={!showLabel ? item.label : undefined}
-                        className={({ isActive }) =>
-                          cn(
-                            "group flex items-center gap-2.5 rounded-md border-l-2 py-2 text-[13.5px] font-medium transition-colors duration-150",
-                            showLabel ? "px-2.5" : "justify-center px-0",
-                            isActive
-                              ? "border-sidebar-brass bg-sidebar-accent text-white shadow-2xs"
-                              : "border-transparent text-sidebar-muted hover:bg-sidebar-surface hover:text-sidebar-foreground",
-                          )
-                        }
-                      >
-                        {({ isActive }) => (
-                          <>
-                            <item.icon
-                              className={cn(
-                                "size-[18px] shrink-0 transition-colors",
-                                isActive
-                                  ? "text-sidebar-primary"
-                                  : "text-sidebar-muted group-hover:text-sidebar-foreground",
-                              )}
-                              aria-hidden
-                            />
-                            {showLabel ? (
-                              <span className="min-w-0 flex-1 truncate leading-snug">
-                                {item.label}
-                              </span>
-                            ) : null}
-                          </>
-                        )}
-                      </NavLink>
-                    </li>
-                  );
-                })}
+              <ul className="space-y-1" role="list">
+                {section.items.map((item) => (
+                  <li key={item.to}>
+                    <SidebarLink item={item} iconOnly onNavigate={onNavigate} />
+                  </li>
+                ))}
               </ul>
             </div>
-          ))}
-        </div>
+          ))
+        )}
       </nav>
 
       {/* Desktop collapse toggle footer */}
