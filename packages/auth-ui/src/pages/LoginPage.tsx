@@ -26,7 +26,25 @@ export function LoginPage() {
   const join = useAuthJoinPath();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { allowSignUp } = useAuthUiConfig();
+  const {
+    allowSignUp,
+    portalLabel,
+    loginEyebrow,
+    loginTitle,
+    loginSubtitle,
+    loginPanelEyebrow,
+    loginPanelTitle,
+    loginPanelCaption,
+  } = useAuthUiConfig();
+
+  const panelEyebrow = loginPanelEyebrow ?? "Welcome back";
+  const panelTitle = loginPanelTitle ?? "A quieter way to start the day.";
+  const panelCaption =
+    loginPanelCaption ??
+    "Sign in to manage bookings, visits, and the spaces you already use.";
+  const eyebrowText = loginEyebrow ?? "Sign in";
+  const headingText = loginTitle ?? "Welcome back";
+  const subtitleText = loginSubtitle ?? "Enter your details to continue.";
   const routeOrgCode = useRouteOrganizationCode();
   const isHydrated = useAuthStore((s) => s.isHydrated);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -289,9 +307,9 @@ export function LoginPage() {
       <AuthSplitLayout
         image={loginImage}
         imageAlt="Sunlit coworking lounge"
-        panelEyebrow="Welcome back"
-        panelTitle="A quieter way to start the day."
-        panelCaption="Sign in to manage bookings, visits, and the spaces you already use."
+        panelEyebrow={panelEyebrow}
+        panelTitle={panelTitle}
+        panelCaption={panelCaption}
       >
         <div className="flex justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -304,20 +322,25 @@ export function LoginPage() {
     <AuthSplitLayout
       image={loginImage}
       imageAlt="Sunlit coworking lounge"
-      panelEyebrow="Welcome back"
-      panelTitle="A quieter way to start the day."
-      panelCaption="Sign in to manage bookings, visits, and the spaces you already use."
+      panelEyebrow={panelEyebrow}
+      panelTitle={panelTitle}
+      panelCaption={panelCaption}
     >
-      <div className="mb-8">
-        <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-          Sign in
+      <div className="mb-7">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+          {eyebrowText}
         </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
-          Welcome back
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          {headingText}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Enter your details to continue.
+          {subtitleText}
         </p>
+        {portalLabel && eyebrowText.toLowerCase() !== portalLabel.toLowerCase() ? (
+          <p className="mt-2 inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-medium text-accent-foreground">
+            {portalLabel}
+          </p>
+        ) : null}
       </div>
 
       {magicError ? (

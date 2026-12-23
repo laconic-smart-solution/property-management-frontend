@@ -326,3 +326,12 @@ export {
   Pagination,
   type PaginationProps,
 } from "./components/ui/pagination";
+
+export {
+  AppThemeProvider,
+  useAppTheme,
+  type AppThemeContextValue,
+  type AppThemeProviderProps,
+  type ThemePreference,
+} from "./providers/AppThemeProvider";
+export { ThemeMenu } from "./components/theme/ThemeMenu";

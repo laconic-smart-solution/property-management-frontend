@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { appHref } from "@customer-app/shared/lib/app-href";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
@@ -15,13 +15,6 @@ export function FloorPlanViewerPage() {  const { floorId } = useParams();
   const navigate = useNavigate();
   const { floors, facilities, loading, error, reload } = usePrtyFloorCatalog();
   const submitBooking = useSubmitCustomerBooking();
-
-  useEffect(() => {
-    if (!floorId || floors.length === 0) return;
-    if (!floors.some((f) => f.id === floorId)) {
-      navigate(appHref("explore/floors"), { replace: true });
-    }
-  }, [floorId, floors, navigate, appHref]);
 
   const floor = useMemo(() => floors.find((f) => f.id === floorId), [floors, floorId]);
 
@@ -147,18 +140,22 @@ export function FloorPlanViewerPage() {  const { floorId } = useParams();
 
   if (!floor) {
     return (
-      <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
-        No floor plans are available yet. Ask your administrator to publish layouts for buildings in the property
-        admin app.
+      <div className="mx-auto max-w-7xl space-y-4 px-4 pb-8 pt-4 sm:px-6">
+        <Button asChild variant="outline" size="sm">
+          <Link to={appHref("explore/floor-plan")}>Back to floors</Link>
+        </Button>
+        <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
+          This floor does not have a floor plan yet.
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-7xl space-y-4 px-4 pb-8 pt-4 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button asChild variant="outline" size="sm">
-          <Link to={appHref("explore/floors")}>Back to floors</Link>
+          <Link to={appHref("explore/floor-plan")}>Back to floors</Link>
         </Button>
         <ExploreViewSwitcher active="floor-plan" />
       </div>

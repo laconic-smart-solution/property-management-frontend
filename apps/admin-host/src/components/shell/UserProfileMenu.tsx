@@ -2,13 +2,14 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   cn,
 } from "@repo/ui";
 import { readSessionFromCookies } from "@repo/auth-shared";
 import { useAuthStore } from "@repo/auth-ui";
-import { LogOut, Mail, Shield, UserRound } from "lucide-react";
-import { Link } from "react-router-dom";
+import { ArrowLeftRight, LogOut, Mail, Shield, UserRound } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
 import { signOutAndRedirect } from "@/lib/auth-actions";
 
 function initialsFromName(name: string): string {
@@ -19,6 +20,7 @@ function initialsFromName(name: string): string {
 }
 
 export function UserProfileMenu() {
+  const location = useLocation();
   const storeUser = useAuthStore((s) => s.user);
   const sessionUser = readSessionFromCookies()?.user;
   const user = storeUser ?? sessionUser;
@@ -29,6 +31,10 @@ export function UserProfileMenu() {
   const displayRole = user?.roleName?.trim() || null;
   const avatarSrc = user?.avatarUrl || user?.profilePictureUrl || undefined;
 
+  const switchOrgHref = `/select-organization?switch=1&next=${encodeURIComponent(
+    `${location.pathname}${location.search}`,
+  )}`;
+
   const triggerLabel =
     displayEmail.trim() !== ""
       ? `${displayName} (${displayEmail})`
@@ -37,7 +43,7 @@ export function UserProfileMenu() {
   if (!user) {
     return (
       <div
-        className="flex size-9 items-center justify-center rounded-full bg-stone-800 text-stone-100 shadow-sm dark:bg-stone-700 dark:text-white"
+        className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground shadow-2xs"
         title="Session unavailable"
         aria-hidden
       >
@@ -53,7 +59,7 @@ export function UserProfileMenu() {
           type="button"
           className={cn(
             "group relative flex size-9 shrink-0 items-center justify-center rounded-full outline-none transition-all",
-            "bg-primary text-primary-foreground shadow-sm",
+            "bg-primary text-primary-foreground shadow-xs",
             "ring-2 ring-transparent ring-offset-2 ring-offset-card",
             "hover:brightness-105 focus-visible:ring-primary",
           )}
@@ -68,7 +74,7 @@ export function UserProfileMenu() {
             />
           ) : (
             <span
-              className="flex size-full items-center justify-center rounded-full text-[11px] font-bold uppercase tracking-wide text-primary-foreground drop-shadow-[0_1px_1px_rgb(0_0_0/0.12)] transition-[filter] group-hover:brightness-[1.02]"
+              className="flex size-full items-center justify-center rounded-full text-[11px] font-bold uppercase tracking-wide text-primary-foreground"
               aria-hidden
             >
               {initialsFromName(displayName)}
@@ -124,16 +130,29 @@ export function UserProfileMenu() {
             <p className="mt-1 font-mono text-[13px] text-foreground/90">{phone}</p>
           </div>
         ) : null}
-        <div className="p-1 pt-0">
-          <DropdownMenuItem asChild className="cursor-pointer gap-2 rounded-md py-2.5 text-[13px] font-medium">
-            <Link to="/profile">
-              <UserRound className="size-4 shrink-0" aria-hidden />
-              Profile
+        <div className="p-1">
+          <DropdownMenuItem
+            asChild
+            className="cursor-pointer gap-2 rounded-md py-2 text-[13px] font-medium"
+          >
+            <Link to={switchOrgHref}>
+              <ArrowLeftRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              Switch organization
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem
+            asChild
+            className="cursor-pointer gap-2 rounded-md py-2 text-[13px] font-medium"
+          >
+            <Link to="/profile">
+              <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              Profile
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator className="my-1" />
+          <DropdownMenuItem
             variant="destructive"
-            className="cursor-pointer gap-2 rounded-md py-2.5 text-[13px] font-medium"
+            className="cursor-pointer gap-2 rounded-md py-2 text-[13px] font-medium"
             onSelect={(e) => {
               e.preventDefault();
               signOutAndRedirect();

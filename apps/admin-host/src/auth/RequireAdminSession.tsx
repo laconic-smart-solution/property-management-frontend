@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { readSessionFromCookies } from "@repo/auth-shared";
 import { useAuthStore } from "@repo/auth-ui";
 import { AuthSessionLoading } from "@/auth/AuthSessionLoading";
+import { clearAdminOrgSessionConfirmation } from "@/lib/admin-org-session";
 import { useLocation, useNavigate } from "react-router-dom";
 
 /**
@@ -35,9 +36,20 @@ export function RequireAdminSession({ children }: { children: ReactNode }) {
         setGate("ok");
         return;
       }
+      clearAdminOrgSessionConfirmation();
       logout();
-      const returnUrl = encodeURIComponent(window.location.href);
-      navigate(`/login?returnUrl=${returnUrl}`);
+      const rawPath = window.location.pathname || location.pathname;
+      const isAuthPath =
+        rawPath === "/login" ||
+        rawPath.startsWith("/login/") ||
+        rawPath === "/logout" ||
+        location.pathname === "/login" ||
+        location.pathname === "/logout";
+      const safeReturnHref = isAuthPath
+        ? `${window.location.origin}/home`
+        : window.location.href;
+      const returnUrl = encodeURIComponent(safeReturnHref);
+      navigate(`/login?returnUrl=${returnUrl}`, { replace: true });
       return;
     }
 
