@@ -421,7 +421,7 @@ function UnitLocationFloorPlanInner({
           preserveAspectRatio="xMidYMid meet"
           role="img"
           aria-label="Floor plan with this unit highlighted"
-          className="block h-full w-full select-none touch-none"
+          className="light-surface block h-full w-full select-none touch-none"
         >
           <defs>
             <pattern id={hatchId} patternUnits="userSpaceOnUse" width={8} height={8}>

@@ -91,7 +91,7 @@ export function BookingAnalyticsPage() {
                 plugins: { legend: { display: false } },
                 scales: {
                   x: { ticks: { color: CHART_COLORS.stone500 }, grid: { display: false } },
-                  y: { ticks: { color: CHART_COLORS.stone500 }, grid: { color: "#E7E5E4" } },
+                  y: { ticks: { color: CHART_COLORS.stone500 }, grid: { color: "rgba(120, 113, 108, 0.18)" } },
                 },
               }}
             />

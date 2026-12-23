@@ -732,7 +732,7 @@ export function PinnedDashboardSection() {
                           plugins: { legend: { display: false } },
                           scales: {
                             x: { ticks: { color: CHART_COLORS.stone500, maxTicksLimit: 6 }, grid: { display: false } },
-                            y: { ticks: { color: CHART_COLORS.stone500 }, grid: { color: "#E7E5E4" } },
+                            y: { ticks: { color: CHART_COLORS.stone500 }, grid: { color: "rgba(120, 113, 108, 0.18)" } },
                           },
                         }}
                       />
@@ -774,7 +774,7 @@ export function PinnedDashboardSection() {
                           plugins: { legend: { display: false } },
                           scales: {
                             x: { ticks: { color: CHART_COLORS.stone500, maxTicksLimit: 6 }, grid: { display: false } },
-                            y: { min: 0, max: 100, ticks: { color: CHART_COLORS.stone500, callback: (v) => `${v}%` }, grid: { color: "#E7E5E4" } },
+                            y: { min: 0, max: 100, ticks: { color: CHART_COLORS.stone500, callback: (v) => `${v}%` }, grid: { color: "rgba(120, 113, 108, 0.18)" } },
                           },
                         }}
                       />
@@ -848,7 +848,7 @@ export function PinnedDashboardSection() {
                           plugins: { legend: { display: false } },
                           scales: {
                             x: { ticks: { color: CHART_COLORS.stone500 }, grid: { display: false } },
-                            y: { ticks: { color: CHART_COLORS.stone500 }, grid: { color: "#E7E5E4" } },
+                            y: { ticks: { color: CHART_COLORS.stone500 }, grid: { color: "rgba(120, 113, 108, 0.18)" } },
                           },
                         }}
                       />

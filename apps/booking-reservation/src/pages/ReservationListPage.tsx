@@ -216,7 +216,7 @@ export function ReservationListPage() {
               onClick={() => setTab(t.key as typeof tab)}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all ${
                 tab === t.key
-                  ? "bg-stone-900 text-white"
+                  ? "bg-stone-900 text-white dark:bg-primary dark:text-primary-foreground"
                   : "bg-stone-100 text-stone-500 hover:bg-stone-200 hover:text-stone-700"
               }`}
             >
@@ -390,7 +390,7 @@ export function ReservationListPage() {
                               description: `Mark ${r.reservation_code} as checked out.`,
                             })
                           }
-                          className="rounded-md bg-stone-800 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-stone-900"
+                          className="rounded-md bg-stone-800 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-stone-900 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
                         >
                           Check out
                         </button>
