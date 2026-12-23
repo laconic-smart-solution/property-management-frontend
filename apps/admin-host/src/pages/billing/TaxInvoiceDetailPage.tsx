@@ -27,6 +27,10 @@ import {
 } from "@/shared/api/lily-memo-api";
 import { PaymentProofImage } from "@/pages/billing/PaymentProofImage";
 import { GenerateReceiptDialog } from "@/pages/billing/GenerateReceiptDialog";
+import {
+  RECEIPT_VARIANTS,
+  type ReceiptVariantId,
+} from "@/pages/billing/receipt-variant";
 import { TaxInvoicePayDialog } from "@/pages/billing/TaxInvoicePayDialog";
 import { ContractDetailDialog } from "@repo/contract-agreement";
 import { mapTaxInvoiceDetailToFormValues } from "@/pages/billing/tax-invoice-detail-mapper";
@@ -205,6 +209,26 @@ function PaymentTransactionList({
                 <Link to={`/billing/generated-receipt/${t.receiptId}`}>
                   <FileText className="size-3 text-emerald-600" />
                   Receipt #{t.receiptNumber || t.receiptId}
+                </Link>
+              </Button>
+            </div>
+          ) : null}
+          {!isReceipt && t.customerReceiptId ? (
+            <div className="flex items-center justify-between border-t border-stone-200/60 pt-1.5">
+              <span className="text-[11px] font-medium text-stone-500">
+                Customer receipt
+              </span>
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-6 gap-1 border-emerald-300 bg-emerald-50 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+              >
+                <Link
+                  to={`${RECEIPT_VARIANTS.customer.detailPath}/${t.customerReceiptId}`}
+                >
+                  <FileText className="size-3 text-emerald-600" />
+                  Receipt #{t.customerReceiptNumber || t.customerReceiptId}
                 </Link>
               </Button>
             </div>
@@ -666,7 +690,8 @@ export function TaxInvoiceDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [payDialogOpen, setPayDialogOpen] = useState(false);
-  const [receiptDialogOpen, setReceiptDialogOpen] = useState(false);
+  const [receiptDialogVariant, setReceiptDialogVariant] =
+    useState<ReceiptVariantId | null>(null);
   const [transactions, setTransactions] = useState<InvcTrxDto[]>([]);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [statusDraft, setStatusDraft] = useState<TaxInvoiceStatusValue>("DRAFT");
@@ -932,17 +957,22 @@ export function TaxInvoiceDetailPage() {
                 Pay
               </Button>
             ) : null}
-            {!detailIsReceipt && transactions.length > 0 ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="shrink-0 gap-2"
-                onClick={() => setReceiptDialogOpen(true)}
-              >
-                <FilePlus2 className="size-4" />
-                Generate Receipt (Tax Invoice)
-              </Button>
-            ) : null}
+            {!detailIsReceipt && transactions.length > 0
+              ? [RECEIPT_VARIANTS.customer, RECEIPT_VARIANTS.tax].map(
+                  (variant) => (
+                    <Button
+                      key={variant.id}
+                      type="button"
+                      variant="outline"
+                      className="shrink-0 gap-2"
+                      onClick={() => setReceiptDialogVariant(variant.id)}
+                    >
+                      <FilePlus2 className="size-4" />
+                      {variant.generateLabel}
+                    </Button>
+                  ),
+                )
+              : null}
             {isTaxInvoiceEditableStatus(detail.status, canEditPaid) ? (
               <Button asChild variant="default" className="shrink-0">
                 <Link
@@ -1399,13 +1429,18 @@ export function TaxInvoiceDetailPage() {
         </div>
       ) : null}
 
-      <GenerateReceiptDialog
-        open={receiptDialogOpen}
-        onOpenChange={setReceiptDialogOpen}
-        invoiceId={detail.id}
-        invoiceNumber={detail.document?.taxInvoiceNumber}
-        transactions={transactions}
-      />
+      {receiptDialogVariant ? (
+        <GenerateReceiptDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReceiptDialogVariant(null);
+          }}
+          variant={receiptDialogVariant}
+          invoiceId={detail.id}
+          invoiceNumber={detail.document?.taxInvoiceNumber}
+          transactions={transactions}
+        />
+      ) : null}
 
       <TaxInvoicePayDialog
         open={payDialogOpen}

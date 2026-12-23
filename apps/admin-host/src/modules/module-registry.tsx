@@ -39,6 +39,7 @@ import { TaxInvoiceDetailPage } from "@/pages/billing/TaxInvoiceDetailPage";
 import { InvoiceFormPage } from "@/pages/billing/InvoiceFormPage";
 import {
   TaxInvoiceFormPage,
+  CustomerReceiptFormPage,
   TaxReceiptFormPage,
 } from "@/pages/billing/TaxInvoiceFormPage";
 import { BillingInvoicesPage } from "@/pages/BillingInvoicesPage";
@@ -320,6 +321,19 @@ export function createAdminRouteObjects(
         {
           path: "generated-receipt/:receiptId",
           element: <BillingGeneratedReceiptDetailPage />,
+        },
+        {
+          path: "customer-receipt/new",
+          element: <CustomerReceiptFormPage />,
+        },
+        {
+          path: "generated-customer-receipt/:receiptId",
+          element: (
+            <BillingGeneratedReceiptDetailPage
+              key="customer-receipt"
+              variant="customer"
+            />
+          ),
         },
         { path: "memos", element: <MemoListPage /> },
         { path: "memos/new", element: <MemoFormPage /> },

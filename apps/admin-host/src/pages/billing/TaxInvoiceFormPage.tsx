@@ -22,6 +22,7 @@ import {
   type ReceiptDetail,
 } from "@/shared/api/lily-receipt-api";
 import { suggestReceiptNumber } from "./tax-invoice-number";
+import { RECEIPT_VARIANTS, type ReceiptVariantId } from "./receipt-variant";
 import {
   Accordion,
   AccordionContent,
@@ -120,7 +121,6 @@ import {
 import {
   applyInvoiceSignatureDefaults,
   isReceiptDocumentTitle,
-  taxInvoiceTitlesForKind,
   type TaxInvoiceDocumentKind,
 } from "./tax-invoice-document-kind";
 import {
@@ -170,15 +170,25 @@ function toDmyString(dateStr: string | null | undefined): string | null {
 export type TaxInvoiceFormPageProps = {
   /** `invoice` = ORIGINAL INVOICE & RECEIPT; `receipt` = ORIGINAL TAX INVOICE & RECEIPT (+ Received by). */
   documentKind?: TaxInvoiceDocumentKind;
+  /** Which receipt a `receipt` document is saved as. */
+  receiptVariant?: ReceiptVariantId;
 };
 
 export function TaxReceiptFormPage() {
   return <TaxInvoiceFormPage documentKind="receipt" />;
 }
 
+export function CustomerReceiptFormPage() {
+  return (
+    <TaxInvoiceFormPage documentKind="receipt" receiptVariant="customer" />
+  );
+}
+
 export function TaxInvoiceFormPage({
   documentKind: documentKindProp = "invoice",
+  receiptVariant: receiptVariantId = "tax",
 }: TaxInvoiceFormPageProps = {}) {
+  const receiptVariant = RECEIPT_VARIANTS[receiptVariantId];
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { hasPermission, hasAssignedPermission } = usePermissionAuthorization();
@@ -221,6 +231,8 @@ export function TaxInvoiceFormPage({
   const [editReceiptLoadError, setEditReceiptLoadError] = useState<string | null>(
     null,
   );
+  /** Next number from the server; kept in state so a later form reset does not lose it. */
+  const [nextReceiptNumber, setNextReceiptNumber] = useState("");
   const [prefixManagerOpen, setPrefixManagerOpen] = useState(false);
   const [editReceiptLoading, setEditReceiptLoading] = useState(false);
   const [orgSellerProfile, setOrgSellerProfile] = useState<OrganizationDto | null>(
@@ -322,7 +334,10 @@ export function TaxInvoiceFormPage({
     setEditReceiptDetail(null);
     void (async () => {
       try {
-        const r = await getReceiptById(receiptIdFromUrl);
+        const r = await getReceiptById(
+          receiptIdFromUrl,
+          receiptVariant.apiPath,
+        );
         if (!cancelled) setEditReceiptDetail(r);
       } catch (e: unknown) {
         if (!cancelled) {
@@ -338,7 +353,7 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [isEditingReceiptSnapshot, receiptIdFromUrl]);
+  }, [isEditingReceiptSnapshot, receiptIdFromUrl, receiptVariant]);
 
   useEffect(() => {
     if (fromInvoiceId == null || documentKindProp !== "receipt" || isEditingReceiptSnapshot) {
@@ -599,7 +614,7 @@ export function TaxInvoiceFormPage({
       const mapped = mapTaxInvoiceDetailToFormValues(
         mapReceiptDetailToTaxInvoiceDetail(editReceiptDetail),
       );
-      const titles = taxInvoiceTitlesForKind("receipt");
+      const titles = receiptVariant.titles;
       const withTitles = {
         ...mapped,
         document: {
@@ -616,7 +631,7 @@ export function TaxInvoiceFormPage({
     }
     if (fromInvoiceDetail != null) {
       const mapped = mapTaxInvoiceDetailToFormValues(fromInvoiceDetail);
-      const titles = taxInvoiceTitlesForKind("receipt");
+      const titles = receiptVariant.titles;
 
       const matchingTrx = fromTrxId
         ? fromInvoiceTransactions.find((t) => t.id === fromTrxId)
@@ -701,9 +716,11 @@ export function TaxInvoiceFormPage({
           documentTitleEn: titles.documentTitleEn,
           documentDate: resolvedDate,
           dueDate: "",
-          taxInvoiceNumber: suggestReceiptNumber({
-            documentDateDmy: resolvedDate,
-          }),
+          taxInvoiceNumber:
+            nextReceiptNumber ||
+            `${receiptVariant.numberPrefix}${suggestReceiptNumber({
+              documentDateDmy: resolvedDate,
+            })}`,
           documentLabel: mapped.document.documentLabel?.trim() || "",
         },
         items: items.map((it, idx, arr) => ({
@@ -759,6 +776,8 @@ export function TaxInvoiceFormPage({
     editReceiptDetail,
     fromInvoiceDetail,
     fromInvoiceTrxPaymentDate,
+    nextReceiptNumber,
+    receiptVariant,
     editDetail,
     entityContextKey,
     prefillPayload,
@@ -829,9 +848,10 @@ export function TaxInvoiceFormPage({
       return;
     }
     let cancelled = false;
-    void getNextReceiptNumber()
+    void getNextReceiptNumber(receiptVariant.apiPath)
       .then((num) => {
         if (!cancelled && typeof num === "string" && num.trim()) {
+          setNextReceiptNumber(num.trim());
           setValue("document.taxInvoiceNumber", num.trim(), { shouldDirty: false });
         }
       })
@@ -841,7 +861,7 @@ export function TaxInvoiceFormPage({
     return () => {
       cancelled = true;
     };
-  }, [editReceiptDetail, editDetail, setValue]);
+  }, [editReceiptDetail, editDetail, receiptVariant, setValue]);
 
   // Synchronize Accountant date, Approved by date, and Received by date with Document date
   useEffect(() => {
@@ -1174,8 +1194,12 @@ export function TaxInvoiceFormPage({
             : null) ?? receiptIdFromUrl;
         const created =
           isEditingReceiptSnapshot && currentReceiptId != null
-            ? await putUpdateReceipt(currentReceiptId, payload)
-            : await postGenerateReceipt(payload);
+            ? await putUpdateReceipt(
+                currentReceiptId,
+                payload,
+                receiptVariant.apiPath,
+              )
+            : await postGenerateReceipt(payload, receiptVariant.apiPath);
         const rid = receiptDetailNumericId(created) ?? currentReceiptId;
         if (rid == null) {
           throw new Error("Receipt saved but no receipt id was returned.");
@@ -1193,7 +1217,7 @@ export function TaxInvoiceFormPage({
             description: `Receipt #${rid}`,
           });
         }
-        navigate(`/billing/generated-receipt/${rid}`, { replace: true });
+        navigate(`${receiptVariant.detailPath}/${rid}`, { replace: true });
         return rid;
       }
       const wasUpdate = savedDraftId != null;
@@ -1231,6 +1255,7 @@ export function TaxInvoiceFormPage({
       receiptIdFromUrl,
       fromInvoiceId,
       editReceiptDetail,
+      receiptVariant,
       navigate,
     ],
   );
@@ -1346,8 +1371,12 @@ export function TaxInvoiceFormPage({
               : null) ?? receiptIdFromUrl;
           const created =
             isEditingReceiptSnapshot && currentReceiptId != null
-              ? await putUpdateReceipt(currentReceiptId, payload)
-              : await postGenerateReceipt(payload);
+              ? await putUpdateReceipt(
+                  currentReceiptId,
+                  payload,
+                  receiptVariant.apiPath,
+                )
+              : await postGenerateReceipt(payload, receiptVariant.apiPath);
           const rid = receiptDetailNumericId(created) ?? currentReceiptId;
           if (rid == null) {
             throw new Error("Receipt saved but no receipt id was returned.");
@@ -1358,7 +1387,7 @@ export function TaxInvoiceFormPage({
               : "Receipt generated",
             description: `Receipt #${rid} linked to invoice #${invoiceIdForReceipt}.`,
           });
-          navigate(`/billing/generated-receipt/${rid}`, { replace: true });
+          navigate(`${receiptVariant.detailPath}/${rid}`, { replace: true });
           return;
         }
         const data = await saveTaxInvoiceDraft(values, savedDraftId);

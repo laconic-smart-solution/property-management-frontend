@@ -59,6 +59,12 @@ export const RECEIPT_GENERATE_FIXED_DOCUMENT_TITLE =
 export const RECEIPT_GENERATE_FIXED_FOOTER_LABEL =
   "Original tax invoice / Receipt";
 
+/**
+ * Which receipt resource to call: tax invoice receipts, or customer receipts
+ * (`/customer-receipts`, same request and response shape).
+ */
+const TAX_RECEIPTS_PATH = "/receipts";
+
 export type GenerateReceiptRequestBody = Record<string, unknown> & {
   invoiceId: number;
   approveByUserId: number;
@@ -146,9 +152,10 @@ export function receiptDetailNumericId(r: ReceiptDetail): number | null {
  */
 export async function postGenerateReceipt(
   body: GenerateReceiptRequestBody,
+  apiPath = TAX_RECEIPTS_PATH,
 ): Promise<ReceiptDetail> {
   const res = await lilyBillingClient.post<LilyBillingApiResponse<ReceiptDetail>>(
-    "/receipts",
+    apiPath,
     body,
   );
   const payload = res.data;
@@ -164,9 +171,10 @@ export async function postGenerateReceipt(
 export async function putUpdateReceipt(
   receiptId: number,
   body: GenerateReceiptRequestBody,
+  apiPath = TAX_RECEIPTS_PATH,
 ): Promise<ReceiptDetail> {
   const res = await lilyBillingClient.put<LilyBillingApiResponse<ReceiptDetail>>(
-    `/receipts/${receiptId}`,
+    `${apiPath}/${receiptId}`,
     body,
   );
   const payload = res.data;
@@ -223,9 +231,12 @@ export async function listReceiptsByInvoiceId(
 }
 
 /** `GET /api/v1/billing/receipts/{id}` */
-export async function getReceiptById(receiptId: number): Promise<ReceiptDetail> {
+export async function getReceiptById(
+  receiptId: number,
+  apiPath = TAX_RECEIPTS_PATH,
+): Promise<ReceiptDetail> {
   const res = await lilyBillingClient.get<LilyBillingApiResponse<ReceiptDetail>>(
-    `/receipts/${receiptId}`,
+    `${apiPath}/${receiptId}`,
   );
   const payload = res.data;
   if (!payload.success || !payload.data) {
@@ -282,10 +293,12 @@ export async function downloadReceiptPdf(receiptId: number): Promise<void> {
 /**
  * `GET /api/v1/billing/receipts/next-number` — dynamic sequence number (e.g. 202610-023).
  */
-export async function getNextReceiptNumber(date?: string): Promise<string> {
+export async function getNextReceiptNumber(
+  apiPath = TAX_RECEIPTS_PATH,
+): Promise<string> {
   const res = await lilyBillingClient.get<
     LilyBillingApiResponse<string | { taxInvoiceNumber?: string; receiptNumber?: string }>
-  >(`/receipts/next-number`, { params: date ? { date } : undefined });
+  >(`${apiPath}/next-number`);
   const payload = res.data;
   if (!payload.success || !payload.data) {
     throw new Error(payload.message || "Failed to get next receipt number");
