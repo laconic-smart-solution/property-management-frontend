@@ -43,7 +43,10 @@ export const RECEIPT_VARIANTS: Record<ReceiptVariantId, ReceiptVariant> = {
     editorPath: "/billing/customer-receipt/new",
     detailPath: "/billing/generated-customer-receipt",
     numberPrefix: "RC",
-    titles: taxInvoiceTitlesForKind("receipt"),
+    titles: {
+      documentTitleTh: "ใบเสร็จรับเงิน",
+      documentTitleEn: "Receipt",
+    },
     receiptOf: (trx) =>
       trx.customerReceiptId
         ? { id: trx.customerReceiptId, number: trx.customerReceiptNumber }
