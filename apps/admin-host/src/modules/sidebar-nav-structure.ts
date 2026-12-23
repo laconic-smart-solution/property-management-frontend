@@ -1,5 +1,11 @@
 import type { LucideIcon } from "lucide-react";
-import { FileSignature, Package, Users } from "lucide-react";
+import {
+  FileSignature,
+  Home,
+  Package,
+  Settings,
+  Users,
+} from "lucide-react";
 import { ModuleId, type ModuleId as ModuleSlug } from "./module-ids";
 import {
   MODULE_NAV_ITEMS,
@@ -21,6 +27,12 @@ export type SidebarNavGroup = {
 };
 
 export type SidebarNavEntry = SidebarNavLink | SidebarNavGroup;
+
+export type SidebarDomainSection = {
+  id: string;
+  label: string;
+  items: ModuleNavItem[];
+};
 
 type SidebarNavGroupDef = {
   id: string;
@@ -51,7 +63,11 @@ export const SIDEBAR_NAV_GROUPS: SidebarNavGroupDef[] = [
     id: "contracts",
     label: "Contracts",
     icon: FileSignature,
-    moduleIds: [ModuleId.ContractAgreement, ModuleId.HoldingDepositAgreement, ModuleId.RentalService],
+    moduleIds: [
+      ModuleId.ContractAgreement,
+      ModuleId.HoldingDepositAgreement,
+      ModuleId.RentalService,
+    ],
     anchorModuleId: ModuleId.ContractAgreement,
   },
 ];
@@ -86,7 +102,7 @@ function resolveGroup(
 }
 
 /**
- * Builds main/lower sidebar entries with accordion groups for Users, Services, and Contracts.
+ * Legacy helper retained for compatibility with barrel exports.
  */
 export function buildSidebarNavEntries(allowed: ReadonlySet<string>): {
   main: SidebarNavEntry[];
@@ -112,7 +128,6 @@ export function buildSidebarNavEntries(allowed: ReadonlySet<string>): {
     }
 
     if (!isModuleAllowed(allowed, item.moduleId)) continue;
-
     if (GROUPED_MODULE_IDS.has(item.moduleId)) continue;
 
     const link: SidebarNavLink = { kind: "link", item };
@@ -121,4 +136,119 @@ export function buildSidebarNavEntries(allowed: ReadonlySet<string>): {
   }
 
   return { main, lower };
+}
+
+const COMMAND_CENTER_ITEM: ModuleNavItem = {
+  moduleId: ModuleId.Core,
+  to: "/home",
+  label: "Command Center",
+  icon: Home,
+  section: "main",
+};
+
+const ORG_SETTINGS_ITEM: ModuleNavItem = {
+  moduleId: ModuleId.Core,
+  to: "/organization-settings",
+  label: "Organization Settings",
+  icon: Settings,
+  section: "lower",
+};
+
+type DomainSectionDef = {
+  id: string;
+  label: string;
+  /** Either a ModuleSlug looked up in MODULE_NAV_ITEMS or an explicit Core item. */
+  entries: Array<ModuleSlug | "command-center" | "org-settings">;
+};
+
+/**
+ * 6 Operational Domains for the redesigned Admin Sidebar.
+ * All backend ModuleId RBAC gates are preserved verbatim.
+ */
+const SIDEBAR_DOMAIN_DEFS: DomainSectionDef[] = [
+  {
+    id: "overview",
+    label: "Overview",
+    entries: ["command-center", ModuleId.Workspace, ModuleId.Analytics],
+  },
+  {
+    id: "properties",
+    label: "Properties",
+    entries: [ModuleId.PropertyManagement],
+  },
+  {
+    id: "leasing",
+    label: "Leasing & Bookings",
+    entries: [
+      ModuleId.Bookings,
+      ModuleId.ContractAgreement,
+      ModuleId.HoldingDepositAgreement,
+      ModuleId.RentalService,
+    ],
+  },
+  {
+    id: "tenants-services",
+    label: "Tenants & Services",
+    entries: [
+      ModuleId.Tenants,
+      ModuleId.ServiceOffer,
+      ModuleId.Maintenance,
+      ModuleId.Communications,
+    ],
+  },
+  {
+    id: "finance-docs",
+    label: "Finance & Docs",
+    entries: [
+      ModuleId.Billing,
+      ModuleId.Documents,
+      ModuleId.AdditionalForms,
+    ],
+  },
+  {
+    id: "administration",
+    label: "Administration",
+    entries: [ModuleId.Organizations, ModuleId.Users, "org-settings"],
+  },
+];
+
+export function buildSidebarDomainSections(
+  allowed: ReadonlySet<string>,
+  options: { isPlatformAdmin: boolean },
+): SidebarDomainSection[] {
+  const itemByModuleId = new Map<ModuleSlug, ModuleNavItem>(
+    MODULE_NAV_ITEMS.map((item) => [item.moduleId, item]),
+  );
+
+  const sections: SidebarDomainSection[] = [];
+
+  for (const def of SIDEBAR_DOMAIN_DEFS) {
+    const items: ModuleNavItem[] = [];
+    for (const entry of def.entries) {
+      if (entry === "command-center") {
+        items.push(COMMAND_CENTER_ITEM);
+        continue;
+      }
+      if (entry === "org-settings") {
+        items.push(ORG_SETTINGS_ITEM);
+        continue;
+      }
+      if (entry === ModuleId.Organizations && !options.isPlatformAdmin) {
+        continue;
+      }
+      if (!isModuleAllowed(allowed, entry)) continue;
+      const navItem = itemByModuleId.get(entry);
+      if (navItem) items.push(navItem);
+    }
+
+    if (items.length > 0) {
+      sections.push({
+        id: def.id,
+        label: def.label,
+        items,
+      });
+    }
+  }
+
+  return sections;
 }

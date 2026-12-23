@@ -9,7 +9,6 @@ import {
   showToast,
 } from "@repo/ui";
 import {
-  Building2,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -31,6 +30,8 @@ import {
   ADMIN_ORGANIZATIONS_CHANGED,
   type AdminOrganizationsChangedDetail,
 } from "@/lib/admin-organizations-changed";
+import { markAdminOrgConfirmedForSession } from "@/lib/admin-org-session";
+import { OrgLogoAvatar } from "@/components/shell/OrgLogoAvatar";
 import { getSessionUserNumericId, isSessionAdmin } from "@/shared/auth/session-user-id";
 
 const PAGE_SIZE = 12;
@@ -44,13 +45,6 @@ function errMsg(e: unknown): string {
   }
   if (e instanceof Error) return e.message;
   return "Failed to load organizations";
-}
-
-function orgInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${(parts[0]![0] ?? "").toUpperCase()}${(parts[1]![0] ?? "").toUpperCase()}`;
 }
 
 /**
@@ -184,6 +178,7 @@ export function HomeOrganizationsPanel({
     setSwitchingId(org.id);
     setSelectedId(id);
     writeOrganizationIdToCookie(id);
+    markAdminOrgConfirmedForSession(id);
     dispatchAdminOrganizationSelectionChanged();
     showToast.success({ title: `Switched to ${org.name}` });
     // Reload so module APIs pick up the new org context; stay on home.
@@ -214,11 +209,7 @@ export function HomeOrganizationsPanel({
             : "border-dashed border-border bg-muted/30",
         )}
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-blue-500 to-indigo-600 text-xs font-semibold text-white">
-          {selectedOrg ? orgInitials(selectedOrg.name) : (
-            <Building2 className="size-4" aria-hidden />
-          )}
-        </span>
+        <OrgLogoAvatar org={selectedOrg} size="md" />
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Active organization
@@ -317,9 +308,7 @@ export function HomeOrganizationsPanel({
                     )}
                   >
                     <div className="flex items-start gap-3">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-blue-500 to-indigo-600 text-xs font-semibold text-white">
-                        {orgInitials(org.name)}
-                      </span>
+                      <OrgLogoAvatar org={org} size="lg" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-foreground">
                           {org.name}
