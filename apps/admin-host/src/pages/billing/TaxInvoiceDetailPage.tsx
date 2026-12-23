@@ -26,6 +26,7 @@ import {
   type MemoListItem,
 } from "@/shared/api/lily-memo-api";
 import { PaymentProofImage } from "@/pages/billing/PaymentProofImage";
+import { GenerateReceiptDialog } from "@/pages/billing/GenerateReceiptDialog";
 import { TaxInvoicePayDialog } from "@/pages/billing/TaxInvoicePayDialog";
 import { ContractDetailDialog } from "@repo/contract-agreement";
 import { mapTaxInvoiceDetailToFormValues } from "@/pages/billing/tax-invoice-detail-mapper";
@@ -148,11 +149,9 @@ function formatMoneyThb(value: string | number | null | undefined): string {
 
 function PaymentTransactionList({
   rows,
-  invoiceId,
   isReceipt,
 }: {
   rows: InvcTrxDto[];
-  invoiceId?: number;
   isReceipt?: boolean;
 }) {
   if (rows.length === 0) {
@@ -194,33 +193,20 @@ function PaymentTransactionList({
               &quot;{t.notes}&quot;
             </div>
           ) : null}
-          {!isReceipt && invoiceId ? (
+          {!isReceipt && t.receiptId ? (
             <div className="flex items-center justify-between border-t border-stone-200/60 pt-1.5">
               <span className="text-[11px] font-medium text-stone-500">Receipt</span>
-              {t.receiptId ? (
-                <Button
-                  asChild
-                  size="sm"
-                  variant="outline"
-                  className="h-6 gap-1 border-emerald-300 bg-emerald-50 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
-                >
-                  <Link to={`/billing/generated-receipt/${t.receiptId}`}>
-                    <FileText className="size-3 text-emerald-600" />
-                    Receipt #{t.receiptNumber || t.receiptId}
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  asChild
-                  size="sm"
-                  className="h-6 gap-1 bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-medium shadow-none"
-                >
-                  <Link to={`/billing/receipt/new?fromInvoiceId=${invoiceId}&fromTrxId=${t.id}`}>
-                    <FilePlus2 className="size-3" />
-                    Generate receipt
-                  </Link>
-                </Button>
-              )}
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-6 gap-1 border-emerald-300 bg-emerald-50 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+              >
+                <Link to={`/billing/generated-receipt/${t.receiptId}`}>
+                  <FileText className="size-3 text-emerald-600" />
+                  Receipt #{t.receiptNumber || t.receiptId}
+                </Link>
+              </Button>
             </div>
           ) : null}
           <div className="flex items-center justify-between border-t border-stone-200/60 pt-1.5 text-[10px] text-stone-400">
@@ -680,6 +666,7 @@ export function TaxInvoiceDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [payDialogOpen, setPayDialogOpen] = useState(false);
+  const [receiptDialogOpen, setReceiptDialogOpen] = useState(false);
   const [transactions, setTransactions] = useState<InvcTrxDto[]>([]);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [statusDraft, setStatusDraft] = useState<TaxInvoiceStatusValue>("DRAFT");
@@ -943,6 +930,17 @@ export function TaxInvoiceDetailPage() {
               >
                 <CreditCard className="size-4" />
                 Pay
+              </Button>
+            ) : null}
+            {!detailIsReceipt && transactions.length > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0 gap-2"
+                onClick={() => setReceiptDialogOpen(true)}
+              >
+                <FilePlus2 className="size-4" />
+                Generate Receipt (Tax Invoice)
               </Button>
             ) : null}
             {isTaxInvoiceEditableStatus(detail.status, canEditPaid) ? (
@@ -1238,7 +1236,6 @@ export function TaxInvoiceDetailPage() {
                   </div>
                   <PaymentTransactionList
                     rows={transactions}
-                    invoiceId={detail.id}
                     isReceipt={detailIsReceipt}
                   />
                 </TabsContent>
@@ -1272,7 +1269,6 @@ export function TaxInvoiceDetailPage() {
                   </div>
                   <PaymentTransactionList
                     rows={transactions}
-                    invoiceId={detail.id}
                     isReceipt={detailIsReceipt}
                   />
                 </div>
@@ -1402,6 +1398,14 @@ export function TaxInvoiceDetailPage() {
           </ul>
         </div>
       ) : null}
+
+      <GenerateReceiptDialog
+        open={receiptDialogOpen}
+        onOpenChange={setReceiptDialogOpen}
+        invoiceId={detail.id}
+        invoiceNumber={detail.document?.taxInvoiceNumber}
+        transactions={transactions}
+      />
 
       <TaxInvoicePayDialog
         open={payDialogOpen}
