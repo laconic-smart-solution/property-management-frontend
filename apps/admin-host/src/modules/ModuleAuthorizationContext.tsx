@@ -96,6 +96,16 @@ export function ModuleAuthorizationProvider({
       modules = modules.filter((id) => fromCodes.has(id));
     }
 
+    // Reports follows the granted codes even for full access, because the API checks them.
+    // While codes load it stays routable, so a deep link is not redirected away.
+    if (
+      orgModuleIds.includes(M.Billing) &&
+      (!permissionsReady ||
+        inferModuleIdsFromPermissionCodes(effectivePermissionCodes).has(M.Reports))
+    ) {
+      modules.push(M.Reports);
+    }
+
     for (const id of modules) set.add(id);
     return set;
   }, [
@@ -103,6 +113,7 @@ export function ModuleAuthorizationProvider({
     isFullAccess,
     loadingPermissionsForNav,
     orgModuleIds,
+    permissionsReady,
     sessionRole,
   ]);
   const isLoading = useMemo(() => {

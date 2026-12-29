@@ -44,6 +44,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   roles: "Roles & Access",
   profile: "Profile",
   reports: "Reports",
+  "summary-receipt": "Summary Receipt Report",
   new: "New",
   edit: "Edit",
 };

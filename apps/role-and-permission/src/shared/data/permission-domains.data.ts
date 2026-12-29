@@ -896,6 +896,12 @@ export const PERMISSION_DOMAINS = [
         description: "Allow signing or clearing the Approved by e-sign on invoices",
         key: "billing.invoice.sign-approved-by",
       },
+      {
+        name: "Run Summary Receipt Report",
+        code: 8007,
+        description: "Allow opening Reports and running the summary receipt report",
+        key: "billing.report.summary-receipt",
+      },
     ] as const,
   },
 
