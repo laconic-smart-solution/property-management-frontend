@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  BarChart3,
   Building2,
   FileSignature,
   Home,
@@ -161,16 +162,24 @@ const ORG_SETTINGS_ITEM: ModuleNavItem = {
   section: "lower",
 };
 
+const REPORTS_ITEM: ModuleNavItem = {
+  moduleId: ModuleId.Reports,
+  to: "/reports",
+  label: "Reports",
+  icon: BarChart3,
+  section: "lower",
+};
+
 type DomainSectionDef = {
   id: string;
   label: string;
   icon: LucideIcon;
   /** Either a ModuleSlug looked up in MODULE_NAV_ITEMS or an explicit Core item. */
-  entries: Array<ModuleSlug | "command-center" | "org-settings">;
+  entries: Array<ModuleSlug | "command-center" | "org-settings" | "reports">;
 };
 
 /**
- * 6 Operational Domains for the redesigned Admin Sidebar.
+ * Operational Domains for the redesigned Admin Sidebar.
  * All backend ModuleId RBAC gates are preserved verbatim.
  */
 const SIDEBAR_DOMAIN_DEFS: DomainSectionDef[] = [
@@ -219,6 +228,12 @@ const SIDEBAR_DOMAIN_DEFS: DomainSectionDef[] = [
     ],
   },
   {
+    id: "reports",
+    label: "Reports",
+    icon: BarChart3,
+    entries: ["reports"],
+  },
+  {
     id: "administration",
     label: "Administration",
     icon: ShieldCheck,
@@ -245,6 +260,10 @@ export function buildSidebarDomainSections(
       }
       if (entry === "org-settings") {
         items.push(ORG_SETTINGS_ITEM);
+        continue;
+      }
+      if (entry === "reports") {
+        if (isModuleAllowed(allowed, REPORTS_ITEM.moduleId)) items.push(REPORTS_ITEM);
         continue;
       }
       if (entry === ModuleId.Organizations && !options.isPlatformAdmin) {

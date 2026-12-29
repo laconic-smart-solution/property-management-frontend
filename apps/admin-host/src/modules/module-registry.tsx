@@ -45,6 +45,8 @@ import {
 import { BillingInvoicesPage } from "@/pages/BillingInvoicesPage";
 import { MemoDetailPage } from "@/pages/billing/MemoDetailPage";
 import { MemoFormPage } from "@/pages/billing/MemoFormPage";
+import { ReportsPage } from "@/pages/reports/ReportsPage";
+import { SummaryReceiptReportPage } from "@/pages/reports/SummaryReceiptReportPage";
 import { MemoListPage } from "@/pages/billing/MemoListPage";
 import { AdditionalFormsLayout } from "@/pages/additional-forms/AdditionalFormsLayout";
 import { AdditionalFormTemplateEditorPage } from "@/pages/AdditionalFormTemplateEditorPage";
@@ -300,6 +302,12 @@ export function createAdminRouteObjects(
   }
   if (isAllowed(allowed, ModuleId.RentalService)) {
     children.push(rentalServiceRoutes);
+  }
+  if (isAllowed(allowed, ModuleId.Reports)) {
+    children.push(
+      { path: "reports", element: <ReportsPage /> },
+      { path: "reports/summary-receipt", element: <SummaryReceiptReportPage /> },
+    );
   }
   if (isAllowed(allowed, ModuleId.Billing)) {
     children.push({
