@@ -9,6 +9,7 @@ import {
 import {
   postTaxInvoiceSummary,
   type TaxInvoiceListItem,
+  getTaxInvoiceTransactions,
   type TaxInvoiceSummary,
   type TaxInvoiceStatusValue,
   TAX_INVOICE_STATUS_DESCRIPTIONS,
@@ -32,6 +33,7 @@ import {
   taxInvoiceDraftEditorPath,
 } from "@/pages/billing/tax-invoice-document-kind";
 import { usePermissionAuthorization } from "@repo/admin-access";
+import { RECEIPT_VARIANTS } from "@/pages/billing/receipt-variant";
 import { BILLING_PERM } from "@/pages/billing/billing-permission-codes";
 import { InvoiceIssueRequirementsDialog } from "@/pages/billing/InvoiceIssueRequirementsDialog";
 import { getTaxInvoiceDetailIssueGaps } from "@/pages/billing/invoice-issue-requirements";
@@ -286,6 +288,11 @@ export function BillingInvoicesPage() {
   const [receiptCountByInvoiceId, setReceiptCountByInvoiceId] = useState<
     Record<number, number>
   >({});
+  /** Customer receipts (RC numbers) per tax invoice id, from its payments (`null` = load failed). */
+  const [customerReceiptsByInvoiceId, setCustomerReceiptsByInvoiceId] =
+    useState<
+      Record<number, { id: number; number?: string | null }[] | null>
+    >({});
   const [receiptFilter, setReceiptFilter] = useState<
     "all" | "not_generated" | "generated"
   >("all");
@@ -430,6 +437,40 @@ export function BillingInvoicesPage() {
     };
   }, [rows]);
 
+  useEffect(() => {
+    if (rows.length === 0) {
+      setCustomerReceiptsByInvoiceId({});
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const settled = await Promise.allSettled(
+        rows.map(async (row) => {
+          const transactions = await getTaxInvoiceTransactions(row.id);
+          const receipts = new Map(
+            transactions.flatMap((trx) => {
+              const receipt = RECEIPT_VARIANTS.customer.receiptOf(trx);
+              return receipt ? [[receipt.id, receipt] as const] : [];
+            }),
+          );
+          return [...receipts.values()];
+        }),
+      );
+      if (cancelled) return;
+      setCustomerReceiptsByInvoiceId(
+        Object.fromEntries(
+          settled.map((result, index) => [
+            rows[index]!.id,
+            result.status === "fulfilled" ? result.value : null,
+          ]),
+        ),
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [rows]);
+
   /**
    * Changing to ISSUED needs company stamp + e-sign. List rows don't carry them, so load the
    * detail; returns true (and opens the requirements modal) when something is missing.
@@ -568,6 +609,7 @@ export function BillingInvoicesPage() {
               <tr className="border-b text-left text-muted-foreground">
                 <th className="px-3 py-2">Invoice #</th>
                 <th className="px-3 py-2">Tax Invoice</th>
+                <th className="px-3 py-2">Receipt No.</th>
                 <th className="px-3 py-2">Customer</th>
                 <th className="px-3 py-2">Amount</th>
                 <th className="px-3 py-2">Source</th>
@@ -583,7 +625,7 @@ export function BillingInvoicesPage() {
             </thead>
             <tbody aria-busy>
               <TableSkeletonRows
-                columnCount={13}
+                columnCount={14}
                 rowCount={8}
                 tdClassName="px-3 py-2"
               />
@@ -611,6 +653,7 @@ export function BillingInvoicesPage() {
             <tr className="border-b text-left text-muted-foreground">
               <th className="px-3 py-2">Invoice #</th>
               <th className="px-3 py-2">Tax Invoice</th>
+              <th className="px-3 py-2">Receipt No.</th>
               <th className="px-3 py-2">Customer</th>
               <th className="px-3 py-2">Amount</th>
               <th className="px-3 py-2">Source</th>
@@ -685,6 +728,40 @@ export function BillingInvoicesPage() {
                       <span className="text-xs text-muted-foreground">
                         Checking…
                       </span>
+                    );
+                  })()}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2">
+                  {(() => {
+                    const receipts = customerReceiptsByInvoiceId[row.id];
+                    if (receipts === undefined) {
+                      return (
+                        <span className="text-xs text-muted-foreground">
+                          Checking…
+                        </span>
+                      );
+                    }
+                    if (receipts === null) {
+                      return (
+                        <span className="text-xs text-muted-foreground">
+                          Unavailable
+                        </span>
+                      );
+                    }
+                    if (receipts.length === 0) return "—";
+                    return (
+                      <div className="flex flex-col items-start gap-0.5">
+                        {receipts.map((receipt) => (
+                          <Link
+                            key={receipt.id}
+                            to={`${RECEIPT_VARIANTS.customer.detailPath}/${receipt.id}`}
+                            className="font-medium text-primary hover:underline"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {receipt.number || `Receipt #${receipt.id}`}
+                          </Link>
+                        ))}
+                      </div>
                     );
                   })()}
                 </td>
@@ -962,6 +1039,7 @@ export function BillingInvoicesPage() {
     receiptFilter,
     receiptIdByInvoiceId,
     receiptTaxInvoiceNumberByInvoiceId,
+    customerReceiptsByInvoiceId,
     savingId,
   ]);
 
