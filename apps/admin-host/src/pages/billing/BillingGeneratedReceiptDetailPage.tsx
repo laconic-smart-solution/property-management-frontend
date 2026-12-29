@@ -243,6 +243,7 @@ export function BillingGeneratedReceiptDetailPage({
           <InvoicePreview
             id="receipt-detail-preview"
             data={previewValues}
+            plainReceipt={variant.id === "customer"}
             receivedByFromApi={{
               userId: detail.approveByUserId,
               userName: detail.approveByUserName,
