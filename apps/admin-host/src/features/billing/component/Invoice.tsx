@@ -219,6 +219,8 @@ export type InvoicePreviewProps = {
   /** When true, preview regions are clickable to jump to the matching form section. */
   interactive?: boolean;
   onNavigate?: (target: TaxInvoicePreviewNavTarget) => void;
+  /** Generate Receipt document: labelled RECEIPT, without "TAX INVOICE". */
+  plainReceipt?: boolean;
   /** Tighter layout when shown beside the editor (avoids forced full-page height). */
   embedded?: boolean;
 };
@@ -546,6 +548,7 @@ export function InvoicePreview({
   interactive = false,
   onNavigate,
   embedded = false,
+  plainReceipt = false,
 }: InvoicePreviewProps) {
   const {
     seller,
@@ -583,7 +586,18 @@ export function InvoicePreview({
   const showVatRow = vatEnabled === "yes";
   const totalsRowSpan =
     1 + (showDiscountRow ? 1 : 0) + (showVatRow ? 1 : 0) + 1;
-  const isReceiptDoc = isReceiptDocumentTitle(doc.documentTitleEn);
+  const isReceiptDoc =
+    plainReceipt || isReceiptDocumentTitle(doc.documentTitleEn);
+  const numberLabel = plainReceipt
+    ? "RECEIPT NO:"
+    : isReceiptDoc
+      ? "TAX INVOICE NO:"
+      : "INVOICE NO:";
+  const footerLabel = plainReceipt
+    ? "RECEIPT"
+    : isReceiptDoc
+      ? "TAX INVOICE / RECEIPT"
+      : "INVOICE";
   const docTitleEn =
     doc.documentTitleEn?.trim() || (isReceiptDoc ? "TAX INVOICE & RECEIPT" : "ORIGINAL INVOICE");
   const docTitleTh =
@@ -810,7 +824,7 @@ export function InvoicePreview({
             className={previewHotspotClass(interactive, "text-right font-bold whitespace-nowrap")}
             onClick={() => fireNavigate(interactive, onNavigate, { kind: "document" })}
           >
-            {isReceiptDoc ? "TAX INVOICE NO:" : "INVOICE NO:"}
+            {numberLabel}
           </span>
           <span
             className={previewHotspotClass(interactive, "text-left font-semibold break-words")}
@@ -1325,7 +1339,7 @@ export function InvoicePreview({
                 colSpan={2}
                 className="invoice-bottom-center-label relative border-x border-b border-black py-0 text-center text-[9px] uppercase leading-none text-black select-none"
               >
-                {isReceiptDoc ? "TAX INVOICE / RECEIPT" : "INVOICE"}
+                {footerLabel}
                 <span className="invoice-template-rev pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-normal normal-case tracking-normal text-black">
                   {templateRevisionText}
                 </span>

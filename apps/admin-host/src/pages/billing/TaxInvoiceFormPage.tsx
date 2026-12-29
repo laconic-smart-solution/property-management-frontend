@@ -2991,6 +2991,7 @@ export function TaxInvoiceFormPage({
               <div className="min-h-0 flex-1 overflow-x-auto overflow-y-auto rounded-xl bg-stone-100/60 p-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-stone-300/90">
                 <InvoicePreview
                   data={formSnapshot}
+                  plainReceipt={receiptVariant.id === "customer"}
                   embedded
                   interactive
                   onNavigate={scrollToInvoiceField}
@@ -3015,6 +3016,7 @@ export function TaxInvoiceFormPage({
         <div className="max-h-[min(560px,72vh)] overflow-x-auto overflow-y-auto rounded-xl border border-stone-200/80 bg-stone-100/70 p-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-stone-300/90">
           <InvoicePreview
             data={formSnapshot}
+            plainReceipt={receiptVariant.id === "customer"}
             embedded
             interactive
             onNavigate={scrollToInvoiceField}
@@ -3050,6 +3052,7 @@ export function TaxInvoiceFormPage({
               <InvoicePreview
                 id="tax-invoice-form-dialog-preview"
                 data={previewValues}
+                plainReceipt={receiptVariant.id === "customer"}
                 className="shadow-lg"
                 minLineRows={2}
               />
