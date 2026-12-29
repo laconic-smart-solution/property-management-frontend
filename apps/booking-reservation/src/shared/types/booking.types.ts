@@ -91,7 +91,21 @@ export type CustomerBookingStatus =
 
 export type CustomerBookingAdminActionStatus = "APPROVED" | "REJECTED";
 
+/** Door keypad PIN of a day-pass booking. Guest types `keypad_id`, OK, `pin`, OK. */
+export interface WalkInPass {
+  status: "ISSUED" | "SKIPPED" | "FAILED";
+  keypad_id?: string;
+  pin?: string;
+  expires_at?: string;
+  /** Why there is no PIN. */
+  message?: string;
+}
+
 export type CustomerBooking = {
+  /** Only in the answer of a confirm. Do not keep it in navigation state. */
+  walk_in_pass?: WalkInPass;
+  /** Set when a cancelled booking's PIN may still open the door. */
+  door_pin_warning?: string;
   id: string;
   organization_id?: number;
   booking_reference: string;

@@ -116,7 +116,16 @@ export type CustomerBookingStatusUpdateRequest = {
     | "REJECTED";
 };
 
+export interface WalkInPassDto {
+  status: "ISSUED" | "SKIPPED" | "FAILED";
+  keypadId?: string | null;
+  pin?: string | null;
+  expiresAt?: string | null;
+  message?: string | null;
+}
+
 export type CustomerBookingDto = {
+  walkInPass?: WalkInPassDto | null;
   id: number;
   createdAt?: string;
   organizationId?: number;
