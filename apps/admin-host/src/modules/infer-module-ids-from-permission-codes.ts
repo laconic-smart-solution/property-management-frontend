@@ -41,6 +41,10 @@ export function inferModuleIdsFromPermissionCodes(
       out.add(ModuleId.HoldingDepositAgreement);
       continue;
     }
+    if (code.startsWith("billing.report.")) {
+      out.add(ModuleId.Reports);
+      continue;
+    }
     const i = code.indexOf(".");
     const prefix = (i === -1 ? code : code.slice(0, i)).trim();
     if (!prefix) continue;

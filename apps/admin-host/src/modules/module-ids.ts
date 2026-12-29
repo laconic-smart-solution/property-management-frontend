@@ -9,6 +9,8 @@ export const ModuleId = {
   Bookings: "bookings",
   Tenants: "tenants",
   Billing: "billing",
+  /** No backend module: needs Billing on the organization plus a `billing.report.*` permission. */
+  Reports: "reports",
   Maintenance: "maintenance",
   Communications: "communications",
   Analytics: "analytics",
@@ -31,6 +33,7 @@ export const ALL_GATED_MODULE_IDS: ModuleId[] = [
   ModuleId.Bookings,
   ModuleId.Tenants,
   ModuleId.Billing,
+  ModuleId.Reports,
   ModuleId.Maintenance,
   ModuleId.Communications,
   ModuleId.Analytics,

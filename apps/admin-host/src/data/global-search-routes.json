@@ -104,6 +104,14 @@
     "moduleId": "billing"
   },
   {
+    "id": "summary-receipt-report",
+    "path": "/reports/summary-receipt",
+    "title": "Summary Receipt Report",
+    "subtitle": "Receipts by payment date, as PDF",
+    "keywords": ["report", "reports", "receipt", "summary", "pdf", "billing", "payment"],
+    "moduleId": "reports"
+  },
+  {
     "id": "maintenance-inbox",
     "path": "/maintenance",
     "title": "Maintenance inbox",
